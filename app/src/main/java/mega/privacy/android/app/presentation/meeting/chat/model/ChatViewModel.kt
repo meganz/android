@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
@@ -1739,6 +1740,15 @@ class ChatViewModel @Inject constructor(
     /** Marks [ChatUiState.navigationEvent] as consumed. */
     fun onNavigationEventConsumed() {
         _state.update { state -> state.copy(navigationEvent = consumed()) }
+    }
+
+    /**
+     * Opens the destination of a clicked link.
+     *
+     * @param navKey the destination of the clicked link.
+     */
+    fun onOpenLink(navKey: NavKey) {
+        _state.update { state -> state.copy(navigationEvent = triggered(navKey)) }
     }
 
     private fun messageCannotBeEdited() {

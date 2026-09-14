@@ -1,6 +1,7 @@
 package mega.privacy.android.app.presentation.meeting.chat.view.message.link
 
 import androidx.lifecycle.ViewModel
+import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -9,6 +10,8 @@ import mega.privacy.android.domain.usecase.CheckChatLinkUseCase
 import mega.privacy.android.domain.usecase.contact.ContactLinkQueryFromLinkUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicLinkInformationUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicNodeUseCase
+import mega.privacy.android.navigation.destination.FileLinkNavKey
+import mega.privacy.android.navigation.destination.FolderLinkNavKey
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import timber.log.Timber
 import javax.inject.Inject
@@ -24,7 +27,7 @@ class ChatLinksMessageViewModel @Inject constructor(
     private val checkChatLinkUseCase: CheckChatLinkUseCase,
     private val getPublicLinkInformationUseCase: GetPublicLinkInformationUseCase,
     private val getPublicNodeUseCase: GetPublicNodeUseCase,
-    private val fileTypeIconMapper: FileTypeIconMapper
+    private val fileTypeIconMapper: FileTypeIconMapper,
 ) : ViewModel() {
     // check link is expensive operation, so we cache it
     private val contactLinks = mutableMapOf<String, LinkContent>()
@@ -102,14 +105,16 @@ class ChatLinksMessageViewModel @Inject constructor(
      * Load folder link info
      *
      * @param link Link
+     * @param onClick Invoked with the destination of the link when its card is clicked
      * @return Folder link content
      */
-    suspend fun loadFolderLinkInfo(link: String) = runCatching {
+    suspend fun loadFolderLinkInfo(link: String, onClick: (NavKey) -> Unit) = runCatching {
         getLinkContentFromCache(link)
             ?: getPublicLinkInformationUseCase(link).let { folderInfo ->
                 FolderLinkContent(
                     folderInfo = folderInfo,
-                    link = link
+                    link = link,
+                    onClick = { onClick(FolderLinkNavKey(link)) },
                 ).also {
                     mutex.withLock {
                         contactLinks[link] = it
@@ -124,17 +129,18 @@ class ChatLinksMessageViewModel @Inject constructor(
      * Load file link info
      *
      * @param link Link
-     * @param fileTypeIconMapper [FileTypeIconMapper]
+     * @param onClick Invoked with the destination of the link when its card is clicked
      * @return File link content
      */
-    suspend fun loadFileLinkInfo(link: String) =
+    suspend fun loadFileLinkInfo(link: String, onClick: (NavKey) -> Unit) =
         runCatching {
             getLinkContentFromCache(link)
                 ?: getPublicNodeUseCase(link).let { node ->
                     FileLinkContent(
                         node = node,
                         link = link,
-                        fileTypeIconMapper = fileTypeIconMapper
+                        fileTypeIconMapper = fileTypeIconMapper,
+                        onClick = { onClick(FileLinkNavKey(link)) },
                     ).also {
                         mutex.withLock {
                             contactLinks[link] = it

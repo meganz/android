@@ -33,6 +33,7 @@ class FolderLinkMessageViewTest {
                     versionsSize = 0L,
                 ),
                 link = "https://mega.app/folder/1234567890#1234567890",
+                onClick = {},
             )
         )
         composeTestRule.onNodeWithText(folderName).assertExists()
@@ -55,6 +56,7 @@ class FolderLinkMessageViewTest {
                     versionsSize = 0L,
                 ),
                 link = "https://mega.app/folder/1234567890#1234567890",
+                onClick = {},
             )
         )
         val text = TextUtil.getFolderInfo(numFolders, numFiles, composeTestRule.activity) +
@@ -77,6 +79,7 @@ class FolderLinkMessageViewTest {
                     versionsSize = 0L,
                 ),
                 link = link,
+                onClick = {},
             )
         )
         composeTestRule.onNodeWithText(Uri.parse(link).authority.orEmpty()).assertExists()

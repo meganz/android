@@ -12,12 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import mega.privacy.android.app.presentation.meeting.chat.model.ChatViewModel
 import mega.privacy.android.app.presentation.meeting.chat.model.messages.AvatarMessage
 import mega.privacy.android.app.presentation.meeting.chat.model.messages.onUserClick
 import mega.privacy.android.app.presentation.meeting.chat.view.message.contact.ContactMessageViewModel
 import mega.privacy.android.app.presentation.meeting.chat.view.message.link.ChatLinksMessageView
 import mega.privacy.android.app.presentation.meeting.chat.view.message.link.ChatLinksMessageViewModel
 import mega.privacy.android.app.presentation.meeting.chat.view.message.link.LinkContent
+import mega.privacy.android.app.presentation.meeting.chat.view.navigation.compose.sharedViewModel
 import mega.privacy.android.domain.entity.RegexPatternType
 import mega.privacy.android.domain.entity.chat.messages.normal.TextLinkMessage
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.reaction.model.UIReaction
@@ -43,6 +45,9 @@ data class TextLinkUiMessage(
     ) {
         val viewModel: ChatLinksMessageViewModel = hiltViewModel()
         val contactViewModel: ContactMessageViewModel = hiltViewModel()
+        val chatViewModel: ChatViewModel =
+            navHostController.currentBackStackEntry?.sharedViewModel<ChatViewModel>(navController = navHostController)
+                ?: throw IllegalStateException("ChatViewModel not found in navigation graph")
         val context = LocalContext.current
         val coroutineScope = rememberCoroutineScope()
         val snackbarHostState = LocalSnackBarHostStateOriginal.current
@@ -78,15 +83,17 @@ data class TextLinkUiMessage(
                     }
 
                     RegexPatternType.FOLDER_LINK -> {
-                        viewModel.loadFolderLinkInfo(it.link)?.let { linkContent ->
-                            contentLinks = contentLinks + linkContent
-                        }
+                        viewModel.loadFolderLinkInfo(it.link, chatViewModel::onOpenLink)
+                            ?.let { linkContent ->
+                                contentLinks = contentLinks + linkContent
+                            }
                     }
 
                     RegexPatternType.FILE_LINK -> {
-                        viewModel.loadFileLinkInfo(it.link)?.let { linkContent ->
-                            contentLinks = contentLinks + linkContent
-                        }
+                        viewModel.loadFileLinkInfo(it.link, chatViewModel::onOpenLink)
+                            ?.let { linkContent ->
+                                contentLinks = contentLinks + linkContent
+                            }
                     }
                     // other link type here
                     else -> Unit

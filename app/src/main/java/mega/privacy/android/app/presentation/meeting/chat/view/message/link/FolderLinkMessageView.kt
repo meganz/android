@@ -69,7 +69,8 @@ private fun FolderLinkMessageViewPreview(
                         currentSize = 1234567890L,
                         numVersions = 1,
                         versionsSize = 1234567890L,
-                    )
+                    ),
+                    onClick = {},
                 )
             )
         }) {

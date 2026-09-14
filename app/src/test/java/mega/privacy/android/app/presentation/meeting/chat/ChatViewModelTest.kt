@@ -158,6 +158,7 @@ import mega.privacy.android.domain.usecase.setting.MonitorUpdatePushNotification
 import mega.privacy.android.domain.usecase.transfers.paused.AreTransfersPausedUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature_flags.AppFeatures
+import mega.privacy.android.navigation.destination.FolderLinkNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import mega.privacy.android.shared.original.core.ui.controls.chat.VoiceClipRecordEvent
@@ -1594,6 +1595,21 @@ internal class ChatViewModelTest {
             underTest.state.test {
                 assertThat(awaitItem().navigationEvent)
                     .isInstanceOf(StateEventWithContentConsumed::class.java)
+            }
+        }
+
+    @Test
+    fun `test that onOpenLink triggers navigation to the link destination`() =
+        runTest {
+            val navKey = FolderLinkNavKey("https://mega.nz/folder/abc")
+            initTestClass()
+
+            underTest.onOpenLink(navKey)
+
+            underTest.state.test {
+                val triggered =
+                    (awaitItem().navigationEvent as StateEventWithContentTriggered).content
+                assertThat(triggered).isEqualTo(navKey)
             }
         }
 
