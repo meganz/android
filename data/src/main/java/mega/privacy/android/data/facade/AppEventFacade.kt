@@ -13,7 +13,6 @@ import mega.privacy.android.data.gateway.AppEventGateway
 import mega.privacy.android.domain.entity.CameraUploadsFolderDestinationUpdate
 import mega.privacy.android.domain.entity.MyAccountUpdate
 import mega.privacy.android.domain.entity.backup.BackupInfoType
-import mega.privacy.android.domain.entity.call.AudioDevice
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsSettingsAction
 import mega.privacy.android.domain.entity.featureflag.MiscLoadedState
 import mega.privacy.android.domain.entity.settings.cookie.CookieType
@@ -68,7 +67,6 @@ internal class AppEventFacade @Inject constructor(
 
     private val callEnded = MutableSharedFlow<Long>()
     private val callScreenOpened = MutableSharedFlow<Boolean>()
-    private val audioOutput = MutableSharedFlow<AudioDevice>()
     private val localVideoChangedDueToProximitySensor = MutableSharedFlow<Boolean>()
     private val updateUserData = MutableSharedFlow<Unit>()
     private val miscLoaded = MutableStateFlow<MiscLoadedState>(MiscLoadedState.NotLoaded)
@@ -225,11 +223,6 @@ internal class AppEventFacade @Inject constructor(
 
     override suspend fun broadcastCallScreenOpened(isOpened: Boolean) =
         callScreenOpened.emit(isOpened)
-
-    override fun monitorAudioOutput() = audioOutput.asSharedFlow()
-
-    override suspend fun broadcastAudioOutput(audioDevice: AudioDevice) =
-        audioOutput.emit(audioDevice)
 
     override fun monitorLocalVideoChangedDueToProximitySensor() =
         localVideoChangedDueToProximitySensor.asSharedFlow()
