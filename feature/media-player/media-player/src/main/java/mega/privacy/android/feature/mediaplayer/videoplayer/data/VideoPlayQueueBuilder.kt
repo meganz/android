@@ -14,17 +14,27 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedVideoNode
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
+import mega.privacy.android.domain.usecase.GetFileTypeInfoByNameUseCase
 import mega.privacy.android.domain.usecase.GetLocalFilePathUseCase
+import mega.privacy.android.domain.usecase.GetLocalFolderLinkFromMegaApiFolderUseCase
+import mega.privacy.android.domain.usecase.GetLocalFolderLinkFromMegaApiUseCase
 import mega.privacy.android.domain.usecase.GetLocalLinkFromMegaApiUseCase
+import mega.privacy.android.domain.usecase.GetOfflineNodesByParentIdUseCase
+import mega.privacy.android.domain.usecase.GetParentNodeFromMegaApiFolderUseCase
+import mega.privacy.android.domain.usecase.GetRootNodeFromMegaApiFolderUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.GetRubbishNodeUseCase
+import mega.privacy.android.domain.usecase.HasCredentialsUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.file.GetFingerprintUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.MegaApiFolderHttpServerIsRunningUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.MegaApiFolderHttpServerStartUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerIsRunningUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerStartUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodeByHandleUseCase
@@ -35,6 +45,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodes
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesFromOutSharesUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesFromPublicLinksUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideosByParentHandleFromMegaApiFolderUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideosBySearchTypeUseCase
 import mega.privacy.android.domain.usecase.node.backup.GetBackupsNodeUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -65,16 +76,20 @@ import javax.inject.Inject
  * needs is app-only once the launch is described by [VideoPlayerLaunchSourceType] instead of the
  * raw adapter ints the audio builder branches on.
  *
- * Covers the sources whose siblings come out of this account's tree. Offline, zip and folder link
- * resolve their files elsewhere and are gathered in AND-25427; until then a video opened from one
- * of them plays on its own, as it does today.
+ * Most sources resolve their siblings out of this account's tree. Three do not: offline reads the
+ * downloaded copies, zip lists the folder the archive was extracted into, and folder link goes to
+ * the folder API. Each gets its own path to a queue below.
  */
 class VideoPlayQueueBuilder @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val megaApiHttpServerIsRunningUseCase: MegaApiHttpServerIsRunningUseCase,
     private val megaApiHttpServerStartUseCase: MegaApiHttpServerStartUseCase,
+    private val megaApiFolderHttpServerIsRunningUseCase: MegaApiFolderHttpServerIsRunningUseCase,
+    private val megaApiFolderHttpServerStartUseCase: MegaApiFolderHttpServerStartUseCase,
     private val getLocalFilePathUseCase: GetLocalFilePathUseCase,
     private val getLocalLinkFromMegaApiUseCase: GetLocalLinkFromMegaApiUseCase,
+    private val getLocalFolderLinkFromMegaApiUseCase: GetLocalFolderLinkFromMegaApiUseCase,
+    private val getLocalFolderLinkFromMegaApiFolderUseCase: GetLocalFolderLinkFromMegaApiFolderUseCase,
     private val getVideoNodeByHandleUseCase: GetVideoNodeByHandleUseCase,
     private val getVideoNodesUseCase: GetVideoNodesUseCase,
     private val getVideoNodesByParentHandleUseCase: GetVideoNodesByParentHandleUseCase,
@@ -83,10 +98,16 @@ class VideoPlayQueueBuilder @Inject constructor(
     private val getVideoNodesFromPublicLinksUseCase: GetVideoNodesFromPublicLinksUseCase,
     private val getVideoNodesFromInSharesUseCase: GetVideoNodesFromInSharesUseCase,
     private val getVideoNodesFromOutSharesUseCase: GetVideoNodesFromOutSharesUseCase,
+    private val getVideosByParentHandleFromMegaApiFolderUseCase: GetVideosByParentHandleFromMegaApiFolderUseCase,
     private val getVideosBySearchTypeUseCase: GetVideosBySearchTypeUseCase,
+    private val getOfflineNodesByParentIdUseCase: GetOfflineNodesByParentIdUseCase,
     private val getRootNodeUseCase: GetRootNodeUseCase,
     private val getRubbishNodeUseCase: GetRubbishNodeUseCase,
     private val getBackupsNodeUseCase: GetBackupsNodeUseCase,
+    private val getRootNodeFromMegaApiFolderUseCase: GetRootNodeFromMegaApiFolderUseCase,
+    private val getParentNodeFromMegaApiFolderUseCase: GetParentNodeFromMegaApiFolderUseCase,
+    private val hasCredentialsUseCase: HasCredentialsUseCase,
+    private val getFileTypeInfoByNameUseCase: GetFileTypeInfoByNameUseCase,
     private val getFingerprintUseCase: GetFingerprintUseCase,
     private val getOrCreateDownloadLocationUseCase: GetOrCreateDownloadLocationUseCase,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
@@ -116,7 +137,12 @@ class VideoPlayQueueBuilder @Inject constructor(
         source: VideoPlayerLaunchSource,
         firstItem: MediaItem,
     ) {
-        val startedServer = startStreamingServer()
+        val type = source.sourceType
+        // Offline and zip both play files that are already on disk, so a server would be started
+        // for nothing and then left running. Same two the audio builder excludes.
+        val playsFromDisk = type == VideoPlayerLaunchSourceType.Offline ||
+                type == VideoPlayerLaunchSourceType.Zip
+        val startedServer = !playsFromDisk && startStreamingServer(type)
         if (startedServer) {
             // Handed over before the slow part rather than with the finished queue. Resolving the
             // siblings' streams takes seconds on a large folder, and a player closed inside that
@@ -169,6 +195,12 @@ class VideoPlayQueueBuilder @Inject constructor(
         val parentHandle = source.parentHandle
 
         val nodes = when (source.sourceType) {
+            VideoPlayerLaunchSourceType.Offline ->
+                return buildFromOfflineNodes(source)
+
+            VideoPlayerLaunchSourceType.Zip ->
+                return buildFromZipFolder(source)
+
             VideoPlayerLaunchSourceType.VideoBrowse ->
                 getVideoNodesUseCase(order)
 
@@ -204,6 +236,9 @@ class VideoPlayQueueBuilder @Inject constructor(
                     order = order,
                 )
 
+            VideoPlayerLaunchSourceType.FolderLink ->
+                return buildFromFolderLink(source)
+
             VideoPlayerLaunchSourceType.FileBrowser,
             VideoPlayerLaunchSourceType.RubbishBin,
             VideoPlayerLaunchSourceType.Backups,
@@ -217,7 +252,6 @@ class VideoPlayQueueBuilder @Inject constructor(
             }
 
             // Chat attachments, file links and versions arrive on their own and stay that way.
-            // Offline, zip and folder link do too, until AND-25427 gathers their siblings.
             else -> null
         } ?: return null
 
@@ -235,6 +269,83 @@ class VideoPlayQueueBuilder @Inject constructor(
         } else {
             getVideoNodeByHandleUseCase(source.parentHandle)?.id?.longValue
         }
+
+    private suspend fun buildFromFolderLink(
+        source: VideoPlayerLaunchSource,
+    ): Pair<List<MediaItem>, Int?>? {
+        val parent = if (source.parentHandle == INVALID_HANDLE) {
+            getRootNodeFromMegaApiFolderUseCase()
+        } else {
+            getParentNodeFromMegaApiFolderUseCase(source.parentHandle)
+        } ?: return null
+
+        val children = getVideosByParentHandleFromMegaApiFolderUseCase(
+            parentHandle = parent.id.longValue,
+            order = source.sortOrder,
+        )
+        // Folder-link content is not subject to the hidden-node filter: it is not in this
+        // account's tree, so there is no sensitivity flag on it to honour.
+        return buildFromNodes(children, source, HiddenNodeFilter.ShowEverything)
+    }
+
+    private suspend fun buildFromOfflineNodes(
+        source: VideoPlayerLaunchSource,
+    ): Pair<List<MediaItem>, Int?>? = runCatching {
+        val items = mutableListOf<MediaItem>()
+        var indexOfRequested: Int? = null
+
+        getOfflineNodesByParentIdUseCase(source.parentId)
+            .filter { it.fileTypeInfo is VideoFileTypeInfo && it.fileTypeInfo?.isSupported == true }
+            .forEach { offline ->
+                runCatching { offline.absolutePath.toUri() }.onSuccess { uri ->
+                    val handle = offline.handle.toLongOrNull() ?: return@onSuccess
+                    // Tracked against the list being built, not the one being read: an entry that
+                    // cannot be turned into a URI is skipped, and would otherwise shift every
+                    // index after it.
+                    if (handle == source.handle) indexOfRequested = items.size
+                    items.add(
+                        videoNodeToMediaItemMapper(
+                            handle = handle,
+                            uri = uri,
+                            displayName = offline.name,
+                        )
+                    )
+                }
+            }
+
+        items to indexOfRequested
+    }.getOrElse {
+        Timber.e(it, "Failed to build the offline video queue")
+        null
+    }
+
+    private fun buildFromZipFolder(
+        source: VideoPlayerLaunchSource,
+    ): Pair<List<MediaItem>, Int?>? {
+        val siblings = source.localFilePath
+            ?.let { File(it).parentFile?.listFiles() }
+            ?: return null
+
+        val items = mutableListOf<MediaItem>()
+        var indexOfRequested: Int? = null
+
+        siblings.filter { it.isFile && isVideo(it.name) }
+            .forEach { file ->
+                // Zip entries have no node handle, so the live player keys them on the file name
+                // the same way; it only has to be stable within this one queue.
+                val handle = file.name.hashCode().toLong()
+                if (handle == source.handle) indexOfRequested = items.size
+                items.add(
+                    videoNodeToMediaItemMapper(
+                        handle = handle,
+                        uri = file.toUri(),
+                        displayName = file.name,
+                    )
+                )
+            }
+
+        return items to indexOfRequested
+    }
 
     /**
      * Turns [nodes] into media items, dropping the ones whose stream cannot be resolved.
@@ -257,7 +368,7 @@ class VideoPlayQueueBuilder @Inject constructor(
         val resolved = visible.map { node ->
             async {
                 semaphore.withPermit {
-                    runCatching { node to resolveUri(node) }
+                    runCatching { node to resolveUri(node, source.sourceType) }
                         .onFailure { Timber.e(it, "Failed to resolve ${node.id.longValue}") }
                         .getOrNull()
                 }
@@ -273,10 +384,31 @@ class VideoPlayQueueBuilder @Inject constructor(
         items to indexOfRequested
     }
 
-    private suspend fun resolveUri(node: TypedVideoNode) = getLocalFilePathUseCase(node)
+    private suspend fun resolveUri(
+        node: TypedVideoNode,
+        type: VideoPlayerLaunchSourceType,
+    ) = getLocalFilePathUseCase(node)
         ?.takeIf { isLocalCopy(node, it) }
         ?.let { File(it).toUri() }
-        ?: getLocalLinkFromMegaApiUseCase(node.id.longValue)?.toUri()
+        ?: streamingLinkFor(node, type)?.toUri()
+
+    /**
+     * A folder link's nodes belong to the folder API, not this account's, so their streaming link
+     * has to be asked of whichever instance actually holds them. Logged in, the main API has the
+     * folder loaded and answers; logged out, only the folder instance can.
+     */
+    private suspend fun streamingLinkFor(
+        node: TypedVideoNode,
+        type: VideoPlayerLaunchSourceType,
+    ): String? = if (type == VideoPlayerLaunchSourceType.FolderLink) {
+        if (isUnauthenticatedFolderLink()) {
+            getLocalFolderLinkFromMegaApiFolderUseCase(node.id.longValue)
+        } else {
+            getLocalFolderLinkFromMegaApiUseCase(node.id.longValue)
+        }
+    } else {
+        getLocalLinkFromMegaApiUseCase(node.id.longValue)
+    }
 
     /**
      * Whether the file at [localPath] is this node rather than something that merely shares its
@@ -295,16 +427,31 @@ class VideoPlayQueueBuilder @Inject constructor(
         return file.exists() && file.length() == node.size
     }
 
+    private suspend fun isUnauthenticatedFolderLink(): Boolean = !hasCredentialsUseCase()
+
     private suspend fun isSubFolderMediaDiscoveryEnabled(): Boolean =
         monitorSubFolderMediaDiscoverySettingsUseCase()
             .catch { Timber.e(it, "Failed to read the sub-folder media discovery setting") }
             .firstOrNull() ?: true
 
-    /** Starts the streaming server unless it is already up, reporting whether this build did it. */
-    private suspend fun startStreamingServer(): Boolean {
-        if (megaApiHttpServerIsRunningUseCase() != 0) return false
-        megaApiHttpServerStartUseCase()
-        return true
+    /**
+     * Starts the streaming server unless it is already up, reporting whether this build did it.
+     *
+     * An unauthenticated folder link streams through the folder API's own server; everything else,
+     * including a folder link opened while logged in, goes through the main one.
+     */
+    private suspend fun startStreamingServer(type: VideoPlayerLaunchSourceType): Boolean {
+        val folderApi = type == VideoPlayerLaunchSourceType.FolderLink &&
+                isUnauthenticatedFolderLink()
+        return if (folderApi) {
+            if (megaApiFolderHttpServerIsRunningUseCase() != 0) return false
+            megaApiFolderHttpServerStartUseCase()
+            true
+        } else {
+            if (megaApiHttpServerIsRunningUseCase() != 0) return false
+            megaApiHttpServerStartUseCase()
+            true
+        }
     }
 
     /**
@@ -340,6 +487,16 @@ class VideoPlayQueueBuilder @Inject constructor(
         }
         return HiddenNodeFilter.HideSensitive
     }
+
+    /**
+     * A zip is listed off the file system, where nothing has classified the entries, so the name
+     * is all there is to go on.
+     *
+     * Deliberately no `isSupported` check, unlike the offline path above: the live player queues
+     * anything the name says is a video and lets playback fail on the ones it cannot decode.
+     */
+    private fun isVideo(name: String): Boolean =
+        getFileTypeInfoByNameUseCase(name) is VideoFileTypeInfo
 
     /** Whether sensitive nodes are kept out of the queue. */
     private enum class HiddenNodeFilter {

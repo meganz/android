@@ -12,17 +12,31 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.UnknownFileTypeInfo
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.AccountLevelDetail
+import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedVideoNode
+import mega.privacy.android.domain.entity.offline.OfflineFileInformation
+import mega.privacy.android.domain.entity.offline.OtherOfflineNodeInformation
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
+import mega.privacy.android.domain.usecase.GetFileTypeInfoByNameUseCase
 import mega.privacy.android.domain.usecase.GetLocalFilePathUseCase
+import mega.privacy.android.domain.usecase.GetLocalFolderLinkFromMegaApiFolderUseCase
+import mega.privacy.android.domain.usecase.GetLocalFolderLinkFromMegaApiUseCase
 import mega.privacy.android.domain.usecase.GetLocalLinkFromMegaApiUseCase
+import mega.privacy.android.domain.usecase.GetOfflineNodesByParentIdUseCase
+import mega.privacy.android.domain.usecase.GetParentNodeFromMegaApiFolderUseCase
+import mega.privacy.android.domain.usecase.GetRootNodeFromMegaApiFolderUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.GetRubbishNodeUseCase
+import mega.privacy.android.domain.usecase.HasCredentialsUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.file.GetFingerprintUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.MegaApiFolderHttpServerIsRunningUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.MegaApiFolderHttpServerStartUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerIsRunningUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerStartUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodeByHandleUseCase
@@ -33,6 +47,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodes
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesFromOutSharesUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesFromPublicLinksUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideosByParentHandleFromMegaApiFolderUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideosBySearchTypeUseCase
 import mega.privacy.android.domain.usecase.node.backup.GetBackupsNodeUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -46,14 +61,18 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.File
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Tests for [VideoPlayQueueBuilder].
@@ -70,10 +89,20 @@ internal class VideoPlayQueueBuilderTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
 
+    /** The zip tests list a real folder, so they need real files to list. */
+    @TempDir
+    lateinit var tempDir: File
+
     private val megaApiHttpServerIsRunningUseCase: MegaApiHttpServerIsRunningUseCase = mock()
     private val megaApiHttpServerStartUseCase: MegaApiHttpServerStartUseCase = mock()
+    private val megaApiFolderHttpServerIsRunningUseCase: MegaApiFolderHttpServerIsRunningUseCase =
+        mock()
+    private val megaApiFolderHttpServerStartUseCase: MegaApiFolderHttpServerStartUseCase = mock()
     private val getLocalFilePathUseCase: GetLocalFilePathUseCase = mock()
     private val getLocalLinkFromMegaApiUseCase: GetLocalLinkFromMegaApiUseCase = mock()
+    private val getLocalFolderLinkFromMegaApiUseCase: GetLocalFolderLinkFromMegaApiUseCase = mock()
+    private val getLocalFolderLinkFromMegaApiFolderUseCase: GetLocalFolderLinkFromMegaApiFolderUseCase =
+        mock()
     private val getVideoNodeByHandleUseCase: GetVideoNodeByHandleUseCase = mock()
     private val getVideoNodesUseCase: GetVideoNodesUseCase = mock()
     private val getVideoNodesByParentHandleUseCase: GetVideoNodesByParentHandleUseCase = mock()
@@ -82,10 +111,18 @@ internal class VideoPlayQueueBuilderTest {
     private val getVideoNodesFromPublicLinksUseCase: GetVideoNodesFromPublicLinksUseCase = mock()
     private val getVideoNodesFromInSharesUseCase: GetVideoNodesFromInSharesUseCase = mock()
     private val getVideoNodesFromOutSharesUseCase: GetVideoNodesFromOutSharesUseCase = mock()
+    private val getVideosByParentHandleFromMegaApiFolderUseCase: GetVideosByParentHandleFromMegaApiFolderUseCase =
+        mock()
     private val getVideosBySearchTypeUseCase: GetVideosBySearchTypeUseCase = mock()
+    private val getOfflineNodesByParentIdUseCase: GetOfflineNodesByParentIdUseCase = mock()
     private val getRootNodeUseCase: GetRootNodeUseCase = mock()
     private val getRubbishNodeUseCase: GetRubbishNodeUseCase = mock()
     private val getBackupsNodeUseCase: GetBackupsNodeUseCase = mock()
+    private val getRootNodeFromMegaApiFolderUseCase: GetRootNodeFromMegaApiFolderUseCase = mock()
+    private val getParentNodeFromMegaApiFolderUseCase: GetParentNodeFromMegaApiFolderUseCase =
+        mock()
+    private val hasCredentialsUseCase: HasCredentialsUseCase = mock()
+    private val getFileTypeInfoByNameUseCase: GetFileTypeInfoByNameUseCase = mock()
     private val getFingerprintUseCase: GetFingerprintUseCase = mock()
     private val getOrCreateDownloadLocationUseCase: GetOrCreateDownloadLocationUseCase = mock()
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
@@ -102,8 +139,12 @@ internal class VideoPlayQueueBuilderTest {
         reset(
             megaApiHttpServerIsRunningUseCase,
             megaApiHttpServerStartUseCase,
+            megaApiFolderHttpServerIsRunningUseCase,
+            megaApiFolderHttpServerStartUseCase,
             getLocalFilePathUseCase,
             getLocalLinkFromMegaApiUseCase,
+            getLocalFolderLinkFromMegaApiUseCase,
+            getLocalFolderLinkFromMegaApiFolderUseCase,
             getVideoNodeByHandleUseCase,
             getVideoNodesUseCase,
             getVideoNodesByParentHandleUseCase,
@@ -112,10 +153,16 @@ internal class VideoPlayQueueBuilderTest {
             getVideoNodesFromPublicLinksUseCase,
             getVideoNodesFromInSharesUseCase,
             getVideoNodesFromOutSharesUseCase,
+            getVideosByParentHandleFromMegaApiFolderUseCase,
             getVideosBySearchTypeUseCase,
+            getOfflineNodesByParentIdUseCase,
             getRootNodeUseCase,
             getRubbishNodeUseCase,
             getBackupsNodeUseCase,
+            getRootNodeFromMegaApiFolderUseCase,
+            getParentNodeFromMegaApiFolderUseCase,
+            hasCredentialsUseCase,
+            getFileTypeInfoByNameUseCase,
             getFingerprintUseCase,
             getOrCreateDownloadLocationUseCase,
             monitorShowHiddenItemsUseCase,
@@ -126,6 +173,9 @@ internal class VideoPlayQueueBuilderTest {
         )
         // The server is already up unless a test says otherwise, so nothing starts one by accident.
         whenever(megaApiHttpServerIsRunningUseCase()).thenReturn(1)
+        whenever(megaApiFolderHttpServerIsRunningUseCase()).thenReturn(1)
+        // Logged in unless a test is about the unauthenticated folder link.
+        whenever(hasCredentialsUseCase()).thenReturn(true)
         whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
         whenever(monitorSubFolderMediaDiscoverySettingsUseCase()).thenReturn(flowOf(true))
         val freeAccount = AccountDetail()
@@ -133,6 +183,20 @@ internal class VideoPlayQueueBuilderTest {
         whenever(getVideoNodesUseCase(any())).thenReturn(emptyList())
         whenever(getLocalFilePathUseCase(any())).thenReturn(null)
         whenever(getLocalLinkFromMegaApiUseCase(any())).thenReturn("http://127.0.0.1/video")
+        whenever(getLocalFolderLinkFromMegaApiUseCase(any())).thenReturn("http://127.0.0.1/folder")
+        whenever(getLocalFolderLinkFromMegaApiFolderUseCase(any()))
+            .thenReturn("http://127.0.0.1/folder-api")
+        whenever(getOfflineNodesByParentIdUseCase(any(), anyOrNull())).thenReturn(emptyList())
+        // A zip entry is classified by name, the same way the live player classifies one.
+        whenever(getFileTypeInfoByNameUseCase(any(), any())).thenAnswer { invocation ->
+            val name = invocation.getArgument<String>(0)
+            val extension = name.substringAfterLast('.', "")
+            if (extension in VIDEO_EXTENSIONS) {
+                VideoFileTypeInfo("video/$extension", extension, 1.seconds)
+            } else {
+                UnknownFileTypeInfo("application/$extension", extension)
+            }
+        }
         val defaultItem = mock<MediaItem>()
         val defaultNodeItem = mock<MediaItem>()
         whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull()))
@@ -144,8 +208,12 @@ internal class VideoPlayQueueBuilderTest {
             ioDispatcher = testDispatcher,
             megaApiHttpServerIsRunningUseCase = megaApiHttpServerIsRunningUseCase,
             megaApiHttpServerStartUseCase = megaApiHttpServerStartUseCase,
+            megaApiFolderHttpServerIsRunningUseCase = megaApiFolderHttpServerIsRunningUseCase,
+            megaApiFolderHttpServerStartUseCase = megaApiFolderHttpServerStartUseCase,
             getLocalFilePathUseCase = getLocalFilePathUseCase,
             getLocalLinkFromMegaApiUseCase = getLocalLinkFromMegaApiUseCase,
+            getLocalFolderLinkFromMegaApiUseCase = getLocalFolderLinkFromMegaApiUseCase,
+            getLocalFolderLinkFromMegaApiFolderUseCase = getLocalFolderLinkFromMegaApiFolderUseCase,
             getVideoNodeByHandleUseCase = getVideoNodeByHandleUseCase,
             getVideoNodesUseCase = getVideoNodesUseCase,
             getVideoNodesByParentHandleUseCase = getVideoNodesByParentHandleUseCase,
@@ -154,10 +222,16 @@ internal class VideoPlayQueueBuilderTest {
             getVideoNodesFromPublicLinksUseCase = getVideoNodesFromPublicLinksUseCase,
             getVideoNodesFromInSharesUseCase = getVideoNodesFromInSharesUseCase,
             getVideoNodesFromOutSharesUseCase = getVideoNodesFromOutSharesUseCase,
+            getVideosByParentHandleFromMegaApiFolderUseCase = getVideosByParentHandleFromMegaApiFolderUseCase,
             getVideosBySearchTypeUseCase = getVideosBySearchTypeUseCase,
+            getOfflineNodesByParentIdUseCase = getOfflineNodesByParentIdUseCase,
             getRootNodeUseCase = getRootNodeUseCase,
             getRubbishNodeUseCase = getRubbishNodeUseCase,
             getBackupsNodeUseCase = getBackupsNodeUseCase,
+            getRootNodeFromMegaApiFolderUseCase = getRootNodeFromMegaApiFolderUseCase,
+            getParentNodeFromMegaApiFolderUseCase = getParentNodeFromMegaApiFolderUseCase,
+            hasCredentialsUseCase = hasCredentialsUseCase,
+            getFileTypeInfoByNameUseCase = getFileTypeInfoByNameUseCase,
             getFingerprintUseCase = getFingerprintUseCase,
             getOrCreateDownloadLocationUseCase = getOrCreateDownloadLocationUseCase,
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
@@ -175,6 +249,8 @@ internal class VideoPlayQueueBuilderTest {
         isPlaylist: Boolean = true,
         rebuildPlaylist: Boolean = true,
         parentHandle: Long = INVALID_HANDLE,
+        parentId: Int = OFFLINE_PARENT_ID,
+        localFilePath: String? = null,
     ) = VideoPlayerLaunchSource(
         contentUri = contentUri,
         handle = handle,
@@ -183,7 +259,36 @@ internal class VideoPlayQueueBuilderTest {
         isPlaylist = isPlaylist,
         rebuildPlaylist = rebuildPlaylist,
         parentHandle = parentHandle,
+        parentId = parentId,
+        localFilePath = localFilePath,
         sortOrder = SortOrder.ORDER_DEFAULT_ASC,
+    )
+
+    /**
+     * [extension] decides whether the entry counts as a playable video: `VideoFileTypeInfo` works
+     * out `isSupported` from it, and anything that is not a video gets an unknown type instead.
+     */
+    private fun offlineNode(
+        handle: Long,
+        name: String = "offline-$handle.mp4",
+        extension: String = "mp4",
+        isVideo: Boolean = true,
+    ) = OfflineFileInformation(
+        nodeInfo = OtherOfflineNodeInformation(
+            id = handle.toInt(),
+            path = "/offline",
+            name = name,
+            handle = handle.toString(),
+            isFolder = false,
+            lastModifiedTime = null,
+            parentId = OFFLINE_PARENT_ID,
+        ),
+        fileTypeInfo = if (isVideo) {
+            VideoFileTypeInfo("video/$extension", extension, 1.seconds)
+        } else {
+            UnknownFileTypeInfo("application/$extension", extension)
+        },
+        absolutePath = "/offline/$name",
     )
 
     private fun videoNode(
@@ -570,9 +675,264 @@ internal class VideoPlayQueueBuilderTest {
             }
         }
 
+    @Test
+    fun `test that invoke gathers the offline siblings under the folder a launch names`() =
+        runTest {
+            val tapped = mock<MediaItem>()
+            val sibling = mock<MediaItem>()
+            whenever(getOfflineNodesByParentIdUseCase(OFFLINE_PARENT_ID, null)).thenReturn(
+                listOf(offlineNode(TAPPED_HANDLE), offlineNode(OFFLINE_SIBLING_HANDLE))
+            )
+            whenever(videoNodeToMediaItemMapper(eq(TAPPED_HANDLE), any<Uri>(), anyOrNull()))
+                .thenReturn(tapped)
+            whenever(videoNodeToMediaItemMapper(eq(OFFLINE_SIBLING_HANDLE), any<Uri>(), anyOrNull()))
+                .thenReturn(sibling)
+
+            Mockito.mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(any())).thenReturn(mock<Uri>())
+
+                underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.Offline)).test {
+                    awaitItem()
+                    val full = awaitItem()
+
+                    assertThat(full.mediaItems).containsExactly(tapped, sibling).inOrder()
+                    assertThat(full.currentIndex).isEqualTo(0)
+                    awaitComplete()
+                }
+            }
+        }
+
+    @Test
+    fun `test that invoke leaves a non video offline file out of the queue`() = runTest {
+        whenever(getOfflineNodesByParentIdUseCase(OFFLINE_PARENT_ID, null)).thenReturn(
+            listOf(
+                offlineNode(TAPPED_HANDLE),
+                offlineNode(5L, name = "notes.pdf", extension = "pdf", isVideo = false),
+                // A video the player cannot decode; VideoFileTypeInfo reads that off the extension.
+                offlineNode(6L, name = "ancient.wmv", extension = "wmv"),
+            )
+        )
+
+        Mockito.mockStatic(Uri::class.java).use {
+            whenever(Uri.parse(any())).thenReturn(mock<Uri>())
+
+            underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.Offline)).test {
+                awaitItem()
+
+                assertThat(awaitItem().mediaItems).hasSize(1)
+                awaitComplete()
+            }
+        }
+    }
+
+    @Test
+    fun `test that invoke does not start a streaming server for an offline launch`() = runTest {
+        whenever(megaApiHttpServerIsRunningUseCase()).thenReturn(0)
+
+        underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.Offline)).test {
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        // Offline files are read off disk; a server would be started for nothing and left running.
+        verify(megaApiHttpServerStartUseCase, never())()
+        verify(megaApiFolderHttpServerStartUseCase, never())()
+    }
+
+    @Test
+    fun `test that invoke gathers the video files sitting beside an unzipped video`() = runTest {
+        val folder = File(tempDir, "unzipped").also { it.mkdirs() }
+        val tappedFile = File(folder, "a.mp4").also { it.writeText("a") }
+        File(folder, "b.mkv").writeText("b")
+        File(folder, "readme.txt").writeText("not a video")
+
+        val tapped = mock<MediaItem>()
+        val sibling = mock<MediaItem>()
+        whenever(videoNodeToMediaItemMapper(eq(ZIP_TAPPED_HANDLE), any<Uri>(), anyOrNull()))
+            .thenReturn(tapped)
+        whenever(videoNodeToMediaItemMapper(eq(ZIP_SIBLING_HANDLE), any<Uri>(), anyOrNull()))
+            .thenReturn(sibling)
+
+        Mockito.mockStatic(Uri::class.java).use {
+            val parsedUri = mock<Uri>()
+            whenever(Uri.parse(any())).thenReturn(parsedUri)
+            // A zip entry becomes a URI through Uri.fromFile, not Uri.parse.
+            whenever(Uri.fromFile(any())).thenReturn(parsedUri)
+
+            val source = launchSource(
+                sourceType = VideoPlayerLaunchSourceType.Zip,
+                handle = ZIP_TAPPED_HANDLE,
+                localFilePath = tappedFile.absolutePath,
+            )
+            underTest(source).test {
+                awaitItem()
+                val full = awaitItem()
+
+                // readme.txt is left out by extension — a zip folder carries no node to ask.
+                assertThat(full.mediaItems).containsExactly(tapped, sibling)
+                awaitComplete()
+            }
+        }
+    }
+
+    @Test
+    fun `test that invoke does not start a streaming server for a zip launch`() = runTest {
+        whenever(megaApiHttpServerIsRunningUseCase()).thenReturn(0)
+        val folder = File(tempDir, "zip-no-server").also { it.mkdirs() }
+        val tappedFile = File(folder, "a.mp4").also { it.writeText("a") }
+
+        Mockito.mockStatic(Uri::class.java).use {
+            val parsedUri = mock<Uri>()
+            whenever(Uri.parse(any())).thenReturn(parsedUri)
+            whenever(Uri.fromFile(any())).thenReturn(parsedUri)
+
+            val source = launchSource(
+                sourceType = VideoPlayerLaunchSourceType.Zip,
+                handle = ZIP_TAPPED_HANDLE,
+                localFilePath = tappedFile.absolutePath,
+            )
+            underTest(source).test { cancelAndIgnoreRemainingEvents() }
+        }
+
+        // An unzipped video is already on disk, same as an offline one.
+        verify(megaApiHttpServerStartUseCase, never())()
+        verify(megaApiFolderHttpServerStartUseCase, never())()
+    }
+
+    @Test
+    fun `test that invoke keeps a zip launch on its own when it carries no local path`() = runTest {
+        underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.Zip)).test {
+            awaitItem()
+            awaitComplete()
+        }
+    }
+
+    @Test
+    fun `test that invoke gathers the folder link children under the root when no parent is named`() =
+        runTest {
+            stubFolderLinkChildren(emptyList())
+
+            underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.FolderLink)).test {
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify(getVideosByParentHandleFromMegaApiFolderUseCase)(
+                parentHandle = ROOT_HANDLE,
+                order = SortOrder.ORDER_DEFAULT_ASC,
+            )
+        }
+
+    @Test
+    fun `test that invoke gathers the folder link children under the parent a launch names`() =
+        runTest {
+            val parent = folderNode(PARENT_HANDLE)
+            whenever(getParentNodeFromMegaApiFolderUseCase(PARENT_HANDLE)).thenReturn(parent)
+            whenever(getVideosByParentHandleFromMegaApiFolderUseCase(any(), any()))
+                .thenReturn(emptyList())
+
+            val source = launchSource(
+                sourceType = VideoPlayerLaunchSourceType.FolderLink,
+                parentHandle = PARENT_HANDLE,
+            )
+            underTest(source).test { cancelAndIgnoreRemainingEvents() }
+
+            verify(getVideosByParentHandleFromMegaApiFolderUseCase)(
+                parentHandle = PARENT_HANDLE,
+                order = SortOrder.ORDER_DEFAULT_ASC,
+            )
+        }
+
+    @Test
+    fun `test that invoke asks the folder API for a stream when the folder link is not logged in`() =
+        runTest {
+            whenever(hasCredentialsUseCase()).thenReturn(false)
+            stubFolderLinkChildren(listOf(videoNode(TAPPED_HANDLE)))
+
+            Mockito.mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(any())).thenReturn(mock<Uri>())
+
+                underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.FolderLink)).test {
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+
+            // Logged out, only the folder instance holds the node, so only it can hand out a link.
+            verify(getLocalFolderLinkFromMegaApiFolderUseCase)(TAPPED_HANDLE)
+            verify(getLocalFolderLinkFromMegaApiUseCase, never())(any())
+        }
+
+    @Test
+    fun `test that invoke asks the main API for a stream when the folder link is logged in`() =
+        runTest {
+            stubFolderLinkChildren(listOf(videoNode(TAPPED_HANDLE)))
+
+            Mockito.mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(any())).thenReturn(mock<Uri>())
+
+                underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.FolderLink)).test {
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+
+            verify(getLocalFolderLinkFromMegaApiUseCase)(TAPPED_HANDLE)
+            verify(getLocalFolderLinkFromMegaApiFolderUseCase, never())(any())
+        }
+
+    @Test
+    fun `test that invoke starts the folder API server when the folder link is not logged in`() =
+        runTest {
+            whenever(hasCredentialsUseCase()).thenReturn(false)
+            whenever(megaApiFolderHttpServerIsRunningUseCase()).thenReturn(0)
+            whenever(getRootNodeFromMegaApiFolderUseCase()).thenReturn(null)
+
+            underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.FolderLink)).test {
+                awaitItem()
+                // Ownership goes out before the siblings resolve, so it is not lost if the player
+                // is closed while they are still being fetched.
+                assertThat(awaitItem().startedStreamingServer).isTrue()
+                awaitComplete()
+            }
+
+            verify(megaApiFolderHttpServerStartUseCase)()
+            verify(megaApiHttpServerStartUseCase, never())()
+        }
+
+    @Test
+    fun `test that invoke starts the main server when the folder link is logged in`() = runTest {
+        whenever(megaApiHttpServerIsRunningUseCase()).thenReturn(0)
+        whenever(getRootNodeFromMegaApiFolderUseCase()).thenReturn(null)
+
+        underTest(launchSource(sourceType = VideoPlayerLaunchSourceType.FolderLink)).test {
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(megaApiHttpServerStartUseCase)()
+        verify(megaApiFolderHttpServerStartUseCase, never())()
+    }
+
+    /** Built on its own line: a mock stubbed inside `thenReturn` breaks the outer stubbing. */
+    private fun folderNode(handle: Long) = mock<FileNode> {
+        on { id }.thenReturn(NodeId(handle))
+    }
+
+    private suspend fun stubFolderLinkChildren(children: List<TypedVideoNode>) {
+        val root = folderNode(ROOT_HANDLE)
+        whenever(getRootNodeFromMegaApiFolderUseCase()).thenReturn(root)
+        whenever(getVideosByParentHandleFromMegaApiFolderUseCase(any(), any()))
+            .thenReturn(children)
+    }
+
     private companion object {
         const val TAPPED_HANDLE = 2L
         const val PARENT_HANDLE = 77L
         const val ROOT_HANDLE = 99L
+        const val OFFLINE_PARENT_ID = 42
+        const val OFFLINE_SIBLING_HANDLE = 5L
+
+        /** A zip entry's id is its file name's hash, which is what the builder keys it on. */
+        val ZIP_TAPPED_HANDLE = "a.mp4".hashCode().toLong()
+        val ZIP_SIBLING_HANDLE = "b.mkv".hashCode().toLong()
+
+        /** Stands in for the real name classifier, which is not available in a JVM test. */
+        val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "avi", "mov", "webm")
     }
 }
