@@ -766,6 +766,95 @@ internal class VideoPlayerViewModelTest {
         verify(audioPlayerInterruption).pause()
     }
 
+    /**
+     * Backgrounding reads the state the screen last showed, so the click-style tests above apply
+     * here too: the value only stands while something is collecting.
+     */
+    private suspend fun backgroundWith(playWhenReady: Boolean) {
+        playerState.value = VideoControllerState(playWhenReady = playWhenReady)
+        underTest.uiState.test {
+            awaitUntilPlayWhenReady(playWhenReady)
+            underTest.onScreenBackgrounded()
+        }
+    }
+
+    @Test
+    fun `test that onScreenBackgrounded pauses without user intent when playback is running`() =
+        runTest {
+            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            backgroundWith(playWhenReady = true)
+
+            verify(gateway).pauseWithoutUserIntent()
+            // The plain pause is what the button uses, and it is the one Media3 attributes to the
+            // user — reaching for it here is the bug this whole path exists to avoid.
+            verify(gateway, never()).pause()
+        }
+
+    @Test
+    fun `test that onScreenBackgrounded does not pause when playback is already paused`() =
+        runTest {
+            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            backgroundWith(playWhenReady = false)
+
+            verify(gateway, never()).pauseWithoutUserIntent()
+            verify(gateway, never()).pause()
+        }
+
+    @Test
+    fun `test that onScreenForegrounded resumes playback that was running when the screen went away`() =
+        runTest {
+            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+            backgroundWith(playWhenReady = true)
+
+            underTest.onScreenForegrounded()
+
+            verify(gateway).play()
+        }
+
+    @Test
+    fun `test that onScreenForegrounded does not resume playback the user had paused before leaving`() =
+        runTest {
+            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+            backgroundWith(playWhenReady = false)
+
+            underTest.onScreenForegrounded()
+
+            verify(gateway, never()).play()
+        }
+
+    @Test
+    fun `test that onScreenForegrounded resumes only the return that followed a backgrounded playback`() =
+        runTest {
+            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+            backgroundWith(playWhenReady = true)
+
+            underTest.onScreenForegrounded()
+            // A second start without an intervening stop: the screen is already showing, and
+            // playback may since have been paused by the user.
+            underTest.onScreenForegrounded()
+
+            verify(gateway, times(1)).play()
+        }
+
+    @Test
+    fun `test that onScreenBackgrounded does nothing when the launch was rejected`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource(fileName = null))
+        initViewModel()
+
+        underTest.onScreenBackgrounded()
+        underTest.onScreenForegrounded()
+
+        verify(gateway, never()).pauseWithoutUserIntent()
+        verify(gateway, never()).play()
+    }
+
     private companion object {
         const val LAUNCH_ID = "launch-id"
         const val TEST_HANDLE = 123456L

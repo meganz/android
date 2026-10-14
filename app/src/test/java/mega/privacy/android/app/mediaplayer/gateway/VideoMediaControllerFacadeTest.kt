@@ -420,6 +420,64 @@ internal class VideoMediaControllerFacadeTest {
     }
 
     @Test
+    fun `test that pauseWithoutUserIntent stops playback on the controller`() {
+        connected()
+
+        underTest.pauseWithoutUserIntent()
+
+        verify(controller).pause()
+    }
+
+    @Test
+    fun `test that a pause without user intent is not recorded as a user request`() = runTest {
+        connected()
+
+        underTest.pauseWithoutUserIntent()
+        // Media3 reports this pause exactly as it reports the pause button's, which is what the
+        // suppression exists to tell apart.
+        underTest.playerListener.onPlayWhenReadyChanged(
+            false,
+            Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
+        )
+
+        underTest.playerState.test {
+            assertThat(awaitItem().pausedByUserRequest).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that the suppression covers only the pause that asked for it`() = runTest {
+        connected()
+
+        underTest.pauseWithoutUserIntent()
+        underTest.playerListener.onPlayWhenReadyChanged(
+            false,
+            Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
+        )
+        // The user presses pause afterwards. Left latched, the suppression would swallow this one
+        // too and playback would resume behind their back.
+        underTest.pause()
+        underTest.playerListener.onPlayWhenReadyChanged(
+            false,
+            Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
+        )
+
+        underTest.playerState.test {
+            assertThat(awaitItem().pausedByUserRequest).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that pauseWithoutUserIntent drops a play that was waiting for the connection`() {
+        underTest.play()
+        underTest.pauseWithoutUserIntent()
+
+        connected()
+
+        verify(controller, never()).play()
+    }
+
+    @Test
     fun `test that pause drops a play that was waiting for the connection`() {
         // Pausing before the controller arrives cannot reach the player, but it must still beat
         // the held play, or the video starts the moment the connection lands.

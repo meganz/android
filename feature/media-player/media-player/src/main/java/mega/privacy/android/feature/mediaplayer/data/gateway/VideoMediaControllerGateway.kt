@@ -54,6 +54,17 @@ interface VideoMediaControllerGateway {
     fun pause()
 
     /**
+     * Pauses the way [pause] does, but without recording it as something the user asked for.
+     *
+     * Media3 attributes every pause the app requests to the user, which is the right answer for
+     * the pause button and the wrong one for a pause the user had no part in — leaving the screen,
+     * an interruption. [VideoControllerState.pausedByUserRequest] is what later decides whether
+     * playback may resume on its own, so a pause attributed to the user here would strand the
+     * video paused once that decision has a consumer.
+     */
+    fun pauseWithoutUserIntent()
+
+    /**
      * Moves playback to [positionMs] within the current item.
      *
      * The caller is responsible for keeping [positionMs] within the item: the player clamps out

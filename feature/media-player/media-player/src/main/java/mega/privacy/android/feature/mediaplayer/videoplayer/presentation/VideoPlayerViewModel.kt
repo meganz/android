@@ -53,6 +53,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     private var hasStartedPlayback = false
     private var hasSetPlaySources = false
 
+    /** Whether playback was running when the screen went away, and so should start again on return. */
+    private var resumePlaybackOnReturn = false
+
     /**
      * Whether building the queue started the streaming server, which makes this player responsible
      * for stopping it — on top of the launch's own `needStopHttpServer`, which covers the server
@@ -290,6 +293,33 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
 
     /** @see onPreviousClick */
     fun onNextClick() = withResolvedLaunch { gateway.skipToNext() }
+
+    /**
+     * Pauses what the user walked away from, and records that it was running.
+     *
+     * A video the user cannot see should not keep playing, and the player outlives this screen —
+     * it belongs to a service, so nothing else stops it. Paused without user attribution so the
+     * resume below stays distinguishable from the user having pressed pause before leaving.
+     */
+    fun onScreenBackgrounded() {
+        val state = uiState.value as? VideoPlayerUiState.Data ?: return
+        // Only playback that was actually running is resumed, so a video the user paused before
+        // leaving stays paused on return. Nothing to suppress or restore in that case either.
+        resumePlaybackOnReturn = state.playWhenReady
+        if (state.playWhenReady) gateway.pauseWithoutUserIntent()
+    }
+
+    /**
+     * Resumes what [onScreenBackgrounded] paused, and only that.
+     *
+     * The flag is cleared whether or not anything resumes, so a later return that followed a pause
+     * the user made cannot replay a decision taken on the way out.
+     */
+    fun onScreenForegrounded() {
+        if (!resumePlaybackOnReturn) return
+        resumePlaybackOnReturn = false
+        gateway.play()
+    }
 
     /**
      * Runs [action] only once the launch has resolved to something playable. A rejected launch

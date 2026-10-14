@@ -82,6 +82,13 @@ internal class VideoMediaControllerFacade @Inject constructor(
 
     private var pendingSources: PlaySources? = null
     private var pendingPlay = false
+
+    /**
+     * Set for the one `onPlayWhenReadyChanged` that [pauseWithoutUserIntent] is about to cause, so
+     * that pause alone is not read as the user's. Both the request and the callback run on the
+     * application looper, so the callback that clears it is always the one the request produced.
+     */
+    private var suppressUserPauseAttribution = false
     private var pendingSurface: TextureView? = null
 
     private data class PlaySources(val mediaItems: List<MediaItem>, val startIndex: Int)
@@ -103,11 +110,14 @@ internal class VideoMediaControllerFacade @Inject constructor(
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            val wasSuppressed = suppressUserPauseAttribution
+            suppressUserPauseAttribution = false
             updateState {
                 copy(
                     playWhenReady = playWhenReady,
                     pausedByUserRequest = !playWhenReady &&
-                            reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
+                            reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST &&
+                            !wasSuppressed,
                 )
             }
         }
@@ -249,6 +259,7 @@ internal class VideoMediaControllerFacade @Inject constructor(
         pendingSources = null
         pendingPlay = false
         pendingSurface = null
+        suppressUserPauseAttribution = false
         updateState { copy(isPlayerUnavailable = true) }
     }
 
@@ -371,6 +382,21 @@ internal class VideoMediaControllerFacade @Inject constructor(
             pendingPlay = false
             return
         }
+        ctrl.pause()
+    }
+
+    @MainThread
+    override fun pauseWithoutUserIntent() {
+        if (isReleased) return
+        val ctrl = controller
+        if (ctrl == null) {
+            pendingPlay = false
+            return
+        }
+        // Media3 answers USER_REQUEST for this pause like any other, so the callback cannot tell
+        // it apart. Cleared in the callback rather than here: the controller delivers it on the
+        // application looper, so it has not run by the time pause() returns.
+        suppressUserPauseAttribution = true
         ctrl.pause()
     }
 

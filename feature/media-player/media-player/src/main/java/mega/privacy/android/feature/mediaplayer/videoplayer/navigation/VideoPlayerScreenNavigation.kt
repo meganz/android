@@ -4,6 +4,7 @@ import android.os.Parcelable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -42,6 +43,17 @@ internal fun EntryProviderScope<NavKey>.videoPlayerScreen(
             creationCallback = { factory -> factory.create(navKey.launchId) }
         )
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+        // Stop and start rather than pause and resume: the player keeps running behind a dialog or
+        // the recents overlay, which is what pausing on every lost focus would wrongly interrupt.
+        // Here rather than in the screen, which takes no ViewModel.
+        // A configuration change runs this too, because it stops and starts the lifecycle: the
+        // video pauses and starts again while the screen is rebuilt. A rotation test on a device
+        // showed no interruption, so the round trip is accepted rather than special-cased.
+        LifecycleStartEffect(viewModel) {
+            viewModel.onScreenForegrounded()
+            onStopOrDispose { viewModel.onScreenBackgrounded() }
+        }
 
         // Leaving is the whole response to an unusable launch, and it belongs here rather than in
         // the screen: the screen never takes a navigation handler. Keyed on the decision rather
