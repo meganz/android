@@ -31,6 +31,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
@@ -226,6 +227,11 @@ abstract class NodeExplorerSharedViewModel(
                     searchParameters = SearchParameters(
                         query = query,
                         searchTarget = nodeSourceTypeToSearchTargetMapper(args.nodeSourceType),
+                        searchCategory = if (args.nodeSourceType == NodeSourceType.FAVOURITES) {
+                            SearchCategory.FAVOURITES
+                        } else {
+                            SearchCategory.ALL
+                        },
                         description = query,
                     ),
                 )

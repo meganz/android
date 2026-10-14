@@ -10,9 +10,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
@@ -31,7 +33,9 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
@@ -204,6 +208,28 @@ class FavouritesExplorerViewModelTest {
             assertThat(actual.searchItems.map { it.node }).containsExactly(match)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `test that onSearchQuery limits the search to the favourites category`() = runTest {
+        whenever(nodeSourceTypeToSearchTargetMapper(any())) doReturn SearchTarget.ROOT_NODES
+        whenever { searchUseCase(any(), any(), any()) } doReturn emptyList()
+
+        initViewModel(showFiles = true)
+
+        viewModel.uiState.test {
+            awaitData()
+            viewModel.onSearchQuery("spec")
+            awaitDataUntil {
+                it.searchedQuery == "spec" && it.searchLoadingState == NodesLoadingState.FullyLoaded
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(searchUseCase).invoke(
+            parentHandle = any(),
+            nodeSourceType = eq(NodeSourceType.FAVOURITES),
+            searchParameters = argThat { searchCategory == SearchCategory.FAVOURITES },
+        )
     }
 
     private suspend fun ReceiveTurbine<NodeExplorerUiState>.awaitData(): NodeExplorerUiState.Data {
