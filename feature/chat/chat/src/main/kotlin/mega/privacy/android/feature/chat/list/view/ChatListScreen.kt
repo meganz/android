@@ -395,7 +395,7 @@ internal fun ChatListScreenContent(
                     .fillMaxSize()
                     .testTag(CHAT_LIST_TAB_ROW_TAG),
                 contentPadding = paddingValues.excludingBottomPadding(),
-                initialSelectedIndex = if (showMeetingTab) MEETINGS_TAB_INDEX else CHATS_TAB_INDEX,
+                initialSelectedIndex = selectedTabIndex,
                 onTabSelected = { index ->
                     if (index == selectedTabIndex) {
                         if (index == MEETINGS_TAB_INDEX) {

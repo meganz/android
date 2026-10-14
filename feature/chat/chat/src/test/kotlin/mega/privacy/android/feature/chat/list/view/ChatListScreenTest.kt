@@ -11,6 +11,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -63,6 +67,9 @@ class ChatListScreenTest {
 
     private val meetingsTabLabel: String
         get() = composeRule.activity.getString(sharedR.string.chat_tab_meetings_title)
+
+    private val chatsTabLabel: String
+        get() = composeRule.activity.getString(sharedR.string.general_chats_label)
 
     private object OtherSectionNavKey : NavKey
 
@@ -182,6 +189,42 @@ class ChatListScreenTest {
 
         composeRule.onNodeWithTag(CHAT_LIST_MEETING_FAB_TAG).assertIsDisplayed()
         composeRule.onNodeWithTag(CHAT_LIST_FAB_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the tab row shows the selected tab when it is created again`() {
+        var uiState by mutableStateOf<ChatListUiState>(populatedState())
+        composeRule.setContent {
+            CompositionLocalProvider(LocalTopLevelNavKeyClass provides ChatListNavKey::class) {
+                AndroidThemeForPreviews {
+                    ChatListScreen(
+                        uiState = uiState,
+                        showMeetingTab = true,
+                        onBackClick = {},
+                        onItemClick = {},
+                        onNewChatClick = {},
+                        onInviteFriendClick = {},
+                        onMeetingActionClick = {},
+                        onArchivedClick = {},
+                        onOpenLinkClick = {},
+                        onSearchQueryChange = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNode(
+            hasText(chatsTabLabel) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        ).performClick()
+        composeRule.waitForIdle()
+        uiState = ChatListUiState.Loading
+        composeRule.waitForIdle()
+        uiState = populatedState()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(CHAT_LIST_FAB_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(CHAT_LIST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(MEETING_LIST_TAG).assertDoesNotExist()
     }
 
     @Test

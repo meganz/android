@@ -40,7 +40,7 @@ class ChatNavItem(
 ) : MainNavItem, Flagged {
     override val id: String = "chat"
     override val feature: Feature = ApiFeatures.CustomisableBottomNavigation
-    override val destination: MainNavItemNavKey = ChatListNavKey(showMeetingTab = true)
+    override val destination: MainNavItemNavKey = ChatListNavKey()
     override val screen: EntryProviderScope<NavKey>.(NavigationHandler, NavigationUiController, TransferHandler) -> Unit =
         { navigationHandler, _, _ ->
             chatListScreen(navigationHandler = navigationHandler)
