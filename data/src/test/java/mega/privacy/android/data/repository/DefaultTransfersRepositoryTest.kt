@@ -19,6 +19,7 @@ import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.gateway.WorkManagerGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.listener.OptionalMegaTransferListenerInterface
 import mega.privacy.android.data.mapper.node.MegaNodeMapper
@@ -80,6 +81,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -88,6 +90,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import java.io.IOException
 import java.math.BigInteger
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
@@ -112,6 +115,7 @@ class DefaultTransfersRepositoryTest {
     private val completedTransferPendingTransferMapper =
         mock<CompletedTransferPendingTransferMapper>()
     private val localStorageGateway: MegaLocalStorageGateway = mock()
+    private val accountPreferencesGateway = mock<AccountPreferencesGateway>()
     private val workerManagerGateway = mock<WorkManagerGateway>()
     private val megaLocalRoomGateway = mock<MegaLocalRoomGateway>()
     private val cancelTokenProvider = mock<CancelTokenProvider>()
@@ -133,8 +137,12 @@ class DefaultTransfersRepositoryTest {
     }
 
 
-    private suspend fun createDefaultTransfersRepository(paused: Boolean = false): DefaultTransfersRepository {
-        //need to stub this method as it's called on init
+    private suspend fun createDefaultTransfersRepository(
+        paused: Boolean = false,
+        storedPaused: Boolean? = paused,
+    ): DefaultTransfersRepository {
+        //need to stub these methods as they are called on init
+        whenever(accountPreferencesGateway.isTransfersPaused()).thenReturn(storedPaused)
         whenever(localStorageGateway.getTransferQueueStatus()).thenReturn(paused)
         whenever(monitorFetchNodesFinishUseCase()).thenReturn(flowOf(true))
         stubPauseTransfers(paused)
@@ -150,6 +158,7 @@ class DefaultTransfersRepositoryTest {
             completedTransferMapper = completedTransferMapper,
             completedTransferPendingTransferMapper = completedTransferPendingTransferMapper,
             localStorageGateway = localStorageGateway,
+            accountPreferencesGateway = accountPreferencesGateway,
             workerManagerGateway = workerManagerGateway,
             megaLocalRoomGateway = megaLocalRoomGateway,
             cancelTokenProvider = cancelTokenProvider,
@@ -174,6 +183,7 @@ class DefaultTransfersRepositoryTest {
             transferMapper,
             pausedTransferEventMapper,
             localStorageGateway,
+            accountPreferencesGateway,
             workerManagerGateway,
             megaLocalRoomGateway,
             cancelTokenProvider,
@@ -1046,12 +1056,58 @@ class DefaultTransfersRepositoryTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `test that paused transfers initial value is changed when MegaLocalStorageGateway indicates it should be paused`(
+    fun `test that paused transfers initial value is changed when account preferences indicate it should be paused`(
         expected: Boolean,
     ) = runTest {
         //creating a new instance of DefaultTransfersRepository because monitorPausedTransfers is cached
         val flow = createDefaultTransfersRepository(expected).monitorPausedTransfers()
         assertThat(flow.value).isEqualTo(expected)
+        verify(localStorageGateway, never()).getTransferQueueStatus()
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `test that paused transfers initial value uses and saves the legacy value when account preferences has none`(
+        legacy: Boolean,
+    ) = runTest {
+        val flow = createDefaultTransfersRepository(paused = legacy, storedPaused = null)
+            .monitorPausedTransfers()
+
+        assertThat(flow.value).isEqualTo(legacy)
+        verify(accountPreferencesGateway, atLeastOnce()).setTransfersPaused(legacy)
+    }
+
+    @Test
+    fun `test that paused transfers initial value uses the legacy value when saving it fails`() =
+        runTest {
+            whenever(accountPreferencesGateway.setTransfersPaused(true))
+                .thenAnswer { throw IOException() }
+
+            val flow = createDefaultTransfersRepository(paused = true, storedPaused = null)
+                .monitorPausedTransfers()
+
+            assertThat(flow.value).isTrue()
+        }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `test that pauseTransfers saves the result in account preferences`(
+        isPause: Boolean,
+    ) = runTest {
+        stubPauseTransfers(isPause)
+
+        underTest.pauseTransfers(isPause)
+
+        verify(accountPreferencesGateway).setTransfersPaused(isPause)
+    }
+
+    @Test
+    fun `test that pauseTransfers returns the result when saving it fails`() = runTest {
+        stubPauseTransfers(true)
+        whenever(accountPreferencesGateway.setTransfersPaused(true))
+            .thenAnswer { throw IOException() }
+
+        assertThat(underTest.pauseTransfers(true)).isTrue()
     }
 
     @ParameterizedTest
@@ -1720,7 +1776,7 @@ class DefaultTransfersRepositoryTest {
         underTest.resetPauseTransfers()
         val flow1 = underTest.monitorPausedTransfers()
         assertThat(flow1.value).isFalse()
-        verify(localStorageGateway).setTransferQueueStatus(false)
+        verify(accountPreferencesGateway).setTransfersPaused(false)
         val flow2 = underTest.monitorAskedResumeTransfers()
         assertThat(flow2.value).isFalse()
     }

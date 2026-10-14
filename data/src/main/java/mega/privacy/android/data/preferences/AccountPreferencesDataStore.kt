@@ -39,6 +39,7 @@ private const val TRANSFER_QUOTA_WARNING_SHOWN_DAY = "TRANSFER_QUOTA_WARNING_SHO
 private const val ACCOUNT_DETAILS_TIMESTAMP = "ACCOUNT_DETAILS_TIMESTAMP"
 private const val EXTENDED_ACCOUNT_DETAILS_TIMESTAMP = "EXTENDED_ACCOUNT_DETAILS_TIMESTAMP"
 private const val SHOW_COPYRIGHT = "SHOW_COPYRIGHT"
+private const val TRANSFERS_PAUSED = "TRANSFERS_PAUSED"
 private const val ASK_BEFORE_LARGE_DOWNLOADS = "ASK_BEFORE_LARGE_DOWNLOADS"
 
 private val Context.accountPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -72,6 +73,7 @@ class AccountPreferencesDataStore @Inject constructor(
     private val extendedAccountDetailsTimeStampKey =
         longPreferencesKey(EXTENDED_ACCOUNT_DETAILS_TIMESTAMP)
     private val showCopyrightKey = booleanPreferencesKey(SHOW_COPYRIGHT)
+    private val transfersPausedKey = booleanPreferencesKey(TRANSFERS_PAUSED)
     private val askBeforeLargeDownloadsKey = booleanPreferencesKey(ASK_BEFORE_LARGE_DOWNLOADS)
 
     override suspend fun setDisplay2FADialog(show2FA: Boolean) {
@@ -209,6 +211,19 @@ class AccountPreferencesDataStore @Inject constructor(
         withContext(ioDispatcher) {
             context.accountPreferencesDataStore.edit {
                 it[showCopyrightKey] = show
+            }
+        }
+    }
+
+    override suspend fun isTransfersPaused(): Boolean? =
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.monitor(transfersPausedKey).firstOrNull()
+        }
+
+    override suspend fun setTransfersPaused(paused: Boolean) {
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.edit {
+                it[transfersPausedKey] = paused
             }
         }
     }

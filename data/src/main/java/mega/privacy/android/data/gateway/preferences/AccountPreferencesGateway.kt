@@ -147,6 +147,21 @@ interface AccountPreferencesGateway {
     suspend fun setShowCopyright(show: Boolean)
 
     /**
+     * Get whether the user paused all transfers
+     *
+     * @return the stored value, or null if it has not been stored yet
+     */
+    suspend fun isTransfersPaused(): Boolean?
+
+    /**
+     * Set whether the user paused all transfers, so the pause can be applied again on the next
+     * app start
+     *
+     * @param paused true if all transfers are paused, false otherwise
+     */
+    suspend fun setTransfersPaused(paused: Boolean)
+
+    /**
      * Get whether to ask for confirmation before downloading large files
      *
      * @return the stored value, or null if it has not been stored yet

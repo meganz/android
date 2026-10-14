@@ -57,11 +57,11 @@ interface DatabaseHandler {
     var myChatFilesFolderHandle: Long
 
     /**
-     * Set the status of the transfer queue.
+     * Get the status of the transfer queue.
      *
-     * @param transferQueueStatus True if the queue is paused, false otherwise.
+     * @return True if the queue is paused, false otherwise.
      */
-    var transferQueueStatus: Boolean
+    val transferQueueStatus: Boolean
 
     /**
      * Saves attributes in DB.

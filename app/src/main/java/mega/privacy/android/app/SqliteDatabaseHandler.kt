@@ -820,23 +820,10 @@ class SqliteDatabaseHandler @Inject constructor(
      *
      * @return True if the queue is paused, false otherwise.
      */
-    /**
-     * Set the status of the transfer queue.
-     *
-     * @param transferQueueStatus True if the queue is paused, false otherwise.
-     */
-    override var transferQueueStatus: Boolean
+    override val transferQueueStatus: Boolean
         get() {
             Timber.i("Getting the storage state from DB")
             return getBooleanValue(TABLE_ATTRIBUTES, KEY_TRANSFER_QUEUE_STATUS, false)
-        }
-        set(transferQueueStatus) {
-            Timber.i("Setting the storage state in the DB")
-            setStringValue(
-                TABLE_ATTRIBUTES,
-                KEY_TRANSFER_QUEUE_STATUS,
-                transferQueueStatus.toString()
-            )
         }
 
     override fun clearCredentials() {

@@ -226,14 +226,10 @@ interface MegaLocalStorageGateway {
     suspend fun clearAttributes()
 
     /**
-     * Set transfer queue status
-     *
-     * @param isPause
-     */
-    suspend fun setTransferQueueStatus(isPause: Boolean)
-
-    /**
      * Get transfer queue status
+     *
+     * Only read to migrate the value to
+     * [mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway].
      *
      * @return true if is paused, false otherwise
      */

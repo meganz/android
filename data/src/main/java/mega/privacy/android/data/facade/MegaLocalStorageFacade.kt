@@ -189,11 +189,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
         dbHandler.get().clearAttributes()
     }
 
-    override suspend fun setTransferQueueStatus(isPause: Boolean) =
-        withContext(databaseDispatcher) {
-            dbHandler.get().transferQueueStatus = isPause
-        }
-
     override suspend fun getTransferQueueStatus() = withContext(databaseDispatcher) {
         dbHandler.get().transferQueueStatus
     }

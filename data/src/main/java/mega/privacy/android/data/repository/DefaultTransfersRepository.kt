@@ -31,6 +31,7 @@ import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.gateway.WorkManagerGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.listener.OptionalMegaTransferListenerInterface
 import mega.privacy.android.data.mapper.node.MegaNodeMapper
@@ -98,6 +99,7 @@ import kotlin.time.Instant
  * @param transferMapper [TransferEventMapper]
  * @param appEventGateway [AppEventGateway]
  * @param localStorageGateway [MegaLocalStorageGateway]
+ * @param accountPreferencesGateway [AccountPreferencesGateway]
  */
 @OptIn(ExperimentalTime::class)
 @Singleton
@@ -112,6 +114,7 @@ internal class DefaultTransfersRepository @Inject constructor(
     private val activeTransferTotalsMapper: ActiveTransferTotalsMapper,
     private val appEventGateway: AppEventGateway,
     private val localStorageGateway: MegaLocalStorageGateway,
+    private val accountPreferencesGateway: AccountPreferencesGateway,
     private val workerManagerGateway: WorkManagerGateway,
     private val megaLocalRoomGateway: MegaLocalRoomGateway,
     private val completedTransferMapper: CompletedTransferMapper,
@@ -151,11 +154,24 @@ internal class DefaultTransfersRepository @Inject constructor(
         //pause transfers if db indicates it should be paused
         scope.launch {
             monitorFetchNodesFinishUseCase().collect {
-                if (localStorageGateway.getTransferQueueStatus()) {
+                if (isTransfersPaused()) {
                     pauseTransfers(true)
                 }
             }
         }
+    }
+
+    private suspend fun isTransfersPaused(): Boolean =
+        accountPreferencesGateway.isTransfersPaused()
+            ?: localStorageGateway.getTransferQueueStatus().also { saveTransfersPaused(it) }
+
+    /**
+     * A failed save must not fail the pause or resume, because the SDK has already applied it.
+     * The only effect is that the pause is not applied again on the next app start.
+     */
+    private suspend fun saveTransfersPaused(paused: Boolean) {
+        runCatching { accountPreferencesGateway.setTransfersPaused(paused) }
+            .onFailure { Timber.w(it, "Failed to save transfersPaused") }
     }
 
     override suspend fun onLogoutSuccess() {
@@ -722,14 +738,14 @@ internal class DefaultTransfersRepository @Inject constructor(
         }
 
         monitorPausedTransfers.emit(isPauseResponse)
-        localStorageGateway.setTransferQueueStatus(isPauseResponse)
+        saveTransfersPaused(isPauseResponse)
         monitorAskedResumeTransfers.emit(false)
         return@withContext isPauseResponse
     }
 
     override suspend fun resetPauseTransfers() = withContext(ioDispatcher) {
         monitorPausedTransfers.emit(false)
-        localStorageGateway.setTransferQueueStatus(false)
+        saveTransfersPaused(false)
         monitorAskedResumeTransfers.emit(false)
     }
 
