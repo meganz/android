@@ -80,20 +80,40 @@ enum class ContactAttachmentPrimaryAction {
 /**
  * Feedback messages surfaced by the contact attachment screen.
  */
-enum class ContactAttachmentMessage {
+sealed interface ContactAttachmentMessage {
 
     /**
-     * The invitation(s) were sent.
+     * Every invitation was sent.
      */
-    ContactsInvited,
+    data object InvitesSent : ContactAttachmentMessage
+
+    /**
+     * Every invited user had already sent the current user an invitation.
+     *
+     * @property count Number of users who had already invited the current user.
+     */
+    data class InvitesAlreadyReceived(val count: Int) : ContactAttachmentMessage
+
+    /**
+     * Some invitations were sent and the rest went to users who had already sent the current user
+     * an invitation.
+     *
+     * @property sentCount Number of invitations that were sent.
+     */
+    data class SomeInvitesSent(val sentCount: Int) : ContactAttachmentMessage
+
+    /**
+     * No invitation was sent, because the request failed or the addresses cannot be invited.
+     */
+    data object InvitesNotSent : ContactAttachmentMessage
 
     /**
      * The conversation could not be created.
      */
-    StartConversationError,
+    data object StartConversationError : ContactAttachmentMessage
 
     /**
      * The tapped attached user is not a visible contact.
      */
-    UserNotAContact,
+    data object UserNotAContact : ContactAttachmentMessage
 }

@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.contact.attachment.view
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,23 +68,14 @@ internal fun ContactAttachmentScreen(
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = LocalSnackBarHostState.current
-    val notAContactMessage = stringResource(sharedR.string.alert_user_is_not_contact)
-    val invitesSentMessage = stringResource(sharedR.string.contacts_invites_sent)
-    val startConversationErrorMessage =
-        stringResource(sharedR.string.contact_info_create_chat_error)
+    val resources = LocalResources.current
 
     if (state is ContactAttachmentUiState.Data) {
         EventEffect(
             event = state.messageEvent,
             onConsumed = onMessageEventConsumed,
         ) { message ->
-            snackbarHostState?.showAutoDurationSnackbar(
-                when (message) {
-                    ContactAttachmentMessage.ContactsInvited -> invitesSentMessage
-                    ContactAttachmentMessage.StartConversationError -> startConversationErrorMessage
-                    ContactAttachmentMessage.UserNotAContact -> notAContactMessage
-                }
-            )
+            snackbarHostState?.showAutoDurationSnackbar(message.text(resources))
         }
     }
 
@@ -150,6 +143,36 @@ internal fun ContactAttachmentScreen(
             },
         )
     }
+}
+
+/**
+ * The snackbar wording for a feedback message, picking the singular or plural resource from the
+ * counts the message carries.
+ */
+private fun ContactAttachmentMessage.text(resources: Resources): String = when (this) {
+    ContactAttachmentMessage.InvitesSent ->
+        resources.getString(sharedR.string.contacts_invites_sent)
+
+    is ContactAttachmentMessage.InvitesAlreadyReceived -> if (count == 1) {
+        resources.getString(sharedR.string.contacts_invite_already_received)
+    } else {
+        resources.getString(sharedR.string.contacts_invites_already_received)
+    }
+
+    is ContactAttachmentMessage.SomeInvitesSent -> resources.getQuantityString(
+        sharedR.plurals.contacts_invites_sent_but_others_already_received,
+        sentCount,
+        sentCount,
+    )
+
+    ContactAttachmentMessage.InvitesNotSent ->
+        resources.getString(sharedR.string.general_text_error)
+
+    ContactAttachmentMessage.StartConversationError ->
+        resources.getString(sharedR.string.contact_info_create_chat_error)
+
+    ContactAttachmentMessage.UserNotAContact ->
+        resources.getString(sharedR.string.alert_user_is_not_contact)
 }
 
 @Composable

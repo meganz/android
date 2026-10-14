@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.contacts.AttachedContact
+import mega.privacy.android.domain.entity.contacts.InviteContactRequest
 import mega.privacy.android.domain.usecase.chat.StartConversationUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactsAttachedToChatMessageUseCase
 import mega.privacy.android.domain.usecase.contact.InviteContactWithEmailsUseCase
@@ -147,9 +148,35 @@ internal class ContactAttachmentViewModel @AssistedInject constructor(
     private fun invite(emails: List<String>) {
         if (emails.isEmpty()) return
         viewModelScope.launch {
-            runCatching { inviteContactWithEmailsUseCase(emails) }
+            val message = runCatching { inviteContactWithEmailsUseCase(emails) }
                 .onFailure { Timber.e(it, "Failed to invite contacts") }
-            messageEventChannel.send(triggered(ContactAttachmentMessage.ContactsInvited))
+                .fold(
+                    onSuccess = { results -> results.toMessage(emails.size) },
+                    onFailure = { ContactAttachmentMessage.InvitesNotSent },
+                )
+            messageEventChannel.send(triggered(message))
+        }
+    }
+
+    /**
+     * Summarise the per-email invitation results. An address the user cannot invite - their own,
+     * an existing contact, an invitation already sent - counts as not sent, as it did on the
+     * legacy screen.
+     *
+     * @param total Number of addresses the invitation was attempted for.
+     */
+    private fun List<InviteContactRequest>.toMessage(total: Int): ContactAttachmentMessage {
+        val sent = count { it == InviteContactRequest.Sent || it == InviteContactRequest.Resent }
+        val alreadyReceived = count { it == InviteContactRequest.AlreadyReceived }
+        return when {
+            sent == total -> ContactAttachmentMessage.InvitesSent
+            alreadyReceived == total ->
+                ContactAttachmentMessage.InvitesAlreadyReceived(alreadyReceived)
+
+            sent > 0 && sent + alreadyReceived == total ->
+                ContactAttachmentMessage.SomeInvitesSent(sent)
+
+            else -> ContactAttachmentMessage.InvitesNotSent
         }
     }
 
