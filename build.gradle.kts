@@ -36,6 +36,25 @@ buildscript {
     }
 }
 
+/**
+ * Declares the MEGA Artifactory repository [repository] as the only source of the groups that
+ * [content] includes. Gradle then never searches a public repository for those groups, so an
+ * artifact published there under the same coordinates cannot replace the MEGA artifact.
+ */
+fun RepositoryHandler.megaArtifactory(
+    repository: String,
+    content: InclusiveRepositoryContentDescriptor.() -> Unit,
+) {
+    exclusiveContent {
+        forRepository {
+            maven {
+                url =
+                    uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/$repository")
+            }
+        }
+        filter(content)
+    }
+}
 
 allprojects {
     repositories {
@@ -43,39 +62,34 @@ allprojects {
         mavenCentral()
         maven {
             url = uri("https://jitpack.io")
+            // JitPack builds any public GitHub repository on demand, so it must serve only the
+            // groups that MEGA takes from it.
+            content {
+                includeGroup("com.github.zhpanvip")
+                includeGroup("com.github.tony19")
+                includeGroup("com.github.nirhart")
+                includeGroup("com.github.leonard-palm")
+                includeGroup("com.github.skydoves")
+            }
         }
-        maven {
-            url =
-                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/mega-sdk-android")
+        megaArtifactory("mega-sdk-android") { includeGroup("nz.mega.sdk") }
+        megaArtifactory("mobile-analytics") { includeGroup("mega.privacy.mobile") }
+        megaArtifactory("core-ui") { includeGroup("mega.android.core") }
+        megaArtifactory("dev-tools") {
+            includeGroup("mega.privacy.android.memory")
+            includeGroup("mega.privacy.android.nocturn")
+            includeGroup("mega.privacy.android.xray")
         }
-        maven {
-            url =
-                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/mobile-analytics")
-        }
-        maven {
-            url =
-                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/core-ui")
-        }
-        maven {
-            url =
-                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/dev-tools")
-        }
-        maven {
-            url =
-                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/karma")
-        }
-
-        maven {
-            url =
-                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/mega-telephoto")
-        }
-
-        maven {
-            url =
-                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/mega-ucrop-n-edit")
-        }
-        flatDir {
-            dirs("${rootProject.projectDir}/third-party-lib/pdfiumAndroid")
+        megaArtifactory("karma") { includeGroup("com.mega.karma") }
+        megaArtifactory("mega-telephoto") { includeGroup("me.saket.telephoto.mega") }
+        megaArtifactory("mega-ucrop-n-edit") { includeGroup("com.github.jens-muenker.mega") }
+        exclusiveContent {
+            forRepository {
+                flatDir {
+                    dirs("${rootProject.projectDir}/third-party-lib/pdfiumAndroid")
+                }
+            }
+            filter { includeGroup("com.shockwave") }
         }
     }
     configurations.all {

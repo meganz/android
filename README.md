@@ -229,45 +229,37 @@ implementation(files("../analytics-annotations-release.aar"))
 
 ### 7.3 Disable Private Maven Repositories and Build Core UI Library Locally
 
-The root `build.gradle.kts` declares several private MEGA Artifactory maven repositories inside the `allprojects { repositories { ... } }` block. GitHub users cannot access these, so comment them all out:
+The root `build.gradle.kts` routes every MEGA-internal dependency group to a private MEGA Artifactory repository inside the `allprojects { repositories { ... } }` block. Each route is a `megaArtifactory(...)` call that uses Gradle's `exclusiveContent`, so Gradle looks for that group **only** in Artifactory and never falls back to a public repository. GitHub users cannot access Artifactory, so comment out all seven calls:
 
-- `mega-sdk-android` — not needed, the SDK is built locally (section 7.1)
-- `mobile-analytics` — not needed, built locally (section 7.2)
-- `core-ui` — built locally (see below)
-- `dev-tools` and `karma` — MEGA-internal dev tools, not required to build the app
-- `mega-telephoto` and `mega-ucrop-n-edit` — replaced with public libraries (section 7.5)
+- `mega-sdk-android` (`nz.mega.sdk`) — not needed, the SDK is built locally (section 7.1)
+- `mobile-analytics` (`mega.privacy.mobile`) — not needed, built locally (section 7.2)
+- `core-ui` (`mega.android.core`) — built locally (see below)
+- `dev-tools` (`mega.privacy.android.memory`, `nocturn`, `xray`) and `karma` (`com.mega.karma`) — MEGA-internal dev tools, not required to build the app (see the note below)
+- `mega-telephoto` (`me.saket.telephoto.mega`) and `mega-ucrop-n-edit` (`com.github.jens-muenker.mega`) — replaced with public libraries (section 7.5)
 
-Comment out the following blocks (leave `google()`, `mavenCentral()`, `jitpack.io`, and `flatDir` untouched):
+Comment out the following calls (leave `google()`, `mavenCentral()`, `jitpack.io`, and the `exclusiveContent { flatDir ... }` block for `com.shockwave` untouched; the `megaArtifactory` helper function above `allprojects` can stay):
 
 ```kotlin
-//        maven {
-//            url =
-//                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/mega-sdk-android")
+//        megaArtifactory("mega-sdk-android") { includeGroup("nz.mega.sdk") }
+//        megaArtifactory("mobile-analytics") { includeGroup("mega.privacy.mobile") }
+//        megaArtifactory("core-ui") { includeGroup("mega.android.core") }
+//        megaArtifactory("dev-tools") {
+//            includeGroup("mega.privacy.android.memory")
+//            includeGroup("mega.privacy.android.nocturn")
+//            includeGroup("mega.privacy.android.xray")
 //        }
-//        maven {
-//            url =
-//                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/mobile-analytics")
-//        }
-//        maven {
-//            url =
-//                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/core-ui")
-//        }
-//        maven {
-//            url =
-//                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/dev-tools")
-//        }
-//        maven {
-//            url =
-//                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/karma")
-//        }
-//        maven {
-//            url =
-//                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/mega-telephoto")
-//        }
-//        maven {
-//            url =
-//                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/mega-ucrop-n-edit")
-//        }
+//        megaArtifactory("karma") { includeGroup("com.mega.karma") }
+//        megaArtifactory("mega-telephoto") { includeGroup("me.saket.telephoto.mega") }
+//        megaArtifactory("mega-ucrop-n-edit") { includeGroup("com.github.jens-muenker.mega") }
+```
+
+**Note:** Do not leave any of these calls in place. Because they are exclusive, a remaining call makes Gradle search only Artifactory for that group, so a local AAR or a public replacement for the same group is never considered.
+
+The `dev-tools` repository provides the debug-only tools `nocturn` and `xray`, which `app/app.gradle.kts` declares as `debugImplementation`. Comment out these two lines as well, because they cannot be resolved without Artifactory:
+
+```kotlin
+//    debugImplementation(lib.nocturn)
+//    debugImplementation(lib.xray)
 ```
 
 Then build the Core UI library from source and depend on the generated AARs:
@@ -294,38 +286,58 @@ implementation(files("../core-ui-release.aar"))
 implementation(files("../core-ui-tokens-release.aar"))
 ```
 
-### 7.4 Disable Library Dependencies
+### 7.4 Disable the MEGA Gradle Plugins
 
-1. In the root `build.gradle.kts`, comment out the following code:
+The `mega.android.release`, `mega.android.cicd`, and `mega.artifactory.publish.convention` plugins are MEGA-internal plugins published as `mega.privacy:megagradle` on the private Artifactory. They only serve MEGA's CI and release pipelines, so remove them as follows.
 
-```kotlin
-id("mega.android.release")
-```
-
-2. In `settings.gradle.kts`, comment out the following code:
+1. In the root `build.gradle.kts`, comment out the plugin aliases:
 
 ```kotlin
-maven {
-    url =
-        uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/megagradle")
-}
+//    alias(plugin.plugins.mega.android.cicd)
+//    alias(plugin.plugins.mega.android.release)
+//    alias(plugin.plugins.mega.artifactory.publish.convention) apply false
 ```
 
-and
+and the whole `affectedModules { ... }` block, because the `mega.android.cicd` plugin provides that extension.
+
+2. In `sdk/sdk.gradle.kts`, comment out the plugin alias:
 
 ```kotlin
-resolutionStrategy {
-    eachPlugin {
-        if (requested.id.id == "mega.android.release") {
-            useModule("mega.privacy:megagradle:${requested.version}")
-        }
-    }
-}
+//    alias(plugin.plugins.mega.artifactory.publish.convention)
 ```
+
+and the whole `if (!shouldUsePrebuiltSdk() || isServerBuild()) { ... megaPublish { ... } }` block, because it runs when the SDK is built locally (section 7.1) and `megaPublish` comes from that plugin.
+
+3. In `settings.gradle.kts`, inside `pluginManagement`, comment out the Artifactory plugin repository:
+
+```kotlin
+//        maven {
+//            url =
+//                uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/megagradle")
+//            content { includeModule("mega.privacy", "megagradle") }
+//        }
+```
+
+and the branch that redirects the three plugin ids to that module:
+
+```kotlin
+//                "mega.android.release",
+//                "mega.android.cicd",
+//                "mega.artifactory.publish.convention",
+//                    -> useModule("mega.privacy:megagradle:${requested.version}")
+```
+
+The `content { excludeModule("mega.privacy", "megagradle") }` filters on `google()`, `mavenCentral()`, and `gradlePluginPortal()` can stay. They only stop the public repositories from serving that module and have no effect once nothing requests it.
 
 ### 7.5 Use Public Dependencies
 
 In `lib.versions.toml`, replace dependencies of **Telephoto** and **uCrop** with their publicly available versions from their official GitHub repositories.
+
+The public uCrop-n-Edit is served by JitPack under the group `com.github.jens-muenker`. The `jitpack.io` repository in the root `build.gradle.kts` has a `content { includeGroup(...) }` filter that lists only the groups MEGA takes from JitPack, so add that group to the filter:
+
+```kotlin
+                includeGroup("com.github.jens-muenker")
+```
 
 ### 7.6 Firebase (GMS build only)
 

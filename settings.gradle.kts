@@ -20,12 +20,16 @@ pluginManagement {
     }
 
     repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
+        // `mega.privacy:megagradle` must resolve only from Artifactory. `pluginManagement` does
+        // not allow `exclusiveContent` while the root `buildscript` declares repositories, so the
+        // public repositories exclude the module and the Artifactory repository includes only it.
+        google { content { excludeModule("mega.privacy", "megagradle") } }
+        mavenCentral { content { excludeModule("mega.privacy", "megagradle") } }
+        gradlePluginPortal { content { excludeModule("mega.privacy", "megagradle") } }
         maven {
             url =
                 uri("${System.getenv("ARTIFACTORY_BASE_URL")}/artifactory/mega-gradle/megagradle")
+            content { includeModule("mega.privacy", "megagradle") }
         }
     }
     resolutionStrategy {
