@@ -55,6 +55,7 @@ class GetSortOrderByNodeSourceTypeUseCase @Inject constructor(
             NodeSourceType.VERSIONS,
             NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
             NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
+            NodeSourceType.ZIP_BROWSER,
                 -> getCloudSortOrder()
 
             NodeSourceType.OFFLINE -> getOfflineSortOrder()

@@ -23,4 +23,5 @@ object NodeSourceTypeInt {
     const val FOLDER_LINK_ADAPTER: Int = 2005
     const val FILE_LINK_ADAPTER: Int = 2019
     const val CHAT_ADAPTER: Int = 2020
+    const val ZIP_ADAPTER: Int = 2008
 }

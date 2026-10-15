@@ -82,6 +82,7 @@ class SortByBottomSheetDialogFragment : BaseBottomSheetDialogFragment() {
                     NodeSourceType.VERSIONS,
                     NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
                     NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
+                    NodeSourceType.ZIP_BROWSER,
                         -> ORDER_CLOUD
 
                     NodeSourceType.FAVOURITES -> ORDER_FAVOURITES

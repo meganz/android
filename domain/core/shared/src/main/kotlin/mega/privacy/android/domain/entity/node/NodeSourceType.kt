@@ -142,7 +142,12 @@ enum class NodeSourceType {
     /**
      * When node source is Continue Where Left Off
      */
-    CONTINUE_WHERE_LEFT_OFF
+    CONTINUE_WHERE_LEFT_OFF,
+
+    /**
+     * When node source is an entry inside an archive being browsed
+     */
+    ZIP_BROWSER
 
 }
 

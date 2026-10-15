@@ -139,6 +139,13 @@ class NavKeyToStringTest {
         SyncSelectStopBackupDestinationNavKey(folderName = SENSITIVE),
         FileStorageNavKey(uriPath = SENSITIVE, highlightedFiles = listOf(SENSITIVE)),
         LegacyZipBrowserNavKey(zipFilePath = SENSITIVE),
+        ZipBrowserNavKey(zipFilePath = SENSITIVE, entryPath = SENSITIVE, archiveName = SENSITIVE),
+        ZipEntryPreviewNavKey(
+            zipFilePath = SENSITIVE,
+            entryPath = SENSITIVE,
+            siblingPaths = listOf(SENSITIVE),
+        ),
+        ZipSearchNavKey(zipFilePath = SENSITIVE, entryPath = SENSITIVE),
         LegacyFolderLinkNavKey(uriString = SENSITIVE),
         AlbumContentPreviewNavKey(
             albumId = 1L,

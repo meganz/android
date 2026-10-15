@@ -84,6 +84,7 @@ class GetSortOrderByNodeSourceTypeUseCaseTest {
         Arguments.of(NodeSourceType.MEDIA_PLAYER_VERSIONS, mockCloudSortOrder),
         Arguments.of(NodeSourceType.VERSIONS, mockCloudSortOrder),
         Arguments.of(NodeSourceType.MEDIA_PLAYER_ZIP_FILE, mockCloudSortOrder),
+        Arguments.of(NodeSourceType.ZIP_BROWSER, mockCloudSortOrder),
     )
 
     companion object {
