@@ -55,6 +55,7 @@ dependencies {
     implementation(lib.retrofit.gson)
     implementation(lib.okhttp3)
     implementation(google.play.age.signals)
+    implementation(google.services.auth.blockstore)
     implementation(google.zxing)
     implementation(androidx.java.core)
     implementation(androidx.exifinterface)

@@ -2,6 +2,8 @@ package mega.privacy.android.data.di
 
 import android.content.Context
 import androidx.credentials.CredentialManager
+import com.google.android.gms.auth.blockstore.Blockstore
+import com.google.android.gms.auth.blockstore.BlockstoreClient
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -12,6 +14,7 @@ import mega.privacy.android.data.facade.AdsFacade
 import mega.privacy.android.data.facade.AppEventFacade
 import mega.privacy.android.data.facade.AssetsFacade
 import mega.privacy.android.data.facade.BillingFacade
+import mega.privacy.android.data.facade.BlockStoreFacade
 import mega.privacy.android.data.facade.CacheFolderFacade
 import mega.privacy.android.data.facade.CameraUploadsMediaFacade
 import mega.privacy.android.data.facade.ClipboardFacade
@@ -40,6 +43,7 @@ import mega.privacy.android.data.gateway.AgeSignalsGateway
 import mega.privacy.android.data.gateway.AgeSignalsGatewayImpl
 import mega.privacy.android.data.gateway.AndroidDeviceGateway
 import mega.privacy.android.data.gateway.AppEventGateway
+import mega.privacy.android.data.gateway.BlockStoreGateway
 import mega.privacy.android.data.gateway.AssetsGateway
 import mega.privacy.android.data.gateway.BillingGateway
 import mega.privacy.android.data.gateway.CacheFolderGateway
@@ -366,6 +370,10 @@ internal abstract class GatewayModule {
 
     @Binds
     @Singleton
+    abstract fun bindBlockStoreGateway(implementation: BlockStoreFacade): BlockStoreGateway
+
+    @Binds
+    @Singleton
     abstract fun bindRangeReaderGateway(implementation: RangeReaderGatewayImpl): RangeReaderGateway
 
     companion object {
@@ -373,5 +381,10 @@ internal abstract class GatewayModule {
         @Singleton
         fun provideCredentialManager(@ApplicationContext context: Context): CredentialManager =
             CredentialManager.create(context)
+
+        @Provides
+        @Singleton
+        fun provideBlockstoreClient(@ApplicationContext context: Context): BlockstoreClient =
+            Blockstore.getClient(context)
     }
 }
