@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavKey
+import kotlinx.coroutines.flow.Flow
 import mega.privacy.android.domain.entity.cloudexplorer.ExplorerMode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -29,6 +30,8 @@ internal fun NodePickerScreen(
     explorerMode: ExplorerMode,
     onNavigateBack: () -> Unit,
     onNavigate: (NavKey) -> Unit,
+    monitorResult: (String) -> Flow<Any?>,
+    clearResult: (String) -> Unit,
     disabledNodeIds: Set<NodeId> = emptySet(),
     onFolderPicked: (NodeId) -> Unit = {},
     onFilesPicked: (List<NodeId>) -> Unit = {},
@@ -67,6 +70,8 @@ internal fun NodePickerScreen(
                 isProcessingAction = true
                 onFilesPicked(nodeIds)
             },
+            monitorResult = monitorResult,
+            clearResult = clearResult,
         )
     }
 

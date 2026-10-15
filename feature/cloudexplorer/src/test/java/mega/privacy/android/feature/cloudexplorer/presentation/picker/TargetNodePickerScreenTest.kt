@@ -8,6 +8,9 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.domain.entity.cloudexplorer.ExplorerMode
@@ -16,6 +19,7 @@ import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.CLOUD_EXPLORER_VIEW_TAG
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.explorerViewModelStoreOwner
 import mega.privacy.android.navigation.destination.CopyNavKey
+import mega.privacy.android.navigation.destination.NewFolderDialogNavKey
 import mega.privacy.android.navigation.destination.NodesExplorerNavKey
 import mega.privacy.android.shared.nodes.components.previewdata.LocalNodeHeaderPreviewData
 import mega.privacy.android.shared.nodes.model.NodeHeaderItemUiState
@@ -64,9 +68,32 @@ internal class TargetNodePickerScreenTest {
         assertThat(pushedPath).containsExactly(NodeId(5L), NodeId(6L)).inOrder()
     }
 
+    @Test
+    fun `test that the new folder is opened and its result cleared when a folder is created`() {
+        val navigated = mutableListOf<List<NavKey>>()
+        val clearedKeys = mutableListOf<String>()
+        setContent(
+            uiState = TargetNodePickerUiState.Data(rootNodeId = NodeId(1L)),
+            onNavigate = { navigated.add(it) },
+            monitorResult = { key ->
+                if (key == NewFolderDialogNavKey.FOLDER_HANDLE_RESULT) flowOf(7L) else emptyFlow()
+            },
+            clearResult = { clearedKeys.add(it) },
+        )
+
+        composeTestRule.waitForIdle()
+
+        val openedFolder = navigated.flatten().filterIsInstance<NodesExplorerNavKey>().single()
+        assertThat(openedFolder.nodeId).isEqualTo(NodeId(7L))
+        assertThat(openedFolder.explorerMode).isEqualTo(ExplorerMode.Copy)
+        assertThat(clearedKeys).contains(NewFolderDialogNavKey.FOLDER_HANDLE_RESULT)
+    }
+
     private fun setContent(
         uiState: TargetNodePickerUiState,
         onNavigate: (List<NavKey>) -> Unit = {},
+        monitorResult: (String) -> Flow<Any?> = { emptyFlow() },
+        clearResult: (String) -> Unit = {},
     ) {
         composeTestRule.setContent {
             AndroidThemeForPreviews {
@@ -84,6 +111,8 @@ internal class TargetNodePickerScreenTest {
                         onNavigateBack = {},
                         onNavigate = onNavigate,
                         onSelectFolder = {},
+                        monitorResult = monitorResult,
+                        clearResult = clearResult,
                     )
                 }
             }

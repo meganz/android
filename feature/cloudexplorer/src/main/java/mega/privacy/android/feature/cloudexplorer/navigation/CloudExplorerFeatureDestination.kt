@@ -83,6 +83,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 explorerMode = ExplorerMode.SelectCUFolder,
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
                 onFolderPicked = { _, nodeId -> onSelectCUFolder(nodeId) },
             )
             val onImportResult: (ImportResult) -> Unit = { result ->
@@ -92,6 +94,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 explorerMode = ExplorerMode.Import,
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
                 onFolderPicked = { key, target ->
                     onImportResult(ImportResult(nodeIds = key.nodeIds, target = target))
                 },
@@ -103,6 +107,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 explorerMode = ExplorerMode.AlbumImport,
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
                 onFolderPicked = { _, nodeId -> onImportAlbumFolder(nodeId) },
             )
             val onCopyResult: (CopyResult) -> Unit = { result ->
@@ -111,6 +117,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
             copyDestination(
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
                 onCopyResult = onCopyResult,
             )
             val onMoveResult: (MoveResult) -> Unit = { result ->
@@ -119,6 +127,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
             moveDestination(
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
                 onMoveResult = onMoveResult,
             )
             val onFilesPicked: (List<NodeId>) -> Unit = { nodeIds ->
@@ -128,6 +138,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 explorerMode = ExplorerMode.ShareFilesToChat,
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
                 onFilesPicked = { key, nodeIds ->
                     onFilesPicked(nodeIds)
                     navigationHandler.remove(key)
@@ -140,6 +152,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 explorerMode = ExplorerMode.AddVideosToPlaylist,
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
                 disabledNodeIds = { it.addedVideoIds.toSet() },
                 onFilesPicked = { key, nodeIds ->
                     onVideosPicked(nodeIds)
@@ -153,6 +167,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 explorerMode = ExplorerMode.PinToHome,
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
                 onFilesPicked = { key, nodeIds ->
                     onPinnedItemsPicked(nodeIds)
                     navigationHandler.remove(key)
@@ -162,11 +178,15 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 explorerMode = ExplorerMode.SelectSyncFolder,
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
             )
             nodePickerDestination<SelectStopBackupDestinationNavKey>(
                 explorerMode = ExplorerMode.SelectStopBackupDestination,
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
             )
             nodeExplorerDestination(
                 onCloseExplorerScreen = { navigationHandler.backTo(it, true) },
@@ -243,6 +263,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         explorerMode: ExplorerMode,
         noinline onNavigateBack: (NavKey) -> Unit,
         noinline onNavigate: (NavKey) -> Unit,
+        noinline monitorResult: (String) -> Flow<Any?>,
+        noinline clearResult: (String) -> Unit,
         crossinline disabledNodeIds: (K) -> Set<NodeId> = { emptySet() },
         crossinline onFolderPicked: (K, NodeId) -> Unit = { _, _ -> },
         crossinline onFilesPicked: (K, List<NodeId>) -> Unit = { _, _ -> },
@@ -260,6 +282,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 disabledNodeIds = disabledNodeIds(key),
                 onFolderPicked = { onFolderPicked(key, it) },
                 onFilesPicked = { onFilesPicked(key, it) },
+                monitorResult = monitorResult,
+                clearResult = clearResult,
             )
         }
     }
@@ -309,6 +333,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         onNavigateBack: (NavKey) -> Unit,
         onNavigate: (List<NavKey>) -> Unit,
         onCopyResult: (CopyResult) -> Unit,
+        monitorResult: (String) -> Flow<Any?>,
+        clearResult: (String) -> Unit,
     ) {
         entry<CopyNavKey> { key ->
             val viewModel = hiltViewModel<CopyViewModel>()
@@ -323,6 +349,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onSelectFolder = { target ->
                     onCopyResult(CopyResult(nodeIds = key.nodeIds, target = target))
                 },
+                monitorResult = monitorResult,
+                clearResult = clearResult,
             )
         }
     }
@@ -331,6 +359,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         onNavigateBack: (NavKey) -> Unit,
         onNavigate: (List<NavKey>) -> Unit,
         onMoveResult: (MoveResult) -> Unit,
+        monitorResult: (String) -> Flow<Any?>,
+        clearResult: (String) -> Unit,
     ) {
         entry<MoveNavKey> { key ->
             val viewModel = hiltViewModel<MoveViewModel>()
@@ -345,6 +375,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onSelectFolder = { target ->
                     onMoveResult(MoveResult(nodeIds = key.nodeIds, target = target))
                 },
+                monitorResult = monitorResult,
+                clearResult = clearResult,
                 disabledTargetId = key.disabledTargetId,
             )
         }
