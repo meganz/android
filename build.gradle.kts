@@ -1,4 +1,5 @@
 import mega.privacy.android.build.isServerBuild
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
     alias(plugin.plugins.kotlin.compose) apply false
@@ -198,6 +199,49 @@ tasks.register("runAllUnitTestsWithCoverage") {
     }.distinct()
     println("Running Test Tasks: $testTasks")
     dependsOn(testTasks)
+}
+
+/**
+ * Runs every module's unit tests and screenshot golden validations, without coverage, for a
+ * local check of the whole project.
+ */
+abstract class RunLocalTask : DefaultTask() {
+
+    /**
+     * Excludes the screenshot golden validations, because they fail when the local renderer
+     * differs from the one that recorded the goldens.
+     */
+    @get:Input
+    @get:Option(option = "noGolden", description = "Skips the screenshot golden validations")
+    abstract val noGolden: Property<Boolean>
+}
+
+tasks.register<RunLocalTask>("runLocal") {
+    group = "Verification"
+    description = "Runs all unit tests and screenshot golden validations without coverage"
+    noGolden.convention(false)
+    val unitTestTasks = rootProject.subprojects.mapNotNull { sub ->
+        // One debug task for each module, because the other build types run the same tests again.
+        (sub.tasks.findByName("testDebugUnitTest")   // for Android library
+            ?: sub.tasks.findByName("testGmsDebugUnitTest") // for Android app
+            ?: sub.tasks.findByName("test"))?.path    // for JVM module
+    }
+    val goldenTasks = rootProject.subprojects.mapNotNull { sub ->
+        (sub.tasks.findByName("validateDebugScreenshotTest")
+            ?: sub.tasks.findByName("validateGmsDebugScreenshotTest"))?.path
+    }
+    // The provider is read after the command line sets noGolden.
+    dependsOn(noGolden.map { skip -> if (skip) unitTestTasks else unitTestTasks + goldenTasks })
+}
+
+// The Jacoco convention plugins attach the agent to every Test task. runLocal does not report
+// coverage, so the agent only makes the tests slower.
+gradle.taskGraph.whenReady {
+    if (hasTask(":runLocal")) {
+        allTasks.filterIsInstance<Test>().forEach { test ->
+            test.extensions.findByType<JacocoTaskExtension>()?.isEnabled = false
+        }
+    }
 }
 
 tasks.register("runAllAccessibilityChecks") {
