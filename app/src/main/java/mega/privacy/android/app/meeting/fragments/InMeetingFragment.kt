@@ -1019,7 +1019,7 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
                         ) == true
                     ) {
                         Timber.d("Action in with speaker enable")
-                        sharedModel.clickSpeaker()
+                        sharedModel.setSpeaker(true)
                     }
                 }
             }

@@ -8,14 +8,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import dagger.Lazy
-import kotlinx.coroutines.CoroutineScope
 import mega.privacy.android.app.interfaces.OnProximitySensorListener
 import mega.privacy.android.app.main.megachat.AppRTCAudioManager
+import mega.privacy.android.app.meeting.CallAudioRoutingController
 import mega.privacy.android.app.meeting.RtcAudioManagerController
 import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.utils.Constants
-import mega.privacy.android.domain.qualifier.ApplicationScope
-import mega.privacy.android.domain.usecase.meeting.BroadcastAudioOutputUseCase
+import mega.privacy.android.domain.entity.call.CallAudioScenario
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -27,9 +26,8 @@ import javax.inject.Inject
  */
 class RTCAudioManagerFacade @Inject constructor(
     private val application: Application,
-    @ApplicationScope private val applicationScope: CoroutineScope,
-    private val broadcastAudioOutputUseCase: BroadcastAudioOutputUseCase,
     private val rtcAudioManagerController: Lazy<RtcAudioManagerController>,
+    private val callAudioRoutingController: CallAudioRoutingController,
 ) : RTCAudioManagerGateway {
     private var rtcAudioManager: AppRTCAudioManager? = null
     private var rtcAudioManagerRingInCall: AppRTCAudioManager? = null
@@ -86,11 +84,9 @@ class RTCAudioManagerFacade @Inject constructor(
             rtcAudioManagerRingInCall =
                 AppRTCAudioManager.create(
                     application,
-                    false,
                     Constants.AUDIO_MANAGER_CALL_RINGING,
-                    applicationScope,
-                    broadcastAudioOutputUseCase,
                     ::removeRTCAudioManagerRingIn,
+                    onProximityRouteChange = {},
                 )
         } else {
             rtcAudioManager?.apply {
@@ -99,13 +95,18 @@ class RTCAudioManagerFacade @Inject constructor(
             }
             Timber.d("Creating RTC Audio Manager (%d mode)", type)
             removeRTCAudioManagerRingIn()
+            callAudioRoutingController.start(
+                when {
+                    type == Constants.AUDIO_MANAGER_CREATING_JOINING_MEETING -> CallAudioScenario.MeetingOnboarding
+                    isSpeakerOn -> CallAudioScenario.VideoCall
+                    else -> CallAudioScenario.AudioCall
+                }
+            )
             rtcAudioManager = AppRTCAudioManager.create(
                 application,
-                isSpeakerOn,
                 type,
-                applicationScope,
-                broadcastAudioOutputUseCase,
                 ::removeRTCAudioManagerRingIn,
+                ::onProximityChanged,
             )
             if (type != Constants.AUDIO_MANAGER_CREATING_JOINING_MEETING && type != Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP) {
                 rtcAudioManagerController.get().startProximitySensor()
@@ -140,6 +141,15 @@ class RTCAudioManagerFacade @Inject constructor(
         } catch (e: java.lang.Exception) {
             Timber.e(e, "Exception stopping speaker audio manager")
         }
+        callAudioRoutingController.stop()
+    }
+
+    private fun onProximityChanged(isNear: Boolean) {
+        val type = rtcAudioManager?.typeAudioManager ?: return
+        callAudioRoutingController.onProximityChanged(
+            isNear = isNear,
+            restoreSpeakerWhenFar = type != Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP,
+        )
     }
 
     /**
@@ -159,10 +169,6 @@ class RTCAudioManagerFacade @Inject constructor(
 
     override fun muteOrUnMute(mute: Boolean) {
         rtcAudioManagerRingInCall?.muteOrUnMuteIncomingCall(mute)
-    }
-
-    override fun updateSpeakerStatus(isSpeakerOn: Boolean, typeStatus: Int) {
-        rtcAudioManager?.updateSpeakerStatus(isSpeakerOn, typeStatus)
     }
 
     override fun stopSounds() {

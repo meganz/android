@@ -9,36 +9,19 @@
  */
 package mega.privacy.android.app.main.megachat
 
-import android.Manifest
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.media.AudioAttributes
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.AudioManager.MODE_IN_COMMUNICATION
 import android.media.MediaPlayer
-import android.os.Build
 import android.os.Looper
 import android.os.Vibrator
 import android.provider.Settings
 import androidx.core.net.toUri
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import mega.privacy.android.app.MegaApplication
 import mega.privacy.android.app.R
 import mega.privacy.android.app.interfaces.OnProximitySensorListener
 import mega.privacy.android.app.utils.CallUtil
 import mega.privacy.android.app.utils.ChatUtil
 import mega.privacy.android.app.utils.Constants
-import mega.privacy.android.app.utils.Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP
-import mega.privacy.android.app.utils.permission.PermissionUtils.hasPermissions
-import mega.privacy.android.domain.entity.call.AudioDevice
-import mega.privacy.android.domain.entity.call.BluetoothStates
-import mega.privacy.android.domain.qualifier.ApplicationScope
-import mega.privacy.android.domain.usecase.meeting.BroadcastAudioOutputUseCase
 import org.webrtc.ThreadUtils
 import timber.log.Timber
 import java.io.IOException
@@ -48,11 +31,9 @@ import java.io.IOException
  */
 class AppRTCAudioManager(
     private val apprtcContext: Context,
-    private var isSpeakerOn: Boolean,
     type: Int,
-    @ApplicationScope private val applicationScope: CoroutineScope,
-    private val broadcastAudioOutputUseCase: BroadcastAudioOutputUseCase,
     private val removeRingInAudioManager: () -> Unit,
+    private val onProximityRouteChange: (isNear: Boolean) -> Unit,
 ) {
 
 
@@ -66,38 +47,13 @@ class AppRTCAudioManager(
      */
     var typeAudioManager = type
 
-    // Handles all tasks related to Bluetooth headset devices.
-    private var bluetoothManager: AppRTCBluetoothManager? = null
     private val audioManager: AudioManager?
     private var amState = AudioManagerState.UNINITIALIZED
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
-    private var savedIsSpeakerPhoneOn = false
     private var savedIsMicrophoneMute = false
-    private var hasWiredHeadset = false
-    private var isTemporary = false
     private var isIncomingSound = false
     private var previousVolume = 0
-
-    // Default audio device; speaker phone for video calls or earpiece for audio
-    // only calls.
-    private var defaultAudioDevice: AudioDevice? = null
-
-    /**
-     * Selected audio device
-     * Contains the currently selected audio device.
-     * This device is changed automatically using a certain scheme where e.g.
-     * a wired headset "wins" over speaker phone. It is also possible for a
-     * user to explicitly select a device (and overridden any predefined scheme).
-     * See |userSelectedAudioDevice| for details.
-     */
-    var selectedAudioDevice: AudioDevice? = null
-        private set
-
-    // Contains the user-selected audio device which overrides the predefined
-    // selection scheme.
-    // Add support for explicit selection based on choice by userSelectedAudioDevice.
-    private var userSelectedAudioDevice = AudioDevice.None
 
     // Proximity sensor object. It measures the proximity of an object in cm
     // relative to the view screen of a device and can therefore be used to
@@ -105,48 +61,15 @@ class AppRTCAudioManager(
     // available, far from ear <=> use speaker phone).
     private var proximitySensor: AppRTCProximitySensor? = null
 
-    // Contains a list of available audio devices. A Set collection is used to
-    // avoid duplicate elements.
-    private var audioDevices: MutableSet<AudioDevice?>? = HashSet()
-
-    // Broadcast receiver for wired headset intent broadcasts.
-    private val wiredHeadsetReceiver = WiredHeadsetReceiver()
-
     // Callback method for changes in audio focus.
     private var audioFocusChangeListener: AudioManager.OnAudioFocusChangeListener? = null
 
     init {
         check(Thread.currentThread() == Looper.getMainLooper().thread) { "Not on main thread!" }
-        startBluetooth()
         audioManager = apprtcContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        start(isSpeakerOn)
-        Timber.d("Default audio device is $defaultAudioDevice")
+        start()
         AppRTCUtils.logDeviceInfo(TAG)
     }
-
-    private fun startBluetooth() {
-        if (bluetoothManager == null) {
-            Timber.d("Starting bluetooth")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (hasPermissions(apprtcContext, Manifest.permission.BLUETOOTH_CONNECT)) {
-                    bluetoothManager =
-                        AppRTCBluetoothManager.create(apprtcContext, this)
-                }
-            } else {
-                bluetoothManager =
-                    AppRTCBluetoothManager.create(apprtcContext, this)
-            }
-        }
-    }
-
-    private fun stopBluetooth() {
-        if (bluetoothManager == null) return
-
-        Timber.d("Stopping bluetooth")
-        bluetoothManager?.stop()
-        bluetoothManager = null
-    }
-
 
     private fun registerProximitySensor(): Boolean {
         // Create and initialize the proximity sensor.
@@ -188,46 +111,12 @@ class AppRTCAudioManager(
         if (isNear) {
             proximitySensor?.turnOffScreen()
             Timber.d("Screen off")
-            if (typeAudioManager == AUDIO_MANAGER_PLAY_VOICE_CLIP) {
-                if (isSpeakerOn && selectedAudioDevice != AudioDevice.Earpiece) {
-                    Timber.d("Selecting Earpiece")
-                    selectAudioDevice(AudioDevice.Earpiece, false)
-                }
-            } else {
-                // Sensor reports that a "handset is being held up to a person's ear", or "something is covering the light sensor".
-                if (apprtcContext is MegaApplication && isSpeakerOn &&
-                    (bluetoothManager?.bluetoothState != BluetoothStates.SCOConnected)
-                ) {
-                    Timber.d("Selecting Earpiece")
-                    selectAudioDevice(AudioDevice.Earpiece, true)
-                }
-            }
         } else {
-            // Sensor reports that a "handset is removed from a person's ear", or "the light sensor is no longer covered".
             proximitySensor?.turnOnScreen()
             Timber.d("Screen on")
-            if (typeAudioManager != AUDIO_MANAGER_PLAY_VOICE_CLIP) {
-                if (apprtcContext is MegaApplication && isSpeakerOn &&
-                    (bluetoothManager?.bluetoothState != BluetoothStates.SCOConnected)
-                ) {
-                    Timber.d("Selecting Speakerphone")
-                    selectAudioDevice(AudioDevice.SpeakerPhone, true)
-                }
-            }
-
         }
+        onProximityRouteChange(isNear)
         proximitySensorListener?.needToUpdate(isNear)
-    }
-
-    private fun setValues() {
-        if ((typeAudioManager != Constants.AUDIO_MANAGER_CALL_RINGING && typeAudioManager != AUDIO_MANAGER_PLAY_VOICE_CLIP
-                    && typeAudioManager != Constants.AUDIO_MANAGER_CALL_OUTGOING)
-            || bluetoothManager?.bluetoothState == BluetoothStates.HeadsetAvailable
-            || bluetoothManager?.bluetoothState == BluetoothStates.SCOConnecting
-        ) {
-            return
-        }
-        setAudioManagerValues()
     }
 
     private fun setAudioManagerValues() {
@@ -452,27 +341,7 @@ class AppRTCAudioManager(
         proximitySensor = null
     }
 
-    private fun speakerElements(isOn: Boolean) {
-        setDefaultAudioDevice(if (isOn) AudioDevice.SpeakerPhone else AudioDevice.Earpiece)
-        isSpeakerOn = isOn
-    }
-
-    /**
-     * Update speaker status
-     *
-     * @param speakerStatus
-     * @param type
-     */
-    fun updateSpeakerStatus(speakerStatus: Boolean, type: Int) {
-        typeAudioManager = type
-        Timber.d("Speaker status is $speakerStatus")
-        selectAudioDevice(
-            if (speakerStatus) AudioDevice.SpeakerPhone else AudioDevice.Earpiece,
-            false
-        )
-    }
-
-    private fun start(statusSpeaker: Boolean) {
+    private fun start() {
         ThreadUtils.checkIsOnMainThread()
         if (amState == AudioManagerState.RUNNING) {
             Timber.e("AudioManager is already active")
@@ -482,87 +351,22 @@ class AppRTCAudioManager(
         amState = AudioManagerState.RUNNING
 
         // Store current audio state so we can restore it when stop() is called.
-        savedIsSpeakerPhoneOn = audioManager?.isSpeakerphoneOn ?: false
         savedIsMicrophoneMute = audioManager?.isMicrophoneMute ?: false
-        hasWiredHeadset = hasWiredHeadset()
 
-        // Create an AudioManager.OnAudioFocusChangeListener instance.
-        // Called on the listener to notify if the audio focus for this listener has been changed.
-// The |focusChange| value indicates whether the focus was gained, whether the focus was lost,
-// and whether that loss is transient, or whether the new focus holder will hold it for an
-// unknown amount of time.
-// logging for now.
-        audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange: Int ->
-            val typeOfChange: String
-            when (focusChange) {
-                AudioManager.AUDIOFOCUS_GAIN -> {
-                    typeOfChange = "AUDIOFOCUS_GAIN"
-                    startBluetooth()
-                }
-
-                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT -> {
-                    typeOfChange = "AUDIOFOCUS_GAIN_TRANSIENT"
-                    startBluetooth()
-                }
-
-                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE -> {
-                    typeOfChange = "AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE"
-                    startBluetooth()
-                }
-
-                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK -> {
-                    typeOfChange = "AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK"
-                    startBluetooth()
-                }
-
-                AudioManager.AUDIOFOCUS_LOSS -> {
-                    typeOfChange = "AUDIOFOCUS_LOSS"
-                    stopBluetooth()
-                }
-
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                    typeOfChange = "AUDIOFOCUS_LOSS_TRANSIENT"
-                    stopBluetooth()
-                }
-
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                    typeOfChange = "AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK"
-                    stopBluetooth()
-                }
-
-                else -> typeOfChange = "AUDIOFOCUS_INVALID"
+        if (typeAudioManager == Constants.AUDIO_MANAGER_CALL_RINGING) {
+            audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange: Int ->
+                Timber.d("Audio focus change $focusChange")
             }
-            Timber.d("Audio focus change $typeOfChange")
-        }
-        val typeStream: Int
-        val typeFocus: Int
-        when (typeAudioManager) {
-            Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP -> {
-                typeStream = AudioManager.STREAM_MUSIC
-                typeFocus = AudioManager.AUDIOFOCUS_GAIN
+            val result = audioManager?.requestAudioFocus(
+                audioFocusChangeListener,
+                AudioManager.STREAM_RING,
+                ChatUtil.AUDIOFOCUS_DEFAULT
+            )
+            if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                Timber.d("Audio focus request granted for RING streams")
+            } else {
+                Timber.e("Audio focus request failed")
             }
-
-            Constants.AUDIO_MANAGER_CALL_RINGING -> {
-                typeStream = AudioManager.STREAM_RING
-                typeFocus = ChatUtil.AUDIOFOCUS_DEFAULT
-            }
-
-            else -> {
-                typeStream = AudioManager.STREAM_VOICE_CALL
-                typeFocus = AudioManager.AUDIOFOCUS_GAIN
-            }
-        }
-        val result =
-            audioManager?.requestAudioFocus(audioFocusChangeListener, typeStream, typeFocus)
-        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            Timber.d("Audio focus request granted for VOICE_CALL streams")
-        } else {
-            Timber.e("Audio focus request failed")
-        }
-        if (typeAudioManager != Constants.AUDIO_MANAGER_CALL_RINGING) {
-            Timber.d("Mode communication")
-            audioManager?.mode = MODE_IN_COMMUNICATION
-        } else {
             Timber.d("Mode normal")
             audioManager?.mode = AudioManager.MODE_NORMAL
         }
@@ -570,24 +374,9 @@ class AppRTCAudioManager(
         // Always disable microphone mute during a WebRTC call.
         setMicrophoneMute(false)
 
-        // Set initial device states.
-        userSelectedAudioDevice =
-            if (typeAudioManager == Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP || typeAudioManager == Constants.AUDIO_MANAGER_CREATING_JOINING_MEETING) {
-                AudioDevice.SpeakerPhone
-            } else {
-                AudioDevice.None
-            }
-        selectedAudioDevice = AudioDevice.None
-        audioDevices?.clear()
-
-        // Do initial selection of audio device. This setting can later be changed
-        // either by adding/removing a BT or wired headset or by covering/uncovering
-        // the proximity sensor.
-        speakerElements(statusSpeaker)
-
-        // Register receiver for broadcast intents related to adding/removing a
-        // wired headset.
-        registerReceiver(wiredHeadsetReceiver, IntentFilter(Intent.ACTION_HEADSET_PLUG))
+        if (typeAudioManager == Constants.AUDIO_MANAGER_CALL_RINGING || typeAudioManager == Constants.AUDIO_MANAGER_CALL_OUTGOING) {
+            setAudioManagerValues()
+        }
         Timber.d("AudioManager started")
     }
 
@@ -602,17 +391,14 @@ class AppRTCAudioManager(
             Timber.e("Trying to stop AudioManager in incorrect state: $amState")
             return
         }
-        if (typeAudioManager != AUDIO_MANAGER_PLAY_VOICE_CLIP) {
+        if (typeAudioManager == Constants.AUDIO_MANAGER_CALL_RINGING) {
             audioManager?.mode = AudioManager.MODE_NORMAL
         }
         typeAudioManager = Constants.INVALID_CALL_STATUS
         amState = AudioManagerState.UNINITIALIZED
-        unregisterReceiver(wiredHeadsetReceiver)
         stopAudioSignals()
-        stopBluetooth()
 
         // Restore previously stored audio states.
-        setSpeakerphoneOn(savedIsSpeakerPhoneOn)
         setMicrophoneMute(savedIsMicrophoneMute)
 
         // Abandon audio focus. Gives the previous focus owner, if any, focus.
@@ -620,145 +406,8 @@ class AppRTCAudioManager(
             audioFocusChangeListener
         )
         audioFocusChangeListener = null
-        Timber.d("Abandoned audio focus for VOICE_CALL streams")
         unregisterProximitySensor()
         Timber.d("AudioManager stopped")
-    }
-
-    /**
-     * Changes selection of the currently active audio device.
-     */
-    private fun setAudioDeviceInternal(device: AudioDevice?) {
-        Timber.d("Selected audio device internal is $device")
-        val availableDevice = getDeviceAvailable(device) ?: return
-        Timber.d("Audio device internal finally selected is $availableDevice")
-        assert(audioDevices?.contains(availableDevice) == true) { "Expected audio devices to contain $availableDevice" }
-        when (availableDevice) {
-            AudioDevice.SpeakerPhone -> {
-                if (typeAudioManager == AUDIO_MANAGER_PLAY_VOICE_CLIP) {
-                    audioManager?.mode = MODE_IN_COMMUNICATION
-                }
-                isSpeakerOn = true
-                setSpeakerphoneOn(true)
-            }
-
-            AudioDevice.Earpiece -> {
-                if (!isTemporary) {
-                    isSpeakerOn = false
-                }
-                if (typeAudioManager == AUDIO_MANAGER_PLAY_VOICE_CLIP) {
-                    audioManager?.mode = MODE_IN_COMMUNICATION
-                }
-                setSpeakerphoneOn(false)
-            }
-
-            AudioDevice.WiredHeadset, AudioDevice.Bluetooth -> {
-                isSpeakerOn = false
-                setSpeakerphoneOn(false)
-            }
-
-            else -> {
-                Timber.e("Invalid audio device selection: $availableDevice")
-                return
-            }
-        }
-        if (selectedAudioDevice != availableDevice) {
-            selectedAudioDevice = availableDevice
-            Timber.d("New audio device selected is $selectedAudioDevice")
-            val newAudioDevice = selectedAudioDevice
-            newAudioDevice?.let {
-                applicationScope.launch {
-                    runCatching {
-                        broadcastAudioOutputUseCase(it)
-                    }.onFailure { exception ->
-                        Timber.e(exception.message)
-                    }.onSuccess {
-                        Timber.d("Audio output has changed")
-                    }
-                }
-            }
-            setValues()
-        }
-    }
-
-    /**
-     * Changes default audio device.
-     */
-    private fun setDefaultAudioDevice(defaultDevice: AudioDevice) {
-        ThreadUtils.checkIsOnMainThread()
-        when (defaultDevice) {
-            AudioDevice.SpeakerPhone -> defaultAudioDevice = AudioDevice.SpeakerPhone
-            AudioDevice.Earpiece -> defaultAudioDevice = if (hasEarpiece()) {
-                defaultDevice
-            } else {
-                AudioDevice.SpeakerPhone
-            }
-
-            else -> Timber.e("Invalid default audio device selection: $defaultDevice")
-        }
-        Timber.d("Set default audio device is $defaultAudioDevice")
-        updateAudioDeviceState()
-    }
-
-    /**
-     * Method to know if an AudioDevice is available on the device
-     *
-     * @param device AudioDevice
-     * @return True, if the array of available audioDevices contains that device. False, otherwise.
-     */
-    private fun isDeviceAvailable(device: AudioDevice?): Boolean {
-        return audioDevices != null && audioDevices!!.contains(device)
-    }
-
-    private fun getDeviceAvailable(device: AudioDevice?): AudioDevice? {
-        if (isDeviceAvailable(device)) return device
-        var updatedDevice = AudioDevice.WiredHeadset
-        if (isDeviceAvailable(updatedDevice)) return updatedDevice
-        updatedDevice = AudioDevice.Bluetooth
-        if (isDeviceAvailable(updatedDevice)) return updatedDevice
-        updatedDevice = AudioDevice.SpeakerPhone
-        if (isDeviceAvailable(updatedDevice)) return updatedDevice
-        Timber.e("Can not select $updatedDevice, from available $audioDevices")
-        return null
-    }
-
-    /**
-     * Changes selection of the currently active audio device.
-     */
-    fun selectAudioDevice(device: AudioDevice?, temporary: Boolean) {
-        check(Thread.currentThread() == Looper.getMainLooper().thread) { "Not on main thread!" }
-        Timber.d("Selected audio device is $device")
-        val availableDevice = getDeviceAvailable(device) ?: return
-        Timber.d("Audio device finally selected is $availableDevice")
-        isTemporary = temporary
-        userSelectedAudioDevice = availableDevice
-        updateAudioDeviceState()
-    }
-
-    /**
-     * Helper method for receiver registration.
-     */
-    private fun registerReceiver(receiver: BroadcastReceiver, filter: IntentFilter) {
-        apprtcContext.registerReceiver(receiver, filter)
-    }
-
-    /**
-     * Helper method for de-registration of an existing receiver.
-     */
-    private fun unregisterReceiver(receiver: BroadcastReceiver) {
-        apprtcContext.unregisterReceiver(receiver)
-    }
-
-    /**
-     * Sets the speaker phone mode.
-     */
-    private fun setSpeakerphoneOn(on: Boolean) {
-        if (audioManager == null) return
-        val wasOn = audioManager.isSpeakerphoneOn
-        if (wasOn == on) {
-            return
-        }
-        audioManager.isSpeakerphoneOn = on
     }
 
     /**
@@ -776,208 +425,6 @@ class AppRTCAudioManager(
     }
 
     /**
-     * Gets the current earpiece state.
-     */
-    private fun hasEarpiece(): Boolean =
-        apprtcContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
-
-    /**
-     * Checks whether a wired headset is connected or not.
-     * This is not a valid indication that audio playback is actually over
-     * the wired headset as audio routing depends on other conditions. We
-     * only use it as an early indicator (during initialization) of an attached
-     * wired headset.
-     */
-    @Deprecated("")
-    private fun hasWiredHeadset(): Boolean {
-        val devices = audioManager?.getDevices(
-            AudioManager.GET_DEVICES_INPUTS or AudioManager.GET_DEVICES_OUTPUTS
-        )
-        devices?.forEach { device ->
-            when (device.type) {
-                AudioDeviceInfo.TYPE_WIRED_HEADSET -> {
-                    Timber.d("Found wired headset")
-                    return true
-                }
-
-                AudioDeviceInfo.TYPE_USB_DEVICE -> {
-                    Timber.d("USB audio device")
-                    return true
-                }
-
-                else -> {}
-            }
-        }
-
-        return false
-    }
-
-    /**
-     * Change user selected audio device for headphone
-     *
-     * @param device [AudioDevice]
-     */
-    fun changeUserSelectedAudioDeviceForHeadphone(device: AudioDevice) {
-        userSelectedAudioDevice = device
-    }
-
-    /**
-     * Updates list of possible audio devices and make new device selection.
-     */
-    fun updateAudioDeviceState() {
-        startBluetooth()
-        ThreadUtils.checkIsOnMainThread()
-        if (bluetoothManager != null) {
-            Timber.d("Update audio device state. Wired headset $hasWiredHeadset, Bluetooth ${bluetoothManager?.bluetoothState}")
-        }
-        Timber.d("Device status:. available $audioDevices, selected $selectedAudioDevice, user selected $userSelectedAudioDevice")
-        // Check if any Bluetooth headset is connected. The internal BT state will
-        // change accordingly.
-        if (bluetoothManager?.bluetoothState == BluetoothStates.HeadsetAvailable
-            || bluetoothManager?.bluetoothState == BluetoothStates.HeadsetUnavailable
-            || bluetoothManager?.bluetoothState == BluetoothStates.SCODisconnecting
-        ) {
-            bluetoothManager?.updateDevice()
-        }
-        // Update the set of available audio devices.
-        val newAudioDevices: MutableSet<AudioDevice?> = HashSet()
-        if (bluetoothManager?.bluetoothState == BluetoothStates.SCOConnected
-            || bluetoothManager?.bluetoothState == BluetoothStates.SCOConnecting
-            || bluetoothManager?.bluetoothState == BluetoothStates.HeadsetAvailable
-        ) {
-            newAudioDevices.add(AudioDevice.Bluetooth)
-        }
-
-        if (hasWiredHeadset) {
-            // If a wired headset is connected, then it is the only possible option.
-            newAudioDevices.add(AudioDevice.WiredHeadset)
-        }
-
-        // No wired headset, hence the audio-device list can contain speaker
-        // phone (on a tablet), or speaker phone and earpiece (on mobile phone).
-        newAudioDevices.add(AudioDevice.SpeakerPhone)
-        if (hasEarpiece()) {
-            newAudioDevices.add(AudioDevice.Earpiece)
-        }
-        var audioDeviceSetUpdated: Boolean
-        // Store state which is set to true if the device list has changed.
-        if (audioDevices == newAudioDevices) {
-            //Equals
-            audioDeviceSetUpdated = false
-        } else {
-            audioDevices?.clear()
-            // Update the existing audio device set.
-            audioDevices = newAudioDevices
-            audioDeviceSetUpdated = true
-        }
-        if (bluetoothManager?.bluetoothState == BluetoothStates.HeadsetUnavailable && userSelectedAudioDevice == AudioDevice.Bluetooth) {
-            userSelectedAudioDevice = AudioDevice.Earpiece
-        }
-
-        when {
-            userSelectedAudioDevice == AudioDevice.None -> userSelectedAudioDevice = when {
-                isSpeakerOn -> AudioDevice.SpeakerPhone
-                hasWiredHeadset -> AudioDevice.WiredHeadset
-                bluetoothManager != null && bluetoothManager?.bluetoothState == BluetoothStates.HeadsetAvailable -> AudioDevice.Bluetooth
-                else -> AudioDevice.Earpiece
-            }
-
-            hasWiredHeadset && userSelectedAudioDevice != AudioDevice.SpeakerPhone -> userSelectedAudioDevice =
-                AudioDevice.WiredHeadset
-
-            bluetoothManager?.bluetoothState == BluetoothStates.HeadsetAvailable && userSelectedAudioDevice != AudioDevice.SpeakerPhone -> userSelectedAudioDevice =
-                AudioDevice.Bluetooth
-
-            userSelectedAudioDevice != AudioDevice.SpeakerPhone -> userSelectedAudioDevice =
-                AudioDevice.Earpiece
-
-        }
-
-        Timber.d("Selected audio device $userSelectedAudioDevice")
-
-        // Need to start Bluetooth if it is available and user either selected it explicitly or
-        // user did not select any output device.
-        val needBluetoothAudioStart =
-            bluetoothManager?.bluetoothState == BluetoothStates.HeadsetAvailable
-                    && (userSelectedAudioDevice == AudioDevice.Earpiece
-                    || userSelectedAudioDevice == AudioDevice.Bluetooth)
-
-        // Need to stop Bluetooth audio if user selected different device and
-        // Bluetooth SCO connection is established or in the process.
-        val needBluetoothAudioStop =
-            (bluetoothManager?.bluetoothState == BluetoothStates.SCOConnected
-                    || bluetoothManager?.bluetoothState == BluetoothStates.SCOConnecting)
-                    && (userSelectedAudioDevice != AudioDevice.Earpiece
-                    && userSelectedAudioDevice != AudioDevice.Bluetooth)
-
-        if (bluetoothManager?.bluetoothState in listOf(
-                BluetoothStates.HeadsetAvailable,
-                BluetoothStates.SCOConnecting,
-                BluetoothStates.SCOConnected
-            )
-        ) {
-            Timber.d(
-                "Need Bluetooth audio. Start $needBluetoothAudioStart. Stop $needBluetoothAudioStop. Bluetooth state ${bluetoothManager?.bluetoothState}"
-            )
-        }
-
-        // Start or stop Bluetooth SCO connection given states set earlier.
-        if (needBluetoothAudioStop) {
-            bluetoothManager?.stopScoAudio()
-            bluetoothManager?.updateDevice()
-        }
-        if (needBluetoothAudioStart && !needBluetoothAudioStop) {
-            // Attempt to start Bluetooth SCO audio (takes a few second to start).
-            if (bluetoothManager?.startScoAudio() == false) {
-                // Remove BLUETOOTH from list of available devices since SCO failed.
-                audioDevices?.remove(AudioDevice.Bluetooth)
-                audioDeviceSetUpdated = true
-            }
-        }
-        updateAudioDevice(audioDeviceSetUpdated)
-        Timber.d("Updated audio device state")
-    }
-
-    private fun updateAudioDevice(audioDeviceSetUpdated: Boolean) {
-        val newAudioDevice =
-            when {
-                bluetoothManager?.bluetoothState == BluetoothStates.SCOConnected -> if (userSelectedAudioDevice == AudioDevice.SpeakerPhone) {
-                    AudioDevice.SpeakerPhone
-                } else {
-                    AudioDevice.Bluetooth
-                }
-
-                hasWiredHeadset -> if (userSelectedAudioDevice == AudioDevice.SpeakerPhone) {
-
-                    AudioDevice.SpeakerPhone
-                } else {
-
-                    AudioDevice.WiredHeadset
-                }
-
-                userSelectedAudioDevice == AudioDevice.None -> if (typeAudioManager == Constants.AUDIO_MANAGER_CALL_RINGING) {
-                    AudioDevice.SpeakerPhone
-                } else {
-                    defaultAudioDevice
-                }
-
-                else -> userSelectedAudioDevice
-
-            }
-        defaultAudioDevice = newAudioDevice
-        Timber.d("Default audio device $newAudioDevice")
-
-        // Switch to new device but only if there has been any changes.
-        if (newAudioDevice != selectedAudioDevice || audioDeviceSetUpdated) {
-            // Do the required device switch.
-            setAudioDeviceInternal(newAudioDevice)
-            Timber.d("New device status: available $audioDevices, selected $newAudioDevice")
-        }
-        Timber.d("Updated audio device state")
-    }
-
-
-    /**
      * AudioManager state.
      */
     enum class AudioManagerState {
@@ -992,26 +439,6 @@ class AppRTCAudioManager(
         RUNNING
     }
 
-    /* Receiver which handles changes in wired headset availability. */
-    private inner class WiredHeadsetReceiver : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val state = intent.getIntExtra("state", unplugged)
-            val microphone = intent.getIntExtra("microphone", noMic)
-            val name = intent.getStringExtra("name")
-            Timber.d("WiredHeadsetReceiver state $state, microphone $microphone, name $name")
-
-            hasWiredHeadset = state == plugged
-            if (state == plugged) {
-                changeUserSelectedAudioDeviceForHeadphone(AudioDevice.WiredHeadset)
-            }
-            updateAudioDeviceState()
-        }
-
-        private val unplugged = 0
-        private val plugged = 1
-        private val noMic = 0
-    }
-
     companion object {
         private const val TAG = "AppRTCAudioManager"
 
@@ -1021,19 +448,15 @@ class AppRTCAudioManager(
         @JvmStatic
         fun create(
             context: Context,
-            isSpeakerOn: Boolean,
             type: Int,
-            applicationScope: CoroutineScope,
-            outputAudioUseCase: BroadcastAudioOutputUseCase,
             removeRingInAudioManager: () -> Unit,
+            onProximityRouteChange: (isNear: Boolean) -> Unit,
         ): AppRTCAudioManager {
             return AppRTCAudioManager(
                 context,
-                isSpeakerOn,
                 type,
-                applicationScope,
-                outputAudioUseCase,
-                removeRingInAudioManager
+                removeRingInAudioManager,
+                onProximityRouteChange,
             )
         }
     }

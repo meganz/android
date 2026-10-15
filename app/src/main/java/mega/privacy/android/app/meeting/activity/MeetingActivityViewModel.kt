@@ -35,7 +35,6 @@ import mega.privacy.android.app.meeting.RtcAudioManagerController
 import mega.privacy.android.app.meeting.activity.MeetingActivity.Companion.MEETING_ACTION_RINGING_VIDEO_OFF
 import mega.privacy.android.app.meeting.activity.MeetingActivity.Companion.MEETING_ACTION_RINGING_VIDEO_ON
 import mega.privacy.android.app.meeting.adapter.Participant
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.meeting.listeners.IndividualCallVideoListener
 import mega.privacy.android.app.presentation.chat.model.AnswerCallResult
 import mega.privacy.android.app.presentation.contactinfo.model.LegacyContactInfoUiState
@@ -88,8 +87,10 @@ import mega.privacy.android.domain.usecase.call.CreateMeetingUseCase
 import mega.privacy.android.domain.usecase.call.GetCallIdsOfOthersCallsUseCase
 import mega.privacy.android.domain.usecase.call.GetChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
+import mega.privacy.android.domain.usecase.call.MonitorCallAudioRouteUseCase
 import mega.privacy.android.domain.usecase.call.MonitorCallEndedUseCase
 import mega.privacy.android.domain.usecase.call.RingIndividualInACallUseCase
+import mega.privacy.android.domain.usecase.call.SetCallSpeakerUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
 import mega.privacy.android.domain.usecase.chat.CreateChatLinkUseCase
 import mega.privacy.android.domain.usecase.chat.IsEphemeralPlusPlusUseCase
@@ -107,7 +108,6 @@ import mega.privacy.android.domain.usecase.meeting.EnableOrDisableAudioUseCase
 import mega.privacy.android.domain.usecase.meeting.EnableOrDisableVideoUseCase
 import mega.privacy.android.domain.usecase.meeting.GetScheduledMeetingByChatUseCase
 import mega.privacy.android.domain.usecase.meeting.IsMeetingPermissionsEducationShownUseCase
-import mega.privacy.android.domain.usecase.meeting.MonitorAudioOutputUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorChatCallUpdatesUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorChatSessionUpdatesUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorScheduledMeetingUpdatesUseCase
@@ -136,7 +136,6 @@ import javax.inject.Inject
  *
  * @property meetingActivityRepository                      [MeetingActivityRepository]
  * @property answerChatCallUseCase                          [AnswerChatCallUseCase]
- * @property rtcAudioManagerGateway                         [RTCAudioManagerGateway]
  * @property monitorChatParticipantsUseCase                            [MonitorChatParticipantsUseCase]
  * @property chatManagement                                 [ChatManagement]
  * @property setChatVideoInDeviceUseCase                    [SetChatVideoInDeviceUseCase]
@@ -169,7 +168,8 @@ import javax.inject.Inject
  * @property muteAllPeersUseCase                            [MuteAllPeersUseCase]
  * @property getStringFromStringResMapper                   [GetStringFromStringResMapper]
  * @property getCurrentSubscriptionPlanUseCase              [GetCurrentSubscriptionPlanUseCase]
- * @property monitorAudioOutputUseCase                      [MonitorAudioOutputUseCase]
+ * @property monitorCallAudioRouteUseCase                   [MonitorCallAudioRouteUseCase]
+ * @property setCallSpeakerUseCase                          [SetCallSpeakerUseCase]
  * @property isMeetingPermissionsEducationShownUseCase       [IsMeetingPermissionsEducationShownUseCase]
  * @property setMeetingPermissionsEducationShownUseCase      [SetMeetingPermissionsEducationShownUseCase]
  * @property state                                          Current view state as [MeetingState]
@@ -180,7 +180,6 @@ class MeetingActivityViewModel @Inject constructor(
     private val answerChatCallUseCase: AnswerChatCallUseCase,
     private val getCallIdsOfOthersCallsUseCase: GetCallIdsOfOthersCallsUseCase,
     private val getChatCallUseCase: GetChatCallUseCase,
-    private val rtcAudioManagerGateway: RTCAudioManagerGateway,
     private val chatManagement: ChatManagement,
     private val rtcAudioManagerController: RtcAudioManagerController,
     private val setChatVideoInDeviceUseCase: SetChatVideoInDeviceUseCase,
@@ -225,7 +224,8 @@ class MeetingActivityViewModel @Inject constructor(
     private val monitorCallEndedUseCase: MonitorCallEndedUseCase,
     private val createMeetingUseCase: CreateMeetingUseCase,
     private val startCallUseCase: StartCallUseCase,
-    private val monitorAudioOutputUseCase: MonitorAudioOutputUseCase,
+    private val monitorCallAudioRouteUseCase: MonitorCallAudioRouteUseCase,
+    private val setCallSpeakerUseCase: SetCallSpeakerUseCase,
     private val monitorChatConnectionStateUseCase: MonitorChatConnectionStateUseCase,
     private val isMeetingPermissionsEducationShownUseCase: IsMeetingPermissionsEducationShownUseCase,
     private val setMeetingPermissionsEducationShownUseCase: SetMeetingPermissionsEducationShownUseCase,
@@ -338,10 +338,6 @@ class MeetingActivityViewModel @Inject constructor(
     }
 
     init {
-        rtcAudioManagerGateway.audioManager?.apply {
-            _state.update { it.copy(speakerType = selectedAudioDevice ?: AudioDevice.None) }
-        }
-
         viewModelScope.launch {
             monitorCallEndedUseCase()
                 .catch { Timber.e(it) }
@@ -399,12 +395,17 @@ class MeetingActivityViewModel @Inject constructor(
 
     private fun startMonitoringAudioOutput() {
         viewModelScope.launch {
-            monitorAudioOutputUseCase()
+            var isInitialRoute = true
+            monitorCallAudioRouteUseCase()
                 .catch { Timber.e(it) }
-                .collect { audioDeviceType ->
+                .collect { route ->
+                    val audioDeviceType = route.current
+                    val showTip = !isInitialRoute
+                    isInitialRoute = false
                     if (state.value.speakerType != audioDeviceType && audioDeviceType != AudioDevice.None) {
                         Timber.d("Updating speaker $audioDeviceType")
                         _state.update { it.copy(speakerType = audioDeviceType) }
+                        if (!showTip) return@collect
 
                         tips.value = when (audioDeviceType) {
                             AudioDevice.Earpiece -> context.getString(R.string.general_speaker_off)
@@ -1638,16 +1639,19 @@ class MeetingActivityViewModel @Inject constructor(
      * Response of clicking Speaker Fab
      */
     fun clickSpeaker() {
-        when (state.value.speakerType) {
-            AudioDevice.SpeakerPhone -> {
-                Timber.d("Trying to switch to EARPIECE")
-                meetingActivityRepository.switchSpeaker(AudioDevice.Earpiece)
-            }
+        setSpeaker(enabled = state.value.speakerType != AudioDevice.SpeakerPhone)
+    }
 
-            else -> {
-                Timber.d("Trying to switch to SPEAKER_PHONE")
-                meetingActivityRepository.switchSpeaker(AudioDevice.SpeakerPhone)
-            }
+    /**
+     * Turns the speaker on or off
+     *
+     * @param enabled True to route the call audio to the speaker, false to route it to a private device
+     */
+    fun setSpeaker(enabled: Boolean) {
+        Timber.d("Set speaker enabled: $enabled")
+        viewModelScope.launch {
+            runCatching { setCallSpeakerUseCase(enabled) }
+                .onFailure { Timber.e(it) }
         }
     }
 

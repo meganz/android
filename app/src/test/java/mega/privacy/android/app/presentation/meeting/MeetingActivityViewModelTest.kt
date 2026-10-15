@@ -16,7 +16,6 @@ import mega.privacy.android.app.meeting.activity.InCallInputs
 import mega.privacy.android.app.meeting.activity.MeetingActivity
 import mega.privacy.android.app.meeting.activity.MeetingActivityRepository
 import mega.privacy.android.app.meeting.activity.MeetingActivityViewModel
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.presentation.mapper.GetPluralStringFromStringResMapper
 import mega.privacy.android.app.presentation.mapper.GetStringFromStringResMapper
 import mega.privacy.android.app.presentation.meeting.mapper.ChatParticipantMapper
@@ -27,6 +26,7 @@ import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.StorageStateEvent
 import mega.privacy.android.domain.entity.call.AudioDevice
+import mega.privacy.android.domain.entity.call.AudioRoute
 import mega.privacy.android.domain.entity.call.CallNotificationType
 import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.domain.entity.call.ChatCallChanges
@@ -43,6 +43,8 @@ import mega.privacy.android.domain.usecase.SetOpenInviteWithChatIdUseCase
 import mega.privacy.android.domain.usecase.account.GetCurrentSubscriptionPlanUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.avatar.GetUserAvatarUseCase
+import mega.privacy.android.domain.usecase.call.MonitorCallAudioRouteUseCase
+import mega.privacy.android.domain.usecase.call.SetCallSpeakerUseCase
 import mega.privacy.android.domain.usecase.call.AllowUsersJoinCallUseCase
 import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
 import mega.privacy.android.domain.usecase.call.BroadcastCallEndedUseCase
@@ -70,7 +72,6 @@ import mega.privacy.android.domain.usecase.meeting.EnableOrDisableAudioUseCase
 import mega.privacy.android.domain.usecase.meeting.EnableOrDisableVideoUseCase
 import mega.privacy.android.domain.usecase.meeting.GetScheduledMeetingByChatUseCase
 import mega.privacy.android.domain.usecase.meeting.IsMeetingPermissionsEducationShownUseCase
-import mega.privacy.android.domain.usecase.meeting.MonitorAudioOutputUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorChatCallUpdatesUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorChatSessionUpdatesUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorScheduledMeetingUpdatesUseCase
@@ -107,7 +108,6 @@ class MeetingActivityViewModelTest {
     private val answerChatCallUseCase: AnswerChatCallUseCase = mock()
     private val getCallIdsOfOthersCallsUseCase: GetCallIdsOfOthersCallsUseCase = mock()
     private val getChatCallUseCase: GetChatCallUseCase = mock()
-    private val rtcAudioManagerGateway: RTCAudioManagerGateway = mock()
     private val chatManagement: ChatManagement = mock()
     private val setChatVideoInDeviceUseCase: SetChatVideoInDeviceUseCase = mock()
     private val checkChatLink: CheckChatLinkUseCase = mock()
@@ -151,7 +151,8 @@ class MeetingActivityViewModelTest {
     private val savedStateHandle: SavedStateHandle = mock()
     private val startVideoDeviceUseCase: StartVideoDeviceUseCase = mock()
     private val monitorCallEndedUseCase: MonitorCallEndedUseCase = mock()
-    private val monitorAudioOutputUseCase: MonitorAudioOutputUseCase = mock()
+    private val monitorCallAudioRouteUseCase: MonitorCallAudioRouteUseCase = mock()
+    private val setCallSpeakerUseCase: SetCallSpeakerUseCase = mock()
     private val monitorChatConnectionStateUseCase: MonitorChatConnectionStateUseCase = mock()
 
     private val enableOrDisableVideoUseCase: EnableOrDisableVideoUseCase = mock()
@@ -175,7 +176,6 @@ class MeetingActivityViewModelTest {
             answerChatCallUseCase,
             getCallIdsOfOthersCallsUseCase,
             getChatCallUseCase,
-            rtcAudioManagerGateway,
             chatManagement,
             setChatVideoInDeviceUseCase,
             checkChatLink,
@@ -221,7 +221,8 @@ class MeetingActivityViewModelTest {
             monitorCallEndedUseCase,
             enableOrDisableAudioUseCase,
             enableOrDisableVideoUseCase,
-            monitorAudioOutputUseCase,
+            monitorCallAudioRouteUseCase,
+            setCallSpeakerUseCase,
             isMeetingPermissionsEducationShownUseCase,
             setMeetingPermissionsEducationShownUseCase,
             savedStateHandle,
@@ -238,7 +239,7 @@ class MeetingActivityViewModelTest {
         wheneverBlocking { monitorUserUpdates() } doReturn emptyFlow()
         wheneverBlocking { monitorScheduledMeetingUpdatesUseCase() } doReturn emptyFlow()
         wheneverBlocking { monitorCallEndedUseCase() } doReturn emptyFlow()
-        wheneverBlocking { monitorAudioOutputUseCase() } doReturn emptyFlow()
+        wheneverBlocking { monitorCallAudioRouteUseCase() } doReturn emptyFlow()
     }
 
     private fun initUnderTest() {
@@ -248,7 +249,6 @@ class MeetingActivityViewModelTest {
             answerChatCallUseCase = answerChatCallUseCase,
             getCallIdsOfOthersCallsUseCase = getCallIdsOfOthersCallsUseCase,
             getChatCallUseCase = getChatCallUseCase,
-            rtcAudioManagerGateway = rtcAudioManagerGateway,
             chatManagement = chatManagement,
             rtcAudioManagerController = mock(),
             setChatVideoInDeviceUseCase = setChatVideoInDeviceUseCase,
@@ -295,7 +295,8 @@ class MeetingActivityViewModelTest {
             monitorCallEndedUseCase = monitorCallEndedUseCase,
             createMeetingUseCase = createMeetingUseCase,
             startCallUseCase = startCallUseCase,
-            monitorAudioOutputUseCase = monitorAudioOutputUseCase,
+            monitorCallAudioRouteUseCase = monitorCallAudioRouteUseCase,
+            setCallSpeakerUseCase = setCallSpeakerUseCase,
             monitorChatConnectionStateUseCase = monitorChatConnectionStateUseCase,
             getUserAvatarUseCase = getUserAvatarUseCase,
             megaChatRequestHandler = mock(),
@@ -691,5 +692,76 @@ class MeetingActivityViewModelTest {
         @JvmField
         @RegisterExtension
         val extension = CoroutineMainDispatcherExtension(testDispatcher)
+    }
+
+    @Test
+    fun `test that speakerType is the current device of the call audio route`() = runTest {
+        whenever(monitorCallAudioRouteUseCase()).thenReturn(
+            flowOf(
+                AudioRoute(
+                    current = AudioDevice.WiredHeadset,
+                    available = setOf(AudioDevice.WiredHeadset, AudioDevice.SpeakerPhone),
+                )
+            )
+        )
+
+        initUnderTest()
+
+        underTest.state.test {
+            assertThat(awaitItem().speakerType).isEqualTo(AudioDevice.WiredHeadset)
+        }
+    }
+
+    @Test
+    fun `test that speakerType keeps the last device when the call audio route ends`() = runTest {
+        whenever(monitorCallAudioRouteUseCase()).thenReturn(
+            flowOf(
+                AudioRoute(current = AudioDevice.SpeakerPhone, available = setOf(AudioDevice.SpeakerPhone)),
+                AudioRoute(current = AudioDevice.None, available = emptySet()),
+            )
+        )
+
+        initUnderTest()
+
+        underTest.state.test {
+            assertThat(awaitItem().speakerType).isEqualTo(AudioDevice.SpeakerPhone)
+        }
+    }
+
+    @Test
+    fun `test that clickSpeaker turns the speaker off when the call audio is on the speaker`() =
+        runTest {
+            whenever(monitorCallAudioRouteUseCase()).thenReturn(
+                flowOf(
+                    AudioRoute(
+                        current = AudioDevice.SpeakerPhone,
+                        available = setOf(AudioDevice.SpeakerPhone, AudioDevice.Earpiece),
+                    )
+                )
+            )
+            initUnderTest()
+
+            underTest.clickSpeaker()
+
+            verify(setCallSpeakerUseCase).invoke(false)
+        }
+
+    @Test
+    fun `test that clickSpeaker turns the speaker on when the call audio is not on the speaker`() =
+        runTest {
+            initUnderTest()
+
+            underTest.clickSpeaker()
+
+            verify(setCallSpeakerUseCase).invoke(true)
+        }
+
+    @Test
+    fun `test that setSpeaker turns the speaker on when enabled is true`() = runTest {
+        initUnderTest()
+
+        underTest.setSpeaker(true)
+
+        verify(setCallSpeakerUseCase).invoke(true)
     }
 }

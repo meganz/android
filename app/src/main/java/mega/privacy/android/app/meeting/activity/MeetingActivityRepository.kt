@@ -7,7 +7,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import mega.privacy.android.app.main.controllers.ChatController
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.meeting.listeners.IndividualCallVideoListener
 import mega.privacy.android.app.utils.AvatarUtil
 import mega.privacy.android.app.utils.CacheFolderManager
@@ -15,7 +14,6 @@ import mega.privacy.android.app.utils.CallUtil
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.app.utils.FileUtil.JPG_EXTENSION
 import mega.privacy.android.data.qualifier.MegaApi
-import mega.privacy.android.domain.entity.call.AudioDevice
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import nz.mega.sdk.MegaApiAndroid
 import nz.mega.sdk.MegaChatApiAndroid
@@ -32,7 +30,6 @@ class MeetingActivityRepository @Inject constructor(
     @MegaApi private val megaApi: MegaApiAndroid,
     private val megaChatApi: MegaChatApiAndroid,
     @ApplicationContext private val context: Context,
-    private val rtcAudioManagerGateway: RTCAudioManagerGateway,
     @IoDispatcher private val iODispatcher: CoroutineDispatcher,
     private val chatController: ChatController,
 ) {
@@ -109,19 +106,6 @@ class MeetingActivityRepository @Inject constructor(
     fun setChatVideoInDevice(cameraDevice: String, listener: MegaChatRequestListenerInterface?) {
         Timber.d("Set chat video in device")
         megaChatApi.setChatVideoInDevice(cameraDevice, listener)
-    }
-
-    /**
-     * Select new output audio
-     *
-     * @param device AudioDevice
-     */
-    fun switchSpeaker(device: AudioDevice) {
-        Timber.d("Switch the speaker")
-        rtcAudioManagerGateway.audioManager?.selectAudioDevice(
-            device,
-            false
-        )
     }
 
     /**

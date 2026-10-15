@@ -45,14 +45,6 @@ interface RTCAudioManagerGateway {
     fun removeRTCAudioManager()
 
     /**
-     * Method for updating the call status of the Speaker status .
-     *
-     * @param isSpeakerOn If the speaker is on.
-     * @param typeStatus  type AudioManager.
-     */
-    fun updateSpeakerStatus(isSpeakerOn: Boolean, typeStatus: Int)
-
-    /**
      * Activate the proximity sensor.
      */
     fun startProximitySensor(listener: OnProximitySensorListener)
