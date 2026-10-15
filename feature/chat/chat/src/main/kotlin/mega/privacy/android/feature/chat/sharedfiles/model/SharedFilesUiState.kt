@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.StateEventWithContent
 import kotlinx.collections.immutable.ImmutableList
+import mega.privacy.android.domain.entity.chat.messages.ForwardResult
 import mega.privacy.android.domain.entity.node.MoveRequestResult
 import mega.privacy.android.domain.entity.node.NodeNameCollision
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
@@ -100,6 +101,18 @@ sealed interface SharedFilesActionResult {
      * Files could not be imported.
      */
     data object ImportFailed : SharedFilesActionResult
+
+    /**
+     * Messages were forwarded.
+     *
+     * @property results Result of each forwarded file in each target chat.
+     */
+    data class Forwarded(val results: List<ForwardResult>) : SharedFilesActionResult
+
+    /**
+     * Messages could not be forwarded.
+     */
+    data object ForwardFailed : SharedFilesActionResult
 
     /**
      * Messages could not be deleted.

@@ -43,6 +43,7 @@ import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCa
 import mega.privacy.android.domain.usecase.chat.IsAnonymousModeUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorChatRoomUpdatesUseCase
 import mega.privacy.android.domain.usecase.chat.message.delete.RevokeAttachmentMessageUseCase
+import mega.privacy.android.domain.usecase.chat.message.forward.ForwardMessagesUseCase
 import mega.privacy.android.domain.usecase.chat.message.nodehistory.LoadChatNodeHistoryPageUseCase
 import mega.privacy.android.domain.usecase.chat.message.nodehistory.MonitorChatNodeHistoryUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
@@ -78,6 +79,7 @@ class SharedFilesViewModel @AssistedInject constructor(
     private val isAvailableOfflineUseCase: IsAvailableOfflineUseCase,
     private val removeOfflineNodeUseCase: RemoveOfflineNodeUseCase,
     private val checkChatNodesNameCollisionAndCopyUseCase: CheckChatNodesNameCollisionAndCopyUseCase,
+    private val forwardMessagesUseCase: ForwardMessagesUseCase,
     private val revokeAttachmentMessageUseCase: RevokeAttachmentMessageUseCase,
     private val signalChatPresenceActivity: SignalChatPresenceActivity,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -364,6 +366,28 @@ class SharedFilesViewModel @AssistedInject constructor(
             }.onFailure {
                 Timber.e(it, "Failed to import the chat files")
                 actionResultEventChannel.send(triggered(SharedFilesActionResult.ImportFailed))
+            }
+        }
+    }
+
+    /**
+     * Forwards the given messages to other chats.
+     *
+     * @param messageIds Ids of the selected messages.
+     * @param chatIds Ids of the chats to forward to.
+     * @param contactIds Handles of the contacts to forward to, through their 1:1 chats.
+     */
+    fun onForward(messageIds: List<Long>, chatIds: List<Long>?, contactIds: List<Long>?) {
+        val messages = entriesOf(messageIds).map { it.message }
+        if (messages.isEmpty() || isBlockedByPaywall()) return
+        applicationScope.launch {
+            runCatchingCancellable {
+                forwardMessagesUseCase(messages, chatIds, contactIds)
+            }.onSuccess {
+                actionResultEventChannel.send(triggered(SharedFilesActionResult.Forwarded(it)))
+            }.onFailure {
+                Timber.e(it, "Failed to forward the chat files")
+                actionResultEventChannel.send(triggered(SharedFilesActionResult.ForwardFailed))
             }
         }
     }

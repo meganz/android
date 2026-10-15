@@ -26,6 +26,7 @@ import mega.privacy.android.domain.entity.StorageStateEvent
 import mega.privacy.android.domain.entity.chat.ChatNodeHistoryFileEvent
 import mega.privacy.android.domain.entity.chat.ChatNodeHistoryPage
 import mega.privacy.android.domain.entity.chat.ChatRoom
+import mega.privacy.android.domain.entity.chat.messages.ForwardResult
 import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.node.MoveRequestResult
 import mega.privacy.android.domain.entity.node.NodeId
@@ -42,6 +43,7 @@ import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCa
 import mega.privacy.android.domain.usecase.chat.IsAnonymousModeUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorChatRoomUpdatesUseCase
 import mega.privacy.android.domain.usecase.chat.message.delete.RevokeAttachmentMessageUseCase
+import mega.privacy.android.domain.usecase.chat.message.forward.ForwardMessagesUseCase
 import mega.privacy.android.domain.usecase.chat.message.nodehistory.LoadChatNodeHistoryPageUseCase
 import mega.privacy.android.domain.usecase.chat.message.nodehistory.MonitorChatNodeHistoryUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
@@ -59,6 +61,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
@@ -91,6 +94,7 @@ class SharedFilesViewModelTest {
     private val removeOfflineNodeUseCase = mock<RemoveOfflineNodeUseCase>()
     private val checkChatNodesNameCollisionAndCopyUseCase =
         mock<CheckChatNodesNameCollisionAndCopyUseCase>()
+    private val forwardMessagesUseCase = mock<ForwardMessagesUseCase>()
     private val revokeAttachmentMessageUseCase = mock<RevokeAttachmentMessageUseCase>()
     private val signalChatPresenceActivity = mock<SignalChatPresenceActivity>()
 
@@ -122,6 +126,7 @@ class SharedFilesViewModelTest {
             isAvailableOfflineUseCase = isAvailableOfflineUseCase,
             removeOfflineNodeUseCase = removeOfflineNodeUseCase,
             checkChatNodesNameCollisionAndCopyUseCase = checkChatNodesNameCollisionAndCopyUseCase,
+            forwardMessagesUseCase = forwardMessagesUseCase,
             revokeAttachmentMessageUseCase = revokeAttachmentMessageUseCase,
             signalChatPresenceActivity = signalChatPresenceActivity,
             applicationScope = applicationScope,
@@ -144,6 +149,7 @@ class SharedFilesViewModelTest {
             isAvailableOfflineUseCase,
             removeOfflineNodeUseCase,
             checkChatNodesNameCollisionAndCopyUseCase,
+            forwardMessagesUseCase,
             revokeAttachmentMessageUseCase,
             signalChatPresenceActivity,
         )
@@ -708,6 +714,68 @@ class SharedFilesViewModelTest {
     }
 
     @Test
+    fun `test that onForward forwards the messages and reports the result`() = runTest {
+        val results = listOf(ForwardResult.Success(TARGET_CHAT))
+        val newer = message(2L)
+        val older = message(1L)
+        stubPages(ChatNodeHistoryPage(listOf(newer, message(3L), older), hasMore = true))
+        forwardMessagesUseCase.stub {
+            on { invoke(any(), anyOrNull(), anyOrNull()) } doReturn results
+        }
+
+        underTest.uiState.test {
+            historyEvents.emit(ChatNodeHistoryFileEvent.HistoryOpened)
+            awaitDataState()
+
+            underTest.onForward(listOf(1L, 2L), listOf(TARGET_CHAT), listOf(TARGET_CONTACT))
+
+            assertThat(awaitActionResult()).isEqualTo(SharedFilesActionResult.Forwarded(results))
+        }
+        verify(forwardMessagesUseCase).invoke(
+            listOf(newer, older),
+            listOf(TARGET_CHAT),
+            listOf(TARGET_CONTACT),
+        )
+    }
+
+    @Test
+    fun `test that onForward reports a failure`() = runTest {
+        forwardMessagesUseCase.stub {
+            on { invoke(any(), anyOrNull(), anyOrNull()) } doThrow RuntimeException("boom")
+        }
+
+        underTest.uiState.test {
+            openHistory()
+            underTest.onForward(listOf(2L), listOf(TARGET_CHAT), null)
+
+            assertThat(awaitActionResult()).isEqualTo(SharedFilesActionResult.ForwardFailed)
+        }
+    }
+
+    @Test
+    fun `test that onForward does not forward when no message is loaded`() = runTest {
+        underTest.uiState.test {
+            openHistory()
+            underTest.onForward(listOf(99L), listOf(TARGET_CHAT), null)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verifyNoInteractions(forwardMessagesUseCase)
+    }
+
+    @Test
+    fun `test that onForward emits the paywall event when the storage is over quota`() = runTest {
+        storageState.value = storageEvent(StorageState.PayWall)
+
+        underTest.uiState.test {
+            openHistory()
+            underTest.onForward(listOf(2L), listOf(TARGET_CHAT), null)
+
+            awaitDataState { it.paywallEvent == triggered }
+        }
+        verifyNoInteractions(forwardMessagesUseCase)
+    }
+
+    @Test
     fun `test that onDelete revokes each own deletable message`() = runTest {
         stubPages(
             ChatNodeHistoryPage(
@@ -903,6 +971,8 @@ class SharedFilesViewModelTest {
         private const val CHAT_ID = 100L
         private const val MY_HANDLE = 200L
         private const val OTHER_HANDLE = 300L
+        private const val TARGET_CHAT = 400L
+        private const val TARGET_CONTACT = 500L
         private val TARGET_FOLDER = NodeId(600L)
         private val NO_ACTIONS = SharedFilesAvailableActions(
             canDownload = false,
