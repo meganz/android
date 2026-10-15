@@ -73,6 +73,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onNavigateBack = navigationHandler::remove,
                 onNavigate = navigationHandler::navigate,
                 onStartUpload = transferHandler::setTransferEvent,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
             )
             val onSelectCUFolder: (NodeId) -> Unit = { nodeId ->
                 navigationHandler.returnResult(SelectCUFolderNavKey.RESULT, nodeId)
@@ -212,6 +214,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         onNavigateBack: (NavKey) -> Unit,
         onNavigate: (NavKey) -> Unit,
         onStartUpload: (TransferTriggerEvent) -> Unit,
+        monitorResult: (String) -> Flow<Any?>,
+        clearResult: (String) -> Unit,
     ) {
         entry<UploadScannedDocumentNavKey> { key ->
             val viewModel =
@@ -225,6 +229,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onNavigateBack = { onNavigateBack(key) },
                 onStartUpload = onStartUpload,
                 onNavigate = onNavigate,
+                monitorResult = monitorResult,
+                clearResult = clearResult,
             )
         }
     }
