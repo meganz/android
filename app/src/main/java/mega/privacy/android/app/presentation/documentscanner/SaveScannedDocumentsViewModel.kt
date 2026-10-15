@@ -27,7 +27,7 @@ import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.documentscanner.ValidateScanFilenameUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.file.RenameFileAndDeleteOriginalUseCase
+import mega.privacy.android.domain.usecase.file.MoveScanToUploadFolderUseCase
 import mega.privacy.android.domain.usecase.node.GetAncestorsIdsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInCloudDriveUseCase
 import mega.privacy.android.feature_flags.AppFeatures
@@ -44,14 +44,14 @@ import java.util.Locale
  *
  * @property validateScanFilenameUseCase Validates a given scan filename and returns the
  * corresponding validation status
- * @property renameFileAndDeleteOriginalUseCase Renames the original File, deletes it and returns
- * the renamed File
+ * @property moveScanToUploadFolderUseCase Moves the scan to a folder with a random name and returns
+ * the moved File
  * @property savedStateHandle The Saved State Handle
  */
 @HiltViewModel(assistedFactory = SaveScannedDocumentsViewModel.Factory::class)
 internal class SaveScannedDocumentsViewModel @AssistedInject constructor(
     private val validateScanFilenameUseCase: ValidateScanFilenameUseCase,
-    private val renameFileAndDeleteOriginalUseCase: RenameFileAndDeleteOriginalUseCase,
+    private val moveScanToUploadFolderUseCase: MoveScanToUploadFolderUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
@@ -61,6 +61,12 @@ internal class SaveScannedDocumentsViewModel @AssistedInject constructor(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SaveScannedDocumentsUiState())
+
+    /**
+     * The path of each scan after it was moved, because the original path no longer exists when
+     * the user saves the same scan again.
+     */
+    private val movedScanPaths = mutableMapOf<ScanFileType, String>()
 
     /**
      * The Save Scanned Documents UI State
@@ -180,21 +186,22 @@ internal class SaveScannedDocumentsViewModel @AssistedInject constructor(
                 ScanFileType.Jpg -> uiState.soloImageUri
             }
             uriToUpload?.let { nonNullUri ->
-                val uriPath = nonNullUri.path
+                val uriPath = movedScanPaths[uiState.scanFileType] ?: nonNullUri.path
                 uriPath?.let { nonNullUriPath ->
                     viewModelScope.launch {
                         runCatching {
-                            renameFileAndDeleteOriginalUseCase(
+                            moveScanToUploadFolderUseCase(
                                 originalUriPath = UriPath(nonNullUriPath),
                                 newFilename = uiState.filename,
                             )
-                        }.onSuccess { renamedFile ->
+                        }.onSuccess { movedFile ->
+                            movedScanPaths[uiState.scanFileType] = movedFile.absolutePath
                             logDocumentScanEvent(uiState.scanFileType, uiState.scanDestination)
                             _uiState.update { state ->
-                                state.copy(uploadScansEvent = triggered(renamedFile))
+                                state.copy(uploadScansEvent = triggered(movedFile))
                             }
-                        }.onFailure { exception ->
-                            Timber.e("Unable to upload the scan/s due to a renaming issue:\n ${exception.printStackTrace()}")
+                        }.onFailure {
+                            Timber.e(it, "Unable to move the scan to the scan upload folder")
                         }
                     }
                 } ?: run {

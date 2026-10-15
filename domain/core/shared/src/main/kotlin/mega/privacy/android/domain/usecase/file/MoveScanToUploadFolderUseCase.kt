@@ -5,11 +5,12 @@ import mega.privacy.android.domain.repository.FileSystemRepository
 import javax.inject.Inject
 
 /**
- * Use Case that renames an existing File, deletes the original file and returns the new File
+ * Use Case that moves a scan to a new folder with a random name in the scan upload folder and
+ * returns the moved File
  *
  * @param fileSystemRepository Repository containing all File handling operations
  */
-class RenameFileAndDeleteOriginalUseCase @Inject constructor(
+class MoveScanToUploadFolderUseCase @Inject constructor(
     private val fileSystemRepository: FileSystemRepository,
 ) {
 
@@ -17,12 +18,12 @@ class RenameFileAndDeleteOriginalUseCase @Inject constructor(
      * Invocation function
      *
      * @param originalUriPath The original File's Uri path
-     * @param newFilename The File name to use for the new File
+     * @param newFilename The File name to use for the moved File
      *
-     * @return The renamed File
+     * @return The moved File
      */
     suspend operator fun invoke(
         originalUriPath: UriPath,
         newFilename: String,
-    ) = fileSystemRepository.renameFileAndDeleteOriginal(originalUriPath, newFilename)
+    ) = fileSystemRepository.moveScanToUploadFolder(originalUriPath, newFilename)
 }

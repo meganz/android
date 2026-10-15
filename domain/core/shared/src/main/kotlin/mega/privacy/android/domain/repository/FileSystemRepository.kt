@@ -553,15 +553,17 @@ interface FileSystemRepository {
     suspend fun getFileFromUri(uri: UriPath): File?
 
     /**
-     * Given the original File's Uri path, this creates a new File with the specified Filename and
-     * deletes the original File
+     * Moves a scan to a new folder with a random name in the scan upload folder of the app cache
+     * dir. The random folder name makes the path impossible to guess, so that an external app
+     * cannot request the upload of the scan. A scan that is already in the scan upload folder is
+     * copied instead, because an earlier upload can still read it.
      *
      * @param originalUriPath The original File's Uri path
-     * @param newFilename The File name to use for the new File
+     * @param newFilename The File name to use for the moved File
      *
-     * @return The renamed File
+     * @return The moved File
      */
-    suspend fun renameFileAndDeleteOriginal(
+    suspend fun moveScanToUploadFolder(
         originalUriPath: UriPath,
         newFilename: String,
     ): File

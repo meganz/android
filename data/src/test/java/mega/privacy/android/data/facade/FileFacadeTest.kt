@@ -42,6 +42,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -61,6 +62,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.RandomAccessFile
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -414,6 +416,8 @@ internal class FileFacadeTest {
             "file:///storage/emulated/0/..%2f..%2fdata/data/mega.privacy.android.app",
             "file:///data//user/0/mega.privacy.android.app/databases/megapreferences.db",
             "file:///data/user/0/./mega.privacy.android.app/files",
+            "file:///data/user/10/mega.privacy.android.app/files/passphrase.bin",
+            "file:///data/user_de/0/mega.privacy.android.app/files",
         ]
     )
     fun `test that isMalformedPathFromExternalApp returns true when an encoded or non-canonical path resolves into the app private dir`(
@@ -575,7 +579,7 @@ internal class FileFacadeTest {
             val uri = mock<Uri> {
                 on { this.scheme } doReturn "content"
             }
-            val doc = mock<DocumentFile>()
+            val doc = documentFileWithUri()
             val expected = mock<DocumentEntity>()
             whenever(documentFileWrapper.fromUri(uri)) doReturn doc
             whenever(documentFileMapper(doc, 0, 0)) doReturn expected
@@ -592,6 +596,8 @@ internal class FileFacadeTest {
             "/data/data/mega.privacy.android.app/files",
             "/data//user/0/mega.privacy.android.app/databases/megapreferences",
             "/data/user/0/./mega.privacy.android.app/files",
+            "/data/user/10/mega.privacy.android.app/files/passphrase.bin",
+            "/data/user_de/0/mega.privacy.android.app/files",
         ]
     )
     fun `test that getDocumentEntities filters out a file uri resolving into the app private dir`(
@@ -604,14 +610,150 @@ internal class FileFacadeTest {
         val safeUri = mock<Uri> {
             on { scheme } doReturn "content"
         }
-        val doc = mock<DocumentFile>()
+        val doc = documentFileWithUri()
         val expected = mock<DocumentEntity>()
+        whenever(documentFileWrapper.fromUri(privateUri)) doReturn doc
         whenever(documentFileWrapper.fromUri(safeUri)) doReturn doc
         whenever(documentFileMapper(doc, 0, 0)) doReturn expected
 
         val actual = underTest.getDocumentEntities(listOf(privateUri, safeUri))
 
         assertThat(actual).containsExactly(expected)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "mega.privacy.android.app.providers.fileprovider|files/passphrase.bin",
+            "0@mega.privacy.android.app.providers.fileprovider|files/passphrase.bin",
+            "mega.privacy.android.app.providers.fileprovider|cache/thumbnailsMEGA/thumbnail.jpg",
+            "mega.privacy.android.app.providers.fileprovider|cache/qrMEGA/../thumbnailsMEGA/thumbnail.jpg",
+            "mega.privacy.android.app.providers.fileprovider|cache/qrMEGA",
+            "mega.privacy.android.app.providers.fileprovider|cache/mlkit_docscan_ui_client/Scanned_20261015101010.pdf",
+            "mega.privacy.android.app.providers.fileprovider|cache/scansMEGA",
+            "mega.privacy.android.app.providers.fileprovider|unknown/file.txt",
+            "mega.privacy.android.app.providers.fileprovider|",
+        ]
+    )
+    fun `test that getDocumentEntities filters out a content uri of the app file provider resolving into the app private dir`(
+        authorityAndPath: String,
+    ) = runTest {
+        val privateUri = stubAppFileProviderUri(authorityAndPath)
+        val safeUri = mock<Uri> {
+            on { scheme } doReturn "content"
+        }
+        val doc = documentFileWithUri()
+        val expected = mock<DocumentEntity>()
+        whenever(documentFileWrapper.fromUri(privateUri)) doReturn doc
+        whenever(documentFileWrapper.fromUri(safeUri)) doReturn doc
+        whenever(documentFileMapper(doc, 0, 0)) doReturn expected
+
+        val actual = underTest.getDocumentEntities(listOf(privateUri, safeUri))
+
+        assertThat(actual).containsExactly(expected)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "mega.privacy.android.app.providers.fileprovider|cache/qrMEGA/qr.jpg",
+            "mega.privacy.android.app.providers.fileprovider|cache/scansMEGA/3f2b8c1e-5a7d-4e9b-9c11-2a6f0d4e8b73/Scanned.pdf",
+            "mega.privacy.android.app.providers.fileprovider|external/Download/photo.jpg",
+        ]
+    )
+    fun `test that getDocumentEntities returns the entity for a content uri of the app file provider outside the protected private dirs`(
+        authorityAndPath: String,
+    ) = runTest {
+        val uri = stubAppFileProviderUri(authorityAndPath)
+        val doc = documentFileWithUri()
+        val expected = mock<DocumentEntity>()
+        whenever(documentFileWrapper.fromUri(uri)) doReturn doc
+        whenever(documentFileMapper(doc, 0, 0)) doReturn expected
+
+        val actual = underTest.getDocumentEntities(listOf(uri))
+
+        assertThat(actual).containsExactly(expected)
+    }
+
+    @Test
+    fun `test that getDocumentEntities filters out a content uri whose document file resolves into the app private dir`() =
+        runTest {
+            val miuiRawUri = mock<Uri> {
+                on { scheme } doReturn "content"
+                on { authority } doReturn "com.miui.gallery.open"
+            }
+            val resolvedFileUri = mock<Uri> {
+                on { scheme } doReturn "file"
+                on { path } doReturn "/data/data/mega.privacy.android.app/files/passphrase.bin"
+            }
+            val privateDoc = mock<DocumentFile> {
+                on { uri } doReturn resolvedFileUri
+            }
+            whenever(documentFileWrapper.fromUri(miuiRawUri)) doReturn privateDoc
+            whenever(documentFileMapper(privateDoc, 0, 0)) doReturn mock()
+
+            val actual = underTest.getDocumentEntities(listOf(miuiRawUri))
+
+            assertThat(actual).isEmpty()
+        }
+
+    @Test
+    fun `test that moveFileToNewFolder moves the file to the new folder with the new name`() =
+        runTest {
+            val source = File(temporaryFolder, "move_source.pdf").apply { writeText("scan") }
+            val destinationFolder = File(temporaryFolder, "move_destination/folder")
+
+            val actual = underTest.moveFileToNewFolder(source, destinationFolder, "Scanned.pdf")
+
+            assertThat(actual).isEqualTo(File(destinationFolder, "Scanned.pdf"))
+            assertThat(actual.readText()).isEqualTo("scan")
+            assertThat(source.exists()).isFalse()
+        }
+
+    @Test
+    fun `test that copyFileToNewFolder copies the file to the new folder and keeps the source`() =
+        runTest {
+            val source = File(temporaryFolder, "copy_source.pdf").apply { writeText("scan") }
+            val destinationFolder = File(temporaryFolder, "copy_destination/folder")
+
+            val actual = underTest.copyFileToNewFolder(source, destinationFolder, "Scanned.pdf")
+
+            assertThat(actual).isEqualTo(File(destinationFolder, "Scanned.pdf"))
+            assertThat(actual.readText()).isEqualTo("scan")
+            assertThat(source.readText()).isEqualTo("scan")
+        }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `test that the file is not placed and the new folder is removed when the source does not exist`(
+        isCopy: Boolean,
+    ) = runTest {
+        val source = File(temporaryFolder, "missing_source.pdf")
+        val destinationFolder = File(temporaryFolder, "failed_destination/folder")
+
+        assertThrows<IOException> {
+            if (isCopy) {
+                underTest.copyFileToNewFolder(source, destinationFolder, "Scanned.pdf")
+            } else {
+                underTest.moveFileToNewFolder(source, destinationFolder, "Scanned.pdf")
+            }
+        }
+        assertThat(destinationFolder.exists()).isFalse()
+    }
+
+    private fun documentFileWithUri() = mock<DocumentFile> {
+        on { uri } doReturn mock<Uri>()
+    }
+
+    private fun stubAppFileProviderUri(authorityAndPath: String): Uri {
+        whenever(context.packageName) doReturn "mega.privacy.android.app"
+        whenever(context.cacheDir) doReturn File(temporaryFolder, "cache")
+        val (uriAuthority, path) = authorityAndPath.split("|")
+        return mock<Uri> {
+            on { scheme } doReturn "content"
+            on { authority } doReturn uriAuthority
+            on { pathSegments } doReturn path.split("/").filter { it.isNotEmpty() }
+        }
     }
 
     @Test
@@ -623,7 +765,7 @@ internal class FileFacadeTest {
                 on { this.scheme } doReturn "content"
                 on { toString() } doReturn contentUri
             }
-            val doc = mock<DocumentFile>()
+            val doc = documentFileWithUri()
             val uriPath =
                 UriPath("file:///raw/storage/emulated/0/screen-recording-1738156692736.mp4")
             val contentUriPath = UriPath(contentUri)
@@ -649,7 +791,7 @@ internal class FileFacadeTest {
                 on { this.scheme } doReturn "content"
                 on { toString() } doReturn contentUri
             }
-            val doc = mock<DocumentFile>()
+            val doc = documentFileWithUri()
             val uriPath =
                 UriPath("file:///storage/2386-15F8/Test%20Downloads/picture20231109_162622_.jpg")
             val contentUriPath = UriPath(contentUri)

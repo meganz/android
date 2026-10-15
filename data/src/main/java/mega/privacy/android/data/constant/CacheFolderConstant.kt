@@ -37,6 +37,12 @@ object CacheFolderConstant {
     const val QR_FOLDER = "qrMEGA"
 
     /**
+     * Scan upload folder. Each scan is in a subfolder with a random name, so that an external
+     * app cannot guess the path of a scan.
+     */
+    const val SCAN_UPLOAD_FOLDER = "scansMEGA"
+
+    /**
      * Camera Uploads Cache Folder
      */
     const val CAMERA_UPLOADS_CACHE_FOLDER = "cu"

@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import mega.privacy.android.data.constant.CacheFolderConstant
 import mega.privacy.android.data.gateway.CacheGateway
 import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.data.gateway.FileAttributeGateway
@@ -43,7 +44,9 @@ import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -494,50 +497,47 @@ internal class FileSystemRepositoryImplTest {
         }
 
     @Test
-    fun `test that a duplicate of the old file is returned because of an error renaming the old file`() =
+    fun `test that moveScanToUploadFolder moves the scan to a new random folder in the scan upload folder`() =
         runTest {
-            val originalUriPath = UriPath("test/uri/path")
-            val newFilename = "newFilename"
-            val oldFile = File(originalUriPath.value)
-            val newFile = File(oldFile.parentFile, newFilename)
+            val scanUploadFolder = File("/cache/scansMEGA")
+            val source = File("/cache/mlkit_docscan_ui_client/scan.pdf")
+            val expected = File("/cache/scansMEGA/random/Scanned.pdf")
+            val folderCaptor = argumentCaptor<File>()
+            whenever(cacheGateway.getCacheFolder(CacheFolderConstant.SCAN_UPLOAD_FOLDER))
+                .thenReturn(scanUploadFolder)
+            whenever(fileGateway.moveFileToNewFolder(eq(source), any(), eq("Scanned.pdf")))
+                .thenReturn(expected)
 
-            whenever(
-                fileGateway.renameFile(
-                    oldFile = oldFile,
-                    newName = newFilename,
-                )
-            ).thenReturn(false)
+            val first = underTest.moveScanToUploadFolder(UriPath(source.path), "Scanned.pdf")
+            underTest.moveScanToUploadFolder(UriPath(source.path), "Scanned.pdf")
 
-            val result = underTest.renameFileAndDeleteOriginal(
-                originalUriPath = originalUriPath,
-                newFilename = newFilename,
+            assertThat(first).isEqualTo(expected)
+            verify(fileGateway, times(2))
+                .moveFileToNewFolder(eq(source), folderCaptor.capture(), eq("Scanned.pdf"))
+            assertThat(folderCaptor.allValues.map { it.parentFile }).containsExactly(
+                scanUploadFolder,
+                scanUploadFolder,
             )
-
-            verify(fileGateway, times(0)).deleteFile(oldFile)
-            assertThat(result).isEqualTo(newFile)
+            assertThat(folderCaptor.firstValue).isNotEqualTo(folderCaptor.secondValue)
+            verify(fileGateway, never()).copyFileToNewFolder(any(), any(), any())
         }
 
     @Test
-    fun `test that the renamed file is returned and the old file is deleted`() = runTest {
-        val originalUriPath = UriPath("test/uri/path")
-        val newFilename = "newFilename"
-        val oldFile = File(originalUriPath.value)
-        val newFile = File(oldFile.parentFile, newFilename)
-        whenever(
-            fileGateway.renameFile(
-                oldFile = oldFile,
-                newName = newFilename,
-            )
-        ).thenReturn(true)
-        whenever(fileGateway.deleteFile(oldFile)).thenReturn(true)
+    fun `test that moveScanToUploadFolder copies the scan when the scan is already in the scan upload folder`() =
+        runTest {
+            val scanUploadFolder = File("/cache/scansMEGA")
+            val source = File("/cache/scansMEGA/first/Scanned.pdf")
+            val expected = File("/cache/scansMEGA/second/Renamed.pdf")
+            whenever(cacheGateway.getCacheFolder(CacheFolderConstant.SCAN_UPLOAD_FOLDER))
+                .thenReturn(scanUploadFolder)
+            whenever(fileGateway.copyFileToNewFolder(eq(source), any(), eq("Renamed.pdf")))
+                .thenReturn(expected)
 
-        val result = underTest.renameFileAndDeleteOriginal(
-            originalUriPath = originalUriPath,
-            newFilename = newFilename,
-        )
+            val actual = underTest.moveScanToUploadFolder(UriPath(source.path), "Renamed.pdf")
 
-        assertThat(result).isEqualTo(newFile)
-    }
+            assertThat(actual).isEqualTo(expected)
+            verify(fileGateway, never()).moveFileToNewFolder(any(), any(), any())
+        }
 
     @ParameterizedTest(name = "pauseTransfers: {0}")
     @ValueSource(booleans = [true, false])

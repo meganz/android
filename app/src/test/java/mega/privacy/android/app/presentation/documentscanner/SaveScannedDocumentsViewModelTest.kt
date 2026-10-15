@@ -28,7 +28,7 @@ import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.documentscanner.ValidateScanFilenameUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.file.RenameFileAndDeleteOriginalUseCase
+import mega.privacy.android.domain.usecase.file.MoveScanToUploadFolderUseCase
 import mega.privacy.android.domain.usecase.node.GetAncestorsIdsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInCloudDriveUseCase
 import mega.privacy.android.feature_flags.AppFeatures
@@ -66,7 +66,7 @@ internal class SaveScannedDocumentsViewModelTest {
     private lateinit var underTest: SaveScannedDocumentsViewModel
 
     private val validateScanFilenameUseCase = spy<ValidateScanFilenameUseCase>()
-    private val renameFileAndDeleteOriginalUseCase = mock<RenameFileAndDeleteOriginalUseCase>()
+    private val moveScanToUploadFolderUseCase = mock<MoveScanToUploadFolderUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
@@ -90,7 +90,7 @@ internal class SaveScannedDocumentsViewModelTest {
     private fun initViewModel() {
         underTest = SaveScannedDocumentsViewModel(
             validateScanFilenameUseCase = validateScanFilenameUseCase,
-            renameFileAndDeleteOriginalUseCase = renameFileAndDeleteOriginalUseCase,
+            moveScanToUploadFolderUseCase = moveScanToUploadFolderUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             getRootNodeIdUseCase = getRootNodeIdUseCase,
             getNodeByIdUseCase = getNodeByIdUseCase,
@@ -110,7 +110,7 @@ internal class SaveScannedDocumentsViewModelTest {
     fun reset() {
         savedStateHandle = SavedStateHandle(mapOf())
         reset(
-            renameFileAndDeleteOriginalUseCase,
+            moveScanToUploadFolderUseCase,
             getFeatureFlagValueUseCase,
             getRootNodeIdUseCase,
             getNodeByIdUseCase,
@@ -488,7 +488,7 @@ internal class SaveScannedDocumentsViewModelTest {
             savedStateHandle[EXTRA_SCAN_PDF_URI] = pdfUri
             savedStateHandle[EXTRA_SCAN_SOLO_IMAGE_URI] = soloImageUri
             whenever(
-                renameFileAndDeleteOriginalUseCase(
+                moveScanToUploadFolderUseCase(
                     originalUriPath = UriPath(pdfUriPath),
                     newFilename = newFilename,
                 )
@@ -508,6 +508,43 @@ internal class SaveScannedDocumentsViewModelTest {
         }
 
     @Test
+    fun `test that onSaveButtonClicked moves the already moved scan when the scan is saved again`() =
+        runTest {
+            val newFilename = "new_filename.pdf"
+            val movedPath = "/data/user/0/app_location/cache/scansMEGA/first/new_filename.pdf"
+            val movedFile = mock<File> {
+                on { absolutePath } doReturn movedPath
+            }
+            val movedAgainFile = mock<File> {
+                on { absolutePath } doReturn "/data/user/0/app_location/cache/scansMEGA/second/new_filename.pdf"
+            }
+            savedStateHandle[EXTRA_SCAN_PDF_URI] = pdfUri
+            whenever(
+                moveScanToUploadFolderUseCase(
+                    originalUriPath = UriPath(pdfUriPath),
+                    newFilename = newFilename,
+                )
+            ).thenReturn(movedFile)
+            whenever(
+                moveScanToUploadFolderUseCase(
+                    originalUriPath = UriPath(movedPath),
+                    newFilename = newFilename,
+                )
+            ).thenReturn(movedAgainFile)
+
+            initViewModel()
+            underTest.onFilenameChanged(newFilename)
+            underTest.onScanFileTypeSelected(ScanFileType.Pdf)
+            underTest.onSaveButtonClicked()
+            underTest.onUploadScansEventConsumed()
+            underTest.onSaveButtonClicked()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().uploadScansEvent).isEqualTo(triggered(movedAgainFile))
+            }
+        }
+
+    @Test
     fun `test that the scans with the correct filename are uploaded`() = runTest {
         val newFilename = "new_filename.pdf"
         val fileToUpload = mock<File>()
@@ -517,7 +554,7 @@ internal class SaveScannedDocumentsViewModelTest {
         savedStateHandle[EXTRA_SCAN_PDF_URI] = pdfUri
         savedStateHandle[EXTRA_SCAN_SOLO_IMAGE_URI] = soloImageUri
         whenever(
-            renameFileAndDeleteOriginalUseCase(
+            moveScanToUploadFolderUseCase(
                 originalUriPath = UriPath(pdfUriPath),
                 newFilename = newFilename,
             )

@@ -10,6 +10,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import mega.privacy.android.data.constant.CacheFolderConstant
 import mega.privacy.android.data.extensions.toUri
 import mega.privacy.android.data.gateway.CacheGateway
 import mega.privacy.android.data.gateway.DeviceGateway
@@ -33,6 +34,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.net.URI
 import java.net.URLConnection
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.ExperimentalTime
@@ -453,18 +455,20 @@ internal class FileSystemRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun renameFileAndDeleteOriginal(
+    override suspend fun moveScanToUploadFolder(
         originalUriPath: UriPath,
         newFilename: String,
     ): File = withContext(ioDispatcher) {
-        // Create new File with the new Filename
-        val oldFile = File(originalUriPath.value)
-        val newFile = File(oldFile.parentFile, newFilename)
-
-        // Rename File and delete the old File
-        if (fileGateway.renameFile(oldFile, newFilename)) fileGateway.deleteFile(oldFile)
-
-        newFile
+        val scanUploadFolder = cacheGateway.getCacheFolder(CacheFolderConstant.SCAN_UPLOAD_FOLDER)
+        val source = File(originalUriPath.value)
+        val folder = File(scanUploadFolder, UUID.randomUUID().toString())
+        // An earlier upload can still read a scan that is already in the scan upload folder,
+        // so that scan is copied, not moved.
+        if (source.startsWith(scanUploadFolder)) {
+            fileGateway.copyFileToNewFolder(source, folder, newFilename)
+        } else {
+            fileGateway.moveFileToNewFolder(source, folder, newFilename)
+        }
     }
 
     override suspend fun canReadUri(stringUri: String) =

@@ -50,6 +50,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import mega.privacy.android.data.constant.CacheFolderConstant
 import mega.privacy.android.data.extensions.toUri
 import mega.privacy.android.data.facade.FileFacade.Companion.EXTERNAL_STORAGE_AUTHORITY
 import mega.privacy.android.data.facade.FileFacade.Companion.isDirectQuerySupported
@@ -380,6 +381,34 @@ internal class FileFacade @Inject constructor(
             return oldFile.renameTo(newRKFile)
         }
         return false
+    }
+
+    override suspend fun moveFileToNewFolder(
+        source: File,
+        destinationFolder: File,
+        newFilename: String,
+    ): File = placeFileInNewFolder(destinationFolder, newFilename) { source.renameTo(it) }
+
+    override suspend fun copyFileToNewFolder(
+        source: File,
+        destinationFolder: File,
+        newFilename: String,
+    ): File = placeFileInNewFolder(destinationFolder, newFilename) { destination ->
+        runCatching { source.copyTo(destination) }.isSuccess
+    }
+
+    private fun placeFileInNewFolder(
+        destinationFolder: File,
+        newFilename: String,
+        place: (destination: File) -> Boolean,
+    ): File {
+        val destination = File(destinationFolder, newFilename)
+        if (!destinationFolder.mkdirs() || !place(destination)) {
+            destination.delete()
+            destinationFolder.delete()
+            throw IOException("Unable to place $newFilename in a new folder")
+        }
+        return destination
     }
 
     override suspend fun getAbsolutePath(path: String) =
@@ -858,8 +887,7 @@ internal class FileFacade @Inject constructor(
     }
 
     override fun isPathInsecure(path: String): Boolean = path.contains("../")
-            || path.contains(APP_PRIVATE_DIR1)
-            || path.contains(APP_PRIVATE_DIR2)
+            || APP_PRIVATE_DIR_REGEX.containsMatchIn(path)
 
     override fun isMalformedPathFromExternalApp(action: String?, path: String): Boolean {
         val isDataFromExternalApp = action != null &&
@@ -887,15 +915,56 @@ internal class FileFacade @Inject constructor(
 
     /**
      * Authoritative guard, independent of the caller: a `file://` [uri] whose resolved
-     * (decoded, canonicalized) path lands inside the app's private storage must never be
+     * (decoded, canonicalized) path is inside the app private dir, or a `content://` [uri] of the
+     * app's own FileProvider that serves a file from the app private dir, must never be
      * materialized for upload, regardless of which share flow supplied it.
      */
-    private fun resolvesIntoAppPrivateDir(uri: Uri): Boolean {
-        if (uri.scheme != "file") return false
-        val path = uri.path ?: return false
-        val canonicalPath = runCatching { File(path).canonicalPath }.getOrNull()
+    private fun resolvesIntoAppPrivateDir(uri: Uri): Boolean = when (uri.scheme) {
+        "file" -> uri.path?.let { path ->
+            val canonicalPath = runCatching { File(path).canonicalPath }.getOrNull()
+            listOfNotNull(path, canonicalPath).any { isPathInsecure(it) }
+        } ?: false
 
-        return listOfNotNull(path, canonicalPath).any { isPathInsecure(it) }
+        "content" -> isAppFileProviderUri(uri) && isAppFileProviderUriInPrivateDir(uri)
+        else -> false
+    }
+
+    /**
+     * [ContentResolver] removes a `<userId>@` prefix from the authority before it finds the
+     * provider, so the prefix must not prevent the match.
+     */
+    private fun isAppFileProviderUri(uri: Uri): Boolean =
+        uri.authority?.substringAfterLast('@') ==
+                context.packageName + FILE_PROVIDER_AUTHORITY_SUFFIX
+
+    /**
+     * The first path segment of [uri] is the root name from `filepaths.xml`. Every root other than
+     * [FILE_PROVIDER_EXTERNAL_ROOTS] and [FILE_PROVIDER_CACHE_ROOT] is treated as the app private
+     * dir, so that a root added to `filepaths.xml` later cannot expose the app private dir.
+     */
+    private fun isAppFileProviderUriInPrivateDir(uri: Uri): Boolean {
+        val segments = uri.pathSegments
+        return when (segments.firstOrNull()) {
+            in FILE_PROVIDER_EXTERNAL_ROOTS -> false
+            FILE_PROVIDER_CACHE_ROOT -> !isInUploadableCacheFolder(segments.drop(1))
+            else -> true
+        }
+    }
+
+    /**
+     * Canonicalizes the path in the same way as FileProvider, so that `..` or an encoded separator
+     * in [relativeSegments] cannot point the file outside a folder of [UPLOADABLE_CACHE_FOLDERS].
+     */
+    private fun isInUploadableCacheFolder(relativeSegments: List<String>): Boolean {
+        val cacheDir = context.cacheDir ?: return false
+        val canonicalPath = runCatching {
+            File(cacheDir, relativeSegments.joinToString(File.separator)).canonicalPath
+        }.getOrNull() ?: return false
+
+        return UPLOADABLE_CACHE_FOLDERS.any { folder ->
+            runCatching { File(cacheDir, folder).canonicalPath }.getOrNull()
+                ?.let { canonicalPath.startsWith(it + File.separator) } == true
+        }
     }
 
     override suspend fun getDocumentEntities(uris: List<Uri>): List<DocumentEntity> {
@@ -905,6 +974,12 @@ internal class FileFacade @Inject constructor(
             }
         }.mapNotNull { uri ->
             getDocumentFileFromUri(uri)?.let { doc ->
+                // A content uri can resolve to a file path (MIUI raw uri, Samsung DATA column),
+                // so `doc.uri` must also be checked against the app private dir.
+                if (resolvesIntoAppPrivateDir(doc.uri)) {
+                    Timber.w("Rejected shared uri whose file resolves into app private dir")
+                    return@mapNotNull null
+                }
                 val (numFiles, numFolders) = if (doc.isDirectory) {
                     countChildrenByUri(doc.uri)
                 } else 0 to 0
@@ -1954,10 +2029,30 @@ internal class FileFacade @Inject constructor(
         const val REF_LAT_LNG = "0"
         const val TMP_FOLDER_NAME = "tmp"
 
+        /**
+         * Matches the app private dir of every user id and of the device-protected storage
+         * (`/data/user_de`), so that a secondary user or a work profile is also matched.
+         */
         @SuppressLint("SdCardPath")
-        const val APP_PRIVATE_DIR1: String = "/data/data/mega.privacy.android.app"
+        val APP_PRIVATE_DIR_REGEX =
+            Regex("""/data/(?:data|user(?:_de)?/\d+)/mega\.privacy\.android\.app""")
 
-        @SuppressLint("SdCardPath")
-        const val APP_PRIVATE_DIR2: String = "/data/user/0/mega.privacy.android.app"
+        const val FILE_PROVIDER_AUTHORITY_SUFFIX = ".providers.fileprovider"
+
+        /**
+         * Roots in `filepaths.xml` that point to the shared storage, not to the app private dir.
+         */
+        val FILE_PROVIDER_EXTERNAL_ROOTS =
+            setOf("external", "external_files", "external_cache", "root")
+
+        const val FILE_PROVIDER_CACHE_ROOT = "cache"
+
+        /**
+         * Cache folders from which internal flows upload files through the app FileProvider: the
+         * QR code image and the scans. The ML Kit output folder is not included because its file names
+         * can be guessed. A scan is moved to a folder with a random name before the upload.
+         */
+        val UPLOADABLE_CACHE_FOLDERS =
+            listOf(CacheFolderConstant.QR_FOLDER, CacheFolderConstant.SCAN_UPLOAD_FOLDER)
     }
 }

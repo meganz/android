@@ -14,18 +14,18 @@ import org.mockito.kotlin.whenever
 import java.io.File
 
 /**
- * Test class for [RenameFileAndDeleteOriginalUseCase]
+ * Test class for [MoveScanToUploadFolderUseCase]
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class RenameFileAndDeleteOriginalUseCaseTest {
+internal class MoveScanToUploadFolderUseCaseTest {
 
-    private lateinit var underTest: RenameFileAndDeleteOriginalUseCase
+    private lateinit var underTest: MoveScanToUploadFolderUseCase
 
     private val fileSystemRepository = mock<FileSystemRepository>()
 
     @BeforeAll
     fun setup() {
-        underTest = RenameFileAndDeleteOriginalUseCase(fileSystemRepository)
+        underTest = MoveScanToUploadFolderUseCase(fileSystemRepository)
     }
 
     @BeforeEach
@@ -34,13 +34,13 @@ internal class RenameFileAndDeleteOriginalUseCaseTest {
     }
 
     @Test
-    fun `test that the use case invokes the expected functionality and returns the renamed file`() =
+    fun `test that invoke returns the file moved by the repository`() =
         runTest {
             val originalUriPath = UriPath("originalUriPath")
             val newFilename = "newFilename"
             val renamedFile = mock<File>()
             whenever(
-                fileSystemRepository.renameFileAndDeleteOriginal(
+                fileSystemRepository.moveScanToUploadFolder(
                     originalUriPath = originalUriPath,
                     newFilename = newFilename,
                 )

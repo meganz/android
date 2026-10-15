@@ -321,6 +321,22 @@ interface FileGateway {
     suspend fun renameFile(oldFile: File, newName: String): Boolean
 
     /**
+     * Creates [destinationFolder] and moves [source] into it with the name [newFilename]. If the
+     * move fails, [destinationFolder] is removed and a [java.io.IOException] is thrown.
+     *
+     * @return the moved file
+     */
+    suspend fun moveFileToNewFolder(source: File, destinationFolder: File, newFilename: String): File
+
+    /**
+     * Creates [destinationFolder] and copies [source] into it with the name [newFilename]. If the
+     * copy fails, [destinationFolder] is removed and a [java.io.IOException] is thrown.
+     *
+     * @return the copied file
+     */
+    suspend fun copyFileToNewFolder(source: File, destinationFolder: File, newFilename: String): File
+
+    /**
      * get absolute path of a file if exists
      *
      * @param path
