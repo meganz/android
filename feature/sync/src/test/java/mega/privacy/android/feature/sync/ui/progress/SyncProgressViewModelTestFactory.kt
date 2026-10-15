@@ -3,6 +3,7 @@ package mega.privacy.android.feature.sync.ui.progress
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
@@ -14,11 +15,13 @@ import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncProg
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncProgressStatusUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferListUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferSpeedsUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferStoreUseCase
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncActiveTransferUiModelMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncCompletedTransferUiModelMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressBannerMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressBodyMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressCompletedBodyMapper
+import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressSummaryUiModelMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressUiStateMapper
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -31,16 +34,19 @@ import org.mockito.kotlin.mock
 internal fun createSyncProgressUiStateMapper(
     bodyMapper: SyncProgressBodyMapper = SyncProgressBodyMapper(SyncActiveTransferUiModelMapper()),
     bannerMapper: SyncProgressBannerMapper = SyncProgressBannerMapper(),
+    summaryMapper: SyncProgressSummaryUiModelMapper = SyncProgressSummaryUiModelMapper(),
 ): SyncProgressUiStateMapper = SyncProgressUiStateMapper(
     bodyMapper = bodyMapper,
     bannerMapper = bannerMapper,
+    summaryMapper = summaryMapper,
 )
 
 /**
  * Builds a [SyncProgressViewModel] with neutral mocks and the real pure chain. A test passes by
- * name only the mocks it stubs or verifies. The status and blockers defaults emit at once, and
- * the list, speeds and retrying over quota defaults emit nothing, which the ViewModel must read
- * as "not arrived". The root node is ready and the engine is up to date.
+ * name only the mocks it stubs or verifies. The status, blockers and store defaults emit at once
+ * (the store seeded and empty), and the list, speeds and retrying over quota defaults emit
+ * nothing, which the ViewModel must read as "not arrived". The root node is ready and the engine
+ * is up to date.
  */
 internal fun createSyncProgressViewModel(
     monitorSyncProgressStatusUseCase: MonitorSyncProgressStatusUseCase = mock {
@@ -69,6 +75,9 @@ internal fun createSyncProgressViewModel(
         SyncProgressCompletedBodyMapper(SyncCompletedTransferUiModelMapper()),
     syncProgressUiStateMapper: SyncProgressUiStateMapper = createSyncProgressUiStateMapper(),
     defaultDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
+    monitorSyncTransferStoreUseCase: MonitorSyncTransferStoreUseCase = mock {
+        on { invoke() } doReturn flowOf(store())
+    },
 ): SyncProgressViewModel = SyncProgressViewModel(
     monitorSyncProgressStatusUseCase = monitorSyncProgressStatusUseCase,
     monitorSyncTransferListUseCase = monitorSyncTransferListUseCase,
@@ -81,4 +90,5 @@ internal fun createSyncProgressViewModel(
     syncProgressCompletedBodyMapper = syncProgressCompletedBodyMapper,
     syncProgressUiStateMapper = syncProgressUiStateMapper,
     defaultDispatcher = defaultDispatcher,
+    monitorSyncTransferStoreUseCase = monitorSyncTransferStoreUseCase,
 )

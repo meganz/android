@@ -8,6 +8,8 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStat
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilterCounts
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferSpeeds
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreState
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressCompletedBody
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressStatusLine
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressUiState
@@ -19,6 +21,7 @@ import javax.inject.Inject
 internal class SyncProgressUiStateMapper @Inject constructor(
     private val bodyMapper: SyncProgressBodyMapper,
     private val bannerMapper: SyncProgressBannerMapper,
+    private val summaryMapper: SyncProgressSummaryUiModelMapper,
 ) {
 
     /**
@@ -38,6 +41,8 @@ internal class SyncProgressUiStateMapper @Inject constructor(
         bands: Map<Int, Int>,
         isRetryingTransferOverQuota: Boolean,
         engine: SyncEngineState? = null,
+        store: SyncTransferStoreState? = null,
+        speeds: SyncTransferSpeeds? = null,
     ) = SyncProgressUiState(
         filesLeft = status.filesLeft,
         activeBody = bodyMapper(
@@ -66,6 +71,7 @@ internal class SyncProgressUiStateMapper @Inject constructor(
         ),
         showIssuesBanner = (engine?.issueCount ?: 0) > 0,
         statusLine = statusLineOf(status = status, engine = engine),
+        summary = store?.let { summaryMapper(status = status, store = it, speeds = speeds) },
     )
 
     private fun statusLineOf(

@@ -26,6 +26,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowContext
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferSpeeds
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreState
 import mega.privacy.android.feature.sync.domain.usecase.progress.GetSyncTransferRowStateUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorLoggedInRootNodeUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorRetryingSyncTransferOverQuotaUseCase
@@ -34,6 +35,7 @@ import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncProg
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncProgressStatusUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferListUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferSpeedsUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferStoreUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.band
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressCompletedBodyMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressUiStateMapper
@@ -58,6 +60,7 @@ internal class SyncProgressViewModel @Inject constructor(
     private val monitorRetryingSyncTransferOverQuotaUseCase: MonitorRetryingSyncTransferOverQuotaUseCase,
     private val monitorLoggedInRootNodeUseCase: MonitorLoggedInRootNodeUseCase,
     private val monitorSyncEngineStatusUseCase: MonitorSyncEngineStatusUseCase,
+    private val monitorSyncTransferStoreUseCase: MonitorSyncTransferStoreUseCase,
     private val syncProgressCompletedBodyMapper: SyncProgressCompletedBodyMapper,
     private val syncProgressUiStateMapper: SyncProgressUiStateMapper,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
@@ -94,6 +97,8 @@ internal class SyncProgressViewModel @Inject constructor(
         inputs.copy(isRetryingTransferOverQuota = value)
     }.combine(monitorSyncEngineStatusUseCase().nullUntilFirst()) { inputs, engine ->
         inputs.copy(engine = engine)
+    }.combine(monitorSummaryStore()) { inputs, store ->
+        inputs.copy(store = store)
     }
 
     /**
@@ -142,6 +147,8 @@ internal class SyncProgressViewModel @Inject constructor(
             bands = bandsOf(activeLists),
             isRetryingTransferOverQuota = isRetryingTransferOverQuota,
             engine = engine,
+            store = store,
+            speeds = speeds,
         )
     }
 
@@ -176,6 +183,17 @@ internal class SyncProgressViewModel @Inject constructor(
         .filterIsInstance<SyncTransferListItem.Active>()
         .associate { it.tag to it.band }
 
+    /**
+     * The summary reads only the seed flag, the counters and the newest completed direction. The
+     * lists already re-emit on each store publish, so any other change must not map every row again.
+     */
+    private fun monitorSummaryStore(): Flow<SyncTransferStoreState?> = monitorSyncTransferStoreUseCase()
+        .distinctUntilChanged { old, new ->
+            old.isSeeded == new.isSeeded && old.counts == new.counts &&
+                old.completed.firstOrNull()?.entry?.direction == new.completed.firstOrNull()?.entry?.direction
+        }
+        .nullUntilFirst()
+
     /** Emits null first, so that `combine` does not wait for a flow that has not emitted yet. */
     private fun <T : Any> Flow<T>.nullUntilFirst(): Flow<T?> = map<T, T?> { it }.onStart { emit(null) }
 
@@ -195,6 +213,8 @@ internal class SyncProgressViewModel @Inject constructor(
         val isRetryingTransferOverQuota: Boolean = false,
         val isRootNodeReady: Boolean = false,
         val engine: SyncEngineState? = null,
+        /** Filtered for the summary only, so it can lag the latest store. */
+        val store: SyncTransferStoreState? = null,
     )
 
     internal companion object {

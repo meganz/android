@@ -16,11 +16,14 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDire
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilterCounts
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferSpeeds
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreState
 import mega.privacy.android.feature.sync.ui.model.progress.SyncCompletedTransferUiModel
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBody
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressCompletedBody
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressStatusLine
+import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressSummaryUiModel
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressTab
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressUiState
 import mega.privacy.android.feature.sync.ui.progress.active
@@ -31,6 +34,7 @@ import mega.privacy.android.feature.sync.ui.progress.finished
 import mega.privacy.android.feature.sync.ui.progress.list
 import mega.privacy.android.feature.sync.ui.progress.rowState
 import mega.privacy.android.feature.sync.ui.progress.status
+import mega.privacy.android.feature.sync.ui.progress.store
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -42,6 +46,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.same
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -53,6 +58,8 @@ class SyncProgressUiStateMapperTest {
 
     private val bannerMapper = mock<SyncProgressBannerMapper>()
 
+    private val summaryMapper = mock<SyncProgressSummaryUiModelMapper>()
+
     private val activeBody = SyncProgressBody.Transfers(persistentListOf())
 
     @BeforeEach
@@ -62,12 +69,13 @@ class SyncProgressUiStateMapperTest {
         underTest = SyncProgressUiStateMapper(
             bodyMapper = bodyMapper,
             bannerMapper = bannerMapper,
+            summaryMapper = summaryMapper,
         )
     }
 
     @AfterEach
     fun tearDown() {
-        reset(bodyMapper, bannerMapper)
+        reset(bodyMapper, bannerMapper, summaryMapper)
     }
 
     @Test
@@ -370,6 +378,47 @@ class SyncProgressUiStateMapperTest {
         assertThat(map(engine = engine(status = SyncEngineStatus.NotSeeded)).statusLine).isNull()
     }
 
+    @Test
+    fun `test that invoke takes the summary from the summary mapper`() {
+        val status = status(fraction = 0.5f)
+        val store = store()
+        val speeds = SyncTransferSpeeds(uploadSpeed = 10L, downloadSpeed = null)
+        val summary = SyncProgressSummaryUiModel(
+            percent = 50,
+            batchProgress = null,
+            batchArrow = SyncTransferDirection.Upload,
+            uploadSpeed = 10L,
+            downloadSpeed = null,
+        )
+        whenever(summaryMapper.invoke(status, store, speeds)).thenReturn(summary)
+
+        val result = mapSummary(status = status, store = store, speeds = speeds)
+
+        assertThat(result.summary).isEqualTo(summary)
+        verify(summaryMapper).invoke(status = status, store = store, speeds = speeds)
+    }
+
+    @Test
+    fun `test that invoke leaves the summary null before the store arrives`() {
+        val result = mapSummary(store = null)
+
+        assertThat(result.summary).isNull()
+        verifyNoInteractions(summaryMapper)
+    }
+
+    @Test
+    fun `test that invoke computes the summary whatever the body`() {
+        whenever(bodyMapper.invoke(any(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull()))
+            .thenReturn(SyncProgressBody.Loading)
+        val status = status()
+        val store = store()
+
+        val result = mapSummary(status = status, store = store)
+
+        assertThat(result.activeBody).isEqualTo(SyncProgressBody.Loading)
+        verify(summaryMapper).invoke(status = status, store = store, speeds = null)
+    }
+
     private fun map(
         status: SyncProgressStatus = status(),
         pendingList: SyncTransferList? = list(),
@@ -402,5 +451,23 @@ class SyncProgressUiStateMapperTest {
         byMediaType = persistentMapOf(SyncMediaType.Image to 9),
         searchUploads = 0,
         searchDownloads = 0,
+    )
+
+    private fun mapSummary(
+        status: SyncProgressStatus = status(),
+        store: SyncTransferStoreState?,
+        speeds: SyncTransferSpeeds? = null,
+    ): SyncProgressUiState = underTest(
+        status = status,
+        pendingList = list(),
+        completedList = list(),
+        completedBody = SyncProgressCompletedBody.Loading,
+        blockers = blockers(),
+        isRootNodeReady = true,
+        rowStates = emptyMap(),
+        bands = emptyMap(),
+        isRetryingTransferOverQuota = false,
+        store = store,
+        speeds = speeds,
     )
 }

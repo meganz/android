@@ -29,4 +29,5 @@ internal data class SyncProgressUiState(
     val banner: SyncProgressBanner? = null,
     val showIssuesBanner: Boolean = false,
     val statusLine: SyncProgressStatusLine? = null,
+    val summary: SyncProgressSummaryUiModel? = null,
 )

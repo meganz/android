@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.ui.progress
 
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCompletedTransfer
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineState
@@ -11,6 +12,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncMediaType
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferCounts
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferEntry
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferError
@@ -20,6 +22,8 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRow
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferTally
 
 internal fun status(
     phase: SyncProgressPhase = SyncProgressPhase.Transferring,
@@ -151,4 +155,41 @@ internal fun engine(
     issueCount = issueCount,
     disabledSyncCount = disabledSyncCount,
     reevaluateAtMillis = null,
+)
+
+/** Each pair is (total, pending). */
+internal fun counts(
+    lifetimeUp: Pair<Int, Int> = 0 to 0,
+    lifetimeDown: Pair<Int, Int> = 0 to 0,
+    batchUp: Pair<Int, Int> = 0 to 0,
+    batchDown: Pair<Int, Int> = 0 to 0,
+) = SyncTransferCounts.Empty.copy(
+    lifetimeUploads = lifetimeUp.toTally(),
+    lifetimeDownloads = lifetimeDown.toTally(),
+    batchUploads = batchUp.toTally(),
+    batchDownloads = batchDown.toTally(),
+)
+
+private fun Pair<Int, Int>.toTally() = SyncTransferTally(total = first, pending = second)
+
+internal fun store(
+    counts: SyncTransferCounts = SyncTransferCounts.Empty,
+    completed: List<SyncCompletedTransfer> = emptyList(),
+    active: List<SyncTransferRow> = emptyList(),
+    isSeeded: Boolean = true,
+) = SyncTransferStoreState.NotSeeded.copy(
+    isSeeded = isSeeded,
+    counts = counts,
+    completed = completed.toImmutableList(),
+    active = active.associateBy { it.entry.tag }.toImmutableMap(),
+)
+
+internal fun completed(
+    tag: Int,
+    direction: SyncTransferDirection,
+) = SyncCompletedTransfer(
+    entry = entry(tag = tag, direction = direction),
+    mediaType = SyncMediaType.Image,
+    finishedAtMillis = 1_727_700_000_000L,
+    batchId = 0L,
 )
