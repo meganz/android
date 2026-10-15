@@ -5,7 +5,6 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.R
-import mega.privacy.android.app.presentation.myaccount.InstantTaskExecutorExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.usecase.contact.GetMyFullNameUseCase
 import org.junit.jupiter.api.AfterEach
@@ -18,7 +17,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 
-@ExtendWith(CoroutineMainDispatcherExtension::class, InstantTaskExecutorExtension::class)
+@ExtendWith(CoroutineMainDispatcherExtension::class)
 class CreateMeetingViewModelTest {
     private lateinit var underTest: CreateMeetingViewModel
 
@@ -68,7 +67,9 @@ class CreateMeetingViewModelTest {
     }
 
     @Test
-    fun `test that initMeetingName sets an empty meeting name`() {
+    fun `test that initMeetingName resets the meeting name to empty`() {
+        underTest.updateMeetingName("Weekly sync")
+
         underTest.initMeetingName()
 
         assertThat(underTest.meetingName.value).isEmpty()

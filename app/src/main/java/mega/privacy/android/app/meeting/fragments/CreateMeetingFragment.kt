@@ -40,16 +40,17 @@ class CreateMeetingFragment : AbstractMeetingOnBoardingFragment() {
     var chats = ArrayList<MegaChatRoom>()
 
     override fun onMeetingButtonClick() {
-        if (!isAllowedTitle(meetingName)) {
+        if (!isAllowedTitle(viewModel.meetingName.value)) {
             binding.typeMeetingEditText.error = getString(R.string.title_long)
             binding.typeMeetingEditText.requestFocus()
             return
         }
 
         // if the name is empty, get the default name for the meeting
-        if (meetingName.isEmpty()) {
+        if (viewModel.meetingName.value.isEmpty()) {
             binding.typeMeetingEditText.setText(viewModel.initHintMeetingName(requireContext()))
         }
+        meetingName = viewModel.meetingName.value
 
         Timber.d("Meeting Name: $meetingName")
         releaseVideoAndHideKeyboard()
@@ -155,10 +156,6 @@ class CreateMeetingFragment : AbstractMeetingOnBoardingFragment() {
         // Set default meeting name
         viewModel.initMeetingName()
         initRTCAudioManager()
-
-        viewModel.meetingName.observe(viewLifecycleOwner) {
-            meetingName = it
-        }
     }
 
     /**
