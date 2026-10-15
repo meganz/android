@@ -2,6 +2,8 @@ package mega.privacy.android.feature.sync.ui.model.progress
 
 import androidx.compose.runtime.Immutable
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseToggle
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilter
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilterCounts
 
 /**
@@ -16,6 +18,9 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilt
  * @property showIssuesBanner True while the engine's issueCount is above 0, which needs the SDK stall flag
  * and at least one stalled issue
  * @property statusLine What the status line shows; null until the engine state is seeded
+ * @property pauseToggle The one pause action, the same on every tab, with or without rows
+ * @property filter The filter beside the tabs, or null
+ * @property filteredBody The rows of [filter]; null without a filter or until its seeded rows arrive
  */
 @Immutable
 internal data class SyncProgressUiState(
@@ -30,4 +35,7 @@ internal data class SyncProgressUiState(
     val showIssuesBanner: Boolean = false,
     val statusLine: SyncProgressStatusLine? = null,
     val summary: SyncProgressSummaryUiModel? = null,
+    val pauseToggle: SyncPauseToggle = SyncPauseToggle.PauseAll,
+    val filter: SyncTransferFilter? = null,
+    val filteredBody: SyncProgressFilteredBody? = null,
 )

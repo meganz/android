@@ -500,6 +500,44 @@ class SyncProgressBodyMapperTest {
         assertThat(result).isEqualTo(SyncProgressBody.UpToDate(isAccountFull = false))
     }
 
+    @Test
+    fun `test that invoke adds no more waiting footer when showMoreWaiting is false`() {
+        val rows = rows(1, 2, 3, 4, 5)
+
+        val result = underTest(
+            status = status(pending = 250),
+            list = list(rows),
+            blockers = blockers,
+            isRootNodeReady = true,
+            rowStates = rowStatesOf(rows),
+            bands = rows.associate { it.tag to 1 },
+            isRetryingTransferOverQuota = false,
+            showMoreWaiting = false,
+        )
+
+        assertThat((result as SyncProgressBody.Transfers).items)
+            .containsExactlyElementsIn(listOf(1, 2, 3, 4, 5).map { SyncActiveListItem.Row(model(tag = it)) })
+            .inOrder()
+    }
+
+    @Test
+    fun `test that invoke keeps the more waiting footer by default`() {
+        val rows = rows(1, 2, 3, 4, 5)
+
+        val result = underTest(
+            status = status(pending = 250),
+            list = list(rows),
+            blockers = blockers,
+            isRootNodeReady = true,
+            rowStates = rowStatesOf(rows),
+            bands = rows.associate { it.tag to 1 },
+            isRetryingTransferOverQuota = false,
+        )
+
+        assertThat((result as SyncProgressBody.Transfers).items.last())
+            .isEqualTo(SyncActiveListItem.MoreWaiting(245))
+    }
+
     private fun busy(work: SyncEngineWork) =
         engine(status = SyncEngineStatus.Busy(work), busyWork = work)
 

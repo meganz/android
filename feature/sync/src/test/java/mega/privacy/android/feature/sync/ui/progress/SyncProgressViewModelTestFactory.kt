@@ -6,21 +6,30 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseToggle
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
+import mega.privacy.android.feature.sync.domain.usecase.progress.ClearAllCompletedSyncTransfersUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.ClearCompletedSyncTransferUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.ClearVisibleCompletedSyncTransfersUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.GetSyncTransferRowStateUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorLoggedInRootNodeUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorRetryingSyncTransferOverQuotaUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncEngineStatusUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncPauseToggleUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncProgressBlockersUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncProgressStatusUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferListUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferSpeedsUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferStoreUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.PauseSyncTransferUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.PauseAllSyncsUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.ResumeAllSyncsUseCase
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncActiveTransferUiModelMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncCompletedTransferUiModelMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressBannerMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressBodyMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressCompletedBodyMapper
+import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressFilteredBodyMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressSummaryUiModelMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressUiStateMapper
 import org.mockito.kotlin.any
@@ -35,10 +44,15 @@ internal fun createSyncProgressUiStateMapper(
     bodyMapper: SyncProgressBodyMapper = SyncProgressBodyMapper(SyncActiveTransferUiModelMapper()),
     bannerMapper: SyncProgressBannerMapper = SyncProgressBannerMapper(),
     summaryMapper: SyncProgressSummaryUiModelMapper = SyncProgressSummaryUiModelMapper(),
+    filteredBodyMapper: SyncProgressFilteredBodyMapper = SyncProgressFilteredBodyMapper(
+        activeMapper = SyncActiveTransferUiModelMapper(),
+        completedMapper = SyncCompletedTransferUiModelMapper(),
+    ),
 ): SyncProgressUiStateMapper = SyncProgressUiStateMapper(
     bodyMapper = bodyMapper,
     bannerMapper = bannerMapper,
     summaryMapper = summaryMapper,
+    filteredBodyMapper = filteredBodyMapper,
 )
 
 /**
@@ -78,6 +92,21 @@ internal fun createSyncProgressViewModel(
     monitorSyncTransferStoreUseCase: MonitorSyncTransferStoreUseCase = mock {
         on { invoke() } doReturn flowOf(store())
     },
+    monitorSyncPauseToggleUseCase: MonitorSyncPauseToggleUseCase = mock {
+        on { invoke() } doReturn MutableStateFlow(SyncPauseToggle.PauseAll)
+    },
+    pauseAllSyncsUseCase: PauseAllSyncsUseCase = mock {
+        on { invoke() } doReturn 0
+    },
+    resumeAllSyncsUseCase: ResumeAllSyncsUseCase = mock {
+        on { invoke() } doReturn 0
+    },
+    pauseSyncTransferUseCase: PauseSyncTransferUseCase = mock {
+        on { invoke(any(), any()) } doReturn true
+    },
+    clearCompletedSyncTransferUseCase: ClearCompletedSyncTransferUseCase = mock(),
+    clearAllCompletedSyncTransfersUseCase: ClearAllCompletedSyncTransfersUseCase = mock(),
+    clearVisibleCompletedSyncTransfersUseCase: ClearVisibleCompletedSyncTransfersUseCase = mock(),
 ): SyncProgressViewModel = SyncProgressViewModel(
     monitorSyncProgressStatusUseCase = monitorSyncProgressStatusUseCase,
     monitorSyncTransferListUseCase = monitorSyncTransferListUseCase,
@@ -87,6 +116,13 @@ internal fun createSyncProgressViewModel(
     monitorRetryingSyncTransferOverQuotaUseCase = monitorRetryingSyncTransferOverQuotaUseCase,
     monitorLoggedInRootNodeUseCase = monitorLoggedInRootNodeUseCase,
     monitorSyncEngineStatusUseCase = monitorSyncEngineStatusUseCase,
+    monitorSyncPauseToggleUseCase = monitorSyncPauseToggleUseCase,
+    pauseAllSyncsUseCase = pauseAllSyncsUseCase,
+    resumeAllSyncsUseCase = resumeAllSyncsUseCase,
+    pauseSyncTransferUseCase = pauseSyncTransferUseCase,
+    clearCompletedSyncTransferUseCase = clearCompletedSyncTransferUseCase,
+    clearAllCompletedSyncTransfersUseCase = clearAllCompletedSyncTransfersUseCase,
+    clearVisibleCompletedSyncTransfersUseCase = clearVisibleCompletedSyncTransfersUseCase,
     syncProgressCompletedBodyMapper = syncProgressCompletedBodyMapper,
     syncProgressUiStateMapper = syncProgressUiStateMapper,
     defaultDispatcher = defaultDispatcher,

@@ -9,10 +9,12 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineWork
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncMediaType
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseToggle
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilter
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilterCounts
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
@@ -22,6 +24,7 @@ import mega.privacy.android.feature.sync.ui.model.progress.SyncCompletedTransfer
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBody
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressCompletedBody
+import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressFilteredBody
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressStatusLine
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressSummaryUiModel
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressTab
@@ -39,12 +42,15 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.same
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -59,23 +65,25 @@ class SyncProgressUiStateMapperTest {
     private val bannerMapper = mock<SyncProgressBannerMapper>()
 
     private val summaryMapper = mock<SyncProgressSummaryUiModelMapper>()
+    private val filteredBodyMapper = mock<SyncProgressFilteredBodyMapper>()
 
     private val activeBody = SyncProgressBody.Transfers(persistentListOf())
 
     @BeforeEach
     fun setUp() {
-        whenever(bodyMapper.invoke(any(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull()))
+        whenever(bodyMapper.invoke(any(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull(), any()))
             .thenReturn(activeBody)
         underTest = SyncProgressUiStateMapper(
             bodyMapper = bodyMapper,
             bannerMapper = bannerMapper,
             summaryMapper = summaryMapper,
+            filteredBodyMapper = filteredBodyMapper,
         )
     }
 
     @AfterEach
     fun tearDown() {
-        reset(bodyMapper, bannerMapper, summaryMapper)
+        reset(bodyMapper, bannerMapper, summaryMapper, filteredBodyMapper)
     }
 
     @Test
@@ -123,6 +131,7 @@ class SyncProgressUiStateMapperTest {
             same(bands),
             any(),
             anyOrNull(),
+            any(),
         )
     }
 
@@ -204,6 +213,7 @@ class SyncProgressUiStateMapperTest {
             any(),
             eq(true),
             anyOrNull(),
+            any(),
         )
     }
 
@@ -408,7 +418,7 @@ class SyncProgressUiStateMapperTest {
 
     @Test
     fun `test that invoke computes the summary whatever the body`() {
-        whenever(bodyMapper.invoke(any(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull()))
+        whenever(bodyMapper.invoke(any(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull(), any()))
             .thenReturn(SyncProgressBody.Loading)
         val status = status()
         val store = store()
@@ -417,6 +427,135 @@ class SyncProgressUiStateMapperTest {
 
         assertThat(result.activeBody).isEqualTo(SyncProgressBody.Loading)
         verify(summaryMapper).invoke(status = status, store = store, speeds = null)
+    }
+
+    @Test
+    fun `test that invoke passes the selected tab`() {
+        assertThat(map(selectedTab = SyncProgressTab.Downloads).selectedTab)
+            .isEqualTo(SyncProgressTab.Downloads)
+    }
+
+    @Test
+    fun `test that invoke passes the pause toggle`() {
+        assertThat(map(pauseToggle = SyncPauseToggle.ResumeAll).pauseToggle)
+            .isEqualTo(SyncPauseToggle.ResumeAll)
+    }
+
+    // The tab arrives by name because a public test function cannot take the internal enum.
+    @ParameterizedTest(name = "on the {0} tab")
+    @MethodSource("tabNames")
+    fun `test that invoke keeps the pause toggle on every tab`(tabName: String) {
+        val result = map(pauseToggle = SyncPauseToggle.ResumeAll, selectedTab = SyncProgressTab.valueOf(tabName))
+
+        assertThat(result.pauseToggle).isEqualTo(SyncPauseToggle.ResumeAll)
+    }
+
+    @Test
+    fun `test that invoke keeps the pause toggle without rows`() {
+        val result = map(
+            pendingList = list(),
+            completedList = list(),
+            pauseToggle = SyncPauseToggle.ResumeAll,
+        )
+
+        assertThat(result.pauseToggle).isEqualTo(SyncPauseToggle.ResumeAll)
+    }
+
+    @Test
+    fun `test that the direction tabs ask for no more waiting footer`() {
+        listOf(SyncProgressTab.Uploads, SyncProgressTab.Downloads).forEach { tab ->
+            map(selectedTab = tab)
+        }
+
+        verify(bodyMapper, times(2)).invoke(
+            status = any(),
+            list = anyOrNull(),
+            blockers = any(),
+            isRootNodeReady = any(),
+            rowStates = any(),
+            bands = any(),
+            isRetryingTransferOverQuota = any(),
+            engine = anyOrNull(),
+            showMoreWaiting = eq(false),
+        )
+    }
+
+    @Test
+    fun `test that the active and completed tabs ask for the more waiting footer`() {
+        listOf(SyncProgressTab.Active, SyncProgressTab.Completed).forEach { tab ->
+            map(selectedTab = tab)
+        }
+
+        verify(bodyMapper, times(2)).invoke(
+            status = any(),
+            list = anyOrNull(),
+            blockers = any(),
+            isRootNodeReady = any(),
+            rowStates = any(),
+            bands = any(),
+            isRetryingTransferOverQuota = any(),
+            engine = anyOrNull(),
+            showMoreWaiting = eq(true),
+        )
+    }
+
+    @Test
+    fun `test that invoke exposes the mapped filtered body`() {
+        val filter = SyncTransferFilter.Media(SyncMediaType.Image)
+        val filteredList = list(listOf(active(entry(tag = 8)), finished(entry(tag = 2))))
+        val blockers = blockers(isTransferOverQuota = true)
+        val rowStates = mapOf(8 to rowState())
+        val bands = mapOf(8 to 2)
+        val filteredBody = SyncProgressFilteredBody(items = persistentListOf(), totalCount = 2)
+        whenever(filteredBodyMapper.invoke(any(), any(), any(), any(), any())).thenReturn(filteredBody)
+
+        val result = map(
+            blockers = blockers,
+            rowStates = rowStates,
+            bands = bands,
+            isRetryingTransferOverQuota = true,
+            filter = filter,
+            filteredList = filteredList,
+        )
+
+        assertThat(result.filteredBody).isSameInstanceAs(filteredBody)
+        assertThat(result.filter).isEqualTo(filter)
+        verify(filteredBodyMapper).invoke(
+            eq(filteredList),
+            eq(blockers),
+            same(rowStates),
+            same(bands),
+            eq(true),
+        )
+    }
+
+    @Test
+    fun `test that invoke leaves the filtered body null without a filter`() {
+        val result = map(filter = null, filteredList = list(listOf(active(entry(tag = 8)))))
+
+        assertThat(result.filteredBody).isNull()
+        verifyNoInteractions(filteredBodyMapper)
+    }
+
+    @Test
+    fun `test that invoke leaves the filtered body null before the filter list arrives`() {
+        val filter = SyncTransferFilter.Search("cat")
+
+        val result = map(filter = filter, filteredList = null)
+
+        assertThat(result.filteredBody).isNull()
+        assertThat(result.filter).isEqualTo(filter)
+    }
+
+    @Test
+    fun `test that invoke leaves the filtered body null while the store is not seeded`() {
+        val filter = SyncTransferFilter.Search("cat")
+
+        val result = map(filter = filter, filteredList = list(listOf(active(entry(tag = 8))), isSeeded = false))
+
+        assertThat(result.filteredBody).isNull()
+        assertThat(result.filter).isEqualTo(filter)
+        verifyNoInteractions(filteredBodyMapper)
     }
 
     private fun map(
@@ -430,6 +569,10 @@ class SyncProgressUiStateMapperTest {
         bands: Map<Int, Int> = emptyMap(),
         isRetryingTransferOverQuota: Boolean = false,
         engine: SyncEngineState? = null,
+        pauseToggle: SyncPauseToggle = SyncPauseToggle.PauseAll,
+        selectedTab: SyncProgressTab = SyncProgressTab.Active,
+        filter: SyncTransferFilter? = null,
+        filteredList: SyncTransferList? = null,
     ): SyncProgressUiState = underTest(
         status = status,
         pendingList = pendingList,
@@ -441,7 +584,13 @@ class SyncProgressUiStateMapperTest {
         bands = bands,
         isRetryingTransferOverQuota = isRetryingTransferOverQuota,
         engine = engine,
+        pauseToggle = pauseToggle,
+        selectedTab = selectedTab,
+        filter = filter,
+        filteredList = filteredList,
     )
+
+    private fun tabNames() = SyncProgressTab.entries.map { it.name }
 
     private fun counts(pending: Int) = SyncTransferFilterCounts(
         pending = pending,

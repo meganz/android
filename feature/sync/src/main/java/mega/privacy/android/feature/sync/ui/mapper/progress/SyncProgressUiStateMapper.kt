@@ -2,9 +2,11 @@ package mega.privacy.android.feature.sync.ui.mapper.progress
 
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseToggle
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilter
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilterCounts
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
@@ -12,6 +14,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferSpee
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreState
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressCompletedBody
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressStatusLine
+import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressTab
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressUiState
 import javax.inject.Inject
 
@@ -22,6 +25,7 @@ internal class SyncProgressUiStateMapper @Inject constructor(
     private val bodyMapper: SyncProgressBodyMapper,
     private val bannerMapper: SyncProgressBannerMapper,
     private val summaryMapper: SyncProgressSummaryUiModelMapper,
+    private val filteredBodyMapper: SyncProgressFilteredBodyMapper,
 ) {
 
     /**
@@ -29,6 +33,8 @@ internal class SyncProgressUiStateMapper @Inject constructor(
      * projection; [rowStates] and [bands] are keyed by tag and go to [SyncProgressBodyMapper], and
      * [rowStates] also to [SyncProgressBannerMapper]. [engine] is null until it arrives.
      * [completedBody] comes mapped, because the Completed list changes far less often than the rest.
+     * [filteredList] is the projection of [filter], or null until it arrives; the filtered body
+     * stays null until the store is seeded, so that no filter reads as "no results" too early.
      */
     operator fun invoke(
         status: SyncProgressStatus,
@@ -43,7 +49,12 @@ internal class SyncProgressUiStateMapper @Inject constructor(
         engine: SyncEngineState? = null,
         store: SyncTransferStoreState? = null,
         speeds: SyncTransferSpeeds? = null,
+        pauseToggle: SyncPauseToggle = SyncPauseToggle.PauseAll,
+        selectedTab: SyncProgressTab = SyncProgressTab.Active,
+        filter: SyncTransferFilter? = null,
+        filteredList: SyncTransferList? = null,
     ) = SyncProgressUiState(
+        selectedTab = selectedTab,
         filesLeft = status.filesLeft,
         activeBody = bodyMapper(
             status = status,
@@ -54,6 +65,7 @@ internal class SyncProgressUiStateMapper @Inject constructor(
             bands = bands,
             isRetryingTransferOverQuota = isRetryingTransferOverQuota,
             engine = engine,
+            showMoreWaiting = selectedTab.showsMoreWaiting(),
         ),
         completedBody = completedBody,
         areTransfersPaused = blockers.areTransfersPaused,
@@ -72,7 +84,25 @@ internal class SyncProgressUiStateMapper @Inject constructor(
         showIssuesBanner = (engine?.issueCount ?: 0) > 0,
         statusLine = statusLineOf(status = status, engine = engine),
         summary = store?.let { summaryMapper(status = status, store = it, speeds = speeds) },
+        pauseToggle = pauseToggle,
+        filter = filter,
+        filteredBody = if (filter != null && filteredList?.isSeeded == true) {
+            filteredBodyMapper(
+                list = filteredList,
+                blockers = blockers,
+                rowStates = rowStates,
+                bands = bands,
+                isRetryingTransferOverQuota = isRetryingTransferOverQuota,
+            )
+        } else {
+            null
+        },
     )
+
+    private fun SyncProgressTab.showsMoreWaiting(): Boolean = when (this) {
+        SyncProgressTab.Active, SyncProgressTab.Completed -> true
+        SyncProgressTab.Uploads, SyncProgressTab.Downloads -> false
+    }
 
     private fun statusLineOf(
         status: SyncProgressStatus,
