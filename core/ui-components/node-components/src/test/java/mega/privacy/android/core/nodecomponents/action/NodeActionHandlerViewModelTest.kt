@@ -3,14 +3,21 @@ package mega.privacy.android.core.nodecomponents.action
 import android.content.Intent
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.core.nodecomponents.mapper.FileNodeContentToNavKeyMapper
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
+import mega.privacy.android.core.nodecomponents.mapper.NodeSourceTypeToViewTypeMapper
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.TextFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.usecase.node.GetFileNodeContentForFileNodeUseCase
+import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -38,6 +45,9 @@ class NodeActionHandlerViewModelTest {
         viewModel = NodeActionHandlerViewModel(
             getFileNodeContentForFileNodeUseCase = getFileNodeContentForFileNodeUseCase,
             nodeContentUriIntentMapper = nodeContentUriIntentMapper,
+            fileNodeContentToNavKeyMapper = FileNodeContentToNavKeyMapper(
+                NodeSourceTypeToViewTypeMapper()
+            ),
         )
     }
 
@@ -74,6 +84,28 @@ class NodeActionHandlerViewModelTest {
 
         assertThat(result).isEqualTo(expectedContent)
         verify(getFileNodeContentForFileNodeUseCase).invoke(fileNode)
+    }
+
+    @Test
+    fun `test that getFileNodeContentNavKey returns the nav key with the legacy view type of the source`() {
+        val fileNode = createMockFileNode()
+
+        val result = viewModel.getFileNodeContentNavKey(
+            content = FileNodeContent.TextContent,
+            fileNode = fileNode,
+            nodeSourceData = NodeSourceData.Default(NodeSourceType.INCOMING_SHARES),
+            sortOrder = SortOrder.ORDER_NONE,
+            isMediaQueueAvailable = true,
+            imageNodeIds = null,
+        )
+
+        assertThat(result).isEqualTo(
+            LegacyTextEditorNavKey(
+                nodeHandle = 1L,
+                mode = TextEditorMode.View.value,
+                nodeSourceType = NodeSourceTypeInt.INCOMING_SHARES_ADAPTER,
+            )
+        )
     }
 
     private fun createMockFileNode(): TypedFileNode = mock {

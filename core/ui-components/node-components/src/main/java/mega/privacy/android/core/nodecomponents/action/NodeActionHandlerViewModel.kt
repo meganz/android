@@ -2,8 +2,11 @@ package mega.privacy.android.core.nodecomponents.action
 
 import android.content.Intent
 import androidx.lifecycle.ViewModel
+import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
+import mega.privacy.android.core.nodecomponents.mapper.FileNodeContentToNavKeyMapper
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.TypedFileNode
@@ -18,6 +21,7 @@ import javax.inject.Inject
 class NodeActionHandlerViewModel @Inject constructor(
     private val getFileNodeContentForFileNodeUseCase: GetFileNodeContentForFileNodeUseCase,
     private val nodeContentUriIntentMapper: NodeContentUriIntentMapper,
+    private val fileNodeContentToNavKeyMapper: FileNodeContentToNavKeyMapper,
 ) : ViewModel() {
 
     /**
@@ -51,4 +55,33 @@ class NodeActionHandlerViewModel @Inject constructor(
     ) {
         nodeContentUriIntentMapper(intent, content, mimeType, isSupported)
     }
+
+    /**
+     * Get the [NavKey] of the screen that opens the file content
+     *
+     * @param content The file node content to open
+     * @param fileNode The file node that contains the content
+     * @param nodeSourceData The node source data that describes the navigation context
+     * @param sortOrder The sort order for the media player
+     * @param isMediaQueueAvailable Whether the media player may build a play queue around the
+     * opened item
+     * @param imageNodeIds The IDs of the nodes that the image viewer pages through, in display
+     * order. When null, the image viewer pages through the images in the parent folder
+     * @return The [NavKey], or null if no screen opens this content
+     */
+    fun getFileNodeContentNavKey(
+        content: FileNodeContent,
+        fileNode: TypedFileNode,
+        nodeSourceData: NodeSourceData,
+        sortOrder: SortOrder,
+        isMediaQueueAvailable: Boolean,
+        imageNodeIds: List<Long>?,
+    ): NavKey? = fileNodeContentToNavKeyMapper(
+        content = content,
+        fileNode = fileNode,
+        nodeSourceData = nodeSourceData,
+        sortOrder = sortOrder,
+        isMediaQueueAvailable = isMediaQueueAvailable,
+        imageNodeIds = imageNodeIds,
+    )
 }
