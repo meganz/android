@@ -7,6 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
+import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.model.GlobalUpdate
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.qualifier.SystemTime
 import mega.privacy.android.feature.sync.data.forEach
@@ -34,10 +38,12 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncStatsSample
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkStatesUpdate
 import mega.privacy.android.feature.sync.domain.repository.SyncProgressRepository
+import nz.mega.sdk.MegaEvent
 import nz.mega.sdk.MegaSyncStats
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Holds the app-wide run snapshot, so every surface shares one run baseline, and reads the
@@ -46,6 +52,7 @@ import javax.inject.Singleton
 @Singleton
 internal class SyncProgressRepositoryImpl @Inject constructor(
     private val syncGateway: SyncGateway,
+    private val megaApiGateway: MegaApiGateway,
     private val syncStatsCacheGateway: SyncStatsCacheGateway,
     private val syncWorkStateMapper: SyncWorkStateMapper,
     private val syncStatsSampleMapper: SyncStatsSampleMapper,
@@ -63,11 +70,20 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
     override fun monitorSyncRunSnapshot(): Flow<SyncRunSnapshot> = runSnapshot
 
     override fun monitorSyncWorkStates(): Flow<SyncWorkStatesUpdate> = channelFlow {
-        val events = Channel<MegaSyncListenerEvent>(Channel.UNLIMITED)
+        val inputs = Channel<Input>(Channel.UNLIMITED)
         // One subscription for the whole collection: a reset must not re-register the SDK listener,
         // and every seed read must find it already subscribed.
         launch(start = CoroutineStart.UNDISPATCHED) {
-            syncGateway.syncUpdate.collect { events.send(it) }
+            syncGateway.syncUpdate.collect { inputs.send(Input.Event(it)) }
+        }
+        // The SDK can load the syncs after the seed read, and a sync it loads without resuming
+        // sends no sync event. The syncs-restored event comes after the load, so the list is read again.
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            runCatching {
+                megaApiGateway.globalUpdates.collect {
+                    if (it.isSyncsRestored()) inputs.send(Input.Reread)
+                }
+            }.logAndSwallowExceptions()
         }
         var fold: Job? = null
         currentGeneration.collect { generation ->
@@ -75,8 +91,20 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
             fold = launch(start = CoroutineStart.UNDISPATCHED) {
                 // A reset can change the account, so an event from before it must not be applied;
                 // the seed read below already covers it.
-                while (events.tryReceive().isSuccess) Unit
-                syncWorkStates(events).collect { send(SyncWorkStatesUpdate(generation, it)) }
+                while (inputs.tryReceive().isSuccess) Unit
+                var isFirst = true
+                syncWorkStates(inputs).collect { syncs ->
+                    // An empty seed can come from a read before the SDK loaded the syncs, and offline
+                    // the SDK never reports the syncs restored, so an empty seed is read once more.
+                    if (isFirst && syncs.isEmpty()) {
+                        launch {
+                            delay(SEED_RECHECK)
+                            inputs.send(Input.Reread)
+                        }
+                    }
+                    isFirst = false
+                    send(SyncWorkStatesUpdate(generation, syncs))
+                }
             }
         }
     }.flowOn(ioDispatcher)
@@ -95,10 +123,10 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
     }
 
     // Null until the seed read succeeds, so an unreadable seed is retried at the next event.
-    private fun syncWorkStates(events: ReceiveChannel<MegaSyncListenerEvent>): Flow<List<SyncWorkState>> =
+    private fun syncWorkStates(inputs: ReceiveChannel<Input>): Flow<List<SyncWorkState>> =
         flow {
             emit(Input.Refresh)
-            for (event in events) emit(Input.Event(event))
+            for (input in inputs) emit(input)
         }
             .runningFold<Input, Map<Long, SyncWorkState>?>(null) { syncs, input -> reduce(syncs, input) }
             .filterNotNull()
@@ -109,6 +137,12 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
         val seeded = syncs ?: readSyncList(previous = emptyMap(), isSeed = true, now = now) ?: return null
         return when (input) {
             Input.Refresh -> seeded
+            Input.Reread -> if (syncs == null) {
+                seeded
+            } else {
+                readSyncList(previous = syncs, isSeed = false, now = now) ?: syncs
+            }
+
             is Input.Event -> apply(seeded, input.event, now)
         }
     }
@@ -199,5 +233,14 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
     private sealed interface Input {
         data object Refresh : Input
         data class Event(val event: MegaSyncListenerEvent) : Input
+        data object Reread : Input
+    }
+
+    private fun GlobalUpdate.isSyncsRestored() =
+        this is GlobalUpdate.OnEvent && event?.type == MegaEvent.EVENT_SYNCS_RESTORED
+
+    companion object {
+        /** How long after an empty seed the sync list is read once more. */
+        val SEED_RECHECK = 2.seconds
     }
 }

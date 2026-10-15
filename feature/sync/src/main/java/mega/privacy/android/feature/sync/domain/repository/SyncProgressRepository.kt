@@ -12,7 +12,8 @@ internal interface SyncProgressRepository {
 
     /**
      * The syncs after each applied sync event of the current generation, once the sync list is read.
-     * Cold, for one collector: collecting it subscribes to the sync listener.
+     * Cold, for one collector: collecting it subscribes to the sync listener. It also re-reads the
+     * sync list when the SDK reports its syncs restored, and once after an empty seed.
      */
     fun monitorSyncWorkStates(): Flow<SyncWorkStatesUpdate>
 

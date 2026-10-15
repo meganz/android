@@ -16,10 +16,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.backup.SyncErrorMapper
+import mega.privacy.android.data.model.GlobalUpdate
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.data.gateway.SyncGateway
 import mega.privacy.android.feature.sync.data.gateway.SyncStatsCacheGateway
@@ -35,6 +38,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunSnapshot
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkStatesUpdate
+import nz.mega.sdk.MegaEvent
 import nz.mega.sdk.MegaSync
 import nz.mega.sdk.MegaSyncList
 import nz.mega.sdk.MegaSyncStats
@@ -52,16 +56,19 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SyncProgressRepositoryImplTest {
 
     private val syncGateway = mock<SyncGateway>()
+    private val megaApiGateway = mock<MegaApiGateway>()
     private val syncStatsCacheGateway = mock<SyncStatsCacheGateway>()
     private val syncErrorMapper = mock<SyncErrorMapper>()
 
     private lateinit var syncUpdates: MutableSharedFlow<MegaSyncListenerEvent>
+    private lateinit var globalUpdates: MutableSharedFlow<GlobalUpdate>
     private var now = 0L
     private var listenerSubscriptions = 0
 
@@ -78,8 +85,10 @@ internal class SyncProgressRepositoryImplTest {
 
     @BeforeEach
     fun resetMocks() {
-        reset(syncGateway, syncStatsCacheGateway, syncErrorMapper)
+        reset(syncGateway, megaApiGateway, syncStatsCacheGateway, syncErrorMapper)
         syncUpdates = MutableSharedFlow(extraBufferCapacity = 64)
+        globalUpdates = MutableSharedFlow(extraBufferCapacity = 64)
+        whenever(megaApiGateway.globalUpdates).thenReturn(globalUpdates)
         updates.clear()
         now = 0L
         listenerSubscriptions = 0
@@ -102,10 +111,20 @@ internal class SyncProgressRepositoryImplTest {
         whenever(syncStatsCacheGateway.getAllSyncStats()).thenReturn(stats.toList())
     }
 
+    private fun stubSyncLists(first: MegaSyncList, vararg next: MegaSyncList) {
+        syncGateway.stub { onBlocking { getFolderPairs() }.thenReturn(first, *next) }
+    }
+
+    private fun stubColdStart() = stubSyncLists(
+        mockMegaSyncList(),
+        mockMegaSyncList(mockMegaSync(PAUSED_ID, suspended)),
+    )
+
     private fun TestScope.createUnderTest(
         dispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(testScheduler),
     ) = SyncProgressRepositoryImpl(
         syncGateway = syncGateway,
+        megaApiGateway = megaApiGateway,
         syncStatsCacheGateway = syncStatsCacheGateway,
         syncWorkStateMapper = SyncWorkStateMapper(SyncRunStateMapper(), syncErrorMapper),
         syncStatsSampleMapper = SyncStatsSampleMapper(),
@@ -130,6 +149,11 @@ internal class SyncProgressRepositoryImplTest {
 
     private fun stateChanged(backupId: Long, runState: Int, error: Int = 0) =
         MegaSyncListenerEvent.OnSyncStateChanged(mockMegaSync(backupId, runState, error))
+
+    private fun sdkEvent(type: Int) =
+        GlobalUpdate.OnEvent(mock<MegaEvent> { on { this.type } doReturn type })
+
+    private fun restored() = sdkEvent(MegaEvent.EVENT_SYNCS_RESTORED)
 
     @Test
     fun `test that building the repository does not start the sync listener collection`() =
@@ -710,7 +734,311 @@ internal class SyncProgressRepositoryImplTest {
             assertThat(syncUpdates.subscriptionCount.value).isEqualTo(1)
         }
 
+    @Test
+    fun `test that building the repository does not subscribe to the SDK events`() = runTest {
+        val underTest = createUnderTest()
+        underTest.monitorSyncWorkStates()
+        runCurrent()
+        assertThat(globalUpdates.subscriptionCount.value).isEqualTo(0)
+
+        underTest.resetSyncRunSnapshot()
+        runCurrent()
+
+        assertThat(globalUpdates.subscriptionCount.value).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that monitorSyncWorkStates subscribes to the SDK events before the sync list is read`() =
+        runTest {
+            val gate = CompletableDeferred<MegaSyncList>()
+            var subscriptionsAtRead = -1
+            syncGateway.stub {
+                onBlocking { getFolderPairs() } doSuspendableAnswer {
+                    subscriptionsAtRead = globalUpdates.subscriptionCount.value
+                    gate.await()
+                }
+            }
+            val underTest = createUnderTest(StandardTestDispatcher(testScheduler))
+            backgroundScope.launch { underTest.monitorSyncWorkStates().toList(updates) }
+            runCurrent()
+
+            assertThat(subscriptionsAtRead).isEqualTo(1)
+            gate.complete(mockMegaSyncList(mockMegaSync(1L)))
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates adds a paused sync loaded after an empty seed when the syncs are restored`() =
+        runTest {
+            stubColdStart()
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            assertThat(updates.single().syncs).isEmpty()
+
+            now = 271L
+            globalUpdates.emit(restored())
+            runCurrent()
+
+            val actual = current().single()
+            assertThat(actual.syncId).isEqualTo(PAUSED_ID)
+            assertThat(actual.runState).isEqualTo(SyncRunState.Suspended)
+            assertThat(actual.stats).isNull()
+            assertThat(actual.runningSinceMillis).isNull()
+            assertThat(actual.hasError).isFalse()
+            verify(syncGateway, times(2)).getFolderPairs()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates ignores SDK events other than the syncs restored`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+
+            globalUpdates.emit(sdkEvent(MegaEvent.EVENT_NODES_CURRENT))
+            globalUpdates.emit(GlobalUpdate.OnGlobalSyncStateChanged)
+            globalUpdates.emit(GlobalUpdate.OnEvent(null))
+            runCurrent()
+
+            verify(syncGateway, times(1)).getFolderPairs()
+            assertThat(updates).hasSize(1)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates keeps the stats of a running sync when the syncs are restored`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 9))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            now = 10L
+            emit(stats(1L, uploads = 4))
+            runCurrent()
+            val before = current().single()
+
+            now = 20L
+            globalUpdates.emit(restored())
+            runCurrent()
+
+            val actual = current().single()
+            assertThat(actual.stats).isEqualTo(before.stats)
+            assertThat(actual.stats?.pendingUploads).isEqualTo(4)
+            assertThat(actual.runningSinceMillis).isEqualTo(before.runningSinceMillis)
+            verify(syncGateway, times(2)).getFolderPairs()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates does not read the cached stats again when the syncs are restored`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+
+            globalUpdates.emit(restored())
+            runCurrent()
+
+            verify(syncGateway, times(2)).getFolderPairs()
+            verify(syncStatsCacheGateway, times(1)).getAllSyncStats()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates keeps the syncs when the read after the syncs are restored fails`() =
+        runTest {
+            val seed = mockMegaSyncList(mockMegaSync(1L))
+            syncGateway.stub {
+                onBlocking { getFolderPairs() }
+                    .thenReturn(seed)
+                    .thenThrow(RuntimeException("read failed"))
+            }
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            val seeded = current()
+
+            globalUpdates.emit(restored())
+            runCurrent()
+            assertThat(current()).isEqualTo(seeded)
+
+            emit(stateChanged(2L, running))
+            runCurrent()
+
+            assertThat(current().map { it.syncId }).containsExactly(1L, 2L)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates keeps applying sync events when the SDK event flow fails`() =
+        runTest {
+            whenever(megaApiGateway.globalUpdates)
+                .thenReturn(flow<GlobalUpdate> { throw RuntimeException("failed") })
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            assertThat(current().map { it.syncId }).containsExactly(1L)
+
+            emit(stateChanged(2L, running))
+            runCurrent()
+
+            assertThat(updates).hasSize(2)
+            assertThat(current().map { it.syncId }).containsExactly(1L, 2L)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates reads the sync list once more after the seed recheck delay when the seed found no sync`() =
+        runTest {
+            stubColdStart()
+            val underTest = createUnderTest(StandardTestDispatcher(testScheduler))
+            startCollecting(underTest)
+            assertThat(updates.single().syncs).isEmpty()
+
+            advanceTimeBy(SyncProgressRepositoryImpl.SEED_RECHECK)
+            runCurrent()
+
+            verify(syncGateway, times(2)).getFolderPairs()
+            assertThat(current().map { it.syncId }).containsExactly(PAUSED_ID)
+
+            advanceTimeBy(SyncProgressRepositoryImpl.SEED_RECHECK * 10)
+            runCurrent()
+
+            verify(syncGateway, times(2)).getFolderPairs()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates does not read the sync list again before the seed recheck delay`() =
+        runTest {
+            stubColdStart()
+            val underTest = createUnderTest(StandardTestDispatcher(testScheduler))
+            startCollecting(underTest)
+
+            advanceTimeBy(SyncProgressRepositoryImpl.SEED_RECHECK - 1.milliseconds)
+            runCurrent()
+
+            verify(syncGateway, times(1)).getFolderPairs()
+            assertThat(current()).isEmpty()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates does not recheck a seed that found syncs`() = runTest {
+        stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+        val underTest = createUnderTest(StandardTestDispatcher(testScheduler))
+        startCollecting(underTest)
+
+        advanceTimeBy(SyncProgressRepositoryImpl.SEED_RECHECK * 10)
+        runCurrent()
+
+        verify(syncGateway, times(1)).getFolderPairs()
+    }
+
+    @Test
+    fun `test that monitorSyncWorkStates drops the seed recheck of an older generation`() =
+        runTest {
+            val underTest = createUnderTest(StandardTestDispatcher(testScheduler))
+            startCollecting(underTest)
+            assertThat(updates.single().syncs).isEmpty()
+
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            advanceTimeBy(SyncProgressRepositoryImpl.SEED_RECHECK / 3)
+            underTest.resetSyncRunSnapshot()
+            runCurrent()
+            advanceTimeBy(SyncProgressRepositoryImpl.SEED_RECHECK * 10)
+            runCurrent()
+
+            verify(syncGateway, times(2)).getFolderPairs()
+            assertThat(updates.last()).isEqualTo(SyncWorkStatesUpdate(1L, current()))
+            assertThat(current().map { it.syncId }).containsExactly(1L)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates reads the sync list once when the syncs are restored before the seed read succeeded`() =
+        runTest {
+            val seed = mockMegaSyncList(mockMegaSync(1L))
+            syncGateway.stub {
+                onBlocking { getFolderPairs() }
+                    .thenThrow(RuntimeException("read failed"))
+                    .thenReturn(seed)
+            }
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 7))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            assertThat(updates).isEmpty()
+
+            globalUpdates.emit(restored())
+            runCurrent()
+
+            verify(syncGateway, times(2)).getFolderPairs()
+            verify(syncStatsCacheGateway, times(1)).getAllSyncStats()
+            assertThat(current().single().stats?.pendingUploads).isEqualTo(7)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates sends one seed recheck when the sync list stays empty`() =
+        runTest {
+            val underTest = createUnderTest(StandardTestDispatcher(testScheduler))
+            startCollecting(underTest)
+
+            advanceTimeBy(SyncProgressRepositoryImpl.SEED_RECHECK * 10 + 137.milliseconds)
+            runCurrent()
+
+            verify(syncGateway, times(2)).getFolderPairs()
+            assertThat(current()).isEmpty()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates sends no seed recheck when the only sync is deleted after the seed`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            val underTest = createUnderTest(StandardTestDispatcher(testScheduler))
+            startCollecting(underTest)
+
+            emit(MegaSyncListenerEvent.OnSyncDeleted(mockMegaSync(1L)))
+            runCurrent()
+            assertThat(current()).isEmpty()
+            advanceTimeBy(SyncProgressRepositoryImpl.SEED_RECHECK * 10 + 137.milliseconds)
+            runCurrent()
+
+            verify(syncGateway, times(1)).getFolderPairs()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates drops a sync the read after the syncs are restored no longer lists`() =
+        runTest {
+            stubSyncLists(
+                mockMegaSyncList(mockMegaSync(1L), mockMegaSync(2L)),
+                mockMegaSyncList(mockMegaSync(1L)),
+            )
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            assertThat(current().map { it.syncId }).containsExactly(1L, 2L)
+
+            globalUpdates.emit(restored())
+            runCurrent()
+
+            assertThat(current().map { it.syncId }).containsExactly(1L)
+        }
+
+    @Test
+    fun `test that resetSyncRunSnapshot keeps one subscription to the SDK events across resets`() =
+        runTest {
+            var subscriptions = 0
+            whenever(megaApiGateway.globalUpdates).thenReturn(
+                flow {
+                    subscriptions++
+                    emitAll(globalUpdates)
+                }
+            )
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+
+            underTest.resetSyncRunSnapshot()
+            runCurrent()
+            underTest.resetSyncRunSnapshot()
+            runCurrent()
+
+            assertThat(subscriptions).isEqualTo(1)
+            assertThat(globalUpdates.subscriptionCount.value).isEqualTo(1)
+            assertThat(updates.last().generation).isEqualTo(2L)
+        }
+
     companion object {
         private const val RACE_ROUNDS = 1_000
+        private const val PAUSED_ID = -3379080672914143295L
     }
 }
