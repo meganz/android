@@ -52,7 +52,7 @@ class LocalLogoutAppUseCaseTest {
     private val setSecurityUpgradeInAppUseCase = mock<SetSecurityUpgradeInAppUseCase>()
     private val bannerRepository = mock<BannerRepository>()
     private val pdfRepository = mock<PdfRepository>()
-    private val clearRestoreCredentialUseCase = mock<ClearRestoreCredentialUseCase>()
+    private val clearRestoreDataUseCase = mock<ClearRestoreDataUseCase>()
 
     @BeforeAll
     fun setUp() {
@@ -72,7 +72,7 @@ class LocalLogoutAppUseCaseTest {
             setSecurityUpgradeInAppUseCase = setSecurityUpgradeInAppUseCase,
             bannerRepository = bannerRepository,
             pdfRepository = pdfRepository,
-            clearRestoreCredentialUseCase = clearRestoreCredentialUseCase,
+            clearRestoreDataUseCase = clearRestoreDataUseCase,
         )
     }
 
@@ -91,7 +91,7 @@ class LocalLogoutAppUseCaseTest {
             setSecurityUpgradeInAppUseCase,
             bannerRepository,
             pdfRepository,
-            clearRestoreCredentialUseCase,
+            clearRestoreDataUseCase,
         )
     }
 
@@ -120,29 +120,29 @@ class LocalLogoutAppUseCaseTest {
         verify(setSecurityUpgradeInAppUseCase).invoke(false)
         verify(bannerRepository).clearCache()
         verify(pdfRepository).deleteAllLastPageViewedInPdf()
-        verify(clearRestoreCredentialUseCase).invoke()
+        verify(clearRestoreDataUseCase).invoke()
     }
 
     @Test
-    fun `test that invoke completes the logout when clearing the restore credential fails`() =
+    fun `test that invoke completes the logout when clearing the restore data fails`() =
         runTest {
-            whenever(clearRestoreCredentialUseCase()).thenThrow(
+            whenever(clearRestoreDataUseCase()).thenThrow(
                 RestoreCredentialException.Failed(RuntimeException("Clear failed"))
             )
 
             underTest.invoke()
 
-            verify(clearRestoreCredentialUseCase).invoke()
+            verify(clearRestoreDataUseCase).invoke()
             verify(accountRepository).clearAppDataAndCache()
             verify(loginRepository).broadcastLogout()
             verify(setSecurityUpgradeInAppUseCase).invoke(false)
         }
 
     @Test
-    fun `test that invoke rethrows the cancellation when clearing the restore credential is cancelled`() =
+    fun `test that invoke rethrows the cancellation when clearing the restore data is cancelled`() =
         runTest {
             val cancellation = CancellationException("Cancelled")
-            whenever(clearRestoreCredentialUseCase()).thenThrow(cancellation)
+            whenever(clearRestoreDataUseCase()).thenThrow(cancellation)
 
             val result = runCatching { underTest.invoke() }
 

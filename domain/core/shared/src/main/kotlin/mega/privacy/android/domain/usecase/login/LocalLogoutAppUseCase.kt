@@ -40,14 +40,14 @@ class LocalLogoutAppUseCase @Inject constructor(
     private val setSecurityUpgradeInAppUseCase: SetSecurityUpgradeInAppUseCase,
     private val bannerRepository: BannerRepository,
     private val pdfRepository: PdfRepository,
-    private val clearRestoreCredentialUseCase: ClearRestoreCredentialUseCase,
+    private val clearRestoreDataUseCase: ClearRestoreDataUseCase,
 ) {
 
     /**
      * Invoke.
      */
     suspend operator fun invoke() {
-        clearRestoreCredential()
+        clearRestoreData()
         pdfRepository.deleteAllLastPageViewedInPdf()
         bannerRepository.clearCache()
         with(transferRepository) {
@@ -79,16 +79,16 @@ class LocalLogoutAppUseCase @Inject constructor(
     }
 
     /**
-     * A restore credential left behind would let a later device restore sign the user back in,
-     * but failing to delete it must not stop the logout.
+     * A restore credential or restore material left behind would let a later device restore sign
+     * the user back in, but failing to delete them must not stop the logout.
      */
-    private suspend fun clearRestoreCredential() {
+    private suspend fun clearRestoreData() {
         try {
-            clearRestoreCredentialUseCase()
+            clearRestoreDataUseCase()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("Failed to clear the restore credential on logout", e)
+            Log.e("Failed to clear the restore data on logout", e)
         }
     }
 }
