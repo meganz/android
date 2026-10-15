@@ -351,13 +351,6 @@
             android:name=".presentation.testpassword.TestPasswordActivity"
             android:configChanges="orientation|screenSize" />
         <activity
-            android:name=".OpenPasswordLinkActivity"
-            android:configChanges="orientation|screenSize"
-            android:excludeFromRecents="true"
-            android:label=""
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.MaterialComponents.DayNight.Dialog" />
-        <activity
             android:name=".presentation.changepassword.ChangePasswordActivity"
             android:label="@string/my_account_change_password" />
         <activity

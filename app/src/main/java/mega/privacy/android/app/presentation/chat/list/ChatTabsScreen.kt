@@ -102,6 +102,7 @@ internal fun ChatTabsScreen(
     showMeetingTab: Boolean,
     createNewChat: Boolean,
     onNavigateToChat: (chatId: Long) -> Unit,
+    onOpenPasswordLink: (String) -> Unit,
     onFinish: () -> Unit,
 ) {
     val viewModel: ChatTabsViewModel = hiltViewModel()
@@ -655,6 +656,7 @@ internal fun ChatTabsScreen(
         OpenLinkDialog(
             isChatScreen = true,
             isJoinMeeting = openLinkIsJoinMeeting,
+            onOpenPasswordLink = onOpenPasswordLink,
             onDismissRequest = { openLinkVisible = false },
         )
     }

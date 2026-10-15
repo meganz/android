@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.app.presentation.chat.list.ChatTabsScreen
 import mega.privacy.android.app.utils.Constants
+import mega.privacy.android.feature.clouddrive.presentation.shares.links.OpenPasswordLinkDialogNavKey
 import mega.privacy.android.navigation.contract.NavigationHandler
 
 /**
@@ -32,6 +33,9 @@ internal fun EntryProviderScope<NavKey>.chatTabsDestination(
                         action = Constants.ACTION_CHAT_SHOW_MESSAGES,
                     )
                 )
+            },
+            onOpenPasswordLink = { link ->
+                navigationHandler.navigate(OpenPasswordLinkDialogNavKey(link))
             },
             onFinish = { activity?.finish() },
         )

@@ -18,7 +18,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import de.palm.composestateevents.NavigationEventEffect
-import mega.privacy.android.app.OpenPasswordLinkActivity
 import mega.privacy.android.app.R
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.main.dialog.contactlink.ContactLinkDialogFragment
@@ -42,17 +41,19 @@ import mega.privacy.android.shared.resources.R as sharedR
  * Dialog for opening a MEGA link typed by the user.
  *
  * Wraps [InputDialog] with [OpenLinkViewModel]. Resolves typed-link results to the
- * appropriate destination (file/folder/password activity, chat / meeting navigation,
+ * appropriate destination (file/folder activity, password link dialog, chat / meeting navigation,
  * contact-link sub-dialog, meeting-ended sub-dialog).
  *
  * @param isChatScreen Caller is the chat tabs (true) or generic open-link (false).
  * @param isJoinMeeting Caller intends to join a meeting.
+ * @param onOpenPasswordLink Called with the typed link when it is a password protected link.
  * @param onDismissRequest Called when the dialog should be dismissed.
  */
 @Composable
 fun OpenLinkDialog(
     isChatScreen: Boolean,
     isJoinMeeting: Boolean,
+    onOpenPasswordLink: (String) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
     val viewModel: OpenLinkViewModel =
@@ -93,12 +94,7 @@ fun OpenLinkDialog(
             }
 
             RegexPatternType.PASSWORD_LINK -> {
-                context.startActivity(
-                    Intent(context, OpenPasswordLinkActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        data = Uri.parse(viewModel.inputLink)
-                    }
-                )
+                onOpenPasswordLink(viewModel.inputLink)
                 onDismissRequest()
             }
 
