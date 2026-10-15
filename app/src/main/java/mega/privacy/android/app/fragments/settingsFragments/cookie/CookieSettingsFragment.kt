@@ -68,10 +68,9 @@ class CookieSettingsFragment : SettingsBaseFragment(),
     }
 
     private fun setupObservers() {
-        collectFlow(viewModel.uiState) { _ ->
-            updateAcceptCookiesPreference()
+        viewLifecycleOwner.collectFlow(viewModel.uiState) { state ->
+            showCookies(state.enabledCookies)
         }
-        viewModel.onEnabledCookies().observe(viewLifecycleOwner, ::showCookies)
         viewLifecycleOwner.collectFlow(viewModel.onUpdateResult()) { value ->
             if (value == true) {
                 cookieEnabledCheckWrapper.checkEnabledCookies()

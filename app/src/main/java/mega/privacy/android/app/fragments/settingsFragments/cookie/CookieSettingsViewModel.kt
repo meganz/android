@@ -1,7 +1,5 @@
 package mega.privacy.android.app.fragments.settingsFragments.cookie
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,9 +9,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.fragments.settingsFragments.cookie.model.CookieSettingsUIState
-import mega.privacy.android.app.utils.notifyObserver
 import mega.privacy.android.domain.entity.settings.cookie.CookieType
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
@@ -40,16 +38,16 @@ class CookieSettingsViewModel @Inject constructor(
      */
     val uiState = _uiState.asStateFlow()
 
-    private val enabledCookies = MutableLiveData(mutableSetOf(CookieType.ESSENTIAL))
     private val updateResult = MutableStateFlow<Boolean?>(null)
-    private val savedCookiesSize = MutableLiveData(1)
+
+    @Volatile
+    private var savedCookiesSize = CookieSettingsUIState().enabledCookies.size
 
     init {
         loadCookieSettings()
         checkForInAppAdvertisement()
     }
 
-    fun onEnabledCookies(): LiveData<MutableSet<CookieType>> = enabledCookies
     fun onUpdateResult(): StateFlow<Boolean?> = updateResult.asStateFlow()
 
     /**
@@ -59,12 +57,15 @@ class CookieSettingsViewModel @Inject constructor(
      * @param enable Flag to enable/disable cookie
      */
     fun changeCookie(cookie: CookieType, enable: Boolean) {
-        if (enable) {
-            enabledCookies.value?.add(cookie)
-        } else {
-            enabledCookies.value?.remove(cookie)
+        _uiState.update { state ->
+            state.copy(
+                enabledCookies = if (enable) {
+                    state.enabledCookies + cookie
+                } else {
+                    state.enabledCookies - cookie
+                }
+            )
         }
-        enabledCookies.notifyObserver()
         saveCookieSettings()
     }
 
@@ -75,8 +76,7 @@ class CookieSettingsViewModel @Inject constructor(
      */
     fun toggleCookies(enable: Boolean) {
         if (enable) {
-            enabledCookies.value?.addAll(CookieType.entries.toTypedArray())
-            enabledCookies.notifyObserver()
+            _uiState.update { it.copy(enabledCookies = CookieType.entries.toSet()) }
         } else {
             resetCookies()
         }
@@ -102,12 +102,17 @@ class CookieSettingsViewModel @Inject constructor(
 
     /**
      * Add ads check cookie if cookies get changed
+     *
+     * @return Enabled cookies after the update
      */
-    private fun addAdsCheckCookieIfNeeded() {
-        if (enabledCookies.value?.size != savedCookiesSize.value) {
-            enabledCookies.value?.add(CookieType.ADS_CHECK)
-        }
-    }
+    private fun addAdsCheckCookieIfNeeded(): Set<CookieType> =
+        _uiState.updateAndGet { state ->
+            if (state.showAdsCookiePreference && state.enabledCookies.size != savedCookiesSize) {
+                state.copy(enabledCookies = state.enabledCookies + CookieType.ADS_CHECK)
+            } else {
+                state
+            }
+        }.enabledCookies
 
     private var saveCookieJob: Job? = null
 
@@ -118,20 +123,15 @@ class CookieSettingsViewModel @Inject constructor(
         saveCookieJob?.cancel()
         saveCookieJob = applicationScope.launch {
             updateResult.value = null
-            if (uiState.value.showAdsCookiePreference) {
-                addAdsCheckCookieIfNeeded()
-            }
-            enabledCookies.value?.let {
-                runCatching {
-                    val enabledCookieSettings = it.toSet()
-                    updateCookieSettingsUseCase(enabledCookieSettings)
-                    updateCrashAndPerformanceReportersUseCase(enabledCookieSettings)
-                    updateResult.value = true
-                }.onFailure {
-                    Timber.e(it)
-                    updateResult.value = false
-                    loadCookieSettings()
-                }
+            val enabledCookieSettings = addAdsCheckCookieIfNeeded()
+            runCatching {
+                updateCookieSettingsUseCase(enabledCookieSettings)
+                updateCrashAndPerformanceReportersUseCase(enabledCookieSettings)
+                updateResult.value = true
+            }.onFailure {
+                Timber.e(it)
+                updateResult.value = false
+                loadCookieSettings()
             }
         }
     }
@@ -144,8 +144,8 @@ class CookieSettingsViewModel @Inject constructor(
             runCatching {
                 val settings = getCookieSettingsUseCase()
                 if (settings.isNotEmpty()) {
-                    enabledCookies.value = settings.toMutableSet()
-                    savedCookiesSize.value = settings.size
+                    savedCookiesSize = settings.size
+                    _uiState.update { it.copy(enabledCookies = settings) }
                 }
                 updateResult.value = true
             }.onFailure {
@@ -160,6 +160,6 @@ class CookieSettingsViewModel @Inject constructor(
      * Reset cookies to essentials ones
      */
     private fun resetCookies() {
-        enabledCookies.value = mutableSetOf(CookieType.ESSENTIAL)
+        _uiState.update { it.copy(enabledCookies = setOf(CookieType.ESSENTIAL)) }
     }
 }
