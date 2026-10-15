@@ -234,7 +234,7 @@ The root `build.gradle.kts` routes every MEGA-internal dependency group to a pri
 - `mega-sdk-android` (`nz.mega.sdk`) — not needed, the SDK is built locally (section 7.1)
 - `mobile-analytics` (`mega.privacy.mobile`) — not needed, built locally (section 7.2)
 - `core-ui` (`mega.android.core`) — built locally (see below)
-- `dev-tools` (`mega.privacy.android.memory`, `nocturn`, `xray`) and `karma` (`com.mega.karma`) — MEGA-internal dev tools, not required to build the app (see the note below)
+- `dev-tools` (`mega.privacy.android.memory`, `nocturn`, `xray`) — MEGA-internal dev tools, not required to build the app (see the note below)
 - `mega-telephoto` (`me.saket.telephoto.mega`) and `mega-ucrop-n-edit` (`com.github.jens-muenker.mega`) — replaced with public libraries (section 7.5)
 
 Comment out the following calls (leave `google()`, `mavenCentral()`, `jitpack.io`, and the `exclusiveContent { flatDir ... }` block for `com.shockwave` untouched; the `megaArtifactory` helper function above `allprojects` can stay):
@@ -248,7 +248,6 @@ Comment out the following calls (leave `google()`, `mavenCentral()`, `jitpack.io
 //            includeGroup("mega.privacy.android.nocturn")
 //            includeGroup("mega.privacy.android.xray")
 //        }
-//        megaArtifactory("karma") { includeGroup("com.mega.karma") }
 //        megaArtifactory("mega-telephoto") { includeGroup("me.saket.telephoto.mega") }
 //        megaArtifactory("mega-ucrop-n-edit") { includeGroup("com.github.jens-muenker.mega") }
 ```

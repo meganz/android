@@ -80,7 +80,6 @@ allprojects {
             includeGroup("mega.privacy.android.nocturn")
             includeGroup("mega.privacy.android.xray")
         }
-        megaArtifactory("karma") { includeGroup("com.mega.karma") }
         megaArtifactory("mega-telephoto") { includeGroup("me.saket.telephoto.mega") }
         megaArtifactory("mega-ucrop-n-edit") { includeGroup("com.github.jens-muenker.mega") }
         exclusiveContent {

@@ -4,7 +4,6 @@ import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import mega.privacy.android.build.buildTypeMatches
 import mega.privacy.android.build.getAppGitHash
 import mega.privacy.android.build.getChatGitHash
-import mega.privacy.android.build.getKarmaPluginPort
 import mega.privacy.android.build.getNocturnTimeout
 import mega.privacy.android.build.getSdkGitHash
 import mega.privacy.android.build.isCiBuild
@@ -61,7 +60,6 @@ android {
         buildConfigField("boolean", "ACTIVATE_GREETER", "${shouldActivateGreeter(project)}")
         buildConfigField("boolean", "ACTIVATE_NOCTURN", "${shouldActivateNocturn(project)}")
         buildConfigField("long", "NOCTURN_TIMEOUT", "${getNocturnTimeout(project)}")
-        buildConfigField("int", "KARMA_PLUGIN_PORT", "${getKarmaPluginPort(project)}")
         resValue("string", "app_version", "\"${versionName}${versionNameSuffix}\"")
 
         val cloudDriveDocumentProviderAuthority = "$applicationId.cloud.documents"

@@ -188,20 +188,6 @@ fun getTestAccountPassword(project: Project): String? =
         }
 
 /**
- * Get Karma ADB plugin port.
- */
-fun getKarmaPluginPort(project: Project): Int {
-    val defaultPort = 6379
-    return project.rootProject.file("local.properties")
-        .takeIf { it.exists() }
-        ?.let { file ->
-            Properties()
-                .apply { load(FileInputStream(file)) }["karma_plugin_port"]
-                ?.let { (it as String).toIntOrNull() }
-        } ?: defaultPort
-}
-
-/**
  * Check if the gradle command parameter matches the build type.
  *
  * @param type the type keyword to check. Possible values:

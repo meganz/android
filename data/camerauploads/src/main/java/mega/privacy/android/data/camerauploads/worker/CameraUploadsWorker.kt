@@ -899,7 +899,6 @@ class CameraUploadsWorker @AssistedInject constructor(
     /**
      * Retrieve the files from the media store and insert them in the database
      */
-    //@Karma
     private suspend fun scanFiles() {
         Timber.d("Get Pending Files from Media Store")
         sendCheckUploadStatus()
@@ -918,7 +917,6 @@ class CameraUploadsWorker @AssistedInject constructor(
      * @param secondaryUploadNodeId the secondary target [NodeId]
      * @return the list of pending [CameraUploadsRecord] to upload
      */
-    //@Karma
     private suspend fun getAndPrepareRecords(
         primaryUploadNodeId: NodeId,
         secondaryUploadNodeId: NodeId,
@@ -1014,7 +1012,6 @@ class CameraUploadsWorker @AssistedInject constructor(
      * @param secondaryUploadNodeId the secondary target [NodeId]
      * @param tempRoot the root path of the temporary files
      */
-    //@Karma
     private suspend fun uploadFiles(
         records: List<CameraUploadsRecord>,
         primaryUploadNodeId: NodeId,
