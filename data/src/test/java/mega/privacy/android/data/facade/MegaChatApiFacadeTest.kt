@@ -2,10 +2,12 @@ package mega.privacy.android.data.facade
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNot
@@ -365,10 +367,13 @@ internal class MegaChatApiFacadeTest {
         try {
             runBlocking {
                 val nodeHistory = facade.monitorNodeHistory(chatId)
-                val firstSubscriber = scope.launch { nodeHistory.collect {} }
-                withTimeout(TIMEOUT_MILLIS) {
-                    nodeHistory.first { it == ChatNodeHistoryUpdate.Opened }
+                val firstSubscriberOpened = CompletableDeferred<Unit>()
+                val firstSubscriber = scope.launch {
+                    nodeHistory.collect {
+                        if (it == ChatNodeHistoryUpdate.Opened) firstSubscriberOpened.complete(Unit)
+                    }
                 }
+                withTimeout(TIMEOUT_MILLIS) { firstSubscriberOpened.await() }
 
                 val lateOpened = withTimeout(TIMEOUT_MILLIS) { nodeHistory.first() }
 
@@ -392,10 +397,19 @@ internal class MegaChatApiFacadeTest {
             runBlocking {
                 val firstCaller = facade.monitorNodeHistory(chatId)
                 val secondCaller = facade.monitorNodeHistory(chatId)
-                val firstJob = scope.launch { firstCaller.collect {} }
-                val secondJob = scope.launch { secondCaller.collect {} }
-                withTimeout(TIMEOUT_MILLIS) { firstCaller.first { it == ChatNodeHistoryUpdate.Opened } }
-                withTimeout(TIMEOUT_MILLIS) { secondCaller.first { it == ChatNodeHistoryUpdate.Opened } }
+                val firstOpened = CompletableDeferred<Unit>()
+                val secondOpened = CompletableDeferred<Unit>()
+                val firstJob = scope.launch {
+                    firstCaller.collect {
+                        if (it == ChatNodeHistoryUpdate.Opened) firstOpened.complete(Unit)
+                    }
+                }
+                val secondJob = scope.launch {
+                    secondCaller.collect {
+                        if (it == ChatNodeHistoryUpdate.Opened) secondOpened.complete(Unit)
+                    }
+                }
+                withTimeout(TIMEOUT_MILLIS) { awaitAll(firstOpened, secondOpened) }
 
                 assertThat(secondCaller).isSameInstanceAs(firstCaller)
                 verify(chatApi, times(1)).openNodeHistory(eq(chatId), any())
