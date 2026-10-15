@@ -1,0 +1,24 @@
+package mega.privacy.android.feature.sync.ui.model.progress
+
+import androidx.compose.runtime.Stable
+import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
+
+/** The one banner that explains why syncing is not moving; SyncProgressBannerMapper decides the order. */
+@Stable
+internal sealed interface SyncProgressBanner {
+
+    /** No connectivity. */
+    data object Offline : SyncProgressBanner
+
+    /** The account storage is full. */
+    data object StorageOverQuota : SyncProgressBanner
+
+    /** The account transfer quota is used up. */
+    data object TransferOverQuota : SyncProgressBanner
+
+    /** A device condition paused every sync. */
+    data class Paused(val reason: SyncPauseReason) : SyncProgressBanner
+
+    /** The app-wide transfer pause. */
+    data object TransfersPaused : SyncProgressBanner
+}

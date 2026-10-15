@@ -2,7 +2,13 @@ package mega.privacy.android.feature.sync.ui.mapper.progress
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.toImmutableList
+import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEnginePauseCause
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineWork
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
@@ -15,6 +21,7 @@ import mega.privacy.android.feature.sync.ui.model.progress.SyncActiveTransferUiM
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBody
 import mega.privacy.android.feature.sync.ui.progress.active
 import mega.privacy.android.feature.sync.ui.progress.blockers
+import mega.privacy.android.feature.sync.ui.progress.engine
 import mega.privacy.android.feature.sync.ui.progress.entry
 import mega.privacy.android.feature.sync.ui.progress.list
 import mega.privacy.android.feature.sync.ui.progress.rowState
@@ -180,6 +187,322 @@ class SyncProgressBodyMapperTest {
         }
     }
 
+    @Test
+    fun `test that invoke returns NoSyncs when no sync is configured`() {
+        val result = map(status = status(phase = SyncProgressPhase.NoSyncs), list = list(), engine = engine())
+
+        assertThat(result).isEqualTo(SyncProgressBody.NoSyncs)
+    }
+
+    @Test
+    fun `test that invoke returns NoSyncs even when stale rows remain`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.NoSyncs),
+            list = list(rows(1)),
+            engine = engine(),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.NoSyncs)
+        verify(activeMapper, never()).invoke(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `test that invoke returns Loading when the root node is not ready even if no sync is configured`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.NoSyncs),
+            list = list(),
+            isRootNodeReady = false,
+            engine = engine(),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Loading)
+    }
+
+    @Test
+    fun `test that invoke returns Transfers when rows exist before the engine status arrives`() {
+        val result = map(list = list(rows(1, 2)), engine = null)
+
+        assertThat(result).isInstanceOf(SyncProgressBody.Transfers::class.java)
+    }
+
+    @Test
+    fun `test that invoke returns Loading without rows while the engine status is not seeded`() {
+        val result = map(list = list(), engine = engine(status = SyncEngineStatus.NotSeeded))
+
+        assertThat(result).isEqualTo(SyncProgressBody.Loading)
+    }
+
+    @Test
+    fun `test that invoke still returns Transfers when rows exist in an idle phase`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.UpToDate),
+            list = list(rows(1)),
+            engine = engine(status = SyncEngineStatus.UpToDate(false)),
+        )
+
+        assertThat(result).isInstanceOf(SyncProgressBody.Transfers::class.java)
+    }
+
+    @Test
+    fun `test that invoke shows the rows when every pending row is paused one by one`() {
+        val rows = rows(1, 2)
+        val rowStates = rows.associate {
+            it.tag to rowState(status = SyncTransferStatus.Paused, isOwnPause = true)
+        }
+
+        val result = map(
+            list = list(rows),
+            rowStates = rowStates,
+            engine = engine(
+                status = SyncEngineStatus.Busy(SyncEngineWork.Syncing),
+                busyWork = SyncEngineWork.Syncing,
+            ),
+        )
+
+        assertThat(result).isInstanceOf(SyncProgressBody.Transfers::class.java)
+    }
+
+    @Test
+    fun `test that invoke returns Paused with transfers paused when all transfers are paused`() {
+        val result = map(
+            status = status(pending = 12),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.Paused(SyncEnginePauseCause.TransfersPaused)),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Paused(SyncEnginePauseCause.TransfersPaused, 12))
+    }
+
+    @Test
+    fun `test that invoke returns Paused with interrupted files when a condition paused the syncs`() {
+        val cause = SyncPauseCause.Condition(SyncPauseReason.NoWifi)
+
+        val result = map(
+            status = status(phase = SyncProgressPhase.Paused(cause), interrupted = 4_100),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.Paused(SyncEnginePauseCause.Syncs(cause))),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Paused(SyncEnginePauseCause.Syncs(cause), 4_100))
+    }
+
+    @Test
+    fun `test that invoke returns Paused by the user after Pause all`() {
+        val cause = SyncEnginePauseCause.Syncs(SyncPauseCause.User)
+
+        val result = map(
+            status = status(phase = SyncProgressPhase.Paused(SyncPauseCause.User), interrupted = 40),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.Paused(cause)),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Paused(cause, 40))
+    }
+
+    @Test
+    fun `test that invoke returns Paused over busy work`() {
+        val result = map(
+            status = status(pending = 3),
+            list = list(),
+            engine = engine(
+                status = SyncEngineStatus.Paused(SyncEnginePauseCause.TransfersPaused),
+                busyWork = SyncEngineWork.Scanning,
+            ),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Paused(SyncEnginePauseCause.TransfersPaused, 3))
+    }
+
+    @Test
+    fun `test that invoke returns Paused from the phase when offline outranks the pause`() {
+        val cause = SyncPauseCause.Condition(SyncPauseReason.NoWifi)
+
+        val result = map(
+            status = status(phase = SyncProgressPhase.Paused(cause), interrupted = 4_100),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.Offline),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Paused(SyncEnginePauseCause.Syncs(cause), 4_100))
+    }
+
+    @Test
+    fun `test that invoke returns Paused from the phase when issues outrank the pause`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Paused(SyncPauseCause.User), interrupted = 40),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.IssuesFound(2), issueCount = 2),
+        )
+
+        assertThat(result).isEqualTo(
+            SyncProgressBody.Paused(SyncEnginePauseCause.Syncs(SyncPauseCause.User), 40)
+        )
+    }
+
+    @Test
+    fun `test that invoke returns Busy when the engine is busy while the phase is paused`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Paused(SyncPauseCause.User), interrupted = 40),
+            list = list(),
+            engine = busy(SyncEngineWork.Syncing),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Busy(SyncEngineWork.Syncing))
+    }
+
+    @Test
+    fun `test that invoke returns Busy scanning when the engine scans without rows`() {
+        val result = map(list = list(), engine = busy(SyncEngineWork.Scanning))
+
+        assertThat(result).isEqualTo(SyncProgressBody.Busy(SyncEngineWork.Scanning))
+    }
+
+    @Test
+    fun `test that invoke returns Busy syncing when the engine syncs without rows`() {
+        val result = map(list = list(), engine = busy(SyncEngineWork.Syncing))
+
+        assertThat(result).isEqualTo(SyncProgressBody.Busy(SyncEngineWork.Syncing))
+    }
+
+    @Test
+    fun `test that invoke returns Busy waiting when the engine waits without rows`() {
+        val result = map(list = list(), engine = busy(SyncEngineWork.Waiting))
+
+        assertThat(result).isEqualTo(SyncProgressBody.Busy(SyncEngineWork.Waiting))
+    }
+
+    @Test
+    fun `test that invoke returns Busy transferring when only the other direction transfers`() {
+        val result = map(list = list(), engine = busy(SyncEngineWork.Transferring))
+
+        assertThat(result).isEqualTo(SyncProgressBody.Busy(SyncEngineWork.Transferring))
+    }
+
+    @Test
+    fun `test that invoke returns Busy syncing when only paused rows of the other direction exist`() {
+        val otherDirectionRowStates = mapOf(
+            7 to rowState(status = SyncTransferStatus.Paused, isOwnPause = true),
+            8 to rowState(status = SyncTransferStatus.PausedInQueue, isOwnPause = true),
+        )
+
+        val result = map(
+            list = list(),
+            rowStates = otherDirectionRowStates,
+            bands = mapOf(7 to 1, 8 to 1),
+            engine = busy(SyncEngineWork.Syncing),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Busy(SyncEngineWork.Syncing))
+    }
+
+    @Test
+    fun `test that invoke keeps the busy work when issues are found`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Transferring, pending = 5),
+            list = list(),
+            engine = engine(
+                status = SyncEngineStatus.IssuesFound(2),
+                busyWork = SyncEngineWork.Syncing,
+                issueCount = 2,
+            ),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Busy(SyncEngineWork.Syncing))
+    }
+
+    @Test
+    fun `test that invoke returns Busy over Preparing while the engine scans`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Transferring, pending = 312),
+            list = list(),
+            engine = busy(SyncEngineWork.Scanning),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Busy(SyncEngineWork.Scanning))
+    }
+
+    @Test
+    fun `test that invoke returns Preparing when stats have pending files without rows`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Transferring, pending = 312),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.UpToDate(false)),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Preparing(312))
+    }
+
+    @Test
+    fun `test that invoke returns Completed during the completed hold`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Completed),
+            list = list(),
+            engine = engine(),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Completed)
+    }
+
+    @Test
+    fun `test that invoke returns UpToDate when nothing is pending`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.UpToDate),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.UpToDate(false)),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.UpToDate(isAccountFull = false))
+    }
+
+    @Test
+    fun `test that invoke returns account full when up to date and storage is over quota`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.UpToDate),
+            list = list(),
+            blockers = blockers(isStorageOverQuota = true),
+            engine = engine(status = SyncEngineStatus.UpToDate(true)),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.UpToDate(isAccountFull = true))
+    }
+
+    @Test
+    fun `test that invoke returns account full from the blocker when another status falls through`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.UpToDate),
+            list = list(),
+            blockers = blockers(isOffline = true, isStorageOverQuota = true),
+            engine = engine(status = SyncEngineStatus.Offline),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.UpToDate(isAccountFull = true))
+    }
+
+    @Test
+    fun `test that invoke returns UpToDate when offline with nothing to do`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.UpToDate),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.Offline, busyWork = null),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.UpToDate(isAccountFull = false))
+    }
+
+    @Test
+    fun `test that invoke returns UpToDate when the phase is checking and the engine is idle`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Checking),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.UpToDate(false), busyWork = null),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.UpToDate(isAccountFull = false))
+    }
+
+    private fun busy(work: SyncEngineWork) =
+        engine(status = SyncEngineStatus.Busy(work), busyWork = work)
+
     private fun map(
         status: SyncProgressStatus = status(),
         list: SyncTransferList?,
@@ -187,6 +510,8 @@ class SyncProgressBodyMapperTest {
         rowStates: Map<Int, SyncTransferRowState>? = null,
         bands: Map<Int, Int>? = null,
         isRetryingTransferOverQuota: Boolean = false,
+        blockers: SyncProgressBlockers = this.blockers,
+        engine: SyncEngineState? = null,
     ): SyncProgressBody {
         val rows = list?.items?.filterIsInstance<SyncTransferListItem.Active>().orEmpty()
         return underTest(
@@ -197,6 +522,7 @@ class SyncProgressBodyMapperTest {
             rowStates = rowStates ?: rowStatesOf(rows),
             bands = bands ?: rows.associate { it.tag to 1 },
             isRetryingTransferOverQuota = isRetryingTransferOverQuota,
+            engine = engine,
         )
     }
 

@@ -3,6 +3,10 @@ package mega.privacy.android.feature.sync.ui.mapper.progress
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEnginePauseCause
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineWork
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncMediaType
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
@@ -13,12 +17,15 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilt
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
 import mega.privacy.android.feature.sync.ui.model.progress.SyncCompletedTransferUiModel
+import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBody
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressCompletedBody
+import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressStatusLine
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressTab
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressUiState
 import mega.privacy.android.feature.sync.ui.progress.active
 import mega.privacy.android.feature.sync.ui.progress.blockers
+import mega.privacy.android.feature.sync.ui.progress.engine
 import mega.privacy.android.feature.sync.ui.progress.entry
 import mega.privacy.android.feature.sync.ui.progress.finished
 import mega.privacy.android.feature.sync.ui.progress.list
@@ -44,20 +51,23 @@ class SyncProgressUiStateMapperTest {
 
     private val bodyMapper = mock<SyncProgressBodyMapper>()
 
+    private val bannerMapper = mock<SyncProgressBannerMapper>()
+
     private val activeBody = SyncProgressBody.Transfers(persistentListOf())
 
     @BeforeEach
     fun setUp() {
-        whenever(bodyMapper.invoke(any(), anyOrNull(), any(), any(), any(), any(), any()))
+        whenever(bodyMapper.invoke(any(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull()))
             .thenReturn(activeBody)
         underTest = SyncProgressUiStateMapper(
             bodyMapper = bodyMapper,
+            bannerMapper = bannerMapper,
         )
     }
 
     @AfterEach
     fun tearDown() {
-        reset(bodyMapper)
+        reset(bodyMapper, bannerMapper)
     }
 
     @Test
@@ -104,6 +114,7 @@ class SyncProgressUiStateMapperTest {
             same(rowStates),
             same(bands),
             any(),
+            anyOrNull(),
         )
     }
 
@@ -184,7 +195,179 @@ class SyncProgressUiStateMapperTest {
             any(),
             any(),
             eq(true),
+            anyOrNull(),
         )
+    }
+
+    @Test
+    fun `test that invoke passes the engine state to the body mapper`() {
+        val status = status(pending = 3)
+        val pendingList = list(listOf(active(entry(tag = 1))))
+        val blockers = blockers()
+        val rowStates = mapOf(1 to rowState())
+        val bands = mapOf(1 to 1)
+        val engine = engine(status = SyncEngineStatus.Busy(SyncEngineWork.Syncing), busyWork = SyncEngineWork.Syncing)
+
+        map(
+            status = status,
+            pendingList = pendingList,
+            blockers = blockers,
+            rowStates = rowStates,
+            bands = bands,
+            engine = engine,
+        )
+
+        verify(bodyMapper).invoke(
+            status = status,
+            list = pendingList,
+            blockers = blockers,
+            isRootNodeReady = true,
+            rowStates = rowStates,
+            bands = bands,
+            isRetryingTransferOverQuota = false,
+            engine = engine,
+        )
+    }
+
+    @Test
+    fun `test that invoke exposes the engine status`() {
+        val result = map(
+            engine = engine(status = SyncEngineStatus.Busy(SyncEngineWork.Waiting), busyWork = SyncEngineWork.Waiting),
+        )
+
+        assertThat(result.engineStatus).isEqualTo(SyncEngineStatus.Busy(SyncEngineWork.Waiting))
+    }
+
+    @Test
+    fun `test that invoke leaves the engine status null before it arrives`() {
+        assertThat(map(engine = null).engineStatus).isNull()
+    }
+
+    @Test
+    fun `test that invoke takes the banner from the banner mapper`() {
+        val status = status(pending = 2)
+        val blockers = blockers(isOffline = true)
+        val engine = engine(status = SyncEngineStatus.Offline)
+        val pendingList = list(listOf(active(entry(tag = 1))))
+        val rowStates = mapOf(1 to rowState())
+        whenever(bannerMapper.invoke(any(), any(), anyOrNull(), anyOrNull(), any(), any()))
+            .thenReturn(SyncProgressBanner.Offline)
+
+        val result = map(
+            status = status,
+            pendingList = pendingList,
+            blockers = blockers,
+            rowStates = rowStates,
+            bands = mapOf(1 to 1),
+            engine = engine,
+        )
+
+        assertThat(result.banner).isEqualTo(SyncProgressBanner.Offline)
+        verify(bannerMapper).invoke(
+            status = status,
+            blockers = blockers,
+            engine = engine,
+            list = pendingList,
+            rowStates = rowStates,
+            isRetryingTransferOverQuota = false,
+        )
+    }
+
+    @Test
+    fun `test that invoke passes the retrying transfer over quota signal to the banner mapper`() {
+        map(isRetryingTransferOverQuota = true)
+
+        verify(bannerMapper).invoke(any(), any(), anyOrNull(), anyOrNull(), any(), eq(true))
+    }
+
+    @Test
+    fun `test that the issues banner is shown alongside the primary banner`() {
+        whenever(bannerMapper.invoke(any(), any(), anyOrNull(), anyOrNull(), any(), any()))
+            .thenReturn(SyncProgressBanner.Offline)
+
+        val result = map(engine = engine(status = SyncEngineStatus.Offline, issueCount = 2))
+
+        assertThat(result.banner).isEqualTo(SyncProgressBanner.Offline)
+        assertThat(result.showIssuesBanner).isTrue()
+    }
+
+    @Test
+    fun `test that the issues banner is hidden when the stall flag is off even if issues were listed`() {
+        val result = map(blockers = blockers(stalledIssueCount = 3), engine = engine(issueCount = 0))
+
+        assertThat(result.showIssuesBanner).isFalse()
+    }
+
+    @Test
+    fun `test that the issues banner is shown when there is no primary banner`() {
+        val result = map(engine = engine(status = SyncEngineStatus.IssuesFound(1), issueCount = 1))
+
+        assertThat(result.banner).isNull()
+        assertThat(result.showIssuesBanner).isTrue()
+    }
+
+    @Test
+    fun `test that the issues banner is hidden before the engine state arrives`() {
+        assertThat(map(engine = null).showIssuesBanner).isFalse()
+    }
+
+    @Test
+    fun `test that invoke shows the engine status as the status line`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Transferring, pending = 5),
+            engine = engine(status = SyncEngineStatus.Busy(SyncEngineWork.Syncing), busyWork = SyncEngineWork.Syncing),
+        )
+
+        assertThat(result.statusLine)
+            .isEqualTo(SyncProgressStatusLine.Engine(SyncEngineStatus.Busy(SyncEngineWork.Syncing)))
+    }
+
+    @Test
+    fun `test that invoke shows Preparing as the status line while the episode transfers and the engine is up to date`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Transferring, pending = 1_000),
+            engine = engine(status = SyncEngineStatus.UpToDate(false)),
+        )
+
+        assertThat(result.statusLine).isEqualTo(SyncProgressStatusLine.Preparing(1_000))
+    }
+
+    @Test
+    fun `test that invoke shows the engine status as the status line while the phase is checking`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Checking, pending = 5),
+            engine = engine(status = SyncEngineStatus.UpToDate(false)),
+        )
+
+        assertThat(result.statusLine).isEqualTo(SyncProgressStatusLine.Engine(SyncEngineStatus.UpToDate(false)))
+    }
+
+    @Test
+    fun `test that invoke keeps the account full status line when the episode is not transferring`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.UpToDate),
+            engine = engine(status = SyncEngineStatus.UpToDate(true)),
+        )
+
+        assertThat(result.statusLine).isEqualTo(SyncProgressStatusLine.Engine(SyncEngineStatus.UpToDate(true)))
+    }
+
+    @Test
+    fun `test that invoke keeps the paused status line while files are interrupted`() {
+        val paused = SyncEngineStatus.Paused(SyncEnginePauseCause.Syncs(SyncPauseCause.User))
+
+        val result = map(
+            status = status(phase = SyncProgressPhase.Paused(SyncPauseCause.User), interrupted = 40),
+            engine = engine(status = paused),
+        )
+
+        assertThat(result.statusLine).isEqualTo(SyncProgressStatusLine.Engine(paused))
+    }
+
+    @Test
+    fun `test that invoke leaves the status line null before the engine state arrives`() {
+        assertThat(map(engine = null).statusLine).isNull()
+        assertThat(map(engine = engine(status = SyncEngineStatus.NotSeeded)).statusLine).isNull()
     }
 
     private fun map(
@@ -197,6 +380,7 @@ class SyncProgressUiStateMapperTest {
         rowStates: Map<Int, SyncTransferRowState> = emptyMap(),
         bands: Map<Int, Int> = emptyMap(),
         isRetryingTransferOverQuota: Boolean = false,
+        engine: SyncEngineState? = null,
     ): SyncProgressUiState = underTest(
         status = status,
         pendingList = pendingList,
@@ -207,6 +391,7 @@ class SyncProgressUiStateMapperTest {
         rowStates = rowStates,
         bands = bands,
         isRetryingTransferOverQuota = isRetryingTransferOverQuota,
+        engine = engine,
     )
 
     private fun counts(pending: Int) = SyncTransferFilterCounts(

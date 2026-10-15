@@ -3,6 +3,9 @@ package mega.privacy.android.feature.sync.ui.progress
 import kotlinx.collections.immutable.toImmutableList
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCompletedTransfer
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineWork
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEpisodeProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncMediaType
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
@@ -135,4 +138,17 @@ internal fun list(
     items = items.toImmutableList(),
     totalCount = totalCount,
     counts = counts,
+)
+
+internal fun engine(
+    status: SyncEngineStatus = SyncEngineStatus.UpToDate(false),
+    busyWork: SyncEngineWork? = null,
+    issueCount: Int = 0,
+    disabledSyncCount: Int = 0,
+) = SyncEngineState(
+    status = status,
+    busyWork = busyWork,
+    issueCount = issueCount,
+    disabledSyncCount = disabledSyncCount,
+    reevaluateAtMillis = null,
 )

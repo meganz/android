@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -12,8 +13,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retryWhen
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
@@ -24,7 +27,9 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowC
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferSpeeds
 import mega.privacy.android.feature.sync.domain.usecase.progress.GetSyncTransferRowStateUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorLoggedInRootNodeUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorRetryingSyncTransferOverQuotaUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncEngineStatusUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncProgressBlockersUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncProgressStatusUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferListUseCase
@@ -36,6 +41,7 @@ import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressCompleted
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressUiState
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Exposes the typed state of the sync progress screen. The inputs are collected only while
@@ -50,13 +56,12 @@ internal class SyncProgressViewModel @Inject constructor(
     private val monitorSyncTransferSpeedsUseCase: MonitorSyncTransferSpeedsUseCase,
     private val getSyncTransferRowStateUseCase: GetSyncTransferRowStateUseCase,
     private val monitorRetryingSyncTransferOverQuotaUseCase: MonitorRetryingSyncTransferOverQuotaUseCase,
+    private val monitorLoggedInRootNodeUseCase: MonitorLoggedInRootNodeUseCase,
+    private val monitorSyncEngineStatusUseCase: MonitorSyncEngineStatusUseCase,
     private val syncProgressCompletedBodyMapper: SyncProgressCompletedBodyMapper,
     private val syncProgressUiStateMapper: SyncProgressUiStateMapper,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
-
-    // No root-node signal is wired yet, so both bodies treat the root node as ready.
-    private val isRootNodeReady = true
 
     val uiState: StateFlow<SyncProgressUiState> by lazy(LazyThreadSafetyMode.NONE) {
         monitorProgressInputs()
@@ -80,28 +85,49 @@ internal class SyncProgressViewModel @Inject constructor(
             completedBody = completed.body,
             blockers = blockers,
             speeds = speeds,
+            isRootNodeReady = completed.isRootNodeReady,
         )
     }.combine(
         // No retrying row is known until the store emits, so `combine` must not wait for it.
         monitorRetryingSyncTransferOverQuotaUseCase().onStart { emit(false) }
     ) { inputs, value ->
         inputs.copy(isRetryingTransferOverQuota = value)
+    }.combine(monitorSyncEngineStatusUseCase().nullUntilFirst()) { inputs, engine ->
+        inputs.copy(engine = engine)
     }
 
     /**
-     * Maps the Completed body only when the Completed list changes, so the other inputs, which
-     * emit far more often, do not remap up to the full window of completed rows.
+     * Maps the Completed body only when the Completed list or the root-node readiness changes, so
+     * the other inputs, which emit far more often, do not remap up to the full window of completed
+     * rows. The result also holds the root-node readiness, so the active body uses the same value.
      */
-    private fun monitorCompletedInputs(): Flow<CompletedInputs> =
-        monitorSyncTransferListUseCase(SyncTransferFilter.Completed)
-            .nullUntilFirst()
-            .distinctUntilChanged()
-            .map { list ->
-                CompletedInputs(
-                    list = list,
-                    body = syncProgressCompletedBodyMapper(list = list, isRootNodeReady = isRootNodeReady),
-                )
-            }
+    private fun monitorCompletedInputs(): Flow<CompletedInputs> = combine(
+        monitorSyncTransferListUseCase(SyncTransferFilter.Completed).nullUntilFirst(),
+        monitorRootNodeReady(),
+    ) { list, isRootNodeReady -> list to isRootNodeReady }
+        .distinctUntilChanged()
+        .map { (list, isRootNodeReady) ->
+            CompletedInputs(
+                list = list,
+                isRootNodeReady = isRootNodeReady,
+                body = syncProgressCompletedBodyMapper(list = list, isRootNodeReady = isRootNodeReady),
+            )
+        }
+
+    /**
+     * Emits false first, so that the status shows before the root node is known, then whether the
+     * logged-in account's root node exists. It re-checks every [ROOT_RETRY_DELAY] after a failed read,
+     * so that one failure does not keep the screen in Loading.
+     */
+    private fun monitorRootNodeReady(): Flow<Boolean> = monitorLoggedInRootNodeUseCase()
+        .map { it != null }
+        .retryWhen { cause, _ ->
+            Timber.w(cause, "Root node check failed")
+            delay(ROOT_RETRY_DELAY)
+            true
+        }
+        .onStart { emit(false) }
+        .distinctUntilChanged()
 
     private fun ProgressInputs.toUiState(): SyncProgressUiState {
         val activeLists = listOfNotNull(pendingList)
@@ -115,6 +141,7 @@ internal class SyncProgressViewModel @Inject constructor(
             rowStates = rowStatesOf(activeLists, blockers, speeds),
             bands = bandsOf(activeLists),
             isRetryingTransferOverQuota = isRetryingTransferOverQuota,
+            engine = engine,
         )
     }
 
@@ -154,6 +181,7 @@ internal class SyncProgressViewModel @Inject constructor(
 
     private data class CompletedInputs(
         val list: SyncTransferList?,
+        val isRootNodeReady: Boolean,
         val body: SyncProgressCompletedBody,
     )
 
@@ -165,5 +193,11 @@ internal class SyncProgressViewModel @Inject constructor(
         val blockers: SyncProgressBlockers,
         val speeds: SyncTransferSpeeds?,
         val isRetryingTransferOverQuota: Boolean = false,
+        val isRootNodeReady: Boolean = false,
+        val engine: SyncEngineState? = null,
     )
+
+    internal companion object {
+        val ROOT_RETRY_DELAY = 5.seconds
+    }
 }

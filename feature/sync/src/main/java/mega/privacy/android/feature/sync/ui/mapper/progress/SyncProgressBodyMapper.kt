@@ -1,7 +1,11 @@
 package mega.privacy.android.feature.sync.ui.mapper.progress
 
 import kotlinx.collections.immutable.toImmutableList
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEnginePauseCause
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferListItem
@@ -18,9 +22,10 @@ internal class SyncProgressBodyMapper @Inject constructor(
 ) {
 
     /**
-     * Picks a pending tab's body: Loading until the status, the store and the root node are known;
-     * rows with the footer. [rowStates] and [bands] are keyed by tag and hold one entry for every
-     * active item of [list].
+     * Returns the first body that matches: Loading until the status, the store and the root node are known;
+     * NoSyncs; rows with the footer. Without rows: Paused or Busy from the engine state, then Preparing,
+     * Completed or Up to date from the status phase. [rowStates] and [bands] are keyed by tag and hold one
+     * entry for every active item of [list].
      */
     operator fun invoke(
         status: SyncProgressStatus,
@@ -30,15 +35,37 @@ internal class SyncProgressBodyMapper @Inject constructor(
         rowStates: Map<Int, SyncTransferRowState>,
         bands: Map<Int, Int>,
         isRetryingTransferOverQuota: Boolean,
+        engine: SyncEngineState? = null,
     ): SyncProgressBody {
         if (!status.isSeeded || list == null || !list.isSeeded || !isRootNodeReady) {
             return SyncProgressBody.Loading
         }
+        if (status.phase == SyncProgressPhase.NoSyncs) return SyncProgressBody.NoSyncs
         val rows = list.items.filterIsInstance<SyncTransferListItem.Active>()
         if (rows.isNotEmpty()) {
             return transfersBody(status, rows, blockers, rowStates, bands, isRetryingTransferOverQuota)
         }
-        return SyncProgressBody.Loading
+        val engineState = engine ?: return SyncProgressBody.Loading
+        val pauseCause = when (val engineStatus = engineState.status) {
+            SyncEngineStatus.NotSeeded -> return SyncProgressBody.Loading
+            is SyncEngineStatus.Paused -> engineStatus.cause
+            // Offline and IssuesFound rank above the pause in desktop's status order, so they carry no pause
+            // cause; the cause is read from status.phase.
+            SyncEngineStatus.Offline, is SyncEngineStatus.IssuesFound ->
+                (status.phase as? SyncProgressPhase.Paused)?.let { SyncEnginePauseCause.Syncs(it.cause) }
+
+            SyncEngineStatus.NoSyncs, is SyncEngineStatus.Busy, is SyncEngineStatus.UpToDate -> null
+        }
+        val work = engineState.busyWork
+        return when {
+            pauseCause != null -> SyncProgressBody.Paused(cause = pauseCause, filesLeft = status.filesLeft)
+            work != null -> SyncProgressBody.Busy(work)
+            status.phase == SyncProgressPhase.Transferring ->
+                SyncProgressBody.Preparing(filesLeft = status.filesLeft)
+
+            status.phase == SyncProgressPhase.Completed -> SyncProgressBody.Completed
+            else -> SyncProgressBody.UpToDate(isAccountFull = blockers.isStorageOverQuota)
+        }
     }
 
     private fun transfersBody(
