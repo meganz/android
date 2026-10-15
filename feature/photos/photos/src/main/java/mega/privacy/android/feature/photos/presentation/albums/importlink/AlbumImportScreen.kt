@@ -336,7 +336,7 @@ private fun AlbumImportTopBar(
 }
 
 @Composable
-private fun AlbumImportBottomBar(
+internal fun AlbumImportBottomBar(
     isLogin: Boolean,
     onImport: () -> Unit,
     onSaveToDevice: () -> Unit,
@@ -369,7 +369,7 @@ private fun AlbumImportBottomBar(
                     if (isLogin) {
                         PrimaryFilledButton(
                             modifier = Modifier.wrapContentSize(),
-                            text = stringResource(sharedR.string.photos_save_to_cloud_drive_button_text),
+                            text = stringResource(sharedR.string.node_option_save_to_mega),
                             onClick = {
                                 Analytics.tracker.trackEvent(
                                     AlbumImportSaveToCloudDriveButtonEvent
