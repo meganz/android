@@ -42,6 +42,7 @@ internal fun NavGraphBuilder.chatToolbarModal(
             onAttachFiles = { files, pitagTrigger ->
                 viewModel.onAttachFiles(files, pitagTrigger)
             },
+            onGalleryFilesPicked = viewModel::onGalleryFilesPicked,
             hideSheet = closeBottomSheets,
             navigateToFileModal = navController::navigateChatFileModal,
             isVisible = true,

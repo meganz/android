@@ -82,6 +82,7 @@ fun ChatToolbarBottomSheet(
     navigateToFileModal: () -> Unit,
     modifier: Modifier = Modifier,
     onAttachFiles: (List<UriPath>, PitagTrigger) -> Unit = { _, _ -> },
+    onGalleryFilesPicked: (List<UriPath>) -> Unit = {},
     onCameraPermissionDenied: () -> Unit = {},
     onAttachScan: () -> Unit = {},
     onDocumentScannerInitializationFailed: () -> Unit = {},
@@ -92,9 +93,9 @@ fun ChatToolbarBottomSheet(
 
     val galleryPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
-    ) {
-        if (it.isNotEmpty()) {
-            onAttachFiles(it.map { UriPath(it.toString()) }, PitagTrigger.Picker)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            onGalleryFilesPicked(uris.map { UriPath(it.toString()) })
         }
         hideSheet()
     }

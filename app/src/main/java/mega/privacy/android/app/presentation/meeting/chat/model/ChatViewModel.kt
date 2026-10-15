@@ -139,6 +139,7 @@ import mega.privacy.android.domain.usecase.contact.RequestUserLastGreenUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.CreateNewImageUriUseCase
 import mega.privacy.android.domain.usecase.file.DeleteFileUseCase
+import mega.privacy.android.domain.usecase.file.TakePersistableReadPermissionUseCase
 import mega.privacy.android.domain.usecase.meeting.BroadcastUpgradeDialogClosedUseCase
 import mega.privacy.android.domain.usecase.meeting.GetScheduledMeetingByChatUseCase
 import mega.privacy.android.domain.usecase.meeting.GetUsersCallLimitRemindersUseCase
@@ -274,6 +275,7 @@ class ChatViewModel @Inject constructor(
     private val pauseTransfersQueueUseCase: PauseTransfersQueueUseCase,
     private val scannerHandler: DocumentScannerHandler,
     private val getStringFromStringResMapper: GetStringFromStringResMapper,
+    private val takePersistableReadPermissionUseCase: TakePersistableReadPermissionUseCase,
     actionFactories: Set<@JvmSuppressWildcards (ChatViewModel) -> MessageAction>,
 ) : ViewModel() {
     private val conversationArgs = ChatArgs(savedStateHandle)
@@ -1231,6 +1233,20 @@ class ChatViewModel @Inject constructor(
      */
     fun onSetPendingJoinLink() {
         chatManagement.pendingJoinLink = chatLink
+    }
+
+    /**
+     * Attaches the files picked from the Gallery. The upload runs in a worker, so the read
+     * access must outlive this screen.
+     */
+    fun onGalleryFilesPicked(files: List<UriPath>) {
+        viewModelScope.launch {
+            files.forEach { file ->
+                runCatching { takePersistableReadPermissionUseCase(file) }
+                    .onFailure { Timber.e(it, "Failed to take persistable URI permission") }
+            }
+            onAttachFiles(files, PitagTrigger.Picker)
+        }
     }
 
     /**

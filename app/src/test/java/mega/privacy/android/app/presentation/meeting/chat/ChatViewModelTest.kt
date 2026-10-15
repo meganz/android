@@ -145,6 +145,7 @@ import mega.privacy.android.domain.usecase.contact.RequestUserLastGreenUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.CreateNewImageUriUseCase
 import mega.privacy.android.domain.usecase.file.DeleteFileUseCase
+import mega.privacy.android.domain.usecase.file.TakePersistableReadPermissionUseCase
 import mega.privacy.android.domain.usecase.meeting.BroadcastUpgradeDialogClosedUseCase
 import mega.privacy.android.domain.usecase.meeting.GetScheduledMeetingByChatUseCase
 import mega.privacy.android.domain.usecase.meeting.GetUsersCallLimitRemindersUseCase
@@ -328,6 +329,7 @@ internal class ChatViewModelTest {
     private val areTransfersPausedUseCase = mock<AreTransfersPausedUseCase>()
     private val pauseTransfersQueueUseCase = mock<PauseTransfersQueueUseCase>()
     private val scannerHandler = mock<DocumentScannerHandler>()
+    private val takePersistableReadPermissionUseCase = mock<TakePersistableReadPermissionUseCase>()
 
     @BeforeEach
     fun resetMocks() {
@@ -395,7 +397,8 @@ internal class ChatViewModelTest {
             areTransfersPausedUseCase,
             pauseTransfersQueueUseCase,
             scannerHandler,
-            getStringFromStringResMapper
+            getStringFromStringResMapper,
+            takePersistableReadPermissionUseCase,
         )
         whenever(getUsersCallLimitRemindersUseCase()).thenReturn(emptyFlow())
         wheneverBlocking { isAnonymousModeUseCase() } doReturn false
@@ -516,6 +519,7 @@ internal class ChatViewModelTest {
             actionFactories = setOf(),
             scannerHandler = scannerHandler,
             getStringFromStringResMapper = getStringFromStringResMapper,
+            takePersistableReadPermissionUseCase = takePersistableReadPermissionUseCase,
         )
     }
 
@@ -2500,6 +2504,40 @@ internal class ChatViewModelTest {
                 assertThat((content as TransferTriggerEvent.StartChatUpload.Files).uris)
                     .isEqualTo(files)
             }
+        }
+
+    @Test
+    fun `test that onGalleryFilesPicked takes a persistable permission for each file`() =
+        runTest {
+            initTestClass()
+            val files = List(3) { index -> UriPath("content://media/picker/$index") }
+
+            underTest.onGalleryFilesPicked(files)
+
+            files.forEach { verify(takePersistableReadPermissionUseCase).invoke(it) }
+        }
+
+    @Test
+    fun `test that onGalleryFilesPicked attaches all files when taking a permission fails`() =
+        runTest {
+            initTestClass()
+            val files = List(3) { index -> UriPath("content://media/picker/$index") }
+            whenever(takePersistableReadPermissionUseCase(files.first()))
+                .thenThrow(SecurityException())
+            underTest.state.test {
+                awaitItem() // Initial state doesn't matter
+                underTest.onGalleryFilesPicked(files)
+                val actual = awaitItem().downloadEvent
+                assertThat(actual).isInstanceOf(StateEventWithContentTriggered::class.java)
+                val content = (actual as StateEventWithContentTriggered).content
+                assertThat(content)
+                    .isInstanceOf(TransferTriggerEvent.StartChatUpload.Files::class.java)
+                with(content as TransferTriggerEvent.StartChatUpload.Files) {
+                    assertThat(uris).isEqualTo(files)
+                    assertThat(pitagTrigger).isEqualTo(PitagTrigger.Picker)
+                }
+            }
+            files.drop(1).forEach { verify(takePersistableReadPermissionUseCase).invoke(it) }
         }
 
     @Test
