@@ -35,6 +35,7 @@ dependencies {
     implementation(androidx.material3.window)
     implementation(lib.coil3)
     implementation(lib.coil.compose)
+    implementation(lib.logging.timber)
     implementation(androidx.emojiPicker)
 
     //test
