@@ -432,6 +432,15 @@ enum class ApiFeatures(
         experimentName = "andrc",
         description = "Enable zero-tap sign-in after a device restore using restore credentials",
         defaultValue = false,
+    ),
+
+    /**
+     * Opens the chat shared files screen built with Compose instead of the legacy one.
+     */
+    ChatSharedFilesCompose(
+        experimentName = "chsf",
+        description = "Enable the Compose version of the chat shared files screen",
+        defaultValue = false,
     );
 
     companion object : FeatureFlagValueProvider {

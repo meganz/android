@@ -26,6 +26,8 @@ dependencies {
     implementation(project(":domain:core:shared"))
     implementation(project(":domain:feature:contact"))
     implementation(project(":domain:feature:chat"))
+    implementation(project(":domain:feature:node"))
+    implementation(project(":domain:core:transfer"))
     implementation(project(":navigation"))
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:coroutine"))
