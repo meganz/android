@@ -24,6 +24,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -35,6 +36,7 @@ import mega.privacy.android.domain.entity.document.DocumentEntity
 import mega.privacy.android.domain.entity.document.DocumentFolder
 import mega.privacy.android.domain.entity.document.DocumentMetadata
 import mega.privacy.android.domain.entity.file.FileStorageType
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.uri.UriPath
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -2956,6 +2958,34 @@ internal class FileFacadeTest {
             ) doReturn cursor
             block(cursor)
         }
+    }
+
+    @Test
+    fun `test that readLinesFromPathInChunks decodes a file with the given encoding`() = runTest {
+        val file = File(temporaryFolder, "gbk.txt").apply {
+            writeBytes("你好\n世界".toByteArray(charset("GBK")))
+        }
+
+        val lines = underTest
+            .readLinesFromPathInChunks(file.absolutePath, 500, TextEncoding("GB18030"))
+            .toList()
+            .flatten()
+
+        assertThat(lines).containsExactly("你好", "世界").inOrder()
+    }
+
+    @Test
+    fun `test that readLinesFromPathInChunks skips the byte order mark`() = runTest {
+        val file = File(temporaryFolder, "bom.txt").apply {
+            writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "abc".toByteArray())
+        }
+
+        val lines = underTest
+            .readLinesFromPathInChunks(file.absolutePath, 500, TextEncoding("UTF-8", 3))
+            .toList()
+            .flatten()
+
+        assertThat(lines).containsExactly("abc")
     }
 
     private companion object {

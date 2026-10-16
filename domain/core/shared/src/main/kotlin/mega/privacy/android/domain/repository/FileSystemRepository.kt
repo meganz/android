@@ -6,6 +6,7 @@ import mega.privacy.android.domain.entity.document.DocumentEntity
 import mega.privacy.android.domain.entity.document.DocumentFolder
 import mega.privacy.android.domain.entity.file.FileStorageType
 import mega.privacy.android.domain.entity.node.FileNode
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.uri.UriPath
 import java.io.File
 import java.io.IOException
@@ -145,14 +146,19 @@ interface FileSystemRepository {
     suspend fun readTextFromPath(path: String): String
 
     /**
-     * Read file content as UTF-8 text in chunks of lines. Use for gradual loading of large files.
+     * Read file content as text in chunks of lines. Use for gradual loading of large files.
      * Each emission is a list of lines (without newline characters); the last emission may have fewer than [chunkSizeLines].
      *
      * @param path Absolute path to the file.
      * @param chunkSizeLines Maximum number of lines per chunk.
+     * @param encoding How to decode the bytes; a text file says nothing about its own encoding.
      * @return Flow of line chunks. Must be collected on a background dispatcher for I/O.
      */
-    fun readLinesFromPathInChunks(path: String, chunkSizeLines: Int): Flow<List<String>>
+    fun readLinesFromPathInChunks(
+        path: String,
+        chunkSizeLines: Int,
+        encoding: TextEncoding = TextEncoding.Utf8,
+    ): Flow<List<String>>
 
     /**
      * Read at most [length] bytes from the start of the file at the given path.

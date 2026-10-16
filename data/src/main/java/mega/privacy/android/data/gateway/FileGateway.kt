@@ -9,6 +9,7 @@ import mega.privacy.android.domain.entity.document.DocumentEntity
 import mega.privacy.android.domain.entity.document.DocumentFolder
 import mega.privacy.android.domain.entity.document.DocumentMetadata
 import mega.privacy.android.domain.entity.file.FileStorageType
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.uri.UriPath
 import java.io.File
 import java.io.IOException
@@ -124,13 +125,18 @@ interface FileGateway {
     suspend fun readTextFromPath(path: String): String
 
     /**
-     * Read file content in chunks of lines (UTF-8). For gradual loading of large files.
+     * Read file content in chunks of lines. For gradual loading of large files.
      *
      * @param path absolute path to the file
      * @param chunkSizeLines maximum lines per emission
+     * @param encoding how to decode the bytes, and how many bytes of byte order mark to skip
      * @return Flow of line lists; collect on a background dispatcher
      */
-    fun readLinesFromPathInChunks(path: String, chunkSizeLines: Int): Flow<List<String>>
+    fun readLinesFromPathInChunks(
+        path: String,
+        chunkSizeLines: Int,
+        encoding: TextEncoding,
+    ): Flow<List<String>>
 
     /**
      * Write text content to the file at the given path.

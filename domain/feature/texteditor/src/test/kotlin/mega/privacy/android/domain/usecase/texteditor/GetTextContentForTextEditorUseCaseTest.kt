@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.toList
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.transfer.Transfer
 import mega.privacy.android.domain.entity.transfer.TransferEvent
 import mega.privacy.android.domain.exception.BlockedMegaException
@@ -55,6 +56,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
     private val fileSystemRepository: FileSystemRepository = mock()
     private val readStreamingContentUseCase: ReadStreamingContentUseCase = mock()
     private val cancelTransferByTagUseCase: CancelTransferByTagUseCase = mock()
+    private val detectTextEncodingUseCase: DetectTextEncodingUseCase = mock()
 
     private val underTest = GetTextContentForTextEditorUseCase(
         ioDispatcher = ioDispatcher,
@@ -67,6 +69,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         fileSystemRepository = fileSystemRepository,
         readStreamingContentUseCase = readStreamingContentUseCase,
         cancelTransferByTagUseCase = cancelTransferByTagUseCase,
+        detectTextEncodingUseCase = detectTextEncodingUseCase,
     )
 
     @TempDir
@@ -84,8 +87,51 @@ internal class GetTextContentForTextEditorUseCaseTest {
             fileSystemRepository,
             readStreamingContentUseCase,
             cancelTransferByTagUseCase,
+            detectTextEncodingUseCase,
         )
     }
+
+    @Test
+    fun `test that getText reads a local file with the encoding detected from its first bytes`() =
+        runTest {
+            val file = File(tempDir, "gbk.txt").apply { writeText("x") }
+            val sample = byteArrayOf(0xC4.toByte(), 0xE3.toByte())
+            val gbk = TextEncoding("GB18030")
+            whenever(fileSystemRepository.doesFileExist(file.absolutePath)).thenReturn(true)
+            whenever(fileSystemRepository.isFolderPath(file.absolutePath)).thenReturn(false)
+            whenever(fileSystemRepository.readFirstBytesFromPath(file.absolutePath, 8192))
+                .thenReturn(sample)
+            whenever(detectTextEncodingUseCase(sample)).thenReturn(gbk)
+            whenever(fileSystemRepository.readLinesFromPathInChunks(file.absolutePath, 500, gbk))
+                .thenReturn(flowOf(listOf("你好")))
+
+            val chunks = underTest(nodeHandle = 1L, localPath = file.absolutePath).toList()
+
+            assertThat(chunks.flatten()).containsExactly("你好")
+        }
+
+    @Test
+    fun `test that getText reads a local file as UTF-8 when its first bytes cannot be read`() =
+        runTest {
+            val file = File(tempDir, "unreadable.txt").apply { writeText("x") }
+            whenever(fileSystemRepository.doesFileExist(file.absolutePath)).thenReturn(true)
+            whenever(fileSystemRepository.isFolderPath(file.absolutePath)).thenReturn(false)
+            whenever(fileSystemRepository.readFirstBytesFromPath(file.absolutePath, 8192))
+                .thenReturn(null)
+            whenever(
+                fileSystemRepository.readLinesFromPathInChunks(
+                    file.absolutePath,
+                    500,
+                    TextEncoding.Utf8,
+                )
+            ).thenReturn(flowOf(listOf("x")))
+
+            underTest(nodeHandle = 1L, localPath = file.absolutePath).toList()
+
+            verify(fileSystemRepository)
+                .readLinesFromPathInChunks(file.absolutePath, 500, TextEncoding.Utf8)
+            verify(detectTextEncodingUseCase, never()).invoke(any())
+        }
 
     @Test
     fun `test that getText returns content when localPath is set and file exists`() = runTest {

@@ -64,6 +64,7 @@ import mega.privacy.android.domain.entity.document.DocumentEntity
 import mega.privacy.android.domain.entity.document.DocumentFolder
 import mega.privacy.android.domain.entity.document.DocumentMetadata
 import mega.privacy.android.domain.entity.file.FileStorageType
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.exception.FileNotCreatedException
 import mega.privacy.android.domain.exception.NotEnoughStorageException
@@ -196,12 +197,34 @@ internal class FileFacade @Inject constructor(
     override suspend fun readTextFromPath(path: String): String =
         File(path).readText()
 
-    override fun readLinesFromPathInChunks(path: String, chunkSizeLines: Int): Flow<List<String>> =
+    override fun readLinesFromPathInChunks(
+        path: String,
+        chunkSizeLines: Int,
+        encoding: TextEncoding,
+    ): Flow<List<String>> =
         flow {
-            File(path).useLines(Charsets.UTF_8) { lines ->
-                lines.chunked(chunkSizeLines).forEach { emit(it) }
+            File(path).inputStream().use { stream ->
+                stream.skipFully(encoding.bomLength.toLong())
+                stream.bufferedReader(charset(encoding.charsetName)).useLines { lines ->
+                    lines.chunked(chunkSizeLines).forEach { emit(it) }
+                }
             }
         }
+
+    // skip() may stop short of the count, and a byte order mark left behind shows as a stray
+    // character at the start of the text.
+    private fun InputStream.skipFully(count: Long) {
+        var remaining = count
+        while (remaining > 0) {
+            val skipped = skip(remaining)
+            if (skipped <= 0) {
+                if (read() == -1) return
+                remaining--
+            } else {
+                remaining -= skipped
+            }
+        }
+    }
 
     override suspend fun writeTextToPath(path: String, text: String) {
         File(path).writeText(text)

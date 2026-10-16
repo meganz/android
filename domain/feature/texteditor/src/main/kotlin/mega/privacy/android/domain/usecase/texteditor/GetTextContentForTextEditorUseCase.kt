@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.transfer.TransferAppData
 import mega.privacy.android.domain.entity.transfer.TransferEvent
 import mega.privacy.android.domain.exception.BlockedMegaException
@@ -50,6 +51,7 @@ class GetTextContentForTextEditorUseCase @Inject constructor(
     private val fileSystemRepository: FileSystemRepository,
     private val readStreamingContentUseCase: ReadStreamingContentUseCase,
     private val cancelTransferByTagUseCase: CancelTransferByTagUseCase,
+    private val detectTextEncodingUseCase: DetectTextEncodingUseCase,
 ) {
 
     /**
@@ -70,7 +72,7 @@ class GetTextContentForTextEditorUseCase @Inject constructor(
             fileSystemRepository.doesFileExist(contextLocalPath) &&
             !fileSystemRepository.isFolderPath(contextLocalPath)
         ) {
-            emitAll(fileSystemRepository.readLinesFromPathInChunks(contextLocalPath, chunkSizeLines))
+            emitAll(readLines(contextLocalPath, chunkSizeLines))
             return@flow
         }
         val node = getNodeByIdUseCase(NodeId(nodeHandle)) as? TypedFileNode
@@ -100,14 +102,19 @@ class GetTextContentForTextEditorUseCase @Inject constructor(
         chunkSizeLines: Int,
     ): Flow<List<String>> = flow {
         when (val resolved = resolveContentSource(node, localPath)) {
-            is ContentSource.LocalPath ->
-                emitAll(fileSystemRepository.readLinesFromPathInChunks(resolved.path, chunkSizeLines))
+            is ContentSource.LocalPath -> emitAll(readLines(resolved.path, chunkSizeLines))
 
             is ContentSource.StreamingContent -> {
                 val lines = resolved.content.split("\n")
                 lines.chunked(chunkSizeLines).forEach { emit(it) }
             }
         }
+    }
+
+    private suspend fun readLines(path: String, chunkSizeLines: Int): Flow<List<String>> {
+        val sample = fileSystemRepository.readFirstBytesFromPath(path, ENCODING_SAMPLE_BYTES)
+        val encoding = sample?.let { detectTextEncodingUseCase(it) } ?: TextEncoding.Utf8
+        return fileSystemRepository.readLinesFromPathInChunks(path, chunkSizeLines, encoding)
     }
 
     private suspend fun resolveContentSource(
@@ -196,5 +203,6 @@ class GetTextContentForTextEditorUseCase @Inject constructor(
 
     private companion object {
         const val FALLBACK_FILE_NAME = "file.txt"
+        const val ENCODING_SAMPLE_BYTES = 8192
     }
 }

@@ -26,6 +26,7 @@ import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.document.DocumentEntity
 import mega.privacy.android.domain.entity.document.DocumentFolder
 import mega.privacy.android.domain.entity.node.FileNode
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.FileSystemRepository
@@ -142,8 +143,12 @@ internal class FileSystemRepositoryImpl @Inject constructor(
         fileGateway.readTextFromPath(path)
     }
 
-    override fun readLinesFromPathInChunks(path: String, chunkSizeLines: Int): Flow<List<String>> =
-        fileGateway.readLinesFromPathInChunks(path, chunkSizeLines).flowOn(ioDispatcher)
+    override fun readLinesFromPathInChunks(
+        path: String,
+        chunkSizeLines: Int,
+        encoding: TextEncoding,
+    ): Flow<List<String>> =
+        fileGateway.readLinesFromPathInChunks(path, chunkSizeLines, encoding).flowOn(ioDispatcher)
 
     override suspend fun writeTextToPath(path: String, text: String) = withContext(ioDispatcher) {
         fileGateway.writeTextToPath(path, text)
