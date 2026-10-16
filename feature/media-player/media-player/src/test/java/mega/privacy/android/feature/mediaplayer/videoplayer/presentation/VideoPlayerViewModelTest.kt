@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterruptionGateway
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.model.VideoControllerState
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.VideoPlayQueueBuilder
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -45,13 +47,21 @@ internal class VideoPlayerViewModelTest {
     private val textureView = mock<TextureView>()
     private val httpServerStopUseCase = mock<HttpServerStopUseCase>()
     private val playQueueBuilder = mock<VideoPlayQueueBuilder>()
+    private val audioPlayerInterruption = mock<AudioPlayerInterruptionGateway>()
 
     private lateinit var playerState: MutableStateFlow<VideoControllerState>
     private lateinit var underTest: VideoPlayerViewModel
 
     @BeforeEach
     fun setUp() {
-        reset(launchSourceHolder, gateway, textureView, httpServerStopUseCase, playQueueBuilder)
+        reset(
+            launchSourceHolder,
+            gateway,
+            textureView,
+            httpServerStopUseCase,
+            playQueueBuilder,
+            audioPlayerInterruption,
+        )
         playerState = MutableStateFlow(VideoControllerState())
         whenever(gateway.playerState).thenReturn(playerState)
         whenever(playQueueBuilder(any())).thenReturn(flowOf(queueOf(TEST_HANDLE)))
@@ -70,6 +80,7 @@ internal class VideoPlayerViewModelTest {
             launchId = LAUNCH_ID,
             launchSourceHolder = launchSourceHolder,
             gateway = gateway,
+            audioPlayerInterruption = audioPlayerInterruption,
             playQueueBuilder = playQueueBuilder,
             httpServerStopUseCase = httpServerStopUseCase,
             applicationScope = this,
@@ -702,6 +713,57 @@ internal class VideoPlayerViewModelTest {
             assertThat(state.currentPlayingHandle).isEqualTo(TEST_HANDLE)
             assertThat(state.currentPlayingItemName).isEqualTo(TEST_FILE_NAME)
         }
+    }
+
+    @Test
+    fun `test that the audio player is paused while the video player exists`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+
+        initViewModel()
+
+        verify(audioPlayerInterruption).pause()
+    }
+
+    @Test
+    fun `test that the audio player is resumed when the video player goes away`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        clearViewModel()
+
+        verify(audioPlayerInterruption).resume()
+    }
+
+    @Test
+    fun `test that the audio player is paused before playback starts`() = runTest {
+        // The order is what makes the resume work. Playback takes audio focus, which pauses the
+        // audio player as well, and a command that arrives after that finds it already paused,
+        // records nothing, and leaves it silent for good.
+        val queue = queueOf(TEST_HANDLE)
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(playQueueBuilder(any())).thenReturn(flowOf(queue))
+        initViewModel()
+
+        underTest.onSurfaceReady(textureView)
+        advanceUntilIdle()
+
+        inOrder(audioPlayerInterruption, gateway) {
+            verify(audioPlayerInterruption).pause()
+            verify(gateway).setPlaySources(queue.mediaItems, 0)
+            verify(gateway).play()
+        }
+    }
+
+    @Test
+    fun `test that the audio player is paused even when the launch is rejected`() = runTest {
+        // The live player pauses in onCreate, before it knows whether there is anything to play,
+        // and resumes in onDestroy. Leaving the audio playing here would be a difference the user
+        // can hear.
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource(fileName = null))
+
+        initViewModel()
+
+        verify(audioPlayerInterruption).pause()
     }
 
     private companion object {

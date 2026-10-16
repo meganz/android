@@ -1,6 +1,7 @@
 package mega.privacy.android.app.mediaplayer.service
 
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -39,6 +40,11 @@ class VideoPlayerService : MediaSessionService() {
         val exoPlayer = ExoPlayer.Builder(this)
             .setSeekBackIncrementMs(SEEK_INCREMENT.inWholeMilliseconds)
             .setSeekForwardIncrementMs(SEEK_INCREMENT.inWholeMilliseconds)
+            // Asking ExoPlayer to handle audio focus is what makes a call, another app or the
+            // audio player stop this one, and the other way round. The audio player service is
+            // built the same way. Becoming-noisy pauses when the headphones are pulled out.
+            .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
+            .setHandleAudioBecomingNoisy(true)
             .build()
         player = exoPlayer
         mediaSession = MediaSession.Builder(this, exoPlayer)

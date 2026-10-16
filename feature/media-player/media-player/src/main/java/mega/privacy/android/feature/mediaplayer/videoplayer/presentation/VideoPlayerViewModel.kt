@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterruptionGateway
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.VideoPlayQueueBuilder
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.model.VideoPlayQueue
@@ -38,6 +39,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     @Assisted private val launchId: String,
     private val launchSourceHolder: VideoPlayerLaunchSourceHolder,
     private val gateway: VideoMediaControllerGateway,
+    private val audioPlayerInterruption: AudioPlayerInterruptionGateway,
     private val playQueueBuilder: VideoPlayQueueBuilder,
     private val httpServerStopUseCase: HttpServerStopUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -116,6 +118,24 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
             flowOf(resolved)
         }
         state.asUiStateFlow(viewModelScope, VideoPlayerUiState.Loading)
+    }
+
+    init {
+        // Two sounds at once is never what the user asked for, so the audio player steps aside for
+        // as long as this screen exists. Here rather than when playback starts, to match the live
+        // player, which pauses in onCreate and resumes in onDestroy.
+        //
+        // The timing is load-bearing, not incidental. The audio player marks a pause as externally
+        // commanded only while it is still playing, and only such a pause is undone on the way
+        // out. Video playback takes audio focus, which pauses the audio player too, so a command
+        // sent after that point would arrive at an already-paused player, set no mark, and leave
+        // the audio silent for good. Sending it here keeps it ahead of playback, which cannot
+        // start before the queue is built.
+        //
+        // One video player at a time is assumed, because the pause is not counted. Two overlapping
+        // instances would have the first one resume the audio player on its way out while the
+        // second is still playing. Nothing opens a second one today.
+        audioPlayerInterruption.pause()
     }
 
     /**
@@ -295,6 +315,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         // streaming server running for the rest of the process.
         runCatching { gateway.release() }
             .onFailure { Timber.e(it, "Failed to release the video player") }
+        runCatching { audioPlayerInterruption.resume() }
+            .onFailure { Timber.e(it, "Failed to resume the audio player") }
         stopStreamingServerIfOwned()
         super.onCleared()
     }
