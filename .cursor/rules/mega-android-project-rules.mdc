@@ -173,6 +173,21 @@ alwaysApply: true
   - `test that <method> <action>`() — e.g. `test that init does not call loginToFolderUseCase`()
   - `test that <method> <action> when <cause>`() — e.g. `test that init emits Loaded when login succeeds`()
 
+### What Not to Test
+A test must cover behavior that can break. Do not write tests that only restate a declaration,
+because the compiler or the language already guarantees it, and such tests become examples that
+are copied for every new class.
+- **Data classes and nav keys**: do not test fields, defaults, the generated `equals`, `hashCode`
+  and `copy`, or that the class implements an interface (`Parcelable`, `NavKey`,
+  `NoSessionNavKey`). The compiler generates or checks these. A hand-written override contains
+  logic, so it needs a test.
+- **One-line expressions**: do not test a string template, a constant, or a direct field
+  pass-through. Test the behavior that depends on it where it is used (for example, at the
+  navigation entry or the ViewModel), not the expression.
+- **Exception — custom `toString()` that redacts sensitive data**: it has behavior that can break,
+  so it needs a test. For a nav key, add a case to the existing shared test (`NavKeyToStringTest`)
+  instead of a new test class.
+
 ### Test Structure
 - **Repository Tests**: Test repository implementations with mocked dependencies
 - **Use Case Tests**: See [usecase-test-conventions.md](.claude/conventions/usecase-test-conventions.md) for UseCase test conventions.

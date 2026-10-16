@@ -369,9 +369,16 @@ pipeline {
                                         }
                                     }
 
-                                    String htmlOutput = "coverage.html"
-                                    sh "${GRADLE_CI} collectCoverage --modules \"${common.getCoverageModuleList(modulesToRun).join(",")}\" --html-output ${htmlOutput}"
-                                    COVERAGE_SUMMARY = getHtmlReport(htmlOutput, "No coverage report found")
+                                    // collectCoverage rejects an empty --modules value, so an MR
+                                    // that affects no module with coverage must skip the task.
+                                    List<String> coverageModules = common.getCoverageModuleList(modulesToRun)
+                                    if (coverageModules.isEmpty()) {
+                                        COVERAGE_SUMMARY = "No affected module has coverage, so coverage was not collected."
+                                    } else {
+                                        String htmlOutput = "coverage.html"
+                                        sh "${GRADLE_CI} collectCoverage --modules \"${coverageModules.join(",")}\" --html-output ${htmlOutput}"
+                                        COVERAGE_SUMMARY = getHtmlReport(htmlOutput, "No coverage report found")
+                                    }
                                 }
                             }
                         }
