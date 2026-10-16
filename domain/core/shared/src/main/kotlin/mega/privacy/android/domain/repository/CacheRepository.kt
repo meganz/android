@@ -54,5 +54,5 @@ interface CacheRepository {
     /**
      * @return true if the path represents a file or folder in the device cache directory, false otherwise
      */
-    fun isFileInCacheDirectory(file: File): Boolean
+    suspend fun isFileInCacheDirectory(file: File): Boolean
 }

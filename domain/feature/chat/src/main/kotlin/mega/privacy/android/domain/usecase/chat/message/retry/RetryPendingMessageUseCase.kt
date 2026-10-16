@@ -5,6 +5,7 @@ import mega.privacy.android.domain.entity.chat.PendingMessageState
 import mega.privacy.android.domain.entity.chat.messages.PendingAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
 import mega.privacy.android.domain.usecase.chat.message.AttachNodeWithPendingMessageUseCase
+import mega.privacy.android.domain.usecase.transfers.GetTransferByUniqueIdUseCase
 import mega.privacy.android.domain.usecase.transfers.chatuploads.GetOrCreateMyChatsFilesFolderIdUseCase
 import mega.privacy.android.domain.usecase.transfers.chatuploads.StartChatUploadsWithWorkerUseCase
 import javax.inject.Inject
@@ -16,6 +17,7 @@ class RetryPendingMessageUseCase @Inject constructor(
     private val startChatUploadsWithWorkerUseCase: StartChatUploadsWithWorkerUseCase,
     private val attachNodeWithPendingMessageUseCase: AttachNodeWithPendingMessageUseCase,
     private val getOrCreateMyChatsFilesFolderIdUseCase: GetOrCreateMyChatsFilesFolderIdUseCase,
+    private val getTransferByUniqueIdUseCase: GetTransferByUniqueIdUseCase,
 ) : RetryMessageUseCase() {
     override fun canRetryMessage(message: TypedMessage): Boolean =
         message is PendingAttachmentMessage
@@ -24,6 +26,8 @@ class RetryPendingMessageUseCase @Inject constructor(
         if (message !is PendingAttachmentMessage) throw IllegalArgumentException("Only PendingAttachmentMessage can be resend by this use-case")
         when (message.state) {
             PendingMessageState.ERROR_UPLOADING -> {
+                // The SDK keeps an over quota transfer and resumes it, so a new transfer would upload the file twice
+                if (isTransferInProgress(message)) return
                 message.uriPath?.let {
                     startChatUploadsWithWorkerUseCase(
                         uriPath = it,
@@ -47,4 +51,7 @@ class RetryPendingMessageUseCase @Inject constructor(
             else -> throw IllegalArgumentException("Only messages in error state can be retried")
         }
     }
+
+    private suspend fun isTransferInProgress(message: PendingAttachmentMessage) =
+        message.transferUniqueId?.let { getTransferByUniqueIdUseCase(it) }?.isFinished == false
 }

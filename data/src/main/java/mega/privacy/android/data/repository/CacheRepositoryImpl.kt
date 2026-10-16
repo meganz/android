@@ -43,8 +43,9 @@ internal class CacheRepositoryImpl @Inject constructor(
     override suspend fun getPreviewDownloadPathForNode(): String =
         cacheFolderGateway.getPreviewDownloadPathForNode()
 
-    override fun isFileInCacheDirectory(file: File) =
+    override suspend fun isFileInCacheDirectory(file: File) = withContext(ioDispatcher) {
         cacheFolderGateway.isFileInCacheDirectory(file)
+    }
 
     override fun getCacheFolderNameForTransfer(isForChat: Boolean) =
         if (isForChat) {

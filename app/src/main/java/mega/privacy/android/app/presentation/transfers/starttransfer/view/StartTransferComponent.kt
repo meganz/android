@@ -72,6 +72,7 @@ import mega.privacy.android.app.presentation.transfers.view.dialog.LargeDownload
 import mega.privacy.android.app.presentation.transfers.view.dialog.TransferInProgressDialog
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent.StartChatUpload
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent.StartUpload
 import mega.privacy.android.domain.exception.NotEnoughQuotaMegaException
 import mega.privacy.android.domain.exception.QuotaExceededMegaException
@@ -139,9 +140,19 @@ internal fun StartTransferComponent(
         event = event,
         onConsumed = onConsumeEvent,
         action = { triggerEvent ->
-            if (uiState.isStorageOverQuota && triggerEvent is StartUpload) {
-                showStorageOverQuotaWarning = true
-                return@EventEffect
+            if (uiState.isStorageOverQuota) {
+                when (triggerEvent) {
+                    is StartUpload -> {
+                        showStorageOverQuotaWarning = true
+                        return@EventEffect
+                    }
+
+                    // StartChatUpload is not cancelled: the pending message keeps the file, so the
+                    // user can retry it when storage is available again
+                    is StartChatUpload -> showStorageOverQuotaWarning = true
+
+                    else -> Unit
+                }
             }
 
             notificationPermission?.status?.let { permissionStatus ->

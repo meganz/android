@@ -9,8 +9,10 @@ import mega.privacy.android.domain.entity.chat.messages.PendingFileAttachmentMes
 import mega.privacy.android.domain.entity.chat.messages.PendingVoiceClipMessage
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
+import mega.privacy.android.domain.entity.transfer.Transfer
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.chat.message.AttachNodeWithPendingMessageUseCase
+import mega.privacy.android.domain.usecase.transfers.GetTransferByUniqueIdUseCase
 import mega.privacy.android.domain.usecase.transfers.chatuploads.GetOrCreateMyChatsFilesFolderIdUseCase
 import mega.privacy.android.domain.usecase.transfers.chatuploads.StartChatUploadsWithWorkerUseCase
 import org.junit.jupiter.api.BeforeAll
@@ -25,6 +27,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -34,6 +37,7 @@ class RetryPendingMessageUseCaseTest {
     private val startChatUploadsWithWorkerUseCase = mock<StartChatUploadsWithWorkerUseCase>()
     private val attachNodeWithPendingMessageUseCase = mock<AttachNodeWithPendingMessageUseCase>()
     private val getOrCreateMyChatsFilesFolderIdUseCase = mock<GetOrCreateMyChatsFilesFolderIdUseCase>()
+    private val getTransferByUniqueIdUseCase = mock<GetTransferByUniqueIdUseCase>()
 
 
     @BeforeAll
@@ -42,6 +46,7 @@ class RetryPendingMessageUseCaseTest {
             startChatUploadsWithWorkerUseCase,
             attachNodeWithPendingMessageUseCase,
             getOrCreateMyChatsFilesFolderIdUseCase,
+            getTransferByUniqueIdUseCase,
         )
     }
 
@@ -50,6 +55,7 @@ class RetryPendingMessageUseCaseTest {
         reset(
             startChatUploadsWithWorkerUseCase,
             attachNodeWithPendingMessageUseCase,
+            getTransferByUniqueIdUseCase,
         )
 
     @Test
@@ -100,6 +106,61 @@ class RetryPendingMessageUseCaseTest {
                 on { it.msgId } doReturn msgId
                 on { it.pitagTrigger } doReturn PitagTrigger.Picker
             }
+            whenever(
+                startChatUploadsWithWorkerUseCase(
+                    any(),
+                    NodeId(any()),
+                    any(),
+                    any(),
+                )
+            ) doReturn emptyFlow()
+            whenever(getOrCreateMyChatsFilesFolderIdUseCase()) doReturn myChatFilesFolderId
+
+            underTest(message)
+
+            verify(startChatUploadsWithWorkerUseCase)
+                .invoke(uriPath, myChatFilesFolderId, PitagTrigger.Picker, msgId)
+        }
+
+    @Test
+    fun `test that startChatUploadsWithWorkerUseCase is not invoked when the transfer of the message is in progress`() =
+        runTest {
+            val msgId = 15L
+            val transferUniqueId = 7L
+            val message = mock<PendingFileAttachmentMessage> {
+                on { it.state } doReturn PendingMessageState.ERROR_UPLOADING
+                on { it.uriPath } doReturn UriPath("foo")
+                on { it.msgId } doReturn msgId
+                on { it.transferUniqueId } doReturn transferUniqueId
+            }
+            val transfer = mock<Transfer> {
+                on { isFinished } doReturn false
+            }
+            whenever(getTransferByUniqueIdUseCase(transferUniqueId)) doReturn transfer
+
+            underTest(message)
+
+            verifyNoInteractions(startChatUploadsWithWorkerUseCase)
+        }
+
+    @Test
+    fun `test that startChatUploadsWithWorkerUseCase is invoked when the transfer of the message is finished`() =
+        runTest {
+            val uriPath = UriPath("foo")
+            val msgId = 15L
+            val transferUniqueId = 7L
+            val myChatFilesFolderId = NodeId(11L)
+            val message = mock<PendingFileAttachmentMessage> {
+                on { it.state } doReturn PendingMessageState.ERROR_UPLOADING
+                on { it.uriPath } doReturn uriPath
+                on { it.msgId } doReturn msgId
+                on { it.transferUniqueId } doReturn transferUniqueId
+                on { it.pitagTrigger } doReturn PitagTrigger.Picker
+            }
+            val transfer = mock<Transfer> {
+                on { isFinished } doReturn true
+            }
+            whenever(getTransferByUniqueIdUseCase(transferUniqueId)) doReturn transfer
             whenever(
                 startChatUploadsWithWorkerUseCase(
                     any(),
