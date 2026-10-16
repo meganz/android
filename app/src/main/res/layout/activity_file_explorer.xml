@@ -140,6 +140,7 @@
         android:elevation="@dimen/elevation_low"
         android:src="@drawable/ic_send_horizontal_medium_thin_outline"
         android:stateListAnimator="@anim/button_elevation"
-        android:tint="@android:color/white" />
+        android:tint="@android:color/white"
+        android:visibility="gone" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

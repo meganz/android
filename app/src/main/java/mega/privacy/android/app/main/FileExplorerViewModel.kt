@@ -422,6 +422,17 @@ class FileExplorerViewModel @Inject constructor(
             return getDocumentsFromSharedUrisUseCase(intent.action, uriPaths)
         }
 
+    /**
+     * Grants this app read access to the uris shared in [intent] and returns them.
+     *
+     * The grant belongs to the app and not to the activity that received [intent], so the uris
+     * stay readable after that activity finishes.
+     *
+     * @return The shared uris, or null when [intent] does not share any uri.
+     */
+    suspend fun grantSharedUris(intent: Intent, context: Context): List<UriPath>? =
+        withContext(ioDispatcher) { getSharedUrisFromIntent(intent, context) }
+
     private fun getSharedUrisFromIntent(intent: Intent, context: Context): List<UriPath>? =
         with(intent) {
             parcelableArrayList<Parcelable>(Intent.EXTRA_STREAM)?.let {

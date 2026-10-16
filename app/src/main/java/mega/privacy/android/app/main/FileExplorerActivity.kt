@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withStarted
 import androidx.navigation3.runtime.NavKey
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -151,6 +152,7 @@ import mega.privacy.android.navigation.destination.MoveNavKey
 import mega.privacy.android.navigation.destination.MoveResult
 import mega.privacy.android.navigation.destination.SelectCUFolderNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToChatNavKey
+import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.UploadScannedDocumentNavKey
 import mega.privacy.android.shared.nodes.dialog.DiscardScanWarningDialog
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
@@ -830,7 +832,6 @@ class FileExplorerActivity : PasscodeActivity(), MegaRequestListenerInterface,
         }
     }
 
-    @SuppressLint("UnsafeIntentLaunch")
     private fun setupObservers(savedInstanceState: Bundle?) {
         observeAsyncDocuments()
         viewModel.textInfo.observe(this) { dismissAlertDialogIfExists(statusDialog) }
@@ -859,27 +860,7 @@ class FileExplorerActivity : PasscodeActivity(), MegaRequestListenerInterface,
 
                     when {
                         intent.action == Intent.ACTION_SEND ||
-                                intent.action == Intent.ACTION_SEND_MULTIPLE -> {
-                            intent.setClass(
-                                this@FileExplorerActivity,
-                                MegaActivity::class.java
-                            ).also {
-                                if (credentials == null) {
-                                    it.putExtra(
-                                        Constants.INTENT_EXTRA_WARNING_MESSAGE,
-                                        getString(R.string.login_before_share)
-                                    )
-                                }
-                                // Reuse the running MegaActivity so its back stack is kept.
-                                it.addFlags(
-                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                )
-                                startActivity(it)
-                            }
-                            finish()
-                        }
+                                intent.action == Intent.ACTION_SEND_MULTIPLE -> forwardShareToMegaActivity()
 
                         cloudExplorerKey != null -> showCloudExplorer(cloudExplorerKey)
 
@@ -903,6 +884,48 @@ class FileExplorerActivity : PasscodeActivity(), MegaRequestListenerInterface,
             if (it != null) {
                 setView(SHOW_TABS, true)
                 viewModel.resetMoveTargetPathState()
+            }
+        }
+    }
+
+    /**
+     * Opens the share flow in [MegaActivity] and finishes.
+     *
+     * Shared files are passed as a [ShareFilesToMegaNavKey] after the app is granted read
+     * access to them. The intent is not forwarded with its uri grants because the system
+     * then checks each uri with its provider before the activity starts, which blocks the
+     * main thread for many seconds when many MediaStore files are shared.
+     *
+     * The forward waits until this activity is started, because the system blocks activity
+     * starts from the background and the share would then stay queued in
+     * [navigationEventQueue] until the next time the app opens.
+     */
+    @SuppressLint("UnsafeIntentLaunch")
+    private fun forwardShareToMegaActivity() {
+        val warningMessage = getString(R.string.login_before_share).takeIf { credentials == null }
+        lifecycleScope.launch {
+            val shareUris = viewModel.grantSharedUris(intent, applicationContext)
+            lifecycle.withStarted {
+                if (shareUris != null) {
+                    launchMegaActivityWithDestinations(
+                        destinations = listOf(ShareFilesToMegaNavKey(shareUris)),
+                        warningMessage = warningMessage,
+                    )
+                } else {
+                    intent.setClass(this@FileExplorerActivity, MegaActivity::class.java).also {
+                        warningMessage?.let { message ->
+                            it.putExtra(Constants.INTENT_EXTRA_WARNING_MESSAGE, message)
+                        }
+                        // Reuse the running MegaActivity so its back stack is kept.
+                        it.addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                        startActivity(it)
+                    }
+                }
+                finish()
             }
         }
     }

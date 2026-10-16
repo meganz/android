@@ -1,8 +1,10 @@
 package mega.privacy.android.app.main
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Parcelable
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -51,6 +53,7 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -839,4 +842,94 @@ internal class FileExplorerViewModelTest {
                 assertThat(awaitItem().disabledTargetId).isNull()
             }
         }
+
+    @Test
+    fun `test that grantSharedUris grants the app read access to each shared uri`() =
+        runTest(testDispatcher) {
+            val uris = listOf(mockUri("content://media/1"), mockUri("content://media/2"))
+            val intent = mock<Intent> {
+                on { getParcelableArrayListExtra<Parcelable>(Intent.EXTRA_STREAM) } doReturn
+                        ArrayList(uris)
+            }
+            val context = mock<Context> { on { packageName } doReturn PACKAGE_NAME }
+            initViewModel()
+
+            val actual = underTest.grantSharedUris(intent, context)
+
+            assertThat(actual).containsExactly(
+                UriPath("content://media/1"),
+                UriPath("content://media/2"),
+            ).inOrder()
+            uris.forEach {
+                verify(context).grantUriPermission(
+                    PACKAGE_NAME,
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
+
+    @Test
+    fun `test that grantSharedUris returns the single shared uri`() =
+        runTest(testDispatcher) {
+            val uri = mockUri("content://media/1")
+            val intent = mock<Intent> {
+                on { getParcelableExtra<Parcelable>(Intent.EXTRA_STREAM) } doReturn uri
+            }
+            val context = mock<Context> { on { packageName } doReturn PACKAGE_NAME }
+            initViewModel()
+
+            val actual = underTest.grantSharedUris(intent, context)
+
+            assertThat(actual).containsExactly(UriPath("content://media/1"))
+            verify(context).grantUriPermission(
+                PACKAGE_NAME,
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+
+    @Test
+    fun `test that grantSharedUris returns all uris when a grant fails`() =
+        runTest(testDispatcher) {
+            val failingUri = mockUri("content://media/1")
+            val uris = listOf(failingUri, mockUri("content://media/2"))
+            val intent = mock<Intent> {
+                on { getParcelableArrayListExtra<Parcelable>(Intent.EXTRA_STREAM) } doReturn
+                        ArrayList(uris)
+            }
+            val context = mock<Context> {
+                on { packageName } doReturn PACKAGE_NAME
+                on {
+                    grantUriPermission(
+                        PACKAGE_NAME,
+                        failingUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                } doThrow SecurityException()
+            }
+            initViewModel()
+
+            val actual = underTest.grantSharedUris(intent, context)
+
+            assertThat(actual).containsExactly(
+                UriPath("content://media/1"),
+                UriPath("content://media/2"),
+            ).inOrder()
+        }
+
+    @Test
+    fun `test that grantSharedUris returns null when the intent shares no uri`() =
+        runTest(testDispatcher) {
+            val intent = mock<Intent>()
+            val context = mock<Context>()
+            initViewModel()
+
+            assertThat(underTest.grantSharedUris(intent, context)).isNull()
+            verifyNoInteractions(context)
+        }
+
+    private fun mockUri(value: String) = mock<Uri> { on { toString() } doReturn value }
 }
+
+private const val PACKAGE_NAME = "mega.privacy.android.app"
