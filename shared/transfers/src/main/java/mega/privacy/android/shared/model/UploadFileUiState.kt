@@ -14,6 +14,7 @@ data class UploadFileUiState(
      */
     val isProcessing: Boolean = false,
     val overQuotaEvent: StateEvent = consumed,
+    val storageOverQuotaEvent: StateEvent = consumed,
     val nameCollisionEvent: StateEventWithContent<List<NameCollision>> = consumed(),
     val startUploadEvent: StateEventWithContent<TransferTriggerEvent> = consumed(),
     val uploadErrorEvent: StateEventWithContent<Throwable> = consumed(),

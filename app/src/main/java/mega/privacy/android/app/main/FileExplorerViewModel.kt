@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -56,6 +57,7 @@ import mega.privacy.android.domain.usecase.node.GetNodeLocationUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
+import mega.privacy.android.domain.usecase.transfers.overquota.MonitorStorageOverQuotaUseCase
 import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
@@ -86,6 +88,7 @@ class FileExplorerViewModel @Inject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val getAncestorsIdsUseCase: GetAncestorsIdsUseCase,
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
+    private val monitorStorageOverQuotaUseCase: MonitorStorageOverQuotaUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FileExplorerUiState())
@@ -599,6 +602,16 @@ class FileExplorerViewModel @Inject constructor(
     fun resetMoveTargetPathState() {
         _moveTargetPathFlow.value = null
     }
+
+    /**
+     * Checks if the storage is over quota
+     *
+     * @return true if the storage is over quota, false otherwise or if the check fails
+     */
+    suspend fun isStorageOverQuota(): Boolean =
+        runCatching { monitorStorageOverQuotaUseCase().first() }
+            .onFailure { Timber.e(it) }
+            .getOrDefault(false)
 
     /**
      * Upload files and nodes to the specified chats

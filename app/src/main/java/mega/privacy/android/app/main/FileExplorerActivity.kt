@@ -154,6 +154,8 @@ import mega.privacy.android.navigation.destination.SelectCUFolderNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToChatNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.UploadScannedDocumentNavKey
+import mega.privacy.android.navigation.payment.QuotaWarningTrigger
+import mega.privacy.android.navigation.payment.QuotaWarningType
 import mega.privacy.android.shared.nodes.dialog.DiscardScanWarningDialog
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.resources.R as sharedR
@@ -2802,19 +2804,32 @@ class FileExplorerActivity : PasscodeActivity(), MegaRequestListenerInterface,
             return
         }
 
-        val filePreparedDocuments = viewModel.getDocuments()
+        lifecycleScope.launch {
+            // Finish without upload because the shared files stay on the device, so the user can
+            // share them again after storage is available.
+            if (viewModel.isStorageOverQuota()) {
+                megaNavigator.openQuotaWarningUpsell(
+                    context = this@FileExplorerActivity,
+                    type = QuotaWarningType.Storage,
+                    trigger = QuotaWarningTrigger.Upload,
+                )
+                finish()
+                return@launch
+            }
 
-        if (filePreparedDocuments.isEmpty()) {
-            createAndShowProgressDialog(
-                false,
-                resources.getQuantityString(R.plurals.upload_prepare, 1)
-            )
+            val filePreparedDocuments = viewModel.getDocuments()
 
-            viewModel.ownFilePrepareTask(this, intent)
-        } else {
-            onIntentProcessed(filePreparedDocuments)
+            if (filePreparedDocuments.isEmpty()) {
+                createAndShowProgressDialog(
+                    false,
+                    resources.getQuantityString(R.plurals.upload_prepare, 1)
+                )
+
+                viewModel.ownFilePrepareTask(this@FileExplorerActivity, intent)
+            } else {
+                onIntentProcessed(filePreparedDocuments)
+            }
         }
-        return
     }
 
     private fun navigateToChat() {

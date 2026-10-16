@@ -8,6 +8,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.entity.StorageState
@@ -20,6 +21,7 @@ import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileNameCollisionsUseCase
 import mega.privacy.android.domain.usecase.file.FilePrepareUseCase
+import mega.privacy.android.domain.usecase.transfers.overquota.MonitorStorageOverQuotaUseCase
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -29,6 +31,7 @@ class UploadFileViewModel @Inject constructor(
     private val monitorStorageStateEventUseCase: MonitorStorageStateEventUseCase,
     private val checkFileNameCollisionsUseCase: CheckFileNameCollisionsUseCase,
     private val getRootNodeUseCase: GetRootNodeUseCase,
+    private val monitorStorageOverQuotaUseCase: MonitorStorageOverQuotaUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(UploadFileUiState())
     val uiState = _uiState.asStateFlow()
@@ -153,11 +156,16 @@ class UploadFileViewModel @Inject constructor(
     /**
      * Emits a single [TransferTriggerEvent.StartChatUpload.Files] addressed at every chat in
      * [chatIds] for the upstream transfer handler, carrying only the uris that file preparation
-     * accepts. Short-circuits with [overQuotaEvent] when the account is in [StorageState.PayWall].
+     * accepts. Short-circuits with [overQuotaEvent] when the account is in [StorageState.PayWall],
+     * and with [storageOverQuotaEvent] when the storage is over quota.
      */
     fun attachFilesToChat(uris: List<Uri>, chatIds: List<Long>, pitagTrigger: PitagTrigger) {
         viewModelScope.launch {
             if (isInPayWall()) return@launch
+            if (isStorageOverQuota()) {
+                _uiState.update { it.copy(storageOverQuotaEvent = triggered) }
+                return@launch
+            }
             _uiState.update { it.copy(isProcessing = true) }
             runCatching {
                 val entities = prepareUris(uris) ?: return@launch
@@ -189,8 +197,17 @@ class UploadFileViewModel @Inject constructor(
         }
     }
 
+    private suspend fun isStorageOverQuota(): Boolean =
+        runCatching { monitorStorageOverQuotaUseCase().first() }
+            .onFailure { Timber.e(it) }
+            .getOrDefault(false)
+
     fun onConsumeOverQuotaEvent() {
         _uiState.update { it.copy(overQuotaEvent = consumed) }
+    }
+
+    fun onConsumeStorageOverQuotaEvent() {
+        _uiState.update { it.copy(storageOverQuotaEvent = consumed) }
     }
 
     fun onConsumeNameCollisionEvent() {

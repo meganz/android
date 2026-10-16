@@ -7,6 +7,7 @@ import de.palm.composestateevents.StateEventWithContentConsumed
 import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.StorageState
@@ -22,6 +23,7 @@ import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileNameCollisionsUseCase
 import mega.privacy.android.domain.usecase.file.FilePrepareUseCase
+import mega.privacy.android.domain.usecase.transfers.overquota.MonitorStorageOverQuotaUseCase
 import mega.privacy.android.shared.transfers.model.UploadFileViewModel
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -46,14 +48,18 @@ class UploadFileViewModelTest {
     private val monitorStorageStateEventUseCase = mock<MonitorStorageStateEventUseCase>()
     private val checkFileNameCollisionsUseCase = mock<CheckFileNameCollisionsUseCase>()
     private val getRootNodeUseCase = mock<GetRootNodeUseCase>()
+    private val monitorStorageOverQuotaUseCase = mock<MonitorStorageOverQuotaUseCase>()
 
     @BeforeEach
     fun setUp() {
+        reset(monitorStorageOverQuotaUseCase)
+        whenever(monitorStorageOverQuotaUseCase()).thenReturn(flowOf(false))
         viewModel = UploadFileViewModel(
             filePrepareUseCase = filePrepareUseCase,
             monitorStorageStateEventUseCase = monitorStorageStateEventUseCase,
             checkFileNameCollisionsUseCase = checkFileNameCollisionsUseCase,
             getRootNodeUseCase = getRootNodeUseCase,
+            monitorStorageOverQuotaUseCase = monitorStorageOverQuotaUseCase,
         )
     }
 
@@ -554,6 +560,44 @@ class UploadFileViewModelTest {
             assertThat(uiState.overQuotaEvent).isInstanceOf(StateEvent.Triggered::class.java)
             assertThat(uiState.startUploadEvent).isInstanceOf(StateEventWithContentConsumed::class.java)
         }
+
+    @Test
+    fun `test that attachFilesToChat triggers storageOverQuotaEvent and does not start the upload when storage is over quota`() =
+        runTest {
+            val uris = listOf(
+                mock<Uri> {
+                    on { toString() } doReturn "content://com.example.provider/file.txt"
+                }
+            )
+            val storageStateFlow = MutableStateFlow(StorageStateEvent(1L, StorageState.Red))
+            whenever(monitorStorageStateEventUseCase()).thenReturn(storageStateFlow)
+            whenever(monitorStorageOverQuotaUseCase()).thenReturn(flowOf(true))
+
+            viewModel.attachFilesToChat(uris, listOf(10L), PitagTrigger.ShareFromApp)
+
+            val uiState = viewModel.uiState.value
+            assertThat(uiState.storageOverQuotaEvent).isInstanceOf(StateEvent.Triggered::class.java)
+            assertThat(uiState.startUploadEvent).isInstanceOf(StateEventWithContentConsumed::class.java)
+            assertThat(uiState.isProcessing).isFalse()
+        }
+
+    @Test
+    fun `test that onConsumeStorageOverQuotaEvent consumes the storageOverQuotaEvent`() = runTest {
+        val uris = listOf(
+            mock<Uri> {
+                on { toString() } doReturn "content://com.example.provider/file.txt"
+            }
+        )
+        val storageStateFlow = MutableStateFlow(StorageStateEvent(1L, StorageState.Red))
+        whenever(monitorStorageStateEventUseCase()).thenReturn(storageStateFlow)
+        whenever(monitorStorageOverQuotaUseCase()).thenReturn(flowOf(true))
+        viewModel.attachFilesToChat(uris, listOf(10L), PitagTrigger.ShareFromApp)
+
+        viewModel.onConsumeStorageOverQuotaEvent()
+
+        assertThat(viewModel.uiState.value.storageOverQuotaEvent)
+            .isInstanceOf(StateEvent.Consumed::class.java)
+    }
 
     @Test
     fun `test that attachFilesToChat triggers a StartChatUpload Files event with the given chat ids and uris`() =

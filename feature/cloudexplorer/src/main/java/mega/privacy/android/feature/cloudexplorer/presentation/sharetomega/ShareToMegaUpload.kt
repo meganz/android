@@ -53,6 +53,7 @@ internal fun ShareToMegaUpload(
         },
         parentNodeId = parentNodeId,
         chatIds = chatIds,
+        onStorageOverQuota = onCloseExplorerScreen,
         viewModel = viewModel,
         urisEvent = uploadUrisEventState.event,
         onUrisConsumed = uploadUrisEventState::consume,

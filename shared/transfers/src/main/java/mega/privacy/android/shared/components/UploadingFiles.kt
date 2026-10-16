@@ -22,6 +22,8 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
+import mega.privacy.android.navigation.payment.QuotaWarningTrigger
+import mega.privacy.android.navigation.payment.QuotaWarningType
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.transfers.model.UploadFileViewModel
 import java.io.IOException
@@ -36,6 +38,8 @@ import java.io.IOException
  *
  * @param onNameCollisions Invoked with the files that collide with existing nodes so the host can
  * open the name-collision resolution; the non-colliding files are started through [onStartUpload].
+ * @param onStorageOverQuota Invoked before the storage over quota warning opens, when files are
+ * not attached to chats because the storage is over quota.
  */
 @Composable
 fun UploadingFiles(
@@ -46,6 +50,7 @@ fun UploadingFiles(
     pitagTrigger: PitagTrigger,
     onStartUpload: (TransferTriggerEvent) -> Unit,
     chatIds: List<Long>? = null,
+    onStorageOverQuota: () -> Unit = {},
     viewModel: UploadFileViewModel = hiltViewModel(),
 ) {
     val megaNavigator = rememberMegaNavigator()
@@ -66,6 +71,18 @@ fun UploadingFiles(
         onConsumed = viewModel::onConsumeOverQuotaEvent
     ) {
         megaNavigator.openOverDiskQuotaPaywallWarning(context)
+    }
+
+    EventEffect(
+        uiState.storageOverQuotaEvent,
+        onConsumed = viewModel::onConsumeStorageOverQuotaEvent
+    ) {
+        onStorageOverQuota()
+        megaNavigator.openQuotaWarningUpsell(
+            context = context,
+            type = QuotaWarningType.Storage,
+            trigger = QuotaWarningTrigger.Upload,
+        )
     }
 
     EventEffect(

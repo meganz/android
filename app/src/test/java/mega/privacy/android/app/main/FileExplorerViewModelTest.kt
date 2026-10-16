@@ -11,6 +11,8 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -43,6 +45,7 @@ import mega.privacy.android.domain.usecase.node.GetAncestorsIdsUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLocationUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
+import mega.privacy.android.domain.usecase.transfers.overquota.MonitorStorageOverQuotaUseCase
 import mega.privacy.android.feature_flags.AppFeatures
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -86,6 +89,7 @@ internal class FileExplorerViewModelTest {
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val getAncestorsIdsUseCase = mock<GetAncestorsIdsUseCase>()
     private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
+    private val monitorStorageOverQuotaUseCase = mock<MonitorStorageOverQuotaUseCase>()
     private val testScheduler = TestCoroutineScheduler()
     private val testDispatcher = StandardTestDispatcher(testScheduler)
 
@@ -111,6 +115,7 @@ internal class FileExplorerViewModelTest {
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             getAncestorsIdsUseCase = getAncestorsIdsUseCase,
             getRootNodeIdUseCase = getRootNodeIdUseCase,
+            monitorStorageOverQuotaUseCase = monitorStorageOverQuotaUseCase,
         )
     }
 
@@ -131,6 +136,7 @@ internal class FileExplorerViewModelTest {
             getFeatureFlagValueUseCase,
             getAncestorsIdsUseCase,
             getRootNodeIdUseCase,
+            monitorStorageOverQuotaUseCase,
         )
         // Set default behavior for monitorNodeUpdatesUseCase
         whenever(monitorNodeUpdatesUseCase()).thenReturn(kotlinx.coroutines.flow.emptyFlow())
@@ -168,6 +174,27 @@ internal class FileExplorerViewModelTest {
         initViewModel()
 
         assertThat(underTest.isImportingText(intent)).isFalse()
+    }
+
+    @ParameterizedTest(name = "is storage over quota: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that isStorageOverQuota returns the storage over quota state`(
+        isStorageOverQuota: Boolean,
+    ) = runTest {
+        whenever(monitorStorageOverQuotaUseCase()).thenReturn(flowOf(isStorageOverQuota))
+
+        initViewModel()
+
+        assertThat(underTest.isStorageOverQuota()).isEqualTo(isStorageOverQuota)
+    }
+
+    @Test
+    fun `test that isStorageOverQuota returns false when the check fails`() = runTest {
+        whenever(monitorStorageOverQuotaUseCase()).thenReturn(flow { throw RuntimeException() })
+
+        initViewModel()
+
+        assertThat(underTest.isStorageOverQuota()).isFalse()
     }
 
     @Test
