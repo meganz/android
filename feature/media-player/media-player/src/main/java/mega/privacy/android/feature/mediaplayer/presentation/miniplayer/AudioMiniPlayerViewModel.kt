@@ -20,8 +20,9 @@ import javax.inject.Inject
 /**
  * ViewModel behind the Compose mini player.
  *
- * The gateway connects to the session in its own `init`, so constructing this ViewModel opens a
- * `MediaController`. A host only does so while both audio player flags are on.
+ * The gateway opens a `MediaController` only while a playback session runs, so constructing this
+ * ViewModel before the first session does not connect to anything. A host only constructs it
+ * while both audio player flags are on.
  */
 @HiltViewModel
 internal class AudioMiniPlayerViewModel @Inject constructor(
@@ -32,6 +33,10 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
     /**
      * Tracked apart from [uiState] so that a session ending while nothing collects the bar — the
      * host activity in the background — is still recorded, and the next session reconnects.
+     *
+     * It starts as true because the gateway holds no controller until a session runs, which is
+     * the state this gate stands for. Starting as false would block the connection to the first
+     * session of the app's lifetime.
      */
     private val isSessionEnded: StateFlow<Boolean> =
         gateway.playerState
@@ -43,13 +48,14 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
                 Timber.e(it, "Failed to track the mini player session state")
                 emit(true)
             }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     init {
         // This ViewModel lives as long as its host activity, so it outlives the sessions it
         // shows. A MediaController dies with its session, and nothing reconnects it: the
-        // full-screen player reconnects the controller it owns, not this one. Without this the
-        // bar never comes back after the first session ends.
+        // full-screen player reconnects the controller it owns, not this one. This is also what
+        // opens the connection to the first session, because the gateway does not connect while
+        // no session runs. Without this the bar never appears.
         viewModelScope.launch {
             sessionSignals.sessionStarts
                 .filter { isSessionEnded.value }

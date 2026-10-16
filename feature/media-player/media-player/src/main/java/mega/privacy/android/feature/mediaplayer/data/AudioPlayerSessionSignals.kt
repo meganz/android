@@ -42,6 +42,10 @@ class AudioPlayerSessionSignals @Inject constructor() {
      * A MediaController does not survive the session it connected to, so a reader that outlived
      * the previous session reconnects on an emission. Buffering one keeps a signal that arrives
      * before the reader is collecting, and dropping the older of two says the same thing.
+     *
+     * Emit this only once the playback service is marked as running. A reader reconnects on the
+     * signal, and connecting is refused while no service runs, so an earlier emission is dropped
+     * and the reader stays disconnected until the next session.
      */
     val sessionStarts: SharedFlow<Unit> = _sessionStarts.asSharedFlow()
 

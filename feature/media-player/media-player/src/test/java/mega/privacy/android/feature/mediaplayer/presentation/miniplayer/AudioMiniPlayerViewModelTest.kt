@@ -229,6 +229,17 @@ class AudioMiniPlayerViewModelTest {
     }
 
     @Test
+    fun `test that the first session connects the controller when no session ran before`() =
+        runTest {
+            advanceUntilIdle()
+
+            sessionSignals.onSessionStarted()
+            advanceUntilIdle()
+
+            verify(gateway).reconnect()
+        }
+
+    @Test
     fun `test that a new session reconnects the controller once the previous one ended`() =
         runTest {
             underTest.uiState.test {
@@ -248,16 +259,19 @@ class AudioMiniPlayerViewModelTest {
     @Test
     fun `test that a new session reconnects the controller when the player state flow errors`() =
         runTest {
-            whenever(gateway.playerState).thenReturn(
+            // Its own gateway, because the ViewModel built in setUp also reconnects on the
+            // signal below and would be counted against a shared mock.
+            val failingGateway = mock<AudioMediaControllerGateway>()
+            whenever(failingGateway.playerState).thenReturn(
                 flow { throw IllegalStateException("controller disconnected") }
             )
-            underTest = AudioMiniPlayerViewModel(gateway, sessionSignals)
+            underTest = AudioMiniPlayerViewModel(failingGateway, sessionSignals)
             advanceUntilIdle()
 
             sessionSignals.onSessionStarted()
             advanceUntilIdle()
 
-            verify(gateway).reconnect()
+            verify(failingGateway).reconnect()
         }
 
     @Test

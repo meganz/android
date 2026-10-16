@@ -46,6 +46,10 @@ import kotlin.time.Duration.Companion.milliseconds
  * Connects to [AudioPlayerService] via a [MediaController], translates all [Player.Listener]
  * callbacks into [AudioControllerState] emissions, and polls position/duration every
  * [POSITION_POLLING_INTERVAL].
+ *
+ * A connection is only opened while [AudioPlayerService] runs, because connecting creates the
+ * service. An owner that outlives the sessions it shows must therefore reconnect when the next
+ * session starts.
  */
 internal class AudioMediaControllerFacade @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -78,6 +82,18 @@ internal class AudioMediaControllerFacade @Inject constructor(
 
     private fun connect() {
         if (isReleased) return
+        // Media3 binds the session service with BIND_AUTO_CREATE, so a connection attempt while
+        // no session runs creates AudioPlayerService for a player the user never opened. The
+        // mini player is composed on every screen, so it would reach here on every app launch.
+        // AudioPlayerService.start() marks the service as running before the system creates it,
+        // so the launch path in startService() is not blocked by this.
+        if (!AudioPlayerService.isRunning) {
+            // Logged because this is the only way the guard shows up: a reconnect that arrives
+            // before the service is marked as running is dropped here, and the symptom is a mini
+            // player that never appears.
+            Timber.d("Not connecting a MediaController, AudioPlayerService is not running")
+            return
+        }
         val sessionToken = runCatching {
             SessionToken(context, ComponentName(context, AudioPlayerService::class.java))
         }.getOrElse {
