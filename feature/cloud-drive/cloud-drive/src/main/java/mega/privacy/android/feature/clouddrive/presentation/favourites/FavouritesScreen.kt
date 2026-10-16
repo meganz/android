@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
@@ -16,21 +15,22 @@ import mega.android.core.ui.model.menu.MenuActionWithClick
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.action.rememberMultiNodeActionHandler
+import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionActionsEffect
 import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionModeBottomBar
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
-import mega.privacy.android.feature.clouddrive.presentation.favourites.model.FavouritesAction.DeselectAllItems
-import mega.privacy.android.feature.clouddrive.presentation.favourites.model.FavouritesAction.SelectAllItems
 import mega.privacy.android.feature.clouddrive.presentation.favourites.view.FavouritesContent
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
+import mega.privacy.android.navigation.contract.state.ReportSelectionMode
 import mega.privacy.android.navigation.contract.state.isMainNavBarRoot
 import mega.privacy.android.navigation.destination.FavouritesNavKey
 import mega.privacy.android.navigation.destination.SearchNavKey
 import mega.privacy.android.navigation.destination.TransfersNavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
+import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
 import mega.privacy.mobile.analytics.event.BackButtonPressedEvent
 import mega.privacy.mobile.analytics.event.FavouritesScreenEvent
 
@@ -60,33 +60,27 @@ fun FavouritesScreen(
         megaNavigator = megaNavigator,
     )
 
-    BackHandler(enabled = uiState.isInSelectionMode) {
-        viewModel.processAction(DeselectAllItems)
+    val selection = rememberNodeSelection(items = uiState.items)
+    ReportSelectionMode(isInSelectionMode = selection.isInSelectionMode)
+    NodeSelectionActionsEffect(
+        selection = selection,
+        nodeSourceType = NodeSourceType.FAVOURITES,
+        uiState = nodeOptionsActionUiState,
+        onIntent = nodeOptionsActionViewModel::processIntent,
+    )
+
+    BackHandler(enabled = selection.isInSelectionMode) {
+        selection.deselectAll()
     }
 
     LaunchedOnceEffect {
         Analytics.tracker.trackEvent(FavouritesScreenEvent)
     }
 
-
-    EventEffect(
-        event = nodeOptionsActionUiState.actionTriggeredEvent,
-        onConsumed = nodeOptionsActionViewModel::resetActionTriggered,
-        action = {
-            viewModel.processAction(DeselectAllItems)
-        }
-    )
-
     MegaScaffoldWithTopAppBarScrollBehavior(
         topBar = {
-            if (uiState.isInSelectionMode) {
-                NodeSelectionModeAppBar(
-                    count = uiState.selectedItemsCount,
-                    isAllSelected = uiState.isAllSelected,
-                    isSelecting = false,
-                    onSelectAllClicked = { viewModel.processAction(SelectAllItems) },
-                    onCancelSelectionClicked = { viewModel.processAction(DeselectAllItems) }
-                )
+            if (selection.isInSelectionMode) {
+                NodeSelectionModeAppBar(selection = selection)
             } else {
                 MegaTopAppBar(
                     title = "Favourites",
@@ -124,14 +118,13 @@ fun FavouritesScreen(
             NodeSelectionModeBottomBar(
                 availableActions = nodeOptionsActionUiState.availableActions,
                 visibleActions = nodeOptionsActionUiState.visibleActions,
-                visible = nodeOptionsActionUiState.visibleActions.isNotEmpty() && uiState.isInSelectionMode,
+                visible = nodeOptionsActionUiState.visibleActions.isNotEmpty() && selection.isInSelectionMode,
                 multiNodeActionHandler = selectionModeActionHandler,
-                selectedNodes = uiState.selectedNodes,
-                isSelecting = false,
+                selectedNodes = selection.selectedNodes,
+                isSelecting = selection.isSelecting,
             )
         },
         content = { innerPadding ->
-            @SuppressLint("ComposeViewModelForwarding")
             FavouritesContent(
                 navigationHandler = navigationHandler,
                 uiState = uiState,
@@ -140,7 +133,7 @@ fun FavouritesScreen(
                 onTransfer = onTransfer,
                 onSortNodes = viewModel::setCloudSortOrder,
                 showNodeOptionsBottomSheet = navigationHandler::navigate,
-                nodeOptionsActionViewModel = nodeOptionsActionViewModel,
+                selection = selection,
             )
         }
     )

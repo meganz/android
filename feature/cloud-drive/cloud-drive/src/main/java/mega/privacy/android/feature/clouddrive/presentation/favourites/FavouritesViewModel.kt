@@ -3,8 +3,6 @@ package mega.privacy.android.feature.clouddrive.presentation.favourites
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import de.palm.composestateevents.consumed
-import de.palm.composestateevents.triggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,13 +15,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
-import mega.privacy.android.domain.entity.node.TypedFileNode
-import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
@@ -36,9 +33,9 @@ import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.favourites.model.FavouritesAction
 import mega.privacy.android.feature.clouddrive.presentation.favourites.model.FavouritesUiState
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -48,7 +45,7 @@ class FavouritesViewModel @Inject constructor(
     private val getAllFavoritesUseCase: GetAllFavoritesUseCase,
     private val setViewTypeUseCase: SetViewType,
     private val monitorViewTypeUseCase: MonitorViewType,
-    private val nodeUiItemMapper: NodeUiItemMapper,
+    private val nodeViewItemMapper: NodeViewItemMapper,
     private val setCloudSortOrderUseCase: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val monitorSortCloudOrderUseCase: MonitorSortCloudOrderUseCase,
@@ -65,12 +62,14 @@ class FavouritesViewModel @Inject constructor(
         monitorCloudSortOrder()
     }
 
-    private fun excludeSensitivesFlow(): Flow<Boolean> = combine(
+    private fun hiddenNodesFlow(): Flow<HiddenNodes> = combine(
         monitorHiddenNodesEnabledUseCase().catch { Timber.e(it) },
         monitorShowHiddenItemsUseCase().catch { Timber.e(it) },
     ) { isHiddenNodesEnabled, showHiddenNodes ->
-        _uiState.update { it.copy(isHiddenNodesEnabled = isHiddenNodesEnabled) }
-        isHiddenNodesEnabled && !showHiddenNodes
+        HiddenNodes(
+            isEnabled = isHiddenNodesEnabled,
+            excludeSensitives = isHiddenNodesEnabled && !showHiddenNodes,
+        )
     }.distinctUntilChanged()
 
     /**
@@ -78,30 +77,18 @@ class FavouritesViewModel @Inject constructor(
      */
     fun processAction(action: FavouritesAction) {
         when (action) {
-            is FavouritesAction.ItemClicked -> onItemClicked(action.nodeUiItem)
-            is FavouritesAction.ItemLongClicked -> onItemLongClicked(action.nodeUiItem)
             is FavouritesAction.ChangeViewTypeClicked -> onChangeViewTypeClicked()
-            is FavouritesAction.OpenedFileNodeHandled -> onOpenedFileNodeHandled()
-            is FavouritesAction.SelectAllItems -> selectAllItems()
-            is FavouritesAction.DeselectAllItems -> deselectAllItems()
-            is FavouritesAction.NavigateToFolderEventConsumed -> onNavigateToFolderEventConsumed()
         }
     }
 
     private suspend fun loadNodes() {
         runCatching {
-            val excludeSensitives = excludeSensitivesFlow().first()
-            val nodes = getAllFavoritesUseCase(excludeSensitives = excludeSensitives).first()
-            val nodeUiItems = nodeUiItemMapper(
-                nodeList = nodes,
-                nodeSourceType = NodeSourceType.FAVOURITES,
-                highlightedNodeId = null,
-                highlightedNames = null,
-                existingItems = uiState.value.items,
-            )
+            val hiddenNodes = hiddenNodesFlow().first()
+            val nodes = getAllFavoritesUseCase(excludeSensitives = hiddenNodes.excludeSensitives).first()
+            val items = mapItems(nodes, hiddenNodes.isEnabled)
             _uiState.update { state ->
                 state.copy(
-                    items = nodeUiItems,
+                    items = items,
                     isLoading = false,
                 )
             }
@@ -112,28 +99,35 @@ class FavouritesViewModel @Inject constructor(
 
     private fun monitorFavourites() {
         viewModelScope.launch {
-            excludeSensitivesFlow()
-                .flatMapLatest { excludeSensitives ->
-                    getAllFavoritesUseCase(excludeSensitives = excludeSensitives)
+            hiddenNodesFlow()
+                .flatMapLatest { hiddenNodes ->
+                    getAllFavoritesUseCase(excludeSensitives = hiddenNodes.excludeSensitives)
                         .catch { Timber.e(it) }
+                        .map { nodes -> hiddenNodes.isEnabled to nodes }
                 }
-                .collectLatest { nodes ->
-                    val nodeUiItems = nodeUiItemMapper(
-                        nodeList = nodes,
-                        nodeSourceType = NodeSourceType.FAVOURITES,
-                        highlightedNodeId = null,
-                        highlightedNames = null,
-                        existingItems = uiState.value.items,
-                    )
+                .collectLatest { (isHiddenNodesEnabled, nodes) ->
+                    val items = mapItems(nodes, isHiddenNodesEnabled)
                     _uiState.update { state ->
                         state.copy(
-                            items = nodeUiItems,
+                            items = items,
                             isLoading = false
                         )
                     }
                 }
         }
     }
+
+    private suspend fun mapItems(
+        nodes: List<TypedNode>,
+        isHiddenNodesEnabled: Boolean,
+    ): List<NodeViewItem<TypedNode>> = nodeViewItemMapper(
+        nodeList = nodes,
+        nodeSourceType = NodeSourceType.FAVOURITES,
+        highlightedNodeId = null,
+        isHiddenNodesEnabled = isHiddenNodesEnabled,
+        highlightedNames = null,
+        isContactVerificationOn = false,
+    )
 
     internal fun setCloudSortOrder(sortConfiguration: NodeSortConfiguration) {
         viewModelScope.launch {
@@ -168,86 +162,6 @@ class FavouritesViewModel @Inject constructor(
     }
 
     /**
-     * Handle item click - navigate to folder if it's a folder
-     */
-    private fun onItemClicked(nodeUiItem: NodeUiItem<TypedNode>) {
-        if (uiState.value.isInSelectionMode) {
-            toggleItemSelection(nodeUiItem)
-            return
-        }
-        when (nodeUiItem.node) {
-            is TypedFolderNode -> {
-                _uiState.update { state ->
-                    state.copy(
-                        navigateToFolderEvent = triggered(nodeUiItem.node)
-                    )
-                }
-            }
-
-            is TypedFileNode -> {
-                _uiState.update { state ->
-                    state.copy(
-                        openedFileNode = nodeUiItem.node as TypedFileNode
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * Consume navigation event
-     */
-    private fun onNavigateToFolderEventConsumed() {
-        _uiState.update { state ->
-            state.copy(navigateToFolderEvent = consumed())
-        }
-    }
-
-    /**
-     * Handle item long click - toggle selection state
-     */
-    private fun onItemLongClicked(nodeUiItem: NodeUiItem<TypedNode>) {
-        toggleItemSelection(nodeUiItem)
-    }
-
-    private fun toggleItemSelection(nodeUiItem: NodeUiItem<TypedNode>) {
-        val updatedItems = uiState.value.items.map { item ->
-            if (item.node.id == nodeUiItem.node.id) {
-                item.copy(isSelected = !item.isSelected)
-            } else {
-                item
-            }
-        }
-        _uiState.update { state ->
-            state.copy(items = updatedItems)
-        }
-    }
-
-    /**
-     * Deselect all items and reset selection state
-     */
-    private fun deselectAllItems() {
-        val updatedItems = uiState.value.items.map { it.copy(isSelected = false) }
-        _uiState.update { state ->
-            state.copy(
-                items = updatedItems,
-            )
-        }
-    }
-
-    /**
-     * Select all items
-     */
-    private fun selectAllItems() {
-        val updatedItems = uiState.value.items.map { it.copy(isSelected = true) }
-        _uiState.update { state ->
-            state.copy(
-                items = updatedItems,
-            )
-        }
-    }
-
-    /**
      * This method will toggle node view type between list and grid.
      */
     private fun onChangeViewTypeClicked() {
@@ -274,13 +188,5 @@ class FavouritesViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Handle the event when a file node is opened
-     */
-    private fun onOpenedFileNodeHandled() {
-        _uiState.update { state ->
-            state.copy(openedFileNode = null)
-        }
-    }
-
+    private data class HiddenNodes(val isEnabled: Boolean, val excludeSensitives: Boolean)
 }
