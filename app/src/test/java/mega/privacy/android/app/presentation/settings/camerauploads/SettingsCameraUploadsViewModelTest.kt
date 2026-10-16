@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -113,10 +114,12 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyValueClass
 import org.mockito.kotlin.atLeast
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -292,6 +295,8 @@ internal class SettingsCameraUploadsViewModelTest {
         uploadOption: UploadOption = UploadOption.PHOTOS,
         videoQuality: VideoQuality = VideoQuality.ORIGINAL,
         enableCameraUploadsStatus: EnableCameraUploadsStatus = EnableCameraUploadsStatus.CAN_ENABLE_CAMERA_UPLOADS,
+        accountCheckGate: CompletableDeferred<Unit>? = null,
+        accountCheckError: Throwable? = null,
     ) {
         val cameraUploadsFolderNode = mock<TypedFolderNode> {
             on { id }.thenReturn(NodeId(123456L))
@@ -330,6 +335,15 @@ internal class SettingsCameraUploadsViewModelTest {
         whenever(checkEnableCameraUploadsStatusUseCase()).thenReturn(
             enableCameraUploadsStatus
         )
+        if (accountCheckGate != null || accountCheckError != null) {
+            checkEnableCameraUploadsStatusUseCase.stub {
+                onBlocking { invoke() }.doSuspendableAnswer {
+                    accountCheckGate?.await()
+                    accountCheckError?.let { throw it }
+                    enableCameraUploadsStatus
+                }
+            }
+        }
         whenever(hasLocalFolderConflictWithSyncUseCase(any())).thenReturn(false)
         wheneverBlocking {
             isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
@@ -776,6 +790,63 @@ internal class SettingsCameraUploadsViewModelTest {
 
                 verify(startCameraUploadUseCase).invoke()
                 verify(listenToNewMediaUseCase).invoke(forceEnqueue = false)
+            }
+
+        @Test
+        fun `test that isCameraUploadsEnabled is set before checkEnableCameraUploadsStatusUseCase returns`() =
+            runTest {
+                val accountCheckGate = CompletableDeferred<Unit>()
+
+                initializeUnderTest(
+                    isCameraUploadsEnabled = true,
+                    accountCheckGate = accountCheckGate,
+                )
+
+                underTest.uiState.test {
+                    assertThat(awaitItem().isCameraUploadsEnabled).isTrue()
+                }
+
+                accountCheckGate.complete(Unit)
+            }
+
+        @Test
+        fun `test that camera uploads and media uploads are set to false when the account check returns a disallowed status`() =
+            runTest {
+                val accountCheckGate = CompletableDeferred<Unit>()
+
+                initializeUnderTest(
+                    isCameraUploadsEnabled = true,
+                    isMediaUploadsEnabled = true,
+                    enableCameraUploadsStatus = EnableCameraUploadsStatus.SHOW_SUSPENDED_BUSINESS_ACCOUNT_PROMPT,
+                    accountCheckGate = accountCheckGate,
+                )
+
+                underTest.uiState.test {
+                    val beforeTheCheck = awaitItem()
+                    assertThat(beforeTheCheck.isCameraUploadsEnabled).isTrue()
+                    assertThat(beforeTheCheck.isMediaUploadsEnabled).isTrue()
+
+                    accountCheckGate.complete(Unit)
+
+                    val afterTheCheck = awaitItem()
+                    assertThat(afterTheCheck.isCameraUploadsEnabled).isFalse()
+                    assertThat(afterTheCheck.isMediaUploadsEnabled).isFalse()
+                }
+            }
+
+        @Test
+        fun `test that isCameraUploadsEnabled keeps the stored value when the account check throws`() =
+            runTest {
+                initializeUnderTest(
+                    isCameraUploadsEnabled = true,
+                    accountCheckError = RuntimeException(),
+                )
+
+                underTest.uiState.test {
+                    val state = awaitItem()
+                    assertThat(state.isCameraUploadsEnabled).isTrue()
+                    assertThat(state.snackbarMessage).isEqualTo(consumed())
+                }
             }
 
         @ParameterizedTest(name = "when isCameraUploadsEnabledUseCase returns {0}, and checkEnableCameraUploadsStatusUseCase returns {1}")

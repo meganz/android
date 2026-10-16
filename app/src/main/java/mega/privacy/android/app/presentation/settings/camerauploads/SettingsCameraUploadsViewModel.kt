@@ -266,23 +266,24 @@ internal class SettingsCameraUploadsViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 preparePrimaryFolderPathUseCase()
-                val isCameraUploadsEnabledDeferred = async {
-                    isCameraUploadsEnabledUseCase().takeIf { it }?.let {
-                        val status = checkEnableCameraUploadsStatusUseCase()
-                        val isEnableCameraUploads = status in listOf(
-                            EnableCameraUploadsStatus.CAN_ENABLE_CAMERA_UPLOADS,
-                            EnableCameraUploadsStatus.SHOW_REGULAR_BUSINESS_ACCOUNT_PROMPT
-                        )
-                        if (isEnableCameraUploads) {
-                            true
-                        } else {
-                            onCameraUploadsStateChanged(false)
-                            false
-                        }
-                    } == true
+
+                val isCameraUploadsEnabled = isCameraUploadsEnabledUseCase()
+                val isMediaUploadsEnabled =
+                    if (isCameraUploadsEnabled) isMediaUploadsEnabledUseCase() else false
+
+                // Published on its own, ahead of the reads below, because the screen draws
+                // Camera Uploads as off until it arrives and the folder names below are
+                // resolved from Cloud Drive nodes.
+                _uiState.update {
+                    it.copy(
+                        isCameraUploadsEnabled = isCameraUploadsEnabled,
+                        isMediaUploadsEnabled = isMediaUploadsEnabled,
+                    )
+                }
+                if (isCameraUploadsEnabled) {
+                    disableCameraUploadsWhenTheAccountCannotRunIt()
                 }
 
-                val isMediaUploadsEnabledDeferred = async { isMediaUploadsEnabledUseCase() }
                 val maximumNonChargingVideoCompressionSize =
                     async { getVideoCompressionSizeLimitUseCase() }
                 val primaryFolderNode = async { getPrimaryFolderNodeUseCase() }
@@ -299,17 +300,8 @@ internal class SettingsCameraUploadsViewModel @Inject constructor(
                 val uploadConnectionType = async { getUploadConnectionType() }
                 val videoQuality = async { getUploadVideoQualityUseCase() }
 
-                val isCameraUploadsEnabled = isCameraUploadsEnabledDeferred.await()
-                val isMediaUploadsEnabled = if (isCameraUploadsEnabled) {
-                    isMediaUploadsEnabledDeferred.await()
-                } else {
-                    false
-                }
-
                 _uiState.update {
                     it.copy(
-                        isCameraUploadsEnabled = isCameraUploadsEnabled,
-                        isMediaUploadsEnabled = isMediaUploadsEnabled,
                         maximumNonChargingVideoCompressionSize = maximumNonChargingVideoCompressionSize.await(),
                         primaryFolderName = primaryFolderNode.await()?.name,
                         primaryFolderPath = primaryFolderPath.await(),
@@ -327,6 +319,40 @@ internal class SettingsCameraUploadsViewModel @Inject constructor(
             }.onFailure { exception ->
                 Timber.e(exception, "An error occurred when initializing Settings Camera Uploads")
             }
+        }
+    }
+
+    /**
+     * Turns Camera Uploads off when the Account is not allowed to run it.
+     *
+     * This runs after the stored state is on screen, and not before it, because
+     * [CheckEnableCameraUploadsStatusUseCase] refreshes the Account details over the network.
+     * Only a Business Account that is no longer active changes anything here, because every
+     * other Account gets CAN_ENABLE_CAMERA_UPLOADS, so waiting for the answer showed all Users
+     * a wrong state to catch a case that applies to few of them.
+     */
+    private fun disableCameraUploadsWhenTheAccountCannotRunIt() {
+        viewModelScope.launch {
+            runCatching { checkEnableCameraUploadsStatusUseCase() }
+                .onSuccess { status ->
+                    val canRunCameraUploads = status in listOf(
+                        EnableCameraUploadsStatus.CAN_ENABLE_CAMERA_UPLOADS,
+                        EnableCameraUploadsStatus.SHOW_REGULAR_BUSINESS_ACCOUNT_PROMPT,
+                    )
+                    // The User can switch Camera Uploads off while this check is running,
+                    // because the screen is interactive by then. Only disable what is still
+                    // enabled, because disableCameraUploads() stops the uploads, broadcasts and
+                    // tracks an analytics event, and must not do any of that twice.
+                    if (!canRunCameraUploads && _uiState.value.isCameraUploadsEnabled) {
+                        setCameraUploadsEnabled(false)
+                        onCameraUploadsStateChanged(false)
+                    }
+                }.onFailure { exception ->
+                    Timber.e(
+                        exception,
+                        "An error occurred when checking if the Account can run Camera Uploads",
+                    )
+                }
         }
     }
 
