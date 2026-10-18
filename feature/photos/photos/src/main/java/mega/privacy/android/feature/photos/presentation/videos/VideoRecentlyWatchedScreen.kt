@@ -36,7 +36,6 @@ import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.core.formatter.formatFileSize
-import mega.privacy.android.core.nodecomponents.mapper.NodeSourceTypeToViewTypeMapper
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
@@ -49,6 +48,7 @@ import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQ
 import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.shared.nodes.components.NodeLabelCircle
 import mega.privacy.android.shared.nodes.components.NodesViewSkeleton
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import mega.privacy.android.shared.resources.R as sharedR
 import java.time.LocalDate
 import java.time.ZoneId
@@ -65,7 +65,6 @@ internal fun VideoRecentlyWatchedRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val clearVideosRecentlyWatched by viewModel.clearRecentlyWatchedEvent.collectAsStateWithLifecycle()
     val navigateEvent by viewModel.navigateToVideoPlayerEvent.collectAsStateWithLifecycle()
-    val nodeSourceTypeToViewTypeMapper = remember { NodeSourceTypeToViewTypeMapper() }
 
     EventEffect(
         event = clearVideosRecentlyWatched,
@@ -87,7 +86,7 @@ internal fun VideoRecentlyWatchedRoute(
             val navKey = LegacyMediaPlayerNavKey(
                 nodeHandle = item.id.longValue,
                 nodeContentUri = uri,
-                nodeSourceType = nodeSourceTypeToViewTypeMapper(NodeSourceType.SEARCH),
+                nodeSourceType = NodeSourceTypeInt.SEARCH_BY_ADAPTER,
                 isFolderLink = false,
                 fileName = item.name,
                 parentHandle = item.parentId.longValue,
