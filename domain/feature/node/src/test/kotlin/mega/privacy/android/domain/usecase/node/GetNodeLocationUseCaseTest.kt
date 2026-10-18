@@ -10,7 +10,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
@@ -52,10 +52,7 @@ class GetNodeLocationUseCaseTest {
     }
 
     @ParameterizedTest
-    @EnumSource(
-        NodeSourceType::class,
-        names = ["CLOUD_DRIVE", "RUBBISH_BIN", "BACKUPS", "INCOMING_SHARES"],
-    )
+    @MethodSource("provideNodeSourceTypes")
     fun `test that correct node location is returned`(
         nodeSourceType: NodeSourceType,
     ) = runTest {
@@ -99,4 +96,11 @@ class GetNodeLocationUseCaseTest {
 
         assertThat(underTest(node)).isEqualTo(expected)
     }
+
+    private fun provideNodeSourceTypes() = listOf(
+        NodeSourceType.CLOUD_DRIVE,
+        NodeSourceType.RUBBISH_BIN,
+        NodeSourceType.BACKUPS,
+        NodeSourceType.INCOMING_SHARES,
+    )
 }

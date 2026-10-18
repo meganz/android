@@ -15,7 +15,7 @@ import mega.privacy.android.navigation.destination.SharesNavKey
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 
@@ -38,7 +38,7 @@ class NodeDestinationMapperTest {
     }
 
     @ParameterizedTest
-    @EnumSource(NodeSourceType::class, names = ["CLOUD_DRIVE", "RUBBISH_BIN", "INCOMING_SHARES"])
+    @MethodSource("provideRootNodeSourceTypes")
     fun `test that if node is in root node, ancestor nav keys are not added`(
         nodeSourceType: NodeSourceType,
     ) {
@@ -64,7 +64,7 @@ class NodeDestinationMapperTest {
     }
 
     @ParameterizedTest
-    @EnumSource(NodeSourceType::class, names = ["CLOUD_DRIVE", "RUBBISH_BIN", "INCOMING_SHARES"])
+    @MethodSource("provideRootNodeSourceTypes")
     fun `test that if node is NOT in root node, ancestor nav keys are also added`(
         nodeSourceType: NodeSourceType,
     ) {
@@ -112,4 +112,10 @@ class NodeDestinationMapperTest {
 
         assertThat(underTest.invoke(nodeLocation)).isEqualTo(expected)
     }
+
+    private fun provideRootNodeSourceTypes() = listOf(
+        NodeSourceType.CLOUD_DRIVE,
+        NodeSourceType.RUBBISH_BIN,
+        NodeSourceType.INCOMING_SHARES,
+    )
 }

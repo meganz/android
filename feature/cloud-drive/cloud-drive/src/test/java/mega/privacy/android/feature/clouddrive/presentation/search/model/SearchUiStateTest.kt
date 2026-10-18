@@ -26,7 +26,36 @@ class SearchUiStateTest {
             NodeSourceType.HOME,
             NodeSourceType.FOLDER_LINK,
         )
-        NodeSourceType.entries.forEach { sourceType ->
+        listOf(
+            NodeSourceType.HOME,
+            NodeSourceType.CLOUD_DRIVE,
+            NodeSourceType.LINKS,
+            NodeSourceType.RUBBISH_BIN,
+            NodeSourceType.BACKUPS,
+            NodeSourceType.OUTGOING_SHARES,
+            NodeSourceType.INCOMING_SHARES,
+            NodeSourceType.FAVOURITES,
+            NodeSourceType.DOCUMENTS,
+            NodeSourceType.AUDIO,
+            NodeSourceType.OTHER,
+            NodeSourceType.OFFLINE,
+            NodeSourceType.VIDEOS,
+            NodeSourceType.SEARCH,
+            NodeSourceType.VIDEO_PLAYLISTS,
+            NodeSourceType.RECENTS_BUCKET,
+            NodeSourceType.TIMELINE,
+            NodeSourceType.VIDEO_RECENTLY_WATCHED,
+            NodeSourceType.FOLDER_LINK,
+            NodeSourceType.FILE_LINK,
+            NodeSourceType.CHAT,
+            NodeSourceType.MEDIA_PLAYER_DEFAULT,
+            NodeSourceType.MEDIA_PLAYER_VERSIONS,
+            NodeSourceType.VERSIONS,
+            NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
+            NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
+            NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
+            NodeSourceType.ZIP_BROWSER,
+        ).forEach { sourceType ->
             val state = SearchUiState(nodeSourceType = sourceType)
             assertThat(state.isFilterAllowed).isEqualTo(sourceType in allowed)
         }
