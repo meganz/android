@@ -41,6 +41,7 @@ import mega.privacy.android.navigation.destination.InviteContactNavKey
 import mega.privacy.android.navigation.destination.NewChatNavKey
 import mega.privacy.android.navigation.destination.OpenLinkDialogNavKey
 import mega.privacy.android.navigation.destination.ShowChatMessagesNavKey
+import mega.privacy.mobile.analytics.event.ArchivedChatsMenuItemEvent
 import mega.privacy.mobile.analytics.event.ChatTabFABPressedEvent
 import mega.privacy.mobile.analytics.event.InviteFriendsPressedEvent
 import mega.privacy.mobile.analytics.event.JoinMeetingPressedEvent
@@ -155,7 +156,10 @@ fun ChatListEntry(
             )
             viewModel.onMeetingActionSelected(action)
         },
-        onArchivedClick = { navigationHandler.navigate(ArchivedChatsNavKey) },
+        onArchivedClick = {
+            Analytics.tracker.trackEvent(ArchivedChatsMenuItemEvent)
+            navigationHandler.navigate(ArchivedChatsNavKey)
+        },
         onOpenLinkClick = { navigationHandler.navigate(OpenLinkDialogNavKey()) },
         onSearchQueryChange = viewModel::onSearchQueryChange,
         resolveChatRoomActions = viewModel::getBulkChatRoomActions,
