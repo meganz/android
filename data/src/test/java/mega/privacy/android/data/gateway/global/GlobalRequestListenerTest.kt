@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mega.privacy.android.data.facade.security.SetLogoutFlagWrapper
 import mega.privacy.android.data.gateway.AppEventGateway
-import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.domain.usecase.account.GetFullAccountInfoUseCase
 import mega.privacy.android.domain.usecase.account.ResetAccountDetailsTimeStampUseCase
 import mega.privacy.android.domain.usecase.account.SetLoggedOutFromAnotherLocationUseCase
@@ -32,11 +31,12 @@ import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaChatApiAndroid
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaRequest
-import nz.mega.sdk.MegaUser
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -58,9 +58,7 @@ class GlobalRequestListenerTest {
     private val userAttributeDatabaseUpdater = mock<UserAttributeDatabaseUpdater>()
     private val setupMegaChatApiWrapper = mock<SetupMegaChatApiWrapper>()
     private val megaChatApi = mock<MegaChatApiAndroid>()
-    private val localStorageGateway = mock<MegaLocalStorageGateway>()
     private val megaApi = mock<MegaApiAndroid>()
-    private val ioDispatcher = UnconfinedTestDispatcher()
     private val applicationScope = TestScope(UnconfinedTestDispatcher())
     private val getFullAccountInfoUseCase = mock<GetFullAccountInfoUseCase>()
     private val broadcastFetchNodesFinishUseCase = mock<BroadcastFetchNodesFinishUseCase>()
@@ -81,11 +79,6 @@ class GlobalRequestListenerTest {
     private val setIsUnverifiedBusinessAccountUseCase = mock<SetUnverifiedBusinessAccountUseCase>()
     private val getChatFilesFolderIdUseCase = mock<GetChatFilesFolderIdUseCase>()
 
-    // Test data
-    private val testEmail = "test@example.com"
-    private val testFirstName = "John"
-    private val testLastName = "Doe"
-    private val testUserHandle = 12345L
     private val testDispatcher = StandardTestDispatcher()
 
     @BeforeEach
@@ -98,10 +91,8 @@ class GlobalRequestListenerTest {
             userAttributeDatabaseUpdater = userAttributeDatabaseUpdater,
             setupMegaChatApiWrapper = setupMegaChatApiWrapper,
             megaChatApi = megaChatApi,
-            localStorageGateway = localStorageGateway,
             megaApi = megaApi,
             applicationScope = applicationScope,
-            ioDispatcher = ioDispatcher,
             getFullAccountInfoUseCase = getFullAccountInfoUseCase,
             broadcastFetchNodesFinishUseCase = broadcastFetchNodesFinishUseCase,
             localLogoutAppUseCase = localLogoutAppUseCase,
@@ -125,7 +116,7 @@ class GlobalRequestListenerTest {
         reset(
             appEventGateway, setLogoutFlagWrapper, userAttributeDatabaseUpdater,
             setupMegaChatApiWrapper, megaChatApi,
-            localStorageGateway, megaApi, getFullAccountInfoUseCase,
+            megaApi, getFullAccountInfoUseCase,
             broadcastFetchNodesFinishUseCase, localLogoutAppUseCase,
             setupDeviceNameUseCase, broadcastBusinessAccountExpiredUseCase,
             loginMutex, updatePushNotificationSettingsUseCase,
@@ -393,143 +384,26 @@ class GlobalRequestListenerTest {
             verify(setupMegaChatApiWrapper).invoke()
         }
 
-    @Test
-    fun `test onRequestFinish with GET_ATTR_USER request for first name updates non-contact in database`() =
-        runTest {
-            val request = mock<MegaRequest> {
-                on { type } doReturn MegaRequest.TYPE_GET_ATTR_USER
-                on { paramType } doReturn MegaApiJava.USER_ATTR_FIRSTNAME
-                on { email } doReturn testEmail
-                on { text } doReturn testFirstName
-            }
-            val error = mock<MegaError> {
-                on { errorCode } doReturn MegaError.API_OK
-            }
-            val user = mock<MegaUser> {
-                on { handle } doReturn testUserHandle
-                on { visibility } doReturn MegaUser.VISIBILITY_UNKNOWN
-            }
-
-            whenever(megaApi.getContact(testEmail)).doReturn(user)
-
-            underTest.onRequestFinish(mock<MegaApiJava>(), request, error)
-
-            verify(localStorageGateway).setNonContactEmail(testUserHandle, testEmail)
-            verify(localStorageGateway).setNonContactFirstName(testUserHandle, testFirstName)
+    @ParameterizedTest(name = "paramType {0}")
+    @ValueSource(ints = [MegaApiJava.USER_ATTR_FIRSTNAME, MegaApiJava.USER_ATTR_LASTNAME])
+    fun `test that onRequestFinish does not look up the user when GET_ATTR_USER returns a name`(
+        paramType: Int,
+    ) = runTest {
+        val request = mock<MegaRequest> {
+            on { type } doReturn MegaRequest.TYPE_GET_ATTR_USER
+            on { this.paramType } doReturn paramType
+            on { email } doReturn "test@example.com"
+            on { text } doReturn "John"
+        }
+        val error = mock<MegaError> {
+            on { errorCode } doReturn MegaError.API_OK
         }
 
-    @Test
-    fun `test onRequestFinish with GET_ATTR_USER request for last name updates non-contact in database`() =
-        runTest {
-            val request = mock<MegaRequest> {
-                on { type } doReturn MegaRequest.TYPE_GET_ATTR_USER
-                on { paramType } doReturn MegaApiJava.USER_ATTR_LASTNAME
-                on { email } doReturn testEmail
-                on { text } doReturn testLastName
-            }
-            val error = mock<MegaError> {
-                on { errorCode } doReturn MegaError.API_OK
-            }
-            val user = mock<MegaUser> {
-                on { handle } doReturn testUserHandle
-                on { visibility } doReturn MegaUser.VISIBILITY_UNKNOWN
-            }
+        underTest.onRequestFinish(mock<MegaApiJava>(), request, error)
+        advanceUntilIdle()
 
-            whenever(megaApi.getContact(testEmail)).doReturn(user)
-
-            underTest.onRequestFinish(mock<MegaApiJava>(), request, error)
-
-            verify(localStorageGateway).setNonContactLastName(testUserHandle, testLastName)
-        }
-
-    @Test
-    fun `test onRequestFinish with GET_ATTR_USER request for visible contact does not update database`() =
-        runTest {
-            val request = mock<MegaRequest> {
-                on { type } doReturn MegaRequest.TYPE_GET_ATTR_USER
-                on { paramType } doReturn MegaApiJava.USER_ATTR_FIRSTNAME
-                on { email } doReturn testEmail
-                on { text } doReturn testFirstName
-            }
-            val api = mock<MegaApiJava>()
-            val error = mock<MegaError> {
-                on { errorCode } doReturn MegaError.API_OK
-            }
-            val user = mock<MegaUser> {
-                on { handle } doReturn testUserHandle
-                on { visibility } doReturn MegaUser.VISIBILITY_VISIBLE
-            }
-
-            whenever(api.getContact(testEmail)).doReturn(user)
-
-            underTest.onRequestFinish(api, request, error)
-
-            verify(localStorageGateway, never()).setNonContactEmail(any(), any())
-            verify(localStorageGateway, never()).setNonContactFirstName(any(), any())
-        }
-
-    @Test
-    fun `test onRequestFinish with GET_ATTR_USER request when user is null does not update database`() =
-        runTest {
-            val request = mock<MegaRequest> {
-                on { type } doReturn MegaRequest.TYPE_GET_ATTR_USER
-                on { paramType } doReturn MegaApiJava.USER_ATTR_FIRSTNAME
-                on { email } doReturn testEmail
-                on { text } doReturn testFirstName
-            }
-            val api = mock<MegaApiJava>()
-            val error = mock<MegaError> {
-                on { errorCode } doReturn MegaError.API_OK
-            }
-
-            whenever(api.getContact(testEmail)).doReturn(null)
-
-            underTest.onRequestFinish(api, request, error)
-
-            verify(localStorageGateway, never()).setNonContactEmail(any(), any())
-            verify(localStorageGateway, never()).setNonContactFirstName(any(), any())
-        }
-
-    @Test
-    fun `test onRequestFinish with GET_ATTR_USER request when error is not API_OK does not update database`() =
-        runTest {
-            val request = mock<MegaRequest> {
-                on { type } doReturn MegaRequest.TYPE_GET_ATTR_USER
-                on { paramType } doReturn MegaApiJava.USER_ATTR_FIRSTNAME
-                on { email } doReturn testEmail
-                on { text } doReturn testFirstName
-            }
-            val api = mock<MegaApiJava>()
-            val error = mock<MegaError> {
-                on { errorCode } doReturn MegaError.API_EARGS
-            }
-
-            underTest.onRequestFinish(api, request, error)
-
-            verify(localStorageGateway, never()).setNonContactEmail(any(), any())
-            verify(localStorageGateway, never()).setNonContactFirstName(any(), any())
-        }
-
-    @Test
-    fun `test that handleGetAttrUserRequest does not crash when getContact throws`() =
-        runTest {
-            val request = mock<MegaRequest> {
-                on { type } doReturn MegaRequest.TYPE_GET_ATTR_USER
-                on { paramType } doReturn MegaApiJava.USER_ATTR_FIRSTNAME
-                on { email } doReturn testEmail
-                on { text } doReturn testFirstName
-            }
-            val error = mock<MegaError> {
-                on { errorCode } doReturn MegaError.API_OK
-            }
-
-            whenever(megaApi.getContact(testEmail)).thenThrow(RuntimeException("boom"))
-
-            underTest.onRequestFinish(mock<MegaApiJava>(), request, error)
-
-            verify(localStorageGateway, never()).setNonContactEmail(any(), any())
-            verify(localStorageGateway, never()).setNonContactFirstName(any(), any())
-        }
+        verifyNoInteractions(megaApi)
+    }
 
     @Test
     fun `test onRequestFinish with unknown request type does nothing`() = runTest {

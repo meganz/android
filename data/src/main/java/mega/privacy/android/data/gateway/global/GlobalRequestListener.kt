@@ -1,15 +1,12 @@
 package mega.privacy.android.data.gateway.global
 
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import mega.privacy.android.data.facade.security.SetLogoutFlagWrapper
 import mega.privacy.android.data.gateway.AppEventGateway
-import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.domain.qualifier.ApplicationScope
-import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.qualifier.LoginMutex
 import mega.privacy.android.domain.usecase.account.GetFullAccountInfoUseCase
 import mega.privacy.android.domain.usecase.account.ResetAccountDetailsTimeStampUseCase
@@ -30,7 +27,6 @@ import nz.mega.sdk.MegaChatApiAndroid
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaRequest
 import nz.mega.sdk.MegaRequestListenerInterface
-import nz.mega.sdk.MegaUser
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -44,7 +40,6 @@ import javax.inject.Inject
  * @property userAttributeDatabaseUpdater
  * @property setupMegaChatApiWrapper
  * @property megaChatApi
- * @property localStorageGateway
  * @property megaApi
  * @property applicationScope
  * @property getFullAccountInfoUseCase
@@ -68,10 +63,8 @@ internal class GlobalRequestListener @Inject constructor(
     private val userAttributeDatabaseUpdater: UserAttributeDatabaseUpdater,
     private val setupMegaChatApiWrapper: SetupMegaChatApiWrapper,
     private val megaChatApi: MegaChatApiAndroid,
-    private val localStorageGateway: MegaLocalStorageGateway,
     @MegaApi private val megaApi: MegaApiAndroid,
     @ApplicationScope private val applicationScope: CoroutineScope,
-    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val getFullAccountInfoUseCase: GetFullAccountInfoUseCase,
     private val broadcastFetchNodesFinishUseCase: BroadcastFetchNodesFinishUseCase,
     private val localLogoutAppUseCase: LocalLogoutAppUseCase,
@@ -131,47 +124,6 @@ internal class GlobalRequestListener @Inject constructor(
         when (request.type) {
             MegaRequest.TYPE_LOGOUT -> handleLogoutRequest(e, request, api)
             MegaRequest.TYPE_FETCH_NODES -> handleFetchNodeRequest(e)
-            MegaRequest.TYPE_GET_ATTR_USER -> handleGetAttrUserRequest(request, e)
-        }
-    }
-
-    private fun handleGetAttrUserRequest(request: MegaRequest, e: MegaError) {
-        if (e.errorCode == MegaError.API_OK) {
-            if (request.paramType == MegaApiJava.USER_ATTR_FIRSTNAME || request.paramType == MegaApiJava.USER_ATTR_LASTNAME) {
-                val paramType = request.paramType
-                val text = request.text
-                request.email?.let { email ->
-                    applicationScope.launch(ioDispatcher) {
-                        runCatching {
-                            megaApi.getContact(email)?.let { user ->
-                                Timber.d("User handle: ${user.handle}")
-                                Timber.d("Visibility: ${user.visibility}") //If user visibility == MegaUser.VISIBILITY_UNKNOWN then, non contact
-                                if (user.visibility != MegaUser.VISIBILITY_VISIBLE) {
-                                    Timber.d("Non-contact")
-                                    when (paramType) {
-                                        MegaApiJava.USER_ATTR_FIRSTNAME -> {
-                                            localStorageGateway.setNonContactEmail(user.handle, email)
-                                            localStorageGateway.setNonContactFirstName(user.handle, text)
-                                        }
-
-                                        MegaApiJava.USER_ATTR_LASTNAME -> {
-                                            localStorageGateway.setNonContactLastName(user.handle, text)
-                                        }
-
-                                        else -> {}
-                                    }
-                                } else {
-                                    Timber.d("The user is or was CONTACT:")
-                                }
-                            } ?: run {
-                                Timber.w("User is NULL")
-                            }
-                        }.onFailure {
-                            Timber.e(it, "Failed handling get-user-attr request (paramType=$paramType)")
-                        }
-                    }
-                }
-            }
         }
     }
 
