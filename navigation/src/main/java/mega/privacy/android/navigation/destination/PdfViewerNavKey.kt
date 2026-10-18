@@ -2,6 +2,7 @@ package mega.privacy.android.navigation.destination
 
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
+import kotlinx.parcelize.TypeParceler
 import kotlinx.serialization.Serializable
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
@@ -25,6 +26,7 @@ import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
  */
 @Serializable
 @Parcelize
+@TypeParceler<NodeSourceType, NodeSourceTypeParceler>()
 data class PdfViewerNavKey(
     val nodeHandle: Long = -1L,
     val contentUri: String,

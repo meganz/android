@@ -32,33 +32,8 @@ class GetSortOrderByNodeSourceTypeUseCase @Inject constructor(
         when (nodeSource) {
             NodeSourceType.LINKS -> getLinksSortOrderUseCase()
             NodeSourceType.INCOMING_SHARES -> getOthersSortOrder()
-            NodeSourceType.CLOUD_DRIVE,
-            NodeSourceType.HOME,
-            NodeSourceType.RUBBISH_BIN,
-            NodeSourceType.BACKUPS,
-            NodeSourceType.DOCUMENTS,
-            NodeSourceType.AUDIO,
-            NodeSourceType.FAVOURITES,
-            NodeSourceType.OUTGOING_SHARES,
-            NodeSourceType.OTHER,
-            NodeSourceType.VIDEOS,
-            NodeSourceType.SEARCH,
-            NodeSourceType.VIDEO_PLAYLISTS,
-            NodeSourceType.RECENTS_BUCKET,
-            NodeSourceType.FOLDER_LINK,
-            NodeSourceType.FILE_LINK,
-            NodeSourceType.VIDEO_RECENTLY_WATCHED,
-            NodeSourceType.CHAT,
-            NodeSourceType.MEDIA_PLAYER_DEFAULT,
-            NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
-            NodeSourceType.MEDIA_PLAYER_VERSIONS,
-            NodeSourceType.VERSIONS,
-            NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
-            NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
-            NodeSourceType.ZIP_BROWSER,
-                -> getCloudSortOrder()
-
             NodeSourceType.OFFLINE -> getOfflineSortOrder()
             NodeSourceType.TIMELINE -> SortOrder.ORDER_MODIFICATION_DESC
+            else -> getCloudSortOrder()
         }
 }

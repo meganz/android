@@ -42,7 +42,7 @@ internal fun NavGraphBuilder.nodeBottomSheetNavigation(
             handler = nodeActionHandler,
             navHostController = navHostController,
             nodeId = nodeId,
-            nodeSourceType = NodeSourceType.valueOf(sourceType),
+            nodeSourceType = NodeSourceType(sourceType),
             onDismiss = {
                 navHostController.navigateUp()
             },

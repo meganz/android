@@ -29,21 +29,9 @@ class NodeSourceTypeToViewTypeMapper @Inject constructor() {
         NodeSourceType.VIDEO_PLAYLISTS -> NodeSourceTypeInt.VIDEO_PLAYLISTS_ADAPTER
         NodeSourceType.VIDEO_RECENTLY_WATCHED -> NodeSourceTypeInt.VIDEO_RECENTLY_WATCHED_ADAPTER
         NodeSourceType.CHAT -> NodeSourceTypeInt.CHAT_ADAPTER
-
-        NodeSourceType.OTHER,
-        NodeSourceType.OFFLINE,
-        NodeSourceType.TIMELINE,
-        NodeSourceType.MEDIA_PLAYER_DEFAULT,
-        NodeSourceType.MEDIA_PLAYER_VERSIONS,
-        NodeSourceType.VERSIONS,
-        NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
-        NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
-        NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
-        NodeSourceType.ZIP_BROWSER,
-            -> null
-
         NodeSourceType.RECENTS_BUCKET -> NodeSourceTypeInt.RECENTS_BUCKET_ADAPTER
         NodeSourceType.FOLDER_LINK -> NodeSourceTypeInt.FOLDER_LINK_ADAPTER
         NodeSourceType.FILE_LINK -> NodeSourceTypeInt.FILE_LINK_ADAPTER
+        else -> null
     }
 }

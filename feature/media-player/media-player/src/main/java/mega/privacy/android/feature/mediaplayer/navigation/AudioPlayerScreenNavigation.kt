@@ -294,7 +294,7 @@ private fun HandleAudioPlayerNodeOptions(
 
     val nodeOptionsActionViewModel =
         hiltViewModel<NodeOptionsActionViewModel, NodeOptionsActionViewModel.Factory>(
-            key = nodeSourceType.name,
+            key = nodeSourceType.value,
             creationCallback = { it.create(nodeSourceType) }
         )
     val nodeActionHandler = rememberSingleNodeActionHandler(

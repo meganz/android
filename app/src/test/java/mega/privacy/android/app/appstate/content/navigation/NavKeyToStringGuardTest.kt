@@ -2,6 +2,7 @@ package mega.privacy.android.app.appstate.content.navigation
 
 import androidx.navigation3.runtime.NavKey
 import com.google.common.truth.Truth.assertWithMessage
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.uri.UriPath
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -95,6 +96,7 @@ class NavKeyToStringGuardTest {
         return when (klass) {
             String::class, CharSequence::class -> text
             UriPath::class -> UriPath(text)
+            NodeSourceType::class -> NodeSourceType.CLOUD_DRIVE
             File::class -> File(text)
             Long::class -> 1L
             Int::class -> 1

@@ -3,6 +3,7 @@ package mega.privacy.android.navigation.destination
 import android.os.Parcelable
 import androidx.navigation3.runtime.NavKey
 import kotlinx.parcelize.Parcelize
+import kotlinx.parcelize.TypeParceler
 import kotlinx.serialization.Serializable
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.navigation.contract.dialog.DialogNavKey
@@ -20,6 +21,7 @@ import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
  */
 @Serializable
 @Parcelize
+@TypeParceler<NodeSourceType, NodeSourceTypeParceler>()
 data class CloudDriveNavKey(
     val nodeHandle: Long = -1L,
     val nodeName: String? = null,
@@ -75,6 +77,7 @@ data class DriveSyncNavKey(
  */
 @Serializable
 @Parcelize
+@TypeParceler<NodeSourceType, NodeSourceTypeParceler>()
 data class CloudDriveMediaDiscoveryNavKey(
     val folderId: Long,
     val folderName: String,

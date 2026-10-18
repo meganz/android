@@ -259,7 +259,7 @@ internal fun VideoSectionScreen(
             keyboardController?.hide()
             navHostController.navigate(
                 route = nodeBottomSheetRoute.plus("/${item.id.longValue}")
-                    .plus("/${type.name}")
+                    .plus("/${type.value}")
             ) {
                 popUpTo(nodeBottomSheetRoute) { inclusive = true }
                 launchSingleTop = true
