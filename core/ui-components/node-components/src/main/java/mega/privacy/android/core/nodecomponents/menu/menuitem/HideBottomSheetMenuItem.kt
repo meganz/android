@@ -15,7 +15,6 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.core.nodecomponents.list.NodeActionListTile
 import mega.privacy.android.core.nodecomponents.menu.menuaction.HideMenuAction
-import mega.privacy.android.core.nodecomponents.menu.menuaction.HideOnboardingInfoMenuAction
 import mega.privacy.android.core.nodecomponents.model.BottomSheetClickHandler
 import mega.privacy.android.core.nodecomponents.model.NodeBottomSheetMenuItem
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
@@ -26,6 +25,7 @@ import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.node.IsHidingActionAllowedUseCase
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.navigation.destination.HiddenNodesOnboardingNavKey
 import mega.privacy.android.shared.resources.R as sharedR
 import javax.inject.Inject
 
@@ -36,7 +36,6 @@ import javax.inject.Inject
  */
 class HideBottomSheetMenuItem @Inject constructor(
     override val menuAction: HideMenuAction,
-    private val hideOnboardingInfoMenuAction: HideOnboardingInfoMenuAction,
     private val isHidingActionAllowedUseCase: IsHidingActionAllowedUseCase,
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
     private val getBusinessStatusUseCase: GetBusinessStatusUseCase,
@@ -68,7 +67,7 @@ class HideBottomSheetMenuItem @Inject constructor(
                         modifier = Modifier
                             .size(24.dp)
                             .clickable {
-                                handler.actionHandler(hideOnboardingInfoMenuAction, selectedNode)
+                                handler.navigationHandler.navigate(HiddenNodesOnboardingNavKey)
                             },
                         tint = IconColor.Secondary
                     )
