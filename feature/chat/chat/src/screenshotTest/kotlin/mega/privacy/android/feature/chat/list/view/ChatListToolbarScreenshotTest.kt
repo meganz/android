@@ -21,6 +21,27 @@ class ChatListToolbarScreenshotTest {
         AndroidThemeForPreviews {
             ChatListTopAppBar(
                 chatStatus = ChatStatus.Online,
+                isPresencePickerOpen = false,
+                isSearchAvailable = true,
+                hasArchivedChats = true,
+                navigationType = AppBarNavigationType.None,
+                onPresenceClick = {},
+                onSearchClick = {},
+                onArchivedClick = {},
+                onOpenLinkClick = {},
+                onDoNotDisturbClick = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun ChatListToolbarWithPresencePickerOpen() {
+        AndroidThemeForPreviews {
+            ChatListTopAppBar(
+                chatStatus = ChatStatus.Online,
+                isPresencePickerOpen = true,
                 isSearchAvailable = true,
                 hasArchivedChats = true,
                 navigationType = AppBarNavigationType.None,
@@ -40,6 +61,7 @@ class ChatListToolbarScreenshotTest {
         AndroidThemeForPreviews {
             ChatListTopAppBar(
                 chatStatus = ChatStatus.Away,
+                isPresencePickerOpen = false,
                 isSearchAvailable = false,
                 hasArchivedChats = false,
                 navigationType = AppBarNavigationType.None,
@@ -83,6 +105,7 @@ class ChatListToolbarScreenshotTest {
     private fun ChatListToolbarWithPresence(chatStatus: ChatStatus) {
         ChatListTopAppBar(
             chatStatus = chatStatus,
+            isPresencePickerOpen = false,
             isSearchAvailable = true,
             hasArchivedChats = true,
             navigationType = AppBarNavigationType.None,

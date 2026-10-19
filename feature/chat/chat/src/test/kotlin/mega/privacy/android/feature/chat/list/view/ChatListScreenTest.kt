@@ -38,6 +38,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import mega.android.core.ui.components.contact.state.ContactItemStatus
 import mega.android.core.ui.components.menu.TAG_TOP_APP_BAR_ACTIONS_SHOW_MORE
+import mega.android.core.ui.components.toolbar.MEGA_TOP_APP_BAR_SUBTITLE_CHEVRON_TAG
 import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.domain.entity.chat.ChatStatus
 import mega.privacy.android.domain.entity.chat.MeetingTooltipItem
@@ -634,6 +635,14 @@ class ChatListScreenTest {
         setupPopulatedScreen(showMeetingTab = false)
 
         composeRule.onNodeWithText(composeRule.activity.getString(sharedR.string.online_status))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that a chevron is shown next to the presence subtitle`() {
+        setupPopulatedScreen(showMeetingTab = false)
+
+        composeRule.onNodeWithTag(MEGA_TOP_APP_BAR_SUBTITLE_CHEVRON_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
     }
 

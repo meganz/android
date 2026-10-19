@@ -48,6 +48,7 @@ class WeblateChatListOverlayStringsScreenshotTest {
                 Column {
                     ChatListTopAppBar(
                         chatStatus = ChatStatus.Online,
+                        isPresencePickerOpen = false,
                         isSearchAvailable = true,
                         hasArchivedChats = true,
                         navigationType = AppBarNavigationType.None,

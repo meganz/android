@@ -176,6 +176,7 @@ internal fun ChatListScreen(
             actionsState = ChatListBulkActionsUiState.ShowingActions(selectionState.selectedChatIds)
         },
         onPresenceClick = { showStatusDialog = true },
+        isPresencePickerOpen = showStatusDialog,
         onDoNotDisturbClick = {
             if ((uiState as? ChatListUiState.Data)?.isDoNotDisturbEnabled == true) {
                 onDoNotDisturbEnabledClick()
@@ -252,6 +253,7 @@ internal fun ChatListScreen(
  * @param onCancelSelection Callback when selection mode is dismissed.
  * @param onBulkActionsClick Callback when the bulk actions overflow is pressed.
  * @param onPresenceClick Callback when the user asks to change their presence.
+ * @param isPresencePickerOpen Whether the presence picker is shown.
  * @param onDoNotDisturbClick Callback when the do-not-disturb action is picked.
  * @param onMeetingTooltipShown Callback with the tooltip to offer after the current one was seen.
  */
@@ -284,6 +286,7 @@ internal fun ChatListScreenContent(
     onCancelSelection: () -> Unit = {},
     onBulkActionsClick: () -> Unit = {},
     onPresenceClick: () -> Unit = {},
+    isPresencePickerOpen: Boolean = false,
     onDoNotDisturbClick: () -> Unit = {},
     onMeetingTooltipShown: (MeetingTooltipItem) -> Unit = {},
 ) {
@@ -332,6 +335,7 @@ internal fun ChatListScreenContent(
                     hasArchivedChats = (uiState as? ChatListUiState.Data)?.hasArchivedChats
                         ?: false,
                     navigationType = navigationType,
+                    isPresencePickerOpen = isPresencePickerOpen,
                     onPresenceClick = onPresenceClick,
                     onSearchClick = { onSearchModeChange(true) },
                     onArchivedClick = onArchivedClick,

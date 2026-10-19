@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.components.toolbar.MegaTopAppBarSubtitleChevron
 import mega.android.core.ui.model.menu.MenuAction
 import mega.android.core.ui.model.menu.MenuActionWithoutIcon
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -33,6 +34,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  *
  * @param chatStatus Presence the user is currently publishing, or null while it is still being
  * resolved; the subtitle is then omitted.
+ * @param isPresencePickerOpen Whether the presence picker is shown, so that the subtitle chevron
+ * points up.
  * @param isSearchAvailable Whether there is anything worth searching.
  * @param hasArchivedChats Whether the user has any archived chat.
  * @param navigationType Navigation affordance of the app bar.
@@ -46,6 +49,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 @Composable
 internal fun ChatListTopAppBar(
     chatStatus: ChatStatus?,
+    isPresencePickerOpen: Boolean,
     isSearchAvailable: Boolean,
     hasArchivedChats: Boolean,
     navigationType: AppBarNavigationType,
@@ -65,6 +69,9 @@ internal fun ChatListTopAppBar(
             .testTag(CHAT_LIST_TOP_BAR_TAG),
         title = stringResource(sharedR.string.general_chats_label),
         subtitle = chatStatus?.labelId()?.let { stringResource(it) },
+        subtitleTrailingContent = {
+            MegaTopAppBarSubtitleChevron(isExpanded = isPresencePickerOpen)
+        },
         navigationType = navigationType,
         trailingIcons = {
             if (isSearchAvailable) {
@@ -164,6 +171,7 @@ private fun ChatListTopAppBarPreview() {
     AndroidThemeForPreviews {
         ChatListTopAppBar(
             chatStatus = ChatStatus.Online,
+            isPresencePickerOpen = false,
             isSearchAvailable = true,
             hasArchivedChats = true,
             navigationType = AppBarNavigationType.None,
@@ -182,6 +190,7 @@ private fun ChatListTopAppBarWithoutActionsPreview() {
     AndroidThemeForPreviews {
         ChatListTopAppBar(
             chatStatus = null,
+            isPresencePickerOpen = false,
             isSearchAvailable = false,
             hasArchivedChats = false,
             navigationType = AppBarNavigationType.None,
