@@ -1895,7 +1895,7 @@ class MeetingActivityViewModel @Inject constructor(
                         )
                     }.onSuccess { chatCall ->
                         chatManagement.removeJoiningCallChatId(chatId)
-                        rtcAudioManagerController.removeRTCAudioManagerRingIn()
+                        rtcAudioManagerController.stopIncomingCallAlert(chatId)
                         if (chatCall == null) {
                             finishMeetingActivity()
                         } else {

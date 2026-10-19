@@ -1255,6 +1255,7 @@ object CallUtil {
         callId: Long,
         typeAudioManager: Int,
     ) {
+        rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
         val rtcAudioManager = rtcAudioManagerGateway.audioManager
         if (rtcAudioManager != null && rtcAudioManager.typeAudioManager == typeAudioManager) return
 

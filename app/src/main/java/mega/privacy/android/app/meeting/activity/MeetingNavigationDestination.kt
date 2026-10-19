@@ -119,7 +119,7 @@ fun EntryProviderScope<NavKey>.legacyMeetingScreen(
                         if (meetingInfo.answer) {
                             setChatVideoInDeviceUseCase.get().invoke()
                             chatMgmt.removeJoiningCallChatId(key.chatId)
-                            rtcAudioManagerGateway.get().removeRTCAudioManagerRingIn()
+                            rtcAudioManagerGateway.get().stopIncomingCallAlert(key.chatId)
                             CallUtil.clearIncomingCallNotification(meetingInfo.callId)
                         }
                         chatMgmt.setSpeakerStatus(key.chatId, meetingInfo.hasLocalVideo)

@@ -2201,7 +2201,7 @@ internal class ChatViewModelTest {
         verifyNoMoreInteractions(chatManagement)
 
         if (success) {
-            verify(rtcAudioManagerGateway).removeRTCAudioManagerRingIn()
+            verify(rtcAudioManagerGateway).stopIncomingCallAlert(chatId)
             verifyNoMoreInteractions(rtcAudioManagerGateway)
             underTest.state.test {
                 assertThat(awaitItem().isStartingCall).isTrue()

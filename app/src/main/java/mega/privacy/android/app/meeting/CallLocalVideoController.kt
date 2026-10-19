@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.meeting.gateway.CameraInUseGateway
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.domain.entity.call.LocalVideoAction
 import mega.privacy.android.domain.entity.call.LocalVideoContext
 import mega.privacy.android.domain.entity.call.LocalVideoTrigger
@@ -35,7 +34,6 @@ class CallLocalVideoController @Inject constructor(
     private val cameraInUseGateway: CameraInUseGateway,
     private val enableOrDisableVideoUseCase: EnableOrDisableVideoUseCase,
     private val broadcastLocalVideoChangedDueToProximitySensorUseCase: BroadcastLocalVideoChangedDueToProximitySensorUseCase,
-    private val rtcAudioManagerGateway: RTCAudioManagerGateway,
     private val monitorScreenLockStateUseCase: MonitorScreenLockStateUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
@@ -148,7 +146,6 @@ class CallLocalVideoController @Inject constructor(
         )
         resolveLocalVideoActionUseCase(trigger, context).forEach { action ->
             when (action) {
-                LocalVideoAction.MuteMic -> rtcAudioManagerGateway.muteOrUnMute(true)
                 is LocalVideoAction.SetScreenOn -> isScreenOn = action.isScreenOn
                 is LocalVideoAction.SetTemporaryState -> isInTemporaryState = action.isInTemporaryState
                 is LocalVideoAction.SetDisablingLocalVideo ->

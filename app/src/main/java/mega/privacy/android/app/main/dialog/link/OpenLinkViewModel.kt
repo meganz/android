@@ -249,7 +249,7 @@ internal class OpenLinkViewModel @AssistedInject constructor(
             }.onSuccess { call ->
                 call?.apply {
                     chatManagement.removeJoiningCallChatId(chatId)
-                    rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
+                    rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
                     CallUtil.clearIncomingCallNotification(callId)
                     openCall(call = call)
                 }

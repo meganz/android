@@ -8,18 +8,9 @@ import mega.privacy.android.app.main.megachat.AppRTCAudioManager
  */
 interface RTCAudioManagerGateway {
     /**
-     * Is an incoming call ringing
-     *
-     * @return
+     * Silences the ringtone and vibration of the incoming call, but keeps the call ringing.
      */
-    val isAnIncomingCallRinging: Boolean
-
-    /**
-     * Mute or unmute
-     *
-     * @param mute
-     */
-    fun muteOrUnMute(mute: Boolean)
+    fun silenceIncomingCallAlert()
 
     /**
      * Audio manager
@@ -35,9 +26,12 @@ interface RTCAudioManagerGateway {
     fun createOrUpdateAudioManager(isSpeakerOn: Boolean, type: Int)
 
     /**
-     * Remove the incoming call AppRTCAudioManager.
+     * Stops the ringtone and vibration of the incoming call in [chatId]. Does nothing when another
+     * chat is alerting.
+     *
+     * @param chatId The chat whose call stopped ringing.
      */
-    fun removeRTCAudioManagerRingIn()
+    fun stopIncomingCallAlert(chatId: Long)
 
     /**
      * Remove the ongoing call AppRTCAudioManager.
@@ -55,14 +49,10 @@ interface RTCAudioManagerGateway {
     fun unregisterProximitySensor()
 
     /**
-     * Method for stopping the sound of incoming or outgoing calls.
+     * Stops the outgoing call sound. The incoming call alert is stopped with
+     * [stopIncomingCallAlert].
      */
     fun stopSounds()
-
-    /**
-     * Method for stopping the sound of incoming calls.
-     */
-    fun stopIncomingCallSounds()
 
     /**
      * Method for updating the call status of the Audio Manger.

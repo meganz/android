@@ -1130,7 +1130,7 @@ class ChatViewModel @Inject constructor(
             }.onSuccess { call ->
                 call?.apply {
                     chatManagement.removeJoiningCallChatId(chatId)
-                    rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
+                    rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
                     _state.update { state -> state.copy(isStartingCall = true) }
                 }
             }.onFailure {

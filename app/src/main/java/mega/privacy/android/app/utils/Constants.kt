@@ -391,9 +391,6 @@ object Constants {
     const val OPEN_SCAN_QR: String = "OPEN_SCAN_QR"
     const val INVITE_CONTACT: String = "INVITE_CONTACT"
     const val TYPE_CALL_PERMISSION: String = "TYPE_CALL_PERMISSION"
-    const val VOLUME_CHANGED_ACTION: String = "android.media.VOLUME_CHANGED_ACTION"
-    const val EXTRA_VOLUME_STREAM_VALUE: String = "android.media.EXTRA_VOLUME_STREAM_VALUE"
-    const val EXTRA_VOLUME_STREAM_TYPE: String = "android.media.EXTRA_VOLUME_STREAM_TYPE"
     const val COPIED_TEXT_LABEL: String = "Copied Text"
     const val IS_FLOATING_WINDOW: String = "IS_FLOATING_WINDOW"
     const val SCHEDULED_MEETING_ID: String = "SCHEDULED_MEETING_ID"
@@ -401,7 +398,6 @@ object Constants {
     const val INVALID_POSITION: Int = -1
     const val INVALID_OPTION: String = "-1"
     const val INVALID_TYPE_PERMISSIONS: Int = -1
-    const val INVALID_VOLUME: Int = -1
     const val INVALID_DIMENSION: Int = -1
     const val INVALID_CALL_STATUS: Int = -1
     const val INVALID_CALL: Int = -1
@@ -433,7 +429,6 @@ object Constants {
     const val ALPHA_VIEW_ENABLED: Float = 1.0f
 
     const val AUDIO_MANAGER_PLAY_VOICE_CLIP: Int = 0
-    const val AUDIO_MANAGER_CALL_RINGING: Int = 1
     const val AUDIO_MANAGER_CALL_IN_PROGRESS: Int = 2
     const val AUDIO_MANAGER_CALL_OUTGOING: Int = 3
     const val AUDIO_MANAGER_CREATING_JOINING_MEETING: Int = 4

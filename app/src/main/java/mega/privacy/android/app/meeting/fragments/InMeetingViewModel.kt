@@ -2521,6 +2521,7 @@ class InMeetingViewModel @Inject constructor(
     private fun removeIncomingCallNotification(chatId: Long) {
         inMeetingRepository.getMeeting(chatId)?.let { call ->
             rtcAudioManagerGateway.stopSounds()
+            rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
             CallUtil.clearIncomingCallNotification(call.callId)
         }
     }

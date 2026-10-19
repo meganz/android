@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.meeting.gateway.CameraInUseGateway
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.domain.entity.call.ChatCallStatus
 import mega.privacy.android.domain.entity.environment.ScreenLockState
@@ -40,7 +39,6 @@ class CallLocalVideoControllerTest {
     private val enableOrDisableVideoUseCase = mock<EnableOrDisableVideoUseCase>()
     private val broadcastLocalVideoChangedDueToProximitySensorUseCase =
         mock<BroadcastLocalVideoChangedDueToProximitySensorUseCase>()
-    private val rtcAudioManagerGateway = mock<RTCAudioManagerGateway>()
     private val monitorScreenLockStateUseCase = mock<MonitorScreenLockStateUseCase>()
 
     private lateinit var applicationScope: CoroutineScope
@@ -53,7 +51,6 @@ class CallLocalVideoControllerTest {
             cameraInUseGateway,
             enableOrDisableVideoUseCase,
             broadcastLocalVideoChangedDueToProximitySensorUseCase,
-            rtcAudioManagerGateway,
             monitorScreenLockStateUseCase,
         )
         applicationScope = CoroutineScope(UnconfinedTestDispatcher())
@@ -76,7 +73,6 @@ class CallLocalVideoControllerTest {
         enableOrDisableVideoUseCase = enableOrDisableVideoUseCase,
         broadcastLocalVideoChangedDueToProximitySensorUseCase =
             broadcastLocalVideoChangedDueToProximitySensorUseCase,
-        rtcAudioManagerGateway = rtcAudioManagerGateway,
         monitorScreenLockStateUseCase = monitorScreenLockStateUseCase,
         applicationScope = applicationScope,
     )
@@ -101,7 +97,6 @@ class CallLocalVideoControllerTest {
             underTest.startMonitoring()
             screenLockStateFlow.emit(ScreenLockState.Locked)
 
-            verify(rtcAudioManagerGateway).muteOrUnMute(true)
             verify(enableOrDisableVideoUseCase).invoke(CHAT_ID, false)
             assertThat(underTest.isInTemporaryState).isTrue()
         }
@@ -162,7 +157,7 @@ class CallLocalVideoControllerTest {
         underTest.stopMonitoring()
         screenLockStateFlow.emit(ScreenLockState.Locked)
 
-        verify(rtcAudioManagerGateway, times(1)).muteOrUnMute(true)
+        verify(enableOrDisableVideoUseCase, times(1)).invoke(CHAT_ID, false)
     }
 
     @Test

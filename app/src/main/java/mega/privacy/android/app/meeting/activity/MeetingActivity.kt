@@ -752,17 +752,10 @@ class MeetingActivity : PasscodeActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         return when (event.keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> {
-                if (rtcAudioManagerGateway.isAnIncomingCallRinging) {
-                    rtcAudioManagerGateway.muteOrUnMute(false)
-                }
-                false
-            }
-
-            KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                if (rtcAudioManagerGateway.isAnIncomingCallRinging) {
-                    rtcAudioManagerGateway.muteOrUnMute(true)
-                }
+            // The ring volume setting does not change at the maximum or minimum volume, so the
+            // settings observer of the alert cannot see these key presses.
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                rtcAudioManagerGateway.silenceIncomingCallAlert()
                 false
             }
 

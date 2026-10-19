@@ -16,15 +16,15 @@ import androidx.core.content.ContextCompat
 import mega.privacy.android.app.R
 import mega.privacy.android.thirdpartylib.twemoji.EmojiUtilsShortcodes
 import mega.privacy.android.app.meeting.CallNotificationIntentService
-import mega.privacy.android.app.meeting.RtcAudioManagerController
 import mega.privacy.android.app.meeting.activity.MeetingActivity
 import mega.privacy.android.app.meeting.activity.MeetingActivity.Companion.MEETING_CHAT_ID
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.app.utils.Constants.CHAT_ID_OF_INCOMING_CALL
 import mega.privacy.android.app.utils.Constants.NOTIFICATION_CHANNEL_CHAT_SUMMARY_ID_V2
 import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.pushes.PushMessage.CallPushMessage
+import mega.privacy.android.domain.usecase.call.StartIncomingCallAlertUseCase
+import mega.privacy.android.domain.usecase.call.StopIncomingCallAlertUseCase
 import nz.mega.sdk.MegaApiAndroid
 import timber.log.Timber
 import javax.inject.Inject
@@ -36,8 +36,8 @@ import javax.inject.Inject
  */
 class CallPushMessageNotificationManager @Inject constructor(
     private val notificationManagerCompat: NotificationManagerCompat,
-    private val rtcAudioManagerGateway: RTCAudioManagerGateway,
-    private val rtcAudioManagerController: RtcAudioManagerController,
+    private val startIncomingCallAlertUseCase: StartIncomingCallAlertUseCase,
+    private val stopIncomingCallAlertUseCase: StopIncomingCallAlertUseCase,
 ) {
     private val channelId = NOTIFICATION_CHANNEL_CHAT_SUMMARY_ID_V2
     private var callPushMessageChatId: Long? = null
@@ -59,10 +59,7 @@ class CallPushMessageNotificationManager @Inject constructor(
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
         ) {
-            rtcAudioManagerController.createOrUpdateAudioManager(
-                false,
-                Constants.AUDIO_MANAGER_CALL_RINGING
-            )
+            startIncomingCallAlertUseCase(chatId)
             notify(context = context, chatId = chatId, title = title, hasInfo = false, notifId = id)
         }
     }
@@ -75,8 +72,7 @@ class CallPushMessageNotificationManager @Inject constructor(
     fun remove(chatId: Long) {
         Timber.d("Remove call push message notification")
         hide(chatId)
-        rtcAudioManagerGateway.stopIncomingCallSounds()
-        rtcAudioManagerController.removeRTCAudioManagerRingIn()
+        stopIncomingCallAlertUseCase(chatId)
     }
 
     @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)

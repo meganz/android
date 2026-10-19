@@ -492,11 +492,9 @@ class ChatManagement @Inject constructor(
             .remove(
                 Constants.KEY_IS_SHOWED_WARNING_MESSAGE + chatId
             ).apply()
+        rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
         if (!CallUtil.existsAnOngoingOrIncomingCall()) {
             rtcAudioManagerGateway.removeRTCAudioManager()
-            rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
-        } else if (CallUtil.participatingInACall()) {
-            rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
         }
     }
 

@@ -17,7 +17,6 @@ import kotlinx.coroutines.withContext
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.fcm.ChatAdvancedNotificationBuilder
 import mega.privacy.android.app.mediaplayer.AudioPlayerCommands
-import mega.privacy.android.app.meeting.RtcAudioManagerController
 import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.notifications.CallPushMessageNotificationManager
 import mega.privacy.android.app.utils.CallUtil
@@ -36,6 +35,7 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.MainImmediateDispatcher
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.GetCallHandleListUseCase
+import mega.privacy.android.domain.usecase.call.StartIncomingCallAlertUseCase
 import mega.privacy.android.domain.usecase.chat.IsChatNotifiableUseCase
 import mega.privacy.android.domain.usecase.chat.RemoveChatOpeningWithLinkUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
@@ -67,7 +67,6 @@ class CallChangesObserver @Inject constructor(
     private val megaChatApi: MegaChatApiAndroid,
     private val application: Application,
     private val chatManagement: ChatManagement,
-    private val rtcAudioManagerController: RtcAudioManagerController,
     private val incomingCallNotifier: IncomingCallNotifier,
     private val activityLifecycleHandler: ActivityLifecycleHandler,
     private val monitorChatCallUpdatesUseCase: MonitorChatCallUpdatesUseCase,
@@ -82,6 +81,7 @@ class CallChangesObserver @Inject constructor(
     private val getFakeIncomingCallStateUseCase: GetFakeIncomingCallStateUseCase,
     private val setFakeIncomingCallUseCase: SetFakeIncomingCallStateUseCase,
     private val isPendingToHangUpUseCase: IsPendingToHangUpUseCase,
+    private val startIncomingCallAlertUseCase: StartIncomingCallAlertUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @MainImmediateDispatcher private val mainImmediateDispatcher: CoroutineDispatcher,
 ) {
@@ -331,6 +331,7 @@ class CallChangesObserver @Inject constructor(
                     callAndSession.call?.let {
                         chatManagement.setRequestSentCall(it.callId, false)
                     }
+                    rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
                     rtcAudioManagerGateway.updateRTCAudioMangerTypeStatus(Constants.AUDIO_MANAGER_CALL_IN_PROGRESS)
                 }
             }
@@ -496,10 +497,7 @@ class CallChangesObserver @Inject constructor(
             showOneCallNotification(callToLaunch)
         } else {
             Timber.d("The call screen should be displayed. Chat ID of incoming call ${callToLaunch.chatid}")
-            rtcAudioManagerController.createOrUpdateAudioManager(
-                false,
-                Constants.AUDIO_MANAGER_CALL_RINGING,
-            )
+            startIncomingCallAlertUseCase(callToLaunch.chatid)
             launchCallActivity(callToLaunch)
         }
     }

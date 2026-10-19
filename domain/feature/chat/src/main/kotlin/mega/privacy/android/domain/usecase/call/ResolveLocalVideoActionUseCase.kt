@@ -49,7 +49,6 @@ class ResolveLocalVideoActionUseCase @Inject constructor() {
             return listOf(LocalVideoAction.SetTemporaryState(false))
         }
         val actions = mutableListOf<LocalVideoAction>()
-        actions += LocalVideoAction.MuteMic
         actions += LocalVideoAction.SetDisablingLocalVideo(false)
         actions += LocalVideoAction.SetTemporaryState(true)
         if (call.hasLocalVideo) {

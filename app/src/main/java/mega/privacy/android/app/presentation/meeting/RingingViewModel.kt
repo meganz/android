@@ -157,7 +157,7 @@ class RingingViewModel @Inject constructor(
                     val isConnected = isChatStatusConnectedForCallUseCase(it.chatId)
                     if (isConnected && state.value.call == null) {
                         rtcAudioManagerGateway.stopSounds()
-                        rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
+                        rtcAudioManagerGateway.stopIncomingCallAlert(it.chatId)
                         Timber.d("Show missed call notification")
                         _state.update { state -> state.copy(showMissedCallNotification = true) }
                     } else {
@@ -294,6 +294,7 @@ class RingingViewModel @Inject constructor(
     fun onAudioClicked(isClicked: Boolean) {
         if (isClicked) {
             rtcAudioManagerGateway.stopSounds()
+            rtcAudioManagerGateway.stopIncomingCallAlert(state.value.chatId)
         }
 
         _state.update { state ->
@@ -312,6 +313,7 @@ class RingingViewModel @Inject constructor(
     fun onVideoClicked(isClicked: Boolean) {
         if (isClicked) {
             rtcAudioManagerGateway.stopSounds()
+            rtcAudioManagerGateway.stopIncomingCallAlert(state.value.chatId)
         }
 
         _state.update { state ->
@@ -327,7 +329,7 @@ class RingingViewModel @Inject constructor(
      **/
     fun onHangUpClicked() {
         rtcAudioManagerGateway.stopSounds()
-        rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
+        rtcAudioManagerGateway.stopIncomingCallAlert(state.value.chatId)
 
         state.value.call?.let { call ->
             Timber.d("Call exists")

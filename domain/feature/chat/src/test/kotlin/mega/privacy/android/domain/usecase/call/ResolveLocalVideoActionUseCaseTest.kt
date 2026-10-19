@@ -88,14 +88,13 @@ class ResolveLocalVideoActionUseCaseTest {
     }
 
     @Test
-    fun `test that invoke on ScreenOff with local video mutes disables video and updates flags`() {
+    fun `test that invoke on ScreenOff with local video disables video and updates flags`() {
         val result = underTest(
             LocalVideoTrigger.ScreenOff,
             context(callInProgress = call(hasLocalVideo = true)),
         )
 
         assertThat(result).containsExactly(
-            LocalVideoAction.MuteMic,
             LocalVideoAction.SetDisablingLocalVideo(false),
             LocalVideoAction.SetTemporaryState(true),
             LocalVideoAction.SetScreenOn(false),
@@ -104,14 +103,13 @@ class ResolveLocalVideoActionUseCaseTest {
     }
 
     @Test
-    fun `test that invoke on ScreenOff without local video mutes and updates flags but does not disable video`() {
+    fun `test that invoke on ScreenOff without local video updates flags but does not disable video`() {
         val result = underTest(
             LocalVideoTrigger.ScreenOff,
             context(callInProgress = call(hasLocalVideo = false)),
         )
 
         assertThat(result).containsExactly(
-            LocalVideoAction.MuteMic,
             LocalVideoAction.SetDisablingLocalVideo(false),
             LocalVideoAction.SetTemporaryState(true),
         ).inOrder()
@@ -129,7 +127,6 @@ class ResolveLocalVideoActionUseCaseTest {
         )
 
         assertThat(result).containsExactly(
-            LocalVideoAction.MuteMic,
             LocalVideoAction.SetDisablingLocalVideo(false),
             LocalVideoAction.SetTemporaryState(true),
             LocalVideoAction.SetScreenOn(false),

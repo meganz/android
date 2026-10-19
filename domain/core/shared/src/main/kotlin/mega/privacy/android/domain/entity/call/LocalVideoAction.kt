@@ -4,15 +4,10 @@ package mega.privacy.android.domain.entity.call
  * An action to be applied by the caller as a result of resolving the in-call local-video logic.
  *
  * The decision logic is pure and mutates nothing: it returns an ordered list of these actions and
- * the caller is responsible for applying them (muting the mic, updating flags, enabling/disabling
- * video and broadcasting changes).
+ * the caller is responsible for applying them (updating flags, enabling/disabling video and
+ * broadcasting changes).
  */
 sealed interface LocalVideoAction {
-
-    /**
-     * Mute the microphone.
-     */
-    data object MuteMic : LocalVideoAction
 
     /**
      * Update the screen-on flag.

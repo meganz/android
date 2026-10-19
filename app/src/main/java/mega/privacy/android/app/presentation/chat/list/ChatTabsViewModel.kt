@@ -314,7 +314,7 @@ class ChatTabsViewModel @Inject constructor(
                                     )?.takeIf { it.chatId != megaChatApiGateway.getChatInvalidHandle() }
                                         ?.let { call ->
                                             chatManagement.removeJoiningCallChatId(chatId)
-                                            rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
+                                            rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
                                             CallUtil.clearIncomingCallNotification(call.callId)
                                             openCurrentCall(call, enablePasscode)
                                         }

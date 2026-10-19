@@ -39,9 +39,11 @@ class RtcAudioManagerController @Inject constructor(
     }
 
     /**
-     * Remove the incoming call audio manager.
+     * Stops the incoming call alert for [chatId].
+     *
+     * @param chatId The chat whose call stopped ringing.
      */
-    fun removeRTCAudioManagerRingIn() = rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
+    fun stopIncomingCallAlert(chatId: Long) = rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
 
     /**
      * Activate the proximity sensor, routing proximity changes to [CallLocalVideoController].

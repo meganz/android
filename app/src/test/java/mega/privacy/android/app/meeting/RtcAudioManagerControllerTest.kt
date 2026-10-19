@@ -39,10 +39,12 @@ class RtcAudioManagerControllerTest {
     }
 
     @Test
-    fun `test that removeRTCAudioManagerRingIn delegates to the gateway`() {
-        underTest.removeRTCAudioManagerRingIn()
+    fun `test that stopIncomingCallAlert delegates the chat to the gateway`() {
+        val chatId = 123L
 
-        verify(rtcAudioManagerGateway).removeRTCAudioManagerRingIn()
+        underTest.stopIncomingCallAlert(chatId)
+
+        verify(rtcAudioManagerGateway).stopIncomingCallAlert(chatId)
     }
 
     @Test

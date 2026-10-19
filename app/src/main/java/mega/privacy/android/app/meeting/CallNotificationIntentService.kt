@@ -27,6 +27,7 @@ import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
 import mega.privacy.android.domain.usecase.call.GetChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
+import mega.privacy.android.domain.usecase.call.IgnoreIncomingCallAlertUseCase
 import mega.privacy.android.domain.usecase.call.SetIgnoredCallUseCase
 import mega.privacy.android.domain.usecase.chat.HoldChatCallUseCase
 import mega.privacy.android.domain.usecase.meeting.SetFakeIncomingCallStateUseCase
@@ -59,6 +60,7 @@ import javax.inject.Inject
  * @property hangChatCallUseCase                    [HangChatCallUseCase]
  * @property setIgnoredCallUseCase                  [SetIgnoredCallUseCase]
  * @property setFakeIncomingCallStateUseCase        [SetFakeIncomingCallStateUseCase]
+ * @property ignoreIncomingCallAlertUseCase         [IgnoreIncomingCallAlertUseCase]
  */
 @AndroidEntryPoint
 class CallNotificationIntentService : Service() {
@@ -95,6 +97,9 @@ class CallNotificationIntentService : Service() {
 
     @Inject
     lateinit var setFakeIncomingCallStateUseCase: SetFakeIncomingCallStateUseCase
+
+    @Inject
+    lateinit var ignoreIncomingCallAlertUseCase: IgnoreIncomingCallAlertUseCase
 
     /**
      * Coroutine dispatcher for camera upload work
@@ -160,10 +165,6 @@ class CallNotificationIntentService : Service() {
         Timber.d("onHandleIntent")
         if (intent == null) return
         val action = intent.action ?: return
-
-        if (action == DISMISS) {
-            rtcAudioManagerGateway.removeRTCAudioManagerRingIn()
-        }
 
         intent.extras?.let { extras ->
             chatIdCurrentCall = extras.getLong(
@@ -235,6 +236,7 @@ class CallNotificationIntentService : Service() {
                 }
 
                 DISMISS -> {
+                    rtcAudioManagerGateway.stopIncomingCallAlert(chatIdIncomingCall)
                     setFakeIncomingCall(
                         chatId = chatIdIncomingCall, FakeIncomingCallState.Dismiss
                     )
@@ -338,6 +340,7 @@ class CallNotificationIntentService : Service() {
                 setIgnoredCallUseCase(chatId = chatId)
             }.onSuccess {
                 rtcAudioManagerGateway.stopSounds()
+                ignoreIncomingCallAlertUseCase(chatId)
                 clearIncomingCallNotification(callIdIncomingCall)
                 setFakeIncomingCall(chatId = chatId, type = FakeIncomingCallState.Remove)
                 stopSelf()
