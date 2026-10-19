@@ -2,11 +2,16 @@ package mega.privacy.android.app.presentation.node.dialogs.deletenode
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.palm.composestateevents.EventEffect
 import mega.privacy.android.app.R
+import mega.privacy.android.app.utils.AlertsAndWarnings.showOverDiskQuotaPaywallWarning
 import mega.privacy.android.core.nodecomponents.dialog.delete.MoveToRubbishOrDeleteNodeDialogViewModel
 import mega.privacy.android.shared.original.core.ui.controls.dialogs.MegaAlertDialog
 import mega.privacy.android.shared.original.core.ui.preview.BooleanProvider
@@ -30,6 +35,8 @@ fun MoveToRubbishOrDeleteNodeDialog(
     viewModel: MoveToRubbishOrDeleteNodeDialogViewModel = hiltViewModel(),
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val message = when {
         isNodeInRubbish -> stringResource(id = R.string.confirmation_delete_from_mega)
         else -> stringResource(id = R.string.confirmation_move_to_rubbish)
@@ -40,16 +47,30 @@ fun MoveToRubbishOrDeleteNodeDialog(
         stringResource(id = R.string.general_move)
     }
 
+    EventEffect(
+        event = uiState.moveToRubbishConfirmedEvent,
+        onConsumed = viewModel::onMoveToRubbishConfirmedEventConsumed,
+        action = onDismiss,
+    )
+
+    EventEffect(
+        event = uiState.overDiskQuotaPaywallEvent,
+        onConsumed = viewModel::onOverDiskQuotaPaywallEventConsumed,
+    ) {
+        onDismiss()
+        showOverDiskQuotaPaywallWarning(context)
+    }
+
     MoveToRubbishOrDeleteNodeDialogBody(
         message = message,
         positiveText = positiveText,
         onPositiveButtonClicked = {
             if (isNodeInRubbish) {
                 viewModel.deleteNodes(nodesList)
+                onDismiss()
             } else {
                 viewModel.moveNodesToRubbishBin(nodesList)
             }
-            onDismiss()
         },
         onNegativeButtonClicked = {
             onDismiss()

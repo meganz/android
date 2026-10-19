@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.serialization.Serializable
+import mega.privacy.android.navigation.destination.OverDiskQuotaPaywallWarningNavKey
 
 /**
  * Navigation arguments for the move to rubbish or delete dialog
@@ -36,11 +37,15 @@ data class MoveToRubbishOrDeleteDialogResult(val isInRubbish: Boolean)
  *
  * @param onBack Callback when the dialog is dismissed without confirming (cancel or back press).
  *   It is NOT called on confirm — [returnResult] already pops the dialog off the back stack.
+ *   It is also called before the over disk quota paywall opens.
+ * @param navigate Callback to navigate to another destination, used to open the over disk quota
+ *   paywall when the move to rubbish bin is blocked.
  * @param returnResult Callback to publish [MoveToRubbishOrDeleteDialogResult] when the user
  *   confirms; subscribers monitor [MoveToRubbishOrDeleteDialogArgs.RESULT].
  */
 internal fun EntryProviderScope<NavKey>.moveToRubbishOrDeleteDialogM3(
     onBack: () -> Unit,
+    navigate: (NavKey) -> Unit,
     returnResult: (String, MoveToRubbishOrDeleteDialogResult) -> Unit,
 ) {
     entry<MoveToRubbishOrDeleteDialogArgs>(
@@ -64,6 +69,10 @@ internal fun EntryProviderScope<NavKey>.moveToRubbishOrDeleteDialogM3(
                     MoveToRubbishOrDeleteDialogArgs.RESULT,
                     MoveToRubbishOrDeleteDialogResult(isInRubbish = key.isInRubbish),
                 )
+            },
+            onOverDiskQuotaPaywall = {
+                onBack()
+                navigate(OverDiskQuotaPaywallWarningNavKey)
             },
         )
     }

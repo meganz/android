@@ -22,6 +22,7 @@ class NodeComponentsFeatureDestination : FeatureDestination {
             renameNodeDialogM3(navigationHandler::back)
             moveToRubbishOrDeleteDialogM3(
                 onBack = navigationHandler::back,
+                navigate = { navigationHandler.navigate(it) },
                 returnResult = navigationHandler::returnResult,
             )
             removeNodeLinkDialogM3(navigationHandler::back)

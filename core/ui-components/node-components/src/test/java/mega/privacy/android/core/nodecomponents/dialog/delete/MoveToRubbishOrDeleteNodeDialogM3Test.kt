@@ -7,11 +7,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import de.palm.composestateevents.triggered
+import kotlinx.coroutines.flow.MutableStateFlow
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.resources.R as sharedResR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -23,10 +26,16 @@ class MoveToRubbishOrDeleteNodeDialogM3Test {
     val composeTestRule = createComposeRule()
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private val viewModel: MoveToRubbishOrDeleteNodeDialogViewModel = mock()
+
+    private fun createViewModel(
+        uiState: MoveToRubbishOrDeleteNodeDialogUiState = MoveToRubbishOrDeleteNodeDialogUiState(),
+    ) = mock<MoveToRubbishOrDeleteNodeDialogViewModel> {
+        on { this.uiState } doReturn MutableStateFlow(uiState)
+    }
 
     @Test
-    fun `test that positive button click invokes onConfirm and not onDismiss in move-to-rubbish mode`() {
+    fun `test that positive button click invokes moveNodesToRubbishBin and not onConfirm in move-to-rubbish mode`() {
+        val viewModel = createViewModel()
         val onConfirm = mock<() -> Unit>()
         val onDismiss = mock<() -> Unit>()
 
@@ -35,6 +44,7 @@ class MoveToRubbishOrDeleteNodeDialogM3Test {
                 nodes = listOf(1L),
                 onDismiss = onDismiss,
                 onConfirm = onConfirm,
+                onOverDiskQuotaPaywall = {},
                 viewModel = viewModel,
                 isNodeInRubbish = false,
             )
@@ -45,13 +55,64 @@ class MoveToRubbishOrDeleteNodeDialogM3Test {
             .onNodeWithText(context.getString(sharedResR.string.general_move))
             .performClick()
 
-        verify(onConfirm).invoke()
-        verify(onDismiss, never()).invoke()
         verify(viewModel).moveNodesToRubbishBin(listOf(1L))
+        verify(onConfirm, never()).invoke()
+        verify(onDismiss, never()).invoke()
+    }
+
+    @Test
+    fun `test that onConfirm is invoked when moveToRubbishConfirmedEvent is triggered`() {
+        val viewModel = createViewModel(
+            MoveToRubbishOrDeleteNodeDialogUiState(moveToRubbishConfirmedEvent = triggered)
+        )
+        val onConfirm = mock<() -> Unit>()
+        val onOverDiskQuotaPaywall = mock<() -> Unit>()
+
+        composeTestRule.setContent {
+            MoveToRubbishOrDeleteNodeDialogM3(
+                nodes = listOf(1L),
+                onDismiss = {},
+                onConfirm = onConfirm,
+                onOverDiskQuotaPaywall = onOverDiskQuotaPaywall,
+                viewModel = viewModel,
+                isNodeInRubbish = false,
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        verify(onConfirm).invoke()
+        verify(onOverDiskQuotaPaywall, never()).invoke()
+        verify(viewModel).onMoveToRubbishConfirmedEventConsumed()
+    }
+
+    @Test
+    fun `test that onOverDiskQuotaPaywall is invoked when overDiskQuotaPaywallEvent is triggered`() {
+        val viewModel = createViewModel(
+            MoveToRubbishOrDeleteNodeDialogUiState(overDiskQuotaPaywallEvent = triggered)
+        )
+        val onConfirm = mock<() -> Unit>()
+        val onOverDiskQuotaPaywall = mock<() -> Unit>()
+
+        composeTestRule.setContent {
+            MoveToRubbishOrDeleteNodeDialogM3(
+                nodes = listOf(1L),
+                onDismiss = {},
+                onConfirm = onConfirm,
+                onOverDiskQuotaPaywall = onOverDiskQuotaPaywall,
+                viewModel = viewModel,
+                isNodeInRubbish = false,
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        verify(onOverDiskQuotaPaywall).invoke()
+        verify(onConfirm, never()).invoke()
+        verify(viewModel).onOverDiskQuotaPaywallEventConsumed()
     }
 
     @Test
     fun `test that positive button click invokes onConfirm and not onDismiss in delete-permanently mode`() {
+        val viewModel = createViewModel()
         val onConfirm = mock<() -> Unit>()
         val onDismiss = mock<() -> Unit>()
 
@@ -60,6 +121,7 @@ class MoveToRubbishOrDeleteNodeDialogM3Test {
                 nodes = listOf(1L),
                 onDismiss = onDismiss,
                 onConfirm = onConfirm,
+                onOverDiskQuotaPaywall = {},
                 viewModel = viewModel,
                 isNodeInRubbish = true,
             )
@@ -79,6 +141,7 @@ class MoveToRubbishOrDeleteNodeDialogM3Test {
 
     @Test
     fun `test that negative button click invokes onDismiss and not onConfirm`() {
+        val viewModel = createViewModel()
         val onConfirm = mock<() -> Unit>()
         val onDismiss = mock<() -> Unit>()
 
@@ -87,6 +150,7 @@ class MoveToRubbishOrDeleteNodeDialogM3Test {
                 nodes = listOf(1L),
                 onDismiss = onDismiss,
                 onConfirm = onConfirm,
+                onOverDiskQuotaPaywall = {},
                 viewModel = viewModel,
                 isNodeInRubbish = false,
             )
