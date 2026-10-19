@@ -22,7 +22,6 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.presentation.chat.mapper.ChatRoomTimestampMapper
 import mega.privacy.android.app.presentation.meeting.model.WaitingRoomState
-import mega.privacy.android.app.usecase.chat.SetChatVideoInDeviceUseCase
 import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.domain.entity.call.ChatCallChanges
 import mega.privacy.android.domain.entity.call.ChatCallStatus
@@ -38,6 +37,7 @@ import mega.privacy.android.domain.usecase.avatar.GetMyAvatarFileUseCase
 import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
 import mega.privacy.android.domain.usecase.call.GetChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
+import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.domain.usecase.chat.GetChatLocalVideoUpdatesUseCase
 import mega.privacy.android.domain.usecase.chat.InitGuestChatSessionUseCase
 import mega.privacy.android.domain.usecase.chat.IsEphemeralPlusPlusUseCase

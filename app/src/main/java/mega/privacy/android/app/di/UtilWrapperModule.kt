@@ -21,7 +21,6 @@ import mega.privacy.android.app.utils.AvatarUtil
 import mega.privacy.android.app.utils.Util
 import mega.privacy.android.app.utils.permission.PermissionUtilWrapper
 import mega.privacy.android.app.utils.permission.PermissionUtilWrapperImpl
-import mega.privacy.android.app.utils.wrapper.CameraEnumeratorWrapper
 import mega.privacy.android.app.utils.wrapper.FileUtilWrapper
 import mega.privacy.android.app.utils.wrapper.MegaNodeUtilFacade
 import mega.privacy.android.app.utils.wrapper.MegaNodeUtilWrapper
@@ -39,8 +38,6 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.setting.GetCookieSettingsUseCase
 import mega.privacy.android.domain.usecase.setting.UpdateCrashAndPerformanceReportersUseCase
 import mega.privacy.android.shared.resources.R as sharedR
-import org.webrtc.Camera2Enumerator
-import org.webrtc.CameraEnumerator
 import timber.log.Timber
 
 /**
@@ -180,18 +177,6 @@ abstract class UtilWrapperModule {
                         }
                     }
                 }
-            }
-
-        /**
-         * Provides [CameraEnumeratorWrapper]
-         */
-        @Provides
-        fun provideCameraEnumeratorWrapper(
-            @ApplicationContext context: Context,
-        ): CameraEnumeratorWrapper =
-            object : CameraEnumeratorWrapper {
-                override fun invoke(): CameraEnumerator =
-                    Camera2Enumerator(context)
             }
     }
 }

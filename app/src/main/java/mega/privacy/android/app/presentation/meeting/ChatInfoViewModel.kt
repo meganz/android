@@ -25,7 +25,6 @@ import mega.privacy.android.app.presentation.meeting.mapper.ChatParticipantUiSta
 import mega.privacy.android.app.presentation.meeting.model.ChatInfoUiState
 import mega.privacy.android.app.presentation.meeting.model.ChatParticipantUiState
 import mega.privacy.android.app.presentation.meeting.model.MeetingState
-import mega.privacy.android.app.usecase.chat.SetChatVideoInDeviceUseCase
 import mega.privacy.android.app.utils.CallUtil
 import mega.privacy.android.app.utils.ChatUtil
 import mega.privacy.android.app.utils.Constants
@@ -53,6 +52,7 @@ import mega.privacy.android.domain.usecase.SetPublicChatToPrivate
 import mega.privacy.android.domain.usecase.call.GetChatCallUseCase
 import mega.privacy.android.domain.usecase.call.MonitorSFUServerUpgradeUseCase
 import mega.privacy.android.domain.usecase.call.OpenOrStartCallUseCase
+import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.domain.usecase.chat.ArchiveChatUseCase
 import mega.privacy.android.domain.usecase.chat.BroadcastChatArchivedUseCase
 import mega.privacy.android.domain.usecase.chat.Get1On1ChatIdUseCase

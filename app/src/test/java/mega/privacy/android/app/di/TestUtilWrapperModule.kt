@@ -4,7 +4,6 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
-import mega.privacy.android.app.utils.wrapper.CameraEnumeratorWrapper
 import mega.privacy.android.data.wrapper.CameraUploadsNotificationManagerWrapper
 import mega.privacy.android.data.wrapper.CookieEnabledCheckWrapper
 import org.mockito.kotlin.mock
@@ -21,7 +20,4 @@ object TestUtilWrapperModule {
 
     @Provides
     fun provideCookieEnabledCheckWrapper() = mock<CookieEnabledCheckWrapper>()
-
-    @Provides
-    fun provideCameraEnumeratorWrapper() = mock<CameraEnumeratorWrapper>()
 }
