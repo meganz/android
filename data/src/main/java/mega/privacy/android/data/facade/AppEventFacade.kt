@@ -19,14 +19,17 @@ import mega.privacy.android.domain.entity.settings.cookie.CookieType
 import mega.privacy.android.domain.entity.transfer.TransferOverQuotaStatus
 import mega.privacy.android.domain.entity.transfer.TransferQuotaState
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.logout.LogoutTask
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Default implementation of [AppEventGateway]
  */
+@Singleton
 internal class AppEventFacade @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope,
-) : AppEventGateway {
+) : AppEventGateway, LogoutTask {
 
     private val cameraUploadsFolderDestinationUpdate =
         MutableSharedFlow<CameraUploadsFolderDestinationUpdate>()
@@ -72,6 +75,23 @@ internal class AppEventFacade @Inject constructor(
     private val miscLoaded = MutableStateFlow<MiscLoadedState>(MiscLoadedState.NotLoaded)
     private val sslVerificationFailed = MutableSharedFlow<Unit>()
     private val transferTagToCancel = MutableSharedFlow<Int?>()
+
+    /**
+     * Resets the account-scoped states so that the next account does not get the values of the
+     * previous account. This function does not reset these states:
+     * - [miscLoaded], because `LoadMiscFlagsTask` resets it.
+     * - [_sessionLoggedOutFromAnotherLocation], because the logout dialog must still show after
+     *   the session is logged out from another location. The value is cleared after that dialog
+     *   shows.
+     * - [_googleConsentLoaded], because the Google consent applies to the device, not to the
+     *   account.
+     */
+    override suspend fun onLogoutSuccess() {
+        _transferOverQuota.value = false
+        _storageOverQuota.value = false
+        _isSMSVerificationShownState.value = false
+        updateUpgradeSecurityState.value = false
+    }
 
     override suspend fun broadcastCookieSettings(enabledCookieSettings: Set<CookieType>) {
         _cookieSettings.emit(enabledCookieSettings)

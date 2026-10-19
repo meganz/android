@@ -4,10 +4,12 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.gateway.AppEventGateway
+import mega.privacy.android.domain.entity.featureflag.MiscLoadedState
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -104,4 +106,36 @@ class AppEventFacadeTest {
             assertThat(awaitItem()).isEqualTo(true)
         }
     }
+
+    @Test
+    fun `test that onLogoutSuccess resets over quota SMS verification and security upgrade states`() =
+        runTest {
+            val facade = AppEventFacade(appScope = coroutineScope)
+            facade.broadcastTransferOverQuota(true)
+            facade.broadcastStorageOverQuota(true)
+            facade.setSMSVerificationShown(true)
+            facade.setUpgradeSecurity(true)
+
+            facade.onLogoutSuccess()
+
+            assertThat(facade.monitorTransferOverQuota().first()).isFalse()
+            assertThat(facade.monitorStorageOverQuota().first()).isFalse()
+            assertThat(facade.isSMSVerificationShown()).isFalse()
+            assertThat(facade.monitorSecurityUpgrade().first()).isFalse()
+        }
+
+    @Test
+    fun `test that onLogoutSuccess keeps misc remote logout and Google consent states`() =
+        runTest {
+            val facade = AppEventFacade(appScope = coroutineScope)
+            facade.broadcastMiscState(MiscLoadedState.FlagsReady)
+            facade.setLoggedOutFromAnotherLocation(true)
+            facade.setGoogleConsentLoaded(true)
+
+            facade.onLogoutSuccess()
+
+            assertThat(facade.getCurrentMiscState()).isEqualTo(MiscLoadedState.FlagsReady)
+            assertThat(facade.monitorLoggedOutFromAnotherLocation().first()).isTrue()
+            assertThat(facade.monitorGoogleConsentLoaded().first()).isTrue()
+        }
 }

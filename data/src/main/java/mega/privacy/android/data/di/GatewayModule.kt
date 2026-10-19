@@ -10,6 +10,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import mega.privacy.android.data.facade.AdsFacade
 import mega.privacy.android.data.facade.AppEventFacade
 import mega.privacy.android.data.facade.AssetsFacade
@@ -120,6 +121,7 @@ import mega.privacy.android.data.preferences.SlideshowPreferencesDataStore
 import mega.privacy.android.data.preferences.StatisticsPreferencesDataStore
 import mega.privacy.android.data.preferences.UIPreferencesDatastore
 import mega.privacy.android.data.preferences.security.PasscodeDataStore
+import mega.privacy.android.domain.usecase.logout.LogoutTask
 import javax.inject.Singleton
 
 @Module
@@ -246,6 +248,13 @@ internal abstract class GatewayModule {
     @Binds
     @Singleton
     abstract fun bindAppEventGateway(implementation: AppEventFacade): AppEventGateway
+
+    /**
+     * Provide [AppEventFacade] as a [LogoutTask]
+     */
+    @Binds
+    @IntoSet
+    abstract fun bindAppEventFacadeLogoutTask(implementation: AppEventFacade): LogoutTask
 
 
     /**
