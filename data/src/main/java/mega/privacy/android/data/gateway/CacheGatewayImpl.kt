@@ -135,7 +135,7 @@ internal class CacheGatewayImpl @Inject constructor(
     }
 
     override suspend fun getVoiceClipFile(name: String): File? =
-        getCacheFile(VOICE_CLIP_FOLDER, name)?.let {
+        getCacheFile(CacheFolderConstant.VOICE_CLIP_FOLDER, name)?.let {
             if (it.exists()) it else null
         }
 
@@ -154,8 +154,6 @@ internal class CacheGatewayImpl @Inject constructor(
     }
 
     companion object {
-        private const val VOICE_CLIP_FOLDER = "voiceClipsMEGA"
-
         /**
          * How long cached paths are trusted before being dropped and resolved from disk again.
          * The system or the user can delete the cache directory at any time without notifying

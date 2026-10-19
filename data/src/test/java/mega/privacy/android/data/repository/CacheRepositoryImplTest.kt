@@ -66,6 +66,27 @@ class CacheRepositoryImplTest {
     }
 
     @Test
+    fun `test that getVoiceClipCacheFile returns the file in the voice clip folder`() {
+        val fileName = "note_voice.m4a"
+        val expected = File(CacheFolderConstant.VOICE_CLIP_FOLDER, fileName)
+        whenever(
+            cacheFolderGateway.getCacheFile(CacheFolderConstant.VOICE_CLIP_FOLDER, fileName)
+        ).thenReturn(expected)
+
+        assertThat(underTest.getVoiceClipCacheFile(fileName)).isEqualTo(expected)
+    }
+
+    @Test
+    fun `test that getVoiceClipCacheFile returns null when the voice clip folder is not available`() {
+        val fileName = "note_voice.m4a"
+        whenever(
+            cacheFolderGateway.getCacheFile(CacheFolderConstant.VOICE_CLIP_FOLDER, fileName)
+        ).thenReturn(null)
+
+        assertThat(underTest.getVoiceClipCacheFile(fileName)).isNull()
+    }
+
+    @Test
     fun `test that file preview path is same as expected and actual`() = runTest {
         val fileName = "file"
         val fileSize = 1024L

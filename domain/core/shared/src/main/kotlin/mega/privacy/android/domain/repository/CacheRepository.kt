@@ -24,6 +24,15 @@ interface CacheRepository {
     fun getCacheFile(folderName: String, fileName: String): File?
 
     /**
+     * Gets the file in the voice clip cache folder where a voice clip is recorded or downloaded.
+     *
+     * @param fileName The name of the voice clip file.
+     * @return The file, or null when the voice clip cache folder is not available. The file does
+     *         not exist until the voice clip is recorded or downloaded.
+     */
+    fun getVoiceClipCacheFile(fileName: String): File?
+
+    /**
      * Get the folder [File] of the cache folder
      *
      * @return the folder [File] of the cache folder

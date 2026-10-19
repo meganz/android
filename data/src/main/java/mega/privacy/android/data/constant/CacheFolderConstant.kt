@@ -46,4 +46,9 @@ object CacheFolderConstant {
      * Camera Uploads Cache Folder
      */
     const val CAMERA_UPLOADS_CACHE_FOLDER = "cu"
+
+    /**
+     * Voice clip folder. Recorded and downloaded chat voice clips are kept in it.
+     */
+    const val VOICE_CLIP_FOLDER = "voiceClipsMEGA"
 }

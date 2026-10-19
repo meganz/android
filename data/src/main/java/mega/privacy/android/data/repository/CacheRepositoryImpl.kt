@@ -30,6 +30,9 @@ internal class CacheRepositoryImpl @Inject constructor(
     override fun getCacheFile(folderName: String, fileName: String): File? =
         cacheFolderGateway.getCacheFile(folderName, fileName)
 
+    override fun getVoiceClipCacheFile(fileName: String): File? =
+        cacheFolderGateway.getCacheFile(CacheFolderConstant.VOICE_CLIP_FOLDER, fileName)
+
     override suspend fun getCacheFolder(folderName: String): File? = withContext(ioDispatcher) {
         cacheFolderGateway.getCacheFolderAsync(folderName)
     }
