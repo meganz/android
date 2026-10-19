@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.RecentActionBucket
 import mega.privacy.android.domain.entity.TextFileTypeInfo
@@ -32,6 +32,8 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -45,7 +47,7 @@ class RecentsBucketViewModelTest {
     private lateinit var underTest: RecentsBucketViewModel
 
     private val getRecentActionBucketByIdUseCase = mock<GetRecentActionBucketByIdUseCase>()
-    private val nodeUiItemMapper = mock<NodeUiItemMapper>()
+    private val nodeViewItemMapper = mock<NodeViewItemMapper>()
     private val recentsParentFolderNameMapper = mock<RecentsParentFolderNameMapper>()
     private val monitorHiddenNodesEnabledUseCase = mock<MonitorHiddenNodesEnabledUseCase>()
     private val monitorShowHiddenItemsUseCase = mock<MonitorShowHiddenItemsUseCase>()
@@ -62,7 +64,7 @@ class RecentsBucketViewModelTest {
     fun setUp() {
         reset(
             getRecentActionBucketByIdUseCase,
-            nodeUiItemMapper,
+            nodeViewItemMapper,
             recentsParentFolderNameMapper,
             monitorHiddenNodesEnabledUseCase,
             monitorShowHiddenItemsUseCase,
@@ -87,7 +89,7 @@ class RecentsBucketViewModelTest {
         underTest = RecentsBucketViewModel(
             args = args,
             getRecentActionBucketByIdUseCase = getRecentActionBucketByIdUseCase,
-            nodeUiItemMapper = nodeUiItemMapper,
+            nodeViewItemMapper = nodeViewItemMapper,
             recentsParentFolderNameMapper = recentsParentFolderNameMapper,
             monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
@@ -126,22 +128,21 @@ class RecentsBucketViewModelTest {
             parentFolderName = bucketFolderName,
         )
 
-        val nodeUiItem1 = createMockNodeUiItem(node1)
-        val nodeUiItem2 = createMockNodeUiItem(node2)
+        val nodeUiItem1 = createNodeItem(node1)
+        val nodeUiItem2 = createNodeItem(node2)
         val expectedParentFolderName = LocalizedText.Literal(bucketFolderName)
 
         whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
         whenever(recentsParentFolderNameMapper(any())).thenReturn(expectedParentFolderName)
         whenever(
-            nodeUiItemMapper(
+            nodeViewItemMapper(
                 nodeList = any(),
-                existingItems = anyOrNull(),
                 nodeSourceType = any(),
-                isPublicNodes = any(),
-                showPublicLinkCreationTime = any(),
                 highlightedNodeId = anyOrNull(),
+                isHiddenNodesEnabled = any(),
                 highlightedNames = anyOrNull(),
                 isContactVerificationOn = any(),
+                isPublicNodes = any(),
             )
         ).thenReturn(listOf(nodeUiItem1, nodeUiItem2))
 
@@ -176,23 +177,22 @@ class RecentsBucketViewModelTest {
                 parentFolderName = bucketFolderName,
             )
 
-            val nodeUiItem1 = createMockNodeUiItem(node1)
-            val nodeUiItem2 = createMockNodeUiItem(node2)
-            val nodeUiItem3 = createMockNodeUiItem(node3)
+            val nodeUiItem1 = createNodeItem(node1)
+            val nodeUiItem2 = createNodeItem(node2)
+            val nodeUiItem3 = createNodeItem(node3)
             val expectedParentFolderName = LocalizedText.Literal(bucketFolderName)
 
             whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
             whenever(recentsParentFolderNameMapper(any())).thenReturn(expectedParentFolderName)
             whenever(
-                nodeUiItemMapper(
+                nodeViewItemMapper(
                     nodeList = any(),
-                    existingItems = anyOrNull(),
                     nodeSourceType = any(),
-                    isPublicNodes = any(),
-                    showPublicLinkCreationTime = any(),
                     highlightedNodeId = anyOrNull(),
+                    isHiddenNodesEnabled = any(),
                     highlightedNames = anyOrNull(),
                     isContactVerificationOn = any(),
+                    isPublicNodes = any(),
                 )
             ).thenReturn(listOf(nodeUiItem1, nodeUiItem2, nodeUiItem3))
 
@@ -292,15 +292,14 @@ class RecentsBucketViewModelTest {
             whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
             whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
             whenever(
-                nodeUiItemMapper(
+                nodeViewItemMapper(
                     nodeList = any(),
-                    existingItems = anyOrNull(),
                     nodeSourceType = any(),
-                    isPublicNodes = any(),
-                    showPublicLinkCreationTime = any(),
                     highlightedNodeId = anyOrNull(),
+                    isHiddenNodesEnabled = any(),
                     highlightedNames = anyOrNull(),
                     isContactVerificationOn = any(),
+                    isPublicNodes = any(),
                 )
             ).thenReturn(emptyList())
             whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
@@ -457,21 +456,20 @@ class RecentsBucketViewModelTest {
                 nodes = listOf(node1, node2),
             )
 
-            val nodeUiItem1 = createMockNodeUiItem(node1)
-            val nodeUiItem2 = createMockNodeUiItem(node2)
+            val nodeUiItem1 = createNodeItem(node1)
+            val nodeUiItem2 = createNodeItem(node2)
 
             whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
             whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
             whenever(
-                nodeUiItemMapper(
+                nodeViewItemMapper(
                     nodeList = any(),
-                    existingItems = anyOrNull(),
                     nodeSourceType = any(),
-                    isPublicNodes = any(),
-                    showPublicLinkCreationTime = any(),
                     highlightedNodeId = anyOrNull(),
+                    isHiddenNodesEnabled = any(),
                     highlightedNames = anyOrNull(),
                     isContactVerificationOn = any(),
+                    isPublicNodes = any(),
                 )
             ).thenReturn(listOf(nodeUiItem1, nodeUiItem2))
             whenever(monitorNodeUpdatesByIdUseCase(NodeId(testFolderHandle), testNodeSourceType))
@@ -610,360 +608,28 @@ class RecentsBucketViewModelTest {
     }
 
     @Test
-    fun `test that onItemLongClicked toggles item selection`() = runTest {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val bucket = createMockRecentActionBucket(
-            identifier = testIdentifier,
-            nodes = listOf(node1, node2),
-        )
+    fun `test that nodes are mapped with hidden nodes enabled when monitorHiddenNodesEnabled emits true`() =
+        runTest {
+            val bucket = createMockRecentActionBucket()
+            whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
+            whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
+            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
+            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
+            clearInvocations(nodeViewItemMapper)
 
-        val nodeUiItem1 = createMockNodeUiItem(node1)
-        val nodeUiItem2 = createMockNodeUiItem(node2)
-
-        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
-        whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
-        whenever(
-            nodeUiItemMapper(
-                nodeList = any(),
-                existingItems = anyOrNull(),
-                nodeSourceType = any(),
-                isPublicNodes = any(),
-                showPublicLinkCreationTime = any(),
-                highlightedNodeId = anyOrNull(),
-                highlightedNames = anyOrNull(),
-                isContactVerificationOn = any(),
-            )
-        ).thenReturn(listOf(nodeUiItem1, nodeUiItem2))
-
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.items[0].isSelected).isFalse()
-            assertThat(initialState.items[1].isSelected).isFalse()
-
-            underTest.onItemLongClicked(nodeUiItem1)
-            val stateAfterLongClick = awaitItem()
-            assertThat(stateAfterLongClick.items[0].isSelected).isTrue()
-            assertThat(stateAfterLongClick.items[1].isSelected).isFalse()
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that toggleItemSelection toggles the correct item`() = runTest {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val node3 = createMockFileNode(name = "file3.txt", id = 3L)
-        val bucket = createMockRecentActionBucket(
-            identifier = testIdentifier,
-            nodes = listOf(node1, node2, node3),
-        )
-
-        val nodeUiItem1 = createMockNodeUiItem(node1)
-        val nodeUiItem2 = createMockNodeUiItem(node2)
-        val nodeUiItem3 = createMockNodeUiItem(node3)
-
-        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
-        whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
-        whenever(
-            nodeUiItemMapper(
-                nodeList = any(),
-                existingItems = anyOrNull(),
-                nodeSourceType = any(),
-                isPublicNodes = any(),
-                showPublicLinkCreationTime = any(),
-                highlightedNodeId = anyOrNull(),
-                highlightedNames = anyOrNull(),
-                isContactVerificationOn = any(),
-            )
-        ).thenReturn(listOf(nodeUiItem1, nodeUiItem2, nodeUiItem3))
-
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.items[0].isSelected).isFalse()
-            assertThat(initialState.items[1].isSelected).isFalse()
-            assertThat(initialState.items[2].isSelected).isFalse()
-
-            underTest.toggleItemSelection(nodeUiItem2)
-            val stateAfterToggle1 = awaitItem()
-            assertThat(stateAfterToggle1.items[0].isSelected).isFalse()
-            assertThat(stateAfterToggle1.items[1].isSelected).isTrue()
-            assertThat(stateAfterToggle1.items[2].isSelected).isFalse()
-
-            underTest.toggleItemSelection(nodeUiItem2)
-            val stateAfterToggle2 = awaitItem()
-            assertThat(stateAfterToggle2.items[0].isSelected).isFalse()
-            assertThat(stateAfterToggle2.items[1].isSelected).isFalse()
-            assertThat(stateAfterToggle2.items[2].isSelected).isFalse()
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that toggleItemSelection only toggles the matching item`() = runTest {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val bucket = createMockRecentActionBucket(
-            identifier = testIdentifier,
-            nodes = listOf(node1, node2),
-        )
-
-        val nodeUiItem1 = createMockNodeUiItem(node1)
-        val nodeUiItem2 = createMockNodeUiItem(node2)
-
-        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
-        whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
-        whenever(
-            nodeUiItemMapper(
-                nodeList = any(),
-                existingItems = anyOrNull(),
-                nodeSourceType = any(),
-                isPublicNodes = any(),
-                showPublicLinkCreationTime = any(),
-                highlightedNodeId = anyOrNull(),
-                highlightedNames = anyOrNull(),
-                isContactVerificationOn = any(),
-            )
-        ).thenReturn(listOf(nodeUiItem1, nodeUiItem2))
-
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.items[0].isSelected).isFalse()
-            assertThat(initialState.items[1].isSelected).isFalse()
-
-            underTest.toggleItemSelection(initialState.items[0])
-            val stateAfterToggle = awaitItem()
-            assertThat(stateAfterToggle.items[0].isSelected).isTrue()
-            assertThat(stateAfterToggle.items[1].isSelected).isFalse()
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that deselectAllItems deselects all items`() = runTest {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val node3 = createMockFileNode(name = "file3.txt", id = 3L)
-        val bucket = createMockRecentActionBucket(
-            identifier = testIdentifier,
-            nodes = listOf(node1, node2, node3),
-        )
-
-        val nodeUiItem1 = createMockNodeUiItem(node1, isSelected = true)
-        val nodeUiItem2 = createMockNodeUiItem(node2, isSelected = true)
-        val nodeUiItem3 = createMockNodeUiItem(node3, isSelected = true)
-
-        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
-        whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
-        whenever(
-            nodeUiItemMapper(
-                nodeList = any(),
-                existingItems = anyOrNull(),
-                nodeSourceType = any(),
-                isPublicNodes = any(),
-                showPublicLinkCreationTime = any(),
-                highlightedNodeId = anyOrNull(),
-                highlightedNames = anyOrNull(),
-                isContactVerificationOn = any(),
-            )
-        ).thenReturn(listOf(nodeUiItem1, nodeUiItem2, nodeUiItem3))
-
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.items[0].isSelected).isTrue()
-            assertThat(initialState.items[1].isSelected).isTrue()
-            assertThat(initialState.items[2].isSelected).isTrue()
-
-            underTest.deselectAllItems()
-            val stateAfterDeselect = awaitItem()
-            assertThat(stateAfterDeselect.items[0].isSelected).isFalse()
-            assertThat(stateAfterDeselect.items[1].isSelected).isFalse()
-            assertThat(stateAfterDeselect.items[2].isSelected).isFalse()
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that deselectAllItems works when no items are selected`() = runTest {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val bucket = createMockRecentActionBucket(
-            identifier = testIdentifier,
-            nodes = listOf(node1, node2),
-        )
-
-        val nodeUiItem1 = createMockNodeUiItem(node1)
-        val nodeUiItem2 = createMockNodeUiItem(node2)
-
-        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
-        whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
-        whenever(
-            nodeUiItemMapper(
-                nodeList = any(),
-                existingItems = anyOrNull(),
-                nodeSourceType = any(),
-                isPublicNodes = any(),
-                showPublicLinkCreationTime = any(),
-                highlightedNodeId = anyOrNull(),
-                highlightedNames = anyOrNull(),
-                isContactVerificationOn = any(),
-            )
-        ).thenReturn(listOf(nodeUiItem1, nodeUiItem2))
-
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.items[0].isSelected).isFalse()
-            assertThat(initialState.items[1].isSelected).isFalse()
-
-            underTest.selectAllItems()
-            val stateAfterSelect = awaitItem()
-            assertThat(stateAfterSelect.items[0].isSelected).isTrue()
-            assertThat(stateAfterSelect.items[1].isSelected).isTrue()
-
-            underTest.deselectAllItems()
-            val stateAfterDeselect = awaitItem()
-            assertThat(stateAfterDeselect.items[0].isSelected).isFalse()
-            assertThat(stateAfterDeselect.items[1].isSelected).isFalse()
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that selectAllItems selects all items`() = runTest {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val node3 = createMockFileNode(name = "file3.txt", id = 3L)
-        val bucket = createMockRecentActionBucket(
-            identifier = testIdentifier,
-            nodes = listOf(node1, node2, node3),
-        )
-
-        val nodeUiItem1 = createMockNodeUiItem(node1)
-        val nodeUiItem2 = createMockNodeUiItem(node2)
-        val nodeUiItem3 = createMockNodeUiItem(node3)
-
-        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
-        whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
-        whenever(
-            nodeUiItemMapper(
-                nodeList = any(),
-                existingItems = anyOrNull(),
-                nodeSourceType = any(),
-                isPublicNodes = any(),
-                showPublicLinkCreationTime = any(),
-                highlightedNodeId = anyOrNull(),
-                highlightedNames = anyOrNull(),
-                isContactVerificationOn = any(),
-            )
-        ).thenReturn(listOf(nodeUiItem1, nodeUiItem2, nodeUiItem3))
-
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.items[0].isSelected).isFalse()
-            assertThat(initialState.items[1].isSelected).isFalse()
-            assertThat(initialState.items[2].isSelected).isFalse()
-
-            underTest.selectAllItems()
-            val stateAfterSelect = awaitItem()
-            assertThat(stateAfterSelect.items[0].isSelected).isTrue()
-            assertThat(stateAfterSelect.items[1].isSelected).isTrue()
-            assertThat(stateAfterSelect.items[2].isSelected).isTrue()
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that selectAllItems works when some items are already selected`() = runTest {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val node3 = createMockFileNode(name = "file3.txt", id = 3L)
-        val bucket = createMockRecentActionBucket(
-            identifier = testIdentifier,
-            nodes = listOf(node1, node2, node3),
-        )
-
-        val nodeUiItem1 = createMockNodeUiItem(node1, isSelected = true)
-        val nodeUiItem2 = createMockNodeUiItem(node2)
-        val nodeUiItem3 = createMockNodeUiItem(node3)
-
-        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(bucket)
-        whenever(recentsParentFolderNameMapper(any())).thenReturn(LocalizedText.Literal("Test"))
-        whenever(
-            nodeUiItemMapper(
-                nodeList = any(),
-                existingItems = anyOrNull(),
-                nodeSourceType = any(),
-                isPublicNodes = any(),
-                showPublicLinkCreationTime = any(),
-                highlightedNodeId = anyOrNull(),
-                highlightedNames = anyOrNull(),
-                isContactVerificationOn = any(),
-            )
-        ).thenReturn(listOf(nodeUiItem1, nodeUiItem2, nodeUiItem3))
-
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.items[0].isSelected).isTrue()
-            assertThat(initialState.items[1].isSelected).isFalse()
-            assertThat(initialState.items[2].isSelected).isFalse()
-
-            underTest.selectAllItems()
-            val stateAfterSelect = awaitItem()
-            assertThat(stateAfterSelect.items[0].isSelected).isTrue()
-            assertThat(stateAfterSelect.items[1].isSelected).isTrue()
-            assertThat(stateAfterSelect.items[2].isSelected).isTrue()
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that selectAllItems works with empty list`() = runTest {
-        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(null)
-
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.items).isEmpty()
-
-            underTest.selectAllItems()
+            initViewModel()
             advanceUntilIdle()
 
-            val currentState = underTest.uiState.value
-            assertThat(currentState.items).isEmpty()
-
-            cancelAndIgnoreRemainingEvents()
+            verify(nodeViewItemMapper, atLeastOnce()).invoke(
+                nodeList = any(),
+                nodeSourceType = any(),
+                highlightedNodeId = anyOrNull(),
+                isHiddenNodesEnabled = eq(true),
+                highlightedNames = anyOrNull(),
+                isContactVerificationOn = any(),
+                isPublicNodes = any(),
+            )
         }
-    }
 
     private fun createMockFileNode(
         name: String = "testFile.txt",
@@ -993,11 +659,6 @@ class RecentsBucketViewModelTest {
         parentFolderName = parentFolderName,
     )
 
-    private fun createMockNodeUiItem(
-        node: TypedFileNode,
-        isSelected: Boolean = false,
-    ): NodeUiItem<TypedNode> = NodeUiItem(
-        node = node,
-        isSelected = isSelected,
-    )
+    private fun createNodeItem(node: TypedFileNode): NodeViewItem<TypedNode> =
+        NodeViewItem(node = node)
 }

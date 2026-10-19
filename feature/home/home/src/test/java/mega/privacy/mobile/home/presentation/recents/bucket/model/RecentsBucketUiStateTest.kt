@@ -9,7 +9,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.mock
@@ -29,13 +29,8 @@ class RecentsBucketUiStateTest {
         on { it.type }.thenReturn(fileTypeInfo)
     }
 
-    private fun createMockNodeUiItem(
-        node: TypedFileNode,
-        isSelected: Boolean = false,
-    ): NodeUiItem<TypedNode> = NodeUiItem(
-        node = node,
-        isSelected = isSelected,
-    )
+    private fun createNodeItem(node: TypedFileNode): NodeViewItem<TypedNode> =
+        NodeViewItem(node = node)
 
     @Test
     fun `test that isEmpty returns true when fileCount is zero and not loading`() {
@@ -79,232 +74,6 @@ class RecentsBucketUiStateTest {
     }
 
     @Test
-    fun `test that selectedItemsCount returns correct count`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val node3 = createMockFileNode(name = "file3.txt", id = 3L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
-        val item2 = createMockNodeUiItem(node2, isSelected = false)
-        val item3 = createMockNodeUiItem(node3, isSelected = true)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2, item3),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.selectedItemsCount).isEqualTo(2)
-    }
-
-    @Test
-    fun `test that selectedItemsCount returns zero when no items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = false)
-        val item2 = createMockNodeUiItem(node2, isSelected = false)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.selectedItemsCount).isEqualTo(0)
-    }
-
-    @Test
-    fun `test that selectedItemsCount returns zero when items list is empty`() {
-        val state = RecentsBucketUiState(
-            items = emptyList(),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.selectedItemsCount).isEqualTo(0)
-    }
-
-    @Test
-    fun `test that selectedItemsCount returns total count when all items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val node3 = createMockFileNode(name = "file3.txt", id = 3L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
-        val item2 = createMockNodeUiItem(node2, isSelected = true)
-        val item3 = createMockNodeUiItem(node3, isSelected = true)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2, item3),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.selectedItemsCount).isEqualTo(3)
-    }
-
-    @Test
-    fun `test that isInSelectionMode returns true when items are selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
-        val item2 = createMockNodeUiItem(node2, isSelected = false)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.isInSelectionMode).isTrue()
-    }
-
-    @Test
-    fun `test that isInSelectionMode returns false when no items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = false)
-        val item2 = createMockNodeUiItem(node2, isSelected = false)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.isInSelectionMode).isFalse()
-    }
-
-    @Test
-    fun `test that isInSelectionMode returns false when items list is empty`() {
-        val state = RecentsBucketUiState(
-            items = emptyList(),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.isInSelectionMode).isFalse()
-    }
-
-    @Test
-    fun `test that isInSelectionMode returns true when all items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
-        val item2 = createMockNodeUiItem(node2, isSelected = true)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.isInSelectionMode).isTrue()
-    }
-
-    @Test
-    fun `test that isAllSelected returns true when all items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
-        val item2 = createMockNodeUiItem(node2, isSelected = true)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.isAllSelected).isTrue()
-    }
-
-    @Test
-    fun `test that isAllSelected returns false when not all items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
-        val item2 = createMockNodeUiItem(node2, isSelected = false)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.isAllSelected).isFalse()
-    }
-
-    @Test
-    fun `test that isAllSelected returns true when empty list`() {
-        val state = RecentsBucketUiState(
-            items = emptyList(),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.isAllSelected).isTrue()
-    }
-
-    @Test
-    fun `test that isAllSelected returns false when no items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = false)
-        val item2 = createMockNodeUiItem(node2, isSelected = false)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.isAllSelected).isFalse()
-    }
-
-    @Test
-    fun `test that selectedNodes returns only selected nodes`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val node3 = createMockFileNode(name = "file3.txt", id = 3L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
-        val item2 = createMockNodeUiItem(node2, isSelected = false)
-        val item3 = createMockNodeUiItem(node3, isSelected = true)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2, item3),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.selectedNodes).hasSize(2)
-        assertThat(state.selectedNodes).containsExactly(node1, node3)
-    }
-
-    @Test
-    fun `test that selectedNodes returns empty list when no items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = false)
-        val item2 = createMockNodeUiItem(node2, isSelected = false)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.selectedNodes).isEmpty()
-    }
-
-    @Test
-    fun `test that selectedNodes returns empty list when items list is empty`() {
-        val state = RecentsBucketUiState(
-            items = emptyList(),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.selectedNodes).isEmpty()
-    }
-
-    @Test
-    fun `test that selectedNodes returns all nodes when all items selected`() {
-        val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val node2 = createMockFileNode(name = "file2.txt", id = 2L)
-        val node3 = createMockFileNode(name = "file3.txt", id = 3L)
-
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
-        val item2 = createMockNodeUiItem(node2, isSelected = true)
-        val item3 = createMockNodeUiItem(node3, isSelected = true)
-
-        val state = RecentsBucketUiState(
-            items = listOf(item1, item2, item3),
-            nodeSourceType = testNodeSourceType
-        )
-        assertThat(state.selectedNodes).hasSize(3)
-        assertThat(state.selectedNodes).containsExactly(node1, node2, node3)
-    }
-
-    @Test
     fun `test that default values are set correctly`() {
         val state = RecentsBucketUiState(
             nodeSourceType = testNodeSourceType
@@ -326,7 +95,7 @@ class RecentsBucketUiStateTest {
     @Test
     fun `test that all properties can be set correctly`() {
         val node1 = createMockFileNode(name = "file1.txt", id = 1L)
-        val item1 = createMockNodeUiItem(node1, isSelected = true)
+        val item1 = createNodeItem(node1)
         val parentFolderName = LocalizedText.Literal("Test Folder")
 
         val state = RecentsBucketUiState(

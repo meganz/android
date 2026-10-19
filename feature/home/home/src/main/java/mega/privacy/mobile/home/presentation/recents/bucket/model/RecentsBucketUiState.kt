@@ -5,12 +5,12 @@ import de.palm.composestateevents.consumed
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 
 /**
  * UI state for RecentsBucketScreen
  *
- * @param items list of node UI items in the bucket
+ * @param items list of node items in the bucket
  * @param isLoading true if loading
  * @param fileCount number of files in the bucket
  * @param timestamp timestamp of the bucket
@@ -23,7 +23,7 @@ import mega.privacy.android.shared.nodes.model.NodeUiItem
  * @param navigateBack event to navigate back
  */
 data class RecentsBucketUiState(
-    val items: List<NodeUiItem<TypedNode>> = emptyList(),
+    val items: List<NodeViewItem<TypedNode>> = emptyList(),
     val isMediaBucket: Boolean = false,
     val isLoading: Boolean = true,
     val fileCount: Int = 0,
@@ -40,28 +40,6 @@ data class RecentsBucketUiState(
      * True if there are no visible items and not loading
      */
     val isEmpty = items.isEmpty() && !isLoading
-
-
-    /**
-     * Count of visible selected items
-     */
-    val selectedItemsCount: Int = items.count { it.isSelected }
-
-    /**
-     * True if any item is selected
-     */
-    val isInSelectionMode = selectedItemsCount > 0
-
-    /**
-     * True if all items are selected
-     */
-    val isAllSelected = selectedItemsCount == items.size
-
-    /**
-     * Returns a list of selected nodes.
-     */
-    val selectedNodes: List<TypedNode>
-        get() = items.mapNotNull { if (it.isSelected) it.node else null }
 
     /**
      * Returns a list of current node ids in the bucket.

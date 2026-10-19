@@ -20,13 +20,11 @@ import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
-import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.recentactions.GetRecentActionBucketByIdUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.mobile.home.presentation.recents.bucket.model.RecentsBucketUiState
 import mega.privacy.mobile.home.presentation.recents.mapper.RecentsParentFolderNameMapper
 import timber.log.Timber
@@ -41,7 +39,7 @@ class RecentsBucketViewModel @AssistedInject constructor(
     private val monitorNodeUpdatesByIdUseCase: MonitorNodeUpdatesByIdUseCase,
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
-    private val nodeUiItemMapper: NodeUiItemMapper,
+    private val nodeViewItemMapper: NodeViewItemMapper,
     private val recentsParentFolderNameMapper: RecentsParentFolderNameMapper,
 ) : ViewModel() {
 
@@ -72,15 +70,19 @@ class RecentsBucketViewModel @AssistedInject constructor(
                     excludeSensitives = excludeSensitives,
                 )
                 if (bucket != null) {
-                    val nodeUiItems = nodeUiItemMapper(
+                    val items = nodeViewItemMapper(
                         nodeList = bucket.nodes,
                         nodeSourceType = args.nodeSourceType,
+                        highlightedNodeId = null,
+                        isHiddenNodesEnabled = uiState.value.isHiddenNodesEnabled,
+                        highlightedNames = null,
+                        isContactVerificationOn = false,
                     )
                     val parentFolderName = recentsParentFolderNameMapper(bucket)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            items = nodeUiItems,
+                            items = items,
                             fileCount = bucket.nodes.size,
                             timestamp = bucket.timestamp,
                             parentFolderName = parentFolderName,
@@ -149,52 +151,6 @@ class RecentsBucketViewModel @AssistedInject constructor(
                 }
         }
     }
-
-
-    /**
-     * Handle item long click - toggle selection state
-     */
-    fun onItemLongClicked(nodeUiItem: NodeUiItem<TypedNode>) {
-        toggleItemSelection(nodeUiItem)
-    }
-
-    fun toggleItemSelection(nodeUiItem: NodeUiItem<TypedNode>) {
-        val updatedItems = uiState.value.items.map { item ->
-            if (item.node.id == nodeUiItem.node.id) {
-                item.copy(isSelected = !item.isSelected)
-            } else {
-                item
-            }
-        }
-        _uiState.update { state ->
-            state.copy(items = updatedItems)
-        }
-    }
-
-    /**
-     * Deselect all items and reset selection state
-     */
-    fun deselectAllItems() {
-        val updatedItems = uiState.value.items.map { it.copy(isSelected = false) }
-        _uiState.update { state ->
-            state.copy(
-                items = updatedItems,
-            )
-        }
-    }
-
-    /**
-     * Select all items
-     */
-    fun selectAllItems() {
-        val updatedItems = uiState.value.items.map { it.copy(isSelected = true) }
-        _uiState.update { state ->
-            state.copy(
-                items = updatedItems,
-            )
-        }
-    }
-
 
     /**
      * Consume navigate back event

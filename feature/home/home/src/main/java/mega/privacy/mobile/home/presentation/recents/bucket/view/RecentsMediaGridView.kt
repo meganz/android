@@ -12,17 +12,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.scrollbar.fastscroll.FastScrollLazyVerticalGrid
-import mega.privacy.android.shared.nodes.model.NodeUiItem
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.shared.nodes.model.TypedNodeItem
+import mega.privacy.android.shared.nodes.selection.NodeSelectionState
 
 /**
  * Grid view for recent action media bucket
  */
 @Composable
 fun <T : TypedNode> RecentsMediaGridView(
-    nodeUiItems: List<NodeUiItem<T>>,
-    onItemClicked: (NodeUiItem<T>) -> Unit,
-    onLongClick: (NodeUiItem<T>) -> Unit,
+    nodeItems: List<TypedNodeItem<T>>,
+    nodeSelectionState: NodeSelectionState,
+    onItemClicked: (TypedNodeItem<T>) -> Unit,
+    onLongClick: (TypedNodeItem<T>) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
@@ -32,18 +34,18 @@ fun <T : TypedNode> RecentsMediaGridView(
     FastScrollLazyVerticalGrid(
         modifier = modifier,
         state = rememberLazyGridState(),
-        totalItems = nodeUiItems.size,
+        totalItems = nodeItems.size,
         columns = GridCells.Fixed(if (isInLandscapeMode) 6 else 3),
         horizontalArrangement = Arrangement.spacedBy(1.dp),
         verticalArrangement = Arrangement.spacedBy(1.dp),
         contentPadding = contentPadding
     ) {
-        items(nodeUiItems) { uiItem ->
+        items(nodeItems) { uiItem ->
             MediaGridViewItem(
                 thumbnailData = uiItem.thumbnailData,
                 defaultImage = uiItem.iconRes,
                 duration = uiItem.duration,
-                isSelected = uiItem.isSelected,
+                isSelected = nodeSelectionState.selectedNodeIds.contains(uiItem.id),
                 showFavourite = uiItem.showFavourite,
                 isSensitive = uiItem.isSensitive,
                 showBlurEffect = uiItem.showBlurEffect,

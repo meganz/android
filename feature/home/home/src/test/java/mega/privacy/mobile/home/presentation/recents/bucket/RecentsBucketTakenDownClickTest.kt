@@ -2,7 +2,7 @@ package mega.privacy.mobile.home.presentation.recents.bucket
 
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.doReturn
@@ -14,9 +14,8 @@ class RecentsBucketTakenDownClickTest {
     private fun item(
         isTakenDown: Boolean,
         isFolderNode: Boolean = false,
-    ): NodeUiItem<TypedNode> = NodeUiItem(
+    ): NodeViewItem<TypedNode> = NodeViewItem(
         node = mock<TypedNode> { on { it.isTakenDown } doReturn isTakenDown },
-        isSelected = false,
         isFolderNode = isFolderNode,
     )
 

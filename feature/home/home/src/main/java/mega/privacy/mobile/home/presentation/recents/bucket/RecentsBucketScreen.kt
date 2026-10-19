@@ -37,6 +37,7 @@ import mega.privacy.android.core.nodecomponents.action.HandleNodeAction3
 import mega.privacy.android.core.nodecomponents.action.MultiNodeActionHandler
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.action.NodeSourceData
+import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionActionsEffect
 import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionModeBottomBar
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
@@ -52,7 +53,9 @@ import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
 import mega.privacy.android.shared.nodes.components.NodesView
 import mega.privacy.android.shared.nodes.dialog.TakeDownDialog
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.TypedNodeItem
+import mega.privacy.android.shared.nodes.selection.NodeSelection
+import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.RecentsBucketScreenEvent
 import mega.privacy.mobile.home.presentation.recents.bucket.model.RecentsBucketUiState
@@ -78,9 +81,16 @@ fun RecentsBucketScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val nodeOptionsActionUiState by nodeOptionsActionViewModel.uiState.collectAsStateWithLifecycle()
 
-    ReportSelectionMode(isInSelectionMode = uiState.isInSelectionMode)
-    BackHandler(uiState.isInSelectionMode) {
-        viewModel.deselectAllItems()
+    val selection = rememberNodeSelection(items = uiState.items)
+    ReportSelectionMode(isInSelectionMode = selection.isInSelectionMode)
+    NodeSelectionActionsEffect(
+        selection = selection,
+        nodeSourceType = uiState.nodeSourceType,
+        uiState = nodeOptionsActionUiState,
+        onIntent = nodeOptionsActionViewModel::processIntent,
+    )
+    BackHandler(selection.isInSelectionMode) {
+        selection.deselectAll()
     }
 
     val coroutineScope = rememberCoroutineScope()
@@ -95,14 +105,8 @@ fun RecentsBucketScreen(
 
     MegaScaffoldWithTopAppBarScrollBehavior(
         topBar = {
-            if (uiState.isInSelectionMode) {
-                NodeSelectionModeAppBar(
-                    count = uiState.selectedItemsCount,
-                    isAllSelected = uiState.isAllSelected,
-                    isSelecting = false,
-                    onSelectAllClicked = { viewModel.selectAllItems() },
-                    onCancelSelectionClicked = { viewModel.deselectAllItems() }
-                )
+            if (selection.isInSelectionMode) {
+                NodeSelectionModeAppBar(selection = selection)
             } else {
                 MegaTopAppBar(
                     title = pluralStringResource(
@@ -126,10 +130,10 @@ fun RecentsBucketScreen(
             NodeSelectionModeBottomBar(
                 availableActions = nodeOptionsActionUiState.availableActions,
                 visibleActions = nodeOptionsActionUiState.visibleActions,
-                visible = nodeOptionsActionUiState.visibleActions.isNotEmpty() && uiState.isInSelectionMode,
+                visible = nodeOptionsActionUiState.visibleActions.isNotEmpty() && selection.isInSelectionMode,
                 multiNodeActionHandler = selectionModeActionHandler,
-                selectedNodes = uiState.selectedNodes,
-                isSelecting = false
+                selectedNodes = selection.selectedNodes,
+                isSelecting = selection.isSelecting,
             )
         },
     ) { paddingValues ->
@@ -138,14 +142,12 @@ fun RecentsBucketScreen(
             contentPadding = paddingValues,
             uiState = uiState,
             listState = listState,
-            onItemClicked = { item ->
-                if (uiState.isInSelectionMode) {
-                    viewModel.toggleItemSelection(item)
-                } else {
-                    val node = item.node
-                    if (node is TypedFileNode) {
-                        openedFileNode = node
-                    }
+            selection = selection,
+            onItemClicked = { node ->
+                if (selection.isInSelectionMode) {
+                    selection.toggle(node.id)
+                } else if (node is TypedFileNode) {
+                    openedFileNode = node
                 }
             },
             onMenuClick = {
@@ -156,9 +158,7 @@ fun RecentsBucketScreen(
                     )
                 )
             },
-            onLongClick = {
-                viewModel.onItemLongClicked(it)
-            },
+            onLongClick = { selection.toggle(it.id) },
         )
 
         LaunchedEffect(uiState.isEmpty) {
@@ -166,28 +166,6 @@ fun RecentsBucketScreen(
                 onBack()
                 snackbarQueue.queueMessage(resources.getString(sharedR.string.home_recents_bucket_snackbar_files_unavailable))
             }
-        }
-
-        LaunchedEffect(uiState.selectedItemsCount) {
-            nodeOptionsActionViewModel.updateSelectionModeAvailableActions(
-                uiState.selectedNodes.toSet(),
-                nodeSourceType = uiState.nodeSourceType
-            )
-        }
-
-        EventEffect(
-            event = nodeOptionsActionUiState.actionTriggeredEvent,
-            onConsumed = nodeOptionsActionViewModel::resetActionTriggered
-        ) {
-            viewModel.deselectAllItems()
-        }
-
-
-        EventEffect(
-            event = nodeOptionsActionUiState.dismissEvent,
-            onConsumed = nodeOptionsActionViewModel::resetDismiss
-        ) {
-            viewModel.deselectAllItems()
         }
 
         openedFileNode?.let { node ->
@@ -219,9 +197,10 @@ fun RecentsBucketScreen(
 internal fun RecentsBucketScreenContent(
     uiState: RecentsBucketUiState,
     listState: LazyListState,
-    onItemClicked: (NodeUiItem<TypedNode>) -> Unit,
-    onMenuClick: (NodeUiItem<TypedNode>) -> Unit,
-    onLongClick: (NodeUiItem<TypedNode>) -> Unit,
+    selection: NodeSelection<TypedNode>,
+    onItemClicked: (TypedNode) -> Unit,
+    onMenuClick: (TypedNode) -> Unit,
+    onLongClick: (TypedNode) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -261,14 +240,15 @@ internal fun RecentsBucketScreenContent(
                 if (uiState.isMediaBucket) {
                     RecentsMediaGridView(
                         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                        nodeUiItems = uiState.items,
+                        nodeItems = uiState.items,
+                        nodeSelectionState = selection.state,
                         onItemClicked = { item ->
                             // RecentsMediaGridView has no built-in taken-down handling (unlike
                             // NodesView used by the list path), so guard here.
-                            if (item.shouldDisputeTakenDownOnClick(uiState.isInSelectionMode)) {
+                            if (item.shouldDisputeTakenDownOnClick(selection.isInSelectionMode)) {
                                 showTakenDownDialog = true
                             } else {
-                                onItemClicked(item)
+                                onItemClicked(item.node)
                             }
                         },
                         onLongClick = { item ->
@@ -277,7 +257,7 @@ internal fun RecentsBucketScreenContent(
                             if (item.isTakenDownFile) {
                                 showTakenDownDialog = true
                             } else {
-                                onLongClick(item)
+                                onLongClick(item.node)
                             }
                         },
                     )
@@ -294,8 +274,7 @@ internal fun RecentsBucketScreenContent(
                         showSortOrder = false,
                         showChangeViewType = false,
                         isListView = true,
-                        isHiddenNodesEnabled = uiState.isHiddenNodesEnabled,
-                        showHiddenNodes = uiState.showHiddenNodes,
+                        nodeSelectionState = selection.state,
                     )
                 }
             }
@@ -314,7 +293,7 @@ internal fun RecentsBucketScreenContent(
  * Whether this item is a taken-down file (folders excluded), mirroring how the node lists
  * handle taken-down nodes.
  */
-internal val NodeUiItem<*>.isTakenDownFile: Boolean
+internal val TypedNodeItem<*>.isTakenDownFile: Boolean
     get() = isTakenDown && !isFolderNode
 
 /**
@@ -322,5 +301,5 @@ internal val NodeUiItem<*>.isTakenDownFile: Boolean
  *
  * Only applies outside selection mode (in selection mode a tap toggles selection).
  */
-internal fun NodeUiItem<*>.shouldDisputeTakenDownOnClick(isInSelectionMode: Boolean): Boolean =
+internal fun TypedNodeItem<*>.shouldDisputeTakenDownOnClick(isInSelectionMode: Boolean): Boolean =
     !isInSelectionMode && isTakenDownFile
