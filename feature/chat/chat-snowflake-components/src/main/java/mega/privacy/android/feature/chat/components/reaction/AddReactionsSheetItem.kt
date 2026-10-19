@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +25,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.icon.pack.R as IconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Bottom sheet item that gives quick reactions for a chat message, plus a button that opens
@@ -31,14 +33,12 @@ import mega.privacy.android.icon.pack.R as IconPackR
  *
  * @param onReactionClicked Called with the emoji when the user taps a quick reaction
  * @param onMoreReactionsClicked Called when the user taps the more reactions button
- * @param moreReactionsContentDescription Accessibility label of the more reactions button
  * @param modifier [Modifier]
  */
 @Composable
 fun AddReactionsSheetItem(
     onReactionClicked: (String) -> Unit,
     onMoreReactionsClicked: () -> Unit,
-    moreReactionsContentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -57,7 +57,9 @@ fun AddReactionsSheetItem(
         ReactionItem(
             onClick = onMoreReactionsClicked,
             modifier = Modifier.testTag(TEST_TAG_ADD_MORE_REACTIONS),
-            contentDescription = moreReactionsContentDescription,
+            contentDescription = stringResource(
+                sharedR.string.chat_add_more_reactions_content_description
+            ),
         )
     }
 }
@@ -153,7 +155,6 @@ private fun AddReactionsSheetItemPreview() {
         AddReactionsSheetItem(
             onReactionClicked = {},
             onMoreReactionsClicked = {},
-            moreReactionsContentDescription = "Add more reactions",
         )
     }
 }

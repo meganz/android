@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +32,16 @@ class ChatTextFieldTest {
         composeRule.onNodeWithTag(CHAT_TEXT_FIELD_EMOJI_TAG).performClick()
 
         assertThat(isClicked).isTrue()
+    }
+
+    @Test
+    fun `test that the emoji button has the emoji content description`() {
+        initComposeRuleContent()
+
+        composeRule.onNodeWithTag(CHAT_TEXT_FIELD_EMOJI_TAG)
+            .assertContentDescriptionEquals(
+                fromId(sharedR.string.chat_composer_emoji_content_description)
+            )
     }
 
     @Test

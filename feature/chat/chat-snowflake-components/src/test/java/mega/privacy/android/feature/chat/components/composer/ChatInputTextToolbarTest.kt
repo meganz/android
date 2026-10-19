@@ -7,8 +7,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.feature.chat.components.composer.recorder.VOICE_CLIP_RECORDER_BUTTON_TAG
 import mega.privacy.android.feature.chat.components.emoji.TEST_TAG_CHAT_EMOJI_PICKER
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,7 +76,7 @@ class ChatInputTextToolbarTest {
     fun `test that the edit header shows when the user edits a message`() {
         initComposeRuleContent(editingMessageContent = "Original message")
 
-        composeRule.onNodeWithText(EDIT_MESSAGE_TITLE).assertExists()
+        composeRule.onNodeWithText(sharedR.string.edit_chat_message).assertExists()
         composeRule.onNodeWithText("Original message").assertExists()
     }
 
@@ -82,7 +84,7 @@ class ChatInputTextToolbarTest {
     fun `test that the edit header does not show when the user does not edit a message`() {
         initComposeRuleContent(editingMessageContent = null)
 
-        composeRule.onNodeWithText(EDIT_MESSAGE_TITLE).assertDoesNotExist()
+        composeRule.onNodeWithText(sharedR.string.edit_chat_message).assertDoesNotExist()
     }
 
     @Test
@@ -156,9 +158,6 @@ class ChatInputTextToolbarTest {
                 onEmojiClick = onEmojiClick,
                 onVoiceClipEvent = {},
                 onRecordAudioPermissionDenied = {},
-                slideToCancelText = "Slide to cancel",
-                tapAndHoldHintText = "Tap and hold to record",
-                editMessageTitle = EDIT_MESSAGE_TITLE,
                 editingMessageContent = editingMessageContent,
                 onCloseEditing = onCloseEditing,
             )
@@ -167,6 +166,5 @@ class ChatInputTextToolbarTest {
 
     companion object {
         private const val PLACEHOLDER = "Write a message"
-        private const val EDIT_MESSAGE_TITLE = "Edit message"
     }
 }

@@ -50,7 +50,7 @@ class VoiceClipMessageViewScreenshotTest {
         VoiceClip(
             isMine = true,
             loadProgress = 0.5f,
-            pausedTransfersWarning = "Transfers paused. Tap to resume.",
+            showPausedTransfersWarning = true,
         )
     }
 
@@ -69,7 +69,7 @@ class VoiceClipMessageViewScreenshotTest {
         loadProgress: Float? = null,
         exists: Boolean = true,
         timestamp: String? = "00:49",
-        pausedTransfersWarning: String? = null,
+        showPausedTransfersWarning: Boolean = false,
     ) {
         AndroidThemeForPreviews {
             Box(modifier = Modifier.padding(8.dp)) {
@@ -80,7 +80,7 @@ class VoiceClipMessageViewScreenshotTest {
                     playProgress = playProgress,
                     loadProgress = loadProgress,
                     exists = exists,
-                    pausedTransfersWarning = pausedTransfersWarning,
+                    showPausedTransfersWarning = showPausedTransfersWarning,
                 )
             }
         }

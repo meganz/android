@@ -1,11 +1,15 @@
 package mega.privacy.android.feature.chat.components.composer
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.core.ui.test.onNodeWithText
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,8 +24,16 @@ class ChatEditMessageViewTest {
     fun `test that the title and the content show when the view is shown`() {
         initComposeRuleContent()
 
-        composeRule.onNodeWithText(TITLE).assertExists()
+        composeRule.onNodeWithText(sharedR.string.edit_chat_message).assertExists()
         composeRule.onNodeWithText(CONTENT).assertExists()
+    }
+
+    @Test
+    fun `test that the close button has the close content description`() {
+        initComposeRuleContent()
+
+        composeRule.onNodeWithTag(CHAT_EDIT_MESSAGE_CLOSE_TAG)
+            .assertContentDescriptionEquals(fromId(sharedR.string.general_close))
     }
 
     @Test
@@ -37,7 +49,6 @@ class ChatEditMessageViewTest {
     private fun initComposeRuleContent(onCloseEditing: () -> Unit = {}) {
         composeRule.setContent {
             ChatEditMessageView(
-                title = TITLE,
                 content = CONTENT,
                 onCloseEditing = onCloseEditing,
             )
@@ -45,7 +56,6 @@ class ChatEditMessageViewTest {
     }
 
     companion object {
-        private const val TITLE = "Edit message"
         private const val CONTENT = "Hello world"
     }
 }

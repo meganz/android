@@ -12,8 +12,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidTheme
+import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.feature.chat.components.CHAT_BUBBLE_SUB_CONTENT_TAG
 import mega.privacy.android.feature.chat.components.message.text.MESSAGE_TEXT_TAG
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,10 +57,12 @@ class ChatRichLinkMessageTest {
     }
 
     @Test
-    fun `test that ChatRichLinkMessage shows the edited indicator when it is set`() {
-        initComposeRuleContent(editedIndicator = EDITED)
+    fun `test that ChatRichLinkMessage shows the edited indicator when the message is edited`() {
+        initComposeRuleContent(isEdited = true)
 
-        composeRule.onNodeWithText("$URL $EDITED").assertExists()
+        val edited = fromId(sharedR.string.edited_message_text)
+
+        composeRule.onNodeWithText("$URL $edited").assertExists()
     }
 
     @Test
@@ -104,7 +108,7 @@ class ChatRichLinkMessageTest {
 
     private fun initComposeRuleContent(
         uriHandler: UriHandler = FakeUriHandler(),
-        editedIndicator: String? = null,
+        isEdited: Boolean = false,
         interactionEnabled: Boolean = true,
         onLinkClicked: (String) -> String? = { it },
         onLongClick: () -> Unit = {},
@@ -119,7 +123,7 @@ class ChatRichLinkMessageTest {
                         contentDescription = CONTENT_DESCRIPTION,
                         content = URL,
                         links = listOf(URL),
-                        editedIndicator = editedIndicator,
+                        isEdited = isEdited,
                         host = HOST,
                         image = null,
                         icon = null,
@@ -138,6 +142,5 @@ class ChatRichLinkMessageTest {
         const val CONTENT_DESCRIPTION = "Content description"
         const val URL = "https://mega.io"
         const val HOST = "mega.io"
-        const val EDITED = "(edited)"
     }
 }

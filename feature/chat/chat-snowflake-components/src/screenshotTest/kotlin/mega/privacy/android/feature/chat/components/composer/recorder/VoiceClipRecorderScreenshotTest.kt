@@ -51,8 +51,6 @@ class VoiceClipRecorderScreenshotTest {
             VoiceClipRecorderView(
                 onVoiceClipEvent = {},
                 onRecordAudioPermissionDenied = {},
-                slideToCancelText = "Slide to cancel",
-                tapAndHoldHintText = "Tap and hold to record",
             )
         }
     }
@@ -64,7 +62,6 @@ class VoiceClipRecorderScreenshotTest {
                 isLocked = isLocked,
                 dragOffset = dragOffset,
                 elapsedSeconds = 75,
-                slideToCancelText = "Slide to cancel",
                 onCancel = {},
                 onSend = {},
                 modifier = Modifier.width(360.dp),

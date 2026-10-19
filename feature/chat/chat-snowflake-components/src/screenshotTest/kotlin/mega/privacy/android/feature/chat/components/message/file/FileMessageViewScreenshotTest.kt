@@ -68,7 +68,7 @@ class FileMessageViewScreenshotTest {
             isMine = true,
             loadProgress = 0.6f,
             fileSize = "Uploading",
-            pausedTransfersWarning = "Transfers paused. Tap to resume.",
+            showPausedTransfersWarning = true,
         )
     }
 
@@ -117,7 +117,7 @@ class FileMessageViewScreenshotTest {
         fileSize: String = "30 MB",
         duration: String? = null,
         loadProgress: Float? = null,
-        pausedTransfersWarning: String? = null,
+        showPausedTransfersWarning: Boolean = false,
         previewHandler: AsyncImagePreviewHandler? = null,
     ) {
         AndroidThemeForPreviews {
@@ -133,7 +133,7 @@ class FileMessageViewScreenshotTest {
                         loadProgress = loadProgress,
                         fileName = fileName,
                         fileSize = fileSize,
-                        pausedTransfersWarning = pausedTransfersWarning,
+                        showPausedTransfersWarning = showPausedTransfersWarning,
                     )
                 }
             }

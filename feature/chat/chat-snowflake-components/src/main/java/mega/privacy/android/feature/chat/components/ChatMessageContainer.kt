@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -36,6 +37,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.icon.pack.R as IconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Layout for one chat message row: an avatar column, the message content, an optional forward
@@ -47,10 +49,9 @@ import mega.privacy.android.icon.pack.R as IconPackR
  * @param isMine True when the message was sent by the current user.
  * @param modifier [Modifier]
  * @param onForwardClick Invoked when the forward button is tapped. The forward button shows only
- * when this is not null, the row is not in select mode and [sendErrorText] is null.
- * @param forwardContentDescription Accessibility label of the forward button.
- * @param sendErrorText Text that tells the user that the message was not sent, or null when there
- * is no send error. When not null, it replaces [reactions].
+ * when this is not null, the row is not in select mode and [hasSendError] is false.
+ * @param hasSendError True when the message was not sent. A text that tells the user that the
+ * message was not sent then replaces [reactions].
  * @param isSelectMode True when the chat room is in multi-select mode.
  * @param isSelected True when this message is selected.
  * @param onSelectionChanged Invoked with the new selection state when the row is toggled.
@@ -66,8 +67,7 @@ fun ChatMessageContainer(
     isMine: Boolean,
     modifier: Modifier = Modifier,
     onForwardClick: (() -> Unit)? = null,
-    forwardContentDescription: String? = null,
-    sendErrorText: String? = null,
+    hasSendError: Boolean = false,
     isSelectMode: Boolean = false,
     isSelected: Boolean = false,
     onSelectionChanged: (Boolean) -> Unit = {},
@@ -125,10 +125,9 @@ fun ChatMessageContainer(
                     .padding(end = 16.dp),
             ) {
                 val forward: @Composable () -> Unit = {
-                    if (onForwardClick != null && !isSelectMode && sendErrorText == null) {
+                    if (onForwardClick != null && !isSelectMode && !hasSendError) {
                         ForwardButton(
                             onClick = onForwardClick,
-                            contentDescription = forwardContentDescription,
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                     }
@@ -145,15 +144,15 @@ fun ChatMessageContainer(
             }
         }
 
-        if (sendErrorText != null || reactions != null) {
+        if (hasSendError || reactions != null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = avatarWidth, end = 16.dp),
             ) {
-                if (sendErrorText != null) {
+                if (hasSendError) {
                     MegaText(
-                        text = sendErrorText,
+                        text = stringResource(sharedR.string.manual_retry_alert),
                         textColor = TextColor.Error,
                         style = AppTheme.typography.bodySmall,
                         modifier = Modifier
@@ -179,7 +178,6 @@ fun ChatMessageContainer(
 @Composable
 private fun ForwardButton(
     onClick: () -> Unit,
-    contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -194,7 +192,9 @@ private fun ForwardButton(
         MegaIcon(
             painter = painterResource(IconPackR.drawable.ic_corner_up_right_medium_thin_outline),
             tint = IconColor.Secondary,
-            contentDescription = contentDescription,
+            contentDescription = stringResource(
+                sharedR.string.chat_message_forward_content_description
+            ),
             modifier = Modifier.size(14.dp),
         )
     }
@@ -224,7 +224,7 @@ internal fun ChatMessageContainerSample(parameter: ChatMessageContainerPreviewPa
     ChatMessageContainer(
         isMine = parameter.isMine,
         onForwardClick = if (parameter.showForward) ({}) else null,
-        sendErrorText = if (parameter.hasSendError) "Message not sent" else null,
+        hasSendError = parameter.hasSendError,
         isSelectMode = parameter.isSelectMode,
         isSelected = parameter.isSelected,
         avatar = if (parameter.isMine) null else { avatarModifier ->

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +49,7 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.feature.chat.components.ChatBubble
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Chat message for a voice clip.
@@ -70,10 +72,8 @@ import mega.privacy.android.icon.pack.IconPack
  * @param exists False when the voice clip file is not available.
  * @param interactionEnabled False to ignore clicks and seeks, for example while the message list
  * is in selection mode.
- * @param pausedTransfersWarning Warning text to show below the message when transfers are paused,
- * or null to show no warning.
- * @param playButtonContentDescription Content description of the play or pause button, or null
- * to not announce it.
+ * @param showPausedTransfersWarning True to show a warning below the message that tells the user
+ * that transfers are paused.
  * @param onPlayClicked Called when the user clicks the play or pause button.
  * @param onSeek Called one time for each seek gesture on the waveform, with the new progress from
  * 0 to 1: when the user taps the waveform, when the user releases a horizontal drag, or when an
@@ -89,8 +89,7 @@ fun VoiceClipMessageView(
     loadProgress: Float? = null,
     exists: Boolean = true,
     interactionEnabled: Boolean = true,
-    pausedTransfersWarning: String? = null,
-    playButtonContentDescription: String? = null,
+    showPausedTransfersWarning: Boolean = false,
     onPlayClicked: () -> Unit = {},
     onSeek: (Float) -> Unit = {},
 ) {
@@ -113,7 +112,6 @@ fun VoiceClipMessageView(
                         isPlaying = isPlaying,
                         exists = exists,
                         enabled = interactionEnabled && !isLoading,
-                        contentDescription = playButtonContentDescription,
                         onClick = onPlayClicked,
                     )
                     VoiceClipWaveform(
@@ -155,9 +153,9 @@ fun VoiceClipMessageView(
             }
         }
 
-        pausedTransfersWarning?.let {
+        if (showPausedTransfersWarning) {
             MegaText(
-                text = it,
+                text = stringResource(sharedR.string.manual_resume_alert),
                 style = AppTheme.typography.bodySmall,
                 textColor = TextColor.Primary,
                 modifier = Modifier
@@ -174,7 +172,6 @@ private fun PlayButton(
     isPlaying: Boolean,
     exists: Boolean,
     enabled: Boolean,
-    contentDescription: String?,
     onClick: () -> Unit,
 ) {
     Box(
@@ -199,7 +196,13 @@ private fun PlayButton(
                 isMine -> IconColor.Inverse
                 else -> IconColor.OnColor
             },
-            contentDescription = contentDescription,
+            contentDescription = stringResource(
+                if (isPlaying) {
+                    sharedR.string.chat_voice_clip_message_pause_content_description
+                } else {
+                    sharedR.string.chat_voice_clip_message_play_content_description
+                }
+            ),
             modifier = Modifier
                 .size(24.dp)
                 .testTag(

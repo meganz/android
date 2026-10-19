@@ -47,7 +47,6 @@ class ChatComposerScreenshotTest {
     fun ChatEditMessageViewLongContent() {
         AndroidThemeForPreviews {
             ChatEditMessageView(
-                title = "Edit message",
                 content = "This message is too long to show on one line in the header ".repeat(2),
                 onCloseEditing = {},
             )
@@ -94,9 +93,6 @@ class ChatComposerScreenshotTest {
                 onEmojiClick = {},
                 onVoiceClipEvent = {},
                 onRecordAudioPermissionDenied = {},
-                slideToCancelText = "Slide to cancel",
-                tapAndHoldHintText = "Tap and hold to record",
-                editMessageTitle = "Edit message",
                 editingMessageContent = editingMessageContent,
             )
         }

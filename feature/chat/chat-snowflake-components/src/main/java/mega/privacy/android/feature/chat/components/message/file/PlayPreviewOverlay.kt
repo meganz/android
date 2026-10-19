@@ -9,12 +9,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.values.IconColor
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Overlay for the preview of a playable file, usually a video, to show that the file can be played.
@@ -24,13 +26,11 @@ import mega.privacy.android.icon.pack.IconPack
  *
  * @param duration Formatted duration of the file, for example "01:34".
  * @param modifier [Modifier]. Give it the same size as the preview it covers.
- * @param playContentDescription Content description of the play icon, or null to not announce it.
  */
 @Composable
 fun PlayPreviewOverlay(
     duration: String,
     modifier: Modifier = Modifier,
-    playContentDescription: String? = null,
 ) = Box(
     modifier = modifier
         .background(Color.Black.copy(alpha = 0.5f))
@@ -39,7 +39,9 @@ fun PlayPreviewOverlay(
     MegaIcon(
         imageVector = IconPack.Medium.Thin.Solid.PlayCircle,
         tint = IconColor.OnColor,
-        contentDescription = playContentDescription,
+        contentDescription = stringResource(
+            sharedR.string.chat_file_message_play_video_content_description
+        ),
         modifier = Modifier
             .align(Alignment.Center)
             .padding(4.dp)

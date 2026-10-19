@@ -77,9 +77,6 @@ import mega.privacy.android.icon.pack.R as IconPackR
  * @param onEmojiClick Called when the user taps the emoji button
  * @param onVoiceClipEvent Called with each [VoiceClipRecordEvent] of the voice clip recorder
  * @param onRecordAudioPermissionDenied Called when the user denies the record audio permission
- * @param slideToCancelText Hint of the voice clip recorder that tells the user to slide to cancel
- * @param tapAndHoldHintText Hint that shows when the user releases the record button too early
- * @param editMessageTitle Title of the header that shows when the user edits a message
  * @param modifier [Modifier]
  * @param editingMessageContent Text of the message that the user edits, or null when the user does
  * not edit a message
@@ -98,9 +95,6 @@ fun ChatInputTextToolbar(
     onEmojiClick: () -> Unit,
     onVoiceClipEvent: (VoiceClipRecordEvent) -> Unit,
     onRecordAudioPermissionDenied: () -> Unit,
-    slideToCancelText: String,
-    tapAndHoldHintText: String,
-    editMessageTitle: String,
     modifier: Modifier = Modifier,
     editingMessageContent: String? = null,
     onCloseEditing: () -> Unit = {},
@@ -155,7 +149,6 @@ fun ChatInputTextToolbar(
                 ) {
                     if (editingMessageContent != null) {
                         ChatEditMessageView(
-                            title = editMessageTitle,
                             content = editingMessageContent,
                             onCloseEditing = onCloseEditing,
                             modifier = Modifier
@@ -182,8 +175,6 @@ fun ChatInputTextToolbar(
                     VoiceClipRecorderView(
                         onVoiceClipEvent = onVoiceClipEvent,
                         onRecordAudioPermissionDenied = onRecordAudioPermissionDenied,
-                        slideToCancelText = slideToCancelText,
-                        tapAndHoldHintText = tapAndHoldHintText,
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 } else {
@@ -331,9 +322,6 @@ private fun ChatInputTextToolbarPreview(
             onEmojiClick = {},
             onVoiceClipEvent = {},
             onRecordAudioPermissionDenied = {},
-            slideToCancelText = "Slide to cancel",
-            tapAndHoldHintText = "Tap and hold to record",
-            editMessageTitle = "Edit message",
         )
     }
 }

@@ -25,6 +25,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.core.ui.test.onNodeWithText
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -142,10 +145,21 @@ class VoiceClipMessageViewTest {
     }
 
     @Test
-    fun `test that play button content description is set when it is provided`() {
-        initComposeRuleContent(playButtonContentDescription = "Play voice clip")
+    fun `test that play button has the play content description when the clip does not play`() {
+        initComposeRuleContent(isPlaying = false)
 
-        composeRule.onNodeWithContentDescription("Play voice clip").assertExists()
+        composeRule.onNodeWithContentDescription(
+            fromId(sharedR.string.chat_voice_clip_message_play_content_description)
+        ).assertExists()
+    }
+
+    @Test
+    fun `test that play button has the pause content description when the clip plays`() {
+        initComposeRuleContent(isPlaying = true)
+
+        composeRule.onNodeWithContentDescription(
+            fromId(sharedR.string.chat_voice_clip_message_pause_content_description)
+        ).assertExists()
     }
 
     @Test
@@ -318,18 +332,17 @@ class VoiceClipMessageViewTest {
     }
 
     @Test
-    fun `test that paused transfers warning is shown when it is set`() {
-        val warning = "Transfers paused. Tap to resume."
-        initComposeRuleContent(pausedTransfersWarning = warning)
+    fun `test that paused transfers warning is shown when showPausedTransfersWarning is true`() {
+        initComposeRuleContent(showPausedTransfersWarning = true)
 
         composeRule.onNodeWithTag(VOICE_CLIP_MESSAGE_VIEW_PAUSED_TRANSFERS_WARNING_TAG)
             .assertExists()
-        composeRule.onNodeWithText(warning).assertExists()
+        composeRule.onNodeWithText(sharedR.string.manual_resume_alert).assertExists()
     }
 
     @Test
-    fun `test that paused transfers warning is not shown when it is null`() {
-        initComposeRuleContent(pausedTransfersWarning = null)
+    fun `test that paused transfers warning is not shown when showPausedTransfersWarning is false`() {
+        initComposeRuleContent(showPausedTransfersWarning = false)
 
         composeRule.onNodeWithTag(VOICE_CLIP_MESSAGE_VIEW_PAUSED_TRANSFERS_WARNING_TAG)
             .assertDoesNotExist()
@@ -347,8 +360,7 @@ class VoiceClipMessageViewTest {
         loadProgress: Float? = null,
         exists: Boolean = true,
         interactionEnabled: Boolean = true,
-        pausedTransfersWarning: String? = null,
-        playButtonContentDescription: String? = null,
+        showPausedTransfersWarning: Boolean = false,
         onPlayClicked: () -> Unit = {},
         onSeek: (Float) -> Unit = {},
     ) {
@@ -360,8 +372,7 @@ class VoiceClipMessageViewTest {
                 loadProgress = loadProgress,
                 exists = exists,
                 interactionEnabled = interactionEnabled,
-                pausedTransfersWarning = pausedTransfersWarning,
-                playButtonContentDescription = playButtonContentDescription,
+                showPausedTransfersWarning = showPausedTransfersWarning,
                 onPlayClicked = onPlayClicked,
                 onSeek = onSeek,
             )

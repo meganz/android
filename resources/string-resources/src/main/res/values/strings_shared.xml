@@ -4607,4 +4607,36 @@
     <string name="chat_giphy_picker_server_down">No available GIFs. Please try again later</string>
     <!-- Label shown at the bottom of the GIF list once there are no more results. [A] and [/A] mark the part shown in a different colour. -->
     <string name="chat_giphy_picker_end_of_results">[A]End of[/A] results</string>
+    <!-- Chat room: small italic label added after the text of a message that the sender edited after sending it -->
+    <string name="edited_message_text">(edited)</string>
+    <!-- Chat room: red text shown below a message of the user that could not be sent. A tap on the message shows the options to send it again or delete it. -->
+    <string name="manual_retry_alert">Message not sent. Tap for options</string>
+    <!-- Chat room: text shown below a file or voice clip message of the user while it uploads and the transfers queue is paused. A tap on the message resumes the transfers. -->
+    <string name="manual_resume_alert">Transfers paused. Tap to resume.</string>
+    <!-- Chat room message composer: title of the header above the text field while the user edits one of their messages -->
+    <string name="edit_chat_message">Edit message</string>
+    <!-- Chat room message composer: hint shown while the user records a voice clip, telling them to slide their finger towards the start of the screen to cancel the recording -->
+    <string name="slide_to_cancel">Slide to cancel</string>
+    <!-- Chat room message composer: tooltip shown when the user taps the voice clip record button instead of holding it. The user must keep the button pressed to record. -->
+    <string name="recording_less_than_second">Tap and hold to record</string>
+    <!-- Chat room: accessibility label of the button next to a message that forwards the message to another chat -->
+    <string name="chat_message_forward_content_description">Forward</string>
+    <!-- Chat room: accessibility label of the round button that scrolls the message list down to the latest message -->
+    <string name="chat_scroll_to_bottom_content_description">Scroll to bottom</string>
+    <!-- Chat room, message options sheet: accessibility label of the button after the quick reactions that opens the full emoji picker to add a reaction to the message -->
+    <string name="chat_add_more_reactions_content_description">Add more reactions</string>
+    <!-- Chat room: accessibility label of the preview image of an image or video sent as a file message -->
+    <string name="chat_file_message_preview_content_description">File preview</string>
+    <!-- Chat room: accessibility label of the play icon shown on the preview of a video sent as a file message -->
+    <string name="chat_file_message_play_video_content_description">Play video</string>
+    <!-- Chat room: accessibility label of the button of a voice clip message that starts playing the voice clip -->
+    <string name="chat_voice_clip_message_play_content_description">Play voice clip</string>
+    <!-- Chat room: accessibility label of the button of a voice clip message that pauses the voice clip while it plays -->
+    <string name="chat_voice_clip_message_pause_content_description">Pause voice clip</string>
+    <!-- Chat room: accessibility label of the badge with a check mark on the avatar of a shared contact whose credentials the user has verified -->
+    <string name="chat_contact_attachment_verified_content_description">Verified contact</string>
+    <!-- Chat room message composer: accessibility label of the microphone button. The user holds the button to record a voice clip. -->
+    <string name="chat_composer_record_voice_clip_content_description">Record voice clip</string>
+    <!-- Chat room message composer: accessibility label of the smiley button in the text field that shows or hides the emoji keyboard -->
+    <string name="chat_composer_emoji_content_description">Emoji</string>
 </resources>

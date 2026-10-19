@@ -31,8 +31,7 @@ import mega.privacy.android.icon.pack.R as iconPackR
  * @param contentDescription Description of the linked content in the preview card.
  * @param content Raw message text that contains the link and the format tags.
  * @param links Links found in [content], for example URLs, emails or phone numbers.
- * @param editedIndicator Label that shows the message was edited, for example "(edited)", or
- * null if the message was not edited.
+ * @param isEdited True when the message was edited.
  * @param host Host of the link, for example "mega.io".
  * @param image Coil model of the content image, or null to show no image.
  * @param icon Coil model of the site icon, or null to show no icon.
@@ -50,7 +49,7 @@ fun ChatRichLinkMessage(
     contentDescription: String,
     content: String,
     links: List<String>,
-    editedIndicator: String?,
+    isEdited: Boolean,
     host: String,
     image: Any?,
     icon: Any?,
@@ -83,7 +82,7 @@ fun ChatRichLinkMessage(
             )
             MessageText(
                 message = content,
-                editedIndicator = editedIndicator,
+                isEdited = isEdited,
                 links = links,
                 interactionEnabled = interactionEnabled,
                 onLinkClicked = onLinkClicked,
@@ -107,7 +106,7 @@ private fun ChatRichLinkMessagePreview(
             contentDescription = "MEGA provides free cloud storage with convenient and powerful always-on privacy.",
             content = "https://mega.io",
             links = listOf("https://mega.io"),
-            editedIndicator = null,
+            isEdited = false,
             host = "mega.io",
             image = iconPackR.drawable.ic_mega_medium_regular_solid,
             icon = iconPackR.drawable.ic_mega_medium_regular_outline,

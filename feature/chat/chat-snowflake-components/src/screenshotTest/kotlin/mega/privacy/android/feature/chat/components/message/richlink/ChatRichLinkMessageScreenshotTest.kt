@@ -80,7 +80,7 @@ class ChatRichLinkMessageScreenshotTest {
                         "powerful always-on privacy. Claim your free 20 GB now.",
                 content = "Look at this https://mega.io",
                 links = listOf("https://mega.io"),
-                editedIndicator = null,
+                isEdited = false,
                 host = "mega.io",
                 image = IMAGE_MODEL,
                 icon = ICON_MODEL,

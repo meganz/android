@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,24 +28,21 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.icon.pack.R as IconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Header of the chat composer that shows which message the user edits.
  *
- * @param title Title of the header, for example "Edit message"
  * @param content Text of the message that the user edits. Long text shows on one line with an
  * ellipsis.
  * @param onCloseEditing Called when the user taps the close button to stop editing
  * @param modifier [Modifier]
- * @param closeContentDescription Accessibility label of the close button
  */
 @Composable
 fun ChatEditMessageView(
-    title: String,
     content: String,
     onCloseEditing: () -> Unit,
     modifier: Modifier = Modifier,
-    closeContentDescription: String? = null,
 ) {
     Row(modifier = modifier.height(IntrinsicSize.Max)) {
         Spacer(
@@ -60,7 +58,7 @@ fun ChatEditMessageView(
                 .weight(1f),
         ) {
             MegaText(
-                text = title,
+                text = stringResource(sharedR.string.edit_chat_message),
                 textColor = TextColor.Accent,
                 style = AppTheme.typography.labelLarge,
             )
@@ -77,7 +75,7 @@ fun ChatEditMessageView(
         MegaIcon(
             painter = painterResource(IconPackR.drawable.ic_x_medium_thin_outline),
             tint = IconColor.Secondary,
-            contentDescription = closeContentDescription,
+            contentDescription = stringResource(sharedR.string.general_close),
             modifier = Modifier
                 .padding(start = 8.dp)
                 .size(16.dp)
@@ -97,7 +95,6 @@ const val CHAT_EDIT_MESSAGE_CLOSE_TAG = "chat_edit_message_view:close"
 private fun ChatEditMessageViewPreview() {
     AndroidThemeForPreviews {
         ChatEditMessageView(
-            title = "Edit message",
             content = "This is a message",
             onCloseEditing = {},
         )

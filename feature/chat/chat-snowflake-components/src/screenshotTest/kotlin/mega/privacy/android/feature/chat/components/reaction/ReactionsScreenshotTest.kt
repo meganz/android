@@ -81,7 +81,6 @@ class ReactionsScreenshotTest {
             AddReactionsSheetItem(
                 onReactionClicked = {},
                 onMoreReactionsClicked = {},
-                moreReactionsContentDescription = "Add more reactions",
             )
         }
     }

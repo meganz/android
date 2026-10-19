@@ -55,14 +55,14 @@ class LocationMessageViewScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun LocationMessageViewMapOtherEdited() {
-        LocationMessage(isMine = false, withMap = true, editedIndicator = "(edited)")
+        LocationMessage(isMine = false, withMap = true, isEdited = true)
     }
 
     @Composable
     private fun LocationMessage(
         isMine: Boolean,
         withMap: Boolean,
-        editedIndicator: String? = null,
+        isEdited: Boolean = false,
     ) {
         AndroidThemeForPreviews {
             CompositionLocalProvider(
@@ -73,7 +73,7 @@ class LocationMessageViewScreenshotTest {
                         isMine = isMine,
                         geolocation = "41°8'50'' N 8°37'4'' W",
                         mapPreview = MAP_MODEL.takeIf { withMap },
-                        editedIndicator = editedIndicator,
+                        isEdited = isEdited,
                     )
                 }
             }

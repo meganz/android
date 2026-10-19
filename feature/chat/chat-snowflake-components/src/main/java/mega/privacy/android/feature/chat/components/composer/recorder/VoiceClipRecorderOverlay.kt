@@ -51,7 +51,6 @@ import kotlin.math.roundToInt
  * @param isLocked True to show the cancel and send controls instead of the slide to cancel hint
  * @param dragOffset Distance that the finger moved from the press position, in px
  * @param elapsedSeconds Duration of the recording, in seconds
- * @param slideToCancelText Hint that tells the user to slide towards the start to cancel
  * @param onCancel Called when the user taps cancel in the locked state
  * @param onSend Called when the user taps send in the locked state
  * @param modifier [Modifier]
@@ -61,7 +60,6 @@ internal fun VoiceClipRecorderOverlay(
     isLocked: Boolean,
     dragOffset: Offset,
     elapsedSeconds: Long,
-    slideToCancelText: String,
     onCancel: () -> Unit,
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
@@ -116,7 +114,6 @@ internal fun VoiceClipRecorderOverlay(
                 }
             } else {
                 SlideToCancel(
-                    text = slideToCancelText,
                     modifier = Modifier
                         .padding(end = VoiceClipRecorderDefaults.ScrollerSize - barEndPadding + 8.dp)
                         .offset { IntOffset(dragOffset.x.roundToInt(), 0) },
@@ -192,7 +189,7 @@ private fun RecordingTimer(elapsedSeconds: Long, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun SlideToCancel(text: String, modifier: Modifier = Modifier) {
+private fun SlideToCancel(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -203,7 +200,7 @@ private fun SlideToCancel(text: String, modifier: Modifier = Modifier) {
             modifier = Modifier.size(18.dp),
         )
         MegaText(
-            text = text,
+            text = stringResource(sharedR.string.slide_to_cancel),
             textColor = TextColor.Placeholder,
             style = AppTheme.typography.titleSmall,
             maxLines = 1,
@@ -305,7 +302,6 @@ private fun VoiceClipRecorderOverlayPreview(
             isLocked = isLocked,
             dragOffset = Offset.Zero,
             elapsedSeconds = 75,
-            slideToCancelText = "Slide to cancel",
             onCancel = {},
             onSend = {},
             modifier = Modifier.width(360.dp),

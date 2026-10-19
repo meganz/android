@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,7 +17,10 @@ import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import coil3.request.ErrorResult
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.icon.pack.R as iconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,20 +71,19 @@ class FileMessageViewTest {
     }
 
     @Test
-    fun `test that paused transfers warning is shown when the text is set`() {
-        val warning = "Transfers paused"
-        initComposeRuleContent(pausedTransfersWarning = warning)
+    fun `test that paused transfers warning is shown when showPausedTransfersWarning is true`() {
+        initComposeRuleContent(showPausedTransfersWarning = true)
 
         composeRule.onNodeWithTag(
             FILE_MESSAGE_VIEW_PAUSED_TRANSFERS_WARNING_TAG,
             useUnmergedTree = true,
         ).assertExists()
-        composeRule.onNodeWithText(warning).assertExists()
+        composeRule.onNodeWithText(sharedR.string.manual_resume_alert).assertExists()
     }
 
     @Test
-    fun `test that paused transfers warning is not shown when the text is null`() {
-        initComposeRuleContent(pausedTransfersWarning = null)
+    fun `test that paused transfers warning is not shown when showPausedTransfersWarning is false`() {
+        initComposeRuleContent(showPausedTransfersWarning = false)
 
         composeRule.onNodeWithTag(
             FILE_MESSAGE_VIEW_PAUSED_TRANSFERS_WARNING_TAG,
@@ -108,6 +111,9 @@ class FileMessageViewTest {
 
         composeRule.onNodeWithTag(FILE_MESSAGE_VIEW_PREVIEW_IMAGE_TAG, useUnmergedTree = true)
             .assertExists()
+            .assertContentDescriptionEquals(
+                fromId(sharedR.string.chat_file_message_preview_content_description)
+            )
         composeRule.onNodeWithText("my pdf.pdf").assertDoesNotExist()
     }
 
@@ -118,6 +124,10 @@ class FileMessageViewTest {
         composeRule.onNodeWithTag(PLAY_PREVIEW_OVERLAY_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
         composeRule.onNodeWithText("01:34", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(PLAY_PREVIEW_OVERLAY_ICON_TAG, useUnmergedTree = true)
+            .assertContentDescriptionEquals(
+                fromId(sharedR.string.chat_file_message_play_video_content_description)
+            )
     }
 
     @Test
@@ -137,7 +147,7 @@ class FileMessageViewTest {
 
     private fun initComposeRuleContent(
         loadProgress: Float? = null,
-        pausedTransfersWarning: String? = null,
+        showPausedTransfersWarning: Boolean = false,
     ) {
         composeRule.setContent {
             FileMessageView(
@@ -148,7 +158,7 @@ class FileMessageViewTest {
                 loadProgress = loadProgress,
                 fileName = "my pdf.pdf",
                 fileSize = "30 MB",
-                pausedTransfersWarning = pausedTransfersWarning,
+                showPausedTransfersWarning = showPausedTransfersWarning,
             )
         }
     }

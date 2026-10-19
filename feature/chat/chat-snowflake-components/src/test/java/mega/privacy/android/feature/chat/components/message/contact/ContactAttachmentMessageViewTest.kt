@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import mega.android.core.ui.components.contact.state.ContactItemStatus
+import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,10 +56,13 @@ class ContactAttachmentMessageViewTest {
     }
 
     @Test
-    fun `test that verified badge has the content description when it is set`() {
-        initComposeRuleContent(isVerified = true, verifiedContentDescription = "Verified")
+    fun `test that verified badge has the verified content description when the contact is verified`() {
+        initComposeRuleContent(isVerified = true)
 
-        composeRule.onNodeWithContentDescription("Verified", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithContentDescription(
+            fromId(sharedR.string.chat_contact_attachment_verified_content_description),
+            useUnmergedTree = true,
+        ).assertExists()
     }
 
     @Test
@@ -70,7 +75,6 @@ class ContactAttachmentMessageViewTest {
     private fun initComposeRuleContent(
         status: ContactItemStatus = ContactItemStatus.Online,
         isVerified: Boolean = false,
-        verifiedContentDescription: String? = null,
     ) {
         composeRule.setContent {
             ContactAttachmentMessageView(
@@ -80,7 +84,6 @@ class ContactAttachmentMessageViewTest {
                 status = status,
                 avatar = { Text(AVATAR_TEXT) },
                 isVerified = isVerified,
-                verifiedContentDescription = verifiedContentDescription,
             )
         }
     }

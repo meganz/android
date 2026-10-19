@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -28,6 +29,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.icon.pack.R as IconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Small circular button that scrolls the chat room to the latest message.
@@ -38,14 +40,12 @@ import mega.privacy.android.icon.pack.R as IconPackR
  * @param unreadCount Number of unread messages below the visible area.
  * @param onClick Invoked when the button is tapped.
  * @param modifier [Modifier]
- * @param contentDescription Accessibility label of the button.
  */
 @Composable
 fun ScrollToBottomFab(
     unreadCount: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentDescription: String? = null,
 ) {
     Box(modifier = modifier) {
         Box(
@@ -64,7 +64,9 @@ fun ScrollToBottomFab(
             MegaIcon(
                 painter = painterResource(IconPackR.drawable.ic_arrow_down_medium_thin_outline),
                 tint = IconColor.Inverse,
-                contentDescription = contentDescription,
+                contentDescription = stringResource(
+                    sharedR.string.chat_scroll_to_bottom_content_description
+                ),
                 modifier = Modifier.size(24.dp),
             )
         }

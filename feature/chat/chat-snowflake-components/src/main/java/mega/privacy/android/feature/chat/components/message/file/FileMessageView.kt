@@ -13,6 +13,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtMost
@@ -27,6 +28,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.icon.pack.R as iconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Chat message for a file attachment, with or without a preview.
@@ -46,11 +48,8 @@ import mega.privacy.android.icon.pack.R as iconPackR
  * @param fileName Name of the file.
  * @param fileSize Formatted size of the file. It can also be a status text, for example while
  * the file uploads.
- * @param pausedTransfersWarning Warning text to show below the message when transfers are paused,
- * or null to show no warning.
- * @param previewContentDescription Content description of the preview image, or null to not
- * announce it.
- * @param playContentDescription Content description of the play icon, or null to not announce it.
+ * @param showPausedTransfersWarning True to show a warning below the message that tells the user
+ * that transfers are paused.
  */
 @Composable
 fun FileMessageView(
@@ -62,9 +61,7 @@ fun FileMessageView(
     loadProgress: Float? = null,
     fileName: String = "",
     fileSize: String = "",
-    pausedTransfersWarning: String? = null,
-    previewContentDescription: String? = null,
-    playContentDescription: String? = null,
+    showPausedTransfersWarning: Boolean = false,
 ) {
     val noPreviewContent: @Composable () -> Unit = {
         FileNoPreviewMessageView(
@@ -75,6 +72,8 @@ fun FileMessageView(
         )
     }
 
+    val previewContentDescription =
+        stringResource(sharedR.string.chat_file_message_preview_content_description)
     Column {
         FileContainerMessageView(
             modifier = modifier,
@@ -107,7 +106,6 @@ fun FileMessageView(
                         duration?.let { duration ->
                             PlayPreviewOverlay(
                                 duration = duration,
-                                playContentDescription = playContentDescription,
                                 modifier = previewModifier,
                             )
                         }
@@ -118,9 +116,9 @@ fun FileMessageView(
             }
         }
 
-        pausedTransfersWarning?.let {
+        if (showPausedTransfersWarning) {
             MegaText(
-                text = it,
+                text = stringResource(sharedR.string.manual_resume_alert),
                 style = AppTheme.typography.bodySmall,
                 textColor = TextColor.Primary,
                 modifier = Modifier
@@ -161,7 +159,7 @@ private fun FileMessageViewPreview(
             loadProgress = 0.6f.takeIf { isMine },
             fileName = "Hello.pdf",
             fileSize = "30 MB",
-            pausedTransfersWarning = "Transfers paused. Tap to resume.".takeIf { isMine },
+            showPausedTransfersWarning = isMine,
         )
     }
 }

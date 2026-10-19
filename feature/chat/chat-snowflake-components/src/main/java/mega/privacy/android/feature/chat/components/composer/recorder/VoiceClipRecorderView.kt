@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +54,7 @@ import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.values.IconColor
 import mega.privacy.android.icon.pack.R as IconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -67,21 +69,15 @@ import kotlin.time.Duration.Companion.seconds
  * @param onVoiceClipEvent Called with each [VoiceClipRecordEvent]
  * @param onRecordAudioPermissionDenied Called when the user denies the record audio permission,
  * so that the caller can tell the user how to give the permission
- * @param slideToCancelText Hint that tells the user to slide to cancel
- * @param tapAndHoldHintText Hint that shows when the user releases the button too early
  * @param modifier [Modifier]
  * @param state [VoiceClipRecorderState]
- * @param contentDescription Accessibility label of the button
  */
 @Composable
 fun VoiceClipRecorderView(
     onVoiceClipEvent: (VoiceClipRecordEvent) -> Unit,
     onRecordAudioPermissionDenied: () -> Unit,
-    slideToCancelText: String,
-    tapAndHoldHintText: String,
     modifier: Modifier = Modifier,
     state: VoiceClipRecorderState = rememberVoiceClipRecorderState(),
-    contentDescription: String? = null,
 ) {
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
@@ -145,7 +141,9 @@ fun VoiceClipRecorderView(
         MegaIcon(
             painter = painterResource(IconPackR.drawable.ic_mic_medium_thin_outline),
             tint = IconColor.Secondary,
-            contentDescription = contentDescription,
+            contentDescription = stringResource(
+                sharedR.string.chat_composer_record_voice_clip_content_description
+            ),
             modifier = Modifier.size(24.dp),
         )
 
@@ -154,7 +152,6 @@ fun VoiceClipRecorderView(
                 state = state,
                 buttonCenterX = buttonCenterX,
                 rootWidth = rootWidth,
-                slideToCancelText = slideToCancelText,
                 onVoiceClipEvent = currentOnVoiceClipEvent,
             )
         }
@@ -173,7 +170,9 @@ fun VoiceClipRecorderView(
                 TooltipDirection.Bottom.Right
             },
             anchorViewCoordinates = coordinates,
-            content = SimpleTooltipContentBodyOnly(tapAndHoldHintText),
+            content = SimpleTooltipContentBodyOnly(
+                stringResource(sharedR.string.recording_less_than_second)
+            ),
             onDismissRequest = { state.showTapAndHoldHint = false },
         )
     }
@@ -184,7 +183,6 @@ private fun RecorderPopup(
     state: VoiceClipRecorderState,
     buttonCenterX: Float,
     rootWidth: Int,
-    slideToCancelText: String,
     onVoiceClipEvent: (VoiceClipRecordEvent) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -216,7 +214,6 @@ private fun RecorderPopup(
             isLocked = state.isLocked,
             dragOffset = state.dragOffset,
             elapsedSeconds = elapsedSeconds,
-            slideToCancelText = slideToCancelText,
             onCancel = { state.cancel()?.let(onVoiceClipEvent) },
             onSend = { state.finish()?.let(onVoiceClipEvent) },
             modifier = Modifier.width(with(density) { overlayWidthPx.coerceAtLeast(0).toDp() }),
@@ -262,8 +259,6 @@ private fun VoiceClipRecorderViewPreview() {
         VoiceClipRecorderView(
             onVoiceClipEvent = {},
             onRecordAudioPermissionDenied = {},
-            slideToCancelText = "Slide to cancel",
-            tapAndHoldHintText = "Tap and hold to record",
         )
     }
 }

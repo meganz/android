@@ -95,7 +95,7 @@ class MessageTextScreenshotTest {
     @Composable
     fun MessageTextEdited() = OtherMessage(
         message = "Text with *bold* format",
-        editedIndicator = "(edited)",
+        isEdited = true,
     )
 
     @PreviewTest
@@ -106,7 +106,7 @@ class MessageTextScreenshotTest {
             MessageTextOnBackground(
                 message = ALL_FORMATS,
                 links = listOf("www.mega.io"),
-                editedIndicator = "(edited)",
+                isEdited = true,
                 color = TextColor.Inverse,
                 background = DSTokens.colors.button.primary,
             )
@@ -119,20 +119,20 @@ class MessageTextScreenshotTest {
     fun MessageTextOtherMessage() = OtherMessage(
         message = ALL_FORMATS,
         links = listOf("www.mega.io"),
-        editedIndicator = "(edited)",
+        isEdited = true,
     )
 
     @Composable
     private fun OtherMessage(
         message: String,
         links: List<String> = emptyList(),
-        editedIndicator: String? = null,
+        isEdited: Boolean = false,
     ) {
         AndroidThemeForPreviews {
             MessageTextOnBackground(
                 message = message,
                 links = links,
-                editedIndicator = editedIndicator,
+                isEdited = isEdited,
                 color = TextColor.Primary,
                 background = DSTokens.colors.background.surface2,
             )
@@ -143,14 +143,14 @@ class MessageTextScreenshotTest {
     private fun MessageTextOnBackground(
         message: String,
         links: List<String>,
-        editedIndicator: String?,
+        isEdited: Boolean,
         color: TextColor,
         background: Color,
     ) {
         Box(modifier = Modifier.background(background)) {
             MessageText(
                 message = message,
-                editedIndicator = editedIndicator,
+                isEdited = isEdited,
                 links = links,
                 interactionEnabled = true,
                 onLinkClicked = { it },

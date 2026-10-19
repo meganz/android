@@ -47,8 +47,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param mapPreview Coil model of the map image, for example a Bitmap or a ByteArray, or null
  * when there is no map image.
  * @param modifier [Modifier]
- * @param editedIndicator Label that shows the message was edited, for example "(edited)", or
- * null if the message was not edited.
+ * @param isEdited True when the message was edited.
  * @param mapContentDescription Content description of the map image, or null to not announce it.
  */
 @Composable
@@ -57,9 +56,10 @@ fun LocationMessageView(
     geolocation: String,
     mapPreview: Any?,
     modifier: Modifier = Modifier,
-    editedIndicator: String? = null,
+    isEdited: Boolean = false,
     mapContentDescription: String? = null,
 ) {
+    val editedIndicator = stringResource(sharedR.string.edited_message_text).takeIf { isEdited }
     ChatBubble(
         isMine = isMine,
         modifier = modifier,
@@ -151,7 +151,7 @@ private fun LocationMessageViewPreview(
             isMine = isMine,
             geolocation = "41°8'50'' N 8°37'4'' W",
             mapPreview = null,
-            editedIndicator = "(edited)".takeIf { isMine },
+            isEdited = isMine,
         )
     }
 }

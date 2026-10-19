@@ -14,12 +14,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.core.ui.test.onNodeWithText
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +41,15 @@ class VoiceClipRecorderViewTest {
     private var isPermissionDenied = false
 
     @Test
+    fun `test that the record button has the record voice clip content description`() {
+        initComposeRuleContent()
+
+        composeRule.onNodeWithContentDescription(
+            fromId(sharedR.string.chat_composer_record_voice_clip_content_description)
+        ).assertExists()
+    }
+
+    @Test
     fun `test that the overlay shows and Start is sent when the user presses the button`() {
         initComposeRuleContent()
 
@@ -45,7 +57,7 @@ class VoiceClipRecorderViewTest {
 
         assertThat(events).containsExactly(VoiceClipRecordEvent.Start)
         composeRule.onNodeWithTag(VOICE_CLIP_RECORDER_OVERLAY_TAG).assertExists()
-        composeRule.onNodeWithText(SLIDE_TO_CANCEL).assertExists()
+        composeRule.onNodeWithText(sharedR.string.slide_to_cancel).assertExists()
     }
 
     @Test
@@ -74,7 +86,7 @@ class VoiceClipRecorderViewTest {
         assertThat(events)
             .containsExactly(VoiceClipRecordEvent.Start, VoiceClipRecordEvent.Cancel)
             .inOrder()
-        composeRule.onNodeWithText(TAP_AND_HOLD).assertExists()
+        composeRule.onNodeWithText(sharedR.string.recording_less_than_second).assertExists()
     }
 
     @Test
@@ -254,8 +266,6 @@ class VoiceClipRecorderViewTest {
                     VoiceClipRecorderView(
                         onVoiceClipEvent = { events.add(it) },
                         onRecordAudioPermissionDenied = { isPermissionDenied = true },
-                        slideToCancelText = SLIDE_TO_CANCEL,
-                        tapAndHoldHintText = TAP_AND_HOLD,
                         state = state,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -269,7 +279,5 @@ class VoiceClipRecorderViewTest {
     companion object {
         private const val LOCK_THRESHOLD = 100f
         private const val CANCEL_THRESHOLD = 300f
-        private const val SLIDE_TO_CANCEL = "Slide to cancel"
-        private const val TAP_AND_HOLD = "Tap and hold to record"
     }
 }

@@ -37,16 +37,18 @@ class LocationMessageViewTest {
     }
 
     @Test
-    fun `test that edited indicator is appended to the title when it is set`() {
-        initComposeRuleContent(editedIndicator = "(edited)")
+    fun `test that edited indicator is appended to the title when the message is edited`() {
+        initComposeRuleContent(isEdited = true)
+        val title = fromId(sharedR.string.title_geolocation_message)
+        val edited = fromId(sharedR.string.edited_message_text)
 
         composeRule.onNodeWithTag(LOCATION_MESSAGE_VIEW_TITLE_TAG, useUnmergedTree = true)
-            .assertTextEquals("${fromId(sharedR.string.title_geolocation_message)} (edited)")
+            .assertTextEquals("$title $edited")
     }
 
     @Test
-    fun `test that title has no edited indicator when it is null`() {
-        initComposeRuleContent(editedIndicator = null)
+    fun `test that title has no edited indicator when the message is not edited`() {
+        initComposeRuleContent(isEdited = false)
 
         composeRule.onNodeWithTag(LOCATION_MESSAGE_VIEW_TITLE_TAG, useUnmergedTree = true)
             .assertTextEquals(fromId(sharedR.string.title_geolocation_message))
@@ -90,13 +92,13 @@ class LocationMessageViewTest {
             .assertDoesNotExist()
     }
 
-    private fun initComposeRuleContent(editedIndicator: String? = null) {
+    private fun initComposeRuleContent(isEdited: Boolean = false) {
         composeRule.setContent {
             LocationMessageView(
                 isMine = true,
                 geolocation = GEOLOCATION,
                 mapPreview = null,
-                editedIndicator = editedIndicator,
+                isEdited = isEdited,
             )
         }
     }

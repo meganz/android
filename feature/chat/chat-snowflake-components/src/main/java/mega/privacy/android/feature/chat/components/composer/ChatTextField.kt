@@ -22,6 +22,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +41,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Text field of the chat composer, with an emoji button at the bottom end.
@@ -57,7 +59,6 @@ import mega.privacy.android.icon.pack.IconPack
  * @param onTextLayout Called with each new text layout, for example to get the line count
  * @param interactionSource [MutableInteractionSource] of the field
  * @param focusRequester [FocusRequester] of the field
- * @param emojiContentDescription Accessibility label of the emoji button
  */
 @Composable
 fun ChatTextField(
@@ -71,7 +72,6 @@ fun ChatTextField(
     onTextLayout: (TextLayoutResult) -> Unit = {},
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     focusRequester: FocusRequester = remember { FocusRequester() },
-    emojiContentDescription: String? = null,
 ) {
     Box(modifier = modifier) {
         BasicTextField(
@@ -123,7 +123,9 @@ fun ChatTextField(
                 IconPack.Medium.Thin.Outline.EmojiSmile
             },
             tint = IconColor.Secondary,
-            contentDescription = emojiContentDescription,
+            contentDescription = stringResource(
+                sharedR.string.chat_composer_emoji_content_description
+            ),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 8.dp, bottom = 8.dp)

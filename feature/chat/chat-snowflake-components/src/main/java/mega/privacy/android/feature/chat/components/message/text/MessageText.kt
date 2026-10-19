@@ -47,12 +47,11 @@ import timber.log.Timber
  * Chat message text.
  *
  * Shows the message with its chat format applied (see [toFormattedText]). Links can be tapped
- * when [interactionEnabled] is true. If [editedIndicator] is not null, it is appended in a small
- * italic style.
+ * when [interactionEnabled] is true. If [isEdited] is true, the edited label is appended in a
+ * small italic style.
  *
  * @param message Raw message text that contains the format tags.
- * @param editedIndicator Label that shows the message was edited, for example "(edited)", or
- * null if the message was not edited.
+ * @param isEdited True when the message was edited.
  * @param links Links found in [message], for example URLs, emails or phone numbers.
  * @param interactionEnabled True to enable the tap on links and the long click.
  * @param onLinkClicked Invoked with the tapped link. Returns the link to open, or null to not
@@ -65,7 +64,7 @@ import timber.log.Timber
 @Composable
 fun MessageText(
     message: String,
-    editedIndicator: String?,
+    isEdited: Boolean,
     links: List<String>,
     interactionEnabled: Boolean,
     onLinkClicked: (String) -> String?,
@@ -76,7 +75,7 @@ fun MessageText(
 ) {
     MessageTextView(
         message = message,
-        editedIndicator = editedIndicator,
+        isEdited = isEdited,
         links = links,
         interactionEnabled = interactionEnabled,
         onLinkClicked = onLinkClicked,
@@ -123,7 +122,7 @@ private fun MessageTextView(
     message: String,
     color: TextColor?,
     modifier: Modifier = Modifier,
-    editedIndicator: String? = null,
+    isEdited: Boolean = false,
     links: List<String> = emptyList(),
     interactionEnabled: Boolean = false,
     onLinkClicked: (String) -> String? = { null },
@@ -137,7 +136,7 @@ private fun MessageTextView(
     val linkNotAvailableMessage =
         stringResource(sharedR.string.chat_click_link_in_message_intent_not_available)
     val coroutineScope = rememberCoroutineScope()
-    val text = message.toMessageText(editedIndicator = editedIndicator, links = links)
+    val text = message.toMessageText(isEdited = isEdited, links = links)
     val layoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
 
     // The tap opens the link in a coroutine, so composition has no side effects and a
@@ -188,33 +187,33 @@ private fun MessageTextView(
 /**
  * Builds the message text without the chat format, followed by the edited indicator.
  *
- * @param editedIndicator Label that shows the message was edited, or null if it was not edited.
+ * @param isEdited True when the message was edited.
  */
 @Composable
 fun String.toPlainMessageText(
-    editedIndicator: String?,
+    isEdited: Boolean,
 ) = buildAnnotatedString {
     append(this@toPlainMessageText)
-    editedIndicator?.let { append(getEditedIndicator(it)) }
+    if (isEdited) append(getEditedIndicator())
 }
 
 /**
  * Builds the message text with the chat format applied, followed by the edited indicator.
  * If the format cannot be applied, the raw text is used.
  *
- * @param editedIndicator Label that shows the message was edited, or null if it was not edited.
+ * @param isEdited True when the message was edited.
  * @param links Links found in the text, for example URLs, emails or phone numbers.
  */
 @Composable
 fun String.toMessageText(
-    editedIndicator: String?,
+    isEdited: Boolean,
     links: List<String> = emptyList(),
 ): AnnotatedString {
     // The parse is expensive, so do it again only when the message or its links change.
     val formattedText = remember(this, links) { toFormattedTextOrPlainText(links) }
     return buildAnnotatedString {
         append(formattedText)
-        editedIndicator?.let { append(getEditedIndicator(it)) }
+        if (isEdited) append(getEditedIndicator())
     }
 }
 
@@ -224,8 +223,9 @@ private fun String.toFormattedTextOrPlainText(links: List<String>): AnnotatedStr
         .getOrElse { AnnotatedString(this) }
 
 @Composable
-private fun getEditedIndicator(label: String): AnnotatedString =
-    buildAnnotatedString {
+private fun getEditedIndicator(): AnnotatedString {
+    val label = stringResource(sharedR.string.edited_message_text)
+    return buildAnnotatedString {
         append(" ")
         withStyle(
             style = MegaSpanStyle.DefaultColorStyle(
@@ -235,6 +235,7 @@ private fun getEditedIndicator(label: String): AnnotatedString =
             append(label)
         }
     }
+}
 
 /**
  * Opens a link with the URI handler. If no app can open the link, shows a snackbar.
@@ -273,7 +274,7 @@ private fun MessageTextOtherPreview() {
         Box(modifier = Modifier.background(DSTokens.colors.background.surface2)) {
             MessageText(
                 message = "*Bold* _italic_ ~strikethrough~ `quote` www.mega.io",
-                editedIndicator = "(edited)",
+                isEdited = true,
                 links = listOf("www.mega.io"),
                 interactionEnabled = true,
                 onLinkClicked = { it },
@@ -292,7 +293,7 @@ private fun MessageTextOwnPreview() {
         Box(modifier = Modifier.background(DSTokens.colors.button.primary)) {
             MessageText(
                 message = "```Multi-line\nquote```",
-                editedIndicator = null,
+                isEdited = false,
                 links = emptyList(),
                 interactionEnabled = true,
                 onLinkClicked = { it },

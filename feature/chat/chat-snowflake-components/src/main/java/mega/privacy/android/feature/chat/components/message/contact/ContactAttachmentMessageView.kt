@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.feature.chat.components.ChatBubble
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Chat message for a contact attachment: the avatar, the name and the email of the contact.
@@ -41,8 +43,6 @@ import mega.privacy.android.icon.pack.IconPack
  * @param modifier [Modifier]
  * @param isVerified True when the credentials of the contact are verified. A verified badge then
  * shows in place of the status.
- * @param verifiedContentDescription Content description of the verified badge, or null to not
- * announce it.
  */
 @Composable
 fun ContactAttachmentMessageView(
@@ -53,7 +53,6 @@ fun ContactAttachmentMessageView(
     avatar: @Composable BoxScope.() -> Unit,
     modifier: Modifier = Modifier,
     isVerified: Boolean = false,
-    verifiedContentDescription: String? = null,
 ) {
     ChatBubble(isMine = isMine, modifier = modifier) {
         ContactMessageContentView(
@@ -62,7 +61,6 @@ fun ContactAttachmentMessageView(
             status = status,
             avatar = avatar,
             isVerified = isVerified,
-            verifiedContentDescription = verifiedContentDescription,
         )
     }
 }
@@ -80,8 +78,6 @@ fun ContactAttachmentMessageView(
  * @param modifier [Modifier]
  * @param isVerified True when the credentials of the contact are verified. A verified badge then
  * shows in place of the status.
- * @param verifiedContentDescription Content description of the verified badge, or null to not
- * announce it.
  */
 @Composable
 fun ContactMessageContentView(
@@ -91,7 +87,6 @@ fun ContactMessageContentView(
     avatar: @Composable BoxScope.() -> Unit,
     modifier: Modifier = Modifier,
     isVerified: Boolean = false,
-    verifiedContentDescription: String? = null,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -102,7 +97,6 @@ fun ContactMessageContentView(
             status = status,
             avatar = avatar,
             isVerified = isVerified,
-            verifiedContentDescription = verifiedContentDescription,
         )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -128,7 +122,6 @@ private fun ContactAvatar(
     status: ContactItemStatus,
     avatar: @Composable BoxScope.() -> Unit,
     isVerified: Boolean,
-    verifiedContentDescription: String?,
 ) {
     Box {
         Box(
@@ -160,7 +153,9 @@ private fun ContactAvatar(
                 MegaIcon(
                     imageVector = IconPack.Small.Thin.Outline.Check,
                     tint = IconColor.OnColor,
-                    contentDescription = verifiedContentDescription,
+                    contentDescription = stringResource(
+                        sharedR.string.chat_contact_attachment_verified_content_description
+                    ),
                     modifier = Modifier.size(16.dp),
                 )
             }

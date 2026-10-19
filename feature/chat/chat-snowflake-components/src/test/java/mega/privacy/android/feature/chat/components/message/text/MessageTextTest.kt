@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -15,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.theme.AndroidTheme
+import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +43,7 @@ class MessageTextTest {
         }
     }
 
-    private var editedIndicator by mutableStateOf<String?>(null)
+    private var isEdited by mutableStateOf(false)
 
     private fun setMessageText(
         uriHandler: UriHandler,
@@ -56,7 +58,7 @@ class MessageTextTest {
                 ) {
                     MessageText(
                         message = LINK,
-                        editedIndicator = editedIndicator,
+                        isEdited = isEdited,
                         links = listOf(LINK),
                         interactionEnabled = true,
                         onLinkClicked = onLinkClicked,
@@ -68,13 +70,22 @@ class MessageTextTest {
     }
 
     @Test
+    fun `test that MessageText appends the edited label when the message is edited`() {
+        isEdited = true
+        setMessageText(uriHandler = FakeUriHandler())
+        val edited = fromId(sharedR.string.edited_message_text)
+
+        composeRule.onNodeWithTag(MESSAGE_TEXT_TAG).assertTextEquals("$LINK $edited")
+    }
+
+    @Test
     fun `test that MessageText opens the link once when the link is tapped`() {
         val uriHandler = FakeUriHandler()
         setMessageText(uriHandler = uriHandler)
 
         composeRule.onNodeWithTag(MESSAGE_TEXT_TAG).performClick()
         composeRule.waitForIdle()
-        editedIndicator = "(edited)"
+        isEdited = true
         composeRule.waitForIdle()
 
         assertThat(uriHandler.openedUris).containsExactly(LINK)
