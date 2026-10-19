@@ -145,6 +145,7 @@ internal class AudioPlayerQueueViewModel @Inject constructor(
                 currentThumbnailData = state.currentMediaItemHandle?.let {
                     ThumbnailRequest.fromHandle(it)
                 },
+                isPlaying = state.isPlaying,
                 isContinuousPlayback = continuousPlaybackEnabled,
                 isShuffleEnabled = state.shuffleEnabled,
                 playingFromName = playingFrom.name,

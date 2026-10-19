@@ -33,7 +33,9 @@ import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedAudioNode
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepeatModeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
@@ -107,6 +109,7 @@ class AudioPlayerViewModel @Inject constructor(
     private val audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val getCurrentTimeInMillisUseCase: GetCurrentTimeInMillisUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -122,6 +125,19 @@ class AudioPlayerViewModel @Inject constructor(
     /** Whether the player is currently in podcast mode. Available from the moment the launch
      * intent is processed, before Media3 finishes connecting. */
     val isPodcastMode: StateFlow<Boolean> = _isPodcastMode.asStateFlow()
+
+    private val _isPhaseTwoEnabled = MutableStateFlow(false)
+
+    /**
+     * Whether the second phase of the revamped player is on, or false until the flag has been
+     * read.
+     *
+     * The single gate for phase two inside the full-screen player and its queue. The read starts
+     * in `init` rather than on first collection, so that the value is in place for a caller that
+     * reads `value` from a synchronous path such as a gesture callback, where a suspend read is
+     * not an option.
+     */
+    val isPhaseTwoEnabled: StateFlow<Boolean> = _isPhaseTwoEnabled.asStateFlow()
 
     private val _resumedFromPosition = MutableStateFlow<String?>(null)
 
@@ -212,6 +228,7 @@ class AudioPlayerViewModel @Inject constructor(
     private var intentData: IntentData? = null
 
     init {
+        readPhaseTwoFlag()
         observePlayerState()
         observeResumeEvents()
         observePlaybackErrors()
@@ -329,6 +346,16 @@ class AudioPlayerViewModel @Inject constructor(
                 _resumedFromPosition.value =
                     durationInSecondsTextMapper(claimed.resumePositionMs.milliseconds)
             }
+        }
+    }
+
+    private fun readPhaseTwoFlag() {
+        viewModelScope.launch {
+            _isPhaseTwoEnabled.value = runCatching {
+                getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)
+            }.onFailure {
+                Timber.e(it, "Failed to read the audio player phase two flag")
+            }.getOrDefault(false)
         }
     }
 

@@ -198,6 +198,34 @@ class AudioPlayerQueueViewModelTest {
     }
 
     @Test
+    fun `test that uiState maps isPlaying true when the controller reports playback running`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading state
+
+                continuousPlaybackFlow.emit(true)
+                playerStateFlow.emit(AudioControllerState(isPlaying = true))
+
+                val state = awaitDataStateUntil { it.isPlaying }
+                assertThat(state.isPlaying).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that uiState maps isPlaying false when the controller reports playback stopped`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading state
+
+                continuousPlaybackFlow.emit(true)
+                playerStateFlow.emit(AudioControllerState(isPlaying = false))
+
+                val state = awaitDataStateUntil { !it.isPlaying }
+                assertThat(state.isPlaying).isFalse()
+            }
+        }
+
+    @Test
     fun `test that uiState maps isContinuousPlayback true when the preference is enabled`() =
         runTest {
             underTest.uiState.test {

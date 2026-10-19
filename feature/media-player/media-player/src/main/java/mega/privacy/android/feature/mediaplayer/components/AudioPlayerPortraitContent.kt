@@ -27,6 +27,7 @@ import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
 @Composable
 fun AudioPlayerPortraitContent(
     isPlaying: Boolean,
+    isPhaseTwoEnabled: Boolean,
     isLoading: Boolean,
     controlsEnabled: Boolean,
     nextEnabled: Boolean,
@@ -71,6 +72,8 @@ fun AudioPlayerPortraitContent(
             AudioArtworkSection(
                 artworkUri = artworkUri,
                 thumbnailData = thumbnailData,
+                isPlaying = isPlaying,
+                isPhaseTwoEnabled = isPhaseTwoEnabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -121,6 +124,7 @@ fun AudioPlayerPortraitContent(
 private fun PreviewAudioPlayerPortraitContent() {
     AndroidTheme(isDark = true) {
         AudioPlayerPortraitContent(
+            isPhaseTwoEnabled = true,
             isPlaying = false,
             isLoading = false,
             controlsEnabled = true,

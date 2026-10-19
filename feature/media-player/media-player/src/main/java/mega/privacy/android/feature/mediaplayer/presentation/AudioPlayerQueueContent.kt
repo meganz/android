@@ -49,6 +49,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
+import mega.privacy.android.feature.mediaplayer.components.AudioQueueWaveform
 import mega.privacy.android.feature.mediaplayer.components.MediaPlayerLoadingIndicator
 import mega.privacy.android.feature.mediaplayer.data.model.AudioQueueItem
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerQueueUiState
@@ -71,6 +72,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 @Composable
 internal fun AudioPlayerQueueContent(
     uiState: AudioPlayerQueueUiState,
+    isPhaseTwoEnabled: Boolean,
     onQueueItemClick: (Int) -> Unit,
     onQueueItemMoved: (fromIndex: Int, toIndex: Int) -> Unit,
     onSetContinuousPlayback: (Boolean) -> Unit,
@@ -87,6 +89,7 @@ internal fun AudioPlayerQueueContent(
 
         is AudioPlayerQueueUiState.Data -> QueueContent(
             uiState = uiState,
+            isPhaseTwoEnabled = isPhaseTwoEnabled,
             lazyListState = lazyListState,
             onQueueItemClick = onQueueItemClick,
             onQueueItemMoved = onQueueItemMoved,
@@ -100,6 +103,11 @@ internal fun AudioPlayerQueueContent(
  * Test tag for the audio player queue list content
  */
 internal const val AUDIO_PLAYER_QUEUE_CONTENT_TAG = "audio_player:queue_content"
+
+/**
+ * Test tag for the waveform that marks the current item in the audio player queue
+ */
+internal const val AUDIO_PLAYER_QUEUE_WAVEFORM_TAG = "audio_player:queue_waveform"
 
 /**
  * Test tag for the audio player queue loading placeholder
@@ -141,6 +149,7 @@ private sealed interface QueueRowModel {
 @Composable
 private fun QueueContent(
     uiState: AudioPlayerQueueUiState.Data,
+    isPhaseTwoEnabled: Boolean,
     lazyListState: LazyListState,
     onQueueItemClick: (Int) -> Unit,
     onQueueItemMoved: (fromIndex: Int, toIndex: Int) -> Unit,
@@ -217,7 +226,10 @@ private fun QueueContent(
 
             is QueueRowModel.Track -> QueueItemRow(
                 item = row.item,
-                isCurrentlyPlaying = row.item.mediaId == currentMediaId,
+                isCurrentItem = row.item.mediaId == currentMediaId,
+                // Only the current row reads this, so the others stay stable across play/pause.
+                isPlaying = row.item.mediaId == currentMediaId && uiState.isPlaying,
+                isPhaseTwoEnabled = isPhaseTwoEnabled,
                 onClick = { onQueueItemClick(row.item.playerIndex) },
             )
 
@@ -352,7 +364,9 @@ private fun PlayingFromHeader(
 @Composable
 private fun QueueItemRow(
     item: AudioQueueItem,
-    isCurrentlyPlaying: Boolean,
+    isCurrentItem: Boolean,
+    isPlaying: Boolean,
+    isPhaseTwoEnabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -385,11 +399,18 @@ private fun QueueItemRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                if (isCurrentlyPlaying) {
-                    MegaIcon(
-                        painter = rememberVectorPainter(IconPack.Small.Thin.Outline.Waveform),
-                        tint = IconColor.Primary
-                    )
+                if (isCurrentItem) {
+                    if (isPhaseTwoEnabled) {
+                        AudioQueueWaveform(
+                            isAnimating = isPlaying,
+                            modifier = Modifier.testTag(AUDIO_PLAYER_QUEUE_WAVEFORM_TAG),
+                        )
+                    } else {
+                        MegaIcon(
+                            painter = rememberVectorPainter(IconPack.Small.Thin.Outline.Waveform),
+                            tint = IconColor.Primary,
+                        )
+                    }
                     Spacer(modifier = Modifier.width(4.dp))
                 }
                 MegaText(
@@ -426,9 +447,11 @@ private fun QueueItemRow(
 private fun AudioPlayerQueueContentPreview() {
     AndroidTheme(isDark = true) {
         AudioPlayerQueueContent(
+            isPhaseTwoEnabled = true,
             uiState = AudioPlayerQueueUiState.Data(
                 currentTitle = "Track A",
                 currentArtist = "Artist A",
+                isPlaying = true,
                 playingFromName = "My Music",
                 isContinuousPlayback = true,
                 currentQueueIndex = 0,
@@ -453,7 +476,9 @@ private fun QueueItemRowPlayingPreview() {
     AndroidTheme(isDark = true) {
         QueueItemRow(
             item = AudioQueueItem(mediaId = "a", title = "Track A", artist = "Artist A"),
-            isCurrentlyPlaying = true,
+            isCurrentItem = true,
+            isPlaying = true,
+            isPhaseTwoEnabled = true,
             onClick = {},
         )
     }
@@ -465,7 +490,9 @@ private fun QueueItemRowIdlePreview() {
     AndroidTheme(isDark = true) {
         QueueItemRow(
             item = AudioQueueItem(mediaId = "b", title = "Track B", artist = null),
-            isCurrentlyPlaying = false,
+            isCurrentItem = false,
+            isPlaying = false,
+            isPhaseTwoEnabled = true,
             onClick = {},
         )
     }

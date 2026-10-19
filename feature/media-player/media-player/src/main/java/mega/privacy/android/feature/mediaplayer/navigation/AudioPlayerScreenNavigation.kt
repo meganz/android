@@ -114,6 +114,7 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
         )
 
         val isPodcastMode by viewModel.isPodcastMode.collectAsStateWithLifecycle()
+        val isPhaseTwoEnabled by viewModel.isPhaseTwoEnabled.collectAsStateWithLifecycle()
         val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
 
         val resumedFromPosition by viewModel.resumedFromPosition.collectAsStateWithLifecycle()
@@ -183,6 +184,7 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
 
         AudioPlayerScreen(
             uiState = uiState,
+            isPhaseTwoEnabled = isPhaseTwoEnabled,
             isPodcastMode = isPodcastMode,
             onPlayPauseClicked = viewModel::togglePlayPause,
             onSeekTo = viewModel::seekTo,
@@ -202,7 +204,12 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
             onSpeedClicked = { showSpeedSheet = true },
             onSleepTimerClicked = { showSleepTimerSheet = true },
             sleepTimerState = sleepTimerState,
-            queueContent = { queueModifier -> AudioPlayerQueue(modifier = queueModifier) },
+            queueContent = { queueModifier ->
+                AudioPlayerQueue(
+                    isPhaseTwoEnabled = isPhaseTwoEnabled,
+                    modifier = queueModifier,
+                )
+            },
             onQueueButtonPressed = viewModel::onQueueButtonPressed,
         )
 
@@ -250,7 +257,10 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
  * after the queue leaves composition and resumes when it is shown again.
  */
 @Composable
-private fun AudioPlayerQueue(modifier: Modifier = Modifier) {
+private fun AudioPlayerQueue(
+    isPhaseTwoEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val viewModel = hiltViewModel<AudioPlayerQueueViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -272,6 +282,7 @@ private fun AudioPlayerQueue(modifier: Modifier = Modifier) {
 
     AudioPlayerQueueContent(
         uiState = uiState,
+        isPhaseTwoEnabled = isPhaseTwoEnabled,
         onQueueItemClick = viewModel::seekToQueueItem,
         onQueueItemMoved = viewModel::moveQueueItem,
         onSetContinuousPlayback = viewModel::setContinuousPlayback,

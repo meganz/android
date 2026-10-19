@@ -26,8 +26,10 @@ import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepeatModeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
@@ -85,6 +87,7 @@ class AudioPlayerViewModelTest {
     private lateinit var gatewayPlayerState: MutableSharedFlow<AudioControllerState>
     private lateinit var nodeUpdates: MutableSharedFlow<NodeUpdate>
     private val gateway = mock<AudioMediaControllerGateway>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val getNodeByHandleUseCase = mock<GetNodeByHandleUseCase>()
     private val monitorNodeUpdatesUseCase = mock<MonitorNodeUpdatesUseCase>()
     private val isParticipatingInChatCallUseCase = mock<IsParticipatingInChatCallUseCase>()
@@ -133,6 +136,14 @@ class AudioPlayerViewModelTest {
         whenever(getCurrentTimeInMillisUseCase()).thenAnswer {
             mainDispatcherExtension.testDispatcher.scheduler.currentTime + fakeClockOffsetMillis
         }
+        createUnderTest()
+    }
+
+    /**
+     * The phase two flag is read in the ViewModel's init, so a test that needs a particular flag
+     * value stubs it and then rebuilds the ViewModel through this.
+     */
+    private fun createUnderTest() {
         underTest = AudioPlayerViewModel(
             gateway = gateway,
             getNodeByHandleUseCase = getNodeByHandleUseCase,
@@ -146,6 +157,7 @@ class AudioPlayerViewModelTest {
             audioPlayerErrorEventQueue = audioPlayerErrorEventQueue,
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             getCurrentTimeInMillisUseCase = getCurrentTimeInMillisUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
     }
@@ -163,6 +175,7 @@ class AudioPlayerViewModelTest {
         Analytics.initialise(null as AnalyticsTracker?)
         reset(
             gateway,
+            getFeatureFlagValueUseCase,
             getNodeByHandleUseCase,
             monitorNodeUpdatesUseCase,
             isParticipatingInChatCallUseCase,
@@ -848,6 +861,47 @@ class AudioPlayerViewModelTest {
 
                 verify(getNodeByHandleUseCase, never()).invoke(any(), any())
             }
+        }
+
+    @Test
+    fun `test that isPhaseTwoEnabled emits true when the phase two flag is on`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        createUnderTest()
+
+        underTest.isPhaseTwoEnabled.test {
+            // expectMostRecentItem, because the cached default may or may not be observed first
+            // depending on how soon the flag read completes.
+            assertThat(expectMostRecentItem()).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that isPhaseTwoEnabled stays false when the phase two flag is off`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(false)
+        createUnderTest()
+
+        underTest.isPhaseTwoEnabled.test {
+            assertThat(awaitItem()).isFalse()
+            expectNoEvents()
+        }
+        verify(getFeatureFlagValueUseCase)(ApiFeatures.AudioPlayerPhaseTwo)
+    }
+
+    @Test
+    fun `test that isPhaseTwoEnabled stays false when reading the phase two flag fails`() =
+        runTest {
+            reset(getFeatureFlagValueUseCase)
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo))
+                .thenThrow(RuntimeException("boom"))
+            createUnderTest()
+
+            underTest.isPhaseTwoEnabled.test {
+                assertThat(awaitItem()).isFalse()
+                expectNoEvents()
+            }
+            verify(getFeatureFlagValueUseCase)(ApiFeatures.AudioPlayerPhaseTwo)
         }
 
     @Test

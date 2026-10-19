@@ -22,6 +22,7 @@ class AudioPlayerScreenshotTest {
     fun AudioPlayerScreenLoading() {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
+                isPhaseTwoEnabled = false,
                 uiState = AudioPlayerUiState.Loading,
                 isPodcastMode = true,
                 onPlayPauseClicked = {},
@@ -48,6 +49,7 @@ class AudioPlayerScreenshotTest {
     fun AudioPlayerScreenPlaying() {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
+                isPhaseTwoEnabled = false,
                 uiState = audioData(
                     isPlaying = true,
                     title = "Bohemian Rhapsody",
@@ -80,6 +82,7 @@ class AudioPlayerScreenshotTest {
     fun AudioPlayerScreenPaused() {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
+                isPhaseTwoEnabled = false,
                 uiState = audioData(
                     isPlaying = false,
                     title = "Bohemian Rhapsody",
@@ -112,6 +115,7 @@ class AudioPlayerScreenshotTest {
     fun AudioPlayerScreenBuffering() {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
+                isPhaseTwoEnabled = false,
                 uiState = audioData(
                     isLoading = true,
                     title = "Bohemian Rhapsody",
@@ -143,6 +147,7 @@ class AudioPlayerScreenshotTest {
     fun AudioPlayerScreenShuffleAndRepeatOne() {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
+                isPhaseTwoEnabled = false,
                 uiState = audioData(
                     isPlaying = true,
                     title = "Bohemian Rhapsody",
@@ -177,6 +182,7 @@ class AudioPlayerScreenshotTest {
     fun AudioPlayerScreenItemNameFallback() {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
+                isPhaseTwoEnabled = false,
                 uiState = audioData(
                     title = null,
                     artist = null,

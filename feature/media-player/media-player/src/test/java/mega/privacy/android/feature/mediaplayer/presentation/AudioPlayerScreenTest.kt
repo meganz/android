@@ -77,6 +77,9 @@ class AudioPlayerScreenTest {
 
     private fun setContent(
         uiState: AudioPlayerUiState = defaultData(),
+        // The production configuration. Phase two only changes how the artwork is drawn, which
+        // these assertions do not reach, so no case here overrides it.
+        isPhaseTwoEnabled: Boolean = false,
         isPodcastMode: Boolean = true,
         onPlayPauseClicked: () -> Unit = {},
         onSeekTo: (Long) -> Unit = {},
@@ -98,6 +101,7 @@ class AudioPlayerScreenTest {
         composeTestRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 AudioPlayerScreen(
+                    isPhaseTwoEnabled = isPhaseTwoEnabled,
                     uiState = uiState,
                     isPodcastMode = isPodcastMode,
                     onPlayPauseClicked = onPlayPauseClicked,
@@ -679,6 +683,7 @@ class AudioPlayerScreenTest {
         restorationTester.setContent {
             AudioPlayerScreen(
                 uiState = defaultData(),
+                isPhaseTwoEnabled = false,
                 isPodcastMode = true,
                 onPlayPauseClicked = {},
                 onSeekTo = {},

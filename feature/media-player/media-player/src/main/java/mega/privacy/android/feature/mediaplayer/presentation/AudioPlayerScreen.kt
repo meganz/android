@@ -74,6 +74,8 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
  * the existing gradient background.
  *
  * @param uiState Current UI state.
+ * @param isPhaseTwoEnabled Whether the second phase of the revamped player is on. It gates the
+ * artwork scale and the animated queue marker.
  * @param isPodcastMode Whether the podcast-mode control layout is active.
  * @param onPlayPauseClicked Called when the play/pause button is tapped.
  * @param onSeekTo Called with the target position in milliseconds when the user drags the slider.
@@ -103,6 +105,7 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
 @Composable
 fun AudioPlayerScreen(
     uiState: AudioPlayerUiState,
+    isPhaseTwoEnabled: Boolean,
     isPodcastMode: Boolean,
     onPlayPauseClicked: () -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -241,6 +244,7 @@ fun AudioPlayerScreen(
                     AudioPlayerContent(
                         isLandscape = isLandscape,
                         isPlaying = contentIsPlaying,
+                        isPhaseTwoEnabled = isPhaseTwoEnabled,
                         isLoading = contentIsLoading,
                         controlsEnabled = contentControlsEnabled,
                         nextEnabled = contentNextEnabled,
@@ -413,6 +417,7 @@ private fun AudioPlayerQueuePane(
 private fun AudioPlayerContent(
     isLandscape: Boolean,
     isPlaying: Boolean,
+    isPhaseTwoEnabled: Boolean,
     isLoading: Boolean,
     controlsEnabled: Boolean,
     nextEnabled: Boolean,
@@ -489,6 +494,7 @@ private fun AudioPlayerContent(
     } else {
         AudioPlayerPortraitContent(
             isPlaying = isPlaying,
+            isPhaseTwoEnabled = isPhaseTwoEnabled,
             isLoading = isLoading,
             controlsEnabled = controlsEnabled,
             nextEnabled = nextEnabled,
@@ -527,6 +533,7 @@ private fun AudioPlayerContent(
 @Composable
 private fun PreviewAudioPlayerScreenLoading() {
     AudioPlayerScreen(
+        isPhaseTwoEnabled = true,
         uiState = AudioPlayerUiState.Loading,
         isPodcastMode = true,
         onPlayPauseClicked = {},
@@ -550,6 +557,7 @@ private fun PreviewAudioPlayerScreenLoading() {
 @Composable
 private fun PreviewAudioPlayerScreenPodcastMode() {
     AudioPlayerScreen(
+        isPhaseTwoEnabled = true,
         uiState = AudioPlayerUiState.Data(
             isPlaying = true,
             title = "Hardcore History: Supernova in the East",
@@ -595,6 +603,7 @@ private fun PreviewAudioPlayerScreenPodcastMode() {
 @Composable
 private fun PreviewAudioPlayerScreenMusicMode() {
     AudioPlayerScreen(
+        isPhaseTwoEnabled = true,
         uiState = AudioPlayerUiState.Data(
             isPlaying = true,
             title = "Bohemian Rhapsody",
@@ -640,6 +649,7 @@ private fun PreviewAudioPlayerScreenMusicMode() {
 @Composable
 private fun PreviewAudioPlayerScreenPaused() {
     AudioPlayerScreen(
+        isPhaseTwoEnabled = true,
         uiState = AudioPlayerUiState.Data(
             isPlaying = false,
             title = null,

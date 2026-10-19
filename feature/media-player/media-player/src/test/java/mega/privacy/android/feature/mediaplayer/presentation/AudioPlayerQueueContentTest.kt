@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -35,17 +36,23 @@ class AudioPlayerQueueContentTest {
         currentArtist = "Artist A",
         currentArtworkUri = null,
         currentThumbnailData = null,
+        isPlaying = false,
         isContinuousPlayback = false,
         playingFromName = null,
     )
 
-    private fun setContent(uiState: AudioPlayerQueueUiState) {
+    private fun setContent(
+        uiState: AudioPlayerQueueUiState,
+        // The production configuration; the phase two cases below pass true explicitly.
+        isPhaseTwoEnabled: Boolean = false,
+    ) {
         composeTestRule.setContent {
             // The content no longer applies a theme itself — the player owns it in production,
             // so the test has to supply the same one to render what users actually see.
             AndroidTheme(isDark = true) {
                 AudioPlayerQueueContent(
                     uiState = uiState,
+                    isPhaseTwoEnabled = isPhaseTwoEnabled,
                     onQueueItemClick = {},
                     onQueueItemMoved = { _, _ -> },
                     onSetContinuousPlayback = {},
@@ -95,5 +102,29 @@ class AudioPlayerQueueContentTest {
         composeTestRule.onAllNodesWithText("Track A", useUnmergedTree = true)
             .assertCountEquals(2)
         composeTestRule.onNodeWithText("Track B", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the waveform is shown only on the current queue item`() {
+        setContent(defaultData().copy(isPlaying = true), isPhaseTwoEnabled = true)
+
+        composeTestRule.onAllNodesWithTag(AUDIO_PLAYER_QUEUE_WAVEFORM_TAG, useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun `test that the waveform is still shown when playback is paused`() {
+        setContent(defaultData().copy(isPlaying = false), isPhaseTwoEnabled = true)
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_QUEUE_WAVEFORM_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the animated waveform is not shown when the phase two flag is off`() {
+        setContent(defaultData().copy(isPlaying = true), isPhaseTwoEnabled = false)
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_QUEUE_WAVEFORM_TAG, useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 }

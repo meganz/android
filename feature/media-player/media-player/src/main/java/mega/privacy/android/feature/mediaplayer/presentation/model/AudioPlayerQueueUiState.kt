@@ -24,6 +24,8 @@ sealed interface AudioPlayerQueueUiState {
      * @property currentArtist Artist of the currently playing item.
      * @property currentArtworkUri Artwork URI of the currently playing item.
      * @property currentThumbnailData Thumbnail data for the currently playing node.
+     * @property isPlaying Whether the player is playing right now, so the queue can animate the
+     * marker on the current item only while it is actually playing.
      * @property isContinuousPlayback Whether playback moves on to the next queue item automatically.
      * @property playingFromName Name of the folder the queue is playing from; null when the
      * source is a root section (see [playingFromSection]) or unknown.
@@ -39,6 +41,7 @@ sealed interface AudioPlayerQueueUiState {
         val currentArtist: String?,
         val currentArtworkUri: String?,
         val currentThumbnailData: ThumbnailData?,
+        val isPlaying: Boolean,
         val isContinuousPlayback: Boolean,
         val isShuffleEnabled: Boolean = false,
         val playingFromName: String?,
