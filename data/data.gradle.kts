@@ -1,4 +1,5 @@
 import mega.privacy.android.build.preBuiltSdkDependency
+import mega.privacy.android.build.shouldUsePrebuiltSdk
 
 plugins {
     alias(convention.plugins.mega.android.library)
@@ -47,6 +48,9 @@ dependencies {
     testImplementation(project(":core-test"))
 
     preBuiltSdkDependency(rootProject.extra)
+    if (!shouldUsePrebuiltSdk()) {
+        implementation(files("../sdk/libs/libwebrtc.jar"))
+    }
 
     implementation(lib.coroutines.core)
     implementation(lib.kotlin.serialisation)
