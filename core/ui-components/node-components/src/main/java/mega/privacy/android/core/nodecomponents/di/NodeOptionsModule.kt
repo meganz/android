@@ -2,12 +2,15 @@ package mega.privacy.android.core.nodecomponents.di
 
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.ElementsIntoSet
 import dagger.multibindings.IntoSet
 import mega.privacy.android.core.nodecomponents.menu.provider.BackupsMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.menu.provider.ChatMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.menu.provider.CloudDriveMenuOptionsProvider
+import mega.privacy.android.core.nodecomponents.menu.provider.EmptyNodeMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.menu.provider.FavouritesMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.menu.provider.FileLinkMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.menu.provider.FolderLinkMenuOptionsProvider
@@ -29,6 +32,7 @@ import mega.privacy.android.core.nodecomponents.menu.provider.VideoRecentlyWatch
 import mega.privacy.android.core.nodecomponents.menu.provider.VideosMenuOptionProvider
 import mega.privacy.android.core.nodecomponents.menu.registry.NodeMenuProviderRegistry
 import mega.privacy.android.core.nodecomponents.menu.registry.NodeMenuProviderRegistryImpl
+import mega.privacy.android.domain.entity.node.NodeSourceType
 
 /**
  * Hilt module that binds all NodeOptionsProvider implementations and the registry.
@@ -169,4 +173,23 @@ abstract class NodeOptionsModule {
     abstract fun bindVideoPlayerZipFileOptionsProvider(
         provider: MediaPlayerZipFileMenuOptionsProvider,
     ): NodeMenuOptionsProvider
+
+    companion object {
+
+        /**
+         * Contributes an [EmptyNodeMenuOptionsProvider] for each built-in source that shows no
+         * node menu options.
+         */
+        @Provides
+        @ElementsIntoSet
+        fun provideEmptyNodeMenuOptionsProviders(): Set<NodeMenuOptionsProvider> = setOf(
+            NodeSourceType.HOME,
+            NodeSourceType.DOCUMENTS,
+            NodeSourceType.AUDIO,
+            NodeSourceType.OTHER,
+            NodeSourceType.SEARCH,
+            NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
+            NodeSourceType.ZIP_BROWSER,
+        ).map { EmptyNodeMenuOptionsProvider(it) }.toSet()
+    }
 }
