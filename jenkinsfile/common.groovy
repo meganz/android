@@ -839,23 +839,6 @@ ArrayList<String> getModuleList() {
 }
 
 /**
- * Gets list of all modules that have unit tests by parsing output from printModulesWithUnitTest task.
- * 
- * @return List of module paths like ["app", "domain", "feature/chat"] that contain unit tests
- */
-/**
- * Runs printAffectedModules for a merge request and returns what the detector selected.
- *
- * Shadow-mode contract: this never throws and never fails a build. Callers must read `available`
- * and treat false as "no comparison is possible for this build", never as "nothing is affected" —
- * the two are indistinguishable if you only look at the module list, and confusing them is how a
- * detector that is silently broken comes to look like a detector that is working perfectly.
- *
- * @param currentBranch branch under test
- * @param targetBranch branch it is being merged into
- * @return [available: boolean, mode: String, modules: List<String>] with module directories
- */
-/**
  * Works out what the detector's selection would have meant for the unit-test stage.
  *
  * Returns `selected` (modules with unit tests that the detector picked), `skipped` (those it did
@@ -876,6 +859,36 @@ Map compareAffectedModules(
     List<String> skipped = unitTestModules.findAll { !selected.contains(it) }.sort()
     List<String> missed = failedModules.findAll { skipped.contains(it) }.sort()
     return [selected: selected, skipped: skipped, missed: missed]
+}
+
+/**
+ * The unit-test modules a build must run, with a detector result that agrees with them.
+ *
+ * Both are returned together so the stage executes and reports from the same pair, because a report
+ * built from a second, independent reading can describe a build that did not happen.
+ *
+ * Choosing the modules is the last thing to happen before tests start, and a fault here is a fault
+ * in deciding *what* to test, never evidence that something failed. Any fault therefore degrades to
+ * the full list with an unavailable result that says why, exactly as an unusable detector does.
+ * Without that, the stage fails with no failing test and no report left behind to explain itself.
+ *
+ * An aborted build is not a fault, so it is rethrown, as withStageStatus does.
+ */
+Map unitTestSelection(List<String> unitTestModules, Map detection) {
+    if (detection == null || !detection.available) {
+        return [detection: detection ?: unavailableAffectedModules("no detector result"),
+                modules   : unitTestModules]
+    }
+    try {
+        return [detection: detection,
+                modules   : compareAffectedModules(unitTestModules, detection.modules, []).selected]
+    } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException e) {
+        throw e
+    } catch (Exception e) {
+        String reason = "selection failed: ${firstLineOf(e.message)}".toString()
+        println("AFFECTED-MODULES: ${reason} - running the full suite")
+        return [detection: unavailableAffectedModules(reason), modules: unitTestModules]
+    }
 }
 
 /**

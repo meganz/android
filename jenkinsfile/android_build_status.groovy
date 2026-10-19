@@ -335,13 +335,16 @@ pipeline {
 
                                     // Detected once, before anything runs: the same result decides
                                     // what the stage executes and what the report records, so the
-                                    // two can never disagree about which build this was.
-                                    Map detection = common.getAffectedModules(
+                                    // two can never disagree about which build this was. Neither
+                                    // call throws, so no fault in choosing the modules can reach
+                                    // this stage as a test failure.
+                                    Map selection = common.unitTestSelection(moduleList, common.getAffectedModules(
                                             env.CHANGE_BRANCH ?: env.gitlabSourceBranch ?: env.GIT_BRANCH,
                                             env.GITLAB_OA_TARGET_BRANCH ?: env.CHANGE_TARGET ?: env.gitlabTargetBranch ?: 'develop',
                                             env.GIT_COMMIT
-                                    )
-                                    List<String> modulesToRun = unitTestModulesToRun(moduleList, detection)
+                                    ))
+                                    Map detection = selection.detection
+                                    List<String> modulesToRun = selection.modules
 
                                     try {
                                         if (detection.available) {
@@ -761,41 +764,6 @@ def unitTestArchiveLink(String reportPath, String archiveTargetName) {
         result = "Unit Test report not available, perhaps test code has compilation error. Please check full build log."
     }
     return result
-}
-
-/**
- * Records what affected-module detection *would* have selected for this merge request, without
- * changing anything the build actually ran.
- *
- * This is the observation phase of the affected-module work: the full unit-test suite still runs,
- * and the only output is a log block plus an uploaded report. The number that matters is the miss
- * list — modules whose tests failed but which the detector would not have selected. Those are the
- * cases where selecting a subset would have turned a red build green, and that figure has to be
- * zero over a meaningful sample before any stage is allowed to act on the detector.
- *
- * Detection is compared only against modules that actually have unit tests, since the detector
- * reports affected modules generally and most of them have nothing for this stage to run.
- *
- * Any failure here is swallowed: a broken shadow report must never fail a build, and it runs inside
- * the unit-test stage's finally block where a throw would mask a real test failure.
- *
- * @param unitTestModules every module with unit tests, as reported by printModulesWithUnitTest
- * @param failedModules modules whose tests actually failed in this build
- */
-/**
- * The unit-test modules this build will execute.
- *
- * A detector result that is not available means the blast radius is unknown, and the only safe
- * reading of unknown is everything. A result that *is* available but selected nothing is a
- * different thing entirely and is honoured: a change confined to ignored paths genuinely affects
- * no module.
- */
-List<String> unitTestModulesToRun(List<String> unitTestModules, Map detection) {
-    if (!detection.available) {
-        return unitTestModules
-    }
-    common = load('jenkinsfile/common.groovy')
-    return common.compareAffectedModules(unitTestModules, detection.modules, []).selected
 }
 
 /**
