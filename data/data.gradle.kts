@@ -50,6 +50,7 @@ dependencies {
 
     implementation(lib.coroutines.core)
     implementation(lib.kotlin.serialisation)
+    implementation(lib.zip4j)
     implementation(google.gson)
     implementation(lib.retrofit)
     implementation(lib.retrofit.gson)

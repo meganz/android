@@ -32,6 +32,7 @@ profileinstaller = "1.4.1"
 okhttp3 = "5.4.0"
 okio = "3.17.0"
 litert = "1.4.2"
+zip4j = "2.11.5"
 
 [libraries]
 bannerviewpager = { module = "com.github.zhpanvip:BannerViewPager", version.ref = "bannerviewpager" }
@@ -45,6 +46,7 @@ coil3-video = { module = "io.coil-kt.coil3:coil-video", version.ref = "coil3" }
 coil3-network = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil3" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil3" }
 jxl-coder-coil = { module = "io.github.awxkee:jxl-coder-coil", version.ref = "jxl-coder-coil" }
+zip4j = { module = "net.lingala.zip4j:zip4j", version.ref = "zip4j" }
 concurrent-futures-ktx = { module = "androidx.concurrent:concurrent-futures-ktx", version.ref = "concurrent-futures-ktx" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
