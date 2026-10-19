@@ -12,11 +12,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
@@ -25,8 +23,6 @@ import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
-import mega.privacy.android.domain.entity.node.TypedFileNode
-import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
@@ -47,15 +43,15 @@ import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.model.NewRubbishBinUiState
 import mega.privacy.android.navigation.destination.RubbishBinNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.resources.R as sharedR
 import nz.mega.sdk.MegaApiJava
 import timber.log.Timber
 
 /**
- * M3 ViewModel for RubbishBin using new NodeUiItem model
+ * M3 ViewModel for RubbishBin
  *
  * @param monitorNodeUpdatesUseCase Monitor node updates
  * @param getParentNodeUseCase [mega.privacy.android.domain.usecase.GetParentNodeUseCase] Fetch parent node
@@ -64,7 +60,7 @@ import timber.log.Timber
  * @param setViewType [mega.privacy.android.domain.usecase.viewtype.SetViewType] to set view type
  * @param monitorViewType [mega.privacy.android.domain.usecase.viewtype.MonitorViewType] check view type
  * @param getRubbishBinFolderUseCase [mega.privacy.android.domain.usecase.rubbishbin.GetRubbishBinFolderUseCase]
- * @param nodeUiItemMapper [mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper] to convert TypedNode to NodeUiItem
+ * @param nodeViewItemMapper [mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper] to convert TypedNode to NodeViewItem
  * @param nodeSortConfigurationUiMapper [mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper] for sort configuration mapping
  */
 @HiltViewModel(assistedFactory = NewRubbishBinViewModel.Factory::class)
@@ -84,7 +80,7 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     private val isConnectedToInternetUseCase: IsConnectedToInternetUseCase,
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
     private val cleanRubbishBinUseCase: CleanRubbishBinUseCase,
-    private val nodeUiItemMapper: NodeUiItemMapper,
+    private val nodeViewItemMapper: NodeViewItemMapper,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     @Assisted private val navKey: RubbishBinNavKey,
 ) : ViewModel() {
@@ -104,7 +100,6 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     val isConnected: Boolean
         get() = isConnectedToInternetUseCase()
 
-    private var nodeMultiSelectionJob: Job? = null
     private var loadNodeChunksJob: Job? = null
 
     init {
@@ -140,15 +135,10 @@ class NewRubbishBinViewModel @AssistedInject constructor(
                     }
                 }
                 .collect { (nodes, hasMore) ->
-                    val nodeUiItems = nodeUiItemMapper(
-                        nodeList = nodes,
-                        nodeSourceType = NodeSourceType.RUBBISH_BIN,
-                        existingItems = uiState.value.items,
-                        highlightedNodeId = highlightedNodeId,
-                    )
+                    val items = mapItems(nodes)
                     _uiState.update { state ->
                         state.copy(
-                            items = nodeUiItems,
+                            items = items,
                             nodesLoadingState = if (hasMore) {
                                 NodesLoadingState.PartiallyLoaded
                             } else {
@@ -160,6 +150,16 @@ class NewRubbishBinViewModel @AssistedInject constructor(
                 }
         }
     }
+
+    private suspend fun mapItems(nodes: List<TypedNode>): List<NodeViewItem<TypedNode>> =
+        nodeViewItemMapper(
+            nodeList = nodes,
+            nodeSourceType = NodeSourceType.RUBBISH_BIN,
+            highlightedNodeId = highlightedNodeId,
+            isHiddenNodesEnabled = uiState.value.isHiddenNodesEnabled,
+            highlightedNames = null,
+            isContactVerificationOn = false,
+        )
 
     /**
      * This method will monitor view type and update it on state
@@ -227,13 +227,17 @@ class NewRubbishBinViewModel @AssistedInject constructor(
                     if (accountType?.isBusinessAccount == true) {
                         getBusinessStatusUseCase()
                     } else null
+                val isHiddenNodesEnabled =
+                    accountType?.isPaid == true && businessStatus != BusinessAccountStatus.Expired
+                if (isHiddenNodesEnabled == uiState.value.isHiddenNodesEnabled) return@onEach
 
-                _uiState.update {
-                    it.copy(
-                        accountType = accountType,
-                        isBusinessAccountExpired = businessStatus == BusinessAccountStatus.Expired
-                    )
-                }
+                _uiState.update { it.copy(isHiddenNodesEnabled = isHiddenNodesEnabled) }
+                // Remap because the current items were mapped with the previous value
+                val current = uiState.value.items
+                val remapped = mapItems(current.map { it.node })
+                // The chunk loader can replace the items while this remap runs. Its list is
+                // newer, so the remap is discarded instead of overwriting it.
+                _uiState.update { if (it.items === current) it.copy(items = remapped) else it }
             }.catch { Timber.e(it) }
             .launchIn(viewModelScope)
     }
@@ -255,7 +259,7 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     }
 
     /**
-     * Retrieves the list of Nodes and converts them to NodeUiItems
+     * Retrieves the list of Nodes and converts them to NodeViewItems
      */
     fun refreshNodes() {
         loadNodeChunksJob?.cancel()
@@ -266,13 +270,7 @@ class NewRubbishBinViewModel @AssistedInject constructor(
                     getRubbishBinNodeChildrenUseCase(_uiState.value.currentFolderId.longValue)
                 val parentNode = getParentNodeUseCase(_uiState.value.currentFolderId)
 
-                // Convert to NodeUiItem using the mapper
-                val nodeUiItems = nodeUiItemMapper(
-                    nodeList = nodeList,
-                    existingItems = _uiState.value.items,
-                    nodeSourceType = NodeSourceType.RUBBISH_BIN,
-                    highlightedNodeId = highlightedNodeId,
-                )
+                val items = mapItems(nodeList)
 
                 // Update title
                 val title = currentNode?.name?.let { LocalizedText.Literal(it) }
@@ -282,71 +280,13 @@ class NewRubbishBinViewModel @AssistedInject constructor(
                     it.copy(
                         parentFolderId = parentNode?.id,
                         title = title,
-                        items = nodeUiItems,
+                        items = items,
                         nodesLoadingState = NodesLoadingState.FullyLoaded,
                     )
                 }
             }.onFailure {
                 Timber.e(it)
             }
-        }
-    }
-
-    /**
-     * Handle item click - navigate to folder if it's a folder, open file if it's a file
-     */
-    fun onItemClicked(nodeUiItem: NodeUiItem<TypedNode>) {
-        if (_uiState.value.isInSelectionMode) {
-            toggleItemSelection(nodeUiItem)
-            return
-        }
-
-        when (val node = nodeUiItem.node) {
-            is TypedFileNode -> {
-                _uiState.update { it.copy(openedFileNode = node) }
-            }
-
-            is TypedFolderNode -> {
-                onFolderItemClicked(node.id)
-            }
-
-            else -> Timber.e("Unsupported click")
-        }
-    }
-
-    /**
-     * Handle file node opened
-     */
-    fun onOpenedFileNodeHandled() {
-        _uiState.update { it.copy(openedFileNode = null) }
-    }
-
-    /**
-     * Handle item long click - toggle selection state
-     */
-    fun onItemLongClicked(nodeUiItem: NodeUiItem<TypedNode>) {
-        toggleItemSelection(nodeUiItem)
-    }
-
-    private fun toggleItemSelection(nodeUiItem: NodeUiItem<TypedNode>) {
-        val updatedItems = _uiState.value.items.map { item ->
-            if (item.node.id == nodeUiItem.node.id) {
-                item.copy(isSelected = !item.isSelected)
-            } else {
-                item
-            }
-        }
-        _uiState.update { it.copy(items = updatedItems) }
-    }
-
-    /**
-     * Performs action when folder is clicked from adapter
-     */
-    fun onFolderItemClicked(id: NodeId) {
-        _uiState.update {
-            it.copy(
-                openFolderEvent = triggered(id)
-            )
         }
     }
 
@@ -369,44 +309,6 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     }
 
     /**
-     * Select all NodeUiItems
-     */
-    fun selectAllNodes() {
-        nodeMultiSelectionJob?.cancel()
-        nodeMultiSelectionJob = viewModelScope.launch {
-            runCatching {
-                // Select all items that are already loaded
-                performAllItemSelection()
-                // If nodes are still loading, wait until fully loaded then select all
-                if (uiState.value.nodesLoadingState.isInProgress) {
-                    _uiState.update { state ->
-                        state.copy(isSelecting = true)
-                    }
-                    uiState.first { it.nodesLoadingState.isComplete }
-                    if (isActive) {
-                        performAllItemSelection()
-                    }
-                }
-            }.onFailure {
-                _uiState.update { state ->
-                    state.copy(isSelecting = false)
-                }
-                Timber.e(it, "Failed to select all nodes")
-            }
-        }
-    }
-
-    private fun performAllItemSelection() {
-        val updatedItems = uiState.value.items.map { it.copy(isSelected = true) }
-        _uiState.update { state ->
-            state.copy(
-                items = updatedItems,
-                isSelecting = false
-            )
-        }
-    }
-
-    /**
      * This method will toggle view type
      */
     fun onChangeViewTypeClicked() {
@@ -415,20 +317,6 @@ class NewRubbishBinViewModel @AssistedInject constructor(
                 ViewType.LIST -> setViewType(ViewType.GRID)
                 ViewType.GRID -> setViewType(ViewType.LIST)
             }
-        }
-    }
-
-    /**
-     * Clear the selections of items from NodeUiItems and reset selection state
-     */
-    fun clearAllSelectedNodes() {
-        nodeMultiSelectionJob?.cancel()
-        val updatedItems = _uiState.value.items.map { it.copy(isSelected = false) }
-        _uiState.update { state ->
-            state.copy(
-                items = updatedItems,
-                isSelecting = false
-            )
         }
     }
 
@@ -456,12 +344,6 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     fun onMessageShown() {
         _uiState.update {
             it.copy(messageEvent = consumed())
-        }
-    }
-
-    fun onOpenFolderEventConsumed() {
-        _uiState.update {
-            it.copy(openFolderEvent = consumed())
         }
     }
 

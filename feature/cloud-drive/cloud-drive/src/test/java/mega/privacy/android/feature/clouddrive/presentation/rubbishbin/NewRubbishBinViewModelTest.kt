@@ -2,7 +2,7 @@ package mega.privacy.android.feature.clouddrive.presentation.rubbishbin
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import de.palm.composestateevents.StateEventWithContentTriggered
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -21,7 +21,6 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.node.SortDirection
-import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -42,16 +41,17 @@ import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.navigation.destination.RubbishBinNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
@@ -81,7 +81,7 @@ class NewRubbishBinViewModelTest {
     private val getBusinessStatusUseCase = mock<GetBusinessStatusUseCase>()
     private val isConnectedToInternetUseCase = mock<IsConnectedToInternetUseCase>()
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
-    private val nodeUiItemMapper = mock<NodeUiItemMapper>()
+    private val nodeViewItemMapper = mock<NodeViewItemMapper>()
     private val nodeSortConfigurationUiMapper = mock<NodeSortConfigurationUiMapper>()
     private val cleanRubbishBinUseCase = mock<CleanRubbishBinUseCase>()
     private val getNodesByIdInChunkUseCase = mock<GetNodesByIdInChunkUseCase>()
@@ -107,7 +107,7 @@ class NewRubbishBinViewModelTest {
             getBusinessStatusUseCase,
             isConnectedToInternetUseCase,
             getNodeByIdUseCase,
-            nodeUiItemMapper,
+            nodeViewItemMapper,
             nodeSortConfigurationUiMapper,
         )
     }
@@ -127,7 +127,7 @@ class NewRubbishBinViewModelTest {
             getBusinessStatusUseCase = getBusinessStatusUseCase,
             isConnectedToInternetUseCase = isConnectedToInternetUseCase,
             getNodeByIdUseCase = getNodeByIdUseCase,
-            nodeUiItemMapper = nodeUiItemMapper,
+            nodeViewItemMapper = nodeViewItemMapper,
             nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
             cleanRubbishBinUseCase = cleanRubbishBinUseCase,
             navKey = RubbishBinNavKey(null),
@@ -142,13 +142,9 @@ class NewRubbishBinViewModelTest {
             assertThat(initial.currentFolderId.longValue).isEqualTo(-1L)
             assertThat(initial.parentFolderId).isNull()
             assertThat(initial.items).isEmpty()
-            assertThat(initial.selectedFileNodes).isEqualTo(0)
-            assertThat(initial.selectedFolderNodes).isEqualTo(0)
-            assertThat(initial.isInSelectionMode).isFalse()
             assertThat(initial.currentViewType).isEqualTo(ViewType.LIST)
             assertThat(initial.sortConfiguration).isEqualTo(NodeSortConfiguration.default)
-            assertThat(initial.accountType).isNull()
-            assertThat(initial.isBusinessAccountExpired).isFalse()
+            assertThat(initial.isHiddenNodesEnabled).isFalse()
         }
     }
 
@@ -170,157 +166,19 @@ class NewRubbishBinViewModelTest {
             val newValue = 123456789L
             whenever(getRubbishBinNodeChildrenUseCase.invoke(newValue)).thenReturn(ArrayList())
             whenever(
-                nodeUiItemMapper(
+                nodeViewItemMapper(
                     nodeList = any(),
-                    existingItems = any(),
                     nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                    isPublicNodes = eq(false),
-                    showPublicLinkCreationTime = eq(false),
                     highlightedNodeId = eq(null),
+                    isHiddenNodesEnabled = any(),
                     highlightedNames = eq(null),
                     isContactVerificationOn = eq(false),
+                    isPublicNodes = eq(false),
                 )
             ).thenReturn(emptyList())
             monitorNodeUpdatesFakeFlow.emit(NodeUpdate(emptyMap()))
             underTest.setRubbishBinHandle(newValue)
             assertThat(underTest.uiState.value.items.size).isEqualTo(0)
-        }
-
-    @Test
-    fun `test when when nodeUiItem is long clicked, then it updates selected item by 1`() =
-        runTest {
-            val nodesListItem1 = mock<TypedFolderNode>()
-            val nodesListItem2 = mock<TypedFileNode>()
-            whenever(nodesListItem1.id.longValue).thenReturn(1L)
-            whenever(nodesListItem2.id.longValue).thenReturn(2L)
-            whenever(getRubbishBinNodeChildrenUseCase(underTest.uiState.value.currentFolderId.longValue)).thenReturn(
-                listOf(nodesListItem1, nodesListItem2)
-            )
-            val nodeUiItems: List<NodeUiItem<TypedNode>> = listOf(
-                NodeUiItem(node = nodesListItem1, isSelected = false),
-                NodeUiItem(node = nodesListItem2, isSelected = false)
-            )
-            whenever(
-                nodeUiItemMapper(
-                    nodeList = any(),
-                    existingItems = any(),
-                    nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                    isPublicNodes = eq(false),
-                    showPublicLinkCreationTime = eq(false),
-                    highlightedNodeId = eq(null),
-                    highlightedNames = eq(null),
-                    isContactVerificationOn = eq(false),
-                )
-            ).thenReturn(nodeUiItems)
-            underTest.refreshNodes()
-            underTest.onItemLongClicked(
-                NodeUiItem(
-                    node = nodesListItem1,
-                    isSelected = false,
-                )
-            )
-            underTest.uiState.test {
-                val state = awaitItem()
-                assertThat(state.selectedFolderNodes).isEqualTo(1)
-                assertThat(state.selectedFileNodes).isEqualTo(0)
-                assertThat(state.selectedNodes.size).isEqualTo(1)
-            }
-        }
-
-    @Test
-    fun `test that when item is clicked and some items are already selected on list then checked index gets decremented by 1`() =
-        runTest {
-            val nodesListItem1 = mock<TypedFolderNode>()
-            val nodesListItem2 = mock<TypedFileNode>()
-            whenever(nodesListItem1.id.longValue).thenReturn(1L)
-            whenever(nodesListItem2.id.longValue).thenReturn(2L)
-            whenever(getRubbishBinNodeChildrenUseCase(underTest.uiState.value.currentFolderId.longValue)).thenReturn(
-                listOf(nodesListItem1, nodesListItem2)
-            )
-            val nodeUiItems: List<NodeUiItem<TypedNode>> = listOf(
-                NodeUiItem(node = nodesListItem1, isSelected = false),
-                NodeUiItem(node = nodesListItem2, isSelected = false)
-            )
-            whenever(
-                nodeUiItemMapper(
-                    nodeList = any(),
-                    existingItems = any(),
-                    nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                    isPublicNodes = eq(false),
-                    showPublicLinkCreationTime = eq(false),
-                    highlightedNodeId = eq(null),
-                    highlightedNames = eq(null),
-                    isContactVerificationOn = eq(false),
-                )
-            ).thenReturn(nodeUiItems)
-
-            underTest.refreshNodes()
-            underTest.onItemLongClicked(
-                NodeUiItem(
-                    node = nodesListItem1,
-                    isSelected = false,
-                )
-            )
-            underTest.onItemClicked(
-                NodeUiItem(
-                    node = nodesListItem1,
-                    isSelected = true,
-                )
-            )
-            underTest.uiState.test {
-                val state = awaitItem()
-                assertThat(state.selectedFolderNodes).isEqualTo(0)
-                assertThat(state.selectedFileNodes).isEqualTo(0)
-                assertThat(state.selectedNodes.size).isEqualTo(0)
-            }
-        }
-
-    @Test
-    fun `test that when selected item gets clicked then checked index gets incremented by 1`() =
-        runTest {
-            val nodesListItem1 = mock<TypedFileNode>()
-            val nodesListItem2 = mock<TypedFolderNode>()
-            whenever(nodesListItem1.id.longValue).thenReturn(1L)
-            whenever(nodesListItem2.id.longValue).thenReturn(2L)
-            whenever(getRubbishBinNodeChildrenUseCase(underTest.uiState.value.currentFolderId.longValue)).thenReturn(
-                listOf(nodesListItem1, nodesListItem2)
-            )
-            val nodeUiItems: List<NodeUiItem<TypedNode>> = listOf(
-                NodeUiItem(node = nodesListItem1, isSelected = false),
-                NodeUiItem(node = nodesListItem2, isSelected = false)
-            )
-            whenever(
-                nodeUiItemMapper(
-                    nodeList = any(),
-                    existingItems = any(),
-                    nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                    isPublicNodes = eq(false),
-                    showPublicLinkCreationTime = eq(false),
-                    highlightedNodeId = eq(null),
-                    highlightedNames = eq(null),
-                    isContactVerificationOn = eq(false),
-                )
-            ).thenReturn(nodeUiItems)
-
-            underTest.refreshNodes()
-            underTest.onItemLongClicked(
-                NodeUiItem(
-                    node = nodesListItem1,
-                    isSelected = false,
-                )
-            )
-            underTest.onItemClicked(
-                NodeUiItem(
-                    node = nodesListItem2,
-                    isSelected = false,
-                )
-            )
-            underTest.uiState.test {
-                val state = awaitItem()
-                assertThat(state.selectedFolderNodes).isEqualTo(1)
-                assertThat(state.selectedFileNodes).isEqualTo(1)
-                assertThat(state.selectedNodes.size).isEqualTo(2)
-            }
         }
 
     @Test
@@ -331,105 +189,7 @@ class NewRubbishBinViewModelTest {
         }
 
     @Test
-    fun `test when user selects all nodes then sum of selected items is equal to size of list`() =
-        runTest {
-            val nodesListItem1 = mock<TypedFolderNode>()
-            val nodesListItem2 = mock<TypedFileNode>()
-            whenever(nodesListItem1.id.longValue).thenReturn(1L)
-            whenever(nodesListItem2.id.longValue).thenReturn(2L)
-            whenever(getRubbishBinNodeChildrenUseCase(underTest.uiState.value.currentFolderId.longValue)).thenReturn(
-                listOf(nodesListItem1, nodesListItem2)
-            )
-            val nodeUiItems: List<NodeUiItem<TypedNode>> = listOf(
-                NodeUiItem(node = nodesListItem1, isSelected = false),
-                NodeUiItem(node = nodesListItem2, isSelected = false)
-            )
-            whenever(
-                nodeUiItemMapper(
-                    nodeList = any(),
-                    existingItems = any(),
-                    nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                    isPublicNodes = eq(false),
-                    showPublicLinkCreationTime = eq(false),
-                    highlightedNodeId = eq(null),
-                    highlightedNames = eq(null),
-                    isContactVerificationOn = eq(false),
-                )
-            ).thenReturn(nodeUiItems)
-
-            underTest.refreshNodes()
-            underTest.selectAllNodes()
-            val totalSelectedNodes =
-                underTest.uiState.value.selectedFileNodes + underTest.uiState.value.selectedFolderNodes
-            assertThat(totalSelectedNodes).isEqualTo(underTest.uiState.value.items.size)
-            assertThat(totalSelectedNodes)
-                .isEqualTo(underTest.uiState.value.selectedNodes.size)
-            assertThat(underTest.uiState.value.isInSelectionMode).isTrue()
-        }
-
-    @Test
-    fun `test when user clears all selected nodes then sum of selected items is 0`() =
-        runTest {
-            val nodesListItem1 = mock<TypedFolderNode>()
-            val nodesListItem2 = mock<TypedFileNode>()
-            whenever(nodesListItem1.id.longValue).thenReturn(1L)
-            whenever(nodesListItem2.id.longValue).thenReturn(2L)
-            whenever(getRubbishBinNodeChildrenUseCase(underTest.uiState.value.currentFolderId.longValue)).thenReturn(
-                listOf(nodesListItem1, nodesListItem2)
-            )
-            val nodeUiItems: List<NodeUiItem<TypedNode>> = listOf(
-                NodeUiItem(node = nodesListItem1, isSelected = false),
-                NodeUiItem(node = nodesListItem2, isSelected = false)
-            )
-            whenever(
-                nodeUiItemMapper(
-                    nodeList = any(),
-                    existingItems = any(),
-                    nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                    isPublicNodes = eq(false),
-                    showPublicLinkCreationTime = eq(false),
-                    highlightedNodeId = eq(null),
-                    highlightedNames = eq(null),
-                    isContactVerificationOn = eq(false),
-                )
-            ).thenReturn(nodeUiItems)
-
-            underTest.refreshNodes()
-            underTest.clearAllSelectedNodes()
-            val totalSelectedNodes =
-                underTest.uiState.value.selectedFileNodes + underTest.uiState.value.selectedFolderNodes
-            assertThat(totalSelectedNodes).isEqualTo(0)
-            assertThat(totalSelectedNodes)
-                .isEqualTo(0)
-            assertThat(underTest.uiState.value.isInSelectionMode).isFalse()
-            assertThat(underTest.uiState.value.selectedNodes).isEmpty()
-        }
-
-    @Test
-    fun `test that when folder is selected it calls update handle`() = runTest {
-        val handle = 123456L
-        whenever(
-            nodeUiItemMapper(
-                nodeList = any(),
-                existingItems = any(),
-                nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                isPublicNodes = eq(false),
-                showPublicLinkCreationTime = eq(false),
-                highlightedNodeId = eq(null),
-                highlightedNames = eq(null),
-                isContactVerificationOn = eq(false),
-            )
-        ).thenReturn(emptyList())
-        underTest.onFolderItemClicked(NodeId(handle))
-        underTest.uiState.test {
-            assertThat((awaitItem().openFolderEvent as StateEventWithContentTriggered).content).isEqualTo(
-                NodeId(handle)
-            )
-        }
-    }
-
-    @Test
-    fun `test that account type is updated when monitorAccountDetailUseCase emits`() = runTest {
+    fun `test that isHiddenNodesEnabled is true and items are remapped when a paid account detail is emitted`() = runTest {
         stubCommon()
         initViewModel()
         val newAccountDetail = AccountDetail(
@@ -443,13 +203,79 @@ class NewRubbishBinViewModelTest {
                 accountSubscriptionDetailList = listOf(),
             )
         )
+        val remappedItems = listOf(NodeViewItem<TypedNode>(node = mock<TypedFolderNode>()))
+        whenever(
+            nodeViewItemMapper(
+                nodeList = any(),
+                nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
+                highlightedNodeId = eq(null),
+                isHiddenNodesEnabled = eq(true),
+                highlightedNames = eq(null),
+                isContactVerificationOn = eq(false),
+                isPublicNodes = eq(false),
+            )
+        ).thenReturn(remappedItems)
+
         accountDetailFakeFlow.emit(newAccountDetail)
 
-        underTest.uiState.test {
-            assertThat(awaitItem().accountType)
-                .isEqualTo(newAccountDetail.levelDetail?.accountType)
-        }
+        val state = underTest.uiState.value
+        assertThat(state.isHiddenNodesEnabled).isTrue()
+        assertThat(state.items).isEqualTo(remappedItems)
     }
+
+    @Test
+    fun `test that the remap does not overwrite items loaded while it runs`() = runTest {
+        val chunkFlow = MutableSharedFlow<Pair<List<TypedNode>, Boolean>>()
+        val chunkNode = mock<TypedFolderNode>()
+        val chunkItems = listOf(NodeViewItem<TypedNode>(node = chunkNode))
+        val remapGate = CompletableDeferred<Unit>()
+        stubCommon()
+        whenever(getNodesByIdInChunkUseCase(any(), any())).thenReturn(chunkFlow)
+        whenever(
+            nodeViewItemMapper(
+                nodeList = eq(emptyList()),
+                nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
+                highlightedNodeId = eq(null),
+                isHiddenNodesEnabled = eq(true),
+                highlightedNames = eq(null),
+                isContactVerificationOn = eq(false),
+                isPublicNodes = eq(false),
+            )
+        ).doSuspendableAnswer {
+            remapGate.await()
+            emptyList()
+        }
+        whenever(
+            nodeViewItemMapper(
+                nodeList = eq(listOf(chunkNode)),
+                nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
+                highlightedNodeId = eq(null),
+                isHiddenNodesEnabled = any(),
+                highlightedNames = eq(null),
+                isContactVerificationOn = eq(false),
+                isPublicNodes = eq(false),
+            )
+        ).thenReturn(chunkItems)
+        initViewModel()
+
+        accountDetailFakeFlow.emit(paidAccountDetail())
+        chunkFlow.emit(listOf<TypedNode>(chunkNode) to false)
+        remapGate.complete(Unit)
+
+        assertThat(underTest.uiState.value.items).isEqualTo(chunkItems)
+    }
+
+    private fun paidAccountDetail() = AccountDetail(
+        levelDetail = AccountLevelDetail(
+            accountType = AccountType.PRO_I,
+            subscriptionStatus = null,
+            subscriptionRenewTime = 0,
+            accountSubscriptionCycle = AccountSubscriptionCycle.YEARLY,
+            proExpirationTime = 0L,
+            accountPlanDetail = null,
+            accountSubscriptionDetailList = listOf(),
+        )
+    )
 
     @Test
     fun `test that setSortConfiguration updates sort configuration and refreshes nodes`() =
@@ -457,15 +283,14 @@ class NewRubbishBinViewModelTest {
             val newSortConfig = NodeSortConfiguration(NodeSortOption.Name, SortDirection.Descending)
             whenever(nodeSortConfigurationUiMapper.invoke(newSortConfig)).thenReturn(SortOrder.ORDER_DEFAULT_DESC)
             whenever(
-                nodeUiItemMapper(
+                nodeViewItemMapper(
                     nodeList = any(),
-                    existingItems = any(),
                     nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                    isPublicNodes = eq(false),
-                    showPublicLinkCreationTime = eq(false),
                     highlightedNodeId = eq(null),
+                    isHiddenNodesEnabled = any(),
                     highlightedNames = eq(null),
                     isContactVerificationOn = eq(false),
+                    isPublicNodes = eq(false),
                 )
             ).thenReturn(emptyList())
 
@@ -476,18 +301,6 @@ class NewRubbishBinViewModelTest {
                 assertThat(awaitItem().sortConfiguration).isEqualTo(newSortConfig)
             }
         }
-
-    @Test
-    fun `test that onOpenedFileNodeHandled clears openedFileNode`() = runTest {
-        val fileNode = mock<TypedFileNode>()
-        underTest.uiState.value.copy(openedFileNode = fileNode)
-
-        underTest.onOpenedFileNodeHandled()
-
-        underTest.uiState.test {
-            assertThat(awaitItem().openedFileNode).isNull()
-        }
-    }
 
     @Test
     fun `test that isConnected returns connection status`() = runTest {
@@ -505,15 +318,14 @@ class NewRubbishBinViewModelTest {
         whenever(mockNode.name).thenReturn(nodeName)
         whenever(getNodeByIdUseCase(any())).thenReturn(mockNode)
         whenever(
-            nodeUiItemMapper(
+            nodeViewItemMapper(
                 nodeList = any(),
-                existingItems = any(),
                 nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                isPublicNodes = eq(false),
-                showPublicLinkCreationTime = eq(false),
                 highlightedNodeId = eq(null),
+                isHiddenNodesEnabled = any(),
                 highlightedNames = eq(null),
                 isContactVerificationOn = eq(false),
+                isPublicNodes = eq(false),
             )
         ).thenReturn(emptyList())
 
@@ -536,15 +348,14 @@ class NewRubbishBinViewModelTest {
         whenever(isConnectedToInternetUseCase()).thenReturn(true)
         whenever(getNodeByIdUseCase(any())).thenReturn(null)
         whenever(
-            nodeUiItemMapper(
+            nodeViewItemMapper(
                 nodeList = any(),
-                existingItems = any(),
                 nodeSourceType = eq(NodeSourceType.RUBBISH_BIN),
-                isPublicNodes = eq(false),
-                showPublicLinkCreationTime = eq(false),
                 highlightedNodeId = eq(null),
+                isHiddenNodesEnabled = any(),
                 highlightedNames = eq(null),
                 isContactVerificationOn = eq(false),
+                isPublicNodes = eq(false),
             )
         ).thenReturn(emptyList())
         whenever(nodeSortConfigurationUiMapper.invoke(SortOrder.ORDER_NONE)).thenReturn(
@@ -568,7 +379,7 @@ class NewRubbishBinViewModelTest {
             getBusinessStatusUseCase,
             isConnectedToInternetUseCase,
             getNodeByIdUseCase,
-            nodeUiItemMapper,
+            nodeViewItemMapper,
             nodeSortConfigurationUiMapper,
         )
     }

@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,10 +43,13 @@ import mega.privacy.android.core.nodecomponents.action.MultiNodeActionHandler
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.action.NodeSourceData
 import mega.privacy.android.core.nodecomponents.action.rememberMultiNodeActionHandler
+import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionActionsEffect
 import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionModeBottomBar
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
+import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.ClearRubbishBinDialog
@@ -70,6 +73,7 @@ import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.components.rememberDynamicSpanCount
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -105,25 +109,25 @@ internal fun RubbishBinScreen(
     var showClearRubbishBinDialog by rememberSaveable { mutableStateOf(false) }
     val sortBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showSortBottomSheet by rememberSaveable { mutableStateOf(false) }
+    var selectedFile: TypedFileNode? by remember { mutableStateOf(null) }
 
     val spanCount = rememberDynamicSpanCount(
         isListView = uiState.currentViewType == ViewType.LIST
     )
 
-    BackHandler(enabled = uiState.isInSelectionMode) {
-        viewModel.clearAllSelectedNodes()
-    }
+    val selection = rememberNodeSelection(
+        items = uiState.items,
+        loadingState = uiState.nodesLoadingState,
+    )
+    NodeSelectionActionsEffect(
+        selection = selection,
+        nodeSourceType = NodeSourceType.RUBBISH_BIN,
+        uiState = nodeActionState,
+        onIntent = nodeOptionsActionViewModel::processIntent,
+    )
 
-    EventEffect(
-        event = uiState.openFolderEvent,
-        onConsumed = viewModel::onOpenFolderEventConsumed
-    ) { folderId ->
-        navigationHandler.navigate(
-            CloudDriveNavKey(
-                nodeHandle = folderId.longValue,
-                nodeSourceType = NodeSourceType.RUBBISH_BIN
-            )
-        )
+    BackHandler(enabled = selection.isInSelectionMode) {
+        selection.deselectAll()
     }
 
     EventEffect(
@@ -137,27 +141,16 @@ internal fun RubbishBinScreen(
 
     val isRootDirectory = uiState.parentFolderId == null
 
-    LaunchedEffect(uiState.selectedNodes.size) {
-        nodeOptionsActionViewModel.updateSelectionModeAvailableActions(
-            uiState.selectedNodes.toSet(),
-            NodeSourceType.RUBBISH_BIN
-        )
-    }
-
     MegaScaffoldWithTopAppBarScrollBehavior(
         modifier = Modifier
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true }
             .navigationBarsPadding(),
         topBar = {
-            if (uiState.isInSelectionMode) {
+            if (selection.isInSelectionMode) {
                 NodeSelectionModeAppBar(
+                    selection = selection,
                     modifier = Modifier.testTag(RUBBISH_BIN_SELECTION_MODE_APP_BAR_TAG),
-                    count = uiState.selectedNodes.size,
-                    isAllSelected = uiState.isAllSelected,
-                    isSelecting = uiState.isSelecting,
-                    onSelectAllClicked = { viewModel.selectAllNodes() },
-                    onCancelSelectionClicked = { viewModel.clearAllSelectedNodes() }
                 )
             } else {
                 MegaTopAppBar(
@@ -208,10 +201,10 @@ internal fun RubbishBinScreen(
                 modifier = Modifier.testTag(RUBBISH_BIN_SELECTION_MODE_BOTTOM_BAR_TAG),
                 availableActions = nodeActionState.availableActions,
                 visibleActions = nodeActionState.visibleActions,
-                visible = nodeActionState.visibleActions.isNotEmpty() && uiState.isInSelectionMode,
+                visible = nodeActionState.visibleActions.isNotEmpty() && selection.isInSelectionMode,
                 multiNodeActionHandler = multiNodeActionHandler,
-                isSelecting = uiState.isSelecting,
-                selectedNodes = uiState.selectedNodes,
+                isSelecting = selection.isSelecting,
+                selectedNodes = selection.selectedNodes,
             )
         },
     ) { innerPadding ->
@@ -284,56 +277,53 @@ internal fun RubbishBinScreen(
                         listContentPadding = PaddingValues(
                             bottom = innerPadding.calculateSafeBottomPadding()
                         ),
-                        onMenuClicked = { nodeUiItem ->
+                        onMenuClicked = { node ->
                             navigationHandler.navigate(
                                 NodeOptionsBottomSheetNavKey(
-                                    nodeHandle = nodeUiItem.node.id.longValue,
+                                    nodeHandle = node.id.longValue,
                                     nodeSourceType = NodeSourceType.RUBBISH_BIN,
                                     partiallyExpand = false
                                 )
                             )
                         },
-                        onItemClicked = { nodeUiItem ->
-                            viewModel.onItemClicked(nodeUiItem)
+                        onItemClicked = { node ->
+                            if (selection.isInSelectionMode) {
+                                selection.toggle(node.id)
+                            } else if (node is TypedFileNode) {
+                                selectedFile = node
+                            } else if (node is TypedFolderNode) {
+                                navigationHandler.navigate(
+                                    CloudDriveNavKey(
+                                        nodeHandle = node.id.longValue,
+                                        nodeSourceType = NodeSourceType.RUBBISH_BIN
+                                    )
+                                )
+                            }
                         },
-                        onLongClicked = { nodeUiItem ->
-                            viewModel.onItemLongClicked(nodeUiItem)
-                        },
+                        onLongClicked = { selection.toggle(it.id) },
                         sortConfiguration = uiState.sortConfiguration,
                         isListView = uiState.currentViewType == ViewType.LIST,
                         showSortOrder = false,
                         showChangeViewType = false,
                         spanCount = spanCount,
-                        showHiddenNodes = true,
-                        isHiddenNodesEnabled = uiState.accountType?.isPaid == true && !uiState.isBusinessAccountExpired,
-                        inSelectionMode = uiState.isInSelectionMode,
+                        nodeSelectionState = selection.state,
                     )
                 }
             }
         }
     }
 
-    // Handle file click for opening files
-    uiState.openedFileNode?.let { fileNode ->
+    selectedFile?.let { fileNode ->
         HandleNodeAction3(
             typedFileNode = fileNode,
             nodeSourceData = NodeSourceData.Default(NodeSourceType.RUBBISH_BIN),
             sortOrder = uiState.sortOrder,
             snackBarHostState = snackbarHostState,
-            onActionHandled = {
-                viewModel.onOpenedFileNodeHandled()
-            },
+            onActionHandled = { selectedFile = null },
             onDownloadEvent = onTransfer,
             coroutineScope = coroutineScope,
             onNavigate = navigationHandler::navigate,
         )
-    }
-
-    EventEffect(
-        event = nodeActionState.dismissEvent,
-        onConsumed = nodeOptionsActionViewModel::resetDismiss
-    ) {
-        viewModel.clearAllSelectedNodes()
     }
 
     // Show clear rubbish bin confirmation dialog
