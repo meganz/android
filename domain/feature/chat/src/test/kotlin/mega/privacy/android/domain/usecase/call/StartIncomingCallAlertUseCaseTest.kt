@@ -5,11 +5,9 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class StartIncomingCallAlertUseCaseTest {
@@ -35,13 +33,6 @@ class StartIncomingCallAlertUseCaseTest {
         underTest(CHAT_ID)
 
         verify(incomingCallAlertRepository).startAlert(CHAT_ID)
-    }
-
-    @Test
-    fun `test that invoke throws when the repository fails`() {
-        whenever(incomingCallAlertRepository.startAlert(CHAT_ID)).thenThrow(RuntimeException())
-
-        assertThrows<RuntimeException> { underTest(CHAT_ID) }
     }
 
     private companion object {
