@@ -398,49 +398,81 @@ class TopLevelBackStackTest {
     }
 
     @Test
-    fun `test that topLevelKeyOf returns startKey for the start key while another top level is selected`() {
-        underTest.switchTopLevel(TopLevelKey1)
-
-        assertThat(underTest.topLevelKeyOf(StartKey)).isEqualTo(StartKey)
-    }
-
-    @Test
-    fun `test that topLevelKeyOf returns the selected top level key for its own key`() {
-        underTest.switchTopLevel(TopLevelKey1)
-
-        assertThat(underTest.topLevelKeyOf(TopLevelKey1)).isEqualTo(TopLevelKey1)
-    }
-
-    @Test
-    fun `test that topLevelKeyOf returns the selected top level key for a destination pushed on its stack`() {
-        underTest.switchTopLevel(TopLevelKey1)
-        underTest.add(Destination1)
-
-        assertThat(underTest.topLevelKeyOf(Destination1)).isEqualTo(TopLevelKey1)
-    }
-
-    @Test
-    fun `test that topLevelKeyOf returns startKey for a destination pushed on the start stack while another top level is selected`() {
+    fun `test that visible returns only the start stack when the start key is selected`() {
         underTest.add(Destination1)
         underTest.switchTopLevel(TopLevelKey1)
+        underTest.switchTopLevel(StartKey)
 
-        assertThat(underTest.topLevelKeyOf(Destination1)).isEqualTo(StartKey)
+        val actual = underTest.visible(stackOf = { stackOf(it) }, identity = { it })
+
+        assertThat(actual).containsExactly(StartKey, Destination1).inOrder()
     }
 
     @Test
-    fun `test that topLevelKeyOf returns the hosting top level key for a top level key pushed on another stack`() {
+    fun `test that visible returns the start stack beneath the selected stack`() {
+        underTest.add(Destination1)
         underTest.switchTopLevel(TopLevelKey1)
-        underTest.add(TopLevelKey2)
+        underTest.add(Destination2)
 
-        assertThat(underTest.topLevelKeyOf(TopLevelKey2)).isEqualTo(TopLevelKey1)
+        val actual = underTest.visible(stackOf = { stackOf(it) }, identity = { it })
+
+        assertThat(actual)
+            .containsExactly(StartKey, Destination1, TopLevelKey1, Destination2)
+            .inOrder()
     }
 
     @Test
-    fun `test that topLevelKeyOf returns the key itself when a pushed top level key becomes selected`() {
+    fun `test that visible does not return the stacks of top levels that are not selected`() {
         underTest.switchTopLevel(TopLevelKey1)
-        underTest.add(TopLevelKey2)
+        underTest.add(Destination1)
         underTest.switchTopLevel(TopLevelKey2)
 
-        assertThat(underTest.topLevelKeyOf(TopLevelKey2)).isEqualTo(TopLevelKey2)
+        val actual = underTest.visible(stackOf = { stackOf(it) }, identity = { it })
+
+        assertThat(actual).containsExactly(StartKey, TopLevelKey2).inOrder()
     }
+
+    @Test
+    fun `test that visible returns an item of both stacks once at the position of the selected stack`() {
+        underTest.add(Destination1)
+        underTest.switchTopLevel(TopLevelKey1)
+        underTest.add(Destination1)
+
+        val actual = underTest.visible(stackOf = { stackOf(it) }, identity = { it })
+
+        assertThat(actual).containsExactly(StartKey, TopLevelKey1, Destination1).inOrder()
+    }
+
+    @Test
+    fun `test that visible compares items by identity`() {
+        underTest.add(Destination1)
+        underTest.switchTopLevel(TopLevelKey1)
+        underTest.add(Destination1)
+
+        val actual = underTest.visible(
+            stackOf = { topLevelKey -> stackOf(topLevelKey).map { topLevelKey to it } },
+            identity = { it.second },
+        )
+
+        assertThat(actual).containsExactly(
+            StartKey to StartKey,
+            TopLevelKey1 to TopLevelKey1,
+            TopLevelKey1 to Destination1,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that backStack contains the same keys as visible`() {
+        underTest.add(Destination1)
+        underTest.switchTopLevel(TopLevelKey1)
+        underTest.add(Destination1)
+        underTest.add(Destination2)
+
+        val actual = underTest.visible(stackOf = { stackOf(it) }, identity = { it })
+
+        assertThat(underTest.backStack).containsExactlyElementsIn(actual).inOrder()
+    }
+
+    private fun stackOf(topLevelKey: MainNavItemNavKey): List<NavKey> =
+        underTest.topLevelBackStacks[topLevelKey].orEmpty()
 }

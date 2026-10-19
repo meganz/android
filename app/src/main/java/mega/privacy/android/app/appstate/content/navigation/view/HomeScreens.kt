@@ -40,8 +40,8 @@ import mega.privacy.android.analytics.decorator.rememberAnalyticNavEntryDecorato
 import mega.privacy.android.app.appstate.content.navigation.MainNavigationStateViewModel
 import mega.privacy.android.app.appstate.content.navigation.TopLevelBackStackNavigationHandler
 import mega.privacy.android.app.appstate.content.navigation.model.MainNavState
-import mega.privacy.android.app.appstate.content.navigation.providingTopLevelNavKeyClass
 import mega.privacy.android.app.appstate.content.navigation.rememberTopLevelBackStack
+import mega.privacy.android.app.appstate.content.navigation.rememberTopLevelNavEntries
 import mega.privacy.android.core.sharedcomponents.requeststatus.RequestStatusProgressContainer
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
@@ -161,30 +161,34 @@ fun HomeScreens(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth(),
-                                    backStack = homeScreenStacks.backStack,
-                                    onBack = { homeScreenStacks.removeLast() },
-                                    entryDecorators = listOf(
-                                        rememberSaveableStateHolderNavEntryDecorator(),
-                                        rememberViewModelStoreNavEntryDecorator(),
-                                        rememberRetainedValuesStoreNavEntryDecorator(),
-                                        rememberAnalyticNavEntryDecorator()
-                                    ),
-                                    entryProvider = entryProvider({
-                                        fallback(
-                                            unknownKey = it,
-                                            topLevelDestinationClasses = topLevelDestinationClasses,
-                                            outerNavigationHandler = outerNavigationHandler,
-                                            innerNavigationHandler = innerNavigationHandler
-                                        )
-                                    }) {
-                                        currentState.mainNavScreens.forEach { screenProvider ->
-                                            screenProvider(
-                                                innerNavigationHandler,
-                                                navigationUiController,
-                                                transferHandler
+                                    entries = rememberTopLevelNavEntries(
+                                        backStack = homeScreenStacks,
+                                        entryDecorators = {
+                                            listOf(
+                                                rememberSaveableStateHolderNavEntryDecorator(),
+                                                rememberViewModelStoreNavEntryDecorator(),
+                                                rememberRetainedValuesStoreNavEntryDecorator(),
+                                                rememberAnalyticNavEntryDecorator()
                                             )
-                                        }
-                                    }.providingTopLevelNavKeyClass(homeScreenStacks),
+                                        },
+                                        entryProvider = entryProvider({
+                                            fallback(
+                                                unknownKey = it,
+                                                topLevelDestinationClasses = topLevelDestinationClasses,
+                                                outerNavigationHandler = outerNavigationHandler,
+                                                innerNavigationHandler = innerNavigationHandler
+                                            )
+                                        }) {
+                                            currentState.mainNavScreens.forEach { screenProvider ->
+                                                screenProvider(
+                                                    innerNavigationHandler,
+                                                    navigationUiController,
+                                                    transferHandler
+                                                )
+                                            }
+                                        },
+                                    ),
+                                    onBack = { homeScreenStacks.removeLast() },
                                     transitionSpec = { fadeTransition },
                                     popTransitionSpec = { fadeTransition },
                                     predictivePopTransitionSpec = { fadeTransition }
