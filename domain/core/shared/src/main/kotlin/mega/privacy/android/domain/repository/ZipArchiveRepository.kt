@@ -1,6 +1,7 @@
 package mega.privacy.android.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.entity.zipbrowser.RemoteZipArchiveSource
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
 import mega.privacy.android.domain.entity.zipbrowser.ZipExtractionState
@@ -52,6 +53,26 @@ interface ZipArchiveRepository {
      * A folder to extract into on the way to somewhere else, outside the bounded cache.
      */
     suspend fun newStagingFolderPath(): String
+
+    /**
+     * Copies one extracted file into [destination] at [relativePath], creating the folders on the
+     * way and reusing the ones already there. A file already at that path is kept, and the copy is
+     * given the next free name instead.
+     *
+     * @param destination a folder path, a file uri or a document tree uri
+     * @return the path, relative to [destination], the file was written at
+     */
+    suspend fun copyExtractedFile(
+        sourcePath: String,
+        destination: UriPath,
+        relativePath: String,
+    ): String
+
+    /**
+     * A name for a new item directly inside [destination] that no existing item uses: [name] itself
+     * when no item has it, otherwise the first "name (n)" that no item has.
+     */
+    suspend fun getUniqueChildName(destination: UriPath, name: String): String
 
     /**
      * The path of an entry that is already in the extraction cache, or null when it is not.

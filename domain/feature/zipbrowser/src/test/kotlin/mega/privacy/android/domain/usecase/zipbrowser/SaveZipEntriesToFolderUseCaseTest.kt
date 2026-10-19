@@ -19,7 +19,9 @@ import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -29,8 +31,8 @@ import org.mockito.kotlin.whenever
 import java.io.File
 
 /**
- * The archive is already a local file, so saving a selection is a local copy: the entries are
- * written out of the archive and then copied into the folder the user picked.
+ * The archive is already a local file, so saving a selection is a local copy: each file is written
+ * out of the archive and copied into the folder the user picked before the next one is taken out.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SaveZipEntriesToFolderUseCaseTest {
@@ -48,6 +50,8 @@ class SaveZipEntriesToFolderUseCaseTest {
 
     private lateinit var staging: File
 
+    private val destination = UriPath("content://tree/primary%3ADownload")
+
     @BeforeEach
     fun setUp() {
         reset(zipArchiveRepository, fileSystemRepository)
@@ -55,74 +59,104 @@ class SaveZipEntriesToFolderUseCaseTest {
         zipArchiveRepository.stub {
             onBlocking { newStagingFolderPath() } doAnswer { staging.absolutePath }
             onBlocking { getExtractionFreeBytes() } doAnswer { Long.MAX_VALUE }
-        }
-        fileSystemRepository.stub {
-            onBlocking { isContentUri(any()) } doAnswer { false }
-            onBlocking { isFileUri(any()) } doAnswer { false }
+            onBlocking { getUniqueChildName(any(), any()) } doAnswer { it.arguments[1] as String }
+            onBlocking { copyExtractedFile(any(), any(), any()) } doAnswer { it.arguments[2] as String }
         }
     }
 
     @Test
-    fun `test that a selected folder is copied with the structure it had in the archive`() =
-        runTest {
-            stubIndex(
-                entry(0, "docs", isDirectory = true),
-                entry(1, "docs/deep", isDirectory = true),
-                entry(2, "docs/deep/a.txt"),
-            )
-            stubExtraction()
-            val destination = stubFolderDestination()
-
-            underTest(ARCHIVE, listOf("docs"), UriPath(destination.absolutePath)).toList()
-
-            // The source handed to the copy is the folder, so its children travel with it.
-            verify(fileSystemRepository).copyFiles(File(staging, "docs"), destination)
-        }
-
-    @Test
-    fun `test that each selected entry is written at its own path inside the archive`() = runTest {
+    fun `test that a selected folder keeps the structure it had in the archive`() = runTest {
         stubIndex(
             entry(0, "docs", isDirectory = true),
             entry(1, "docs/deep", isDirectory = true),
             entry(2, "docs/deep/a.txt"),
         )
         stubExtraction()
-        stubFolderDestination()
 
-        underTest(ARCHIVE, listOf("docs"), UriPath(File(tempDir, "out").absolutePath)).toList()
+        val finished = underTest(ARCHIVE, listOf("docs"), destination).toList()
+            .last() as ZipBatchExtractionState.Finished
 
-        verify(zipArchiveRepository).extractEntryToFolder(
-            eq(ARCHIVE),
-            eq("docs/deep/a.txt"),
-            eq(staging.absolutePath),
-            anyOrNull(),
+        verify(zipArchiveRepository).copyExtractedFile(
+            File(staging, "docs/deep/a.txt").absolutePath,
+            destination,
+            "docs/deep/a.txt",
         )
+        assertThat(finished.extractedPaths).containsExactly("docs/deep/a.txt")
+        assertThat(finished.rootPaths).containsExactly("docs")
     }
 
     @Test
-    fun `test that a document tree destination is copied into rather than written to directly`() =
+    fun `test that a selected folder clashing with one in the destination gets a free name`() =
         runTest {
-            stubIndex(entry(0, "a.txt"))
+            stubIndex(entry(0, "docs", isDirectory = true), entry(1, "docs/a.txt"))
             stubExtraction()
-            val destination = UriPath("content://tree/primary%3ADownload")
-            fileSystemRepository.stub {
-                onBlocking { isContentUri(destination.value) } doAnswer { true }
-                onBlocking { copyFilesToDocumentUri(any(), any()) } doAnswer { 1 }
+            zipArchiveRepository.stub {
+                onBlocking { getUniqueChildName(destination, "docs") } doReturn "docs (1)"
             }
 
-            underTest(ARCHIVE, listOf("a.txt"), destination).toList()
+            underTest(ARCHIVE, listOf("docs"), destination).toList()
 
-            verify(fileSystemRepository).copyFilesToDocumentUri(File(staging, "a.txt"), destination)
-            verify(fileSystemRepository, never()).copyFiles(any(), any())
+            verify(zipArchiveRepository)
+                .copyExtractedFile(any(), eq(destination), eq("docs (1)/a.txt"))
+        }
+
+    @Test
+    fun `test that a selected file lands directly in the destination`() = runTest {
+        stubIndex(entry(0, "docs", isDirectory = true), entry(1, "docs/a.txt"))
+        stubExtraction()
+
+        underTest(ARCHIVE, listOf("docs/a.txt"), destination).toList()
+
+        verify(zipArchiveRepository).copyExtractedFile(any(), eq(destination), eq("a.txt"))
+    }
+
+    @Test
+    fun `test that everything goes into one new folder when a folder name is given`() = runTest {
+        stubIndex(entry(0, "docs", isDirectory = true), entry(1, "docs/a.txt"), entry(2, "b.txt"))
+        stubExtraction()
+        zipArchiveRepository.stub {
+            onBlocking { getUniqueChildName(destination, "Summer Trip") } doReturn "Summer Trip (1)"
+        }
+
+        val finished = underTest(
+            archivePath = ARCHIVE,
+            entryPaths = listOf("docs", "b.txt"),
+            destination = destination,
+            intoFolderNamed = "Summer Trip",
+        ).toList().last() as ZipBatchExtractionState.Finished
+
+        assertThat(finished.extractedPaths)
+            .containsExactly("Summer Trip (1)/docs/a.txt", "Summer Trip (1)/b.txt")
+        assertThat(finished.rootPaths).containsExactly("Summer Trip (1)")
+        verify(zipArchiveRepository, never()).getUniqueChildName(destination, "docs")
+    }
+
+    @Test
+    fun `test that each file is copied and removed from staging before the next is extracted`() =
+        runTest {
+            stubIndex(entry(0, "a.txt"), entry(1, "b.txt"))
+            stubExtraction()
+
+            underTest(ARCHIVE, listOf("a.txt", "b.txt"), destination).toList()
+
+            inOrder(zipArchiveRepository, fileSystemRepository) {
+                verify(zipArchiveRepository).extractEntryToFolder(
+                    eq(ARCHIVE), eq("a.txt"), any(), anyOrNull(),
+                )
+                verify(zipArchiveRepository).copyExtractedFile(any(), any(), eq("a.txt"))
+                verify(fileSystemRepository).deleteFile(File(staging, "a.txt"))
+                verify(zipArchiveRepository).extractEntryToFolder(
+                    eq(ARCHIVE), eq("b.txt"), any(), anyOrNull(),
+                )
+            }
         }
 
     @Test
     fun `test that the staging folder is removed once the selection has been saved`() = runTest {
         stubIndex(entry(0, "a.txt"))
         stubExtraction()
-        stubFolderDestination()
 
-        underTest(ARCHIVE, listOf("a.txt"), UriPath(File(tempDir, "out").absolutePath)).toList()
+        underTest(ARCHIVE, listOf("a.txt"), destination).toList()
 
         verify(fileSystemRepository).deleteFolderAndItsFiles(staging.absolutePath)
     }
@@ -141,30 +175,79 @@ class SaveZipEntriesToFolderUseCaseTest {
         }
 
     @Test
-    fun `test that an entry that cannot be written does not lose the ones that could`() = runTest {
-        stubIndex(entry(0, "good.txt"), entry(1, "bad.txt"))
-        whenever(
-            zipArchiveRepository.extractEntryToFolder(eq(ARCHIVE), eq("good.txt"), any(), anyOrNull())
-        ).thenReturn(flowOf(ZipExtractionState.Completed(File(staging, "good.txt").absolutePath)))
-        whenever(
-            zipArchiveRepository.extractEntryToFolder(eq(ARCHIVE), eq("bad.txt"), any(), anyOrNull())
-        ).thenReturn(
-            flowOf(
-                ZipExtractionState.Failed(ZipArchiveException.EntryExtractionFailed("bad.txt"))
+    fun `test that an entry that cannot be extracted does not lose the ones that could`() =
+        runTest {
+            stubIndex(entry(0, "good.txt"), entry(1, "bad.txt"))
+            stubExtraction()
+            whenever(
+                zipArchiveRepository.extractEntryToFolder(
+                    eq(ARCHIVE), eq("bad.txt"), any(), anyOrNull(),
+                )
+            ).thenReturn(
+                flowOf(
+                    ZipExtractionState.Failed(ZipArchiveException.EntryExtractionFailed("bad.txt"))
+                )
             )
-        )
-        File(staging, "good.txt").writeText("ok")
-        stubFolderDestination()
 
-        val states = underTest(
-            ARCHIVE,
-            listOf("good.txt", "bad.txt"),
-            UriPath(File(tempDir, "out").absolutePath),
-        ).toList()
+            val finished = underTest(ARCHIVE, listOf("good.txt", "bad.txt"), destination)
+                .toList().last() as ZipBatchExtractionState.Finished
 
-        val finished = states.last() as ZipBatchExtractionState.Finished
-        assertThat(finished.extractedPaths).containsExactly("good.txt")
-        assertThat(finished.failures.keys).containsExactly("bad.txt")
+            assertThat(finished.extractedPaths).containsExactly("good.txt")
+            assertThat(finished.failures.keys).containsExactly("bad.txt")
+            assertThat(finished.filesTotal).isEqualTo(2)
+            assertThat(finished.succeededCount).isEqualTo(1)
+        }
+
+    @Test
+    fun `test that a file that cannot be copied is reported against that file`() = runTest {
+        stubIndex(entry(0, "a.txt"), entry(1, "b.txt"))
+        stubExtraction()
+        zipArchiveRepository.stub {
+            onBlocking { copyExtractedFile(any(), any(), eq("a.txt")) } doAnswer {
+                throw IllegalStateException("disk gone")
+            }
+        }
+
+        val finished = underTest(ARCHIVE, listOf("a.txt", "b.txt"), destination).toList()
+            .last() as ZipBatchExtractionState.Finished
+
+        assertThat(finished.extractedPaths).containsExactly("b.txt")
+        assertThat(finished.failures["a.txt"])
+            .isInstanceOf(ZipArchiveException.EntryCopyFailed::class.java)
+        verify(fileSystemRepository).deleteFile(File(staging, "a.txt"))
+    }
+
+    @Test
+    fun `test that losing the connection stops the batch and clears the staging folder`() =
+        runTest {
+            stubIndex(entry(0, "a.txt"), entry(1, "b.txt"), entry(2, "c.txt"))
+            stubExtraction()
+            whenever(
+                zipArchiveRepository.extractEntryToFolder(
+                    eq(ARCHIVE), eq("b.txt"), any(), anyOrNull(),
+                )
+            ).thenReturn(flowOf(ZipExtractionState.Failed(ZipArchiveException.RemoteReadFailed())))
+
+            val states = underTest(ARCHIVE, listOf("a.txt", "b.txt", "c.txt"), destination)
+                .toList()
+
+            assertThat((states.last() as ZipBatchExtractionState.Failed).cause)
+                .isInstanceOf(ZipArchiveException.RemoteReadFailed::class.java)
+            verify(zipArchiveRepository, never())
+                .extractEntryToFolder(eq(ARCHIVE), eq("c.txt"), any(), anyOrNull())
+            verify(fileSystemRepository).deleteFolderAndItsFiles(staging.absolutePath)
+        }
+
+    @Test
+    fun `test that progress is reported after each file as well as before it`() = runTest {
+        stubIndex(entry(0, "a.txt", size = 10L), entry(1, "b.txt", size = 30L))
+        stubExtraction()
+
+        val progress = underTest(ARCHIVE, listOf("a.txt", "b.txt"), destination).toList()
+            .filterIsInstance<ZipBatchExtractionState.InProgress>()
+
+        assertThat(progress.map { it.filesCompleted }).containsExactly(0, 1, 1, 2).inOrder()
+        assertThat(progress.map { it.bytesDone }).containsExactly(0L, 10L, 10L, 40L).inOrder()
     }
 
     private fun stubExtraction() {
@@ -177,15 +260,6 @@ class SaveZipEntriesToFolderUseCaseTest {
                 }
                 flowOf(ZipExtractionState.Completed(File(staging, entryPath).absolutePath))
             }
-    }
-
-    private suspend fun stubFolderDestination(): File {
-        val destination = File(tempDir, "out").apply { mkdirs() }
-        fileSystemRepository.stub {
-            onBlocking { getFileByPath(any()) } doAnswer { destination }
-            onBlocking { copyFiles(any(), any()) } doAnswer { 1 }
-        }
-        return destination
     }
 
     private fun stubIndex(vararg entries: ZipArchiveEntry) {

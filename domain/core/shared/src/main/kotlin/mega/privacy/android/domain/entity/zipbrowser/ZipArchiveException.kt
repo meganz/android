@@ -3,6 +3,9 @@ package mega.privacy.android.domain.entity.zipbrowser
 /**
  * Every failure the zip browser can report, so a message can name what actually went wrong instead
  * of blaming the file format for an encryption or storage problem.
+ *
+ * A message must not contain an entry path, because a logged exception goes into the log file
+ * that users send to support, and entry names can be private. Keep the path in a property.
  */
 sealed class ZipArchiveException(message: String? = null, cause: Throwable? = null) :
     Exception(message, cause) {
@@ -34,7 +37,20 @@ sealed class ZipArchiveException(message: String? = null, cause: Throwable? = nu
      * against that entry rather than against the archive.
      */
     class EntryExtractionFailed(val entryPath: String, cause: Throwable? = null) :
-        ZipArchiveException(message = "Could not extract $entryPath", cause = cause)
+        ZipArchiveException(cause = cause)
+
+    /**
+     * The entry's path climbs out of the folder it is extracted into, so it was skipped rather than
+     * allowed to write somewhere else on the device.
+     */
+    class UnsafeEntryPath(val entryPath: String) :
+        ZipArchiveException()
+
+    /**
+     * The entry came out of the archive but could not be written where the user asked for it.
+     */
+    class EntryCopyFailed(val entryPath: String, cause: Throwable? = null) :
+        ZipArchiveException(cause = cause)
 
     /**
      * Part of a cloud archive could not be read, usually because the connection dropped. Unlike
