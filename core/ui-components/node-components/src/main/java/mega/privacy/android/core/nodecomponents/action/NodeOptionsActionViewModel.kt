@@ -75,6 +75,7 @@ import mega.privacy.android.shared.nodes.namecollision.NameCollisionOutcome
 import mega.privacy.android.domain.exception.NotEnoughQuotaMegaException
 import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.exception.node.ForeignNodeException
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.CheckNodeCanBeMovedToTargetNode
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
@@ -190,6 +191,7 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
     private val monitorUserCredentialsUseCase: MonitorUserCredentialsUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @ApplicationContext private val applicationContext: Context,
+    private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     @Assisted private val nodeSourceType: NodeSourceType?,
 ) : ViewModel() {
 
@@ -840,9 +842,9 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
      */
     fun downloadNode(withStartMessage: Boolean) {
         val nodes = uiState.value.selectedNodes
-        val downloadNodes = if (nodeSourceType == NodeSourceType.FOLDER_LINK
-            || nodeSourceType == NodeSourceType.FILE_LINK
-        ) {
+        val downloadsAsPublicNodes =
+            nodeSourceType?.let { nodeSourcePolicyRegistry[it].downloadsAsPublicNodes } ?: false
+        val downloadNodes = if (downloadsAsPublicNodes) {
             runCatching {
                 nodes.map { mapTypedNodeToPublicLinkUseCase(it) }
             }.getOrDefault(nodes)

@@ -8,6 +8,7 @@ import mega.privacy.android.domain.entity.node.SearchRoot
 import mega.privacy.android.domain.entity.node.SortOrderPreference
 import mega.privacy.android.domain.entity.node.isSharedSource
 import mega.privacy.android.domain.entity.search.SearchTarget
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
@@ -25,7 +26,7 @@ import org.mockito.kotlin.mock
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class NodeSourcePolicyModuleTest {
 
-    private val builtInPolicies = NodeSourcePolicyModule.provideBuiltInNodeSourcePolicies()
+    private val builtInPolicies = BuiltInNodeSourcePolicies.policies
 
     private val registry = NodeSourcePolicyRegistryImpl(builtInPolicies)
 
@@ -62,7 +63,13 @@ class NodeSourcePolicyModuleTest {
     }
 
     @Test
-    fun `test that provideBuiltInNodeSourcePolicies contributes exactly one policy for each companion constant`() {
+    fun `test that provideBuiltInNodeSourcePolicies contributes the built-in policies`() {
+        assertThat(NodeSourcePolicyModule.provideBuiltInNodeSourcePolicies())
+            .containsExactlyElementsIn(builtInPolicies)
+    }
+
+    @Test
+    fun `test that the built-in policies contain exactly one policy for each companion constant`() {
         assertThat(builtInPolicies.map { it.type }).containsExactlyElementsIn(builtInTypes())
     }
 

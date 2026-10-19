@@ -42,6 +42,7 @@ import mega.privacy.android.core.nodecomponents.menu.registry.NodeMenuProviderRe
 import mega.privacy.android.core.nodecomponents.model.NodeSelectionMenuItem
 import mega.privacy.android.core.nodecomponents.model.NodeSelectionModeMenuItem
 import mega.privacy.android.core.nodecomponents.model.ZipFileTypedNode
+import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourcePolicyRegistry
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
@@ -81,6 +82,7 @@ import mega.privacy.android.domain.entity.user.UserCredentials
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.exception.node.ForeignNodeException
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.usecase.CheckNodeCanBeMovedToTargetNode
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.GetFileTypeInfoByNameUseCase
@@ -288,6 +290,7 @@ class NodeOptionsActionViewModelTest {
             monitorUserCredentialsUseCase = monitorUserCredentialsUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             applicationContext = mockContext,
+            nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = nodeSourceType
         )
     }
@@ -1465,6 +1468,7 @@ class NodeOptionsActionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             nodeOptionsActionEventSender = nodeOptionsActionEventSender,
             applicationContext = mockContext,
+            nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = null,
             getNodeLocationUseCase = getNodeLocationUseCase,
             nodeDestinationMapper = nodeDestinationMapper,
@@ -1540,6 +1544,7 @@ class NodeOptionsActionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             nodeOptionsActionEventSender = nodeOptionsActionEventSender,
             applicationContext = mockContext,
+            nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = null,
             getNodeLocationUseCase = getNodeLocationUseCase,
             nodeDestinationMapper = nodeDestinationMapper,
@@ -1609,6 +1614,7 @@ class NodeOptionsActionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             nodeOptionsActionEventSender = nodeOptionsActionEventSender,
             applicationContext = mockContext,
+            nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = null,
             getNodeLocationUseCase = getNodeLocationUseCase,
             nodeDestinationMapper = nodeDestinationMapper,
@@ -1670,6 +1676,7 @@ class NodeOptionsActionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             nodeOptionsActionEventSender = nodeOptionsActionEventSender,
             applicationContext = mockContext,
+            nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = null,
             getNodeLocationUseCase = getNodeLocationUseCase,
             nodeDestinationMapper = nodeDestinationMapper,
@@ -2800,9 +2807,9 @@ class NodeOptionsActionViewModelTest {
         }
 
     @Test
-    fun `test that downloadNode triggers StartDownloadNode with original nodes when source type is neither FOLDER_LINK nor FILE_LINK`() =
+    fun `test that downloadNode triggers StartDownloadNode with original nodes when source type is null`() =
         runTest {
-            initViewModel(nodeSourceType = NodeSourceType.CLOUD_DRIVE)
+            initViewModel(nodeSourceType = null)
             viewModel.updateSelectedNodes(listOf(mockFileNode))
 
             viewModel.downloadNode(withStartMessage = false)
@@ -2817,45 +2824,32 @@ class NodeOptionsActionViewModelTest {
             }
         }
 
-    @Test
-    fun `test that downloadNode maps nodes to public link types when source type is FOLDER_LINK`() =
-        runTest {
-            initViewModel(nodeSourceType = NodeSourceType.FOLDER_LINK)
-            val publicLinkFile = mock<PublicLinkFile>()
-            whenever(mapTypedNodeToPublicLinkUseCase(mockFileNode)).thenReturn(publicLinkFile)
-            viewModel.updateSelectedNodes(listOf(mockFileNode))
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInNodeSourceTypes")
+    fun `test that downloadNode maps nodes to public link types only when source type is a link`(
+        nodeSourceType: NodeSourceType,
+    ) = runTest {
+        initViewModel(nodeSourceType = nodeSourceType)
+        val publicLinkFile = mock<PublicLinkFile>()
+        whenever(mapTypedNodeToPublicLinkUseCase(mockFileNode)).thenReturn(publicLinkFile)
+        viewModel.updateSelectedNodes(listOf(mockFileNode))
+        val isLink = nodeSourceType == NodeSourceType.FOLDER_LINK
+                || nodeSourceType == NodeSourceType.FILE_LINK
 
-            viewModel.downloadNode(withStartMessage = false)
+        viewModel.downloadNode(withStartMessage = false)
 
-            viewModel.uiState.test {
-                val state = awaitItem()
-                val event = state.downloadEvent
-                assertThat(event).isInstanceOf(StateEventWithContentTriggered::class.java)
-                val trigger =
-                    (event as StateEventWithContentTriggered).content as TransferTriggerEvent.StartDownloadNode
-                assertThat(trigger.nodes).containsExactly(publicLinkFile)
-            }
+        viewModel.uiState.test {
+            val state = awaitItem()
+            val event = state.downloadEvent
+            assertThat(event).isInstanceOf(StateEventWithContentTriggered::class.java)
+            val trigger =
+                (event as StateEventWithContentTriggered).content as TransferTriggerEvent.StartDownloadNode
+            assertThat(trigger.nodes).containsExactly(if (isLink) publicLinkFile else mockFileNode)
         }
+    }
 
-    @Test
-    fun `test that downloadNode maps nodes to public link types when source type is FILE_LINK`() =
-        runTest {
-            initViewModel(nodeSourceType = NodeSourceType.FILE_LINK)
-            val publicLinkFile = mock<PublicLinkFile>()
-            whenever(mapTypedNodeToPublicLinkUseCase(mockFileNode)).thenReturn(publicLinkFile)
-            viewModel.updateSelectedNodes(listOf(mockFileNode))
-
-            viewModel.downloadNode(withStartMessage = false)
-
-            viewModel.uiState.test {
-                val state = awaitItem()
-                val event = state.downloadEvent
-                assertThat(event).isInstanceOf(StateEventWithContentTriggered::class.java)
-                val trigger =
-                    (event as StateEventWithContentTriggered).content as TransferTriggerEvent.StartDownloadNode
-                assertThat(trigger.nodes).containsExactly(publicLinkFile)
-            }
-        }
+    fun builtInNodeSourceTypes(): List<NodeSourceType> =
+        BuiltInNodeSourcePolicies.policies.map { it.type }
 
     @Test
     fun `test that downloadNode falls back to original nodes when mapTypedNodeToPublicLinkUseCase throws for FILE_LINK`() =

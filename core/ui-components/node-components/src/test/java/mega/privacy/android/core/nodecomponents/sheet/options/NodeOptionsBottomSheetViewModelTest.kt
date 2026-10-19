@@ -2,6 +2,7 @@ package mega.privacy.android.core.nodecomponents.sheet.options
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -15,6 +16,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuitem.InfoBottomSheetMen
 import mega.privacy.android.core.nodecomponents.menu.registry.NodeMenuProviderRegistry
 import mega.privacy.android.core.nodecomponents.model.NodeActionModeMenuItem
 import mega.privacy.android.core.nodecomponents.model.ZipFileTypedNode
+import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourcePolicyRegistry
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
@@ -25,6 +27,7 @@ import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.MonitorNodeUpdatesById
 import mega.privacy.android.domain.usecase.MonitorOfflineFileAvailabilityUseCase
@@ -50,6 +53,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
@@ -151,6 +156,7 @@ class NodeOptionsBottomSheetViewModelTest {
             getFileByPathUseCase = getFileByPathUseCase,
             getPublicNodeFromSerializedDataUseCase = getPublicNodeFromSerializedDataUseCase,
             getChatFileUseCase = getChatFileUseCase,
+            nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeId = nodeId,
             nodeSourceType = nodeSourceType,
             partiallyExpand = partiallyExpand,
@@ -287,35 +293,41 @@ class NodeOptionsBottomSheetViewModelTest {
         verify(monitorOfflineNodeUpdatesUseCase).invoke()
     }
 
-    @Test
-    fun `test that init does not start offline monitoring when source type is not OFFLINE`() =
-        runTest {
-            whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-            val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-            whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
-            whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
-            whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
-            whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
-            whenever(
-                nodeBottomSheetActionMapper(
-                    any(),
-                    any(),
-                    any(),
-                    anyOrNull(),
-                    any(),
-                    any(),
-                    any()
-                )
-            )
-                .thenReturn(emptyList())
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInNodeSourceTypes")
+    fun `test that offline node removal closes the sheet only when source type is OFFLINE`(
+        nodeSourceType: NodeSourceType,
+    ) = runTest {
+        stubLoadedNode()
+        whenever(monitorOfflineNodeUpdatesUseCase()).thenReturn(flowOf(emptyList()))
+        val isOffline = nodeSourceType == NodeSourceType.OFFLINE
 
-            initViewModel(
-                nodeId = 123L,
-                nodeSourceType = NodeSourceType.CLOUD_DRIVE,
-            )
+        initViewModel(nodeId = sampleFileNode.id.longValue, nodeSourceType = nodeSourceType)
 
-            verify(monitorOfflineNodeUpdatesUseCase, never()).invoke()
+        verify(monitorOfflineNodeUpdatesUseCase, times(if (isOffline) 1 else 0)).invoke()
+        viewModel.uiState.test {
+            val error = awaitItem().error as? StateEventWithContentTriggered
+            assertThat(error?.content?.message == "Offline node removed").isEqualTo(isOffline)
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInNodeSourceTypes")
+    fun `test that offline downloads are monitored only when source type tracks offline availability`(
+        nodeSourceType: NodeSourceType,
+    ) = runTest {
+        stubLoadedNode()
+        val tracksOfflineAvailability = nodeSourceType != NodeSourceType.FILE_LINK
+                && nodeSourceType != NodeSourceType.FOLDER_LINK
+                && nodeSourceType != NodeSourceType.MEDIA_PLAYER_ZIP_FILE
+
+        initViewModel(nodeId = sampleFileNode.id.longValue, nodeSourceType = nodeSourceType)
+
+        verify(monitorNodeUpdatesById, times(if (tracksOfflineAvailability) 1 else 0))
+            .invoke(sampleFileNode.id)
+        verify(monitorOfflineDownloadInProgressUseCase, times(if (tracksOfflineAvailability) 1 else 0))
+            .invoke(sampleFileNode)
+    }
 
     @Test
     fun `test that FILE_LINK source fetches via getPublicNodeUseCase and wraps as PublicLinkFile`() =
@@ -1137,5 +1149,18 @@ class NodeOptionsBottomSheetViewModelTest {
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
         whenever(nodeBottomSheetActionMapper(any(), any(), any(), anyOrNull(), any(), any(), any()))
             .thenReturn(emptyList())
+    }
+
+    private suspend fun stubLoadedNode() {
+        stubLoadedFileNode()
+        whenever(getPublicNodeByIdUseCase(any())).thenReturn(sampleFileNode)
+        whenever(nodeBottomSheetActionMapper(any(), any(), any(), anyOrNull(), any(), any(), any()))
+            .thenReturn(listOf(NodeActionModeMenuItem(1, 1, mock())))
+    }
+
+    companion object {
+        @JvmStatic
+        fun builtInNodeSourceTypes(): List<NodeSourceType> =
+            BuiltInNodeSourcePolicies.policies.map { it.type }
     }
 }

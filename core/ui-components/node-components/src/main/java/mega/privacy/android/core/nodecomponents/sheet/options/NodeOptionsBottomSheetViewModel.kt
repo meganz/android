@@ -38,6 +38,7 @@ import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailUriRequest
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.MonitorNodeUpdatesById
 import mega.privacy.android.domain.usecase.MonitorOfflineFileAvailabilityUseCase
@@ -98,6 +99,7 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
     private val zipFileTypedNodeMapper: ZipFileTypedNodeMapper,
     private val getPublicNodeFromSerializedDataUseCase: GetPublicNodeFromSerializedDataUseCase,
     private val getChatFileUseCase: GetChatFileUseCase,
+    nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     @Assisted private val nodeId: Long,
     @Assisted private val nodeSourceType: NodeSourceType,
     @Assisted private val partiallyExpand: Boolean,
@@ -113,13 +115,10 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
         val isChatNodeFromOthers: Boolean = false,
     )
 
-    /**
-     * These sources have no offline action, so their offline downloads are not monitored.
-     */
-    private val monitorsOfflineDownloads = publicLinkUrl.isNullOrBlank()
-            && nodeSourceType != NodeSourceType.FOLDER_LINK
-            && nodeSourceType != NodeSourceType.FILE_LINK
-            && nodeSourceType != NodeSourceType.MEDIA_PLAYER_ZIP_FILE
+    private val policy = nodeSourcePolicyRegistry[nodeSourceType]
+
+    private val monitorsOfflineDownloads =
+        publicLinkUrl.isNullOrBlank() && policy.tracksOfflineAvailability
 
     private var offlineMonitorJob: Job? = null
     private var offlineDownloadMonitorJob: Job? = null
@@ -150,7 +149,7 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
                     getBottomSheetOptions()
                 }
         }
-        if (nodeSourceType == NodeSourceType.OFFLINE) {
+        if (policy.nodesAreOfflineCopies) {
             monitorOfflineNodeAvailability(nodeId)
         }
         if (monitorsOfflineDownloads) {
