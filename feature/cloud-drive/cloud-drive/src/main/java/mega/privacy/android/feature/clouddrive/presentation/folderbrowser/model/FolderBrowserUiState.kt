@@ -71,6 +71,18 @@ data class FolderBrowserUiState(
     val isNextPageLoading: Boolean
         get() = paged.loadState == PagedLoadState.LoadingMore
 
+    /**
+     * True when the folder's first page failed, so the list is empty for a reason
+     */
+    val isLoadFailed: Boolean
+        get() = paged.loadState == PagedLoadState.FirstPageFailed
+
+    /**
+     * True when a further page failed, so the loaded rows stay and the list stopped growing
+     */
+    val isNextPageFailed: Boolean
+        get() = paged.loadState == PagedLoadState.PageFailed
+
     val isUploadAllowed: Boolean
         get() = hasWritePermission && nodeSourceType != NodeSourceType.RUBBISH_BIN && !isNodeInBackups
 

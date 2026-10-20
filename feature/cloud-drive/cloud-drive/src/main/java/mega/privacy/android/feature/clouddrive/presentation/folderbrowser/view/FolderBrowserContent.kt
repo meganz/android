@@ -65,6 +65,7 @@ import mega.privacy.android.shared.account.overquota.model.OverQuotaIssue
 import mega.privacy.android.shared.account.overquota.view.OverQuotaErrorBanner
 import mega.privacy.android.shared.account.overquota.view.OverQuotaWarningBanner
 import mega.privacy.android.shared.nodes.components.NodeSkeletons
+import mega.privacy.android.shared.nodes.components.NodeListLoadError
 import mega.privacy.android.shared.nodes.components.NodesView
 import mega.privacy.android.shared.nodes.components.NodesViewSkeleton
 import mega.privacy.android.shared.nodes.components.ScrollToHideNodeHeaderItem
@@ -170,7 +171,12 @@ internal fun FolderBrowserContent(
                 delay = NodeSkeletons.defaultDelay,
             )
         } else {
-            if (uiState.items.isEmpty()) {
+            if (uiState.isLoadFailed) {
+                NodeListLoadError(
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = { onAction(FolderBrowserAction.RetryLoadClicked) },
+                )
+            } else if (uiState.items.isEmpty()) {
                 CloudDriveEmptyView(
                     modifier = Modifier
                         .fillMaxSize()
@@ -240,6 +246,11 @@ internal fun FolderBrowserContent(
                     spanCount = spanCount,
                     items = uiState.items,
                     isNextPageLoading = uiState.isNextPageLoading,
+                    onRetryLoadMore = if (uiState.isNextPageFailed) {
+                        { onAction(FolderBrowserAction.RetryLoadClicked) }
+                    } else {
+                        null
+                    },
                     onMenuClicked = {
                         Analytics.tracker.trackEvent(CloudDriveChildNodeMoreButtonPressedEvent)
                         navigationHandler.navigate(

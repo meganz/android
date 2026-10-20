@@ -58,6 +58,8 @@ import mega.privacy.android.shared.nodes.selection.NodeSelectionState
  * @param highlightText the text to highlight in the title and description
  * @param onVisibleRangeChanged called with the indices into [items] currently on screen whenever
  * they change; not called while nothing is laid out, as for a tab kept composed at zero size
+ * @param onRetryLoadMore when set, the next page failed to load: a row at the end of the list says
+ * so and calls this to ask for it again
  */
 @Composable
 fun <T : TypedNode> NodesView(
@@ -72,6 +74,7 @@ fun <T : TypedNode> NodesView(
     onSortOrderClick: () -> Unit = {},
     onChangeViewTypeClicked: () -> Unit = {},
     isNextPageLoading: Boolean = false,
+    onRetryLoadMore: (() -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
     gridState: LazyGridState = rememberLazyGridState(),
     highlightText: String = "",
@@ -140,6 +143,7 @@ fun <T : TypedNode> NodesView(
             items = items,
             nodeSelectionState = nodeSelectionState,
             isNextPageLoading = isNextPageLoading,
+            onRetryLoadMore = onRetryLoadMore,
             onMenuClick = onMenuClicked,
             onItemClicked = onNodeClicked,
             onLongClick = onLongClicked,
@@ -162,6 +166,7 @@ fun <T : TypedNode> NodesView(
             items = items,
             nodeSelectionState = nodeSelectionState,
             isNextPageLoading = isNextPageLoading,
+            onRetryLoadMore = onRetryLoadMore,
             onMenuClicked = onMenuClicked,
             onItemClicked = onNodeClicked,
             onLongClicked = onLongClicked,

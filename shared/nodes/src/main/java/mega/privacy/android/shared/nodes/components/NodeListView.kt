@@ -57,6 +57,7 @@ internal fun <T : TypedNode> NodeListView(
     showMediaDiscoveryButton: Boolean,
     modifier: Modifier = Modifier,
     isNextPageLoading: Boolean = false,
+    onRetryLoadMore: (() -> Unit)? = null,
     highlightText: String = "",
     showLinkIcon: Boolean = true,
     showChangeViewType: Boolean = true,
@@ -126,6 +127,9 @@ internal fun <T : TypedNode> NodeListView(
             items(count = 5, key = { "loading_$it" }) {
                 NodeListViewItemSkeleton()
             }
+        }
+        onRetryLoadMore?.let { onRetry ->
+            item(key = "load_more_error") { NodeListLoadMoreError(onRetry = onRetry) }
         }
     }
 }

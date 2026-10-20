@@ -56,6 +56,7 @@ internal fun <T : TypedNode> NodeGridView(
     showMediaDiscoveryButton: Boolean,
     modifier: Modifier = Modifier,
     isNextPageLoading: Boolean = false,
+    onRetryLoadMore: (() -> Unit)? = null,
     highlightText: String = "",
     spanCount: Int = 2,
     showChangeViewType: Boolean = true,
@@ -124,6 +125,11 @@ internal fun <T : TypedNode> NodeGridView(
         if (isNextPageLoading) {
             items(count = 4, key = { "loading_$it" }) {
                 NodeGridViewItemSkeleton()
+            }
+        }
+        onRetryLoadMore?.let { onRetry ->
+            item(key = "load_more_error", span = { GridItemSpan(maxLineSpan) }) {
+                NodeListLoadMoreError(onRetry = onRetry)
             }
         }
     }

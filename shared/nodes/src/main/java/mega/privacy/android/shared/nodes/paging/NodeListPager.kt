@@ -2,10 +2,8 @@ package mega.privacy.android.shared.nodes.paging
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,13 +73,6 @@ class NodeListPager<T : TypedNode>(
     private val hasMore get() = _state.value.hasMore
 
     /**
-     * Retry a failed page. Nothing retries by itself: a larger visible range, a change or this does.
-     */
-    fun retry() {
-        retryTicks.update { it + 1 }
-    }
-
-    /**
      * Loads rows up to [index] right away, with no settle delay, for demand that does not come from
      * the viewport, such as a search for a node that must be in the list.
      */
@@ -93,8 +84,7 @@ class NodeListPager<T : TypedNode>(
      * Runs the pager until the calling coroutine is cancelled.
      *
      * @param changes signal that the source changed and the loaded prefix must be read again
-     * @param visibleRanges the item indices currently on screen, from [Companion.visibleRanges].
-     * Rows up to the last one plus the prefetch distance are loaded; only the latest range matters
+     * @param inputs what the screen reports while this pager runs: the visible range and a retry
      * @param observers how many collectors watch the state. A re-read does not start while nobody
      * does, so a burst of changes while the screen is off the back stack top collapses into one
      * re-read when it is shown again.
@@ -102,11 +92,14 @@ class NodeListPager<T : TypedNode>(
     @OptIn(FlowPreview::class)
     suspend fun run(
         changes: Flow<Unit>,
-        visibleRanges: Flow<IntRange>,
+        inputs: NodeListPagerInputs,
         observers: StateFlow<Int>,
     ): Unit = coroutineScope {
         launch {
-            visibleRanges.debounce(SETTLE_DELAY).collect { range ->
+            inputs.retries.collect { retryTicks.update { ticks -> ticks + 1 } }
+        }
+        launch {
+            inputs.visibleRanges.debounce(SETTLE_DELAY).collect { range ->
                 requestedCount.update { maxOf(it, range.last + 1 + prefetchDistance) }
             }
         }
@@ -229,15 +222,5 @@ class NodeListPager<T : TypedNode>(
          * Bound on one append request, in pages
          */
         internal const val MAX_REQUEST_PAGES = 4
-
-        /**
-         * The visible-range input for [run]: keeps only the latest range and never suspends the
-         * reporter, so a fling may report as many ranges as it likes. Nothing is kept while no
-         * pager collects, so a new pager learns the viewport from the next report.
-         */
-        fun visibleRanges(): MutableSharedFlow<IntRange> = MutableSharedFlow(
-            extraBufferCapacity = 1,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST,
-        )
     }
 }

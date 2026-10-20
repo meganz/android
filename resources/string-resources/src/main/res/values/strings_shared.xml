@@ -4133,6 +4133,10 @@
     <string name="file_preview_error_description">Something went wrong loading this preview</string>
     <!-- Label for a button that retries the action that just failed -->
     <string name="general_try_again">Try again</string>
+    <!-- Title of the error state shown in place of a folder's contents when the first page of the folder could not be loaded -->
+    <string name="node_list_load_error_title">Couldn’t load this folder</string>
+    <!-- Message shown at the end of a folder's list when the next page of items could not be loaded. A "Try again" button is next to it -->
+    <string name="node_list_load_more_error_message">Couldn’t load more items</string>
     <!-- Sync exclusions Add form: description line shown once Extensions is chosen as the type, explaining what the rule will do. -->
     <string name="sync_exclusions_add_description_extensions">Files with these extensions aren’t synced</string>
     <!-- Sync exclusions Add form: helper line under the extensions field, telling the user how to enter more than one extension. Use the comma your language normally uses; the field accepts the ASCII comma and the fullwidth, ideographic and Arabic ones. -->

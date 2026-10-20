@@ -17,8 +17,10 @@ Packages under `src/main/java/mega/privacy/android/shared/nodes/`:
 - `paging/` — `NodeListPager` (offset paging over any `(PageRequest) -> NodePage` query, one worker
   coroutine, no scope of its own), `PagedNodes` (the loaded prefix + `PagedLoadState`, `hasMore`,
   `reconcileVersion`). The ViewModel owns the job: one pager per query key, cancelled and recreated
-  on key change, and feeds the list's `onVisibleRangeChanged` into a `NodeListPager.visibleRanges()`
-  flow passed to `run` (no pager field in the ViewModel); `ensureLoaded(index)` raises the demand
+  on key change, and feeds the list's `onVisibleRangeChanged` and a retry tap into one
+  `NodeListPagerInputs` passed to `run` (no pager field in the ViewModel, so a replaced pager
+  cannot be addressed); `NodeListLoadError` and the list's own `NodeListLoadMoreError` row show a
+  failed first page and a failed append, both calling `NodeListPagerInputs.retry()`; `ensureLoaded(index)` raises the demand
   immediately (no debounce) for a highlight search (a restored prefix is covered by `initialCount`
   instead); it passes `uiState.subscriptionCount` to `run` so re-reads wait while nobody watches.
   The pager counts nothing: a screen that shows a folder total reads it itself, once per

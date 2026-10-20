@@ -20,4 +20,9 @@ sealed interface FolderBrowserAction {
      * @property range first..last visible item index
      */
     data class VisibleRangeChanged(val range: IntRange) : FolderBrowserAction
+
+    /**
+     * The user asked for a failed page again
+     */
+    data object RetryLoadClicked : FolderBrowserAction
 }

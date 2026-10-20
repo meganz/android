@@ -67,6 +67,7 @@ import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.paging.NodeListPager
+import mega.privacy.android.shared.nodes.paging.NodeListPagerInputs
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.nodes.paging.PagedNodes
 import mega.privacy.android.shared.resources.R as sharedR
@@ -121,7 +122,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
             )
         )
 
-    private val visibleRanges = NodeListPager.visibleRanges()
+    private val pagerInputs = NodeListPagerInputs()
 
     private val nodeUpdates: SharedFlow<NodeChanges> = monitorNodeUpdatesByIdUseCase(
         nodeId = args.currentFolderId,
@@ -263,7 +264,13 @@ class FolderBrowserViewModel @AssistedInject constructor(
             isContactVerificationOn = isContactVerificationOn
         )
 
-        launch { pager.run(folderChanges, visibleRanges, observers = uiState.subscriptionCount) }
+        launch {
+            pager.run(
+                changes = folderChanges,
+                inputs = pagerInputs,
+                observers = uiState.subscriptionCount,
+            )
+        }
 
         var searchingHighlight =
             args.highlightedNodeId != null || !args.highlightedNodeNames.isNullOrEmpty()
@@ -407,7 +414,10 @@ class FolderBrowserViewModel @AssistedInject constructor(
             is FolderBrowserAction.NavigateBackEventConsumed ->
                 uiState.update { it.copy(navigateBack = consumed) }
 
-            is FolderBrowserAction.VisibleRangeChanged -> visibleRanges.tryEmit(action.range)
+            is FolderBrowserAction.VisibleRangeChanged ->
+                pagerInputs.onVisibleRangeChanged(action.range)
+
+            is FolderBrowserAction.RetryLoadClicked -> pagerInputs.retry()
         }
     }
 

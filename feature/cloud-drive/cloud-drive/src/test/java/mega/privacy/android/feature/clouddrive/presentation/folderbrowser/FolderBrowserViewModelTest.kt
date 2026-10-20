@@ -129,6 +129,7 @@ class FolderBrowserViewModelTest {
     private val pageRequests = mutableListOf<PageRequest>()
     private var source: List<TypedNode> = emptyList()
     private var highlightedId: NodeId? = null
+    private var failNextPage = false
     private val createdViewModels = mutableListOf<FolderBrowserViewModel>()
 
     @BeforeEach
@@ -146,6 +147,7 @@ class FolderBrowserViewModelTest {
             setFolderSortOrderUseCase,
         )
         pageRequests.clear()
+        failNextPage = false
         source = nodes(1L..PAGE_SIZE + 10L)
         highlightedId = null
         sortOrders.value = SortOrder.ORDER_DEFAULT_ASC
@@ -221,6 +223,10 @@ class FolderBrowserViewModelTest {
             )
         }.thenAnswer { invocation ->
             val request = invocation.arguments[3] as PageRequest
+            if (failNextPage) {
+                failNextPage = false
+                throw IllegalStateException("page failed")
+            }
             pageRequests += request
             val rows = source.drop(request.offset).take(request.limit)
             NodePage(
@@ -504,6 +510,45 @@ class FolderBrowserViewModelTest {
 
         page.complete(NodePage(nodes = source, nextOffset = source.size, hasMore = false))
         advanceUntilIdle()
+    }
+
+    @Test
+    fun `test that a failed first page is reported and can be retried`() = runTest {
+        failNextPage = true
+        val underTest = createViewModel()
+        observe(underTest)
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.isLoadFailed).isTrue()
+        assertThat(underTest.uiState.value.items).isEmpty()
+
+        underTest.processAction(FolderBrowserAction.RetryLoadClicked)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.isLoadFailed).isFalse()
+        assertThat(underTest.itemIds()).hasSize(PAGE_SIZE)
+    }
+
+    @Test
+    fun `test that a failed page keeps the loaded rows and can be retried`() = runTest {
+        source = nodes(1L..(PAGE_SIZE * 3L))
+        val underTest = createViewModel()
+        observe(underTest)
+        advanceUntilIdle()
+        failNextPage = true
+
+        underTest.processAction(
+            FolderBrowserAction.VisibleRangeChanged(PAGE_SIZE - 5..PAGE_SIZE - 1)
+        )
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.isNextPageFailed).isTrue()
+        assertThat(underTest.itemIds()).hasSize(PAGE_SIZE)
+
+        underTest.processAction(FolderBrowserAction.RetryLoadClicked)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.isNextPageFailed).isFalse()
+        assertThat(underTest.itemIds()).hasSize(PAGE_SIZE * 2)
+        assertThat(underTest.uiState.value.hasMore).isTrue()
     }
 
     @Test

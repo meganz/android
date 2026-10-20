@@ -17,6 +17,9 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.domain.entity.node.NodeId
@@ -38,6 +41,55 @@ class NodesViewTest {
     val composeTestRule = createComposeRule()
 
     private val items = (1L..3L).map { previewFolderNodeUiItem(id = it) }
+
+    private fun setRetryContent(
+        isListView: Boolean = true,
+        onRetryLoadMore: (() -> Unit)? = null,
+    ) {
+        composeTestRule.setContent {
+            NodesView(
+                items = items,
+                onMenuClicked = {},
+                onItemClicked = {},
+                onLongClicked = {},
+                sortConfiguration = NodeSortConfiguration.default,
+                isListView = isListView,
+                onSortOrderClick = {},
+                onChangeViewTypeClicked = {},
+                nodeSelectionState = NodeSelectionState(),
+                onRetryLoadMore = onRetryLoadMore,
+            )
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `test that the list shows no load more error while the pages load`() {
+        setRetryContent()
+
+        composeTestRule.onNodeWithTag(NODE_LIST_LOAD_MORE_ERROR_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the list asks for the failed page again when retry is pressed`() {
+        var retries = 0
+        setRetryContent(onRetryLoadMore = { retries++ })
+
+        composeTestRule.onNodeWithTag(NODE_LIST_LOAD_MORE_ERROR_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(NODE_LIST_LOAD_MORE_RETRY_TAG).performClick()
+
+        assertThat(retries).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the grid asks for the failed page again when retry is pressed`() {
+        var retries = 0
+        setRetryContent(isListView = false, onRetryLoadMore = { retries++ })
+
+        composeTestRule.onNodeWithTag(NODE_LIST_LOAD_MORE_RETRY_TAG).performClick()
+
+        assertThat(retries).isEqualTo(1)
+    }
 
     private fun setContent(
         selectionState: NodeSelectionState,

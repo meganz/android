@@ -65,14 +65,14 @@ class NodeListPagerTest {
         failNextLoad = false
         holdNextLoad = null
         observers.value = 1
-        visibleRanges = NodeListPager.visibleRanges()
+        inputs = NodeListPagerInputs()
     }
 
     private fun node(id: Long): TypedNode = mock<TypedFileNode> { on { this.id } doReturn NodeId(id) }
 
     private fun nodes(ids: LongRange): List<TypedNode> = ids.map { node(it) }
 
-    private lateinit var visibleRanges: MutableSharedFlow<IntRange>
+    private lateinit var inputs: NodeListPagerInputs
 
     private fun TestScope.newPager(
         pageSize: Int = 10,
@@ -95,7 +95,7 @@ class NodeListPagerTest {
         block: suspend TestScope.(NodeListPager<TypedNode>) -> Unit,
     ) = runTest {
         val pager = newPager(pageSize, initialCount)
-        val job = launch { pager.run(changes, visibleRanges, observers) }
+        val job = launch { pager.run(changes, inputs, observers) }
         runCurrent()
         block(pager)
         job.cancel()
@@ -129,8 +129,8 @@ class NodeListPagerTest {
     @Test
     fun `test that a visible range near the end loads the next page once when reported twice`() =
         pagerTest { pager ->
-            visibleRanges.tryEmit(5..9)
-            visibleRanges.tryEmit(6..9)
+            inputs.onVisibleRangeChanged(5..9)
+            inputs.onVisibleRangeChanged(6..9)
             advanceUntilIdle()
 
             assertThat(requests).containsExactly(
@@ -144,7 +144,7 @@ class NodeListPagerTest {
     fun `test that ensureLoaded loads to the index at once and is not replaced by a later visible range`() =
         pagerTest { pager ->
             pager.ensureLoaded(index = 17)
-            visibleRanges.tryEmit(0..3)
+            inputs.onVisibleRangeChanged(0..3)
             advanceUntilIdle()
 
             assertThat(pager.loadedIds().size).isAtLeast(18)
@@ -152,7 +152,7 @@ class NodeListPagerTest {
 
     @Test
     fun `test that a visible range far from the end loads nothing`() = pagerTest { pager ->
-        visibleRanges.tryEmit(0..3)
+        inputs.onVisibleRangeChanged(0..3)
         advanceUntilIdle()
 
         assertThat(requests).hasSize(1)
@@ -162,7 +162,7 @@ class NodeListPagerTest {
     fun `test that a fling over several pages is served by one request up to maxRequestSize`() {
         source = nodes(1L..100L)
         pagerTest { pager ->
-            visibleRanges.tryEmit(0..45)
+            inputs.onVisibleRangeChanged(0..45)
             advanceUntilIdle()
 
             // 51 rows requested: 41 missing, capped at 4 pages, then the remaining page
@@ -178,13 +178,13 @@ class NodeListPagerTest {
             // A node inserted above the loaded rows shifts the SDK's offsets by one
             source = listOf(node(100L)) + source
 
-            visibleRanges.tryEmit(5..9)
+            inputs.onVisibleRangeChanged(5..9)
             advanceUntilIdle()
 
             // The SDK's rows 10..19 are ids 10..19; id 10 is already loaded
             assertThat(pager.loadedIds()).isEqualTo((1L..19L).toList())
 
-            visibleRanges.tryEmit(15..18)
+            inputs.onVisibleRangeChanged(15..18)
             advanceUntilIdle()
 
             assertThat(pager.loadedIds()).isEqualTo((1L..25L).toList())
@@ -195,7 +195,7 @@ class NodeListPagerTest {
     fun `test that no page is loaded once hasMore is false`() {
         source = nodes(1L..10L)
         pagerTest { pager ->
-            visibleRanges.tryEmit(5..9)
+            inputs.onVisibleRangeChanged(5..9)
             advanceUntilIdle()
 
             assertThat(requests).hasSize(1)
@@ -206,7 +206,7 @@ class NodeListPagerTest {
     @Test
     fun `test that a change re-reads the loaded prefix in one call and replaces the items`() =
         pagerTest { pager ->
-            visibleRanges.tryEmit(5..9)
+            inputs.onVisibleRangeChanged(5..9)
             advanceUntilIdle()
             // Node 3 deleted, node 5 renamed so it now sorts first
             source = listOf(source[4]) + source.filter { it.id.longValue !in setOf(3L, 5L) }
@@ -227,7 +227,7 @@ class NodeListPagerTest {
 
             changes.emit(Unit)
             advanceUntilIdle()
-            visibleRanges.tryEmit(5..9)
+            inputs.onVisibleRangeChanged(5..9)
             advanceUntilIdle()
 
             assertThat(requests.map { it.offset }).containsExactly(0, 0, 10).inOrder()
@@ -238,7 +238,7 @@ class NodeListPagerTest {
     fun `test that a node appended to a fully loaded folder is loaded after the re-read`() {
         source = nodes(1L..10L)
         pagerTest { pager ->
-            visibleRanges.tryEmit(5..9)
+            inputs.onVisibleRangeChanged(5..9)
             advanceUntilIdle()
             assertThat(pager.state.value.hasMore).isFalse()
 
@@ -272,7 +272,7 @@ class NodeListPagerTest {
         pagerTest { pager ->
             val hold = CompletableDeferred<Unit>()
             holdNextLoad = hold
-            visibleRanges.tryEmit(5..9)
+            inputs.onVisibleRangeChanged(5..9)
             settle()
             assertThat(pager.state.value.loadState).isEqualTo(PagedLoadState.LoadingMore)
 
@@ -346,7 +346,7 @@ class NodeListPagerTest {
     fun `test that retry loads a failed first page`() {
         failNextLoad = true
         pagerTest { pager ->
-            pager.retry()
+            inputs.retry()
             runCurrent()
 
             assertThat(requests).hasSize(2)
@@ -355,13 +355,28 @@ class NodeListPagerTest {
     }
 
     @Test
+    fun `test that retry loads a failed page again without a larger visible range`() =
+        pagerTest { pager ->
+            failNextLoad = true
+            inputs.onVisibleRangeChanged(5..9)
+            settle()
+            assertThat(pager.state.value.loadState).isEqualTo(PagedLoadState.PageFailed)
+
+            inputs.retry()
+            advanceUntilIdle()
+
+            assertThat(pager.state.value.loadState).isEqualTo(PagedLoadState.Idle)
+            assertThat(pager.loadedIds()).hasSize(20)
+        }
+
+    @Test
     fun `test that scrolling further retries a failed page`() = pagerTest { pager ->
         failNextLoad = true
-        visibleRanges.tryEmit(5..9)
+        inputs.onVisibleRangeChanged(5..9)
         settle()
         assertThat(pager.state.value.loadState).isEqualTo(PagedLoadState.PageFailed)
 
-        visibleRanges.tryEmit(10..14)
+        inputs.onVisibleRangeChanged(10..14)
         settle()
 
         assertThat(requests).hasSize(3)
@@ -404,7 +419,7 @@ class NodeListPagerTest {
         pagerTest { pager ->
             failNextLoad = true
 
-            visibleRanges.tryEmit(5..9)
+            inputs.onVisibleRangeChanged(5..9)
             advanceUntilIdle()
 
             assertThat(requests).hasSize(2)
@@ -415,10 +430,10 @@ class NodeListPagerTest {
     @Test
     fun `test that cancelling run during a page does not report a failure`() = runTest {
         val pager = newPager()
-        val job = launch { pager.run(changes, visibleRanges, observers) }
+        val job = launch { pager.run(changes, inputs, observers) }
         runCurrent()
         holdNextLoad = CompletableDeferred()
-        visibleRanges.tryEmit(5..9)
+        inputs.onVisibleRangeChanged(5..9)
         settle()
         assertThat(pager.state.value.loadState).isEqualTo(PagedLoadState.LoadingMore)
 
