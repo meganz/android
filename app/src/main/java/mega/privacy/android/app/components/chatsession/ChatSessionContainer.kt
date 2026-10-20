@@ -27,6 +27,7 @@ import timber.log.Timber
  * If not, navigate to login page.
  *
  * @param optimistic If true, assumes that the SDK session exists while waiting for a response. That way it starts showing the content immediately
+ * @param allowAnonymous If true, a missing session initialises the chat in anonymous mode instead of navigating to login. Used for pages that work without a session, such as Preview Chat.
  * @param loadingView Composable function that will be shown while waiting for the check session result. Use { DefaultLoadingSessionView() } for basic implementation.
  * @param content
  */
@@ -34,11 +35,12 @@ import timber.log.Timber
 internal fun ChatSessionContainer(
     viewModel: ChatSessionViewModel = hiltViewModel(),
     optimistic: Boolean = false,
+    allowAnonymous: Boolean = false,
     loadingView: @Composable () -> Unit = { },
     content: @Composable () -> Unit,
 ) {
     LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) {
-        viewModel.checkChatSession(optimistic)
+        viewModel.checkChatSession(optimistic = optimistic, allowAnonymous = allowAnonymous)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 

@@ -3,6 +3,7 @@ package mega.privacy.android.domain.usecase.login
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.chat.ChatInitState
 import mega.privacy.android.domain.usecase.GetChatInitStateUseCase
+import mega.privacy.android.domain.usecase.chat.InitAnonymousChatModeUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -21,6 +22,7 @@ internal class CheckChatSessionUseCaseTest {
     private val initialiseMegaChatUseCase = mock<InitialiseMegaChatUseCase>()
     private val getSessionUseCase = mock<GetSessionUseCase>()
     private val getChatInitStateUseCase = mock<GetChatInitStateUseCase>()
+    private val initAnonymousChatModeUseCase = mock<InitAnonymousChatModeUseCase>()
 
     @BeforeAll
     fun setUp() {
@@ -28,13 +30,43 @@ internal class CheckChatSessionUseCaseTest {
             initialiseMegaChatUseCase = initialiseMegaChatUseCase,
             getSessionUseCase = getSessionUseCase,
             getChatInitStateUseCase = getChatInitStateUseCase,
+            initAnonymousChatModeUseCase = initAnonymousChatModeUseCase,
         )
     }
 
     @BeforeEach
     fun resetMocks() {
-        reset(initialiseMegaChatUseCase, getSessionUseCase, getChatInitStateUseCase)
+        reset(
+            initialiseMegaChatUseCase,
+            getSessionUseCase,
+            getChatInitStateUseCase,
+            initAnonymousChatModeUseCase,
+        )
     }
+
+    @Test
+    internal fun `test that initAnonymousChatModeUseCase is called when session not found and anonymous is allowed`() =
+        runTest {
+            whenever(getChatInitStateUseCase()).thenReturn(ChatInitState.NOT_DONE)
+            whenever(getSessionUseCase()).thenReturn(null)
+
+            underTest(allowAnonymous = true)
+
+            verify(initAnonymousChatModeUseCase).invoke()
+            verifyNoInteractions(initialiseMegaChatUseCase)
+        }
+
+    @Test
+    internal fun `test that initialiseMegaChatUseCase is called when session exists and anonymous is allowed`() =
+        runTest {
+            whenever(getChatInitStateUseCase()).thenReturn(ChatInitState.NOT_DONE)
+            whenever(getSessionUseCase()).thenReturn("session")
+
+            underTest(allowAnonymous = true)
+
+            verify(initialiseMegaChatUseCase).invoke("session")
+            verifyNoInteractions(initAnonymousChatModeUseCase)
+        }
 
     @Test
     internal fun `test that initialiseMegaChatUseCase is called when state is NOT_DONE`() =

@@ -43,6 +43,16 @@ internal class ChatSessionViewModelTest {
         )
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `test that checkChatSession forwards allowAnonymous to checkChatSessionUseCase`(
+        allowAnonymous: Boolean,
+    ) = runTest {
+        underTest.checkChatSession(allowAnonymous = allowAnonymous)
+
+        verify(checkChatSessionUseCase).invoke(allowAnonymous = allowAnonymous)
+    }
+
     @Test
     fun `test that checkChatSession should call checkChatSessionUseCase`() =
         runTest {

@@ -18,6 +18,7 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.components.chatsession.ChatSessionContainer
 import mega.privacy.android.app.extensions.launchUrl
+import mega.privacy.android.app.presentation.meeting.chat.isChatSessionRequired
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.compose.chatViewNavigationGraph
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.compose.navigateToChatViewGraph
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.openContactInfoActivity
@@ -53,7 +54,7 @@ internal fun EntryProviderScope<NavKey>.chatDestination(
             onPauseOrDispose { chatManagement.openChatId = -1L }
         }
 
-        ChatSessionContainer {
+        ChatSessionContainer(allowAnonymous = !isChatSessionRequired(key.action)) {
             val context = LocalContext.current
             val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
             val bottomSheetNavigator = rememberBottomSheetNavigator()

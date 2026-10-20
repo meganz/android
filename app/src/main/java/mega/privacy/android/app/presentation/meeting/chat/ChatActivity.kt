@@ -65,10 +65,29 @@ class ChatActivity : AppCompatActivity() {
 
     private val newIntents = Channel<Intent>(capacity = Channel.UNLIMITED)
 
+    private var isSessionRequired = true
+
+    private var restartIntent: Intent? = null
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (!isSessionRequired) {
+            // A chat previewed without a session keeps its anonymous state in the retained
+            // view models, so a new request (typically the same link reopened after logging in)
+            // must start over in a fresh instance instead of being routed into the stale one.
+            // The restart waits for onDestroy: the preview view model closes the chat preview
+            // when it is cleared, which would tear down the room the new instance just opened.
+            restartIntent = intent
+            finish()
+            return
+        }
         setIntent(intent)
         newIntents.trySend(intent)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        restartIntent?.let { startActivity(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +101,8 @@ class ChatActivity : AppCompatActivity() {
             intent.getBooleanExtra(EXTRA_OPEN_FROM_LIST, false) && requestedKey is ChatLegacyContainerNavKey
         val initialKey = if (stackConversationOnList) ChatTabsContainerNavKey() else requestedKey
         val conversationToStack = requestedKey.takeIf { stackConversationOnList } as? ChatLegacyContainerNavKey
+        isSessionRequired =
+            isChatSessionRequired((requestedKey as? ChatLegacyContainerNavKey)?.action)
 
         setContent {
             val mode by monitorThemeModeUseCase()
@@ -91,6 +112,7 @@ class ChatActivity : AppCompatActivity() {
                 container = { content ->
                     MegaAppContainer(
                         themeMode = mode,
+                        isSessionRequired = isSessionRequired,
                         content = content,
                         finishOnSessionRefresh = false,
                     )
@@ -145,3 +167,12 @@ class ChatActivity : AppCompatActivity() {
         const val EXTRA_OPEN_FROM_LIST = "EXTRA_OPEN_FROM_LIST"
     }
 }
+
+/**
+ * Whether the chat opened with [action] needs an SDK session before its content is shown.
+ *
+ * A chat link opened while logged out is previewed in anonymous chat mode, so requiring the
+ * session there would send the user to the login flow instead of the preview.
+ */
+internal fun isChatSessionRequired(action: String?): Boolean =
+    action != Constants.ACTION_OPEN_CHAT_LINK

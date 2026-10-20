@@ -22,8 +22,9 @@ internal class ChatSessionViewModel @Inject constructor(
     /**
      * Check if Chat SDK session exists
      * @param optimistic If true, assumes that the SDK session exists while waiting for a response. That way it starts showing the content immediately
+     * @param allowAnonymous If true, a missing session initialises the chat in anonymous mode instead of being treated as invalid
      */
-    fun checkChatSession(optimistic: Boolean = false) {
+    fun checkChatSession(optimistic: Boolean = false, allowAnonymous: Boolean = false) {
         if (optimistic && _state.value.sessionState == ChatSessionState.Pending) {
             _state.update { state ->
                 state.copy(sessionState = ChatSessionState.Valid)
@@ -31,7 +32,7 @@ internal class ChatSessionViewModel @Inject constructor(
         }
         viewModelScope.launch {
             runCatching {
-                checkChatSessionUseCase()
+                checkChatSessionUseCase(allowAnonymous = allowAnonymous)
             }.onSuccess {
                 _state.update { state ->
                     state.copy(sessionState = ChatSessionState.Valid)
