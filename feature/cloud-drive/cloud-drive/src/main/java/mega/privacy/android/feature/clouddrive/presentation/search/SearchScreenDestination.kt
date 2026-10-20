@@ -51,11 +51,16 @@ fun EntryProviderScope<NavKey>.searchScreen(
         var showLoginRequiredSheet by rememberSaveable { mutableStateOf(false) }
         val activity = LocalActivity.current
 
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val shellState by viewModel.shellState.collectAsStateWithLifecycle()
+
         SearchScreen(
             navigationHandler = navigationHandler,
             onTransfer = onTransfer,
-            viewModel = viewModel,
-            nodeOptionsActionViewModel = nodeOptionsActionViewModel
+            nodeOptionsActionViewModel = nodeOptionsActionViewModel,
+            uiState = uiState,
+            shellState = shellState,
+            onAction = viewModel::processAction,
         )
 
         HandleNodeOptionsActionResult(

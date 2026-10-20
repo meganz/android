@@ -50,6 +50,7 @@ import mega.privacy.android.feature.clouddrive.presentation.search.mapper.TypeFi
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchFilterResult
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchFilterType
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiAction
+import mega.privacy.android.feature.clouddrive.presentation.search.model.filterOptionsFor
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
@@ -538,10 +539,9 @@ class SearchViewModelTest {
             advanceUntilIdle()
 
             underTest.processAction(
-                SearchUiAction.SelectFilter(
-                    SearchFilterResult.Type(
-                        typeFilterOption
-                    )
+                SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.TYPE.name,
+                    optionId = typeFilterOption.name,
                 )
             )
             advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
@@ -571,7 +571,10 @@ class SearchViewModelTest {
         advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
         advanceUntilIdle()
 
-        underTest.processAction(SearchUiAction.SelectFilter(SearchFilterResult.Type(typeFilterOption)))
+        underTest.processAction(SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.TYPE.name,
+                    optionId = typeFilterOption.name,
+                ))
         advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
         advanceUntilIdle()
 
@@ -600,7 +603,10 @@ class SearchViewModelTest {
             val underTest = createViewModel()
             underTest.processAction(SearchUiAction.UpdateSearchText(query))
             underTest.processAction(
-                SearchUiAction.SelectFilter(SearchFilterResult.DateModified(dateModifiedFilter))
+                SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.LAST_MODIFIED.name,
+                    optionId = dateModifiedFilter.name,
+                )
             )
             advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
             advanceUntilIdle()
@@ -629,7 +635,10 @@ class SearchViewModelTest {
             val underTest = createViewModel()
             underTest.processAction(SearchUiAction.UpdateSearchText(query))
             underTest.processAction(
-                SearchUiAction.SelectFilter(SearchFilterResult.DateAdded(dateAddedFilter))
+                SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.DATE_ADDED.name,
+                    optionId = dateAddedFilter.name,
+                )
             )
             advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
             advanceUntilIdle()
@@ -662,12 +671,21 @@ class SearchViewModelTest {
 
         val underTest = createViewModel()
         underTest.processAction(SearchUiAction.UpdateSearchText(query))
-        underTest.processAction(SearchUiAction.SelectFilter(SearchFilterResult.Type(typeFilterOption)))
+        underTest.processAction(SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.TYPE.name,
+                    optionId = typeFilterOption.name,
+                ))
         underTest.processAction(
-            SearchUiAction.SelectFilter(SearchFilterResult.DateModified(dateModifiedFilter))
+            SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.LAST_MODIFIED.name,
+                    optionId = dateModifiedFilter.name,
+                )
         )
         underTest.processAction(
-            SearchUiAction.SelectFilter(SearchFilterResult.DateAdded(dateAddedFilter))
+            SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.DATE_ADDED.name,
+                    optionId = dateAddedFilter.name,
+                )
         )
         advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
         advanceUntilIdle()
@@ -789,21 +807,19 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         underTest.processAction(
-            SearchUiAction.SelectFilter(
-                SearchFilterResult.Type(
-                    initialTypeFilter
+            SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.TYPE.name,
+                    optionId = initialTypeFilter.name,
                 )
-            )
         )
         advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
         advanceUntilIdle()
 
         underTest.processAction(
-            SearchUiAction.SelectFilter(
-                SearchFilterResult.Type(
-                    updatedTypeFilter
+            SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.TYPE.name,
+                    optionId = updatedTypeFilter.name,
                 )
-            )
         )
         advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
         advanceUntilIdle()
@@ -1326,7 +1342,10 @@ class SearchViewModelTest {
 
             val underTest = createViewModel()
             underTest.processAction(
-                SearchUiAction.SelectFilter(SearchFilterResult.Type(TypeFilterOption.Images))
+                SearchUiAction.SelectFilterOption(
+            filterId = SearchFilterType.TYPE.name,
+            optionId = TypeFilterOption.Images.name,
+        )
             )
             advanceUntilIdle()
 
@@ -1354,12 +1373,20 @@ class SearchViewModelTest {
 
             val underTest = createViewModel()
             underTest.processAction(
-                SearchUiAction.SelectFilter(SearchFilterResult.Type(TypeFilterOption.Images))
+                SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.TYPE.name,
+                    optionId = TypeFilterOption.Images.name,
+                )
             )
             advanceUntilIdle()
             assertThat(underTest.uiState.value.isPreSearch).isFalse()
 
-            underTest.processAction(SearchUiAction.SelectFilter(SearchFilterResult.Type(null)))
+            underTest.processAction(
+                SearchUiAction.SelectFilterOption(
+                    filterId = SearchFilterType.TYPE.name,
+                    optionId = null,
+                )
+            )
             advanceUntilIdle()
 
             with(underTest.uiState.value) {
@@ -1806,7 +1833,7 @@ class SearchViewModelTest {
         val underTest = createViewModel()
         advanceUntilIdle()
 
-        val options = underTest.filterOptions(SearchFilterType.TYPE.name)
+        val options = underTest.uiState.value.filterOptionsFor(SearchFilterType.TYPE.name)
 
         assertThat(options).isNotNull()
         assertThat(options!!.options.map { it.id })
@@ -1821,7 +1848,12 @@ class SearchViewModelTest {
         val underTest = createViewModel()
         advanceUntilIdle()
 
-        underTest.onFilterOptionSelected(SearchFilterType.TYPE.name, TypeFilterOption.Video.name)
+        underTest.processAction(
+            SearchUiAction.SelectFilterOption(
+                filterId = SearchFilterType.TYPE.name,
+                optionId = TypeFilterOption.Video.name,
+            )
+        )
         advanceUntilIdle()
 
         assertThat(underTest.uiState.value.typeFilterOption).isEqualTo(TypeFilterOption.Video)

@@ -13,6 +13,10 @@ import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
+import mega.privacy.android.feature.clouddrive.presentation.search.mapper.labelResId
+import mega.privacy.android.feature.clouddrive.presentation.search.mapper.titleResId
+import mega.privacy.android.shared.search.presentation.model.SearchFilterOption
+import mega.privacy.android.shared.search.presentation.model.SearchFilterOptions
 import mega.privacy.android.domain.entity.search.DateFilterOption
 import mega.privacy.android.domain.entity.search.TypeFilterOption
 
@@ -88,3 +92,40 @@ data class SearchUiState(
             nodeSourceType == NodeSourceType.HOME ||
             nodeSourceType == NodeSourceType.FOLDER_LINK
 }
+
+/**
+ * The options of one search filter chip, or null when [filterId] is not a known filter
+ */
+fun SearchUiState.filterOptionsFor(filterId: String): SearchFilterOptions? {
+    val filterType =
+        runCatching { SearchFilterType.valueOf(filterId) }.getOrNull() ?: return null
+    return when (filterType) {
+        SearchFilterType.TYPE -> SearchFilterOptions(
+            id = filterId,
+            title = LocalizedText.StringRes(filterType.titleResId),
+            options = TypeFilterOption.entries.map {
+                SearchFilterOption(it.name, LocalizedText.StringRes(it.labelResId))
+            },
+            selectedOptionId = typeFilterOption?.name,
+        )
+
+        SearchFilterType.LAST_MODIFIED ->
+            dateFilterOptions(filterId, filterType, dateModifiedFilterOption)
+
+        SearchFilterType.DATE_ADDED ->
+            dateFilterOptions(filterId, filterType, dateAddedFilterOption)
+    }
+}
+
+private fun dateFilterOptions(
+    filterId: String,
+    filterType: SearchFilterType,
+    selected: DateFilterOption?,
+) = SearchFilterOptions(
+    id = filterId,
+    title = LocalizedText.StringRes(filterType.titleResId),
+    options = DateFilterOption.entries.map {
+        SearchFilterOption(it.name, LocalizedText.StringRes(it.labelResId))
+    },
+    selectedOptionId = selected?.name,
+)

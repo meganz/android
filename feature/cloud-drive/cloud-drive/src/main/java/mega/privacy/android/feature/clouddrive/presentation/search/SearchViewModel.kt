@@ -143,7 +143,9 @@ class SearchViewModel @AssistedInject constructor(
     fun processAction(action: SearchUiAction) {
         when (action) {
             is SearchUiAction.UpdateSearchText -> updateSearchText(action.text)
-            is SearchUiAction.SelectFilter -> updateFilter(action.result)
+            is SearchUiAction.SelectFilterOption ->
+                toSearchFilterResult(action.filterId, action.optionId)?.let(::updateFilter)
+
             is SearchUiAction.SetSortOrder -> setSortOrder(action.sortConfiguration)
             is SearchUiAction.ChangeViewTypeClicked -> onChangeViewTypeClicked()
             is SearchUiAction.NavigateBackEventConsumed -> onNavigateBackEventConsumed()
@@ -157,16 +159,6 @@ class SearchViewModel @AssistedInject constructor(
     /**
      * Filter options for the tapped chip, or null if the id is unknown.
      */
-    fun filterOptions(filterId: String): SearchFilterOptions? =
-        _uiState.value.filterOptionsFor(filterId)
-
-    /**
-     * Applies a filter option selection coming from the search shell.
-     */
-    fun onFilterOptionSelected(filterId: String, optionId: String?) {
-        toSearchFilterResult(filterId, optionId)?.let(::updateFilter)
-    }
-
     private fun updateFilter(result: SearchFilterResult) {
         _uiState.update { state ->
             when (result) {
@@ -588,40 +580,6 @@ class SearchViewModel @AssistedInject constructor(
             ),
             isSelected = dateAddedFilterOption != null,
         ),
-    )
-
-    private fun SearchUiState.filterOptionsFor(filterId: String): SearchFilterOptions? {
-        val filterType =
-            runCatching { SearchFilterType.valueOf(filterId) }.getOrNull() ?: return null
-        return when (filterType) {
-            SearchFilterType.TYPE -> SearchFilterOptions(
-                id = filterId,
-                title = LocalizedText.StringRes(filterType.titleResId),
-                options = TypeFilterOption.entries.map {
-                    SearchFilterOption(it.name, LocalizedText.StringRes(it.labelResId))
-                },
-                selectedOptionId = typeFilterOption?.name,
-            )
-
-            SearchFilterType.LAST_MODIFIED ->
-                dateFilterOptions(filterId, filterType, dateModifiedFilterOption)
-
-            SearchFilterType.DATE_ADDED ->
-                dateFilterOptions(filterId, filterType, dateAddedFilterOption)
-        }
-    }
-
-    private fun dateFilterOptions(
-        filterId: String,
-        filterType: SearchFilterType,
-        selected: DateFilterOption?,
-    ) = SearchFilterOptions(
-        id = filterId,
-        title = LocalizedText.StringRes(filterType.titleResId),
-        options = DateFilterOption.entries.map {
-            SearchFilterOption(it.name, LocalizedText.StringRes(it.labelResId))
-        },
-        selectedOptionId = selected?.name,
     )
 
     private fun toSearchFilterResult(filterId: String, optionId: String?): SearchFilterResult? {

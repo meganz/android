@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.LocalSnackBarHostState
@@ -38,7 +37,10 @@ import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchFilterType
+import mega.privacy.android.shared.search.presentation.model.SearchShellState
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiAction
+import mega.privacy.android.feature.clouddrive.presentation.search.model.filterOptionsFor
+import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiState
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
@@ -69,11 +71,11 @@ fun SearchScreen(
     navigationHandler: NavigationHandler,
     onTransfer: (TransferTriggerEvent) -> Unit,
     nodeOptionsActionViewModel: NodeOptionsActionViewModel,
+    uiState: SearchUiState,
+    shellState: SearchShellState,
+    onAction: (SearchUiAction) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SearchViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val shellState by viewModel.shellState.collectAsStateWithLifecycle()
     val nodeActionState by nodeOptionsActionViewModel.uiState.collectAsStateWithLifecycle()
     val megaNavigator = rememberMegaNavigator()
     val selectionModeActionHandler = rememberMultiNodeActionHandler(
@@ -116,25 +118,25 @@ fun SearchScreen(
             description = LocalizedText.StringRes(sharedR.string.photos_search_empty_state_description),
             image = IconPackR.drawable.ic_search_02,
         ),
-        onSearchTextChange = { viewModel.processAction(SearchUiAction.UpdateSearchText(it)) },
+        onSearchTextChange = { onAction(SearchUiAction.UpdateSearchText(it)) },
         onBack = navigationHandler::back,
-        onRecentSearchSelected = { viewModel.processAction(SearchUiAction.SelectRecentSearch(it)) },
-        onClearRecentSearches = { viewModel.processAction(SearchUiAction.ClearRecentSearches) },
+        onRecentSearchSelected = { onAction(SearchUiAction.SelectRecentSearch(it)) },
+        onClearRecentSearches = { onAction(SearchUiAction.ClearRecentSearches) },
         onTagSelected = {
             Analytics.tracker.trackEvent(SearchTagChipPressedEvent)
             selection.deselectAll()
-            viewModel.processAction(SearchUiAction.SelectTag(it))
+            onAction(SearchUiAction.SelectTag(it))
         },
         onTagFilterCleared = {
             Analytics.tracker.trackEvent(SearchTagFilterRemovedEvent)
             selection.deselectAll()
-            viewModel.processAction(SearchUiAction.ClearTagFilter)
+            onAction(SearchUiAction.ClearTagFilter)
         },
-        filterOptionsProvider = viewModel::filterOptions,
+        filterOptionsProvider = uiState::filterOptionsFor,
         onFilterChipClicked = { filterId -> trackFilterChipPressed(filterId) },
         onFilterOptionSelected = { filterId, optionId ->
             selection.deselectAll()
-            viewModel.onFilterOptionSelected(filterId, optionId)
+            onAction(SearchUiAction.SelectFilterOption(filterId, optionId))
         },
         topBarOverride = if (selection.isInSelectionMode) {
             { NodeSelectionModeAppBar(selection = selection) }
@@ -160,7 +162,7 @@ fun SearchScreen(
         ScrollToHideNodeHeaderItem(
             onSortOrderClick = { showSortBottomSheet = true },
             onChangeViewTypeClick = {
-                viewModel.processAction(SearchUiAction.ChangeViewTypeClicked)
+                onAction(SearchUiAction.ChangeViewTypeClicked)
             },
             sortConfiguration = uiState.selectedSortConfiguration,
             isListView = isListView,
@@ -220,7 +222,7 @@ fun SearchScreen(
 
     EventEffect(
         event = uiState.navigateBack,
-        onConsumed = { viewModel.processAction(SearchUiAction.NavigateBackEventConsumed) }
+        onConsumed = { onAction(SearchUiAction.NavigateBackEventConsumed) }
     ) {
         navigationHandler.back()
     }
@@ -257,7 +259,7 @@ fun SearchScreen(
             ),
             onSortOptionSelected = { result ->
                 result?.let {
-                    viewModel.processAction(
+                    onAction(
                         SearchUiAction.SetSortOrder(
                             NodeSortConfiguration(
                                 sortOption = it.sortOptionItem,
