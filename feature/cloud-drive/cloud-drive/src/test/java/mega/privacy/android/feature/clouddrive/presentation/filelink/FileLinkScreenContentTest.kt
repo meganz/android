@@ -2,16 +2,24 @@ package mega.privacy.android.feature.clouddrive.presentation.filelink
 
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.feature.clouddrive.presentation.filelink.model.FileLinkContentState
 import mega.privacy.android.feature.clouddrive.presentation.filelink.model.FileLinkUiState
 import mega.privacy.android.feature.clouddrive.presentation.publiclink.view.DECRYPTION_KEY_DIALOG_TAG
 import mega.privacy.android.icon.pack.R as iconPackR
+import mega.privacy.android.navigation.contract.state.LocalMiniAudioPlayer
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -141,6 +149,47 @@ class FileLinkScreenContentTest {
         composeRule.onNodeWithTag(FILE_LINK_PLAY_BUTTON_TAG).assertDoesNotExist()
     }
 
+    @Test
+    fun `test that the mini audio player is displayed when state is Unavailable`() {
+        setupBottomBar(
+            uiState = FileLinkUiState(contentState = FileLinkContentState.Unavailable)
+        )
+
+        composeRule.onNodeWithTag(MINI_AUDIO_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the mini audio player is displayed when state is Loading`() {
+        setupBottomBar(
+            uiState = FileLinkUiState(contentState = FileLinkContentState.Loading)
+        )
+
+        composeRule.onNodeWithTag(MINI_AUDIO_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the bottom bar adds no height beyond the navigation bar inset when the mini audio player is hidden`() {
+        // No slot is provided, so the bar renders the no-op default of LocalMiniAudioPlayer,
+        // which is what a host shows while no audio plays.
+        //
+        // The bar still reserves the navigation bar inset in this state, so the height asserted
+        // below is only zero because this environment reports zero window insets. What the
+        // assertion pins is that the bar itself contributes nothing on top of that inset.
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                FileLinkBottomBar(
+                    uiState = FileLinkUiState(contentState = FileLinkContentState.Unavailable),
+                    onSaveToMegaClicked = {},
+                    onDownloadClicked = {},
+                    onAdsNavigate = {},
+                )
+            }
+        }
+
+        val bounds = composeRule.onNodeWithTag(FILE_LINK_BOTTOM_BAR_TAG).getBoundsInRoot()
+        assertThat((bounds.bottom - bounds.top).value).isEqualTo(0f)
+    }
+
     private fun loadedUiState(
         formattedDuration: String?,
         isVideo: Boolean = false,
@@ -172,4 +221,37 @@ class FileLinkScreenContentTest {
             }
         }
     }
+
+    /**
+     * Renders the bottom bar on its own, because the surrounding screen resolves the transfers
+     * widget and the ad container through Hilt and cannot run here. The state must not be
+     * [FileLinkContentState.Loaded] for the same reason: that branch composes the ad container.
+     */
+    private fun setupBottomBar(uiState: FileLinkUiState) {
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CompositionLocalProvider(
+                    // The stand-in is given a height so that asserting it is displayed also
+                    // proves the bottom bar lays it out, not only that it was composed.
+                    LocalMiniAudioPlayer provides { modifier, _ ->
+                        Box(
+                            modifier
+                                .height(MINI_AUDIO_PLAYER_HEIGHT)
+                                .testTag(MINI_AUDIO_PLAYER_TAG)
+                        )
+                    }
+                ) {
+                    FileLinkBottomBar(
+                        uiState = uiState,
+                        onSaveToMegaClicked = {},
+                        onDownloadClicked = {},
+                        onAdsNavigate = {},
+                    )
+                }
+            }
+        }
+    }
 }
+
+private const val MINI_AUDIO_PLAYER_TAG = "file_link_screen_content_test:mini_audio_player"
+private val MINI_AUDIO_PLAYER_HEIGHT = 64.dp

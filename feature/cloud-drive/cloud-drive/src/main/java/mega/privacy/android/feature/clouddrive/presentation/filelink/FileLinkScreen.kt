@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -75,6 +76,7 @@ import mega.privacy.android.feature.clouddrive.presentation.publiclink.view.Expi
 import mega.privacy.android.feature.clouddrive.presentation.publiclink.view.UnavailableLinkView
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.icon.pack.R as iconPackR
+import mega.privacy.android.navigation.contract.state.LocalMiniAudioPlayer
 import mega.privacy.android.navigation.destination.TransfersNavKey
 import mega.privacy.android.shared.ads.NewAdsContainer
 import mega.privacy.android.shared.nodes.components.NodeThumbnailView
@@ -171,35 +173,12 @@ internal fun FileLinkScreenContent(
             )
         },
         bottomBar = {
-            if (uiState.contentState is FileLinkContentState.Loaded) {
-                BoxSurface(surfaceColor = SurfaceColor.Surface1) {
-                    NewAdsContainer(
-                        modifier = Modifier.fillMaxWidth(),
-                        onNavigate = onAdsNavigate,
-                        showAdsForScreen = uiState.shouldShowAdsForLink,
-                    ) { adsContentModifier ->
-                        Column(
-                            modifier = adsContentModifier
-                                .fillMaxWidth()
-                                .testTag(FILE_LINK_BOTTOM_BAR_TAG)
-                        ) {
-                            SubtleDivider()
-                            InlineAnchoredButtonGroup(
-                                modifier = Modifier
-                                    .fillMaxWidth(),
-                                primaryButtonText = stringResource(sharedR.string.node_option_save_to_mega),
-                                primaryButtonLeadingIcon = rememberVectorPainter(
-                                    IconPack.Medium.Thin.Outline.CloudUpload,
-                                ),
-                                onPrimaryButtonClick = onSaveToMegaClicked,
-                                textOnlyButtonText = stringResource(sharedR.string.general_save_to_device),
-                                onTextOnlyButtonClick = onDownloadClicked,
-                                applyInsets = true,
-                            )
-                        }
-                    }
-                }
-            }
+            FileLinkBottomBar(
+                uiState = uiState,
+                onSaveToMegaClicked = onSaveToMegaClicked,
+                onDownloadClicked = onDownloadClicked,
+                onAdsNavigate = onAdsNavigate,
+            )
         },
     ) { contentPadding ->
         FileLinkContent(
@@ -212,6 +191,55 @@ internal fun FileLinkScreenContent(
                 .fillMaxSize()
                 .padding(contentPadding),
         )
+    }
+}
+
+@Composable
+internal fun FileLinkBottomBar(
+    uiState: FileLinkUiState,
+    onSaveToMegaClicked: () -> Unit,
+    onDownloadClicked: () -> Unit,
+    onAdsNavigate: (NavKey) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isLoaded = uiState.contentState is FileLinkContentState.Loaded
+    BoxSurface(
+        modifier = modifier
+            // Scaffold falls back to the window insets only when the bottom bar measures 0x0, and
+            // this bar is always full width. So while the action buttons are absent the bar must
+            // reserve the navigation bar itself, or the content below loses that inset.
+            .then(if (isLoaded) Modifier else Modifier.navigationBarsPadding())
+            .testTag(FILE_LINK_BOTTOM_BAR_TAG),
+        surfaceColor = SurfaceColor.Surface1,
+    ) {
+        // The mini player is composed outside the branches below, because moving it between two
+        // branches would dispose it and compose a new one every time the link finishes loading.
+        // The legacy player bar leaks its service binding when it is disposed that way.
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (isLoaded) {
+                SubtleDivider()
+            }
+            LocalMiniAudioPlayer.current(Modifier.fillMaxWidth(), false)
+            if (isLoaded) {
+                NewAdsContainer(
+                    modifier = Modifier.fillMaxWidth(),
+                    onNavigate = onAdsNavigate,
+                    showAdsForScreen = uiState.shouldShowAdsForLink,
+                ) { adsContentModifier ->
+                    InlineAnchoredButtonGroup(
+                        modifier = adsContentModifier,
+                        primaryButtonText = stringResource(sharedR.string.node_option_save_to_mega),
+                        primaryButtonLeadingIcon = rememberVectorPainter(
+                            IconPack.Medium.Thin.Outline.CloudUpload,
+                        ),
+                        onPrimaryButtonClick = onSaveToMegaClicked,
+                        textOnlyButtonText = stringResource(sharedR.string.general_save_to_device),
+                        onTextOnlyButtonClick = onDownloadClicked,
+                        applyInsets = true,
+                    )
+                }
+            }
+        }
     }
 }
 
