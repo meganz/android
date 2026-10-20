@@ -833,7 +833,7 @@ internal class FileFacade @Inject constructor(
             }
         } else {
             val fileName = getFileNameIfHasNameCollision(destination, source.name)
-            val fileNameWithoutExtension = fileName.removeFileExtension()
+            val fileNameWithoutExtension = documentDisplayName(fileName)
             val mimeType = getMimeTypeFromExtension(source.extension)
             val newFile = destination.createFile(mimeType, fileNameWithoutExtension)
             newFile?.uri?.let { newUri ->
@@ -854,7 +854,7 @@ internal class FileFacade @Inject constructor(
         destination: DocumentFile,
     ) {
         val fileName = getFileNameIfHasNameCollision(destination, name)
-        val fileNameWithoutExtension = fileName.removeFileExtension()
+        val fileNameWithoutExtension = documentDisplayName(fileName)
         val mimeType = context.contentResolver.getType(source)
             ?: getMimeTypeFromFileName(fileName)
         val newFile = destination.createFile(mimeType, fileNameWithoutExtension)
@@ -872,8 +872,8 @@ internal class FileFacade @Inject constructor(
         // cost the previous listFiles()/find loop incurred on every collision probe.
         val existingNames = mapDocumentChildren(folder) { it.name }.toHashSet()
         if (fileName !in existingNames) return fileName
-        val fileNameWithoutExtension = fileName.removeFileExtension()
-        val extension = fileName.substringAfterLast(".", "")
+        val fileNameWithoutExtension = documentDisplayName(fileName)
+        val extension = documentExtension(fileName)
         for (i in 1..Int.MAX_VALUE) {
             val newFileName = if (extension.isNotEmpty()) {
                 "$fileNameWithoutExtension ($i).${extension}"
@@ -1741,8 +1741,6 @@ internal class FileFacade @Inject constructor(
         // The caller (AndroidFileSystemAccess::renamelocal) falls back to copy+delete.
         Timber.w(it, "moveDocumentSync failed; caller will fall back to copy+delete")
     }.getOrNull()
-
-    private fun String.removeFileExtension() = this.substringBeforeLast(".")
 
     private fun isMediaDocumentUri() = "com.android.providers.media.documents"
 
