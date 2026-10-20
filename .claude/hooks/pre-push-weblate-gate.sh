@@ -129,15 +129,20 @@ for dir in "$TOPLEVEL" "${CLAUDE_PROJECT_DIR:-}"; do
 done
 [[ -z "$GATE" ]] && exit 0
 
-# The Weblate token lives in the separate transifex checkout, which only
-# exists in the main worktree — resolve from CLAUDE_PROJECT_DIR as fallback.
-TOKEN=""
-for dir in "$TOPLEVEL" "${CLAUDE_PROJECT_DIR:-}"; do
-    if [[ -n "$dir" && -f "$dir/transifex/weblate/translate.json" ]]; then
-        TOKEN=$(jq -r '.SOURCE_TOKEN // empty' "$dir/transifex/weblate/translate.json")
-        break
-    fi
-done
+# The token comes from WEBLATE_TOKEN in the session environment, or else from the
+# transifex checkout. transifex/ is gitignored, so a linked worktree does not have
+# it. The main worktree, which git always lists first, is also searched, because a
+# session started in a linked worktree has CLAUDE_PROJECT_DIR set to that worktree.
+TOKEN="${WEBLATE_TOKEN:-}"
+if [[ -z "$TOKEN" ]]; then
+    MAIN_WORKTREE=$(git -C "$EFFECTIVE_CWD" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+    for dir in "$TOPLEVEL" "${CLAUDE_PROJECT_DIR:-}" "$MAIN_WORKTREE"; do
+        if [[ -n "$dir" && -f "$dir/transifex/weblate/translate.json" ]]; then
+            TOKEN=$(jq -r '.SOURCE_TOKEN // empty' "$dir/transifex/weblate/translate.json")
+            break
+        fi
+    done
+fi
 
 OUTPUT=$(cd "$EFFECTIVE_CWD" && WEBLATE_TOKEN="$TOKEN" bash "$GATE" "$BRANCH" origin/develop 2>&1)
 RC=$?

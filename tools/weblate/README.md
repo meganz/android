@@ -43,8 +43,14 @@ cp transifex/weblate/translate.json.example transifex/weblate/translate.json
 
 Then edit `transifex/weblate/translate.json` and set `SOURCE_TOKEN` to your personal Weblate
 API token: in Weblate (https://translate.developers.mega.co.nz) go to **Your profile → API
-access** and copy the token. The Claude Code hook reads the token from this file; without it
-the hook can only ask you to confirm instead of verifying.
+access** and copy the token. Without a token the hook can only ask you to confirm instead of
+verifying. The hook uses the first token it finds:
+
+1. `WEBLATE_TOKEN` in the environment that Claude Code was started with.
+2. `transifex/weblate/translate.json` in the worktree the push runs in, then in the session's
+   project directory.
+3. `transifex/weblate/translate.json` in the main worktree. `transifex/` is gitignored, so a
+   linked worktree (`git worktree add`) has no copy, and the hook reads the main worktree's.
 
 Claude Code will prompt you once to approve the project hooks when they first appear or change
 — that approval is what activates the push gate in your sessions.
