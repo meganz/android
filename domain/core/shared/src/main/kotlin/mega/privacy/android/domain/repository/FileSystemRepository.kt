@@ -533,6 +533,14 @@ interface FileSystemRepository {
     fun isPathInsecure(path: String): Boolean
 
     /**
+     * Check if [uriPath] resolves into the app private storage.
+     *
+     * @param uriPath the uri to check
+     * @return true if the uri resolves into the app private storage
+     */
+    suspend fun isUriInAppPrivateStorage(uriPath: UriPath): Boolean
+
+    /**
      * Get document file name
      *
      * @param uri

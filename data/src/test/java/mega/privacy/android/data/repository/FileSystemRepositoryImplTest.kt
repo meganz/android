@@ -496,6 +496,22 @@ internal class FileSystemRepositoryImplTest {
             verify(fileGateway).isPathInsecure(path)
         }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `test that isUriInAppPrivateStorage returns the gateway value`(expected: Boolean) =
+        runTest {
+            mockStatic(Uri::class.java).use {
+                val uri = mock<Uri> {
+                    on { this.scheme } doReturn "file"
+                }
+                val uriPath = UriPath("file:///data/data/mega.privacy.android.app/files")
+                whenever(Uri.parse(uriPath.value)) doReturn uri
+                whenever(fileGateway.isUriInAppPrivateStorage(uri)) doReturn expected
+
+                assertThat(underTest.isUriInAppPrivateStorage(uriPath)).isEqualTo(expected)
+            }
+        }
+
     @Test
     fun `test that moveScanToUploadFolder moves the scan to a new random folder in the scan upload folder`() =
         runTest {

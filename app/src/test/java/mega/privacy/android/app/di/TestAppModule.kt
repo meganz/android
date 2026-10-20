@@ -21,6 +21,7 @@ import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.MainNavItem
 import mega.privacy.android.navigation.contract.deeplinks.DeepLinkHandler
 import mega.privacy.android.navigation.contract.dialog.AppDialogDestinations
+import mega.privacy.android.navigation.contract.externalcontent.ExternalContentHandler
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.dialog.AppDialogsEventQueue
 import nz.mega.sdk.MegaApiAndroid
@@ -72,6 +73,9 @@ object TestAppModule {
 
     @Provides
     fun provideOrderedDeepLinkHandlers(): List<DeepLinkHandler> = emptyList()
+
+    @Provides
+    fun provideOrderedExternalContentHandlers(): List<ExternalContentHandler> = emptyList()
 
     @Provides
     fun provideDisableChatApiUseCase(): DisableChatApiUseCase = mock()

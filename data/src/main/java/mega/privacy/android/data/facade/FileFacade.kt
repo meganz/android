@@ -990,6 +990,8 @@ internal class FileFacade @Inject constructor(
         }
     }
 
+    override fun isUriInAppPrivateStorage(uri: Uri): Boolean = resolvesIntoAppPrivateDir(uri)
+
     override suspend fun getDocumentEntities(uris: List<Uri>): List<DocumentEntity> {
         return uris.filterNot {
             resolvesIntoAppPrivateDir(it).also { insecure ->

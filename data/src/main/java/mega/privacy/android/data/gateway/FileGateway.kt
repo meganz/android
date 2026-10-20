@@ -533,6 +533,14 @@ interface FileGateway {
     fun isPathInsecure(path: String): Boolean
 
     /**
+     * Check if [uri] resolves into the app private storage
+     *
+     * @param uri
+     * @return true if the uri resolves into the app private storage
+     */
+    fun isUriInAppPrivateStorage(uri: Uri): Boolean
+
+    /**
      * Get a list of [DocumentEntity]s from a list of [Uri]s, non-existing documents are filtered out
      */
     suspend fun getDocumentEntities(uris: List<Uri>): List<DocumentEntity>

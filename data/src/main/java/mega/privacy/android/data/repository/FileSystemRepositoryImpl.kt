@@ -435,6 +435,11 @@ internal class FileSystemRepositoryImpl @Inject constructor(
     override fun isPathInsecure(path: String): Boolean =
         fileGateway.isPathInsecure(path)
 
+    override suspend fun isUriInAppPrivateStorage(uriPath: UriPath): Boolean =
+        withContext(ioDispatcher) {
+            fileGateway.isUriInAppPrivateStorage(uriPath.toUri())
+        }
+
     override fun isMalformedPathFromExternalApp(action: String?, path: String): Boolean =
         fileGateway.isMalformedPathFromExternalApp(action, path)
 

@@ -6,12 +6,16 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.navigation3.runtime.NavKey
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.app.R
 import mega.privacy.android.app.appstate.content.navigation.NavigationResultManager
-import mega.privacy.android.app.deeplinks.ExternalPdfDeepLinkHandler
+import mega.privacy.android.app.appstate.incoming.IncomingRequest
+import mega.privacy.android.app.appstate.incoming.IncomingRequestResult
+import mega.privacy.android.app.appstate.incoming.IncomingRequestRouter
+import mega.privacy.android.app.appstate.incoming.RejectReason
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOption
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOptionsBottomSheetNavKey
@@ -19,7 +23,6 @@ import mega.privacy.android.domain.entity.ConnectivityState
 import mega.privacy.android.domain.entity.node.root.RefreshEvent
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.network.GetCurrentConnectivityStateUseCase
-import mega.privacy.android.domain.usecase.transfers.GetFileNameFromStringUriUseCase
 import mega.privacy.android.navigation.ACTION_PENDING_DEEP_LINK
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
@@ -27,19 +30,18 @@ import mega.privacy.android.navigation.destination.DeepLinksDialogNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.ShareTextToMegaNavKey
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.check
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import mega.privacy.android.shared.resources.R as sharedR
 
@@ -53,10 +55,13 @@ class MegaActivityIntentActionHandlerTest {
     private val navigationResultManager = mock<NavigationResultManager>()
     private val snackbarEventQueue = mock<SnackbarEventQueue>()
     private val getCurrentConnectivityStateUseCase = mock<GetCurrentConnectivityStateUseCase>()
-    private val getFileNameFromStringUriUseCase = mock<GetFileNameFromStringUriUseCase>()
+    private val incomingRequestRouter = mock<IncomingRequestRouter>()
 
-    private val externalPdfDeepLinkHandler = ExternalPdfDeepLinkHandler(
-        getFileNameFromStringUriUseCase = getFileNameFromStringUriUseCase,
+    private val pdfNavKey = PdfViewerNavKey(
+        contentUri = "content://x/1",
+        isLocalContent = true,
+        isExternalFile = true,
+        title = "file.pdf",
     )
 
     companion object {
@@ -67,27 +72,23 @@ class MegaActivityIntentActionHandlerTest {
         private const val PACKAGE_NAME = "mega.privacy.android.app"
     }
 
-    @BeforeAll
-    fun setUp() {
-        underTest = MegaActivityIntentActionHandler(
-            activity = activity,
-            navigationEventQueue = navigationEventQueue,
-            navigationResultManager = navigationResultManager,
-            snackbarEventQueue = snackbarEventQueue,
-            getCurrentConnectivityStateUseCase = getCurrentConnectivityStateUseCase,
-            externalPdfDeepLinkHandler = externalPdfDeepLinkHandler,
-        )
-    }
-
     @BeforeEach
-    fun resetMocks() {
+    fun setUp() {
         reset(
             activity,
             navigationEventQueue,
             navigationResultManager,
             snackbarEventQueue,
             getCurrentConnectivityStateUseCase,
-            getFileNameFromStringUriUseCase,
+            incomingRequestRouter,
+        )
+        underTest = MegaActivityIntentActionHandler(
+            activity = activity,
+            navigationEventQueue = navigationEventQueue,
+            navigationResultManager = navigationResultManager,
+            snackbarEventQueue = snackbarEventQueue,
+            getCurrentConnectivityStateUseCase = getCurrentConnectivityStateUseCase,
+            incomingRequestRouter = incomingRequestRouter,
         )
     }
 
@@ -106,14 +107,18 @@ class MegaActivityIntentActionHandlerTest {
     @Test
     fun `test that handleAction emits DeepLinksDialogNavKey when action is ACTION_DEEP_LINKS`() =
         runTest {
-            val intent = mock<Intent>()
+            val intent = mockIntent(MegaActivity.ACTION_DEEP_LINKS)
             val deepLink = "https://mega.nz/test"
-            whenever(intent.action).thenReturn(MegaActivity.ACTION_DEEP_LINKS)
-            whenever(intent.dataString).thenReturn(deepLink)
+            val request = IncomingRequest.MegaLink(deepLink)
+            whenever(incomingRequestRouter.fromIntent(intent)).thenReturn(request)
+            whenever(incomingRequestRouter.resolve(request))
+                .thenReturn(IncomingRequestResult.MegaLink(deepLink))
 
             underTest.handleAction(intent, {})
 
             verify(navigationEventQueue).emit(DeepLinksDialogNavKey(deepLink))
+            verify(intent).action = null
+            verify(intent).data = null
         }
 
     @Test
@@ -388,280 +393,166 @@ class MegaActivityIntentActionHandlerTest {
         }
 
     @Test
-    fun `test that handleAction invokes navigateToComposePdfViewer when action is ACTION_VIEW with pdf MIME type`() =
+    fun `test that handleAction emits the external content nav keys and clears the intent when action is ACTION_VIEW`() =
         runTest {
-            val contentUriString = "content://com.example/file.pdf"
-            val uri = mock<Uri>()
-            whenever(uri.scheme).thenReturn("content")
-            whenever(uri.toString()).thenReturn(contentUriString)
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Intent.ACTION_VIEW)
-            whenever(intent.type).thenReturn("application/pdf")
-            whenever(intent.data).thenReturn(uri)
-            whenever(getFileNameFromStringUriUseCase(contentUriString)).thenReturn("file.pdf")
+            val intent = mockIntent(Intent.ACTION_VIEW)
+            val request = IncomingRequest.ExternalContent("content://x/1", "application/pdf")
+            val navKeys = listOf(pdfNavKey)
+            whenever(incomingRequestRouter.fromIntent(intent)).thenReturn(request)
+            whenever(incomingRequestRouter.resolve(request))
+                .thenReturn(IncomingRequestResult.ExternalContent(navKeys))
 
-            underTest.handleAction(
-                intent = intent,
-                refreshSession = {},
-            )
+            underTest.handleAction(intent, {})
 
-            verify(navigationEventQueue).emit(
-                navKey = check {
-                    assertThat(it).isEqualTo(
-                        PdfViewerNavKey(
-                            contentUri = contentUriString,
-                            isLocalContent = true,
-                            isExternalFile = true,
-                            title = "file.pdf",
-                        )
-                    )
-                },
-                priority = any(),
-                navOptions = anyOrNull(),
-            )
+            verify(navigationEventQueue).emit(navKeys)
+            verify(intent).action = null
+            verify(intent).data = null
         }
 
     @Test
-    fun `test that handleAction invokes navigateToComposePdfViewer with isLocalContent false when action is ACTION_VIEW with https URI`() =
+    fun `test that handleAction shows a general error and clears the intent when content is in app private storage`() =
         runTest {
-            val httpsUriString = "https://www.w3.org/sample.pdf"
-            val uri = mock<Uri>()
-            whenever(uri.scheme).thenReturn("https")
-            whenever(uri.toString()).thenReturn(httpsUriString)
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Intent.ACTION_VIEW)
-            whenever(intent.type).thenReturn("application/pdf")
-            whenever(intent.data).thenReturn(uri)
-            whenever(getFileNameFromStringUriUseCase(httpsUriString)).thenReturn("sample.pdf")
+            val intent = mockIntent(Intent.ACTION_VIEW)
+            val request = IncomingRequest.ExternalContent("file:///data/data/x/secret.pdf", null)
+            whenever(incomingRequestRouter.fromIntent(intent)).thenReturn(request)
+            whenever(incomingRequestRouter.resolve(request))
+                .thenReturn(IncomingRequestResult.Rejected(RejectReason.PrivateStorage))
 
-            underTest.handleAction(
-                intent = intent,
-                refreshSession = {},
-            )
+            underTest.handleAction(intent, {})
 
-            verify(navigationEventQueue).emit(
-                navKey = check {
-                    assertThat(it).isEqualTo(
-                        PdfViewerNavKey(
-                            contentUri = httpsUriString,
-                            isLocalContent = false,
-                            isExternalFile = true,
-                            title = "sample.pdf",
-                        )
-                    )
-                },
-                priority = any(),
-                navOptions = anyOrNull(),
-            )
+            verify(snackbarEventQueue).queueMessage(sharedR.string.general_request_failed_message)
+            verify(intent).action = null
+            verify(intent).data = null
+            verify(navigationEventQueue, never()).emit(any<List<NavKey>>(), any(), anyOrNull())
         }
 
     @Test
-    fun `test that handleAction invokes navigateToComposePdfViewer with isLocalContent false when action is ACTION_VIEW with http URI`() =
+    fun `test that handleAction shows cannot open file when content type is unsupported`() =
         runTest {
-            val httpUriString = "http://example.com/sample.pdf"
-            val uri = mock<Uri>()
-            whenever(uri.scheme).thenReturn("http")
-            whenever(uri.toString()).thenReturn(httpUriString)
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Intent.ACTION_VIEW)
-            whenever(intent.type).thenReturn("application/pdf")
-            whenever(intent.data).thenReturn(uri)
-            whenever(getFileNameFromStringUriUseCase(httpUriString)).thenReturn("sample.pdf")
+            val intent = mockIntent(Intent.ACTION_VIEW)
+            val request = IncomingRequest.ExternalContent("content://x/1", "image/png")
+            whenever(incomingRequestRouter.fromIntent(intent)).thenReturn(request)
+            whenever(incomingRequestRouter.resolve(request))
+                .thenReturn(IncomingRequestResult.Rejected(RejectReason.UnsupportedType))
 
-            underTest.handleAction(
-                intent = intent,
-                refreshSession = {},
-            )
+            underTest.handleAction(intent, {})
 
-            verify(navigationEventQueue).emit(
-                navKey = check {
-                    assertThat(it).isEqualTo(
-                        PdfViewerNavKey(
-                            contentUri = httpUriString,
-                            isLocalContent = false,
-                            isExternalFile = true,
-                            title = "sample.pdf",
-                        )
-                    )
-                },
-                priority = any(),
-                navOptions = anyOrNull(),
-            )
+            verify(snackbarEventQueue).queueMessage(R.string.dialog_cannot_open_file_title)
         }
 
     @Test
-    fun `test that handleAction invokes navigateToComposePdfViewer when action is ACTION_VIEW with pdf path extension`() =
+    fun `test that handleAction does not consume the intent when action is ACTION_VIEW without a request`() =
         runTest {
-            val fileUriString = "file:///storage/emulated/0/Download/document.pdf"
-            val uri = mock<Uri>()
-            whenever(uri.scheme).thenReturn("file")
-            whenever(uri.path).thenReturn("/storage/emulated/0/Download/document.pdf")
-            whenever(uri.toString()).thenReturn(fileUriString)
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Intent.ACTION_VIEW)
-            whenever(intent.type).thenReturn(null)
-            whenever(intent.data).thenReturn(uri)
-            whenever(getFileNameFromStringUriUseCase(fileUriString)).thenReturn("document.pdf")
+            val intent = mockIntent(Intent.ACTION_VIEW)
+            whenever(incomingRequestRouter.fromIntent(intent)).thenReturn(null)
 
-            underTest.handleAction(
-                intent = intent,
-                refreshSession = {},
-            )
+            underTest.handleAction(intent, {})
 
-            verify(navigationEventQueue).emit(
-                navKey = check {
-                    assertThat(it).isEqualTo(
-                        PdfViewerNavKey(
-                            contentUri = fileUriString,
-                            isLocalContent = true,
-                            isExternalFile = true,
-                            title = "document.pdf",
-                        )
-                    )
-                },
-                priority = any(),
-                navOptions = anyOrNull(),
-            )
+            verify(intent, never()).action = null
+            verify(incomingRequestRouter, never()).resolve(any())
+            verifyNoInteractions(snackbarEventQueue)
         }
 
     @Test
-    fun `test that handleAction invokes navigateToComposePdfViewer with title appended with pdf extension`() =
+    fun `test that handlePendingDeepLinks does nothing when root node does not exist`() =
         runTest {
-            val contentUriString = "content://com.example/file.pdf"
-            val uri = mock<Uri>()
-            whenever(uri.scheme).thenReturn("content")
-            whenever(uri.toString()).thenReturn(contentUriString)
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Intent.ACTION_VIEW)
-            whenever(intent.type).thenReturn("application/pdf")
-            whenever(intent.data).thenReturn(uri)
-            // Resolver returns base name without extension; production adds ".pdf" via FileUtil.addPdfFileExtension
-            whenever(getFileNameFromStringUriUseCase(contentUriString)).thenReturn("file")
+            val intent = mockIntent(ACTION_PENDING_DEEP_LINK)
 
-            underTest.handleAction(
-                intent = intent,
-                refreshSession = {},
-            )
+            underTest.handlePendingDeepLinks(intent = intent, rootNodeExists = false)
 
-            verify(navigationEventQueue).emit(
-                navKey = check {
-                    assertThat(it).isEqualTo(
-                        PdfViewerNavKey(
-                            contentUri = contentUriString,
-                            isLocalContent = true,
-                            isExternalFile = true,
-                            title = "file.pdf",
-                        )
-                    )
-                },
-                priority = any(),
-                navOptions = anyOrNull(),
-            )
+            verify(incomingRequestRouter, never()).fromIntent(any())
+            verify(intent, never()).action = null
         }
 
     @Test
-    fun `test that handleAction does not open pdf viewer when intent data is null`() =
+    fun `test that handlePendingDeepLinks opens the pending external content of the intent`() =
         runTest {
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Intent.ACTION_VIEW)
-            whenever(intent.type).thenReturn("application/pdf")
-            whenever(intent.data).thenReturn(null)
-
-            underTest.handleAction(
-                intent = intent,
-                refreshSession = {},
-            )
-
-            verify(activity, never()).startActivity(any<Intent>())
-            verify(navigationEventQueue, never()).emit(
-                navKey = any(),
-                priority = any(),
-                navOptions = anyOrNull(),
-            )
-        }
-
-    @Test
-    fun `test that handleAction uses last path segment as title when getFileNameFromStringUri returns null`() =
-        runTest {
-            val httpsUriString = "https://www.w3.org/sample.pdf"
-            val uri = mock<Uri>()
-            whenever(uri.scheme).thenReturn("https")
-            whenever(uri.toString()).thenReturn(httpsUriString)
-            whenever(uri.lastPathSegment).thenReturn("sample.pdf")
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Intent.ACTION_VIEW)
-            whenever(intent.type).thenReturn("application/pdf")
-            whenever(intent.data).thenReturn(uri)
-            whenever(getFileNameFromStringUriUseCase(httpsUriString)).thenReturn(null)
-
-            underTest.handleAction(
-                intent = intent,
-                refreshSession = {},
-            )
-
-            verify(navigationEventQueue).emit(
-                navKey = check {
-                    assertThat(it).isEqualTo(
-                        PdfViewerNavKey(
-                            contentUri = httpsUriString,
-                            isLocalContent = false,
-                            isExternalFile = true,
-                            title = "sample.pdf",
-                        )
-                    )
-                },
-                priority = any(),
-                navOptions = anyOrNull(),
-            )
-        }
-
-    @Test
-    fun `test that handleAction does not handle as pdf when action is not ACTION_VIEW`() =
-        runTest {
-            val uri = mock<Uri>()
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Intent.ACTION_SEND)
-            whenever(intent.type).thenReturn("application/pdf")
-            whenever(intent.data).thenReturn(uri)
-
-            underTest.handleAction(
-                intent = intent,
-                refreshSession = {},
-            )
-
-            verify(navigationEventQueue, never()).emit(
-                navKey = any(),
-                priority = any(),
-                navOptions = anyOrNull(),
-            )
-        }
-
-    @Test
-    fun `test that handlePendingDeepLinks emits PdfViewerNavKey when intent carries pending deep link action with PDF uri and root node exists`() =
-        runTest {
-            val contentUriString = "content://x/file.pdf"
-            val uri = mock<Uri> {
-                on { scheme } doReturn "content"
-                on { toString() } doReturn contentUriString
-            }
-            whenever(getFileNameFromStringUriUseCase(contentUriString)).thenReturn("file.pdf")
-            val intent = mock<Intent> {
-                on { action } doReturn ACTION_PENDING_DEEP_LINK
-                on { type } doReturn "application/pdf"
-                on { data } doReturn uri
-            }
+            val intent = mockIntent(ACTION_PENDING_DEEP_LINK)
+            val request = IncomingRequest.ExternalContent("content://x/1", "application/pdf")
+            val navKeys = listOf(pdfNavKey)
+            whenever(incomingRequestRouter.fromIntent(intent)).thenReturn(request)
+            whenever(incomingRequestRouter.resolve(request))
+                .thenReturn(IncomingRequestResult.ExternalContent(navKeys))
 
             underTest.handlePendingDeepLinks(intent = intent, rootNodeExists = true)
 
-            verify(navigationEventQueue).emit(
-                PdfViewerNavKey(
-                    contentUri = contentUriString,
-                    isLocalContent = true,
-                    isExternalFile = true,
-                    title = "file.pdf",
-                )
-            )
+            verify(navigationEventQueue).emit(navKeys)
+            verify(intent).action = null
+            verify(intent).data = null
         }
+
+    @Test
+    fun `test that handlePendingDeepLinks emits the saved MEGA link when the current intent is a pending PDF`() =
+        runTest {
+            val oldIntent = mockIntent(ACTION_PENDING_DEEP_LINK)
+            val savedLink = IncomingRequest.MegaLink("https://mega.nz/file/abc#key")
+            whenever(incomingRequestRouter.fromIntent(oldIntent)).thenReturn(savedLink)
+            whenever(incomingRequestRouter.resolve(savedLink))
+                .thenReturn(IncomingRequestResult.MegaLink(savedLink.url))
+            underTest.savePendingDeepLink(oldIntent)
+
+            val currentIntent = mockIntent(ACTION_PENDING_DEEP_LINK)
+            val pdf = IncomingRequest.ExternalContent("content://x/1", "application/pdf")
+            val navKeys = listOf(pdfNavKey)
+            whenever(incomingRequestRouter.fromIntent(currentIntent)).thenReturn(pdf)
+            whenever(incomingRequestRouter.resolve(pdf))
+                .thenReturn(IncomingRequestResult.ExternalContent(navKeys))
+
+            underTest.handlePendingDeepLinks(intent = currentIntent, rootNodeExists = true)
+
+            verify(navigationEventQueue).emit(DeepLinksDialogNavKey(savedLink.url))
+            verify(navigationEventQueue).emit(navKeys)
+        }
+
+    @Test
+    fun `test that handlePendingDeepLinks opens a pending PDF restored from the bundle in the PDF viewer`() =
+        runTest {
+            val restored = IncomingRequest.ExternalContent(
+                uri = "content://com.android.providers.downloads.documents/document/1234",
+                mimeType = "application/pdf",
+            )
+            val bundle = mock<Bundle> {
+                on { getParcelable<IncomingRequest>("pendingRequest") } doReturn restored
+            }
+            val navKeys = listOf(pdfNavKey)
+            whenever(incomingRequestRouter.resolve(restored))
+                .thenReturn(IncomingRequestResult.ExternalContent(navKeys))
+            underTest.restorePendingDeepLinkFromBundle(bundle)
+
+            underTest.handlePendingDeepLinks(intent = mockIntent(null), rootNodeExists = true)
+
+            verify(navigationEventQueue).emit(navKeys)
+            verify(navigationEventQueue, never()).emit(any<DeepLinksDialogNavKey>(), any(), anyOrNull())
+        }
+
+    @Test
+    fun `test that savePendingDeepLinkToBundle stores the pending request`() = runTest {
+        val intent = mockIntent(ACTION_PENDING_DEEP_LINK)
+        val request = IncomingRequest.ExternalContent("content://x/1", "application/pdf")
+        whenever(incomingRequestRouter.fromIntent(intent)).thenReturn(request)
+        underTest.savePendingDeepLink(intent)
+        val outState = mock<Bundle>()
+
+        underTest.savePendingDeepLinkToBundle(outState)
+
+        verify(outState).putParcelable("pendingRequest", request)
+    }
+
+    @Test
+    fun `test that handlePendingDeepLinks does not clear an intent that is not a pending deep link`() =
+        runTest {
+            val intent = mockIntent(Intent.ACTION_VIEW)
+
+            underTest.handlePendingDeepLinks(intent = intent, rootNodeExists = true)
+
+            verify(intent, never()).action = null
+            verify(intent, never()).data = null
+            verify(incomingRequestRouter, never()).fromIntent(any())
+        }
+
+    private fun mockIntent(action: String?) = mock<Intent> {
+        on { this.action } doReturn action
+    }
 
     private fun stubLaunchIntent(stored: Intent?): Intent {
         val extras = mock<Bundle>()

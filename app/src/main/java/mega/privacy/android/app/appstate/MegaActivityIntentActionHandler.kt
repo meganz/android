@@ -11,7 +11,10 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
 import mega.privacy.android.app.appstate.MegaActivityInternalLauncher.isInternalEntry
 import mega.privacy.android.app.appstate.content.navigation.NavigationResultManager
-import mega.privacy.android.app.deeplinks.ExternalPdfDeepLinkHandler
+import mega.privacy.android.app.appstate.incoming.IncomingRequest
+import mega.privacy.android.app.appstate.incoming.IncomingRequestResult
+import mega.privacy.android.app.appstate.incoming.IncomingRequestRouter
+import mega.privacy.android.app.appstate.incoming.RejectReason
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOption
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOptionsBottomSheetNavKey
@@ -41,53 +44,51 @@ class MegaActivityIntentActionHandler @Inject constructor(
     private val navigationResultManager: NavigationResultManager,
     private val snackbarEventQueue: SnackbarEventQueue,
     private val getCurrentConnectivityStateUseCase: GetCurrentConnectivityStateUseCase,
-    private val externalPdfDeepLinkHandler: ExternalPdfDeepLinkHandler,
+    private val incomingRequestRouter: IncomingRequestRouter,
 ) {
 
-    private var pendingDeepLinkUrl: String? = null
+    private var pendingRequest: IncomingRequest? = null
 
     /**
-     * Save the pending deep link URL from the current intent before it gets overwritten by a new intent.
+     * Save the pending request from the current intent before it gets overwritten by a new intent.
      */
     fun savePendingDeepLink(intent: Intent) {
         if (isPendingDeepLinkAction(intent)) {
-            pendingDeepLinkUrl = intent.dataString
+            pendingRequest = incomingRequestRouter.fromIntent(intent)
         }
     }
 
     /**
-     * Persist the pending deep link URL to the outState bundle for config change or process death.
+     * Persist the pending request to the outState bundle for config change or process death.
      */
     fun savePendingDeepLinkToBundle(outState: Bundle) {
-        pendingDeepLinkUrl?.let { outState.putString(EXTRA_PENDING_DEEP_LINK_URL, it) }
+        pendingRequest?.let { outState.putParcelable(EXTRA_PENDING_REQUEST, it) }
     }
 
     /**
-     * Restore the pending deep link URL from the saved instance state bundle.
+     * Restore the pending request from the saved instance state bundle.
      */
     fun restorePendingDeepLinkFromBundle(savedInstanceState: Bundle?) {
-        pendingDeepLinkUrl = savedInstanceState?.getString(EXTRA_PENDING_DEEP_LINK_URL)
+        pendingRequest = savedInstanceState?.parcelable(EXTRA_PENDING_REQUEST)
     }
 
     /**
-     * Re-emit the pending deep link after login completes and root node exists.
+     * Open the saved pending request and the pending request of [intent] after login completes
+     * and the root node exists.
      */
     suspend fun handlePendingDeepLinks(intent: Intent, rootNodeExists: Boolean) {
         if (!rootNodeExists) return
-        val link = pendingDeepLinkUrl
-            ?: intent.dataString?.takeIf { isPendingDeepLinkAction(intent) }
-        pendingDeepLinkUrl = null
-        val isPdfLink = externalPdfDeepLinkHandler.isPdfIntent(intent)
-        if (isPdfLink) {
-            intent.takeIf { isPendingDeepLinkAction(it) }?.data?.let {
-                navigationEventQueue.emit(externalPdfDeepLinkHandler.buildExternalPdfNavKey(it))
+        val currentRequest = if (isPendingDeepLinkAction(intent)) {
+            incomingRequestRouter.fromIntent(intent).also {
+                intent.action = null
+                intent.data = null
             }
-            intent.action = null
-            intent.data = null
-        } else if (isPendingDeepLinkAction(intent)) {
-            intent.action = null
+        } else {
+            null
         }
-        link?.takeIf { !isPdfLink }?.let { navigationEventQueue.emit(DeepLinksDialogNavKey(it)) }
+        val savedRequest = pendingRequest
+        pendingRequest = null
+        listOfNotNull(savedRequest, currentRequest).distinct().forEach { open(it) }
     }
 
     private fun isPendingDeepLinkAction(intent: Intent): Boolean =
@@ -99,28 +100,17 @@ class MegaActivityIntentActionHandler @Inject constructor(
         refreshSession: suspend (RefreshEvent) -> Unit,
     ) {
         when (intent.action) {
-            Intent.ACTION_VIEW -> {
-                if (externalPdfDeepLinkHandler.consumeExternalActionViewPdfIfApplicable(
-                        intent = intent,
-                        navigateToComposePdfViewer = { navigationEventQueue.emit(it) },
-                    )
-                ) {
+            Intent.ACTION_VIEW, MegaActivity.ACTION_DEEP_LINKS -> {
+                incomingRequestRouter.fromIntent(intent)?.let { request ->
                     intent.action = null
                     intent.data = null
+                    open(request)
                 }
             }
 
             Constants.ACTION_REFRESH_API_SERVER -> {
                 refreshSession(RefreshEvent.ChangeEnvironment)
                 intent.action = null
-            }
-
-            MegaActivity.ACTION_DEEP_LINKS -> {
-                intent.dataString?.let { data ->
-                    navigationEventQueue.emit(DeepLinksDialogNavKey(data))
-                    intent.action = null
-                    intent.data = null
-                }
             }
 
             RefreshEvent.SdkReload.name -> {
@@ -260,6 +250,27 @@ class MegaActivityIntentActionHandler @Inject constructor(
         intent.removeExtra(MegaActivityInternalLauncher.LAUNCH_INTENT)
     }
 
+    private suspend fun open(request: IncomingRequest) {
+        when (val result = incomingRequestRouter.resolve(request)) {
+            is IncomingRequestResult.MegaLink ->
+                navigationEventQueue.emit(DeepLinksDialogNavKey(result.url))
+
+            is IncomingRequestResult.ExternalContent ->
+                navigationEventQueue.emit(result.navKeys)
+
+            is IncomingRequestResult.Rejected -> snackbarEventQueue.queueMessage(
+                when (result.reason) {
+                    // A general message, so that the message does not confirm that a private file exists.
+                    RejectReason.PrivateStorage -> sharedR.string.general_request_failed_message
+                    RejectReason.UnsupportedType,
+                    RejectReason.AccessDenied,
+                    RejectReason.InvalidUri,
+                        -> R.string.dialog_cannot_open_file_title
+                }
+            )
+        }
+    }
+
     private suspend fun handleIfConnected(action: suspend () -> Unit) {
         if (getCurrentConnectivityStateUseCase().connected) {
             action()
@@ -269,6 +280,6 @@ class MegaActivityIntentActionHandler @Inject constructor(
     }
 
     companion object {
-        private const val EXTRA_PENDING_DEEP_LINK_URL = "pendingDeepLinkUrl"
+        private const val EXTRA_PENDING_REQUEST = "pendingRequest"
     }
 }

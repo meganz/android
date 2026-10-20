@@ -758,6 +758,70 @@ internal class FileFacadeTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "/data/user/0/mega.privacy.android.app/databases/megapreferences",
+            "/data/data/mega.privacy.android.app/files",
+            "/data/user/0/./mega.privacy.android.app/files",
+        ]
+    )
+    fun `test that isUriInAppPrivateStorage returns true when a file uri resolves into the app private dir`(
+        privatePath: String,
+    ) {
+        val uri = mock<Uri> {
+            on { scheme } doReturn "file"
+            on { path } doReturn privatePath
+        }
+
+        assertThat(underTest.isUriInAppPrivateStorage(uri)).isTrue()
+    }
+
+    @Test
+    fun `test that isUriInAppPrivateStorage returns false when a file uri is in shared storage`() {
+        val uri = mock<Uri> {
+            on { scheme } doReturn "file"
+            on { path } doReturn "/storage/emulated/0/Download/report.pdf"
+        }
+
+        assertThat(underTest.isUriInAppPrivateStorage(uri)).isFalse()
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "mega.privacy.android.app.providers.fileprovider|files/passphrase.bin",
+            "0@mega.privacy.android.app.providers.fileprovider|unknown/file.txt",
+        ]
+    )
+    fun `test that isUriInAppPrivateStorage returns true when an own FileProvider uri serves a private file`(
+        authorityAndPath: String,
+    ) {
+        val uri = stubAppFileProviderUri(authorityAndPath)
+
+        assertThat(underTest.isUriInAppPrivateStorage(uri)).isTrue()
+    }
+
+    @Test
+    fun `test that isUriInAppPrivateStorage returns false when an own FileProvider uri serves an external file`() {
+        val uri = stubAppFileProviderUri(
+            "mega.privacy.android.app.providers.fileprovider|external/Download/report.pdf"
+        )
+
+        assertThat(underTest.isUriInAppPrivateStorage(uri)).isFalse()
+    }
+
+    @Test
+    fun `test that isUriInAppPrivateStorage returns false when the uri belongs to another provider`() {
+        whenever(context.packageName) doReturn "mega.privacy.android.app"
+        val uri = mock<Uri> {
+            on { scheme } doReturn "content"
+            on { authority } doReturn "com.android.providers.downloads.documents"
+        }
+
+        assertThat(underTest.isUriInAppPrivateStorage(uri)).isFalse()
+    }
+
     @Test
     fun `test that getDocumentEntities returns the mapped entities from a list of MIUI gallery raw uris`() =
         runTest {

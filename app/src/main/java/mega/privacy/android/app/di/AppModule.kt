@@ -63,6 +63,7 @@ import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.MainNavItem
 import mega.privacy.android.navigation.contract.deeplinks.DeepLinkHandler
+import mega.privacy.android.navigation.contract.externalcontent.ExternalContentHandler
 import mega.privacy.android.navigation.contract.dialog.AppDialogDestinations
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.dialog.AppDialogsEventQueue
@@ -146,6 +147,11 @@ internal class AppModule {
     fun provideOrderedDeepLinkHandlers(
         handlers: Set<@JvmSuppressWildcards DeepLinkHandler>,
     ): List<DeepLinkHandler> = handlers.sortedBy { it.priority }
+
+    @Provides
+    fun provideOrderedExternalContentHandlers(
+        handlers: Set<@JvmSuppressWildcards ExternalContentHandler>,
+    ): List<ExternalContentHandler> = handlers.sortedBy { it.priority }
 
     @Provides
     @ElementsIntoSet
