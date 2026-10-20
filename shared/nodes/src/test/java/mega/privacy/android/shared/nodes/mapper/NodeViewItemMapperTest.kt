@@ -25,7 +25,6 @@ import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.nodes.model.NodeSubtitleText
-import mega.privacy.android.shared.nodes.model.NodeUiItem
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -231,7 +230,7 @@ class NodeViewItemMapperTest {
     )
 
     @Test
-    fun `test that invoke returns correct NodeUiItem when mapping folder node`() = runTest {
+    fun `test that invoke returns correct NodeViewItem when mapping folder node`() = runTest {
         val mockFolderNode = createMockFolderNode()
 
         val result = underTest(
@@ -260,7 +259,7 @@ class NodeViewItemMapperTest {
     }
 
     @Test
-    fun `test that invoke returns correct NodeUiItem when mapping file node`() = runTest {
+    fun `test that invoke returns correct NodeViewItem when mapping file node`() = runTest {
         val mockFileNode = createMockFileNode()
 
         val result = underTest(
@@ -810,36 +809,4 @@ class NodeViewItemMapperTest {
                 LocalizedText.StringRes(NodesR.string.shared_items_verify_credentials_undecrypted_folder)
             )
         }
-
-    // Helper function to create NodeUiItem<TypedNode> for testing
-    private fun createNodeUiItem(
-        node: TypedNode,
-        isSelected: Boolean = false,
-        isHighlighted: Boolean = false,
-    ): NodeUiItem<TypedNode> = NodeUiItem(
-        node = node,
-        isSelected = isSelected,
-        isHighlighted = isHighlighted,
-        title = LocalizedText.Literal(node.name),
-        subtitle = NodeSubtitleText.FileSubtitle(
-            fileSizeValue = 1,
-            modificationTime = 1234567890L,
-            showPublicLinkCreationTime = false
-        ),
-        formattedDescription = null,
-        tags = emptyList(),
-        iconRes = if (node is TypedFolderNode) IconPackR.drawable.ic_folder_medium_solid
-        else IconPackR.drawable.ic_text_medium_solid,
-        thumbnailData = null,
-        accessPermissionIcon = null,
-        showIsVerified = false,
-        showLink = false,
-        showFavourite = false,
-        isSensitive = false,
-        showBlurEffect = false,
-        isFolderNode = node is TypedFolderNode,
-        isVideoNode = false,
-        duration = null,
-    )
-
 }

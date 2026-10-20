@@ -21,7 +21,7 @@ import mega.privacy.android.core.nodecomponents.list.NodeActionListTile
 import mega.privacy.android.core.nodecomponents.mapper.NodeBottomSheetState
 import mega.privacy.android.core.nodecomponents.menu.menuaction.AvailableOfflineMenuAction
 import mega.privacy.android.core.nodecomponents.model.NodeActionModeMenuItem
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.core.nodecomponents.sheet.options.NODE_OPTIONS_GROUP_DIVIDER_TEST_TAG
 import mega.privacy.android.core.nodecomponents.sheet.options.NODE_OPTIONS_HEADER_DIVIDER_TEST_TAG
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetContent
@@ -76,7 +76,7 @@ class NodeOptionsBottomSheetComposeTest {
         nodeId: Long = -1L,
         nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
         partiallyExpand: Boolean = false,
-        node: NodeUiItem<TypedNode>? = null,
+        node: NodeViewItem<TypedNode>? = null,
         actions: List<List<NodeActionModeMenuItem>> = persistentListOf(),
     ) = NodeBottomSheetState(
         nodeId = nodeId,
@@ -96,9 +96,9 @@ class NodeOptionsBottomSheetComposeTest {
     }
 
     /**
-     * Creates a mock NodeUiItem for testing.
+     * Creates a NodeViewItem for testing.
      */
-    private fun createMockNodeUiItem(name: String = "test_file.txt"): NodeUiItem<TypedNode> {
+    private fun createNodeItem(name: String = "test_file.txt"): NodeViewItem<TypedNode> {
         val mockNode = mock<TypedFileNode>()
         whenever(mockNode.name).thenReturn(name)
         whenever(mockNode.id).thenReturn(NodeId(123L))
@@ -106,9 +106,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(false)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        return NodeUiItem(
+        return NodeViewItem(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal(name),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null
@@ -124,9 +123,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(true)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        val nodeUiItem = NodeUiItem<TypedNode>(
+        val nodeUiItem = NodeViewItem<TypedNode>(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal("test_file.txt"),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null
@@ -159,7 +157,7 @@ class NodeOptionsBottomSheetComposeTest {
         }
 
         val uiState = nodeBottomSheetState(
-            node = createMockNodeUiItem(),
+            node = createNodeItem(),
             actions = listOf(listOf(mockAction)),
         )
 
@@ -236,9 +234,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(true)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        val nodeUiItem = NodeUiItem<TypedNode>(
+        val nodeUiItem = NodeViewItem<TypedNode>(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal("test_file.txt"),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null
@@ -285,9 +282,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(true)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        val nodeUiItem = NodeUiItem<TypedNode>(
+        val nodeUiItem = NodeViewItem<TypedNode>(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal("test_file.txt"),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null
@@ -333,7 +329,7 @@ class NodeOptionsBottomSheetComposeTest {
         }
 
         val uiState = nodeBottomSheetState(
-            node = createMockNodeUiItem(),
+            node = createNodeItem(),
             actions = listOf(listOf(mockAction)),
         )
 
@@ -368,7 +364,7 @@ class NodeOptionsBottomSheetComposeTest {
         }
 
         val uiState = nodeBottomSheetState(
-            node = createMockNodeUiItem(),
+            node = createNodeItem(),
             actions = listOf(
                 listOf(mockAction1),
                 listOf(mockAction2)
@@ -399,7 +395,7 @@ class NodeOptionsBottomSheetComposeTest {
         }
 
         val uiState = nodeBottomSheetState(
-            node = createMockNodeUiItem(),
+            node = createNodeItem(),
             actions = listOf(
                 listOf(mockActions[0]),
                 listOf(mockActions[1]),
@@ -425,9 +421,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(false)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        val nodeUiItem = NodeUiItem<TypedNode>(
+        val nodeUiItem = NodeViewItem<TypedNode>(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal("shared_file.txt"),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null,
@@ -466,9 +461,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(false)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        val nodeUiItem = NodeUiItem<TypedNode>(
+        val nodeUiItem = NodeViewItem<TypedNode>(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal("shared_file.txt"),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null,
@@ -501,9 +495,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(false)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        val nodeUiItem = NodeUiItem<TypedNode>(
+        val nodeUiItem = NodeViewItem<TypedNode>(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal("shared_file.txt"),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null,
@@ -536,9 +529,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(false)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        val nodeUiItem = NodeUiItem<TypedNode>(
+        val nodeUiItem = NodeViewItem<TypedNode>(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal("cloud_file.txt"),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null,
@@ -575,9 +567,8 @@ class NodeOptionsBottomSheetComposeTest {
         whenever(mockNode.hasVersion).thenReturn(false)
         whenever(mockNode.tags).thenReturn(emptyList())
 
-        val nodeUiItem = NodeUiItem<TypedNode>(
+        val nodeUiItem = NodeViewItem<TypedNode>(
             node = mockNode,
-            isSelected = false,
             title = LocalizedText.Literal("home_file.txt"),
             iconRes = R.drawable.ic_send_horizontal,
             thumbnailData = null,

@@ -47,8 +47,8 @@ import mega.privacy.android.domain.usecase.offline.MonitorOfflineNodeUpdatesUseC
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
 import mega.privacy.android.domain.usecase.transfers.offline.MonitorOfflineDownloadInProgressUseCase
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -107,7 +107,7 @@ class NodeOptionsBottomSheetViewModelTest {
         on { isIncomingShare } doReturn false
     }
 
-    private val nodeUiItemMapper: NodeUiItemMapper = mock()
+    private val nodeViewItemMapper: NodeViewItemMapper = mock()
     private val snackbarEventQueue: SnackbarEventQueue = mock()
     private val nodeMenuProviderRegistry = mock<NodeMenuProviderRegistry>()
 
@@ -141,7 +141,7 @@ class NodeOptionsBottomSheetViewModelTest {
             getPublicNodeByIdUseCase = getPublicNodeByIdUseCase,
             getPublicNodeUseCase = getPublicNodeUseCase,
             mapTypedNodeToPublicLinkUseCase = mapTypedNodeToPublicLinkUseCase,
-            nodeUiItemMapper = nodeUiItemMapper,
+            nodeViewItemMapper = nodeViewItemMapper,
             offlineTypedNodeMapper = offlineTypedNodeMapper,
             zipFileTypedNodeMapper = zipFileTypedNodeMapper,
             getOfflineFileInformationByIdUseCase = getOfflineFileInformationByIdUseCase,
@@ -171,8 +171,8 @@ class NodeOptionsBottomSheetViewModelTest {
     @Test
     fun `test that init invokes getNodeByIdUseCase for non folder link source`() = runTest {
         whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-        val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-        whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
+        val mockNodeUi = mock<NodeViewItem<TypedNode>>()
+        whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -193,8 +193,8 @@ class NodeOptionsBottomSheetViewModelTest {
     @Test
     fun `test that init invokes getPublicNodeByIdUseCase for FOLDER_LINK source`() = runTest {
         whenever(getPublicNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-        val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-        whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
+        val mockNodeUi = mock<NodeViewItem<TypedNode>>()
+        whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -216,8 +216,8 @@ class NodeOptionsBottomSheetViewModelTest {
             NodeActionModeMenuItem(1, 2, mock())
         )
         whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-        val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-        whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
+        val mockNodeUi = mock<NodeViewItem<TypedNode>>()
+        whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -345,10 +345,10 @@ class NodeOptionsBottomSheetViewModelTest {
                 on { isIncomingShare } doReturn false
                 on { previewPath } doReturn null
             }
-            val expectedNodeUi = mock<NodeUiItem<TypedNode>>()
+            val expectedNodeUi = mock<NodeViewItem<TypedNode>>()
             whenever(getPublicNodeUseCase(publicLink)).thenReturn(publicFileNode)
             whenever(mapTypedNodeToPublicLinkUseCase(publicFileNode)).thenReturn(wrappedPublicNode)
-            whenever(nodeUiItemMapper(listOf(wrappedPublicNode))).thenReturn(listOf(expectedNodeUi))
+            whenever(mapNodeItems(listOf(wrappedPublicNode))).thenReturn(listOf(expectedNodeUi))
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -382,8 +382,8 @@ class NodeOptionsBottomSheetViewModelTest {
     fun `test that FILE_LINK source falls back to getNodeByIdUseCase when publicLinkUrl is null`() =
         runTest {
             whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-            val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-            whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
+            val mockNodeUi = mock<NodeViewItem<TypedNode>>()
+            whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -415,8 +415,8 @@ class NodeOptionsBottomSheetViewModelTest {
     fun `test that FILE_LINK source falls back to getNodeByIdUseCase when publicLinkUrl is blank`() =
         runTest {
             whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-            val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-            whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
+            val mockNodeUi = mock<NodeViewItem<TypedNode>>()
+            whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -448,7 +448,7 @@ class NodeOptionsBottomSheetViewModelTest {
     fun `test that init starts monitoring node updates for non folder link non public link source`() =
         runTest {
             whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-            whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mock()))
+            whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mock()))
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -476,8 +476,8 @@ class NodeOptionsBottomSheetViewModelTest {
     @Test
     fun `test that init does not monitor node updates for FOLDER_LINK source`() = runTest {
         whenever(getPublicNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-        val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-        whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
+        val mockNodeUi = mock<NodeViewItem<TypedNode>>()
+        whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -495,8 +495,8 @@ class NodeOptionsBottomSheetViewModelTest {
     @Test
     fun `test that init does not monitor node updates for FILE_LINK source`() = runTest {
         whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-        val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-        whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
+        val mockNodeUi = mock<NodeViewItem<TypedNode>>()
+        whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -525,13 +525,13 @@ class NodeOptionsBottomSheetViewModelTest {
             on { name } doReturn "test_file.txt"
             on { isIncomingShare } doReturn false
         }
-        val initialNodeUi = mock<NodeUiItem<TypedNode>>()
-        val updatedNodeUi = mock<NodeUiItem<TypedNode>>()
+        val initialNodeUi = mock<NodeViewItem<TypedNode>>()
+        val updatedNodeUi = mock<NodeViewItem<TypedNode>>()
         whenever(getNodeByIdUseCase(any()))
             .thenReturn(initialNode)
             .thenReturn(updatedNode)
-        whenever(nodeUiItemMapper(listOf(initialNode))).thenReturn(listOf(initialNodeUi))
-        whenever(nodeUiItemMapper(listOf(updatedNode))).thenReturn(listOf(updatedNodeUi))
+        whenever(mapNodeItems(listOf(initialNode))).thenReturn(listOf(initialNodeUi))
+        whenever(mapNodeItems(listOf(updatedNode))).thenReturn(listOf(updatedNodeUi))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -559,8 +559,8 @@ class NodeOptionsBottomSheetViewModelTest {
     fun `test that init does not invoke getPublicNodeUseCase when publicLinkUrl is blank`() =
         runTest {
             whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-            val mockNodeUi = mock<NodeUiItem<TypedNode>>()
-            whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
+            val mockNodeUi = mock<NodeViewItem<TypedNode>>()
+            whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mockNodeUi))
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -611,8 +611,8 @@ class NodeOptionsBottomSheetViewModelTest {
             )
                 .thenReturn(emptyList())
             whenever(
-                nodeUiItemMapper(
-                    any(), anyOrNull(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
+                nodeViewItemMapper(
+                    any(), any(), anyOrNull(), any(), anyOrNull(), any(), any()
                 )
             ).thenReturn(listOf(mock()))
 
@@ -630,7 +630,7 @@ class NodeOptionsBottomSheetViewModelTest {
             val localPath = "/data/app/test.mp4"
             val file = File(localPath)
             val zipNode = ZipFileTypedNode(file)
-            val expectedNodeUi = mock<NodeUiItem<TypedNode>>()
+            val expectedNodeUi = mock<NodeViewItem<TypedNode>>()
             whenever(getNodeByIdUseCase(any())).thenReturn(null)
             whenever(getFileByPathUseCase(localPath)).thenReturn(file)
             whenever(zipFileTypedNodeMapper(file)).thenReturn(zipNode)
@@ -649,8 +649,8 @@ class NodeOptionsBottomSheetViewModelTest {
             )
                 .thenReturn(emptyList())
             whenever(
-                nodeUiItemMapper(
-                    any(), anyOrNull(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
+                nodeViewItemMapper(
+                    any(), any(), anyOrNull(), any(), anyOrNull(), any(), any()
                 )
             ).thenReturn(listOf(expectedNodeUi))
 
@@ -702,8 +702,8 @@ class NodeOptionsBottomSheetViewModelTest {
             val groupTwoOrderTwo = NodeActionModeMenuItem(2, 2, mock())
             val groupZeroOrderFive = NodeActionModeMenuItem(0, 5, mock())
             whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-            whenever(nodeUiItemMapper(listOf(sampleFileNode)))
-                .thenReturn(listOf(mock<NodeUiItem<TypedNode>>()))
+            whenever(mapNodeItems(listOf(sampleFileNode)))
+                .thenReturn(listOf(mock<NodeViewItem<TypedNode>>()))
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -748,16 +748,7 @@ class NodeOptionsBottomSheetViewModelTest {
             whenever(nodeBottomSheetActionMapper(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(emptyList())
             whenever(
-                nodeUiItemMapper(
-                    nodeList = listOf(element = mockPublicLinkFile),
-                    existingItems = null,
-                    nodeSourceType = NodeSourceType.CLOUD_DRIVE,
-                    isPublicNodes = false,
-                    showPublicLinkCreationTime = false,
-                    highlightedNodeId = null,
-                    highlightedNames = null,
-                    isContactVerificationOn = false
-                )
+                mapNodeItems(listOf(element = mockPublicLinkFile))
             ).thenReturn(emptyList())
 
             initViewModel(
@@ -779,16 +770,7 @@ class NodeOptionsBottomSheetViewModelTest {
             whenever(nodeBottomSheetActionMapper(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(emptyList())
             whenever(
-                nodeUiItemMapper(
-                    nodeList = listOf(element = sampleFileNode),
-                    existingItems = null,
-                    nodeSourceType = NodeSourceType.CLOUD_DRIVE,
-                    isPublicNodes = false,
-                    showPublicLinkCreationTime = false,
-                    highlightedNodeId = null,
-                    highlightedNames = null,
-                    isContactVerificationOn = false
-                )
+                mapNodeItems(listOf(element = sampleFileNode))
             ).thenReturn(emptyList())
 
             initViewModel(
@@ -817,7 +799,7 @@ class NodeOptionsBottomSheetViewModelTest {
     @Test
     fun `test that CHAT source uses getNodeByIdUseCase result when it returns a node`() = runTest {
         whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-        whenever(nodeUiItemMapper(listOf(sampleFileNode))).thenReturn(listOf(mock()))
+        whenever(mapNodeItems(listOf(sampleFileNode))).thenReturn(listOf(mock()))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -846,7 +828,7 @@ class NodeOptionsBottomSheetViewModelTest {
             )
             whenever(getNodeByIdUseCase(any())).thenReturn(null)
             whenever(getChatFileUseCase(chatId, msgId)).thenReturn(mockChatFile)
-            whenever(nodeUiItemMapper(listOf(mockChatFile))).thenReturn(emptyList())
+            whenever(mapNodeItems(listOf(mockChatFile))).thenReturn(emptyList())
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -907,7 +889,7 @@ class NodeOptionsBottomSheetViewModelTest {
                 .thenReturn(setOf(infoMenuItem))
             whenever(getNodeByIdUseCase(any())).thenReturn(null)
             whenever(getChatFileUseCase(chatId, msgId)).thenReturn(mockChatFile)
-            whenever(nodeUiItemMapper(listOf(mockChatFile))).thenReturn(emptyList())
+            whenever(mapNodeItems(listOf(mockChatFile))).thenReturn(emptyList())
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -947,13 +929,13 @@ class NodeOptionsBottomSheetViewModelTest {
             on { name } doReturn "test_file.txt"
             on { isIncomingShare } doReturn false
         }
-        val initialNodeUi = mock<NodeUiItem<TypedNode>>()
-        val updatedNodeUi = mock<NodeUiItem<TypedNode>>()
+        val initialNodeUi = mock<NodeViewItem<TypedNode>>()
+        val updatedNodeUi = mock<NodeViewItem<TypedNode>>()
         whenever(getNodeByIdUseCase(any()))
             .thenReturn(initialNode)
             .thenReturn(updatedNode)
-        whenever(nodeUiItemMapper(listOf(initialNode))).thenReturn(listOf(initialNodeUi))
-        whenever(nodeUiItemMapper(listOf(updatedNode))).thenReturn(listOf(updatedNodeUi))
+        whenever(mapNodeItems(listOf(initialNode))).thenReturn(listOf(initialNodeUi))
+        whenever(mapNodeItems(listOf(updatedNode))).thenReturn(listOf(updatedNodeUi))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -990,13 +972,13 @@ class NodeOptionsBottomSheetViewModelTest {
                 on { name } doReturn "test_file.txt"
                 on { isIncomingShare } doReturn false
             }
-            val initialNodeUi = mock<NodeUiItem<TypedNode>>()
-            val updatedNodeUi = mock<NodeUiItem<TypedNode>>()
+            val initialNodeUi = mock<NodeViewItem<TypedNode>>()
+            val updatedNodeUi = mock<NodeViewItem<TypedNode>>()
             whenever(getNodeByIdUseCase(any()))
                 .thenReturn(initialNode)
                 .thenReturn(updatedNode)
-            whenever(nodeUiItemMapper(listOf(initialNode))).thenReturn(listOf(initialNodeUi))
-            whenever(nodeUiItemMapper(listOf(updatedNode))).thenReturn(listOf(updatedNodeUi))
+            whenever(mapNodeItems(listOf(initialNode))).thenReturn(listOf(initialNodeUi))
+            whenever(mapNodeItems(listOf(updatedNode))).thenReturn(listOf(updatedNodeUi))
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -1022,8 +1004,8 @@ class NodeOptionsBottomSheetViewModelTest {
             whenever(getFeatureFlagValueUseCase(ApiFeatures.OfflineDownloadInProgressState))
                 .thenReturn(false)
             whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-            whenever(nodeUiItemMapper(listOf(sampleFileNode)))
-                .thenReturn(listOf(mock<NodeUiItem<TypedNode>>()))
+            whenever(mapNodeItems(listOf(sampleFileNode)))
+                .thenReturn(listOf(mock<NodeViewItem<TypedNode>>()))
             whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -1057,8 +1039,8 @@ class NodeOptionsBottomSheetViewModelTest {
         }
         whenever(getPublicNodeUseCase(publicLink)).thenReturn(publicFileNode)
         whenever(mapTypedNodeToPublicLinkUseCase(publicFileNode)).thenReturn(wrappedPublicNode)
-        whenever(nodeUiItemMapper(listOf(wrappedPublicNode)))
-            .thenReturn(listOf(mock<NodeUiItem<TypedNode>>()))
+        whenever(mapNodeItems(listOf(wrappedPublicNode)))
+            .thenReturn(listOf(mock<NodeViewItem<TypedNode>>()))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -1142,8 +1124,8 @@ class NodeOptionsBottomSheetViewModelTest {
 
     private suspend fun stubLoadedFileNode() {
         whenever(getNodeByIdUseCase(any())).thenReturn(sampleFileNode)
-        whenever(nodeUiItemMapper(listOf(sampleFileNode)))
-            .thenReturn(listOf(mock<NodeUiItem<TypedNode>>()))
+        whenever(mapNodeItems(listOf(sampleFileNode)))
+            .thenReturn(listOf(mock<NodeViewItem<TypedNode>>()))
         whenever(isNodeInRubbishBinUseCase(any())).thenReturn(false)
         whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
         whenever(getNodeAccessPermission(any())).thenReturn(AccessPermission.FULL)
@@ -1163,4 +1145,15 @@ class NodeOptionsBottomSheetViewModelTest {
         fun builtInNodeSourceTypes(): List<NodeSourceType> =
             BuiltInNodeSourcePolicies.policies.map { it.type }
     }
+
+    /**
+     * Calls the mapper with the arguments the ViewModel passes, so it can be stubbed or verified.
+     */
+    private suspend fun mapNodeItems(nodes: List<TypedNode>) = nodeViewItemMapper(
+        nodeList = nodes,
+        highlightedNodeId = null,
+        isHiddenNodesEnabled = true,
+        highlightedNames = null,
+        isContactVerificationOn = false,
+    )
 }

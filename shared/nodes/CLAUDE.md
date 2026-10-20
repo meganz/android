@@ -33,8 +33,8 @@ Packages under `src/main/java/mega/privacy/android/shared/nodes/`:
 - `extension/` — `NodeIconExt` (node icon resolution helpers).
 
 ## Key Components
-- **Mappers**: `NodeUiItemMapper` and `NodeViewItemMapper` (convert `TypedNode` → UI item; built for thousands of items), `NodeSubtitleMapper`, `FileTypeIconMapper` (`@Singleton`, extension→icon), `NodeSortConfigurationUiMapper`, `NodeSourceTypeToSearchTargetMapper`.
-- **Models**: `NodeViewItem` (current pattern) and `NodeUiItem` (deprecated, migrate to `NodeViewItem`), `TypedNodeItem`, `NodeSubtitleText`, `NodeSortOption`, `SortOptionItem`, `NodeSourceTypeInt`.
+- **Mappers**: `NodeViewItemMapper` (converts `TypedNode` → UI item; built for thousands of items), `NodeSubtitleMapper`, `FileTypeIconMapper` (`@Singleton`, extension→icon), `NodeSortConfigurationUiMapper`, `NodeSourceTypeToSearchTargetMapper`.
+- **Models**: `NodeViewItem`, `TypedNodeItem`, `NodeSubtitleText`, `NodeSortOption`, `SortOptionItem`, `NodeSourceTypeInt`.
 - **State/ViewModels**: `NodeHeaderItemViewModel` (Hilt assisted-factory, exposes `StateFlow` via `asUiStateFlow`) with `NodeHeaderItemUiState`; `NodeSelectionState` (`@Stable` selection holder, retained per navigation entry via `retain`).
 - **UI helpers**: `NodesView` / `NodeListView` / `NodeGridView` composables and `NodeThumbnailView`, used by feature modules to render node collections. `NodesView` optionally reports `onVisibleRangeChanged` (item indices on screen, header excluded) for paged callers.
 
@@ -48,6 +48,6 @@ Run: `./gradlew shared:nodes:testDebugUnitTest`
 
 ## Notes & Gotchas
 - "Shared" here means shared **presentation/UI** across feature modules — not domain logic. Use cases and repository interfaces belong in `:domain`; this module consumes them. Reusable node UI/mappers that more than one feature needs go here rather than in a single `:feature:*` module.
-- Prefer `NodeViewItem` for new code; `NodeUiItem` is `@Deprecated` in favor of the new selection-state pattern.
+- Node items carry no selection; selection lives in `NodeSelectionState` (see `selection/`).
 - This module does not touch the MEGA SDK directly — node data arrives as already-mapped `:domain` entities (`TypedNode`).
 - `NodeListPagerTest` runs the pager in the test scope, not `backgroundScope`: with coroutines-test 1.11 `advanceUntilIdle()` stops once only background tasks remain, so a pager launched there never gets past its first page.

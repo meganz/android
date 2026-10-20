@@ -9,7 +9,7 @@ import mega.privacy.android.domain.entity.node.NodeNameCollisionsResult
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 
 /**
  * Node bottom sheet state
@@ -32,7 +32,7 @@ data class NodeBottomSheetState(
     val nodeSourceType: NodeSourceType,
     val partiallyExpand: Boolean,
     val isOnline: Boolean = false,
-    val node: NodeUiItem<TypedNode>? = null,
+    val node: NodeViewItem<TypedNode>? = null,
     val actions: List<List<NodeActionModeMenuItem>> = persistentListOf(),
     val error: StateEventWithContent<Throwable> = consumed(),
     val nodeNameCollisionsResult: StateEventWithContent<NodeNameCollisionsResult> = consumed(),

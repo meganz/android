@@ -44,13 +44,3 @@ interface TypedNodeItem<T : TypedNode> : Node {
     val isVideoNode: Boolean
     val duration: String?
 }
-
-/**
- * Selectable
- */
-interface Selectable {
-    /**
-     * Is selected
-     */
-    val isSelected: Boolean
-}

@@ -58,8 +58,8 @@ import mega.privacy.android.domain.usecase.offline.MonitorOfflineNodeUpdatesUseC
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
 import mega.privacy.android.domain.usecase.transfers.offline.MonitorOfflineDownloadInProgressUseCase
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import timber.log.Timber
 
 /**
@@ -85,7 +85,7 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
     private val getPublicNodeByIdUseCase: GetPublicNodeByIdUseCase,
     private val getPublicNodeUseCase: GetPublicNodeUseCase,
     private val mapTypedNodeToPublicLinkUseCase: MapTypedNodeToPublicLinkUseCase,
-    private val nodeUiItemMapper: NodeUiItemMapper,
+    private val nodeViewItemMapper: NodeViewItemMapper,
     private val offlineTypedNodeMapper: OfflineTypedNodeMapper,
     private val getOfflineFileInformationByIdUseCase: GetOfflineFileInformationByIdUseCase,
     private val monitorOfflineNodeUpdatesUseCase: MonitorOfflineNodeUpdatesUseCase,
@@ -196,14 +196,19 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
                 isInBackUps = deferredInBackups.await(),
                 isChatNodeFromOthers = isChatNodeFromOthers,
             )
-            val nodeUiItem = nodeUiItemMapper(listOf(effectiveNode))
-                .firstOrNull()
-                ?.withPublicLinkPreview(effectiveNode)
+            val nodeItem = nodeViewItemMapper(
+                nodeList = listOf(effectiveNode),
+                highlightedNodeId = null,
+                // The sheet shows the node's own sensitivity; it doesn't read the hidden nodes setting
+                isHiddenNodesEnabled = true,
+                highlightedNames = null,
+                isContactVerificationOn = false,
+            ).firstOrNull()?.withPublicLinkPreview(effectiveNode)
 
             uiState.update {
                 it.copy(
                     actions = bottomSheetItems,
-                    node = nodeUiItem,
+                    node = nodeItem,
                     error = if (bottomSheetItems.isEmpty()) {
                         triggered(Exception("No actions available"))
                     } else {
@@ -327,9 +332,9 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
             .toList()
     }
 
-    private fun NodeUiItem<TypedNode>.withPublicLinkPreview(
+    private fun NodeViewItem<TypedNode>.withPublicLinkPreview(
         source: TypedNode,
-    ): NodeUiItem<TypedNode> {
+    ): NodeViewItem<TypedNode> {
         if (publicLinkUrl.isNullOrBlank()) return this
         val previewPath = (source as? TypedFileNode)?.previewPath ?: return this
         return copy(thumbnailData = ThumbnailUriRequest(UriPath(previewPath)))
