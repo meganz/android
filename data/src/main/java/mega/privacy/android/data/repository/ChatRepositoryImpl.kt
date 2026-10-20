@@ -182,6 +182,7 @@ internal class ChatRepositoryImpl @Inject constructor(
     private val leavingIds = mutableSetOf<Long>()
     private val leavingIdsFlow = MutableSharedFlow<MutableSet<Long>>()
     private val openingChatWithLinkIds = mutableSetOf<Long>()
+    private val openChatId = MutableStateFlow<Long?>(null)
 
     private var myChatsFilesFolderIdFlow: MutableStateFlow<NodeId?> = MutableStateFlow(null)
 
@@ -1355,6 +1356,12 @@ internal class ChatRepositoryImpl @Inject constructor(
     }
 
     override fun isChatOpeningWithLink(chatId: Long) = openingChatWithLinkIds.contains(chatId)
+
+    override fun setOpenChatId(chatId: Long?) {
+        openChatId.value = chatId
+    }
+
+    override fun getOpenChatId(): Long? = openChatId.value
 
     override suspend fun setMyChatFilesFolder(nodeHandle: Long) = withContext(ioDispatcher) {
         suspendCancellableCoroutine { continuation ->

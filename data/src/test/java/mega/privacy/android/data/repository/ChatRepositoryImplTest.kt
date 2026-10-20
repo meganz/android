@@ -1360,6 +1360,27 @@ class ChatRepositoryImplTest {
             assertThat(actual).isEqualTo(emptyList<ChatListItem>())
         }
 
+    @Test
+    fun `test that getOpenChatId returns null when no chat room is set as open`() {
+        assertThat(underTest.getOpenChatId()).isNull()
+    }
+
+    @Test
+    fun `test that getOpenChatId returns the chat ID when setOpenChatId sets it`() {
+        underTest.setOpenChatId(chatId)
+
+        assertThat(underTest.getOpenChatId()).isEqualTo(chatId)
+    }
+
+    @Test
+    fun `test that getOpenChatId returns null when setOpenChatId clears it`() {
+        underTest.setOpenChatId(chatId)
+
+        underTest.setOpenChatId(null)
+
+        assertThat(underTest.getOpenChatId()).isNull()
+    }
+
     @Nested
     @DisplayName("My chats files folder")
     inner class MyChatsFilesFolder {

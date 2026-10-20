@@ -16,9 +16,11 @@ import mega.privacy.android.domain.entity.statistics.EndedEmptyCallTimeout
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.chat.BroadcastJoinedSuccessfullyUseCase
+import mega.privacy.android.domain.usecase.chat.GetOpenChatIdUseCase
 import mega.privacy.android.domain.usecase.chat.IsChatOpeningWithLinkUseCase
 import mega.privacy.android.domain.usecase.chat.RemoveChatOpeningWithLinkUseCase
 import mega.privacy.android.domain.usecase.chat.SetChatOpeningWithLinkUseCase
+import mega.privacy.android.domain.usecase.chat.SetOpenChatIdUseCase
 import mega.privacy.android.domain.usecase.meeting.BroadcastWaitingForOtherParticipantsHasEndedUseCase
 import mega.privacy.android.domain.usecase.meeting.SendStatisticsMeetingsUseCase
 import nz.mega.sdk.MegaChatApiAndroid
@@ -54,6 +56,8 @@ class ChatManagement @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val incomingCallNotifier: IncomingCallNotifier,
     private val callLocalVideoController: CallLocalVideoController,
+    private val setOpenChatIdUseCase: SetOpenChatIdUseCase,
+    private val getOpenChatIdUseCase: GetOpenChatIdUseCase,
 ) {
     private var countDownTimerToEndCall: CountDownTimer? = null
 
@@ -70,7 +74,9 @@ class ChatManagement @Inject constructor(
     /**
      * Chat id of the conversation currently open on screen, or -1 when none is open.
      */
-    var openChatId: Long = -1
+    var openChatId: Long
+        get() = getOpenChatIdUseCase() ?: MegaChatApiJava.MEGACHAT_INVALID_HANDLE
+        set(value) = setOpenChatIdUseCase(value.takeIf { it != MegaChatApiJava.MEGACHAT_INVALID_HANDLE })
 
     /**
      * Boolean indicating whether info chat messages should be shown.

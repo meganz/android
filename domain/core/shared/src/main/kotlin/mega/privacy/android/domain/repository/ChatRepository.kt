@@ -1039,6 +1039,21 @@ interface ChatRepository {
     fun isChatOpeningWithLink(chatId: Long): Boolean
 
     /**
+     * Sets the chat room that is open on screen. A new message in this chat room must not show a
+     * notification, because the user can already see it.
+     *
+     * @param chatId The chat ID of the open chat room, or null when no chat room is open.
+     */
+    fun setOpenChatId(chatId: Long?)
+
+    /**
+     * Gets the chat room that is open on screen.
+     *
+     * @return The chat ID of the open chat room, or null when no chat room is open.
+     */
+    fun getOpenChatId(): Long?
+
+    /**
      * setMyChatFilesFolder
      * @param nodeHandle
      * @return node handle [Long]
