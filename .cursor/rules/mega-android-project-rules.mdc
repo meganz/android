@@ -332,7 +332,12 @@ write it, while the `hasDrawable` matcher that reads it lives in `:core-ui-test`
 
 ### Kotlin
 - **Null Safety**: Leverage Kotlin's null safety features
-- **Extension Functions**: Use extension functions for utility functions
+- **Extension Functions**: Declare an extension on a general type (`String`, `Int`, `Long`, `Uri`,
+  collections) only when it is correct for every value of that type, such as `encodeBase64()`.
+  An extension shows in auto-complete for every value of its receiver type, so a function that
+  applies to one domain only (file names, chat messages, credentials, paths) must be a regular
+  function, a member of the domain class, or a function on a value class. A `private` extension
+  in one file is acceptable, because no other file sees it.
 - **Data Classes**: Use data classes for simple data containers
 - **Sealed Classes**: Use sealed classes for state management
 
