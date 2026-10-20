@@ -35,10 +35,6 @@ import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
-import mega.privacy.android.domain.entity.node.TypedFileNode
-import mega.privacy.android.domain.entity.node.TypedFolderNode
-import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.search.DateFilterOption
 import mega.privacy.android.domain.entity.search.SearchParameters
@@ -69,9 +65,8 @@ import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchU
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiState
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeUiItem
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.search.presentation.model.SearchFilterChipState
 import mega.privacy.android.shared.search.presentation.model.SearchFilterOption
@@ -87,7 +82,7 @@ class SearchViewModel @AssistedInject constructor(
     @Assisted private val args: Args,
     private val searchUseCase: SearchUseCase,
     private val cancelCancelTokenUseCase: CancelCancelTokenUseCase,
-    private val nodeUiItemMapper: NodeUiItemMapper,
+    private val nodeViewItemMapper: NodeViewItemMapper,
     private val typeFilterToSearchMapper: TypeFilterToSearchMapper,
     private val setViewTypeUseCase: SetViewType,
     private val monitorViewTypeUseCase: MonitorViewType,
@@ -149,14 +144,8 @@ class SearchViewModel @AssistedInject constructor(
         when (action) {
             is SearchUiAction.UpdateSearchText -> updateSearchText(action.text)
             is SearchUiAction.SelectFilter -> updateFilter(action.result)
-            is SearchUiAction.ItemClicked -> onItemClicked(action.nodeUiItem)
-            is SearchUiAction.ItemLongClicked -> onItemLongClicked(action.nodeUiItem)
             is SearchUiAction.SetSortOrder -> setSortOrder(action.sortConfiguration)
             is SearchUiAction.ChangeViewTypeClicked -> onChangeViewTypeClicked()
-            is SearchUiAction.OpenedFileNodeHandled -> onOpenedFileNodeHandled()
-            is SearchUiAction.SelectAllItems -> selectAllItems()
-            is SearchUiAction.DeselectAllItems -> deselectAllItems()
-            is SearchUiAction.NavigateToFolderEventConsumed -> onNavigateToFolderEventConsumed()
             is SearchUiAction.NavigateBackEventConsumed -> onNavigateBackEventConsumed()
             is SearchUiAction.SelectRecentSearch -> onSelectRecentSearch(action.query)
             is SearchUiAction.ClearRecentSearches -> onClearRecentSearches()
@@ -179,7 +168,6 @@ class SearchViewModel @AssistedInject constructor(
     }
 
     private fun updateFilter(result: SearchFilterResult) {
-        deselectAllItems()
         _uiState.update { state ->
             when (result) {
                 is SearchFilterResult.Type -> state.copy(typeFilterOption = result.option)
@@ -234,15 +222,19 @@ class SearchViewModel @AssistedInject constructor(
                 nodeSourceType = args.nodeSourceType,
                 searchParameters = getSearchParameters(query = query, tag = tag),
             )
-            val nodeUiItems = nodeUiItemMapper(
+            val current = uiState.value
+            val items = nodeViewItemMapper(
                 nodeList = nodes,
-                existingItems = uiState.value.items,
                 nodeSourceType = args.nodeSourceType,
+                highlightedNodeId = null,
+                isHiddenNodesEnabled = current.isHiddenNodesEnabled,
+                highlightedNames = null,
+                isContactVerificationOn = current.isContactVerificationOn,
                 isPublicNodes = args.nodeSourceType == NodeSourceType.FOLDER_LINK,
-            )
+            ).filter { current.showHiddenNodes || !it.isSensitive }
             _uiState.update { state ->
                 state.copy(
-                    items = nodeUiItems,
+                    items = items,
                     searchedQuery = query,
                     nodesLoadingState = NodesLoadingState.FullyLoaded,
                 )
@@ -317,74 +309,6 @@ class SearchViewModel @AssistedInject constructor(
                         }
                     }
                 }
-        }
-    }
-
-    /**
-     * Handle item click - navigate to folder if it's a folder
-     */
-    private fun onItemClicked(nodeUiItem: NodeUiItem<TypedNode>) {
-        if (uiState.value.isInSelectionMode) {
-            toggleItemSelection(nodeUiItem)
-            return
-        }
-
-        when (val node = nodeUiItem.node) {
-            is TypedFolderNode -> {
-                _uiState.update { state ->
-                    state.copy(
-                        navigateToFolderEvent = triggered(node)
-                    )
-                }
-            }
-
-            is PublicLinkFile -> {
-                _uiState.update { state ->
-                    state.copy(
-                        openedFileNode = node
-                    )
-                }
-            }
-
-            is TypedFileNode -> {
-                _uiState.update { state ->
-                    state.copy(
-                        openedFileNode = node
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * Handle item long click - toggle selection state
-     */
-    private fun onItemLongClicked(nodeUiItem: NodeUiItem<TypedNode>) {
-        toggleItemSelection(nodeUiItem)
-    }
-
-    private fun toggleItemSelection(nodeUiItem: NodeUiItem<TypedNode>) {
-        val updatedItems = uiState.value.items.map { item ->
-            if (item.node.id == nodeUiItem.node.id) {
-                item.copy(isSelected = !item.isSelected)
-            } else {
-                item
-            }
-        }
-        _uiState.update { state ->
-            state.copy(items = updatedItems)
-        }
-    }
-
-    private fun deselectAllItems() {
-        _uiState.update { state ->
-            state.copy(items = state.items.map { it.copy(isSelected = false) })
-        }
-    }
-
-    private fun selectAllItems() {
-        _uiState.update { state ->
-            state.copy(items = state.items.map { it.copy(isSelected = true) })
         }
     }
 
@@ -469,24 +393,6 @@ class SearchViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * Consume navigation event
-     */
-    private fun onNavigateToFolderEventConsumed() {
-        _uiState.update { state ->
-            state.copy(navigateToFolderEvent = consumed())
-        }
-    }
-
-    /**
-     * Handle the event when a file node is opened
-     */
-    private fun onOpenedFileNodeHandled() {
-        _uiState.update { state ->
-            state.copy(openedFileNode = null)
-        }
-    }
-
     private fun monitorHiddenNodeSettings() {
         // Folder link doesn't need hidden nodes check, instead it will cause infinite loading
         if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
@@ -515,6 +421,11 @@ class SearchViewModel @AssistedInject constructor(
                         isHiddenNodesEnabled = isHiddenNodesEnabled,
                         showHiddenNodes = showHiddenItems
                     )
+                }
+                // Shown results were mapped and filtered with the previous settings. A search that
+                // is still running reads the new settings when it maps its results.
+                if (uiState.value.nodesLoadingState == NodesLoadingState.FullyLoaded) {
+                    launchSearch()
                 }
             }
         }
@@ -607,7 +518,6 @@ class SearchViewModel @AssistedInject constructor(
      * Activate a tag filter without touching the search field
      */
     private fun onSelectTag(tag: String) {
-        deselectAllItems()
         _uiState.update { it.copy(tagFilterOption = tag).withSearchLoadingIfActive() }
         launchSearch(_uiState.value.searchText)
     }
@@ -616,7 +526,6 @@ class SearchViewModel @AssistedInject constructor(
      * Clear the tag filter, falling back to a plain text search or the pre-search state
      */
     private fun onClearTagFilter() {
-        deselectAllItems()
         _uiState.update { it.copy(tagFilterOption = null).withSearchLoadingIfActive() }
         launchSearch(_uiState.value.searchText)
     }

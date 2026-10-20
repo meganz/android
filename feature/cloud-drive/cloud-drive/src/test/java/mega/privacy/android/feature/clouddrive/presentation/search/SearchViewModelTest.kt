@@ -10,7 +10,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -24,7 +23,6 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedFileNode
-import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.search.DateFilterOption
@@ -54,10 +52,10 @@ import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchF
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiAction
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
-import mega.privacy.android.shared.nodes.mapper.NodeUiItemMapper
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
-import mega.privacy.android.shared.nodes.model.NodeUiItem
+import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -84,7 +82,7 @@ import org.mockito.kotlin.whenever
 class SearchViewModelTest {
     private val searchUseCase: SearchUseCase = mock()
     private val cancelCancelTokenUseCase: CancelCancelTokenUseCase = mock()
-    private val nodeUiItemMapper: NodeUiItemMapper = mock()
+    private val nodeViewItemMapper: NodeViewItemMapper = mock()
     private val typeFilterToSearchMapper: TypeFilterToSearchMapper = mock()
     private val setCloudSortOrderUseCase: SetCloudSortOrder = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
@@ -115,7 +113,7 @@ class SearchViewModelTest {
         reset(
             searchUseCase,
             cancelCancelTokenUseCase,
-            nodeUiItemMapper,
+            nodeViewItemMapper,
             monitorNodeUpdatesByIdUseCase,
             nodeSourceTypeToSearchTargetMapper,
             saveRecentSearchUseCase,
@@ -134,7 +132,7 @@ class SearchViewModelTest {
         args = args,
         searchUseCase = searchUseCase,
         cancelCancelTokenUseCase = cancelCancelTokenUseCase,
-        nodeUiItemMapper = nodeUiItemMapper,
+        nodeViewItemMapper = nodeViewItemMapper,
         typeFilterToSearchMapper = typeFilterToSearchMapper,
         setCloudSortOrderUseCase = setCloudSortOrderUseCase,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
@@ -158,25 +156,19 @@ class SearchViewModelTest {
     private fun setupTestData(
         items: List<TypedNode> = emptyList(),
     ) {
-        val nodeUiItems = items.map { node ->
-            NodeUiItem(
-                node = node,
-                isSelected = false
-            )
-        }
+        val nodeItems = items.map { node -> NodeViewItem(node = node) }
         runBlocking {
             whenever(
-                nodeUiItemMapper(
+                nodeViewItemMapper(
                     nodeList = any(),
-                    existingItems = anyOrNull(),
                     nodeSourceType = any(),
-                    isPublicNodes = any(),
-                    showPublicLinkCreationTime = any(),
                     highlightedNodeId = anyOrNull(),
+                    isHiddenNodesEnabled = any(),
                     highlightedNames = anyOrNull(),
                     isContactVerificationOn = any(),
+                    isPublicNodes = any(),
                 )
-            ).thenReturn(nodeUiItems)
+            ).thenReturn(nodeItems)
             whenever(searchUseCase(any(), any(), any())).thenReturn(items)
         }
 
@@ -378,7 +370,7 @@ class SearchViewModelTest {
         val underTest = createViewModel()
         advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
         advanceUntilIdle()
-        reset(searchUseCase, nodeUiItemMapper, typeFilterToSearchMapper)
+        reset(searchUseCase, nodeViewItemMapper, typeFilterToSearchMapper)
         whenever(
             searchUseCase(
                 parentHandle = any(),
@@ -829,89 +821,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `test that ItemClicked action in normal mode triggers file open event`() = runTest {
-        val underTest = createViewModel()
-
-        val fileNode = mock<TypedFileNode>()
-        val nodeUiItem = NodeUiItem<TypedNode>(
-            node = fileNode,
-            isSelected = false
-        )
-
-        underTest.processAction(SearchUiAction.ItemClicked(nodeUiItem))
-
-        underTest.uiState.test {
-            val updatedState = awaitItem()
-            assertThat(updatedState.openedFileNode).isEqualTo(fileNode)
-        }
-    }
-
-    @Test
-    fun `test that ItemClicked action in normal mode navigates to folder`() = runTest {
-        val underTest = createViewModel()
-
-        val folderNode = mock<TypedFolderNode>()
-        val nodeUiItem = NodeUiItem<TypedNode>(
-            node = folderNode,
-            isSelected = false
-        )
-
-        underTest.processAction(SearchUiAction.ItemClicked(nodeUiItem))
-
-        underTest.uiState.test {
-            val updatedState = awaitItem()
-            assertThat(updatedState.navigateToFolderEvent).isEqualTo(triggered(folderNode))
-        }
-    }
-
-    @Test
-    fun `test that NavigateToFolderEventConsumed action clear event`() = runTest {
-        val underTest = createViewModel()
-
-        val folderNode = mock<TypedFolderNode>()
-        val nodeUiItem = NodeUiItem<TypedNode>(
-            node = folderNode,
-            isSelected = false
-        )
-
-        underTest.processAction(SearchUiAction.ItemClicked(nodeUiItem))
-        advanceUntilIdle()
-        underTest.processAction(SearchUiAction.NavigateToFolderEventConsumed)
-
-        underTest.uiState.test {
-            val updatedState = awaitItem()
-            assertThat(updatedState.navigateToFolderEvent).isEqualTo(consumed())
-        }
-    }
-
-
-    @Test
-    fun `test that ItemClicked action on a folder triggers folder navigation when source type is folder link`() =
-        runTest {
-            setupTestData()
-            val underTest = createViewModel(
-                args = SearchViewModel.Args(
-                    parentHandle = parentHandle,
-                    nodeSourceType = NodeSourceType.FOLDER_LINK,
-                    folderLinkUrl = "https://mega.nz/folder/abc#key",
-                )
-            )
-
-            val folderNode = mock<TypedFolderNode> {
-                on { id }.thenReturn(NodeId(456L))
-            }
-            underTest.processAction(
-                SearchUiAction.ItemClicked(NodeUiItem(node = folderNode, isSelected = false))
-            )
-
-            underTest.uiState.test {
-                val state = awaitItem()
-                assertThat(state.navigateToFolderEvent).isEqualTo(triggered(folderNode))
-                assertThat(state.folderLinkUrl).isEqualTo("https://mega.nz/folder/abc#key")
-            }
-        }
-
-    @Test
     fun `test that search maps items as public nodes when source type is folder link`() =
         runTest {
             val typedFileNode = mock<TypedFileNode> {
@@ -932,15 +841,14 @@ class SearchViewModelTest {
             advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
             advanceUntilIdle()
 
-            verify(nodeUiItemMapper)(
+            verify(nodeViewItemMapper)(
                 nodeList = any(),
-                existingItems = anyOrNull(),
                 nodeSourceType = eq(NodeSourceType.FOLDER_LINK),
-                isPublicNodes = eq(true),
-                showPublicLinkCreationTime = any(),
                 highlightedNodeId = anyOrNull(),
+                isHiddenNodesEnabled = any(),
                 highlightedNames = anyOrNull(),
                 isContactVerificationOn = any(),
+                isPublicNodes = eq(true),
             )
         }
 
@@ -988,26 +896,6 @@ class SearchViewModelTest {
                 assertThat(state.showHiddenNodes).isTrue()
             }
         }
-
-    @Test
-    fun `test that OpenedFileNodeHandled action clear event`() = runTest {
-        val underTest = createViewModel()
-
-        val fileNode = mock<TypedFileNode>()
-        val nodeUiItem = NodeUiItem<TypedNode>(
-            node = fileNode,
-            isSelected = false
-        )
-
-        underTest.processAction(SearchUiAction.ItemClicked(nodeUiItem))
-        advanceUntilIdle()
-        underTest.processAction(SearchUiAction.OpenedFileNodeHandled)
-
-        underTest.uiState.test {
-            val updatedState = awaitItem()
-            assertThat(updatedState.openedFileNode).isNull()
-        }
-    }
 
     @Test
     fun `test that setCloudSortOrder calls use case and refetches sort order`() = runTest {
@@ -1060,164 +948,6 @@ class SearchViewModelTest {
         underTest.uiState.test {
             val updatedState = awaitItem() // State after monitorViewType flow emits
             assertThat(updatedState.currentViewType).isEqualTo(ViewType.LIST)
-        }
-    }
-
-    @Test
-    fun `test that DeselectAllItems action deselects all items in state`() = runTest {
-        val node1 = mock<TypedNode> {
-            on { id } doReturn NodeId(1L)
-        }
-        val node2 = mock<TypedNode> {
-            on { id } doReturn NodeId(2L)
-        }
-
-        setupTestData(listOf(node1, node2))
-        val underTest = createViewModel()
-
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-        // Wait for initial loading to complete
-        testScheduler.advanceUntilIdle()
-
-        underTest.processAction(SearchUiAction.SelectAllItems)
-        testScheduler.advanceUntilIdle()
-
-        underTest.processAction(SearchUiAction.DeselectAllItems)
-        testScheduler.advanceUntilIdle()
-
-        val updatedState = underTest.uiState.value
-        assertThat(updatedState.isInSelectionMode).isFalse()
-        assertThat(updatedState.items[0].isSelected).isFalse()
-        assertThat(updatedState.items[1].isSelected).isFalse()
-    }
-
-    @Test
-    fun `test that SelectAllItems selects all items when nodes are fully loaded`() = runTest {
-        val node1 = mock<TypedNode> {
-            on { id } doReturn NodeId(1L)
-        }
-        val node2 = mock<TypedNode> {
-            on { id } doReturn NodeId(2L)
-        }
-
-        setupTestData(listOf(node1, node2))
-        val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-        // Wait for initial loading to complete
-        testScheduler.advanceUntilIdle()
-
-        // Verify we're in fully loaded state
-        val fullyLoadedState = underTest.uiState.value
-        assertThat(fullyLoadedState.nodesLoadingState).isEqualTo(NodesLoadingState.FullyLoaded)
-
-        underTest.processAction(SearchUiAction.SelectAllItems)
-        // Advance the coroutine to let it execute
-        testScheduler.advanceUntilIdle()
-
-        val stateAfterSelectAll = underTest.uiState.value
-        assertThat(stateAfterSelectAll.isInSelectionMode).isTrue()
-        assertThat(stateAfterSelectAll.items[0].isSelected).isTrue()
-        assertThat(stateAfterSelectAll.items[1].isSelected).isTrue()
-    }
-
-    @Test
-    fun `test that toggleItemSelection removes item from selection when already selected`() =
-        runTest {
-            val node1 = mock<TypedNode> {
-                on { id } doReturn NodeId(1L)
-            }
-
-            setupTestData(listOf(node1))
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-            underTest.uiState.test {
-                awaitItem()
-                val loadedState = awaitItem()
-
-                val nodeUiItem1 = loadedState.items[0]
-                underTest.processAction(SearchUiAction.ItemLongClicked(nodeUiItem1))
-                val stateAfterSelection = awaitItem()
-
-                val updatedNodeUiItem1 = stateAfterSelection.items[0]
-                underTest.processAction(SearchUiAction.ItemLongClicked(updatedNodeUiItem1))
-                val updatedState = awaitItem()
-
-                assertThat(updatedState.isInSelectionMode).isFalse()
-                assertThat(updatedState.items[0].isSelected).isFalse()
-            }
-        }
-
-    @Test
-    fun `test that isInSelectionMode is true when items are selected`() = runTest {
-        val node1 = mock<TypedNode> {
-            on { id } doReturn NodeId(1L)
-        }
-
-        setupTestData(listOf(node1))
-        val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-        underTest.uiState.test {
-            awaitItem()
-            val loadedState = awaitItem()
-
-            val nodeUiItem1 = loadedState.items[0]
-            underTest.processAction(SearchUiAction.ItemLongClicked(nodeUiItem1))
-            val state = awaitItem()
-
-            assertThat(state.isInSelectionMode).isTrue()
-        }
-    }
-
-    @Test
-    fun `test that isInSelectionMode is false when no items are selected`() = runTest {
-        val node1 = mock<TypedNode> {
-            on { id } doReturn NodeId(1L)
-        }
-
-        setupTestData(listOf(node1))
-        val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-        underTest.uiState.test {
-            awaitItem()
-            val loadedState = awaitItem()
-
-            assertThat(loadedState.isInSelectionMode).isFalse()
-        }
-    }
-
-    @Test
-    fun `test that multiple items can be selected`() = runTest {
-        val node1 = mock<TypedNode> {
-            on { id } doReturn NodeId(1L)
-        }
-        val node2 = mock<TypedNode> {
-            on { id } doReturn NodeId(2L)
-        }
-
-        setupTestData(listOf(node1, node2))
-        val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-        underTest.uiState.test {
-            awaitItem()
-            val loadedState = awaitItem()
-
-            val nodeUiItem1 = loadedState.items[0]
-            underTest.processAction(SearchUiAction.ItemLongClicked(nodeUiItem1))
-            awaitItem()
-
-            val nodeUiItem2 = loadedState.items[1]
-            underTest.processAction(SearchUiAction.ItemLongClicked(nodeUiItem2))
-            val updatedState = awaitItem()
-
-            assertThat(updatedState.isInSelectionMode).isTrue()
-            assertThat(updatedState.items[0].isSelected).isTrue()
-            assertThat(updatedState.items[1].isSelected).isTrue()
         }
     }
 
@@ -1661,19 +1391,18 @@ class SearchViewModelTest {
                 }
             }
             whenever(
-                nodeUiItemMapper(
+                nodeViewItemMapper(
                     nodeList = any(),
-                    existingItems = anyOrNull(),
                     nodeSourceType = any(),
-                    isPublicNodes = any(),
-                    showPublicLinkCreationTime = any(),
                     highlightedNodeId = anyOrNull(),
+                    isHiddenNodesEnabled = any(),
                     highlightedNames = anyOrNull(),
                     isContactVerificationOn = any(),
+                    isPublicNodes = any(),
                 )
             ).doSuspendableAnswer { invocation ->
                 invocation.getArgument<List<TypedNode>>(0)
-                    .map { NodeUiItem(node = it, isSelected = false) }
+                    .map { NodeViewItem(node = it) }
             }
 
             val underTest = createViewModel()
@@ -2099,155 +1828,79 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `test that monitorNodeUpdates keeps selected items when search results are refreshed`() =
+    fun `test that search results exclude sensitive items when hidden nodes are enabled and not shown`() =
         runTest {
-            val node1 = mock<TypedNode> {
-                on { id } doReturn NodeId(1L)
-            }
-            val node2 = mock<TypedNode> {
-                on { id } doReturn NodeId(2L)
-            }
-            setupTestData(listOf(node1, node2))
-            val nodeUpdates = MutableSharedFlow<NodeChanges>()
-            whenever(
-                monitorNodeUpdatesByIdUseCase(
-                    NodeId(parentHandle),
-                    nodeSourceType,
-                    acceptAllUpdates = true
-                )
-            ).thenReturn(nodeUpdates)
-            whenever(
-                nodeUiItemMapper(
-                    nodeList = any(),
-                    existingItems = anyOrNull(),
-                    nodeSourceType = any(),
-                    isPublicNodes = any(),
-                    showPublicLinkCreationTime = any(),
-                    highlightedNodeId = anyOrNull(),
-                    highlightedNames = anyOrNull(),
-                    isContactVerificationOn = any(),
-                )
-            ).thenAnswer { invocation ->
-                val existingItems = invocation.getArgument<List<NodeUiItem<TypedNode>>?>(1)
-                val selectedIds = existingItems.orEmpty()
-                    .filter { it.isSelected }
-                    .map { it.node.id }
-                listOf(node1, node2).map { node ->
-                    NodeUiItem(node = node, isSelected = node.id in selectedIds)
-                }
-            }
+            val visibleNode = mock<TypedFileNode> { on { id } doReturn NodeId(1L) }
+            val sensitiveNode = mock<TypedFileNode> { on { id } doReturn NodeId(2L) }
+            stubSensitiveResults(visibleNode, sensitiveNode)
+            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
+            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
+
             val underTest = createViewModel()
             underTest.processAction(SearchUiAction.UpdateSearchText("test"))
             advanceUntilIdle()
-            underTest.processAction(
-                SearchUiAction.ItemLongClicked(underTest.uiState.value.items[0])
-            )
 
-            underTest.uiState.test {
-                nodeUpdates.emit(NodeChanges.Attributes)
-                advanceUntilIdle()
-
-                verify(searchUseCase, times(2)).invoke(
-                    parentHandle = any(),
-                    nodeSourceType = any(),
-                    searchParameters = any(),
-                )
-                val state = expectMostRecentItem()
-                assertThat(state.isInSelectionMode).isTrue()
-                assertThat(state.items[0].isSelected).isTrue()
-                assertThat(state.items[1].isSelected).isFalse()
-            }
+            assertThat(underTest.uiState.value.items.map { it.node.id }).containsExactly(NodeId(1L))
         }
 
     @Test
-    fun `test that SelectFilter exits selection mode when a filter is applied`() = runTest {
-        val underTest = createViewModelInSelectionMode()
+    fun `test that search results keep sensitive items when hidden items are shown`() = runTest {
+        val visibleNode = mock<TypedFileNode> { on { id } doReturn NodeId(1L) }
+        val sensitiveNode = mock<TypedFileNode> { on { id } doReturn NodeId(2L) }
+        stubSensitiveResults(visibleNode, sensitiveNode)
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
+        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
 
-        underTest.uiState.test {
-            underTest.processAction(
-                SearchUiAction.SelectFilter(SearchFilterResult.Type(TypeFilterOption.Video))
-            )
-            advanceUntilIdle()
-
-            val state = expectMostRecentItem()
-            assertThat(state.isInSelectionMode).isFalse()
-            assertThat(state.items.none { it.isSelected }).isTrue()
-        }
-    }
-
-    @Test
-    fun `test that SelectTag exits selection mode when a tag filter is applied`() = runTest {
-        val underTest = createViewModelInSelectionMode()
-
-        underTest.uiState.test {
-            underTest.processAction(SearchUiAction.SelectTag("tag"))
-            advanceUntilIdle()
-
-            val state = expectMostRecentItem()
-            assertThat(state.isInSelectionMode).isFalse()
-            assertThat(state.items.none { it.isSelected }).isTrue()
-        }
-    }
-
-    @Test
-    fun `test that ClearTagFilter exits selection mode when the tag filter is cleared`() = runTest {
-        val underTest = createViewModelInSelectionMode()
-        underTest.processAction(SearchUiAction.SelectTag("tag"))
-        advanceUntilIdle()
-        underTest.processAction(SearchUiAction.ItemLongClicked(underTest.uiState.value.items[0]))
-        assertThat(underTest.uiState.value.isInSelectionMode).isTrue()
-
-        underTest.uiState.test {
-            underTest.processAction(SearchUiAction.ClearTagFilter)
-            advanceUntilIdle()
-
-            val state = expectMostRecentItem()
-            assertThat(state.isInSelectionMode).isFalse()
-            assertThat(state.items.none { it.isSelected }).isTrue()
-        }
-    }
-
-    /**
-     * Search results with the first item selected. The mapper carries the selection of
-     * [NodeUiItemMapper]'s existing items over, so any refresh keeps it unless it is cleared.
-     */
-    private fun TestScope.createViewModelInSelectionMode(): SearchViewModel {
-        val node1 = mock<TypedNode> {
-            on { id } doReturn NodeId(1L)
-        }
-        val node2 = mock<TypedNode> {
-            on { id } doReturn NodeId(2L)
-        }
-        setupTestData(listOf(node1, node2))
-        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
-        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
-        runBlocking {
-            whenever(
-                nodeUiItemMapper(
-                    nodeList = any(),
-                    existingItems = anyOrNull(),
-                    nodeSourceType = any(),
-                    isPublicNodes = any(),
-                    showPublicLinkCreationTime = any(),
-                    highlightedNodeId = anyOrNull(),
-                    highlightedNames = anyOrNull(),
-                    isContactVerificationOn = any(),
-                )
-            ).thenAnswer { invocation ->
-                val existingItems = invocation.getArgument<List<NodeUiItem<TypedNode>>?>(1)
-                val selectedIds = existingItems.orEmpty()
-                    .filter { it.isSelected }
-                    .map { it.node.id }
-                listOf(node1, node2).map { node ->
-                    NodeUiItem(node = node, isSelected = node.id in selectedIds)
-                }
-            }
-        }
         val underTest = createViewModel()
         underTest.processAction(SearchUiAction.UpdateSearchText("test"))
         advanceUntilIdle()
-        underTest.processAction(SearchUiAction.ItemLongClicked(underTest.uiState.value.items[0]))
-        assertThat(underTest.uiState.value.isInSelectionMode).isTrue()
-        return underTest
+
+        assertThat(underTest.uiState.value.items.map { it.node.id })
+            .containsExactly(NodeId(1L), NodeId(2L)).inOrder()
+    }
+
+    @Test
+    fun `test that search runs again when hidden node settings change after results are shown`() =
+        runTest {
+            val node = mock<TypedFileNode> { on { id } doReturn NodeId(1L) }
+            setupTestData(listOf(node))
+            val showHiddenItems = MutableSharedFlow<Boolean>(replay = 1)
+            showHiddenItems.emit(false)
+            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
+            whenever(monitorShowHiddenItemsUseCase()).thenReturn(showHiddenItems)
+
+            val underTest = createViewModel()
+            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
+            advanceUntilIdle()
+            showHiddenItems.emit(true)
+            advanceUntilIdle()
+
+            verify(searchUseCase, times(2)).invoke(
+                parentHandle = any(),
+                nodeSourceType = any(),
+                searchParameters = any(),
+            )
+            assertThat(underTest.uiState.value.showHiddenNodes).isTrue()
+        }
+
+    private fun stubSensitiveResults(visibleNode: TypedFileNode, sensitiveNode: TypedFileNode) {
+        val items = listOf(
+            NodeViewItem<TypedNode>(node = visibleNode),
+            NodeViewItem<TypedNode>(node = sensitiveNode, isSensitive = true),
+        )
+        setupTestData(listOf(visibleNode, sensitiveNode))
+        runBlocking {
+            whenever(
+                nodeViewItemMapper(
+                    nodeList = any(),
+                    nodeSourceType = any(),
+                    highlightedNodeId = anyOrNull(),
+                    isHiddenNodesEnabled = any(),
+                    highlightedNames = anyOrNull(),
+                    isContactVerificationOn = any(),
+                    isPublicNodes = any(),
+                )
+            ).thenReturn(items)
+        }
     }
 }

@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -27,11 +27,14 @@ import mega.privacy.android.core.nodecomponents.action.HandleNodeAction3
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.action.NodeSourceData
 import mega.privacy.android.core.nodecomponents.action.rememberMultiNodeActionHandler
+import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionActionsEffect
 import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionModeBottomBar
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
+import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchFilterType
@@ -50,6 +53,7 @@ import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.components.rememberDynamicSpanCount
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.search.presentation.SearchShellScaffold
 import mega.privacy.android.shared.search.presentation.model.SearchEmptyContent
@@ -77,8 +81,18 @@ fun SearchScreen(
         viewModel = nodeOptionsActionViewModel,
         megaNavigator = megaNavigator,
     )
-    BackHandler(enabled = uiState.isInSelectionMode) {
-        viewModel.processAction(SearchUiAction.DeselectAllItems)
+    val selection = rememberNodeSelection(
+        items = uiState.items,
+        loadingState = uiState.nodesLoadingState,
+    )
+    NodeSelectionActionsEffect(
+        selection = selection,
+        nodeSourceType = uiState.nodeSourceType,
+        uiState = nodeActionState,
+        onIntent = nodeOptionsActionViewModel::processIntent,
+    )
+    BackHandler(enabled = selection.isInSelectionMode) {
+        selection.deselectAll()
     }
     val isListView = uiState.currentViewType == ViewType.LIST
     val spanCount = rememberDynamicSpanCount(isListView = isListView)
@@ -87,6 +101,7 @@ fun SearchScreen(
     var showSortBottomSheet by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val localKeyboardController = LocalSoftwareKeyboardController.current
+    var openedFileNode: TypedFileNode? by remember { mutableStateOf(null) }
 
     SearchShellScaffold(
         modifier = modifier,
@@ -107,35 +122,32 @@ fun SearchScreen(
         onClearRecentSearches = { viewModel.processAction(SearchUiAction.ClearRecentSearches) },
         onTagSelected = {
             Analytics.tracker.trackEvent(SearchTagChipPressedEvent)
+            selection.deselectAll()
             viewModel.processAction(SearchUiAction.SelectTag(it))
         },
         onTagFilterCleared = {
             Analytics.tracker.trackEvent(SearchTagFilterRemovedEvent)
+            selection.deselectAll()
             viewModel.processAction(SearchUiAction.ClearTagFilter)
         },
         filterOptionsProvider = viewModel::filterOptions,
         onFilterChipClicked = { filterId -> trackFilterChipPressed(filterId) },
-        onFilterOptionSelected = viewModel::onFilterOptionSelected,
-        topBarOverride = if (uiState.isInSelectionMode) {
-            {
-                NodeSelectionModeAppBar(
-                    count = uiState.selectedItemsCount,
-                    isAllSelected = uiState.isAllSelected,
-                    isSelecting = false,
-                    onSelectAllClicked = { viewModel.processAction(SearchUiAction.SelectAllItems) },
-                    onCancelSelectionClicked = { viewModel.processAction(SearchUiAction.DeselectAllItems) }
-                )
-            }
+        onFilterOptionSelected = { filterId, optionId ->
+            selection.deselectAll()
+            viewModel.onFilterOptionSelected(filterId, optionId)
+        },
+        topBarOverride = if (selection.isInSelectionMode) {
+            { NodeSelectionModeAppBar(selection = selection) }
         } else null,
         bottomBar = {
             @SuppressLint("ComposeViewModelForwarding")
             NodeSelectionModeBottomBar(
                 availableActions = nodeActionState.availableActions,
                 visibleActions = nodeActionState.visibleActions,
-                visible = nodeActionState.visibleActions.isNotEmpty() && uiState.isInSelectionMode,
+                visible = nodeActionState.visibleActions.isNotEmpty() && selection.isInSelectionMode,
                 multiNodeActionHandler = selectionModeActionHandler,
-                selectedNodes = uiState.selectedNodes,
-                isSelecting = false,
+                selectedNodes = selection.selectedNodes,
+                isSelecting = selection.isSelecting,
             )
         },
         loadingContent = {
@@ -163,53 +175,47 @@ fun SearchScreen(
             items = uiState.items,
             highlightText = uiState.searchedQuery,
             isNextPageLoading = uiState.nodesLoadingState == NodesLoadingState.PartiallyLoaded,
-            isHiddenNodesEnabled = uiState.isHiddenNodesEnabled,
-            showHiddenNodes = uiState.showHiddenNodes,
-            onMenuClicked = { nodeUiItem ->
+            onMenuClicked = { node ->
                 localKeyboardController?.hide()
                 navigationHandler.navigate(
                     NodeOptionsBottomSheetNavKey(
-                        nodeHandle = nodeUiItem.id.longValue,
+                        nodeHandle = node.id.longValue,
                         nodeSourceType = uiState.nodeSourceType
                     )
                 )
             },
-            onItemClicked = {
+            onItemClicked = { node ->
                 localKeyboardController?.hide()
-                viewModel.processAction(SearchUiAction.ItemClicked(it))
+                if (selection.isInSelectionMode) {
+                    selection.toggle(node.id)
+                } else if (node is TypedFileNode) {
+                    openedFileNode = node
+                } else if (node is TypedFolderNode) {
+                    if (uiState.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+                        navigationHandler.navigate(
+                            FolderLinkNavKey(
+                                uriString = uiState.folderLinkUrl,
+                                entryFolderHandle = node.id.longValue,
+                            )
+                        )
+                    } else {
+                        navigationHandler.navigate(
+                            CloudDriveNavKey(
+                                nodeHandle = node.id.longValue,
+                                nodeName = node.name,
+                                nodeSourceType = uiState.nodeSourceType
+                            )
+                        )
+                    }
+                }
             },
-            onLongClicked = { nodeUiItem ->
-                viewModel.processAction(SearchUiAction.ItemLongClicked(nodeUiItem))
-            },
+            onLongClicked = { selection.toggle(it.id) },
             sortConfiguration = uiState.selectedSortConfiguration,
             isListView = isListView,
             showSortOrder = false,
             showChangeViewType = false,
-            inSelectionMode = uiState.isInSelectionMode,
-            isContactVerificationOn = uiState.isContactVerificationOn
+            nodeSelectionState = selection.state,
         )
-    }
-
-    EventEffect(
-        event = uiState.navigateToFolderEvent,
-        onConsumed = { viewModel.processAction(SearchUiAction.NavigateToFolderEventConsumed) }
-    ) { node ->
-        if (uiState.nodeSourceType == NodeSourceType.FOLDER_LINK) {
-            navigationHandler.navigate(
-                FolderLinkNavKey(
-                    uriString = uiState.folderLinkUrl,
-                    entryFolderHandle = node.id.longValue,
-                )
-            )
-        } else {
-            navigationHandler.navigate(
-                CloudDriveNavKey(
-                    nodeHandle = node.id.longValue,
-                    nodeName = node.name,
-                    nodeSourceType = uiState.nodeSourceType
-                )
-            )
-        }
     }
 
     EventEffect(
@@ -219,33 +225,12 @@ fun SearchScreen(
         navigationHandler.back()
     }
 
-    LaunchedEffect(uiState.selectedItemsCount) {
-        nodeOptionsActionViewModel.updateSelectionModeAvailableActions(
-            uiState.selectedNodes.toSet(),
-            nodeSourceType = uiState.nodeSourceType
-        )
-    }
-
-    EventEffect(
-        event = nodeActionState.actionTriggeredEvent,
-        onConsumed = nodeOptionsActionViewModel::resetActionTriggered
-    ) {
-        viewModel.processAction(SearchUiAction.DeselectAllItems)
-    }
-
-    EventEffect(
-        event = nodeActionState.dismissEvent,
-        onConsumed = nodeOptionsActionViewModel::resetDismiss
-    ) {
-        viewModel.processAction(SearchUiAction.DeselectAllItems)
-    }
-
-    uiState.openedFileNode?.let { openedFileNode ->
+    openedFileNode?.let { fileNode ->
         HandleNodeAction3(
-            typedFileNode = openedFileNode,
+            typedFileNode = fileNode,
             snackBarHostState = snackbarHostState,
             coroutineScope = coroutineScope,
-            onActionHandled = { viewModel.processAction(SearchUiAction.OpenedFileNodeHandled) },
+            onActionHandled = { openedFileNode = null },
             nodeSourceData = if (uiState.nodeSourceType == NodeSourceType.FOLDER_LINK) {
                 NodeSourceData.FolderLink(url = uiState.folderLinkUrl)
             } else {
@@ -255,7 +240,7 @@ fun SearchScreen(
             sortOrder = uiState.selectedSortOrder,
             // Search results are not a playlist: an audio file opened from search plays as a
             // single track instead of queueing its parent folder.
-            isMediaQueueAvailable = openedFileNode.type !is AudioFileTypeInfo,
+            isMediaQueueAvailable = fileNode.type !is AudioFileTypeInfo,
             imageNodeIds = uiState.visibleMediaNodeIds,
             onNavigate = navigationHandler::navigate,
         )

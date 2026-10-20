@@ -26,7 +26,7 @@ import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 
 /**
- * Header View item for [NodesView] or [NodeGridView]
+ * Header View item
  * @param onSortOrderClick callback triggered when sort order is clicked
  * @param onChangeViewTypeClick callback triggered when view type toggle is clicked
  * @param onEnterMediaDiscoveryClick callback triggered when media discovery button is clicked

@@ -24,7 +24,7 @@ import mega.privacy.android.shared.nodes.model.TypedNodeItem
  * the selected ids are a subset of [items].
  *
  * @param T type of node
- * @property state the underlying selection, exposed for [mega.privacy.android.shared.nodes.components.NodesView]
+ * @property state the underlying selection
  * @property isInSelectionMode true while the user is selecting
  * @property isSelecting true while a select-all is waiting for the remaining pages to load
  * @property selectedCount number of selected ids
