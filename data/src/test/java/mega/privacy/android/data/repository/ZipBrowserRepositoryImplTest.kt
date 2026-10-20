@@ -18,6 +18,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
 import java.io.File
+import java.nio.file.Files
 import java.util.Enumeration
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -179,21 +180,47 @@ class ZipBrowserRepositoryImplTest {
         }
 
     @Test
-    fun `test that the unzipFile function returns false`() =
+    fun `test that the unzipFile function returns false when a zip entry escapes the unzip root`() =
         runTest {
             val testEnumeration = mock<Enumeration<out ZipEntry>>()
             val testZipFile = mock<ZipFile> {
                 on { entries() }.thenReturn(testEnumeration)
             }
 
-            val testPath = "zipFolder/"
-            val testEntry = initZipEntry(testPath, true)
+            val testEntry = initZipEntry("../escaped/", true)
 
             whenever(testEnumeration.hasMoreElements()).thenReturn(true, false)
             whenever(testEnumeration.nextElement()).thenReturn(testEntry)
 
-            val actual = underTest.unzipFile(testZipFile, testPath)
+            val unzipRootPath = File(temporaryFolder, "zipFile").absolutePath + File.separator
+            val actual = underTest.unzipFile(testZipFile, unzipRootPath)
+
             assertThat(actual).isFalse()
+            assertThat(File(temporaryFolder, "escaped").exists()).isFalse()
+        }
+
+    @Test
+    fun `test that the unzipFile function returns true when the unzip root path is reached through a symbolic link`() =
+        runTest {
+            val testEnumeration = mock<Enumeration<out ZipEntry>>()
+            val testZipFile = mock<ZipFile> {
+                on { entries() }.thenReturn(testEnumeration)
+            }
+
+            val testEntry = initZipEntry("zipFolder/", true)
+
+            whenever(testEnumeration.hasMoreElements()).thenReturn(true, false)
+            whenever(testEnumeration.nextElement()).thenReturn(testEntry)
+
+            val realRoot = File(temporaryFolder, "real").apply { mkdirs() }
+            val linkedRoot = File(temporaryFolder, "linked")
+            Files.createSymbolicLink(linkedRoot.toPath(), realRoot.toPath())
+
+            val unzipRootPath = File(linkedRoot, "zipFile").absolutePath + File.separator
+            val actual = underTest.unzipFile(testZipFile, unzipRootPath)
+
+            assertThat(actual).isTrue()
+            assertThat(File(realRoot, "zipFile${File.separator}zipFolder").exists()).isTrue()
         }
 
     @Test

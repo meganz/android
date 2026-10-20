@@ -109,11 +109,14 @@ class ZipBrowserRepositoryImpl @Inject constructor(
     override suspend fun unzipFile(zipFile: ZipFile, unzipRootPath: String): Boolean =
         withContext(ioDispatcher) {
             runCatching {
+                val root = File(unzipRootPath)
+                // /data/user/0 is a symlink to /data/data, so the root must be canonical like the destination.
+                val rootCanonicalPath = root.canonicalPath + File.separator
                 val zipEntries = zipFile.entries()
                 zipEntries.toList().forEach { zipEntry ->
-                    val zipDestination = File(unzipRootPath + zipEntry.name)
+                    val zipDestination = File(root, zipEntry.name)
                     val canonicalPath = zipDestination.canonicalPath
-                    if (canonicalPath.startsWith(unzipRootPath)) {
+                    if (canonicalPath.startsWith(rootCanonicalPath)) {
                         if (zipEntry.isDirectory) {
                             if (!zipDestination.exists()) {
                                 zipDestination.mkdirs()
