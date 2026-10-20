@@ -68,6 +68,7 @@ class NodeSourceUiPolicyRegistryImplTest {
     ) = NodeSourceUiPolicy(
         type = type,
         sortOptions = listOf(NodeSortOption.Name),
+        folderSortOptions = listOf(NodeSortOption.Name),
         legacyViewType = legacyViewType,
         searchPlaceholder = null,
     )

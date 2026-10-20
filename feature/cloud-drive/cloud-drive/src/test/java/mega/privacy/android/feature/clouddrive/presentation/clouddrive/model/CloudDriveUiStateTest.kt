@@ -9,6 +9,7 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import org.junit.jupiter.api.Test
 
 class CloudDriveUiStateTest {
@@ -151,6 +152,7 @@ class CloudDriveUiStateTest {
         hasMediaItems = hasMediaItems,
         selectedSortOrder = SortOrder.ORDER_DEFAULT_ASC,
         selectedSortConfiguration = NodeSortConfiguration.default,
+        sortOptions = listOf(NodeSortOption.Name),
         showContactNotVerifiedBanner = false,
         nodeSourceType = nodeSourceType,
         hasWritePermission = hasWritePermission,

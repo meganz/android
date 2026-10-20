@@ -44,6 +44,7 @@ object BuiltInNodeSourceUiPolicies {
         uiPolicy(
             type = NodeSourceType.LINKS,
             sortOptions = listOf(Name, Favourite, Label, LinkCreated, Modified, Size),
+            folderSortOptions = defaultSortOptions,
             legacyViewType = NodeSourceTypeInt.LINKS_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_links,
         ),
@@ -60,12 +61,14 @@ object BuiltInNodeSourceUiPolicies {
         uiPolicy(
             type = NodeSourceType.OUTGOING_SHARES,
             sortOptions = listOf(Name, Favourite, Label, ShareCreated, Modified, Size),
+            folderSortOptions = defaultSortOptions,
             legacyViewType = NodeSourceTypeInt.OUTGOING_SHARES_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_outgoing_shares,
         ),
         uiPolicy(
             type = NodeSourceType.INCOMING_SHARES,
             sortOptions = listOf(Name, Created, Modified, Size),
+            folderSortOptions = defaultSortOptions,
             legacyViewType = NodeSourceTypeInt.INCOMING_SHARES_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_incoming_shares,
         ),
@@ -139,11 +142,13 @@ object BuiltInNodeSourceUiPolicies {
     private fun uiPolicy(
         type: NodeSourceType,
         sortOptions: List<NodeSortOption> = defaultSortOptions,
+        folderSortOptions: List<NodeSortOption> = sortOptions,
         legacyViewType: Int? = null,
         @StringRes searchPlaceholder: Int? = sharedR.string.search_bar_placeholder_text,
     ) = NodeSourceUiPolicy(
         type = type,
         sortOptions = sortOptions,
+        folderSortOptions = folderSortOptions,
         legacyViewType = legacyViewType,
         searchPlaceholder = searchPlaceholder,
     )

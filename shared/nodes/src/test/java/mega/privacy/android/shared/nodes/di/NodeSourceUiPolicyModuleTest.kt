@@ -52,6 +52,26 @@ class NodeSourceUiPolicyModuleTest {
     }
 
     /**
+     * Folders inside a shared source are ordinary folders, so they use the Cloud Drive options.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInTypes")
+    fun `test that folderSortOptions matches the Cloud Drive options for shared sources`(
+        type: NodeSourceType,
+    ) {
+        val sharedTypes = setOf(
+            NodeSourceType.INCOMING_SHARES,
+            NodeSourceType.OUTGOING_SHARES,
+            NodeSourceType.LINKS,
+        )
+        val expectedSourceType = if (type in sharedTypes) NodeSourceType.CLOUD_DRIVE else type
+
+        assertThat(registry[type].folderSortOptions)
+            .containsExactlyElementsIn(NodeSortOption.getOptionsForSourceType(expectedSourceType))
+            .inOrder()
+    }
+
+    /**
      * Copy of NodeSourceTypeToViewTypeMapper. The mapper is in :core:ui-components:node-components,
      * which this module cannot see.
      */

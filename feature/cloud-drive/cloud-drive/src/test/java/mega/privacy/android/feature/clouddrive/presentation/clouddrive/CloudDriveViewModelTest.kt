@@ -70,6 +70,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.InactivityPurgeBannerCloseButtonPressedEvent
 import mega.privacy.mobile.analytics.event.InactivityPurgeBannerDisplayedEvent
@@ -128,6 +130,8 @@ class CloudDriveViewModelTest {
     private val monitorAccountInactivityUseCase = mock<MonitorAccountInactivityUseCase>()
     private val acknowledgeLastPurgeUseCase = mock<AcknowledgeLastPurgeUseCase>()
     private val suppressPurgeTimestampUseCase = mock<SuppressPurgeTimestampUseCase>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val offlineMode = MutableStateFlow(false)
@@ -232,6 +236,7 @@ class CloudDriveViewModelTest {
             monitorFolderSortOrderUseCase = monitorFolderSortOrderUseCase,
             setFolderViewTypeUseCase = setFolderViewTypeUseCase,
             setFolderSortOrderUseCase = setFolderSortOrderUseCase,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             monitorOfflineModeUseCase = monitorOfflineModeUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             args = args,
@@ -334,6 +339,20 @@ class CloudDriveViewModelTest {
                     nodeSourceType = args.nodeSourceType,
                     currentViewType = ViewType.LIST
                 )
+            )
+        }
+    }
+
+    @Test
+    fun `test that sortOptions is the folderSortOptions of the node source policy`() = runTest {
+        setupTestData(emptyList(), NodeSourceType.INCOMING_SHARES)
+        val underTest =
+            createViewModel(nodeHandle = 123L, nodeSourceType = NodeSourceType.INCOMING_SHARES)
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.INCOMING_SHARES].folderSortOptions
             )
         }
     }

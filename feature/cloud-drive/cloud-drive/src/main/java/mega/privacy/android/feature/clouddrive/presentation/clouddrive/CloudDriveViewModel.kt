@@ -84,6 +84,7 @@ import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.TypedNodeItem
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.InactivityPurgeBannerCloseButtonPressedEvent
 import mega.privacy.mobile.analytics.event.InactivityPurgeBannerDisplayedEvent
@@ -112,6 +113,7 @@ import timber.log.Timber
  * @property getNodeAccessPermission
  * @property monitorSortCloudOrderUseCase
  * @property containsMediaItemUseCase
+ * @property nodeSourceUiPolicyRegistry
  * @property args
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -144,6 +146,7 @@ class CloudDriveViewModel @AssistedInject constructor(
     private val monitorFolderSortOrderUseCase: MonitorFolderSortOrderUseCase,
     private val setFolderViewTypeUseCase: SetFolderViewTypeUseCase,
     private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase,
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @Assisted private val args: Args,
@@ -204,10 +207,13 @@ class CloudDriveViewModel @AssistedInject constructor(
                 navigateBack = stateUpdates.navigateBackEvent,
                 selectedSortOrder = stateUpdates.sortOrder,
                 selectedSortConfiguration = stateUpdates.sortConfiguration,
+                sortOptions = folderSortOptions,
                 inactivityMonths = accountInactivity?.inactivityMonths,
                 purgeTimestamp = accountInactivity?.purgeTimestamp,
             )
         }
+
+    private val folderSortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].folderSortOptions
 
     private fun stateDataFlow(): Flow<StateData> = currentFolderIdFlow.flatMapLatest { folderId ->
         val nodeInBackups = isNodeInBackups(folderId)

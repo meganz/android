@@ -408,7 +408,7 @@ internal fun CloudDriveContent(
                 if (showSortBottomSheet) {
                     SortBottomSheet(
                         title = stringResource(sharedR.string.action_sort_by_header),
-                        options = NodeSortOption.getOptionsForSourceType(uiState.nodeSourceType.sortOptionsSourceType()),
+                        options = uiState.sortOptions,
                         sheetState = sortBottomSheetState,
                         selectedSort = SortBottomSheetResult(
                             sortOptionItem = uiState.selectedSortConfiguration.sortOption,

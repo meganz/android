@@ -34,6 +34,7 @@ class NodeSourceTypeToViewTypeMapperTest {
         val featurePolicy = NodeSourceUiPolicy(
             type = featureSource,
             sortOptions = emptyList(),
+            folderSortOptions = emptyList(),
             legacyViewType = NodeSourceTypeInt.FILE_BROWSER_ADAPTER,
             searchPlaceholder = null,
         )

@@ -10,6 +10,7 @@ import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.TypedNodeItem
 
 /**
@@ -96,6 +97,7 @@ sealed interface CloudDriveUiState {
         val hasMediaItems: Boolean,
         val selectedSortOrder: SortOrder,
         val selectedSortConfiguration: NodeSortConfiguration,
+        val sortOptions: List<NodeSortOption>,
         val showContactNotVerifiedBanner: Boolean,
         override val nodeSourceType: NodeSourceType,
         val hasWritePermission: Boolean,
