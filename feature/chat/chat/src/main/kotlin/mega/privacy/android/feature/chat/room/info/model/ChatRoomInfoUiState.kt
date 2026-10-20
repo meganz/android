@@ -4,12 +4,13 @@ import androidx.compose.runtime.Stable
 import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.StateEventWithContent
 import kotlinx.collections.immutable.ImmutableList
+import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
 
 /**
- * State of the chat room itself: its details, the presence of the other user and the toolbar
- * options.
+ * State of the chat room itself: its details, the presence of the other user, its call and the
+ * toolbar options.
  */
 @Stable
 sealed interface ChatRoomInfoUiState {
@@ -47,8 +48,23 @@ sealed interface ChatRoomInfoUiState {
      * @property allContactsParticipateInChat True when all the contacts of the user already
      * participate in the group.
      * @property menuOptions Toolbar options the user can select now.
+     * @property callInThisChat The call of the chat room. Null when the chat room has no call.
+     * @property callsInOtherChats Calls of other chat rooms that are not finished.
+     * @property isScheduledMeetingPending True when the scheduled meeting of the chat room has
+     * not ended yet.
+     * @property isParticipatingWithAnotherClient True when the user is in the call of the chat
+     * room from another device.
+     * @property isOneToOneCallBeingEnded True when the call of a 1:1 chat room is ending.
      * @property messageEvent Outcome of an action to show once.
      * @property closeEvent Closes the chat room, for example after it is archived.
+     * @property openCallEvent Opens the meeting screen for a call that the user started or
+     * answered.
+     * @property openWaitingRoomEvent Opens the waiting room, because only a host can start or
+     * join the meeting directly.
+     * @property freePlanParticipantsLimitEvent Shows that the call ended because it reached the
+     * participants limit of the free plan.
+     * @property upgradeToProPlanEvent Shows the upgrade to the Pro plan, because the call of the
+     * user ended at the duration limit of the free plan.
      */
     data class Data(
         val chatRoom: ChatRoom,
@@ -64,8 +80,17 @@ sealed interface ChatRoomInfoUiState {
         val hasAnyContact: Boolean,
         val allContactsParticipateInChat: Boolean,
         val menuOptions: ImmutableList<ChatRoomMenuOption>,
+        val callInThisChat: ChatCall?,
+        val callsInOtherChats: ImmutableList<ChatCall>,
+        val isScheduledMeetingPending: Boolean,
+        val isParticipatingWithAnotherClient: Boolean,
+        val isOneToOneCallBeingEnded: Boolean,
         val messageEvent: StateEventWithContent<ChatRoomInfoMessage>,
         val closeEvent: StateEvent,
+        val openCallEvent: StateEventWithContent<CallToOpen>,
+        val openWaitingRoomEvent: StateEvent,
+        val freePlanParticipantsLimitEvent: StateEvent,
+        val upgradeToProPlanEvent: StateEvent,
     ) : ChatRoomInfoUiState
 }
 

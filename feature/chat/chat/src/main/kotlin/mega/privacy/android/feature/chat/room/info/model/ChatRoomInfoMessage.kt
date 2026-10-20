@@ -45,4 +45,10 @@ sealed interface ChatRoomInfoMessage {
      * The chat room could not be moved out of the archive.
      */
     data object UnarchiveFailed : ChatRoomInfoMessage
+
+    /**
+     * The user cannot be in the call of the chat room, because the call has too many
+     * participants.
+     */
+    data object TooManyParticipants : ChatRoomInfoMessage
 }

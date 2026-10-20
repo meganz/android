@@ -15,14 +15,41 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.ChatRequest
 import mega.privacy.android.domain.entity.ChatRoomPermission
+import mega.privacy.android.domain.entity.call.CallCompositionChanges
+import mega.privacy.android.domain.entity.call.CallNotificationType
+import mega.privacy.android.domain.entity.call.ChatCall
+import mega.privacy.android.domain.entity.call.ChatCallChanges
+import mega.privacy.android.domain.entity.call.ChatCallStatus
+import mega.privacy.android.domain.entity.call.ChatCallTermCodeType
 import mega.privacy.android.domain.entity.chat.ChatConnectionState
 import mega.privacy.android.domain.entity.chat.ChatConnectionStatus
 import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.domain.entity.chat.ChatRoom
+import mega.privacy.android.domain.entity.chat.ChatScheduledMeeting
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
+import mega.privacy.android.domain.entity.meeting.UsersCallLimitReminders
 import mega.privacy.android.domain.exception.chat.ResourceDoesNotExistChatException
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
+import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
+import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.IsChatStatusConnectedForCallUseCase
+import mega.privacy.android.domain.usecase.call.StartCallUseCase
+import mega.privacy.android.domain.usecase.call.StartChatCallNoRingingUseCase
+import mega.privacy.android.domain.usecase.chat.EndCallUseCase
+import mega.privacy.android.domain.usecase.chat.HoldChatCallUseCase
+import mega.privacy.android.domain.usecase.chat.IsEphemeralPlusPlusUseCase
+import mega.privacy.android.domain.usecase.chat.MonitorCallInChatUseCase
+import mega.privacy.android.domain.usecase.chat.MonitorParticipatingInACallInOtherChatsUseCase
+import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.meeting.BroadcastUpgradeDialogClosedUseCase
+import mega.privacy.android.domain.usecase.meeting.GetScheduledMeetingByChatUseCase
+import mega.privacy.android.domain.usecase.meeting.IsScheduledMeetingPendingUseCase
+import mega.privacy.android.domain.usecase.meeting.SendStatisticsMeetingsUseCase
+import mega.privacy.android.domain.usecase.meeting.SetUsersCallLimitRemindersUseCase
+import mega.privacy.android.domain.usecase.meeting.StartMeetingInWaitingRoomChatUseCase
+import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.domain.usecase.chat.ArchiveChatUseCase
 import mega.privacy.android.domain.usecase.chat.BroadcastChatArchivedUseCase
 import mega.privacy.android.domain.usecase.chat.ClearChatHistoryUseCase
@@ -103,8 +130,27 @@ class ChatRoomInfoViewModelTest {
     private val clearChatHistoryUseCase = mock<ClearChatHistoryUseCase>()
     private val archiveChatUseCase = mock<ArchiveChatUseCase>()
     private val broadcastChatArchivedUseCase = mock<BroadcastChatArchivedUseCase>()
+    private val monitorCallInChatUseCase = mock<MonitorCallInChatUseCase>()
+    private val monitorParticipatingInACallInOtherChatsUseCase =
+        mock<MonitorParticipatingInACallInOtherChatsUseCase>()
+    private val getMyUserHandleUseCase = mock<GetMyUserHandleUseCase>()
+    private val getScheduledMeetingByChatUseCase = mock<GetScheduledMeetingByChatUseCase>()
+    private val isScheduledMeetingPendingUseCase = mock<IsScheduledMeetingPendingUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val setUsersCallLimitRemindersUseCase = mock<SetUsersCallLimitRemindersUseCase>()
+    private val broadcastUpgradeDialogClosedUseCase = mock<BroadcastUpgradeDialogClosedUseCase>()
+    private val isEphemeralPlusPlusUseCase = mock<IsEphemeralPlusPlusUseCase>()
+    private val startCallUseCase = mock<StartCallUseCase>()
+    private val startChatCallNoRingingUseCase = mock<StartChatCallNoRingingUseCase>()
+    private val startMeetingInWaitingRoomChatUseCase = mock<StartMeetingInWaitingRoomChatUseCase>()
+    private val answerChatCallUseCase = mock<AnswerChatCallUseCase>()
+    private val holdChatCallUseCase = mock<HoldChatCallUseCase>()
+    private val hangChatCallUseCase = mock<HangChatCallUseCase>()
+    private val endCallUseCase = mock<EndCallUseCase>()
+    private val sendStatisticsMeetingsUseCase = mock<SendStatisticsMeetingsUseCase>()
 
     private val chatRoomUpdates = MutableSharedFlow<ChatRoom>()
+    private val callUpdates = MutableSharedFlow<ChatCall?>()
 
     @BeforeEach
     fun setUp() {
@@ -123,6 +169,15 @@ class ChatRoomInfoViewModelTest {
         whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn true
         whenever { isChatNotificationMuteUseCase(CHAT_ID) } doReturn false
         whenever { isAnonymousModeUseCase() } doReturn false
+        monitorCallInChatUseCase.stub { on { invoke(CHAT_ID) } doReturn callUpdates }
+        monitorParticipatingInACallInOtherChatsUseCase.stub {
+            on { invoke(CHAT_ID) } doReturn MutableStateFlow(emptyList())
+        }
+        whenever { getMyUserHandleUseCase() } doReturn MY_HANDLE
+        whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn null
+        whenever { getFeatureFlagValueUseCase(ApiFeatures.CallUnlimitedProPlan) } doReturn
+                true
+        whenever { isEphemeralPlusPlusUseCase() } doReturn false
     }
 
     @AfterEach
@@ -155,6 +210,23 @@ class ChatRoomInfoViewModelTest {
             clearChatHistoryUseCase,
             archiveChatUseCase,
             broadcastChatArchivedUseCase,
+            monitorCallInChatUseCase,
+            monitorParticipatingInACallInOtherChatsUseCase,
+            getMyUserHandleUseCase,
+            getScheduledMeetingByChatUseCase,
+            isScheduledMeetingPendingUseCase,
+            getFeatureFlagValueUseCase,
+            setUsersCallLimitRemindersUseCase,
+            broadcastUpgradeDialogClosedUseCase,
+            isEphemeralPlusPlusUseCase,
+            startCallUseCase,
+            startChatCallNoRingingUseCase,
+            startMeetingInWaitingRoomChatUseCase,
+            answerChatCallUseCase,
+            holdChatCallUseCase,
+            hangChatCallUseCase,
+            endCallUseCase,
+            sendStatisticsMeetingsUseCase,
         )
     }
 
@@ -587,6 +659,7 @@ class ChatRoomInfoViewModelTest {
 
             createViewModel().uiState.test {
                 assertThat(awaitData { it.menuOptions.isNotEmpty() }.menuOptions).containsExactly(
+                    ChatRoomMenuOption.AudioCall(enabled = true),
                     ChatRoomMenuOption.AddParticipants,
                     ChatRoomMenuOption.Info,
                     ChatRoomMenuOption.ClearHistory,
@@ -612,6 +685,7 @@ class ChatRoomInfoViewModelTest {
 
             createViewModel().uiState.test {
                 assertThat(awaitData { it.menuOptions.isNotEmpty() }.menuOptions).containsExactly(
+                    ChatRoomMenuOption.AudioCall(enabled = true),
                     ChatRoomMenuOption.Info,
                     ChatRoomMenuOption.Unarchive,
                     ChatRoomMenuOption.Unmute,
@@ -840,6 +914,575 @@ class ChatRoomInfoViewModelTest {
         }
     }
 
+    @Test
+    fun `test that callInThisChat is the call of the chat room`() = runTest {
+        stubChatRoom(chatRoom())
+        val call = ChatCall(chatId = CHAT_ID, callId = CALL_ID, status = ChatCallStatus.InProgress)
+
+        createViewModel().uiState.test {
+            awaitData()
+            callUpdates.emit(call)
+            assertThat(awaitData { it.callInThisChat != null }.callInThisChat).isEqualTo(call)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that callsInOtherChats are the calls of the other chat rooms`() = runTest {
+        val otherCall = ChatCall(chatId = OTHER_CHAT_ID, callId = OTHER_CALL_ID)
+        monitorParticipatingInACallInOtherChatsUseCase.stub {
+            on { invoke(CHAT_ID) } doReturn flowOf(listOf(otherCall))
+        }
+        stubChatRoom(chatRoom())
+
+        createViewModel().uiState.test {
+            assertThat(awaitData { it.callsInOtherChats.isNotEmpty() }.callsInOtherChats)
+                .containsExactly(otherCall)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that isScheduledMeetingPending is true when the scheduled meeting has not ended`() =
+        runTest {
+            val meeting = ChatScheduledMeeting(chatId = CHAT_ID, schedId = SCHED_ID, parentSchedId = -1L)
+            whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn listOf(meeting)
+            isScheduledMeetingPendingUseCase.stub { on { invoke(meeting) } doReturn true }
+            stubChatRoom(chatRoom(isMeeting = true))
+
+            createViewModel().uiState.test {
+                assertThat(awaitData { it.isScheduledMeetingPending }.isScheduledMeetingPending)
+                    .isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that isScheduledMeetingPending is false when the chat room has no scheduled meeting`() =
+        runTest {
+            stubChatRoom(chatRoom())
+
+            createViewModel().uiState.test {
+                assertThat(awaitData().isScheduledMeetingPending).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoInteractions(isScheduledMeetingPendingUseCase)
+        }
+
+    @Test
+    fun `test that isParticipatingWithAnotherClient is true when the user is in the call from another device`() =
+        runTest {
+            stubChatRoom(chatRoom(isGroup = false))
+
+            createViewModel().uiState.test {
+                awaitData()
+                callUpdates.emit(
+                    ChatCall(
+                        chatId = CHAT_ID,
+                        callId = CALL_ID,
+                        status = ChatCallStatus.UserNoPresent,
+                        peerIdParticipants = listOf(MY_HANDLE),
+                    )
+                )
+                assertThat(awaitData { it.callInThisChat != null }.isParticipatingWithAnotherClient)
+                    .isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that isOneToOneCallBeingEnded is true when the user is removed from the 1to1 call`() =
+        runTest {
+            stubChatRoom(chatRoom(isGroup = false))
+
+            createViewModel().uiState.test {
+                awaitData()
+                callUpdates.emit(
+                    ChatCall(
+                        chatId = CHAT_ID,
+                        callId = CALL_ID,
+                        status = ChatCallStatus.InProgress,
+                        changes = listOf(ChatCallChanges.CallComposition),
+                        callCompositionChange = CallCompositionChanges.Removed,
+                        peerIdCallCompositionChange = MY_HANDLE,
+                    )
+                )
+                assertThat(awaitData { it.callInThisChat != null }.isOneToOneCallBeingEnded).isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that menuOptions has a disabled audio call and EndCallForAll when the group has a call`() =
+        runTest {
+            stubChatRoom(chatRoom(isGroup = true, ownPrivilege = ChatRoomPermission.Moderator))
+
+            createViewModel().uiState.test {
+                awaitData()
+                callUpdates.emit(ChatCall(chatId = CHAT_ID, callId = CALL_ID))
+                val actual = awaitData { it.callInThisChat != null && it.menuOptions.isNotEmpty() }
+                assertThat(actual.menuOptions).contains(ChatRoomMenuOption.AudioCall(enabled = false))
+                assertThat(actual.menuOptions).contains(ChatRoomMenuOption.EndCallForAll)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that menuOptions has a video call when the chat room is 1to1`() = runTest {
+        stubChatRoom(chatRoom(isGroup = false, ownPrivilege = ChatRoomPermission.Standard))
+
+        createViewModel().uiState.test {
+            val actual = awaitData { it.menuOptions.isNotEmpty() }
+            assertThat(actual.menuOptions).containsAtLeast(
+                ChatRoomMenuOption.AudioCall(enabled = true),
+                ChatRoomMenuOption.VideoCall(enabled = true),
+            ).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that menuOptions has a disabled audio call when a participant is in a waiting room`() =
+        runTest {
+            stubChatRoom(
+                chatRoom(isWaitingRoom = true, ownPrivilege = ChatRoomPermission.Standard)
+            )
+
+            createViewModel().uiState.test {
+                assertThat(awaitData { it.menuOptions.isNotEmpty() }.menuOptions)
+                    .contains(ChatRoomMenuOption.AudioCall(enabled = false))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onStartCall opens the started call`() = runTest {
+        stubChatRoom(chatRoom())
+        whenever { startCallUseCase(chatId = CHAT_ID, audio = true, video = true) } doReturn
+                ChatCall(chatId = CHAT_ID, callId = CALL_ID, hasLocalVideo = true, isOutgoing = true)
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onStartCall(isVideo = true)
+            assertThat(awaitOpenCall()).isEqualTo(
+                CallToOpen(
+                    chatId = CHAT_ID,
+                    callId = CALL_ID,
+                    hasLocalVideo = true,
+                    isOutgoing = true,
+                    isAnswer = false,
+                    isGuest = false,
+                )
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(setUsersCallLimitRemindersUseCase).invoke(UsersCallLimitReminders.Enabled)
+    }
+
+    @Test
+    fun `test that onStartCall does not open a call when the call does not start`() = runTest {
+        stubChatRoom(chatRoom())
+        whenever { startCallUseCase(any(), any(), any()) } doReturn null
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onStartCall(isVideo = false)
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onAnswerCall opens the answered call`() = runTest {
+        stubChatRoom(chatRoom())
+        whenever { isEphemeralPlusPlusUseCase() } doReturn true
+        stubAnswer()
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onAnswerCall()
+            val actual = awaitOpenCall()
+            assertThat(actual.isAnswer).isTrue()
+            assertThat(actual.isGuest).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(answerChatCallUseCase).invoke(chatId = CHAT_ID, video = false, audio = true)
+    }
+
+    @Test
+    fun `test that onStartOrJoinMeeting opens the waiting room when a participant starts a waiting room meeting`() =
+        runTest {
+            stubChatRoom(chatRoom(isWaitingRoom = true, ownPrivilege = ChatRoomPermission.Standard))
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onStartOrJoinMeeting()
+                assertThat(awaitData { it.openWaitingRoomEvent == triggered }.openWaitingRoomEvent)
+                    .isEqualTo(triggered)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoInteractions(startMeetingInWaitingRoomChatUseCase, answerChatCallUseCase)
+        }
+
+    @Test
+    fun `test that onStartOrJoinMeeting opens the waiting room when a participant joins a started waiting room meeting`() =
+        runTest {
+            stubChatRoom(chatRoom(isWaitingRoom = true, ownPrivilege = ChatRoomPermission.Standard))
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                callUpdates.emit(startedCall())
+                awaitData { it.callInThisChat != null }
+                underTest.onStartOrJoinMeeting()
+                assertThat(awaitData { it.openWaitingRoomEvent == triggered }.openWaitingRoomEvent)
+                    .isEqualTo(triggered)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoInteractions(answerChatCallUseCase)
+        }
+
+    @Test
+    fun `test that onStartOrJoinMeeting starts the waiting room meeting when the host starts it`() =
+        runTest {
+            val meeting = ChatScheduledMeeting(chatId = CHAT_ID, schedId = SCHED_ID, parentSchedId = -1L)
+            whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn listOf(meeting)
+            stubChatRoom(chatRoom(isWaitingRoom = true, ownPrivilege = ChatRoomPermission.Moderator))
+            whenever {
+                startMeetingInWaitingRoomChatUseCase(CHAT_ID, SCHED_ID, false, true)
+            } doReturn ChatCall(chatId = CHAT_ID, callId = CALL_ID)
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onStartOrJoinMeeting()
+                assertThat(awaitOpenCall().isAnswer).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onStartOrJoinMeeting starts the meeting without ringing when the meeting has not started`() =
+        runTest {
+            val meeting = ChatScheduledMeeting(chatId = CHAT_ID, schedId = SCHED_ID, parentSchedId = -1L)
+            whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn listOf(meeting)
+            stubChatRoom(chatRoom(isMeeting = true))
+            whenever { startChatCallNoRingingUseCase(CHAT_ID, SCHED_ID, false, true) } doReturn
+                    ChatCall(chatId = CHAT_ID, callId = CALL_ID)
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onStartOrJoinMeeting()
+                assertThat(awaitOpenCall().callId).isEqualTo(CALL_ID)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onStartOrJoinMeeting answers the call when the meeting has started`() = runTest {
+        stubChatRoom(chatRoom(isMeeting = true))
+        stubAnswer()
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            callUpdates.emit(startedCall())
+            awaitData { it.callInThisChat != null }
+            underTest.onStartOrJoinMeeting()
+            assertThat(awaitOpenCall().isAnswer).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+        verifyNoInteractions(startChatCallNoRingingUseCase)
+    }
+
+    @Test
+    fun `test that onHoldAndAnswerCall holds the other call and answers when the hold succeeds`() =
+        runTest {
+            stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
+            stubAnswer()
+            stubChatRoom(chatRoom())
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData { it.callsInOtherChats.isNotEmpty() }
+                underTest.onHoldAndAnswerCall()
+                awaitOpenCall()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(holdChatCallUseCase).invoke(chatId = OTHER_CHAT_ID, setOnHold = true)
+            verify(answerChatCallUseCase).invoke(chatId = CHAT_ID, video = false, audio = true)
+        }
+
+    @Test
+    fun `test that onHoldAndAnswerCall does not answer when the hold fails`() = runTest {
+        stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
+        whenever { holdChatCallUseCase(OTHER_CHAT_ID, true) } doThrow RuntimeException()
+        stubChatRoom(chatRoom())
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData { it.callsInOtherChats.isNotEmpty() }
+            underTest.onHoldAndAnswerCall()
+            cancelAndIgnoreRemainingEvents()
+        }
+        verifyNoInteractions(answerChatCallUseCase)
+    }
+
+    @Test
+    fun `test that onHoldAndAnswerCall only answers when the other call is already on hold`() =
+        runTest {
+            stubCallsInOtherChats(joinedOtherCall(isOnHold = true))
+            stubAnswer()
+            stubChatRoom(chatRoom())
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData { it.callsInOtherChats.isNotEmpty() }
+                underTest.onHoldAndAnswerCall()
+                awaitOpenCall()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoInteractions(holdChatCallUseCase)
+        }
+
+    @Test
+    fun `test that onHoldAndAnswerCall only answers when there is no call in other chat rooms`() =
+        runTest {
+            stubAnswer()
+            stubChatRoom(chatRoom())
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onHoldAndAnswerCall()
+                awaitOpenCall()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoInteractions(holdChatCallUseCase)
+        }
+
+    @Test
+    fun `test that onEndAndAnswerCall ends the other call and answers when the end succeeds`() =
+        runTest {
+            stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
+            stubAnswer()
+            stubChatRoom(chatRoom())
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData { it.callsInOtherChats.isNotEmpty() }
+                underTest.onEndAndAnswerCall()
+                awaitOpenCall()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(hangChatCallUseCase).invoke(OTHER_CALL_ID)
+        }
+
+    @Test
+    fun `test that onEndAndAnswerCall does not answer when the end fails`() = runTest {
+        stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
+        whenever { hangChatCallUseCase(OTHER_CALL_ID) } doThrow RuntimeException()
+        stubChatRoom(chatRoom())
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData { it.callsInOtherChats.isNotEmpty() }
+            underTest.onEndAndAnswerCall()
+            cancelAndIgnoreRemainingEvents()
+        }
+        verifyNoInteractions(answerChatCallUseCase)
+    }
+
+    @Test
+    fun `test that onEndAndAnswerCall only answers when there is no call in other chat rooms`() =
+        runTest {
+            stubAnswer()
+            stubChatRoom(chatRoom())
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onEndAndAnswerCall()
+                awaitOpenCall()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoInteractions(hangChatCallUseCase)
+        }
+
+    @Test
+    fun `test that onEndCallForAll ends the call and sends the statistics`() = runTest {
+        createViewModel().onEndCallForAll()
+
+        verify(endCallUseCase).invoke(CHAT_ID)
+        verify(sendStatisticsMeetingsUseCase).invoke(any())
+    }
+
+    @Test
+    fun `test that TooManyParticipants is shown when a generic notification reports it`() =
+        runTest {
+            stubChatRoom(chatRoom())
+
+            createViewModel().uiState.test {
+                awaitData()
+                callUpdates.emit(
+                    limitCall(
+                        termCode = ChatCallTermCodeType.TooManyParticipants,
+                        changes = listOf(ChatCallChanges.GenericNotification),
+                        notificationType = CallNotificationType.SFUError,
+                    )
+                )
+                assertThat(awaitMessage()).isEqualTo(ChatRoomInfoMessage.TooManyParticipants)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the free plan participants limit is shown when the call ends at the users limit`() =
+        runTest {
+            stubChatRoom(chatRoom())
+
+            createViewModel().uiState.test {
+                awaitData()
+                callUpdates.emit(
+                    limitCall(
+                        termCode = ChatCallTermCodeType.CallUsersLimit,
+                        status = ChatCallStatus.TerminatingUserParticipation,
+                    )
+                )
+                assertThat(
+                    awaitData { it.freePlanParticipantsLimitEvent == triggered }
+                        .freePlanParticipantsLimitEvent
+                ).isEqualTo(triggered)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(setUsersCallLimitRemindersUseCase).invoke(UsersCallLimitReminders.Enabled)
+        }
+
+    @Test
+    fun `test that the free plan participants limit is not shown when the feature flag is disabled`() =
+        runTest {
+            whenever { getFeatureFlagValueUseCase(ApiFeatures.CallUnlimitedProPlan) } doReturn
+                    false
+            stubChatRoom(chatRoom())
+
+            createViewModel().uiState.test {
+                awaitData()
+                callUpdates.emit(
+                    limitCall(
+                        termCode = ChatCallTermCodeType.CallUsersLimit,
+                        status = ChatCallStatus.TerminatingUserParticipation,
+                    )
+                )
+                assertThat(awaitData { it.callInThisChat != null }.freePlanParticipantsLimitEvent)
+                    .isNotEqualTo(triggered)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the free plan participants limit is not shown when the generic notification is not an SFU error`() =
+        runTest {
+            stubChatRoom(chatRoom())
+
+            createViewModel().uiState.test {
+                awaitData()
+                callUpdates.emit(
+                    limitCall(
+                        termCode = ChatCallTermCodeType.CallUsersLimit,
+                        changes = listOf(ChatCallChanges.GenericNotification),
+                        notificationType = CallNotificationType.SFUDeny,
+                    )
+                )
+                assertThat(awaitData { it.callInThisChat != null }.freePlanParticipantsLimitEvent)
+                    .isNotEqualTo(triggered)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoInteractions(setUsersCallLimitRemindersUseCase)
+        }
+
+    @Test
+    fun `test that the upgrade to the Pro plan is shown when the call of the user ends at the duration limit`() =
+        runTest {
+            stubChatRoom(chatRoom())
+
+            createViewModel().uiState.test {
+                awaitData()
+                callUpdates.emit(
+                    limitCall(
+                        termCode = ChatCallTermCodeType.CallDurationLimit,
+                        status = ChatCallStatus.TerminatingUserParticipation,
+                        isOwnClientCaller = true,
+                    )
+                )
+                assertThat(awaitData { it.upgradeToProPlanEvent == triggered }.upgradeToProPlanEvent)
+                    .isEqualTo(triggered)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onFreePlanParticipantsLimitEventConsumed disables the users call limit reminder`() =
+        runTest {
+            createViewModel().onFreePlanParticipantsLimitEventConsumed()
+
+            verify(setUsersCallLimitRemindersUseCase).invoke(UsersCallLimitReminders.Disabled)
+        }
+
+    @Test
+    fun `test that onUpgradeToProPlanEventConsumed broadcasts that the upgrade dialog closed`() =
+        runTest {
+            createViewModel().onUpgradeToProPlanEventConsumed()
+
+            verify(broadcastUpgradeDialogClosedUseCase).invoke()
+        }
+
+    private fun stubAnswer() {
+        whenever { answerChatCallUseCase(chatId = CHAT_ID, video = false, audio = true) } doReturn
+                ChatCall(chatId = CHAT_ID, callId = CALL_ID)
+    }
+
+    private fun stubCallsInOtherChats(vararg calls: ChatCall) {
+        monitorParticipatingInACallInOtherChatsUseCase.stub {
+            on { invoke(CHAT_ID) } doReturn MutableStateFlow(calls.toList())
+        }
+    }
+
+    private fun joinedOtherCall(isOnHold: Boolean) = ChatCall(
+        chatId = OTHER_CHAT_ID,
+        callId = OTHER_CALL_ID,
+        status = ChatCallStatus.InProgress,
+        isOnHold = isOnHold,
+    )
+
+    private fun startedCall() =
+        ChatCall(chatId = CHAT_ID, callId = CALL_ID, status = ChatCallStatus.UserNoPresent)
+
+    private fun limitCall(
+        termCode: ChatCallTermCodeType,
+        status: ChatCallStatus = ChatCallStatus.InProgress,
+        changes: List<ChatCallChanges>? = null,
+        notificationType: CallNotificationType? = null,
+        isOwnClientCaller: Boolean = false,
+    ) = ChatCall(
+        chatId = CHAT_ID,
+        callId = CALL_ID,
+        status = status,
+        changes = changes,
+        notificationType = notificationType,
+        termCode = termCode,
+        isOwnClientCaller = isOwnClientCaller,
+    )
+
+    private suspend fun ReceiveTurbine<ChatRoomInfoUiState>.awaitOpenCall(): CallToOpen {
+        val event = awaitData { it.openCallEvent is StateEventWithContentTriggered }.openCallEvent
+        return (event as StateEventWithContentTriggered).content
+    }
+
     private fun TestScope.createViewModel(
         chatLink: String? = null,
         requireJoin: Boolean = false,
@@ -871,6 +1514,23 @@ class ChatRoomInfoViewModelTest {
         clearChatHistoryUseCase = clearChatHistoryUseCase,
         archiveChatUseCase = archiveChatUseCase,
         broadcastChatArchivedUseCase = broadcastChatArchivedUseCase,
+        monitorCallInChatUseCase = monitorCallInChatUseCase,
+        monitorParticipatingInACallInOtherChatsUseCase = monitorParticipatingInACallInOtherChatsUseCase,
+        getMyUserHandleUseCase = getMyUserHandleUseCase,
+        getScheduledMeetingByChatUseCase = getScheduledMeetingByChatUseCase,
+        isScheduledMeetingPendingUseCase = isScheduledMeetingPendingUseCase,
+        getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+        setUsersCallLimitRemindersUseCase = setUsersCallLimitRemindersUseCase,
+        broadcastUpgradeDialogClosedUseCase = broadcastUpgradeDialogClosedUseCase,
+        isEphemeralPlusPlusUseCase = isEphemeralPlusPlusUseCase,
+        startCallUseCase = startCallUseCase,
+        startChatCallNoRingingUseCase = startChatCallNoRingingUseCase,
+        startMeetingInWaitingRoomChatUseCase = startMeetingInWaitingRoomChatUseCase,
+        answerChatCallUseCase = answerChatCallUseCase,
+        holdChatCallUseCase = holdChatCallUseCase,
+        hangChatCallUseCase = hangChatCallUseCase,
+        endCallUseCase = endCallUseCase,
+        sendStatisticsMeetingsUseCase = sendStatisticsMeetingsUseCase,
         applicationScope = backgroundScope,
         args = ChatRoomInfoViewModel.Args(
             chatId = CHAT_ID,
@@ -917,6 +1577,8 @@ class ChatRoomInfoViewModelTest {
         peerCount: Long = 1,
         peerHandles: List<Long> = listOf(PEER_HANDLE),
         ownPrivilege: ChatRoomPermission = ChatRoomPermission.Moderator,
+        isMeeting: Boolean = false,
+        isWaitingRoom: Boolean = false,
     ) = ChatRoom(
         chatId = CHAT_ID,
         ownPrivilege = ownPrivilege,
@@ -938,8 +1600,8 @@ class ChatRoomInfoViewModelTest {
         isArchived = isArchived,
         retentionTime = 0,
         creationTime = 0,
-        isMeeting = false,
-        isWaitingRoom = false,
+        isMeeting = isMeeting,
+        isWaitingRoom = isWaitingRoom,
         isOpenInvite = false,
         isSpeakRequest = false,
         isNoteToSelf = isNoteToSelf,
@@ -950,5 +1612,10 @@ class ChatRoomInfoViewModelTest {
         private const val PEER_HANDLE = 456L
         private const val LAST_GREEN = 10
         private const val CHAT_LINK = "https://mega.nz/chat/link"
+        private const val MY_HANDLE = 789L
+        private const val CALL_ID = 321L
+        private const val OTHER_CHAT_ID = 654L
+        private const val OTHER_CALL_ID = 987L
+        private const val SCHED_ID = 111L
     }
 }
