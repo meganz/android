@@ -53,4 +53,31 @@ internal class SolvedIssueToSolvedIssueEntityMapperTest {
 
         Truth.assertThat(actual).isEqualTo(expected)
     }
+
+    @Test
+    fun `test that invoke maps the model id and the solved time to the entity`() {
+        val nodeIds = listOf(NodeId(1L))
+        val paths = listOf("some path")
+        val solvedIssue = SolvedIssue(
+            syncId = 323L,
+            nodeIds = nodeIds,
+            localPaths = paths,
+            resolutionExplanation = "Some resolution",
+            id = 9,
+            solvedAt = 1_700_000_000_000L,
+        )
+
+        val actual = underTest(solvedIssue)
+
+        Truth.assertThat(actual).isEqualTo(
+            SyncSolvedIssueEntity(
+                entityId = 9,
+                syncId = 323L,
+                nodeIds = gson.toJson(nodeIds),
+                localPaths = gson.toJson(paths),
+                resolutionExplanation = "Some resolution",
+                solvedAt = 1_700_000_000_000L,
+            )
+        )
+    }
 }

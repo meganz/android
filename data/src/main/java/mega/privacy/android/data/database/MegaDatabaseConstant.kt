@@ -8,7 +8,7 @@ object MegaDatabaseConstant {
     /**
      * Database Version
      */
-    const val DATABASE_VERSION = 127
+    const val DATABASE_VERSION = 128
 
     /**
      * Database Name

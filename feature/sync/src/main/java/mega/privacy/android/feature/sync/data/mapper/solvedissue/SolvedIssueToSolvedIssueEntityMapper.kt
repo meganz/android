@@ -11,10 +11,12 @@ internal class SolvedIssueToSolvedIssueEntityMapper @Inject constructor(
     operator fun invoke(solvedIssue: SolvedIssue): SyncSolvedIssueEntity {
         return with(solvedIssue) {
             SyncSolvedIssueEntity(
+                entityId = id,
                 syncId = syncId,
                 nodeIds = listToStringWithDelimitersMapper(nodeIds),
                 localPaths = listToStringWithDelimitersMapper(localPaths),
-                resolutionExplanation = resolutionExplanation
+                resolutionExplanation = resolutionExplanation,
+                solvedAt = solvedAt,
             )
         }
     }

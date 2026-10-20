@@ -86,16 +86,62 @@ class SyncSolvedIssuesDaoTest {
         Truth.assertThat(result).isEqualTo(listOf(entity2.copy(entityId = 2)))
     }
 
+    @Test
+    fun test_that_removeById_removes_only_the_entity_with_that_id() = runTest {
+        val entity1 = generateEntity("node1", "/local/path/1", "Issue resolved", syncId = 1L)
+        val entity2 = generateEntity("node2", "/local/path/2", "Issue resolved again", syncId = 1L)
+
+        insertEntity(entity1)
+        insertEntity(entity2)
+        syncSolvedIssuesDao.removeById(1)
+
+        val result = syncSolvedIssuesDao.monitorSolvedIssues().first()
+        Truth.assertThat(result).isEqualTo(listOf(entity2.copy(entityId = 2)))
+    }
+
+    @Test
+    fun test_that_removeById_keeps_all_entities_when_the_id_does_not_exist() = runTest {
+        val entity1 = generateEntity("node1", "/local/path/1", "Issue resolved")
+        val entity2 = generateEntity("node2", "/local/path/2", "Issue resolved again")
+
+        insertEntity(entity1)
+        insertEntity(entity2)
+        syncSolvedIssuesDao.removeById(99)
+
+        val result = syncSolvedIssuesDao.monitorSolvedIssues().first()
+        Truth.assertThat(result)
+            .isEqualTo(listOf(entity1.copy(entityId = 1), entity2.copy(entityId = 2)))
+    }
+
+    @Test
+    fun test_that_insertSolvedIssue_stores_the_solvedAt_value() = runTest {
+        val solvedAt = 1_700_000_000_000L
+        insertEntity(generateEntity("node1", "/local/path/1", "Issue resolved", solvedAt = solvedAt))
+
+        val result = syncSolvedIssuesDao.monitorSolvedIssues().first()
+        Truth.assertThat(result.single().solvedAt).isEqualTo(solvedAt)
+    }
+
+    @Test
+    fun test_that_insertSolvedIssue_stores_zero_solvedAt_when_the_entity_has_no_time() = runTest {
+        insertEntity(generateEntity("node1", "/local/path/1", "Issue resolved"))
+
+        val result = syncSolvedIssuesDao.monitorSolvedIssues().first()
+        Truth.assertThat(result.single().solvedAt).isEqualTo(0L)
+    }
+
     private fun generateEntity(
         nodeIds: String,
         localPaths: String,
         resolutionExplanation: String,
         syncId: Long = 1L,
+        solvedAt: Long = 0L,
     ) = SyncSolvedIssueEntity(
         syncId = syncId,
         nodeIds = nodeIds,
         localPaths = localPaths,
-        resolutionExplanation = resolutionExplanation
+        resolutionExplanation = resolutionExplanation,
+        solvedAt = solvedAt,
     )
 
     private suspend fun insertEntity(entity: SyncSolvedIssueEntity) {

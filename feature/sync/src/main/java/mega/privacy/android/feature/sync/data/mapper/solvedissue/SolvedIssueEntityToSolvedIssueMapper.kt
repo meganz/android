@@ -15,7 +15,9 @@ internal class SolvedIssueEntityToSolvedIssueMapper @Inject constructor(
                 syncId = syncId,
                 nodeIds = listToStringWithDelimitersMapper(nodeIds),
                 localPaths = listToStringWithDelimitersMapper(localPaths),
-                resolutionExplanation = resolutionExplanation
+                resolutionExplanation = resolutionExplanation,
+                id = entityId,
+                solvedAt = solvedAt,
             )
         }
     }

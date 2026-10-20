@@ -39,4 +39,11 @@ interface SyncSolvedIssuesDao {
      */
     @Query("DELETE FROM ${MegaDatabaseConstant.TABLE_SYNC_SOLVED_ISSUES} WHERE :syncId = syncId")
     suspend fun removeBySyncId(syncId: Long)
+
+    /**
+     * Remove [SyncSolvedIssueEntity] by its entity id
+     * @param entityId the primary key; nothing is removed when it does not exist
+     */
+    @Query("DELETE FROM ${MegaDatabaseConstant.TABLE_SYNC_SOLVED_ISSUES} WHERE entityId = :entityId")
+    suspend fun removeById(entityId: Int)
 }

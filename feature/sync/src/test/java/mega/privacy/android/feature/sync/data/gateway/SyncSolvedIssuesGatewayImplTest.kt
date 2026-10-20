@@ -51,6 +51,13 @@ internal class SyncSolvedIssuesGatewayImplTest {
         }
 
     @Test
+    fun `test that removeById removes the entity with that id through the dao`() = runTest {
+        underTest.removeById(7)
+
+        verify(syncSolvedIssuesDao).removeById(7)
+    }
+
+    @Test
     fun `test that monitorSyncSolvedIssues invokes gateway monitorSolvedIssues method`() = runTest {
         underTest.monitorSyncSolvedIssues()
 

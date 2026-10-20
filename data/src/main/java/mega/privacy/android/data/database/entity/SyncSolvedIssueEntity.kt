@@ -13,6 +13,7 @@ import mega.privacy.android.data.database.MegaDatabaseConstant
  * @property nodeIds list of nodeIds involved in the issue
  * @property localPaths list of paths of device storage involved in the issue
  * @property resolutionExplanation explanation of how the issue was resolved
+ * @property solvedAt epoch milliseconds when the issue was stored as solved, 0 when unknown
  */
 @Entity(
     tableName = MegaDatabaseConstant.TABLE_SYNC_SOLVED_ISSUES
@@ -29,4 +30,6 @@ data class SyncSolvedIssueEntity(
     val localPaths: String,
     @ColumnInfo(name = "resolutionExplanation")
     val resolutionExplanation: String,
+    @ColumnInfo(name = "solved_at", defaultValue = "0")
+    val solvedAt: Long = 0L,
 )

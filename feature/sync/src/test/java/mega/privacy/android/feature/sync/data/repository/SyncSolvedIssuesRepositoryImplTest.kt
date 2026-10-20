@@ -58,4 +58,12 @@ internal class SyncSolvedIssuesRepositoryImplTest {
             underTest.removeBySyncId(1L)
             verify(syncSolvedIssuesGateway).removeBySyncId(1L)
         }
+
+    @Test
+    fun `test that removeById removes the solved issue with that id through the gateway`() =
+        runTest {
+            underTest.removeById(7)
+
+            verify(syncSolvedIssuesGateway).removeById(7)
+        }
 }

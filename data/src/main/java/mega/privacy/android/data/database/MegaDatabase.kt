@@ -139,6 +139,7 @@ import timber.log.Timber
         AutoMigration(122, 123),
         AutoMigration(123, 124),
         AutoMigration(126, 127, spec = AutoMigrationSpec126to127::class),
+        AutoMigration(127, 128),
     ],
 )
 internal abstract class MegaDatabase : RoomDatabase() {

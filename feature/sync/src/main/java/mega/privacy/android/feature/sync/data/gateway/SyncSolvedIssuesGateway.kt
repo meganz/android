@@ -12,4 +12,6 @@ internal interface SyncSolvedIssuesGateway {
     suspend fun clear()
 
     suspend fun removeBySyncId(syncId: Long)
+
+    suspend fun removeById(id: Int)
 }

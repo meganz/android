@@ -23,4 +23,8 @@ internal class SyncSolvedIssuesGatewayImpl @Inject constructor(
     override suspend fun removeBySyncId(syncId: Long) {
         syncSolvedIssuesDao.get().removeBySyncId(syncId)
     }
+
+    override suspend fun removeById(id: Int) {
+        syncSolvedIssuesDao.get().removeById(id)
+    }
 }

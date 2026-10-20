@@ -29,4 +29,7 @@ internal interface SyncSolvedIssuesRepository {
      * Clears all solved stalled issues related to a sync by syncId
      */
     suspend fun removeBySyncId(syncId: Long)
+
+    /** Clears the solved stalled issue with this id; does nothing when no such issue exists. */
+    suspend fun removeById(id: Int)
 }

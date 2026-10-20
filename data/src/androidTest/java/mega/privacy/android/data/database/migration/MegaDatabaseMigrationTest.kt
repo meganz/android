@@ -193,7 +193,42 @@ class MegaDatabaseMigrationTest {
         }
     }
 
+    @Test
+    @Throws(IOException::class)
+    fun migrate127To128() {
+        helper.createDatabase(testDatabaseName, 127).apply {
+            execSQL(
+                "INSERT INTO $TABLE_SYNC_SOLVED_ISSUES (syncId, nodeIds, localPaths, " +
+                        "resolutionExplanation) " +
+                        "VALUES (7, '[]', '[]', 'Folders merged')"
+            )
+            close()
+        }
+
+        val db =
+            helper.runMigrationsAndValidate(testDatabaseName, 128, true, *MegaDatabase.MIGRATIONS)
+
+        db.query("SELECT entityId, solved_at FROM $TABLE_SYNC_SOLVED_ISSUES").use {
+            assertThat(it.count).isEqualTo(1)
+            it.moveToFirst()
+            assertThat(it.getInt(0)).isEqualTo(1)
+            assertThat(it.getLong(1)).isEqualTo(0L)
+        }
+
+        val solvedAt = 1_700_000_000_000L
+        db.execSQL(
+            "INSERT INTO $TABLE_SYNC_SOLVED_ISSUES (syncId, nodeIds, localPaths, " +
+                    "resolutionExplanation, solved_at) " +
+                    "VALUES (8, '[]', '[]', 'Kept the file in MEGA', $solvedAt)"
+        )
+        db.query("SELECT solved_at FROM $TABLE_SYNC_SOLVED_ISSUES WHERE syncId = 8").use {
+            it.moveToFirst()
+            assertThat(it.getLong(0)).isEqualTo(solvedAt)
+        }
+    }
+
     companion object {
+        const val TABLE_SYNC_SOLVED_ISSUES = "syncsolvedissues"
         const val TABLE_NON_CONTACTS = "non_contacts"
         const val TABLE_OFFLINE = "offline"
         const val TABLE_NON_CONTACTS_LEGACY = "noncontacts"
