@@ -11,8 +11,8 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.TypedNodeItem
-import mega.privacy.android.shared.nodes.paging.PagedNodes
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
+import mega.privacy.android.shared.nodes.paging.PagedNodes
 
 /**
  * State of the folder browser screen
@@ -24,6 +24,7 @@ import mega.privacy.android.shared.nodes.paging.PagedLoadState
  * @property currentViewType
  * @property paged what the pager has loaded so far
  * @property hasMediaItems whether the folder contains an image or video
+ * @property total the folder's child count for the app bar; null until it is known
  * @property selectedSortOrder
  * @property selectedSortConfiguration
  * @property showContactNotVerifiedBanner
@@ -40,6 +41,7 @@ data class FolderBrowserUiState(
     val currentViewType: ViewType = ViewType.LIST,
     val paged: PagedNodes<TypedNode> = PagedNodes(),
     val hasMediaItems: Boolean = false,
+    val total: Int? = null,
     val selectedSortOrder: SortOrder = SortOrder.ORDER_DEFAULT_ASC,
     val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
     val showContactNotVerifiedBanner: Boolean = false,
@@ -53,12 +55,6 @@ data class FolderBrowserUiState(
 
     val hasMore: Boolean
         get() = paged.hasMore
-
-    /**
-     * The folder's child count for the app bar; null when unknown or filtered
-     */
-    val total: Int?
-        get() = paged.total
 
     val reconcileVersion: Int
         get() = paged.reconcileVersion

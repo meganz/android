@@ -1,5 +1,4 @@
 import mega.privacy.android.build.isServerBuild
-import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
     alias(plugin.plugins.kotlin.compose) apply false
@@ -9,6 +8,24 @@ plugins {
     alias(plugin.plugins.jfrog.artifactory) apply false
     alias(plugin.plugins.mega.artifactory.publish.convention) apply false
 }
+
+// Define versions in a single place
+// App
+extra["appVersion"] = "16.15"
+
+// Sdk and tools
+extra["compileSdkVersion"] = 37
+extra["minSdkVersion"] = 28
+extra["targetSdkVersion"] = 37
+
+extra["buildTools"] = "37.0.0"
+
+// Prebuilt MEGA SDK version
+extra["megaSdkVersion"] = "20261019.110123-dev"
+
+//JDK and Java Version
+extra["jdk"] = "25"
+extra["javaVersion"] = JavaVersion.VERSION_25
 
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
@@ -151,25 +168,6 @@ affectedModules {
 tasks.register("clean", Delete::class) {
     delete(rootProject.layout.buildDirectory.get())
 }
-
-
-// Define versions in a single place
-// App
-extra["appVersion"] = "16.15"
-
-// Sdk and tools
-extra["compileSdkVersion"] = 37
-extra["minSdkVersion"] = 28
-extra["targetSdkVersion"] = 37
-
-extra["buildTools"] = "37.0.0"
-
-// Prebuilt MEGA SDK version
-extra["megaSdkVersion"] = "20261013.064158-dev"
-
-//JDK and Java Version
-extra["jdk"] = "25"
-extra["javaVersion"] = JavaVersion.VERSION_25
 
 /**
  * Checks whether to Suppress Warnings

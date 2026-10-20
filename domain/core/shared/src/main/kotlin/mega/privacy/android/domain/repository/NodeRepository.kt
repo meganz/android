@@ -10,6 +10,7 @@ import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.ShareData
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.FileNode
+import mega.privacy.android.domain.entity.node.FolderChildInfo
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeId
@@ -201,24 +202,19 @@ interface NodeRepository {
     ): NodePage<TypedNode>
 
     /**
-     * Whether a folder has at least one image or video among its direct children, answered by
-     * the SDK with a single-row query instead of inspecting the children.
+     * Counts of a folder's direct children, answered by one SDK query over the local database.
      *
-     * @param nodeId the parent folder
-     * @param sensitivityFilter optional filter so sensitive (hidden) media does not count
+     * @param nodeId the folder
+     * @param excludeSensitives true so that sensitive (hidden) children are not counted
+     * @param includeMediaCount true to also count the images and videos, which costs more because
+     * the type of every child file must be resolved
+     * @return the counts, or null when the SDK cannot answer, for example for a missing node
      */
-    suspend fun hasMediaChildren(
+    suspend fun getFolderChildInfo(
         nodeId: NodeId,
-        sensitivityFilter: SensitivityFilterOption?,
-    ): Boolean
-
-    /**
-     * Number of direct children of a folder, files and folders together. The SDK count ignores
-     * any sensitivity filter.
-     *
-     * @return the count, or 0 when the node does not exist or is a file
-     */
-    suspend fun getChildrenCount(nodeId: NodeId): Int
+        excludeSensitives: Boolean,
+        includeMediaCount: Boolean,
+    ): FolderChildInfo?
 
     /**
      * Determine the folder type of a folder using pre-fetched [FolderTypeData]

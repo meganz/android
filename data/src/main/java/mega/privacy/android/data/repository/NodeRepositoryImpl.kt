@@ -42,6 +42,7 @@ import mega.privacy.android.data.mapper.OfflineNodeInformationMapper
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.StringListMapper
 import mega.privacy.android.data.mapper.node.FileNodeMapper
+import mega.privacy.android.data.mapper.node.FolderChildInfoMapper
 import mega.privacy.android.data.mapper.node.FolderTypeMapper
 import mega.privacy.android.data.mapper.node.MegaNodeMapper
 import mega.privacy.android.data.mapper.node.NodeListMapper
@@ -66,6 +67,7 @@ import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.ShareData
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.FileNode
+import mega.privacy.android.domain.entity.node.FolderChildInfo
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeChanges
@@ -80,7 +82,6 @@ import mega.privacy.android.domain.entity.node.UnTypedNode
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFolder
 import mega.privacy.android.domain.entity.offline.OfflineFolderInfo
 import mega.privacy.android.domain.entity.offline.OfflineNodeInformation
-import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.user.UserId
@@ -133,6 +134,7 @@ internal class NodeRepositoryImpl @Inject constructor(
     private val megaExceptionMapper: MegaExceptionMapper,
     private val sortOrderIntMapper: SortOrderIntMapper,
     private val nodeMapper: NodeMapper,
+    private val folderChildInfoMapper: FolderChildInfoMapper,
     private val nodeListMapper: NodeListMapper,
     private val fileNodeMapper: FileNodeMapper,
     private val fileTypeInfoMapper: FileTypeInfoMapper,
@@ -1469,30 +1471,20 @@ internal class NodeRepositoryImpl @Inject constructor(
         )
     }
 
-    override suspend fun hasMediaChildren(
+    override suspend fun getFolderChildInfo(
         nodeId: NodeId,
-        sensitivityFilter: SensitivityFilterOption?,
-    ): Boolean = withContext(ioDispatcher) {
-        val filter = megaSearchFilterMapper(
-            parentHandle = nodeId,
-            searchCategory = SearchCategory.ALL_MEDIA,
-            sensitivityFilter = sensitivityFilter,
+        excludeSensitives: Boolean,
+        includeMediaCount: Boolean,
+    ): FolderChildInfo? = withContext(ioDispatcher) {
+        val node = megaApiGateway.getMegaNodeByHandle(nodeId.longValue) ?: return@withContext null
+        folderChildInfoMapper(
+            info = megaApiGateway.getFolderDirectChildInfo(
+                node = node,
+                excludeSensitives = excludeSensitives,
+                queryMimeTypeNum = includeMediaCount,
+            ),
+            hasMediaCounts = includeMediaCount,
         )
-        // TODO Replace with the SDK's getMediaPresence(nodeHandle, excludeSensitives) once it ships;
-        //  it also answers "all files are media" for ShouldEnterMediaDiscoveryModeUseCase
-        // Unsorted: the answer does not depend on order, and sorting is the costly part
-        megaApiGateway.getChildren(
-            filter = filter,
-            order = sortOrderIntMapper(SortOrder.ORDER_NONE),
-            megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
-            megaSearchPage = megaSearchPageMapper(offset = 0, limit = 1),
-        ).isNotEmpty()
-    }
-
-    override suspend fun getChildrenCount(nodeId: NodeId): Int = withContext(ioDispatcher) {
-        megaApiGateway.getMegaNodeByHandle(nodeId.longValue)
-            ?.let { megaApiGateway.getNumChildren(it) }
-            ?: 0
     }
 
     override suspend fun getFolderType(

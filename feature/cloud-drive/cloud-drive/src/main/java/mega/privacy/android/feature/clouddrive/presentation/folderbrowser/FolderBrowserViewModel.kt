@@ -48,7 +48,7 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrd
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
-import mega.privacy.android.domain.usecase.node.GetChildrenCountUseCase
+import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
 import mega.privacy.android.domain.usecase.node.HandleToBase64UseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
@@ -87,7 +87,7 @@ import timber.log.Timber
 class FolderBrowserViewModel @AssistedInject constructor(
     private val getNodeInfoByIdUseCase: GetNodeInfoByIdUseCase,
     private val getNodeChildrenPageUseCase: GetNodeChildrenPageUseCase,
-    private val getChildrenCountUseCase: GetChildrenCountUseCase,
+    private val getFolderChildInfoUseCase: GetFolderChildInfoUseCase,
     private val setViewTypeUseCase: SetViewType,
     private val monitorViewTypeUseCase: MonitorViewType,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
@@ -151,15 +151,30 @@ class FolderBrowserViewModel @AssistedInject constructor(
         val isContactVerificationOn = isSharedSourceType && runCatching {
             getContactVerificationWarningUseCase()
         }.logAndSwallowExceptions().getOrDefault(false)
+        // Media counts cost extra in the SDK, so they are only asked for where the Media Discovery
+        // entry can appear
+        val checksMedia = args.nodeSourceType == NodeSourceType.CLOUD_DRIVE &&
+                !args.isRootNode() && !isNodeInBackups
         val sortOrders = monitorFolderSortOrderUseCase(
             folderKey = folderKey,
             orElse = monitorSortCloudOrderUseCase().filterNotNull(),
         ).catch { Timber.e(it) }
+        val hiddenNodes = hiddenNodesSettings().shareIn(this, SharingStarted.Eagerly, replay = 1)
 
         launch {
             folderChanges.onStart { emit(Unit) }.collectLatest {
                 refreshFolderDetails(folderId, isContactVerificationOn)
             }
+        }
+        launch {
+            // The counts are of the rows the list can reach, so they follow the same filter, and
+            // they are read beside the pages rather than after them
+            combine(
+                hiddenNodes.map { (_, excludeSensitives) -> excludeSensitives }
+                    .distinctUntilChanged(),
+                folderChanges.onStart { emit(Unit) },
+            ) { excludeSensitives, _ -> excludeSensitives }
+                .collectLatest { refreshChildInfo(folderId, it, checksMedia) }
         }
         launch {
             monitorFolderViewTypeUseCase(folderKey = folderKey, orElse = monitorViewTypeUseCase())
@@ -175,7 +190,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
         // After process death the first session reloads as many rows as were loaded before, so the
         // list's restored scroll position has items under it; a later key change starts at page 0
         val restoredCount = savedStateHandle.get<Int>(LOADED_COUNT_KEY) ?: 0
-        pagerKeys(sortOrders).withIndex().collectLatest { (index, key) ->
+        pagerKeys(sortOrders, hiddenNodes).withIndex().collectLatest { (index, key) ->
             val initialCount = if (index == 0) restoredCount else 0
             runPagerSession(folderId, key, initialCount, isContactVerificationOn)
         }
@@ -203,21 +218,26 @@ class FolderBrowserViewModel @AssistedInject constructor(
         }
     }
 
-    private fun pagerKeys(sortOrders: Flow<SortOrder>): Flow<PagerKey> {
-        val hiddenNodesSettings = combine(
-            monitorHiddenNodesEnabledUseCase().catch { Timber.e(it) },
-            monitorShowHiddenItemsUseCase().catch { Timber.e(it) },
-        ) { isHiddenNodesEnabled, showHiddenNodes ->
-            // Hidden nodes are shown in the shares screens
-            isHiddenNodesEnabled to (isHiddenNodesEnabled && !showHiddenNodes && !isSharedSourceType)
-        }
-        return combine(
-            sortOrders,
-            hiddenNodesSettings
-        ) { sortOrder, (isHiddenNodesEnabled, excludeSensitives) ->
-            PagerKey(sortOrder, isHiddenNodesEnabled, excludeSensitives)
-        }.distinctUntilChanged()
+    /**
+     * Whether hidden nodes are enabled for the account, and whether they must be left out of the
+     * folder queries. Hidden nodes are shown in the shares screens.
+     */
+    private fun hiddenNodesSettings(): Flow<Pair<Boolean, Boolean>> = combine(
+        monitorHiddenNodesEnabledUseCase().catch { Timber.e(it) },
+        monitorShowHiddenItemsUseCase().catch { Timber.e(it) },
+    ) { isHiddenNodesEnabled, showHiddenNodes ->
+        isHiddenNodesEnabled to (isHiddenNodesEnabled && !showHiddenNodes && !isSharedSourceType)
     }
+
+    private fun pagerKeys(
+        sortOrders: Flow<SortOrder>,
+        hiddenNodes: Flow<Pair<Boolean, Boolean>>,
+    ): Flow<PagerKey> = combine(
+        sortOrders,
+        hiddenNodes,
+    ) { sortOrder, (isHiddenNodesEnabled, excludeSensitives) ->
+        PagerKey(sortOrder, isHiddenNodesEnabled, excludeSensitives)
+    }.distinctUntilChanged()
 
     /**
      * One pager for one key: runs it, mirrors its state, and suspends until the session is
@@ -248,8 +268,6 @@ class FolderBrowserViewModel @AssistedInject constructor(
         var searchingHighlight =
             args.highlightedNodeId != null || !args.highlightedNodeNames.isNullOrEmpty()
 
-        // TODO AND-25306: set hasMediaItems from the SDK's getMediaPresence once per loaded prefix
-        //  (first page and each re-read), async with the page request
         // A new pager starts empty; the previous items stay until its first page lands
         pager.state.filterNot { it.loadState == PagedLoadState.FirstPage }.collect { paged ->
             if (paged.loadState == PagedLoadState.Idle) {
@@ -286,11 +304,28 @@ class FolderBrowserViewModel @AssistedInject constructor(
                 isContactVerificationOn = isContactVerificationOn,
             )
         },
-        // TODO The SDK count ignores the sensitivity filter, so with hidden nodes excluded it can
-        //  exceed what the list will ever load; switch to the getNumChildren variant that takes
-        //  excludeSensitives once the SDK team provides it
-        count = { getChildrenCountUseCase(folderId) },
     )
+
+    /**
+     * Asked once the filter is known and again whenever the folder changes, so the app bar total
+     * and the Media Discovery entry follow the folder without inspecting the loaded rows
+     */
+    private suspend fun refreshChildInfo(
+        folderId: NodeId,
+        excludeSensitives: Boolean,
+        checksMedia: Boolean,
+    ) {
+        val info = runCatching {
+            getFolderChildInfoUseCase(
+                nodeId = folderId,
+                excludeSensitives = excludeSensitives,
+                includeMediaCount = checksMedia,
+            )
+        }.logAndSwallowExceptions().getOrNull()
+        uiState.update {
+            it.copy(total = info?.total, hasMediaItems = info?.hasMedia == true)
+        }
+    }
 
     /**
      * Requests the next page while the highlighted node is not in the list, up to

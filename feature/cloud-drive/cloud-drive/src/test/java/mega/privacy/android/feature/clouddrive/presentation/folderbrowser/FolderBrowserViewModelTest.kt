@@ -20,6 +20,7 @@ import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.node.FolderChildInfo
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeInfo
@@ -38,7 +39,7 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrd
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
-import mega.privacy.android.domain.usecase.node.GetChildrenCountUseCase
+import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
 import mega.privacy.android.domain.usecase.node.HandleToBase64UseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
@@ -57,8 +58,8 @@ import mega.privacy.android.shared.nodes.components.previewdata.previewFileNodeU
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ViewModeGridMenuItemEvent
 import org.junit.jupiter.api.AfterEach
@@ -95,7 +96,7 @@ class FolderBrowserViewModelTest {
 
     private val getNodeInfoByIdUseCase = mock<GetNodeInfoByIdUseCase>()
     private val getNodeChildrenPageUseCase = mock<GetNodeChildrenPageUseCase>()
-    private val getChildrenCountUseCase = mock<GetChildrenCountUseCase>()
+    private val getFolderChildInfoUseCase = mock<GetFolderChildInfoUseCase>()
     private val setViewTypeUseCase = mock<SetViewType>()
     private val monitorViewTypeUseCase = mock<MonitorViewType>()
     private val monitorShowHiddenItemsUseCase = mock<MonitorShowHiddenItemsUseCase>()
@@ -134,7 +135,7 @@ class FolderBrowserViewModelTest {
     fun setUp() {
         reset(
             getNodeInfoByIdUseCase, getNodeChildrenPageUseCase,
-            getChildrenCountUseCase, setViewTypeUseCase, monitorViewTypeUseCase,
+            getFolderChildInfoUseCase, setViewTypeUseCase, monitorViewTypeUseCase,
             monitorShowHiddenItemsUseCase, monitorNodeUpdatesByIdUseCase,
             monitorHiddenNodesEnabledUseCase, nodeViewItemMapper, getRootNodeIdUseCase,
             setCloudSortOrderUseCase, nodeSortConfigurationUiMapper,
@@ -188,7 +189,8 @@ class FolderBrowserViewModelTest {
         wheneverBlocking { getContactVerificationWarningUseCase() }.thenReturn(false)
         wheneverBlocking { areCredentialsVerifiedUseCase(any()) }.thenReturn(true)
         wheneverBlocking { getIncomingShareParentUserEmailUseCase(any()) }.thenReturn(null)
-        wheneverBlocking { getChildrenCountUseCase(any()) }.thenAnswer { source.size }
+        wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }
+            .thenAnswer { folderChildInfo(total = source.size) }
         wheneverBlocking { handleToBase64UseCase(any()) }.thenReturn("folderKey")
         wheneverBlocking {
             nodeViewItemMapper(
@@ -245,7 +247,7 @@ class FolderBrowserViewModelTest {
     ) = FolderBrowserViewModel(
         getNodeInfoByIdUseCase = getNodeInfoByIdUseCase,
         getNodeChildrenPageUseCase = getNodeChildrenPageUseCase,
-        getChildrenCountUseCase = getChildrenCountUseCase,
+        getFolderChildInfoUseCase = getFolderChildInfoUseCase,
         setViewTypeUseCase = setViewTypeUseCase,
         monitorViewTypeUseCase = monitorViewTypeUseCase,
         monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
@@ -283,6 +285,13 @@ class FolderBrowserViewModelTest {
     }
 
     private fun FolderBrowserViewModel.itemIds() = uiState.value.items.map { it.id.longValue }
+
+    private fun folderChildInfo(total: Int, mediaFiles: Int? = 0) = FolderChildInfo(
+        total = total,
+        files = total,
+        folders = 0,
+        mediaFiles = mediaFiles,
+    )
 
     @Test
     fun `test that initial state shows the title from the arguments while loading`() = runTest {
@@ -427,6 +436,129 @@ class FolderBrowserViewModelTest {
             assertThat(underTest.itemIds()).hasSize(PAGE_SIZE)
             assertThat(underTest.uiState.value.reconcileVersion).isEqualTo(1)
             assertThat(underTest.uiState.value.navigateBack).isEqualTo(consumed)
+        }
+
+    @Test
+    fun `test that the child info sets the total and the media flag once the first page lands`() =
+        runTest {
+            wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }
+                .thenReturn(folderChildInfo(total = 213_456, mediaFiles = 7))
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.total).isEqualTo(213_456)
+            assertThat(underTest.uiState.value.hasMediaItems).isTrue()
+            assertThat(underTest.uiState.value.isMediaDiscoveryAllowed).isTrue()
+            verify(getFolderChildInfoUseCase, times(1)).invoke(
+                nodeId = folderId,
+                excludeSensitives = false,
+                includeMediaCount = true,
+            )
+        }
+
+    @Test
+    fun `test that a child info query of the previous filter cannot write a stale total`() =
+        runTest {
+            val first = CompletableDeferred<FolderChildInfo?>()
+            wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }
+                .doSuspendableAnswer { first.await() }
+                .thenReturn(folderChildInfo(total = 2, mediaFiles = 0))
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            hiddenNodesEnabled.value = true
+            showHiddenItems.value = false
+            advanceUntilIdle()
+            first.complete(folderChildInfo(total = 1, mediaFiles = 5))
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.total).isEqualTo(2)
+            assertThat(underTest.uiState.value.hasMediaItems).isFalse()
+        }
+
+    @Test
+    fun `test that a sort change does not count the folder again`() = runTest {
+        val underTest = createViewModel()
+        observe(underTest)
+        advanceUntilIdle()
+
+        sortOrders.value = SortOrder.ORDER_SIZE_DESC
+        advanceUntilIdle()
+
+        verify(getFolderChildInfoUseCase, times(1)).invoke(any(), any(), any())
+    }
+
+    @Test
+    fun `test that the child info is read without waiting for the first page`() = runTest {
+        val page = CompletableDeferred<NodePage<TypedNode>>()
+        wheneverBlocking { getNodeChildrenPageUseCase(any(), any(), any(), any()) }
+            .doSuspendableAnswer { page.await() }
+        wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }
+            .thenReturn(folderChildInfo(total = 9, mediaFiles = 3))
+        val underTest = createViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.isLoading).isTrue()
+        assertThat(underTest.uiState.value.total).isEqualTo(9)
+        assertThat(underTest.uiState.value.hasMediaItems).isTrue()
+
+        page.complete(NodePage(nodes = source, nextOffset = source.size, hasMore = false))
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `test that a folder without media does not offer media discovery`() = runTest {
+        wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }
+            .thenReturn(folderChildInfo(total = 10, mediaFiles = 0))
+        val underTest = createViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.hasMediaItems).isFalse()
+        assertThat(underTest.uiState.value.isMediaDiscoveryAllowed).isFalse()
+    }
+
+    @Test
+    fun `test that an unanswered child info query leaves the total unknown`() = runTest {
+        wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }.thenReturn(null)
+        val underTest = createViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.total).isNull()
+        assertThat(underTest.uiState.value.hasMediaItems).isFalse()
+    }
+
+    @Test
+    fun `test that the child info is read again when the folder changes and not after a page`() =
+        runTest {
+            val underTest = createViewModel()
+            observe(underTest)
+            advanceUntilIdle()
+            verify(getFolderChildInfoUseCase, times(1)).invoke(any(), any(), any())
+
+            underTest.processAction(
+                FolderBrowserAction.VisibleRangeChanged(PAGE_SIZE - 5..PAGE_SIZE - 1)
+            )
+            advanceUntilIdle()
+            verify(getFolderChildInfoUseCase, times(1)).invoke(any(), any(), any())
+
+            nodeUpdates.emit(NodeChanges.Attributes)
+            advanceUntilIdle()
+
+            verify(getFolderChildInfoUseCase, times(2)).invoke(any(), any(), any())
+        }
+
+    @Test
+    fun `test that the media count is not asked for where media discovery can never show`() =
+        runTest {
+            createViewModel(nodeSourceType = NodeSourceType.INCOMING_SHARES)
+            createViewModel(currentFolderId = NodeId(-1L))
+            advanceUntilIdle()
+
+            verify(getFolderChildInfoUseCase, never()).invoke(
+                nodeId = any(),
+                excludeSensitives = any(),
+                includeMediaCount = eq(true),
+            )
         }
 
     @Test
@@ -591,8 +723,11 @@ class FolderBrowserViewModelTest {
             advanceUntilIdle()
 
             verify(getNodeChildrenPageUseCase).invoke(eq(folderId), any(), eq(true), any())
-            // The SDK count has no sensitivity variant yet, so the unfiltered count is shown
-            assertThat(underTest.uiState.value.total).isEqualTo(source.size)
+            verify(getFolderChildInfoUseCase).invoke(
+                nodeId = folderId,
+                excludeSensitives = true,
+                includeMediaCount = true,
+            )
         }
 
     @Test

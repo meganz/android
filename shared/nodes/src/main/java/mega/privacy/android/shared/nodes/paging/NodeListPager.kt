@@ -36,14 +36,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param initialCount rows the first request covers when more than a page, for a restored prefix
  * @param load the paged query
  * @param map page of nodes to list items; runs per page and over the prefix on a re-read
- * @param count folder child count for [PagedNodes.total], null when the query has none
  */
 class NodeListPager<T : TypedNode>(
     private val pageSize: Int,
     private val initialCount: Int = 0,
     private val load: suspend (PageRequest) -> NodePage<T>,
     private val map: suspend (List<T>) -> List<TypedNodeItem<T>>,
-    private val count: (suspend () -> Int)? = null,
 ) {
     init {
         require(pageSize > 0) { "pageSize must be positive, was $pageSize" }
@@ -179,7 +177,6 @@ class NodeListPager<T : TypedNode>(
             }
             return
         }
-        val total = if (isFirstPage) readCount() else _state.value.total
         fresh.mapTo(loadedIds) { it.id }
         nextOffset = page.nextOffset
         _state.update {
@@ -187,7 +184,6 @@ class NodeListPager<T : TypedNode>(
                 items = existing + items,
                 loadState = PagedLoadState.Idle,
                 hasMore = page.hasMore,
-                total = total,
             )
         }
     }
@@ -207,7 +203,6 @@ class NodeListPager<T : TypedNode>(
             Timber.e(e, "Re-read of the loaded prefix failed, keeping the loaded items")
             return
         }
-        val total = readCount()
         loadedIds.clear()
         nodes.mapTo(loadedIds) { it.id }
         nextOffset = page.nextOffset
@@ -217,17 +212,9 @@ class NodeListPager<T : TypedNode>(
                 items = items,
                 loadState = PagedLoadState.Idle,
                 hasMore = page.hasMore,
-                total = total,
                 reconcileVersion = it.reconcileVersion + 1,
             )
         }
-    }
-
-    private suspend fun readCount(): Int? = count?.let { read ->
-        runCatching { read() }
-            .onFailure { if (it is CancellationException) throw it }
-            .onFailure { Timber.e(it, "Child count failed") }
-            .getOrNull()
     }
 
     private enum class Work { LoadPage, Reconcile, Reload }

@@ -34,6 +34,7 @@ import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaEvent
 import nz.mega.sdk.MegaFileServiceReclaimOptions
 import nz.mega.sdk.MegaFlag
+import nz.mega.sdk.MegaFolderChildInfo
 import nz.mega.sdk.MegaGlobalListenerInterface
 import nz.mega.sdk.MegaGroupNodesByDateFilter
 import nz.mega.sdk.MegaHandleList
@@ -445,7 +446,15 @@ internal class MegaApiFacade @Inject constructor(
 
     override suspend fun getNumChildFiles(node: MegaNode): Int = megaApi.getNumChildFiles(node)
 
-    override suspend fun getNumChildren(node: MegaNode): Int = megaApi.getNumChildren(node)
+    override suspend fun getFolderDirectChildInfo(
+        node: MegaNode,
+        excludeSensitives: Boolean,
+        queryMimeTypeNum: Boolean,
+    ): MegaFolderChildInfo? = megaApi.getFolderDirectChildInfo(
+        node,
+        excludeSensitives,
+        queryMimeTypeNum,
+    )
 
     override fun setContactLinksOption(enable: Boolean, listener: MegaRequestListenerInterface) =
         megaApi.setContactLinksOption(enable, listener)

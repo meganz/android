@@ -77,13 +77,11 @@ class NodeListPagerTest {
     private fun TestScope.newPager(
         pageSize: Int = 10,
         initialCount: Int = 0,
-        withCount: Boolean = false,
     ) = NodeListPager(
         pageSize = pageSize,
         initialCount = initialCount,
         load = load,
         map = map,
-        count = if (withCount) ({ source.size }) else null,
     )
 
     /**
@@ -94,10 +92,9 @@ class NodeListPagerTest {
     private fun pagerTest(
         pageSize: Int = 10,
         initialCount: Int = 0,
-        withCount: Boolean = false,
         block: suspend TestScope.(NodeListPager<TypedNode>) -> Unit,
     ) = runTest {
-        val pager = newPager(pageSize, initialCount, withCount)
+        val pager = newPager(pageSize, initialCount)
         val job = launch { pager.run(changes, visibleRanges, observers) }
         runCurrent()
         block(pager)
@@ -334,7 +331,7 @@ class NodeListPagerTest {
 
     @Test
     fun `test that an empty re-read empties the list`() =
-        pagerTest(withCount = true) { pager ->
+        pagerTest { pager ->
             source = emptyList()
 
             changes.emit(Unit)
@@ -430,22 +427,5 @@ class NodeListPagerTest {
 
         assertThat(pager.state.value.loadState).isEqualTo(PagedLoadState.LoadingMore)
         assertThat(pager.loadedIds()).hasSize(10)
-    }
-
-    @Test
-    fun `test that total is read with the first page and again on a re-read`() =
-        pagerTest(withCount = true) { pager ->
-            assertThat(pager.state.value.total).isEqualTo(25)
-
-            source = source + node(26L)
-            changes.emit(Unit)
-            advanceUntilIdle()
-
-            assertThat(pager.state.value.total).isEqualTo(26)
-        }
-
-    @Test
-    fun `test that total is null when the pager has no count`() = pagerTest { pager ->
-        assertThat(pager.state.value.total).isNull()
     }
 }

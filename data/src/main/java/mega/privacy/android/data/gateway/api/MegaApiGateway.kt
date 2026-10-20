@@ -10,11 +10,12 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import nz.mega.sdk.MegaCancelToken
 import nz.mega.sdk.MegaContactRequest
-import nz.mega.sdk.MegaDownloadItemList
 import nz.mega.sdk.MegaDateSectionList
+import nz.mega.sdk.MegaDownloadItemList
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaFileServiceReclaimOptions
 import nz.mega.sdk.MegaFlag
+import nz.mega.sdk.MegaFolderChildInfo
 import nz.mega.sdk.MegaGroupNodesByDateFilter
 import nz.mega.sdk.MegaHandleList
 import nz.mega.sdk.MegaListAllNodesFilter
@@ -25,7 +26,6 @@ import nz.mega.sdk.MegaPushNotificationSettings
 import nz.mega.sdk.MegaRecentActionBucket
 import nz.mega.sdk.MegaRecentActionBucketList
 import nz.mega.sdk.MegaRequestListenerInterface
-import nz.mega.sdk.MegaSearchCursorOffset
 import nz.mega.sdk.MegaSearchFilter
 import nz.mega.sdk.MegaSearchPage
 import nz.mega.sdk.MegaSet
@@ -553,11 +553,19 @@ interface MegaApiGateway {
     suspend fun getNumChildFiles(node: MegaNode): Int
 
     /**
-     * Get the number of direct children of a folder, files and folders together
-     * @param node current folder node
-     * @return child count, 0 for a file
+     * Get the counts of a folder's direct children in one query.
+     *
+     * @param node the parent folder
+     * @param excludeSensitives true so that sensitive (hidden) children are not counted
+     * @param queryMimeTypeNum true to also count the children per mime type, which costs more
+     * because the type of every child file must be resolved
+     * @return the counts, or null when the SDK cannot answer, for example when [node] is a file
      */
-    suspend fun getNumChildren(node: MegaNode): Int
+    suspend fun getFolderDirectChildInfo(
+        node: MegaNode,
+        excludeSensitives: Boolean,
+        queryMimeTypeNum: Boolean,
+    ): MegaFolderChildInfo?
 
     /**
      * Enable or disable the automatic approval of incoming contact requests using a

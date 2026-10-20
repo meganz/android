@@ -36,6 +36,7 @@ import nz.mega.sdk.MegaDownloadItemList
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaFileServiceReclaimOptions
 import nz.mega.sdk.MegaFlag
+import nz.mega.sdk.MegaFolderChildInfo
 import nz.mega.sdk.MegaGroupNodesByDateFilter
 import nz.mega.sdk.MegaHandleList
 import nz.mega.sdk.MegaListAllNodesFilter
@@ -685,10 +686,15 @@ class FakeMegaApiGateway(
             nodeTree.childrenOf(node.handle).count { child -> !child.isFolder }
         }
 
-    override suspend fun getNumChildren(node: MegaNode): Int =
-        engine.dispatch(MegaApiGateway::getNumChildren, listOf(node)) {
-            nodeTree.childrenOf(node.handle).size
-        }
+    // Null means the counts are unknown: a MegaFolderChildInfo is native and cannot be built here
+    override suspend fun getFolderDirectChildInfo(
+        node: MegaNode,
+        excludeSensitives: Boolean,
+        queryMimeTypeNum: Boolean,
+    ): MegaFolderChildInfo? = engine.dispatch(
+        MegaApiGateway::getFolderDirectChildInfo,
+        listOf(node, excludeSensitives, queryMimeTypeNum),
+    ) { null }
 
     override fun setContactLinksOption(enable: Boolean, listener: MegaRequestListenerInterface) {
         completeRequest(

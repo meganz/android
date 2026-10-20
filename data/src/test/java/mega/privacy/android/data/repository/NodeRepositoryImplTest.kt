@@ -33,6 +33,7 @@ import mega.privacy.android.data.mapper.OfflineNodeInformationMapper
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.StringListMapper
 import mega.privacy.android.data.mapper.node.FileNodeMapper
+import mega.privacy.android.data.mapper.node.FolderChildInfoMapper
 import mega.privacy.android.data.mapper.node.FolderTypeMapper
 import mega.privacy.android.data.mapper.node.MegaNodeMapper
 import mega.privacy.android.data.mapper.node.NodeListMapper
@@ -59,6 +60,7 @@ import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.ShareData
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
+import mega.privacy.android.domain.entity.node.FolderChildInfo
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeInfo
@@ -68,9 +70,8 @@ import mega.privacy.android.domain.entity.node.TypedImageNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFolder
 import mega.privacy.android.domain.entity.offline.OfflineFolderInfo
-import mega.privacy.android.domain.entity.search.SearchCategory
-import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.entity.offline.OtherOfflineNodeInformation
+import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.QuotaExceededMegaException
@@ -81,13 +82,14 @@ import nz.mega.sdk.MegaCancelToken
 import nz.mega.sdk.MegaChatMessage
 import nz.mega.sdk.MegaChatRoom
 import nz.mega.sdk.MegaError
+import nz.mega.sdk.MegaFolderChildInfo
 import nz.mega.sdk.MegaFolderInfo
 import nz.mega.sdk.MegaNode
-import nz.mega.sdk.MegaSearchPage
 import nz.mega.sdk.MegaNodeList
 import nz.mega.sdk.MegaRequest
 import nz.mega.sdk.MegaRequestListenerInterface
 import nz.mega.sdk.MegaSearchFilter
+import nz.mega.sdk.MegaSearchPage
 import nz.mega.sdk.MegaShare
 import nz.mega.sdk.MegaShare.ACCESS_READ
 import nz.mega.sdk.MegaShare.ACCESS_READWRITE
@@ -112,10 +114,10 @@ import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -167,6 +169,7 @@ internal class NodeRepositoryImplTest {
 
     private val fileNodeMapper = mock<FileNodeMapper>()
     private val nodeMapper = mock<NodeMapper>()
+    private val folderChildInfoMapper = mock<FolderChildInfoMapper>()
 
     private val nodeListMapper = mock<NodeListMapper>()
     private val nodePathMapper = mock<NodePathMapper>()
@@ -191,6 +194,7 @@ internal class NodeRepositoryImplTest {
             megaExceptionMapper = megaExceptionMapper,
             sortOrderIntMapper = sortOrderIntMapper,
             nodeMapper = nodeMapper,
+            folderChildInfoMapper = folderChildInfoMapper,
             nodeListMapper = nodeListMapper,
             fileNodeMapper = fileNodeMapper,
             fileTypeInfoMapper = fileTypeInfoMapper,
@@ -228,6 +232,7 @@ internal class NodeRepositoryImplTest {
     fun resetMocks() {
         reset(
             megaApiGateway,
+            folderChildInfoMapper,
             megaApiFolderGateway,
             megaChatApiGateway,
             megaLocalStorageGateway,
@@ -2305,6 +2310,7 @@ internal class NodeRepositoryImplTest {
                 megaExceptionMapper = megaExceptionMapper,
                 sortOrderIntMapper = sortOrderIntMapper,
                 nodeMapper = nodeMapper,
+                folderChildInfoMapper = folderChildInfoMapper,
                 nodeListMapper = nodeListMapper,
                 fileNodeMapper = fileNodeMapper,
                 fileTypeInfoMapper = fileTypeInfoMapper,
@@ -2437,65 +2443,68 @@ internal class NodeRepositoryImplTest {
         }
 
     @Test
-    fun `test that hasMediaChildren asks the SDK for one unsorted media row`() = runTest {
-        stubChildrenPage(megaNodes = listOf(mockMegaNode(1L)))
-
-        val actual = underTest.hasMediaChildren(
-            nodeId = NodeId(1L),
-            sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
-        )
-
-        assertThat(actual).isTrue()
-        verify(megaSearchPageMapper).invoke(offset = 0L, limit = 1L)
-        verify(megaSearchFilterMapper).invoke(
-            parentHandle = eq(NodeId(1L)),
-            searchQuery = any(),
-            searchTarget = any(),
-            searchCategory = eq(SearchCategory.ALL_MEDIA),
-            modificationDate = anyOrNull(),
-            creationDate = anyOrNull(),
-            description = anyOrNull(),
-            tag = anyOrNull(),
-            useAndForTextQuery = any(),
-            sensitivityFilter = eq(SensitivityFilterOption.NonSensitiveOnly),
-            favouriteOnly = eq(false),
-        )
-        verify(typedNodeMapper, never()).invoke(
-            megaNode = any(),
-            folderTypeData = anyOrNull(),
-            offline = anyOrNull(),
-            fromFolderLink = any(),
-            requireSerializedData = any(),
-        )
-    }
-
-    @Test
-    fun `test that hasMediaChildren is false when the SDK returns no media row`() = runTest {
-        stubChildrenPage(megaNodes = emptyList())
-
-        val actual = underTest.hasMediaChildren(nodeId = NodeId(1L), sensitivityFilter = null)
-
-        assertThat(actual).isFalse()
-    }
-
-    @Test
-    fun `test that getChildrenCount returns the SDK count of direct children`() = runTest {
+    fun `test that getFolderChildInfo maps the SDK counts of the folder`() = runTest {
         val megaNode = mockMegaNode(1L)
+        val info = mock<MegaFolderChildInfo>()
+        val expected = FolderChildInfo(total = 213_456, files = 200_000, folders = 13_456)
         whenever(megaApiGateway.getMegaNodeByHandle(1L)).thenReturn(megaNode)
-        whenever(megaApiGateway.getNumChildren(megaNode)).thenReturn(213_456)
+        whenever(
+            megaApiGateway.getFolderDirectChildInfo(
+                node = megaNode,
+                excludeSensitives = true,
+                queryMimeTypeNum = false,
+            )
+        ).thenReturn(info)
+        whenever(folderChildInfoMapper(info = info, hasMediaCounts = false)).thenReturn(expected)
 
-        val actual = underTest.getChildrenCount(NodeId(1L))
+        val actual = underTest.getFolderChildInfo(
+            nodeId = NodeId(1L),
+            excludeSensitives = true,
+            includeMediaCount = false,
+        )
 
-        assertThat(actual).isEqualTo(213_456)
+        assertThat(actual).isEqualTo(expected)
     }
 
     @Test
-    fun `test that getChildrenCount returns 0 when the node does not exist`() = runTest {
+    fun `test that getFolderChildInfo asks the SDK for the media counts when they are wanted`() =
+        runTest {
+            val megaNode = mockMegaNode(1L)
+            whenever(megaApiGateway.getMegaNodeByHandle(1L)).thenReturn(megaNode)
+            whenever(
+                megaApiGateway.getFolderDirectChildInfo(
+                    node = any(),
+                    excludeSensitives = any(),
+                    queryMimeTypeNum = any(),
+                )
+            ).thenReturn(null)
+
+            underTest.getFolderChildInfo(
+                nodeId = NodeId(1L),
+                excludeSensitives = false,
+                includeMediaCount = true,
+            )
+
+            verify(megaApiGateway).getFolderDirectChildInfo(
+                node = megaNode,
+                excludeSensitives = false,
+                queryMimeTypeNum = true,
+            )
+            verify(folderChildInfoMapper).invoke(info = null, hasMediaCounts = true)
+        }
+
+    @Test
+    fun `test that getFolderChildInfo returns null when the node does not exist`() = runTest {
         whenever(megaApiGateway.getMegaNodeByHandle(1L)).thenReturn(null)
 
-        val actual = underTest.getChildrenCount(NodeId(1L))
+        val actual = underTest.getFolderChildInfo(
+            nodeId = NodeId(1L),
+            excludeSensitives = false,
+            includeMediaCount = false,
+        )
 
-        assertThat(actual).isEqualTo(0)
+        assertThat(actual).isNull()
+        verifyNoInteractions(folderChildInfoMapper)
     }
 
     private fun mockMegaNode(handle: Long) = mock<MegaNode> { on { this.handle } doReturn handle }
