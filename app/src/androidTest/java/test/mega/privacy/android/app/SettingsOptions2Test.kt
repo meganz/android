@@ -345,10 +345,8 @@ class SettingsOptions2Test {
 
         val deleteAccount = str("settings_delete_account")
         scrollToText(deleteAccount)
-        clickText(deleteAccount, "delete-account-row")
-
         val warning = By.text(str("delete_account_text"))
-        awaitObject(warning, LOAD_TIMEOUT, "delete-account-dialog")
+        clickUntilShown(By.text(deleteAccount), warning, "delete-account-dialog")
         awaitObject(By.text(str("general_dismiss_dialog")), LOAD_TIMEOUT, "dismiss-action")
 
         clickText(str("general_dismiss_dialog"), "delete-account-dismiss")
@@ -432,6 +430,19 @@ class SettingsOptions2Test {
     private fun clickText(text: String, name: String) = click(By.text(text), LOAD_TIMEOUT, name)
 
     /**
+     * Clicks [target] until [shown] appears. A row at the end of the list is clicked just after the
+     * list was scrolled to its end, and a list that is still settling uses the tap to stop the
+     * scroll, so the click is sent again while [shown] is absent.
+     */
+    private fun clickUntilShown(target: BySelector, shown: BySelector, name: String) {
+        repeat(MAX_CLICK_ATTEMPTS) {
+            click(target, LOAD_TIMEOUT, "$name-target")
+            if (device.wait(Until.hasObject(shown), CLICK_RESULT_TIMEOUT)) return
+        }
+        awaitObject(shown, LOAD_TIMEOUT, name)
+    }
+
+    /**
      * On real devices Google's password autofill can overlay a "Use your saved password?" dialog
      * the moment a PIN/password field gains focus, blocking the screen underneath. Dismiss it if
      * it appears; on devices without saved credentials this is a short no-op wait.
@@ -492,6 +503,8 @@ class SettingsOptions2Test {
         const val LAUNCH_TIMEOUT = 30_000L
         const val LOAD_TIMEOUT = 15_000L
         const val POLL_INTERVAL_MS = 100L
+        const val MAX_CLICK_ATTEMPTS = 3
+        const val CLICK_RESULT_TIMEOUT = 5_000L
 
         /** Cancel button of the Google Play services password-autofill overlay. */
         const val AUTOFILL_DISMISS_BUTTON = "android:id/autofill_dialog_no"

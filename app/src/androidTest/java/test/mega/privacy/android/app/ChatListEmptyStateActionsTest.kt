@@ -137,8 +137,9 @@ class ChatListEmptyStateActionsTest {
         // With a contact, the empty Chats tab offers the new-chat action instead of the invite one.
         awaitObject(By.res(CHAT_LIST_EMPTY_TAG), LAUNCH_TIMEOUT, "chat-empty-state")
         awaitObject(By.res(CHAT_LIST_EMPTY_NEW_CHAT_TAG), LOAD_TIMEOUT, "new-chat-action").click()
-        val pickerTitle = targetContext.getString(sharedR.string.new_chat_title)
-        awaitObject(By.text(pickerTitle), LOAD_TIMEOUT, "new-chat-picker")
+        // The empty-state action shows the same "New chat" text as the picker title, so only the
+        // picker's own tag proves that the picker opened.
+        awaitObject(By.res(START_CONVERSATION_SCREEN_TAG), LOAD_TIMEOUT, "new-chat-picker")
 
         // Back returns to the empty chat list, from where the Meetings tab is reachable.
         device.pressBack()
@@ -184,7 +185,7 @@ class ChatListEmptyStateActionsTest {
     }
 
     private fun awaitObject(selector: BySelector, timeout: Long, name: String): UiObject2 {
-        if (device.wait(Until.hasObject(selector), timeout)) return device.findObject(selector)
+        device.wait(Until.findObject(selector), timeout)?.let { return it }
         dumpHierarchy(name)
         throw AssertionError(
             "Timed out after ${timeout}ms waiting for $name ($selector); hierarchy in logcat tag UiDump"
@@ -213,6 +214,9 @@ class ChatListEmptyStateActionsTest {
         const val MEETING_LIST_EMPTY_TAG = "chat_list_content:meeting_empty"
         const val MEETING_LIST_EMPTY_START_TAG = "chat_list_content:meeting_empty_start"
         const val MEETING_LIST_EMPTY_SCHEDULE_TAG = "chat_list_content:meeting_empty_schedule"
+
+        /** Mirrors START_CONVERSATION_SCREEN_TAG of the feature/contact start-conversation screen. */
+        const val START_CONVERSATION_SCREEN_TAG = "start_conversation_screen"
 
         /** Mirrors INVITE_CONTACTS_SCREEN_TAG of the feature/contact invite-contacts screen. */
         const val INVITE_CONTACTS_SCREEN_TAG = "invite_contacts_screen"

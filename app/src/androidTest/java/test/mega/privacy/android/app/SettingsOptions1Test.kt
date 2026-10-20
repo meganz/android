@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
@@ -293,6 +294,13 @@ class SettingsOptions1Test {
         )
         awaitObject(mutedUntilSummary(), LOAD_TIMEOUT, "chat-notifications-muted-summary")
         clickChatPreference(chatNotifications, "chat-notifications-row-reopen")
+        // Chat settings also has a "Chat notifications" row, so the switch click below must wait
+        // until the notifications screen replaced it.
+        awaitObject(
+            preferenceTitle(str("title_properties_chat_contact_message_sound")),
+            LOAD_TIMEOUT,
+            "message-sound-row-reopen",
+        )
 
         stubPushNotificationSettings(dndEnabled = false, dndTimestamp = DND_UNSET)
         click(preferenceTitle(chatNotifications), LOAD_TIMEOUT, "chat-notifications-switch-on")
@@ -833,9 +841,20 @@ class SettingsOptions1Test {
     private fun preferenceSummary(summary: String): BySelector =
         By.res(PREFERENCE_SUMMARY_ID).text(summary)
 
+    /**
+     * Clicks the node that matches [selector]. Preference lists rebind their rows when a settings
+     * reply lands, so the node can become stale between the lookup and the click. A stale node
+     * throws before the click is sent, so the lookup is done again.
+     */
     private fun click(selector: BySelector, timeout: Long, name: String) {
-        awaitObject(selector, timeout, name)
-        device.findObject(selector).click()
+        repeat(MAX_CLICK_ATTEMPTS) {
+            awaitObject(selector, timeout, name)
+            val clicked = runCatching { device.findObject(selector)?.click() != null }
+                .getOrElse { if (it is StaleObjectException) false else throw it }
+            if (clicked) return
+        }
+        dumpHierarchy(name)
+        throw AssertionError("$name was stale for $MAX_CLICK_ATTEMPTS click attempts ($selector)")
     }
 
     private fun clickText(text: String, name: String) = click(By.text(text), LOAD_TIMEOUT, name)
@@ -903,6 +922,7 @@ class SettingsOptions1Test {
         const val LOAD_TIMEOUT = 15_000L
         const val POLL_INTERVAL_MS = 100L
         const val MAX_SCROLL_SWIPES = 12
+        const val MAX_CLICK_ATTEMPTS = 3
 
         /** A session as long as a real one, so the chat SDK can name its database from it. */
         const val LONG_ENOUGH_SESSION =
