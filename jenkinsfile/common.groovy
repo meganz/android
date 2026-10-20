@@ -862,7 +862,7 @@ Map compareAffectedModules(
 }
 
 /**
- * The unit-test modules a build must run, with a detector result that agrees with them.
+ * The modules a stage must run, with a detector result that agrees with them.
  *
  * Both are returned together so the stage executes and reports from the same pair, because a report
  * built from a second, independent reading can describe a build that did not happen.
@@ -874,20 +874,20 @@ Map compareAffectedModules(
  *
  * An aborted build is not a fault, so it is rethrown, as withStageStatus does.
  */
-Map unitTestSelection(List<String> unitTestModules, Map detection) {
+Map affectedSelection(List<String> candidateModules, Map detection) {
     if (detection == null || !detection.available) {
         return [detection: detection ?: unavailableAffectedModules("no detector result"),
-                modules   : unitTestModules]
+                modules   : candidateModules]
     }
     try {
         return [detection: detection,
-                modules   : compareAffectedModules(unitTestModules, detection.modules, []).selected]
+                modules   : compareAffectedModules(candidateModules, detection.modules, []).selected]
     } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException e) {
         throw e
     } catch (Exception e) {
         String reason = "selection failed: ${firstLineOf(e.message)}".toString()
         println("AFFECTED-MODULES: ${reason} - running the full suite")
-        return [detection: unavailableAffectedModules(reason), modules: unitTestModules]
+        return [detection: unavailableAffectedModules(reason), modules: candidateModules]
     }
 }
 
@@ -1126,6 +1126,24 @@ Map unavailableAffectedModules(String reason) {
  */
 boolean isSafeBranchName(String name) {
     return name != null && name.trim() ==~ /[A-Za-z0-9._\-\/]+/
+}
+
+/**
+ * Modules with a lint task, as printModulesWithLint reports them.
+ *
+ * Read from the build rather than assumed from the subproject list: container projects created for
+ * intermediate path segments have no lint task, and counting them would make a narrowed run look
+ * like it had skipped real modules.
+ */
+ArrayList<String> getLintModuleList() {
+    String raw = sh(
+        script: "${gradleQueryCmd()} printModulesWithLint -q",
+        returnStdout: true
+    ).trim()
+    return new ArrayList<String>(raw.readLines()
+        .findAll { it.startsWith("LINT-MODULE:") }
+        .collect { it.substring("LINT-MODULE:".length()).trim() }
+        .findAll { !it.isEmpty() })
 }
 
 ArrayList<String> getUnitTestModuleList() {

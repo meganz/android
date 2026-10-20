@@ -258,16 +258,8 @@ tasks.register("runAffectedUnitTestsWithCoverage") {
     group = "Verification"
     description = "Runs unit tests for the modules listed in -PaffectedModules, as CI does for a selective build"
 
-    // An absent property is a caller mistake, and the safe reading of "I do not know which modules"
-    // is never "run none of them". An empty property is different and legitimate: it is what the
-    // detector reports for a change that touches no module, such as documentation only.
     val requested = providers.gradleProperty("affectedModules").orNull
-    requireNotNull(requested) {
-        "runAffectedUnitTestsWithCoverage needs -PaffectedModules=<comma separated module paths>. " +
-                "Use runAllUnitTestsWithCoverage to run everything."
-    }
-
-    val directories = requested.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    val directories = requested.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     val selected = rootProject.subprojects
         .filter { directories.contains(it.path.removePrefix(":").replace(":", "/")) }
     val testTasks = selected.flatMap { sub ->
@@ -279,11 +271,70 @@ tasks.register("runAffectedUnitTestsWithCoverage") {
     }.distinct()
 
     val unknown = directories - selected.map { it.path.removePrefix(":").replace(":", "/") }.toSet()
-    if (unknown.isNotEmpty()) {
-        logger.warn("runAffectedUnitTestsWithCoverage: no such module(s): ${unknown.sorted()}")
-    }
-    println("Running ${testTasks.size} test task(s) for ${directories.size} selected module(s): $testTasks")
+
     dependsOn(testTasks)
+
+    // Read when the task runs, not when it is created. Everything in this block also executes
+    // when the task is merely realized - ./gradlew tasks, an IDE sync, any eager iteration of the
+    // task container - and a build that never asked for affected tests must not fail because the
+    // property is absent. The requirement still holds, it is just enforced where it applies.
+    //
+    // An absent property is a caller mistake, and the safe reading of "I do not know which modules"
+    // is never "run none of them". An empty property is different and legitimate: it is what the
+    // detector reports for a change that touches no module, such as documentation only.
+    doFirst {
+        requireNotNull(requested) {
+            "runAffectedUnitTestsWithCoverage needs -PaffectedModules=<comma separated module paths>. " +
+                    "Use runAllUnitTestsWithCoverage to run everything."
+        }
+        if (unknown.isNotEmpty()) {
+            logger.warn("runAffectedUnitTestsWithCoverage: no such module(s): ${unknown.sorted()}")
+        }
+        println("Running ${testTasks.size} test task(s) for ${directories.size} selected module(s): $testTasks")
+    }
+}
+
+tasks.register("printModulesWithLint") {
+    doLast {
+        rootProject.subprojects.forEach { sub ->
+            if (sub.tasks.findByName("lint") != null) {
+                println("LINT-MODULE: ${sub.path.removePrefix(":").replace(":", "/")}")
+            }
+        }
+    }
+}
+
+tasks.register("runAffectedLint") {
+    group = "Verification"
+    description = "Runs lint for the modules listed in -PaffectedModules, as CI does for a selective build"
+
+    val requested = providers.gradleProperty("affectedModules").orNull
+    val directories = requested.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    val selected = rootProject.subprojects
+        .filter { directories.contains(it.path.removePrefix(":").replace(":", "/")) }
+    val lintTasks = selected.mapNotNull { it.tasks.findByName("lint")?.path }.distinct()
+    val unknown = directories - selected.map { it.path.removePrefix(":").replace(":", "/") }.toSet()
+
+    dependsOn(lintTasks)
+
+    // Read when the task runs, not when it is created. Everything in this block also executes
+    // when the task is merely realized - ./gradlew tasks, an IDE sync, any eager iteration of the
+    // task container - and a build that never asked for affected lint must not fail because the
+    // property is absent. The requirement still holds, it is just enforced where it applies.
+    //
+    // An absent property is a caller mistake, and the safe reading of "I do not know which modules"
+    // is never "lint none of them". An empty property is different and legitimate: it is what the
+    // detector reports for a change that touches no module, such as documentation only.
+    doFirst {
+        requireNotNull(requested) {
+            "runAffectedLint needs -PaffectedModules=<comma separated module paths>. " +
+                    "Use lint to check everything."
+        }
+        if (unknown.isNotEmpty()) {
+            logger.warn("runAffectedLint: no such module(s): ${unknown.sorted()}")
+        }
+        println("Running ${lintTasks.size} lint task(s) for ${directories.size} selected module(s): $lintTasks")
+    }
 }
 
 tasks.register("printModulesWithUnitTest") {

@@ -10,6 +10,8 @@ GMS_APK_BUILD_LOG = "gms_build.log"
 LINT_REPORT_FOLDER = "lint_reports"
 LINT_REPORT_ARCHIVE = "lint_reports.zip"
 LINT_REPORT_SUMMARY_MAP = [:]
+// What the lint table covers, so a narrowed run does not read as a clean full one.
+LINT_SCOPE_NOTE = ""
 
 // Per-stage timing for build-stats collection. Keys: 'build_apk_ms', 'unit_test_ms', 'lint_ms',
 // 'weblate_gate_ms', 'code_review_ms'.
@@ -338,7 +340,7 @@ pipeline {
                                     // two can never disagree about which build this was. Neither
                                     // call throws, so no fault in choosing the modules can reach
                                     // this stage as a test failure.
-                                    Map selection = common.unitTestSelection(moduleList, common.getAffectedModules(
+                                    Map selection = common.affectedSelection(moduleList, common.getAffectedModules(
                                             env.CHANGE_BRANCH ?: env.gitlabSourceBranch ?: env.GIT_BRANCH,
                                             env.GITLAB_OA_TARGET_BRANCH ?: env.CHANGE_TARGET ?: env.gitlabTargetBranch ?: 'develop',
                                             env.GIT_COMMIT
@@ -415,15 +417,34 @@ pipeline {
                             common.withStageStatus('CI: Lint Check') {
                                 STAGE_START_MS['lint_ms'] = System.currentTimeMillis()
                                 STAGE_NODE_NAMES['lint'] = env.NODE_NAME
+                                def lintModules = common.getLintModuleList()
+                                Map lintSelection = common.affectedSelection(
+                                        lintModules, common.getAffectedModules(
+                                        env.CHANGE_BRANCH ?: env.gitlabSourceBranch ?: env.GIT_BRANCH,
+                                        env.GITLAB_OA_TARGET_BRANCH ?: env.CHANGE_TARGET ?: env.gitlabTargetBranch ?: 'develop',
+                                        env.GIT_COMMIT
+                                ))
+                                List<String> modulesToLint = lintSelection.modules
+
                                 util.useArtifactory() {
                                     sh "mv custom_lint.xml lint.xml"
-                                    sh "${GRADLE_CI} lint"
+                                    if (lintSelection.detection.available) {
+                                        sh "${GRADLE_CI} runAffectedLint -PaffectedModules=\"${modulesToLint.join(",")}\""
+                                    } else {
+                                        // No usable detector result means the blast radius is
+                                        // unknown, which can only ever mean every module.
+                                        println("AFFECTED-MODULES: ${lintSelection.detection.reason} - linting everything")
+                                        sh "${GRADLE_CI} lint"
+                                    }
                                 }
 
-                                def lintModuleList = common.getModuleList()
+                                reportLintScope(lintModules, modulesToLint, lintSelection.detection)
 
-                                def totalFatalLintErrors = generateLintSummary(lintModuleList)
-                                archiveLintReports(lintModuleList)
+                                // Only modules that ran may be summarised. generateLintSummary
+                                // records a module with no results as zero fatal errors, so passing
+                                // a module that never ran would report it as clean.
+                                def totalFatalLintErrors = generateLintSummary(modulesToLint)
+                                archiveLintReports(modulesToLint)
 
                                 this.JSON_LINT_REPORT_LINK = common.uploadFileToArtifactory(LINT_REPORT_ARCHIVE)
 
@@ -619,7 +640,8 @@ String buildLintSummaryTable(String jsonLintReportLink, Map lintReportSummaryMap
     }
 
     // Create Summary to be returned after iterating through all modules
-    String lintSummary = "<details><summary><b>Lint Summary:</b> Fatal(${fatalCount}) Error(${errorCount}) Warning(${warningCount})</summary>" + "\n [lint_report](${jsonLintReportLink}) \n\n" + tableStr + "</details>"
+    String scopeLine = LINT_SCOPE_NOTE ? "\n_${LINT_SCOPE_NOTE}_\n" : ""
+    String lintSummary = "<details><summary><b>Lint Summary:</b> Fatal(${fatalCount}) Error(${errorCount}) Warning(${warningCount})</summary>" + "\n [lint_report](${jsonLintReportLink}) \n" + scopeLine + "\n" + tableStr + "</details>"
 
     // Return the final result
     lintSummary
@@ -764,6 +786,28 @@ def unitTestArchiveLink(String reportPath, String archiveTargetName) {
         result = "Unit Test report not available, perhaps test code has compilation error. Please check full build log."
     }
     return result
+}
+
+/**
+ * Says which modules this build linted and how many it left out.
+ *
+ * The lint table in the merge request lists one row per module that ran. Without this line a
+ * narrowed run is indistinguishable from a full one that found nothing in the missing modules,
+ * which is the same confusion the unit-test report exists to prevent.
+ */
+void reportLintScope(List<String> lintModules, List<String> modulesLinted, Map detection) {
+    println("========== AFFECTED-MODULE LINT SCOPE ==========")
+    if (!detection.available) {
+        println("AFFECTED-MODULES: every module linted - ${detection.reason}")
+    } else {
+        println("AFFECTED-MODULES: mode ${detection.mode}")
+        println("AFFECTED-MODULES: linted ${modulesLinted.size()} of ${lintModules.size()} modules")
+        LINT_SCOPE_NOTE = "Linted ${modulesLinted.size()} of ${lintModules.size()} modules; " +
+                "${lintModules.size() - modulesLinted.size()} not affected by this merge request."
+        println("AFFECTED-MODULES: a module that was not selected was not linted, so a fatal error")
+        println("AFFECTED-MODULES: in one cannot be seen here. develop lints everything on push.")
+    }
+    println("===============================================")
 }
 
 /**

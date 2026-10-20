@@ -174,7 +174,7 @@ check("a fallback build still names the reason",
 // Choosing what to test happens before any test runs, so a fault here must degrade to the full
 // suite rather than fail the stage. A stage that dies choosing reports a unit-test failure with no
 // failing test and no report behind it, which is the one outcome the shadow phase ruled out.
-def selectionNormal = common.unitTestSelection(
+def selectionNormal = common.affectedSelection(
     ["app", "domain", "feature/sync"],
     [available: true, mode: "selected", modules: ["app", "feature/sync"], reason: ""]
 )
@@ -182,25 +182,25 @@ check("an available result selects its modules",
       selectionNormal.modules == ["app", "feature/sync"], selectionNormal.modules)
 check("an available result is passed through", selectionNormal.detection.available)
 
-def selectionUnavailable = common.unitTestSelection(
+def selectionUnavailable = common.affectedSelection(
     ["app", "domain"], common.unavailableAffectedModules("detector produced no result")
 )
 check("an unavailable result runs everything",
       selectionUnavailable.modules == ["app", "domain"], selectionUnavailable.modules)
 
-def selectionEmpty = common.unitTestSelection(
+def selectionEmpty = common.affectedSelection(
     ["app", "domain"], [available: true, mode: "selected (0 of 2)", modules: [], reason: ""]
 )
 check("selecting nothing is honoured and runs nothing", selectionEmpty.modules == [], selectionEmpty.modules)
 
 // `modules` missing entirely is how a malformed detector result reaches this function.
-def selectionBroken = common.unitTestSelection(["app", "domain"], [available: true, mode: "x"])
+def selectionBroken = common.affectedSelection(["app", "domain"], [available: true, mode: "x"])
 check("a fault runs the full suite", selectionBroken.modules == ["app", "domain"], selectionBroken.modules)
 check("a fault is reported as unavailable", !selectionBroken.detection.available)
 check("a fault says why", selectionBroken.detection.reason.contains("selection failed"),
       selectionBroken.detection.reason)
 
-def selectionNull = common.unitTestSelection(["app", "domain"], null)
+def selectionNull = common.affectedSelection(["app", "domain"], null)
 check("no result at all runs the full suite", selectionNull.modules == ["app", "domain"], selectionNull.modules)
 check("no result at all is unavailable", !selectionNull.detection.available)
 
@@ -216,7 +216,7 @@ def aborting = new ArrayList<String>() {
 }
 boolean rethrown = false
 try {
-    common.unitTestSelection(["app"], [available: true, modules: aborting])
+    common.affectedSelection(["app"], [available: true, modules: aborting])
 } catch (Throwable t) {
     rethrown = abortClass.isInstance(t)
 }
