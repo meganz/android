@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.meeting.chat.model.paging
+package mega.privacy.android.feature.chat.room.paging
 
 import androidx.paging.ExperimentalPagingApi
 import androidx.paging.LoadType
@@ -19,12 +19,15 @@ import timber.log.Timber
 import kotlin.coroutines.coroutineContext
 
 /**
- * Paged chat message remote mediator
+ * Remote mediator that loads the history of one chat from the SDK into the local message store.
+ * The paging source of the chat message list reads the messages from that store.
  *
- * @property fetchMessages
- * @property saveMessages
- * @property clearChatMessagesUseCase
- * @property chatId
+ * Create instances with [PagedChatMessageRemoteMediatorFactory].
+ *
+ * @property fetchMessages Fetches the next page of chat history from the SDK
+ * @property saveMessages Saves the fetched messages to the local message store
+ * @property clearChatMessagesUseCase Clears the local messages of the chat on refresh
+ * @property chatId ID of the chat to load
  */
 @OptIn(ExperimentalPagingApi::class)
 class PagedChatMessageRemoteMediator @AssistedInject constructor(

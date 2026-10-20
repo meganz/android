@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.meeting.chat.model.paging
+package mega.privacy.android.feature.chat.room.paging
 
 import androidx.paging.ExperimentalPagingApi
 import androidx.paging.LoadType

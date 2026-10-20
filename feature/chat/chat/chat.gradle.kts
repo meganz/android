@@ -49,6 +49,7 @@ dependencies {
     implementation(androidx.navigation.compose)
     implementation(androidx.navigation3.runtime)
     implementation(androidx.navigation3.ui)
+    implementation(androidx.paging.core)
     implementation(lib.logging.timber)
 
     //test

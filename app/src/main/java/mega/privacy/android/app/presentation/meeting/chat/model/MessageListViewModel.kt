@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import mega.privacy.android.app.di.meeting.chat.paging.PagedChatMessageRemoteMediatorFactory
 import mega.privacy.android.app.presentation.meeting.chat.mapper.ChatMessageDateSeparatorMapper
 import mega.privacy.android.app.presentation.meeting.chat.mapper.ChatMessageTimeSeparatorMapper
 import mega.privacy.android.app.presentation.meeting.chat.mapper.UiChatMessageMapper
@@ -48,6 +47,7 @@ import mega.privacy.android.domain.usecase.chat.message.MonitorPendingMessagesUs
 import mega.privacy.android.domain.usecase.chat.message.SetMessageSeenUseCase
 import mega.privacy.android.domain.usecase.chat.message.paging.GetChatPagingSourceUseCase
 import mega.privacy.android.domain.usecase.chat.message.reactions.MonitorReactionUpdatesUseCase
+import mega.privacy.android.feature.chat.room.paging.PagedChatMessageRemoteMediatorFactory
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.DurationUnit
