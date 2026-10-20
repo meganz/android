@@ -1,7 +1,6 @@
 package mega.privacy.android.domain.di
 
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.SearchRoot
@@ -10,18 +9,10 @@ import mega.privacy.android.domain.entity.node.isSharedSource
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
-import mega.privacy.android.domain.usecase.GetCloudSortOrder
-import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
-import mega.privacy.android.domain.usecase.GetOfflineSortOrder
-import mega.privacy.android.domain.usecase.GetOthersSortOrder
-import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import org.mockito.kotlin.any
-import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.mock
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class NodeSourcePolicyModuleTest {
@@ -29,20 +20,6 @@ class NodeSourcePolicyModuleTest {
     private val builtInPolicies = BuiltInNodeSourcePolicies.policies
 
     private val registry = NodeSourcePolicyRegistryImpl(builtInPolicies)
-
-    private val cloudSortOrder = SortOrder.ORDER_DEFAULT_ASC
-    private val linksSortOrder = SortOrder.ORDER_LINK_CREATION_DESC
-    private val othersSortOrder = SortOrder.ORDER_DEFAULT_DESC
-    private val offlineSortOrder = SortOrder.ORDER_SIZE_ASC
-
-    private val getSortOrderByNodeSourceTypeUseCase = GetSortOrderByNodeSourceTypeUseCase(
-        getCloudSortOrder = mock<GetCloudSortOrder> { onBlocking { invoke() } doReturn cloudSortOrder },
-        getLinksSortOrderUseCase = mock<GetLinksSortOrderUseCase> {
-            onBlocking { invoke(any()) } doReturn linksSortOrder
-        },
-        getOthersSortOrder = mock<GetOthersSortOrder> { onBlocking { invoke() } doReturn othersSortOrder },
-        getOfflineSortOrder = mock<GetOfflineSortOrder> { onBlocking { invoke() } doReturn offlineSortOrder },
-    )
 
     /**
      * Reads the constants from the companion with reflection, so that a new built-in constant
@@ -81,18 +58,18 @@ class NodeSourcePolicyModuleTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("builtInTypes")
-    fun `test that sortOrderPreference resolves to the sort order of GetSortOrderByNodeSourceTypeUseCase`(
+    fun `test that sortOrderPreference matches the stored sort order of each source`(
         type: NodeSourceType,
-    ) = runTest {
-        val resolved = when (val preference = registry[type].sortOrderPreference) {
-            SortOrderPreference.Cloud -> cloudSortOrder
-            SortOrderPreference.Links -> linksSortOrder
-            SortOrderPreference.Others -> othersSortOrder
-            SortOrderPreference.Offline -> offlineSortOrder
-            is SortOrderPreference.Fixed -> preference.sortOrder
+    ) {
+        val expected = when (type) {
+            NodeSourceType.LINKS -> SortOrderPreference.Links
+            NodeSourceType.INCOMING_SHARES -> SortOrderPreference.Others
+            NodeSourceType.OFFLINE -> SortOrderPreference.Offline
+            NodeSourceType.TIMELINE -> SortOrderPreference.Fixed(SortOrder.ORDER_MODIFICATION_DESC)
+            else -> SortOrderPreference.Cloud
         }
 
-        assertThat(resolved).isEqualTo(getSortOrderByNodeSourceTypeUseCase(type))
+        assertThat(registry[type].sortOrderPreference).isEqualTo(expected)
     }
 
     @ParameterizedTest(name = "{0}")

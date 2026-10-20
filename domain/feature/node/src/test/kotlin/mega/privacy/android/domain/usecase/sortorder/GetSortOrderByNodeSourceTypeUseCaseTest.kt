@@ -3,6 +3,8 @@ package mega.privacy.android.domain.usecase.sortorder
 import kotlinx.coroutines.runBlocking
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
 import mega.privacy.android.domain.usecase.GetOfflineSortOrder
@@ -38,6 +40,7 @@ class GetSortOrderByNodeSourceTypeUseCaseTest {
             whenever(getOfflineSortOrder()).thenReturn(mockOfflineSortOrder)
         }
         underTest = GetSortOrderByNodeSourceTypeUseCase(
+            nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
             getCloudSortOrder = getCloudSortOrder,
             getLinksSortOrderUseCase = getLinksSortOrderUseCase,
             getOthersSortOrder = getOthersSortOrder,
@@ -85,6 +88,10 @@ class GetSortOrderByNodeSourceTypeUseCaseTest {
         Arguments.of(NodeSourceType.VERSIONS, mockCloudSortOrder),
         Arguments.of(NodeSourceType.MEDIA_PLAYER_ZIP_FILE, mockCloudSortOrder),
         Arguments.of(NodeSourceType.ZIP_BROWSER, mockCloudSortOrder),
+        Arguments.of(NodeSourceType.RECENTS_BUCKET, mockCloudSortOrder),
+        Arguments.of(NodeSourceType.FOLDER_LINK, mockCloudSortOrder),
+        Arguments.of(NodeSourceType.FILE_LINK, mockCloudSortOrder),
+        Arguments.of(NodeSourceType.CONTINUE_WHERE_LEFT_OFF, mockCloudSortOrder),
     )
 
     companion object {

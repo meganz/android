@@ -2,6 +2,8 @@ package mega.privacy.android.domain.usecase.sortorder
 
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.SortOrderPreference
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
 import mega.privacy.android.domain.usecase.GetOfflineSortOrder
@@ -12,6 +14,7 @@ import javax.inject.Inject
  * Use case to get the sort order based on the node source type.
  */
 class GetSortOrderByNodeSourceTypeUseCase @Inject constructor(
+    private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     private val getCloudSortOrder: GetCloudSortOrder,
     private val getLinksSortOrderUseCase: GetLinksSortOrderUseCase,
     private val getOthersSortOrder: GetOthersSortOrder,
@@ -29,11 +32,11 @@ class GetSortOrderByNodeSourceTypeUseCase @Inject constructor(
         nodeSource: NodeSourceType,
         isSingleActivityEnabled: Boolean = true,
     ): SortOrder =
-        when (nodeSource) {
-            NodeSourceType.LINKS -> getLinksSortOrderUseCase()
-            NodeSourceType.INCOMING_SHARES -> getOthersSortOrder()
-            NodeSourceType.OFFLINE -> getOfflineSortOrder()
-            NodeSourceType.TIMELINE -> SortOrder.ORDER_MODIFICATION_DESC
-            else -> getCloudSortOrder()
+        when (val preference = nodeSourcePolicyRegistry[nodeSource].sortOrderPreference) {
+            SortOrderPreference.Cloud -> getCloudSortOrder()
+            SortOrderPreference.Links -> getLinksSortOrderUseCase()
+            SortOrderPreference.Others -> getOthersSortOrder()
+            SortOrderPreference.Offline -> getOfflineSortOrder()
+            is SortOrderPreference.Fixed -> preference.sortOrder
         }
 }
