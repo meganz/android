@@ -20,6 +20,7 @@ import mega.privacy.android.domain.entity.toDuration
 import mega.privacy.android.domain.extension.Chunk
 import mega.privacy.android.domain.extension.ConcurrencyStrategy
 import mega.privacy.android.domain.extension.mapAsync
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.nodes.extension.getIcon
@@ -35,6 +36,7 @@ class NodeViewItemMapper @Inject constructor(
     private val fileTypeIconMapper: FileTypeIconMapper,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val nodeSubtitleMapper: NodeSubtitleMapper,
+    private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
 
@@ -61,6 +63,7 @@ class NodeViewItemMapper @Inject constructor(
         isPublicNodes: Boolean = false,
     ): List<NodeViewItem<TypedNode>> = withContext(ioDispatcher) {
         val highlightedNamesSet = highlightedNames?.toSet()
+        val isSharedSource = nodeSourcePolicyRegistry[nodeSourceType].isShared
 
         nodeList.mapAsync(
             ConcurrencyStrategy.ChunkedParallel(
@@ -74,11 +77,8 @@ class NodeViewItemMapper @Inject constructor(
                     durationInSecondsTextMapper(duration)
                 }
             } else null
-            val isSensitive = isHiddenNodesEnabled && nodeSourceType !in setOf(
-                NodeSourceType.INCOMING_SHARES,
-                NodeSourceType.OUTGOING_SHARES,
-                NodeSourceType.LINKS,
-            ) && (node.isMarkedSensitive || node.isSensitiveInherited)
+            val isSensitive = isHiddenNodesEnabled && !isSharedSource &&
+                    (node.isMarkedSensitive || node.isSensitiveInherited)
             val isFolder = node is TypedFolderNode
             NodeViewItem(
                 node = node,

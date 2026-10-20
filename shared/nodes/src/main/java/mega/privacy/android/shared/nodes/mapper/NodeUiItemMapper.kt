@@ -24,6 +24,7 @@ import mega.privacy.android.domain.entity.toDuration
 import mega.privacy.android.domain.extension.Chunk
 import mega.privacy.android.domain.extension.ConcurrencyStrategy
 import mega.privacy.android.domain.extension.mapAsync
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import javax.inject.Inject
 
@@ -35,6 +36,7 @@ class NodeUiItemMapper @Inject constructor(
     private val fileTypeIconMapper: FileTypeIconMapper,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val nodeSubtitleMapper: NodeSubtitleMapper,
+    private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
 
@@ -60,6 +62,7 @@ class NodeUiItemMapper @Inject constructor(
         isContactVerificationOn: Boolean = false,
     ): List<NodeUiItem<TypedNode>> = withContext(ioDispatcher) {
         val highlightedNamesSet = highlightedNames?.toSet()
+        val isSharedSource = nodeSourcePolicyRegistry[nodeSourceType].isShared
         val selectedNodeIds = existingItems?.let { items ->
             buildSet {
                 items.forEach { item ->
@@ -79,11 +82,8 @@ class NodeUiItemMapper @Inject constructor(
                     durationInSecondsTextMapper(duration)
                 }
             } else null
-            val isSensitive = nodeSourceType !in setOf(
-                NodeSourceType.INCOMING_SHARES,
-                NodeSourceType.OUTGOING_SHARES,
-                NodeSourceType.LINKS,
-            ) && (node.isMarkedSensitive || node.isSensitiveInherited)
+            val isSensitive = !isSharedSource &&
+                    (node.isMarkedSensitive || node.isSensitiveInherited)
             val isFolder = node is TypedFolderNode
             NodeUiItem(
                 node = node,

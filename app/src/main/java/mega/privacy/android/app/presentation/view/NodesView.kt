@@ -20,7 +20,6 @@ import mega.privacy.android.app.presentation.data.NodeUIItem
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.domain.entity.node.FolderNode
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.shared.original.core.ui.theme.extensions.conditional
 
@@ -80,7 +79,6 @@ fun <T : TypedNode> NodesView(
     inSelectionMode: Boolean = false,
     onEnterMediaDiscoveryClick: () -> Unit = {},
     listContentPadding: PaddingValues = PaddingValues(0.dp),
-    nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
     legacyBackgroundColor: Boolean = true,
 ) {
     var showTakenDownDialog by rememberSaveable { mutableStateOf(false) }
@@ -131,7 +129,6 @@ fun <T : TypedNode> NodesView(
             inSelectionMode = inSelectionMode,
             shouldApplySensitiveMode = shouldApplySensitiveMode,
             isContactVerificationOn = isContactVerificationOn,
-            nodeSourceType = nodeSourceType,
         )
     } else {
         val newList = rememberNodeListForGrid(nodeUIItems = nodeUIItems, spanCount = span)
@@ -161,7 +158,6 @@ fun <T : TypedNode> NodesView(
             fileTypeIconMapper = fileTypeIconMapper,
             inSelectionMode = inSelectionMode,
             shouldApplySensitiveMode = shouldApplySensitiveMode,
-            nodeSourceType = nodeSourceType,
         )
     }
     if (showTakenDownDialog) {

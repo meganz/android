@@ -20,7 +20,6 @@ import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
@@ -44,7 +43,6 @@ fun <T : TypedNode> VideoSelectedNodeGridView(
     isPublicNode: Boolean = false,
     shouldApplySensitiveMode: Boolean = false,
     listContentPadding: PaddingValues = PaddingValues(0.dp),
-    nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
 ) {
     FastScrollLazyVerticalGrid(
         state = gridState,
@@ -98,10 +96,7 @@ fun <T : TypedNode> VideoSelectedNodeGridView(
                 isVideoNode = (nodeUIItems[it].node as? FileNode)?.type is VideoFileTypeInfo,
                 isFolderNode = nodeUIItems[it].node is TypedFolderNode,
                 isInvisible = nodeUIItems[it].isInvisible,
-                isSensitive = nodeSourceType != NodeSourceType.INCOMING_SHARES
-                        && nodeSourceType != NodeSourceType.OUTGOING_SHARES
-                        && nodeSourceType != NodeSourceType.LINKS
-                        && shouldApplySensitiveMode && (node.isMarkedSensitive || node.isSensitiveInherited),
+                isSensitive = shouldApplySensitiveMode && (node.isMarkedSensitive || node.isSensitiveInherited),
                 showBlurEffect = (nodeUIItems[it].node as? FileNode)?.type?.let { fileTypeInfo ->
                     fileTypeInfo is ImageFileTypeInfo || fileTypeInfo is VideoFileTypeInfo || fileTypeInfo is PdfFileTypeInfo || fileTypeInfo is AudioFileTypeInfo
                 } ?: false,

@@ -20,7 +20,6 @@ import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.shares.ShareFolderNode
@@ -82,7 +81,6 @@ fun <T : TypedNode> NodeListView(
     listContentPadding: PaddingValues = PaddingValues(0.dp),
     inSelectionMode: Boolean = false,
     isContactVerificationOn: Boolean = false,
-    nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
 ) {
     FastScrollLazyColumn(
         state = listState,
@@ -122,7 +120,7 @@ fun <T : TypedNode> NodeListView(
                     showPublicLinkCreationTime = showPublicLinkCreationTime
                 ),
                 description = nodeUiItem.node.description?.replace("\n", " "),
-                tags = nodeUiItem.node.tags.takeIf { nodeSourceType != NodeSourceType.RUBBISH_BIN },
+                tags = nodeUiItem.node.tags,
                 icon = nodeUiItem.node.getIcon(fileTypeIconMapper = fileTypeIconMapper),
                 thumbnailData = ThumbnailRequest(nodeUiItem.id, isPublicNode),
                 isSelected = nodeUiItem.isSelected,
@@ -139,10 +137,7 @@ fun <T : TypedNode> NodeListView(
                 showIsVerified = isContactVerificationOn && nodeUiItem.isIncomingShare && (nodeUiItem.node as? ShareFolderNode)?.shareData?.isContactCredentialsVerified == true,
                 showVersion = nodeUiItem.hasVersion,
                 isTakenDown = nodeUiItem.isTakenDown,
-                isSensitive = nodeSourceType != NodeSourceType.INCOMING_SHARES
-                        && nodeSourceType != NodeSourceType.OUTGOING_SHARES
-                        && nodeSourceType != NodeSourceType.LINKS
-                        && shouldApplySensitiveMode && (nodeUiItem.isMarkedSensitive || nodeUiItem.isSensitiveInherited),
+                isSensitive = shouldApplySensitiveMode && (nodeUiItem.isMarkedSensitive || nodeUiItem.isSensitiveInherited),
                 showBlurEffect = (nodeUiItem.node as? FileNode)?.type?.let { fileTypeInfo ->
                     fileTypeInfo is ImageFileTypeInfo || fileTypeInfo is VideoFileTypeInfo || fileTypeInfo is PdfFileTypeInfo || fileTypeInfo is AudioFileTypeInfo
                 } ?: false,

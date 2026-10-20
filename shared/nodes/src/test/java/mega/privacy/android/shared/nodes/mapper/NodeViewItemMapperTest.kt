@@ -20,17 +20,24 @@ import mega.privacy.android.domain.entity.node.shares.ShareFileNode
 import mega.privacy.android.domain.entity.node.shares.ShareFolderNode
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.nodes.model.NodeSubtitleText
 import mega.privacy.android.shared.nodes.model.NodeUiItem
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 class NodeViewItemMapperTest {
 
@@ -60,6 +67,9 @@ class NodeViewItemMapperTest {
             fileTypeIconMapper = fileTypeIconMapper,
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             nodeSubtitleMapper = nodeSubtitleMapper,
+            nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
+                BuiltInNodeSourcePolicies.policies
+            ),
             ioDispatcher = StandardTestDispatcher()
         )
     }
@@ -442,27 +452,34 @@ class NodeViewItemMapperTest {
             assertThat(result[0].showBlurEffect).isFalse()
         }
 
-    @Test
-    fun `test that invoke sets isSensitive to false when nodeSourceType is INCOMING_SHARES`() =
-        runTest {
-            val mockSensitiveNode = createMockFileNode(
-                id = 4L,
-                name = "sensitive_file.txt",
-                isMarkedSensitive = true,
-            )
+    @ParameterizedTest(name = "{0} isShared {1}")
+    @MethodSource("nodeSourcePolicies")
+    fun `test that invoke sets isSensitive only when the node source is not shared`(
+        nodeSourceType: NodeSourceType,
+        isShared: Boolean,
+    ) = runTest {
+        val mockSensitiveNode = createMockFileNode(
+            id = 4L,
+            name = "sensitive_file.txt",
+            isMarkedSensitive = true,
+        )
 
-            val result = underTest(
-                nodeList = listOf(mockSensitiveNode),
-                nodeSourceType = NodeSourceType.INCOMING_SHARES,
-                highlightedNodeId = null,
-                isHiddenNodesEnabled = true,
-                highlightedNames = null,
-                isContactVerificationOn = false,
-            )
+        val result = underTest(
+            nodeList = listOf(mockSensitiveNode),
+            nodeSourceType = nodeSourceType,
+            highlightedNodeId = null,
+            isHiddenNodesEnabled = true,
+            highlightedNames = null,
+            isContactVerificationOn = false,
+        )
 
-            assertThat(result).hasSize(1)
-            assertThat(result[0].isSensitive).isFalse()
-        }
+        assertThat(result).hasSize(1)
+        assertThat(result[0].isSensitive).isEqualTo(!isShared)
+    }
+
+    private fun nodeSourcePolicies() = BuiltInNodeSourcePolicies.policies.map {
+        Arguments.of(it.type, it.isShared)
+    }
 
     @Test
     fun `test that invoke sets showLink to true when node has exportedData`() = runTest {
