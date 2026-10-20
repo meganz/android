@@ -41,6 +41,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.collect.ImmutableList
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
@@ -91,6 +92,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.TrackAndSaveA
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.node.CheckNodeAccessibilityUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
+import mega.privacy.android.domain.usecase.passcode.MonitorPasscodeLockStateUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.IsInTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorStreamOverQuotaEventUseCase
@@ -190,6 +192,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     lateinit var monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase
 
     @Inject
+    lateinit var monitorPasscodeLockStateUseCase: MonitorPasscodeLockStateUseCase
+
+    @Inject
     lateinit var isConnectedToInternetUseCase: IsConnectedToInternetUseCase
 
     @Inject
@@ -221,6 +226,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     private var isBackgroundPlayEnabled = true
     private var needStopStreamingServer = false
     private var playQueueBuildJob: Job? = null
+    private var startLaunchJob: Job? = null
     private var queueMoveRebuildJob: Job? = null
 
     /**
@@ -380,7 +386,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     private fun initializeMediaNotificationProvider() {
         val dismissDeleteIntent = PendingIntent.getService(
             this, 0,
-            Intent(this, AudioPlayerService::class.java).setAction(ACTION_DISMISS),
+            Intent(this, AudioPlayerService::class.java)
+                .setAction(ACTION_DISMISS)
+                .putExtra(EXTRA_CAPABILITY_TOKEN, CAPABILITY_TOKEN),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val defaultProvider = DefaultMediaNotificationProvider(this)
@@ -800,10 +808,21 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         if (isTrustedController(controllerInfo)) mediaSession else null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // The actions below drive the player, and the service is exported, so an intent that
+        // asks for one must prove it came from MEGA. Media3's own traffic (a media button, the
+        // null intent of a sticky restart) uses none of these actions and is left untouched.
+        val action = intent?.action
+        if (intent != null && action in CAPABILITY_GATED_ACTIONS &&
+            !isTrustedStartIntent(intent, CAPABILITY_TOKEN)
+        ) {
+            Timber.w("Rejected an untrusted $action intent")
+            if (player?.mediaItemCount == 0) stopUnstartedService(startId)
+            return START_NOT_STICKY
+        }
         // Handle our custom actions before calling super to prevent MediaSessionService from
         // triggering onUpdateNotification internally, which can cause unexpected player state
         // changes (e.g. brief STATE_BUFFERING) as a side-effect of its startForeground logic.
-        when (intent?.action) {
+        when (action) {
             ACTION_STOP -> {
                 stopPlayerAndSelf()
                 return START_NOT_STICKY
@@ -862,10 +881,27 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             if (player?.mediaItemCount == 0) stopUnstartedService(startId)
             return START_NOT_STICKY
         }
+        // Media3 starts this service itself whenever it handles a MediaSession command, and
+        // that intent carries none of the extras below, so it leaves here. Reading the params
+        // is free of side effects, which is what lets this run before the sender is known.
         val params = AudioPlayQueueParams.from(safeIntent) ?: run {
             if (player?.mediaItemCount == 0) stopUnstartedService(startId)
             return START_NOT_STICKY
         }
+        // Everything below is MEGA's own launch handling, and it drives the player from a node
+        // handle taken out of the intent, so from here the sender must be MEGA itself. The
+        // check comes before any state is written, so an untrusted intent cannot seek within
+        // the live queue through the same-queue branch, nor set the flag that stops the
+        // streaming server.
+        if (!isTrustedStartIntent(safeIntent, CAPABILITY_TOKEN)) {
+            Timber.w("Rejected an untrusted start intent")
+            if (player?.mediaItemCount == 0) stopUnstartedService(startId)
+            return START_NOT_STICKY
+        }
+        // This intent supersedes a launch still waiting on the passcode read below. Without
+        // this, two launches in quick succession finish in the order their reads complete, and
+        // the queue the user asked for second can be replaced by the one they asked for first.
+        startLaunchJob?.cancel()
         // Accumulate the needStopHttpServer flag from intents across play queue rebuilds.
         needStopStreamingServer = needStopStreamingServer || params.needStopHttpServer
         // Relaunching into the queue the player already holds must not rebuild it: a rebuild
@@ -879,6 +915,37 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             audioPlayerSessionSignals.onSessionStarted()
             return START_NOT_STICKY
         }
+        // The passcode state has to be read from disk, so the launch continues on a coroutine.
+        startLaunchJob = lifecycleScope.launch {
+            if (isPasscodeLocked()) {
+                Timber.w("Rejected a play queue launch while the passcode lock is engaged")
+                if (player?.mediaItemCount == 0) stopUnstartedService(startId)
+                return@launch
+            }
+            startPlayQueueLaunch(params)
+        }
+        return START_NOT_STICKY
+    }
+
+    /**
+     * Whether the passcode screen is currently holding the UI.
+     *
+     * A launch is refused while it is, because the queue rebuild resolves node handles through
+     * a session that stays logged in behind the lock, so audio would otherwise start playing on
+     * a device the user believes is locked. A read that fails answers "not locked": the caller
+     * is already known to be MEGA itself by this point, and refusing every launch on a storage
+     * error would break playback for a problem that has nothing to do with the passcode.
+     */
+    private suspend fun isPasscodeLocked(): Boolean =
+        monitorPasscodeLockStateUseCase()
+            .catch { Timber.e(it, "Failed to read the passcode lock state") }
+            .firstOrNull() ?: false
+
+    /**
+     * Starts the play queue this launch asked for. Reached only once the intent is known to
+     * come from MEGA and the passcode lock is open.
+     */
+    private fun startPlayQueueLaunch(params: AudioPlayQueueParams) {
         lastPlayQueueParams = params
         rebuildPlayQueue(params)
         MiniAudioPlayerController.notifyV2AudioPlayerPlaying(true)
@@ -896,7 +963,6 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                 }
             }
         }
-        return START_NOT_STICKY
     }
 
     private fun buildCurrentPlaybackInfo(exoPlayer: ExoPlayer): MediaPlaybackInfo {
@@ -1343,8 +1409,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
 
     private fun stopPlayerAndSelf() {
         // Cancel in-flight work before releasing: onDestroy() is deferred until bound clients
-        // unbind, and a queue build / retry backoff / absorb seek completing in that window
-        // would re-start playback on a service the user just stopped.
+        // unbind, and a queue build / retry backoff / absorb seek / pending launch completing
+        // in that window would re-start playback on a service the user just stopped.
+        startLaunchJob?.cancel()
         playQueueBuildJob?.cancel()
         queueMoveRebuildJob?.cancel()
         retryJob?.cancel()
@@ -1418,6 +1485,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         isRunning = false
         forceSaveCurrentPlaybackInfo()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
+        startLaunchJob?.cancel()
         playQueueBuildJob?.cancel()
         queueMoveRebuildJob?.cancel()
         trackPlaybackInfoJob?.cancel()
@@ -1484,6 +1552,44 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             "mega.privacy.android.app.mediaplayer.AudioPlayerService.RESUME"
 
         /**
+         * The actions that drive the player, so they must only ever come from MEGA itself.
+         */
+        private val CAPABILITY_GATED_ACTIONS =
+            setOf(ACTION_STOP, ACTION_DISMISS, ACTION_PAUSE, ACTION_RESUME)
+
+        /**
+         * Extra carrying [CAPABILITY_TOKEN] on every start intent MEGA sends to this service.
+         */
+        private const val EXTRA_CAPABILITY_TOKEN =
+            "mega.privacy.android.app.mediaplayer.AudioPlayerService.CAPABILITY_TOKEN"
+
+        /**
+         * Random per-process value that marks a start intent as coming from MEGA itself.
+         *
+         * This service is exported, so any installed app can send it an explicit intent, and
+         * the system gives [onStartCommand] no caller identity, so the package check used on
+         * connecting controllers cannot be applied to a start intent. Every sender runs in
+         * this process, so a value no other process can read separates our own intents from a
+         * third party's. The value is regenerated on each process start, together with the
+         * senders that quote it, so there is no stale token to handle.
+         *
+         * The token does not reach the media button intents Media3 handles inside its own
+         * onStartCommand. Media3 takes the caller package from the target component of the
+         * intent, so [isPackageTrusted] admits them whoever sent them, and transport control
+         * over that path is not covered here.
+         */
+        private val CAPABILITY_TOKEN = UUID.randomUUID().toString()
+
+        /**
+         * Returns true if [intent] carries [token].
+         *
+         * Any installed app can send an explicit intent to an exported service, so an intent
+         * without the token must not reach the custom actions or the play queue.
+         */
+        internal fun isTrustedStartIntent(intent: Intent, token: String): Boolean =
+            intent.getStringExtra(EXTRA_CAPABILITY_TOKEN) == token
+
+        /**
          * Returns true if [callerPackage] should be allowed to connect to the MediaSession.
          *
          * Only MEGA itself ([appPackage]) and the Android system process are permitted.
@@ -1512,10 +1618,14 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
          * guard.
          */
         fun start(context: Context, intent: Intent) {
+            // A copy carries the token, so the caller keeps an intent it can still reuse.
+            val tokenizedIntent = Intent(intent).apply {
+                putExtra(EXTRA_CAPABILITY_TOKEN, CAPABILITY_TOKEN)
+            }
             val wasRunning = isRunning
             isRunning = true
             try {
-                ContextCompat.startForegroundService(context, intent)
+                ContextCompat.startForegroundService(context, tokenizedIntent)
             } catch (e: Exception) {
                 // Nothing was started: leave the flag as it was, or every later stop / pause /
                 // resume command would be sent to a service that does not exist.
@@ -1556,6 +1666,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                 context.startService(
                     Intent(context, AudioPlayerService::class.java).apply {
                         this.action = action
+                        putExtra(EXTRA_CAPABILITY_TOKEN, CAPABILITY_TOKEN)
                     }
                 )
             }.onFailure { Timber.w(it, "Failed to deliver $action to AudioPlayerService") }

@@ -1,13 +1,17 @@
 package mega.privacy.android.app.mediaplayer.service
 
 import android.content.Context
+import android.content.Intent
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -91,5 +95,61 @@ class AudioPlayerServiceTest {
     @Test
     fun `test that isPackageTrusted returns false for empty package`() {
         assertThat(AudioPlayerService.isPackageTrusted("", appPackage)).isFalse()
+    }
+
+    private val tokenExtra =
+        "mega.privacy.android.app.mediaplayer.AudioPlayerService.CAPABILITY_TOKEN"
+
+    private fun intentCarrying(token: String?) = mock<Intent> {
+        on { getStringExtra(tokenExtra) } doReturn token
+    }
+
+    @Test
+    fun `test that isTrustedStartIntent returns true when the intent carries the token`() {
+        assertThat(
+            AudioPlayerService.isTrustedStartIntent(intentCarrying("expected"), "expected")
+        ).isTrue()
+    }
+
+    @Test
+    fun `test that isTrustedStartIntent returns false when the intent carries no token`() {
+        assertThat(
+            AudioPlayerService.isTrustedStartIntent(intentCarrying(null), "expected")
+        ).isFalse()
+    }
+
+    @Test
+    fun `test that isTrustedStartIntent returns false when the intent carries another token`() {
+        assertThat(
+            AudioPlayerService.isTrustedStartIntent(intentCarrying("guessed"), "expected")
+        ).isFalse()
+    }
+
+    @Test
+    fun `test that isTrustedStartIntent returns false when the intent carries an empty token`() {
+        assertThat(
+            AudioPlayerService.isTrustedStartIntent(intentCarrying(""), "expected")
+        ).isFalse()
+    }
+
+    @Test
+    fun `test that start does not put the token on the caller intent`() {
+        val intent = mock<Intent>()
+
+        AudioPlayerService.start(mock(), intent)
+
+        verify(intent, never()).putExtra(eq(tokenExtra), any<String>())
+    }
+
+    @Test
+    fun `test that start sends a copy of the caller intent`() {
+        val intent = mock<Intent>()
+        val context = mock<Context>()
+
+        AudioPlayerService.start(context, intent)
+
+        val sent = argumentCaptor<Intent>()
+        verify(context).startService(sent.capture())
+        assertThat(sent.firstValue).isNotSameInstanceAs(intent)
     }
 }
