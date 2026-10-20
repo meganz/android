@@ -115,6 +115,7 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
 
         val isPodcastMode by viewModel.isPodcastMode.collectAsStateWithLifecycle()
         val isPhaseTwoEnabled by viewModel.isPhaseTwoEnabled.collectAsStateWithLifecycle()
+        val artworkGlowColor by viewModel.artworkGlowColor.collectAsStateWithLifecycle()
         val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
 
         val resumedFromPosition by viewModel.resumedFromPosition.collectAsStateWithLifecycle()
@@ -185,6 +186,8 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
         AudioPlayerScreen(
             uiState = uiState,
             isPhaseTwoEnabled = isPhaseTwoEnabled,
+            artworkGlowColor = artworkGlowColor,
+            onArtworkLoaded = viewModel::onArtworkLoaded,
             isPodcastMode = isPodcastMode,
             onPlayPauseClicked = viewModel::togglePlayPause,
             onSeekTo = viewModel::seekTo,

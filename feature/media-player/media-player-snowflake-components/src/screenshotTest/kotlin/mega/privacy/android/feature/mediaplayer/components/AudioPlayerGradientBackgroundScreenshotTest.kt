@@ -18,6 +18,9 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
  * The gradient is an overlay, so each golden draws it over a flat colour: against a plain
  * background the opaque and translucent variants are hard to tell apart, and the direction the
  * gradient runs in is not visible at all.
+ *
+ * The glow variants render at full strength: the colour animates only when it changes, and the
+ * first composition starts at its target.
  */
 class AudioPlayerGradientBackgroundScreenshotTest {
 
@@ -45,6 +48,40 @@ class AudioPlayerGradientBackgroundScreenshotTest {
                 AudioPlayerGradientBackground(
                     modifier = Modifier.fillMaxSize(),
                     reversed = true,
+                )
+            }
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun GradientWithGlow() {
+        AndroidThemeForPreviews {
+            Box(modifier = Modifier.size(200.dp).background(Color.Red)) {
+                AudioPlayerGradientBackground(
+                    modifier = Modifier.fillMaxSize(),
+                    glowColor = Color(0xFF0082D6),
+                )
+            }
+        }
+    }
+
+    /**
+     * The opacity a glow is drawn at falls as its colour gets lighter, so that the white text a
+     * host puts over it stays readable. This golden pins that calculation, not the readability
+     * itself: the component draws no text, so a change to the penalty shows up here as different
+     * pixels rather than as a contrast failure.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun GradientWithLightGlow() {
+        AndroidThemeForPreviews {
+            Box(modifier = Modifier.size(200.dp).background(Color.Red)) {
+                AudioPlayerGradientBackground(
+                    modifier = Modifier.fillMaxSize(),
+                    glowColor = Color(0xFFFFE9A8),
                 )
             }
         }

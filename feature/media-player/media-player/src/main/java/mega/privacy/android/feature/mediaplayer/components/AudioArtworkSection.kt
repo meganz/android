@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.mediaplayer.components
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,7 +23,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import coil3.BitmapImage
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
@@ -33,9 +37,43 @@ internal fun AudioArtworkSection(
     thumbnailData: ThumbnailData?,
     isPlaying: Boolean,
     isPhaseTwoEnabled: Boolean,
+    onArtworkLoaded: (Bitmap?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var imageLoaded by remember(artworkUri, thumbnailData) { mutableStateOf(false) }
+
+    var loadedArtwork by remember(artworkUri, thumbnailData) { mutableStateOf<Bitmap?>(null) }
+
+    // A track with no artwork is settled before anything loads; one with artwork is settled only
+    // once the load succeeds or fails. Until then nothing is reported, so the colour of the
+    // previous track stays up rather than dropping to the plain gradient and coming back — on a
+    // track change, and on the recomposition that follows a configuration change.
+    var artworkSettled by remember(artworkUri, thumbnailData) {
+        mutableStateOf(artworkUri == null && thumbnailData == null)
+    }
+
+    // Both sources below load the same artwork into the same state, so they share one pair of
+    // callbacks rather than repeating it and letting the two copies drift apart.
+    val onArtworkSuccess: (AsyncImagePainter.State.Success) -> Unit = { state ->
+        imageLoaded = true
+        // Anything the loader did not decode into a bitmap reads as "no artwork", which falls
+        // back to the plain gradient rather than guessing a colour.
+        loadedArtwork = (state.result.image as? BitmapImage)?.bitmap
+        artworkSettled = true
+    }
+    val onArtworkError: (AsyncImagePainter.State.Error) -> Unit = {
+        imageLoaded = false
+        loadedArtwork = null
+        artworkSettled = true
+    }
+
+    // Reporting from an effect rather than from onSuccess covers the track whose artwork loads
+    // before the phase two flag has been read: the effect runs again once the flag arrives, and
+    // that track gets its colour instead of staying on the plain gradient until the next track.
+    LaunchedEffect(loadedArtwork, artworkSettled, isPhaseTwoEnabled) {
+        if (!artworkSettled) return@LaunchedEffect
+        onArtworkLoaded(loadedArtwork.takeIf { isPhaseTwoEnabled })
+    }
     val scale by animateFloatAsState(
         targetValue = if (!isPhaseTwoEnabled || isPlaying) {
             ARTWORK_SCALE_PLAYING
@@ -67,8 +105,8 @@ internal fun AudioArtworkSection(
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onSuccess = { imageLoaded = true },
-                onError = { imageLoaded = false },
+                onSuccess = onArtworkSuccess,
+                onError = onArtworkError,
                 modifier = Modifier
                     .aspectRatio(1f)
                     .clip(RoundedCornerShape(12.dp)),
@@ -81,8 +119,8 @@ internal fun AudioArtworkSection(
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onSuccess = { imageLoaded = true },
-                onError = { imageLoaded = false },
+                onSuccess = onArtworkSuccess,
+                onError = onArtworkError,
                 modifier = Modifier
                     .aspectRatio(1f)
                     .clip(RoundedCornerShape(12.dp)),

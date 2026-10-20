@@ -48,6 +48,7 @@ dependencies {
     implementation(google.media3.ui)
     implementation(google.media3.common)
     implementation(androidx.material3)
+    implementation(androidx.palette)
     implementation(androidx.bundles.compose.bom)
     implementation(platform(androidx.compose.bom))
     implementation(androidx.hilt.navigation)

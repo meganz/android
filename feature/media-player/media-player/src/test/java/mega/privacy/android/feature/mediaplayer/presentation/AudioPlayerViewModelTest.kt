@@ -1,11 +1,14 @@
 package mega.privacy.android.feature.mediaplayer.presentation
 
 import android.content.Intent
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.Color
 import androidx.media3.common.Player
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,6 +45,7 @@ import mega.privacy.android.feature.mediaplayer.data.AudioResumeEventQueue
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.mapper.RepeatToggleModeByExoPlayerMapper
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
+import mega.privacy.android.feature.mediaplayer.presentation.mapper.ArtworkGlowColorMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
 import mega.privacy.android.feature.mediaplayer.presentation.model.PlaybackSpeedSource
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerOption
@@ -69,6 +73,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.IOException
 import kotlin.time.Duration
@@ -88,6 +93,7 @@ class AudioPlayerViewModelTest {
     private lateinit var nodeUpdates: MutableSharedFlow<NodeUpdate>
     private val gateway = mock<AudioMediaControllerGateway>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val artworkGlowColorMapper = mock<ArtworkGlowColorMapper>()
     private val getNodeByHandleUseCase = mock<GetNodeByHandleUseCase>()
     private val monitorNodeUpdatesUseCase = mock<MonitorNodeUpdatesUseCase>()
     private val isParticipatingInChatCallUseCase = mock<IsParticipatingInChatCallUseCase>()
@@ -158,6 +164,8 @@ class AudioPlayerViewModelTest {
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             getCurrentTimeInMillisUseCase = getCurrentTimeInMillisUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            artworkGlowColorMapper = artworkGlowColorMapper,
+            defaultDispatcher = UnconfinedTestDispatcher(),
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
     }
@@ -176,6 +184,7 @@ class AudioPlayerViewModelTest {
         reset(
             gateway,
             getFeatureFlagValueUseCase,
+            artworkGlowColorMapper,
             getNodeByHandleUseCase,
             monitorNodeUpdatesUseCase,
             isParticipatingInChatCallUseCase,
@@ -903,6 +912,104 @@ class AudioPlayerViewModelTest {
             }
             verify(getFeatureFlagValueUseCase)(ApiFeatures.AudioPlayerPhaseTwo)
         }
+
+    @Test
+    fun `test that artworkGlowColor emits the mapped colour when the phase two flag is on`() =
+        runTest {
+            reset(getFeatureFlagValueUseCase)
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+            createUnderTest()
+            val bitmap = mock<Bitmap>()
+            whenever(artworkGlowColorMapper(bitmap)).thenReturn(Color.Red)
+
+            underTest.onArtworkLoaded(bitmap)
+
+            underTest.artworkGlowColor.test {
+                assertThat(expectMostRecentItem()).isEqualTo(Color.Red)
+            }
+        }
+
+    @Test
+    fun `test that artworkGlowColor stays null when the phase two flag is off`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(false)
+        createUnderTest()
+        val bitmap = mock<Bitmap>()
+
+        underTest.onArtworkLoaded(bitmap)
+
+        underTest.artworkGlowColor.test {
+            assertThat(awaitItem()).isNull()
+            expectNoEvents()
+        }
+        verifyNoInteractions(artworkGlowColorMapper)
+    }
+
+    @Test
+    fun `test that artworkGlowColor clears when the artwork is gone`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        createUnderTest()
+        val bitmap = mock<Bitmap>()
+        whenever(artworkGlowColorMapper(bitmap)).thenReturn(Color.Red)
+        underTest.onArtworkLoaded(bitmap)
+
+        underTest.onArtworkLoaded(null)
+
+        underTest.artworkGlowColor.test {
+            assertThat(expectMostRecentItem()).isNull()
+        }
+    }
+
+    @Test
+    fun `test that artworkGlowColor stays null when the mapper finds no colour`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        createUnderTest()
+        val bitmap = mock<Bitmap>()
+        whenever(artworkGlowColorMapper(bitmap)).thenReturn(null)
+
+        underTest.onArtworkLoaded(bitmap)
+
+        underTest.artworkGlowColor.test {
+            assertThat(expectMostRecentItem()).isNull()
+        }
+    }
+
+    @Test
+    fun `test that artworkGlowColor stays null when the mapper fails`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        createUnderTest()
+        val bitmap = mock<Bitmap>()
+        whenever(artworkGlowColorMapper(bitmap)).thenThrow(RuntimeException("boom"))
+
+        underTest.onArtworkLoaded(bitmap)
+
+        underTest.artworkGlowColor.test {
+            assertThat(expectMostRecentItem()).isNull()
+        }
+    }
+
+    @Test
+    fun `test that artworkGlowColor keeps its colour when a read is cancelled`() = runTest {
+        // What a cancelled read looks like from the catch: the next track cancels this job and
+        // withContext resumes by throwing. The cancelled read must leave the state alone rather
+        // than clear the colour the next track is about to set.
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        createUnderTest()
+        val firstArtwork = mock<Bitmap>()
+        val cancelledArtwork = mock<Bitmap>()
+        whenever(artworkGlowColorMapper(firstArtwork)).thenReturn(Color.Red)
+        whenever(artworkGlowColorMapper(cancelledArtwork))
+            .thenThrow(CancellationException("replaced by the next track"))
+        underTest.onArtworkLoaded(firstArtwork)
+
+        underTest.onArtworkLoaded(cancelledArtwork)
+
+        assertThat(underTest.artworkGlowColor.value).isEqualTo(Color.Red)
+    }
 
     @Test
     fun `test that isPodcastMode is false by default`() = runTest {

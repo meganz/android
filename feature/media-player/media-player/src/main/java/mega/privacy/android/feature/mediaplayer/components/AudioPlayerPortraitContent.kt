@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.mediaplayer.components
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
@@ -28,6 +30,8 @@ import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
 fun AudioPlayerPortraitContent(
     isPlaying: Boolean,
     isPhaseTwoEnabled: Boolean,
+    artworkGlowColor: Color?,
+    onArtworkLoaded: (Bitmap?) -> Unit,
     isLoading: Boolean,
     controlsEnabled: Boolean,
     nextEnabled: Boolean,
@@ -59,7 +63,10 @@ fun AudioPlayerPortraitContent(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    AudioPlayerGradientBackground(modifier = modifier.fillMaxSize()) {
+    AudioPlayerGradientBackground(
+        modifier = modifier.fillMaxSize(),
+        glowColor = artworkGlowColor,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -74,6 +81,7 @@ fun AudioPlayerPortraitContent(
                 thumbnailData = thumbnailData,
                 isPlaying = isPlaying,
                 isPhaseTwoEnabled = isPhaseTwoEnabled,
+                onArtworkLoaded = onArtworkLoaded,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -125,6 +133,8 @@ private fun PreviewAudioPlayerPortraitContent() {
     AndroidTheme(isDark = true) {
         AudioPlayerPortraitContent(
             isPhaseTwoEnabled = true,
+            artworkGlowColor = null,
+            onArtworkLoaded = {},
             isPlaying = false,
             isLoading = false,
             controlsEnabled = true,

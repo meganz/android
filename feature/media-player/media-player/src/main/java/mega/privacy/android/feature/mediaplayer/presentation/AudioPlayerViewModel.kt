@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.mediaplayer.presentation
 
 import android.content.Intent
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
@@ -10,11 +12,9 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import jakarta.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
@@ -34,13 +35,14 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedAudioNode
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.qualifier.DefaultDispatcher
+import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepeatModeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
-import mega.privacy.android.domain.qualifier.ApplicationScope
-import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
@@ -49,6 +51,7 @@ import mega.privacy.android.feature.mediaplayer.data.AudioResumeEventQueue
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.mapper.RepeatToggleModeByExoPlayerMapper
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
+import mega.privacy.android.feature.mediaplayer.presentation.mapper.ArtworkGlowColorMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
 import mega.privacy.android.feature.mediaplayer.presentation.model.PlaybackSpeedSource
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerOption
@@ -79,6 +82,9 @@ import mega.privacy.mobile.analytics.event.AudioPlayerSpeedChangeTo_1_75XEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import timber.log.Timber
 import kotlin.math.abs
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * ViewModel for the revamped audio player.
@@ -110,6 +116,8 @@ class AudioPlayerViewModel @Inject constructor(
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val getCurrentTimeInMillisUseCase: GetCurrentTimeInMillisUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val artworkGlowColorMapper: ArtworkGlowColorMapper,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -138,6 +146,19 @@ class AudioPlayerViewModel @Inject constructor(
      * not an option.
      */
     val isPhaseTwoEnabled: StateFlow<Boolean> = _isPhaseTwoEnabled.asStateFlow()
+
+    private val _artworkGlowColor = MutableStateFlow<Color?>(null)
+
+    /**
+     * Colour the player tints its background with for the track that is playing, or `null` when
+     * there is no artwork to take a colour from.
+     *
+     * Phase two only: while the flag is off this stays `null`, so the background keeps the plain
+     * brand gradient.
+     */
+    val artworkGlowColor: StateFlow<Color?> = _artworkGlowColor.asStateFlow()
+
+    private var artworkGlowColorJob: Job? = null
 
     private val _resumedFromPosition = MutableStateFlow<String?>(null)
 
@@ -346,6 +367,33 @@ class AudioPlayerViewModel @Inject constructor(
                 _resumedFromPosition.value =
                     durationInSecondsTextMapper(claimed.resumePositionMs.milliseconds)
             }
+        }
+    }
+
+    /**
+     * Reads the colour for [artworkGlowColor] from the artwork the player just drew.
+     *
+     * @param bitmap the artwork, or `null` when the track has none or it failed to load.
+     */
+    fun onArtworkLoaded(bitmap: Bitmap?) {
+        artworkGlowColorJob?.cancel()
+        if (bitmap == null || !_isPhaseTwoEnabled.value) {
+            _artworkGlowColor.value = null
+            return
+        }
+        artworkGlowColorJob = viewModelScope.launch {
+            // runCatching would swallow the cancellation that the next track raises here, and the
+            // cancelled read would then write its null over the colour the next track just
+            // produced. Cancellation has to leave without touching the state.
+            val color = try {
+                withContext(defaultDispatcher) { artworkGlowColorMapper(bitmap) }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Timber.e(error, "Failed to read the artwork glow colour")
+                null
+            }
+            _artworkGlowColor.value = color
         }
     }
 

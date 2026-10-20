@@ -102,6 +102,8 @@ class AudioPlayerScreenTest {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 AudioPlayerScreen(
                     isPhaseTwoEnabled = isPhaseTwoEnabled,
+                    artworkGlowColor = null,
+                    onArtworkLoaded = {},
                     uiState = uiState,
                     isPodcastMode = isPodcastMode,
                     onPlayPauseClicked = onPlayPauseClicked,
@@ -684,6 +686,8 @@ class AudioPlayerScreenTest {
             AudioPlayerScreen(
                 uiState = defaultData(),
                 isPhaseTwoEnabled = false,
+                artworkGlowColor = null,
+                onArtworkLoaded = {},
                 isPodcastMode = true,
                 onPlayPauseClicked = {},
                 onSeekTo = {},

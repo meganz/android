@@ -23,6 +23,8 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                artworkGlowColor = null,
+                onArtworkLoaded = {},
                 uiState = AudioPlayerUiState.Loading,
                 isPodcastMode = true,
                 onPlayPauseClicked = {},
@@ -50,6 +52,8 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                artworkGlowColor = null,
+                onArtworkLoaded = {},
                 uiState = audioData(
                     isPlaying = true,
                     title = "Bohemian Rhapsody",
@@ -83,6 +87,8 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                artworkGlowColor = null,
+                onArtworkLoaded = {},
                 uiState = audioData(
                     isPlaying = false,
                     title = "Bohemian Rhapsody",
@@ -116,6 +122,8 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                artworkGlowColor = null,
+                onArtworkLoaded = {},
                 uiState = audioData(
                     isLoading = true,
                     title = "Bohemian Rhapsody",
@@ -148,6 +156,8 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                artworkGlowColor = null,
+                onArtworkLoaded = {},
                 uiState = audioData(
                     isPlaying = true,
                     title = "Bohemian Rhapsody",
@@ -183,6 +193,8 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                artworkGlowColor = null,
+                onArtworkLoaded = {},
                 uiState = audioData(
                     title = null,
                     artist = null,

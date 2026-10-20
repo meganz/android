@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.mediaplayer.presentation
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -76,6 +78,10 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
  * @param uiState Current UI state.
  * @param isPhaseTwoEnabled Whether the second phase of the revamped player is on. It gates the
  * artwork scale and the animated queue marker.
+ * @param artworkGlowColor Colour taken from the current track's artwork, used to tint the
+ * player background. `null` leaves the plain brand gradient.
+ * @param onArtworkLoaded Called with the artwork the player drew, or `null` when the track has
+ * none, it failed to load, the loader returned something other than a bitmap, or phase two is off.
  * @param isPodcastMode Whether the podcast-mode control layout is active.
  * @param onPlayPauseClicked Called when the play/pause button is tapped.
  * @param onSeekTo Called with the target position in milliseconds when the user drags the slider.
@@ -106,6 +112,8 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
 fun AudioPlayerScreen(
     uiState: AudioPlayerUiState,
     isPhaseTwoEnabled: Boolean,
+    artworkGlowColor: Color?,
+    onArtworkLoaded: (Bitmap?) -> Unit,
     isPodcastMode: Boolean,
     onPlayPauseClicked: () -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -245,6 +253,8 @@ fun AudioPlayerScreen(
                         isLandscape = isLandscape,
                         isPlaying = contentIsPlaying,
                         isPhaseTwoEnabled = isPhaseTwoEnabled,
+                        artworkGlowColor = artworkGlowColor,
+                        onArtworkLoaded = onArtworkLoaded,
                         isLoading = contentIsLoading,
                         controlsEnabled = contentControlsEnabled,
                         nextEnabled = contentNextEnabled,
@@ -418,6 +428,8 @@ private fun AudioPlayerContent(
     isLandscape: Boolean,
     isPlaying: Boolean,
     isPhaseTwoEnabled: Boolean,
+    artworkGlowColor: Color?,
+    onArtworkLoaded: (Bitmap?) -> Unit,
     isLoading: Boolean,
     controlsEnabled: Boolean,
     nextEnabled: Boolean,
@@ -495,6 +507,8 @@ private fun AudioPlayerContent(
         AudioPlayerPortraitContent(
             isPlaying = isPlaying,
             isPhaseTwoEnabled = isPhaseTwoEnabled,
+            artworkGlowColor = artworkGlowColor,
+            onArtworkLoaded = onArtworkLoaded,
             isLoading = isLoading,
             controlsEnabled = controlsEnabled,
             nextEnabled = nextEnabled,
@@ -534,6 +548,8 @@ private fun AudioPlayerContent(
 private fun PreviewAudioPlayerScreenLoading() {
     AudioPlayerScreen(
         isPhaseTwoEnabled = true,
+        artworkGlowColor = null,
+        onArtworkLoaded = {},
         uiState = AudioPlayerUiState.Loading,
         isPodcastMode = true,
         onPlayPauseClicked = {},
@@ -558,6 +574,8 @@ private fun PreviewAudioPlayerScreenLoading() {
 private fun PreviewAudioPlayerScreenPodcastMode() {
     AudioPlayerScreen(
         isPhaseTwoEnabled = true,
+        artworkGlowColor = null,
+        onArtworkLoaded = {},
         uiState = AudioPlayerUiState.Data(
             isPlaying = true,
             title = "Hardcore History: Supernova in the East",
@@ -604,6 +622,8 @@ private fun PreviewAudioPlayerScreenPodcastMode() {
 private fun PreviewAudioPlayerScreenMusicMode() {
     AudioPlayerScreen(
         isPhaseTwoEnabled = true,
+        artworkGlowColor = null,
+        onArtworkLoaded = {},
         uiState = AudioPlayerUiState.Data(
             isPlaying = true,
             title = "Bohemian Rhapsody",
@@ -650,6 +670,8 @@ private fun PreviewAudioPlayerScreenMusicMode() {
 private fun PreviewAudioPlayerScreenPaused() {
     AudioPlayerScreen(
         isPhaseTwoEnabled = true,
+        artworkGlowColor = null,
+        onArtworkLoaded = {},
         uiState = AudioPlayerUiState.Data(
             isPlaying = false,
             title = null,
