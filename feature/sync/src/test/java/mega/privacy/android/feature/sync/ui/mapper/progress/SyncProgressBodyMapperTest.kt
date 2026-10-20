@@ -538,6 +538,46 @@ class SyncProgressBodyMapperTest {
             .isEqualTo(SyncActiveListItem.MoreWaiting(245))
     }
 
+    @Test
+    fun `test that invoke appends the more waiting footer from the remaining items when the stats report more pending items`() {
+        val result = map(status = status(pending = 250, remaining = 40), list = list(rows(1, 2, 3, 4, 5)))
+
+        val items = (result as SyncProgressBody.Transfers).items
+        assertThat(items).hasSize(6)
+        assertThat(items.last()).isEqualTo(SyncActiveListItem.MoreWaiting(35))
+    }
+
+    @Test
+    fun `test that invoke adds no footer when the remaining items fit the shown rows`() {
+        val result = map(status = status(pending = 250, remaining = 3), list = list(rows(1, 2, 3, 4, 5)))
+
+        val items = (result as SyncProgressBody.Transfers).items
+        assertThat(items).hasSize(5)
+        assertThat(items.filterIsInstance<SyncActiveListItem.MoreWaiting>()).isEmpty()
+    }
+
+    @Test
+    fun `test that invoke returns Preparing with the remaining items when the stats report more pending items`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Transferring, pending = 312, remaining = 40),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.UpToDate(false)),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.Preparing(40))
+    }
+
+    @Test
+    fun `test that invoke falls through Preparing when no file remains`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Transferring, pending = 2, remaining = 0),
+            list = list(),
+            engine = engine(status = SyncEngineStatus.UpToDate(false)),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBody.UpToDate(isAccountFull = false))
+    }
+
     private fun busy(work: SyncEngineWork) =
         engine(status = SyncEngineStatus.Busy(work), busyWork = work)
 

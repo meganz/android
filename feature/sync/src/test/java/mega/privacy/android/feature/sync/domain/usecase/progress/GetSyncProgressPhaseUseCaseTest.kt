@@ -60,6 +60,17 @@ internal class GetSyncProgressPhaseUseCaseTest {
     }
 
     @Test
+    fun `test that invoke returns Transferring when the stats report pending items and no item remains`() {
+        val result = underTest(
+            runSnapshot(running(1, pending = 2), pending = 2, remaining = 0),
+            pauseReason = null,
+            nowMillis = 0,
+        )
+
+        assertThat(result.phase).isEqualTo(SyncProgressPhase.Transferring)
+    }
+
+    @Test
     fun `test that invoke returns Checking when a running sync is scanning with nothing pending`() {
         val result = underTest(
             runSnapshot(running(1, scanning = true)),
@@ -298,10 +309,18 @@ internal class GetSyncProgressPhaseUseCaseTest {
         processed: Int = 0,
         pending: Int = 0,
         interrupted: Int = 0,
+        remaining: Int = pending,
     ) = SyncRunSnapshot(
         isSeeded = isSeeded,
         syncs = syncs.toList(),
-        progress = SyncEpisodeProgress(0, processed, pending, interrupted, fraction = null),
+        progress = SyncEpisodeProgress(
+            0,
+            processed,
+            pending,
+            interrupted,
+            fraction = null,
+            remainingItems = remaining,
+        ),
     )
 
     private fun running(

@@ -13,12 +13,13 @@ internal data class SyncProgressStatus(
     val progress: SyncEpisodeProgress,
 ) {
     /**
-     * Files still to do: the interrupted items while paused, else the pending items.
+     * Files still to do: the interrupted items while paused, else the remaining items. It is 0 in the
+     * Transferring phase when every file has finished but the stats still report pending files.
      */
     val filesLeft: Int
         get() = if (phase is SyncProgressPhase.Paused) {
             progress.interruptedItems
         } else {
-            progress.pendingItems
+            progress.remainingItems
         }
 }

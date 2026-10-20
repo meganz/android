@@ -14,7 +14,7 @@ internal class SyncProgressStatusTest {
     )
 
     @Test
-    fun `test that filesLeft is the pending items when transferring`() {
+    fun `test that filesLeft is the pending items when transferring and no remaining items are set`() {
         val status = SyncProgressStatus(
             isSeeded = true,
             phase = SyncProgressPhase.Transferring,
@@ -33,5 +33,16 @@ internal class SyncProgressStatusTest {
         )
 
         assertThat(status.filesLeft).isEqualTo(9)
+    }
+
+    @Test
+    fun `test that filesLeft is the remaining items when transferring`() {
+        val status = SyncProgressStatus(
+            isSeeded = true,
+            phase = SyncProgressPhase.Transferring,
+            progress = progress.copy(remainingItems = 1),
+        )
+
+        assertThat(status.filesLeft).isEqualTo(1)
     }
 }

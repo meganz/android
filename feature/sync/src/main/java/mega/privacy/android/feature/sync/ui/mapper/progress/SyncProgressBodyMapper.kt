@@ -23,10 +23,10 @@ internal class SyncProgressBodyMapper @Inject constructor(
 
     /**
      * Returns the first body that matches: Loading until the status, the store and the root node are known;
-     * NoSyncs; rows with the footer. Without rows: Paused or Busy from the engine state, then Preparing,
-     * Completed or Up to date from the status phase. [rowStates] and [bands] are keyed by tag and hold one
-     * entry for every active item of [list]. The direction tabs pass false for [showMoreWaiting], because
-     * the episode count covers both directions.
+     * NoSyncs; rows with the footer. Without rows: Paused or Busy from the engine state, then Preparing while
+     * files remain, Completed or Up to date from the status phase. [rowStates] and [bands] are keyed by tag
+     * and hold one entry for every active item of [list]. The direction tabs pass false for
+     * [showMoreWaiting], because the episode count covers both directions.
      */
     operator fun invoke(
         status: SyncProgressStatus,
@@ -62,7 +62,9 @@ internal class SyncProgressBodyMapper @Inject constructor(
         return when {
             pauseCause != null -> SyncProgressBody.Paused(cause = pauseCause, filesLeft = status.filesLeft)
             work != null -> SyncProgressBody.Busy(work)
-            status.phase == SyncProgressPhase.Transferring ->
+            // The fold can finish every file while the stats still report pending files, and Preparing
+            // would then show 0 files.
+            status.phase == SyncProgressPhase.Transferring && status.filesLeft > 0 ->
                 SyncProgressBody.Preparing(filesLeft = status.filesLeft)
 
             status.phase == SyncProgressPhase.Completed -> SyncProgressBody.Completed
@@ -93,7 +95,7 @@ internal class SyncProgressBodyMapper @Inject constructor(
         // The episode count also covers the rows beyond the window and the work that has no
         // row, so the footer agrees with the files left.
         val moreWaiting =
-            if (showMoreWaiting) (status.progress.pendingItems - rows.size).coerceAtLeast(0) else 0
+            if (showMoreWaiting) (status.progress.remainingItems - rows.size).coerceAtLeast(0) else 0
         val withFooter = if (moreWaiting > 0) items + SyncActiveListItem.MoreWaiting(moreWaiting) else items
         return SyncProgressBody.Transfers(items = withFooter.toImmutableList())
     }
