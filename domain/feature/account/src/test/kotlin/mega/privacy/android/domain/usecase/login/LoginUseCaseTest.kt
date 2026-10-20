@@ -5,7 +5,9 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.login.LoginStatus
 import mega.privacy.android.domain.exception.ChatNotInitializedErrorStatus
@@ -162,4 +164,25 @@ class LoginUseCaseTest {
         inOrder.verify(loginMutex).lock()
         inOrder.verify(loginMutex).unlock()
     }
+
+    @Test
+    fun `test that invoke keeps the login mutex locked when the collector is cancelled while waiting for it`() =
+        runTest {
+            val heldLoginMutex = Mutex().apply { lock() }
+            val useCase = LoginUseCase(
+                loginRepository = loginRepository,
+                chatLogoutUseCase = chatLogoutUseCase,
+                resetChatSettingsUseCase = resetChatSettingsUseCase,
+                saveAccountCredentialsUseCase = saveAccountCredentialsUseCase,
+                chatAnonymousLogoutUseCase = chatAnonymousLogoutUseCase,
+                loginMutex = heldLoginMutex,
+            )
+
+            val waitingJob = launch { useCase(email, password, disableChatApi = true).collect {} }
+            advanceUntilIdle()
+            waitingJob.cancel()
+            advanceUntilIdle()
+
+            assertThat(heldLoginMutex.isLocked).isTrue()
+        }
 }

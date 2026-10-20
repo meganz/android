@@ -9,6 +9,7 @@ import dagger.Lazy as DaggerLazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -66,6 +67,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.verifyNoInteractions
@@ -299,6 +301,28 @@ class CloudDriveDocumentDataProviderTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `test that sessionState does not restart the fast login when the passcode preference emits the same value again`() =
+        runTest {
+            val passcodeLockEnabled = MutableSharedFlow<Boolean>(replay = 1)
+            passcodeLockEnabled.emit(false)
+            whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(passcodeLockEnabled)
+            whenever(getRootNodeIdUseCase()).thenReturn(null)
+            whenever(getAccountCredentialsUseCase()).thenReturn(mockedCredentials)
+
+            underTest.sessionState.test {
+                skipItems(1) // skip Initialising
+                assertThat(awaitItem()).isInstanceOf(
+                    CloudDriveSessionState.RootNodeNotLoaded::class.java
+                )
+                passcodeLockEnabled.emit(false)
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify(backgroundFastLoginUseCase, times(1)).invoke()
+        }
 
     // endregion sessionState
 

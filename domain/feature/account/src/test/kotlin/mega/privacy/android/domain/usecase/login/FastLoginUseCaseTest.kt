@@ -401,4 +401,27 @@ class FastLoginUseCaseTest {
             inOrder.verify(loginMutex).lock()
             inOrder.verify(loginMutex).unlock()
         }
+
+    @Test
+    fun `test that invoke keeps the login mutex locked when the collector is cancelled while waiting for it`() =
+        runTest {
+            val heldLoginMutex = Mutex().apply { lock() }
+            val useCase = FastLoginUseCase(
+                loginRepository = loginRepository,
+                initialiseMegaChatUseCase = initialiseMegaChatUseCase,
+                chatLogoutUseCase = chatLogoutUseCase,
+                resetChatSettingsUseCase = resetChatSettingsUseCase,
+                saveAccountCredentialsUseCase = saveAccountCredentialsUseCase,
+                loginMutex = heldLoginMutex,
+            )
+
+            val waitingJob = launch {
+                useCase(session, refreshChatUrl = false, disableChatApi = true).collect {}
+            }
+            advanceUntilIdle()
+            waitingJob.cancel()
+            advanceUntilIdle()
+
+            assertThat(heldLoginMutex.isLocked).isTrue()
+        }
 }

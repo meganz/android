@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
@@ -204,6 +205,9 @@ class CloudDriveDocumentDataProvider @Inject constructor(
             )
     }
 
+    // A flow in `combine` can emit the same value again, e.g. the passcode DataStore after a write
+    // on app stop. An equal `AppSession` must not restart the `flatMapLatest` inner flow, because
+    // the restart cancels a `BackgroundFastLoginUseCase` call that waits for the login mutex.
     private fun monitorSessionState(): Flow<CloudDriveSessionState> =
         combine(
             monitorPasscodeLockPreferenceUseCase.get()().catch {
@@ -227,7 +231,7 @@ class CloudDriveDocumentDataProvider @Inject constructor(
                 !isConnected -> AppSession.Offline(accountName)
                 else -> AppSession.Ready(accountName)
             }
-        }.flatMapLatest { raw ->
+        }.distinctUntilChanged().flatMapLatest { raw ->
             when (raw) {
                 AppSession.NotLoggedIn ->
                     flowOf<CloudDriveSessionState>(CloudDriveSessionState.NotLoggedIn)

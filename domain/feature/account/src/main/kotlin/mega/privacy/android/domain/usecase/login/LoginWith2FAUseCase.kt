@@ -39,8 +39,13 @@ class LoginWith2FAUseCase @Inject constructor(
         pin2FA: String,
         disableChatApi: Boolean
     ) = callbackFlow {
+        // awaitClose must unlock `loginMutex` only if this flow locked it, because a collector
+        // can be cancelled while it waits for `loginMutex`, and an unlock then releases the lock
+        // of another login flow.
+        var isLoginMutexLocked = false
         runCatching {
             loginMutex.lock()
+            isLoginMutexLocked = true
             loginRepository.multiFactorAuthLogin(email, password, pin2FA)
                 .catch {
                     if (it !is LoginLoggedOutFromOtherLocation
@@ -65,7 +70,7 @@ class LoginWith2FAUseCase @Inject constructor(
         }
 
         awaitClose {
-            runCatching { loginMutex.unlock() }
+            if (isLoginMutexLocked) runCatching { loginMutex.unlock() }
         }
     }
 }

@@ -47,8 +47,13 @@ class FastLoginUseCase @Inject constructor(
         // fetchNodes must not be triggered until it has finished because the SDK listener
         // is registered at the end of MegaChat::init(). Hence the join() calls below.
         var initialiseChatJob: Job? = null
+        // awaitClose must unlock `loginMutex` only if this flow locked it, because a collector
+        // can be cancelled while it waits for `loginMutex`, and an unlock then releases the lock
+        // of another login flow.
+        var isLoginMutexLocked = false
         runCatching {
             loginMutex.lock()
+            isLoginMutexLocked = true
 
             initialiseChatJob = launch {
                 runCatching {
@@ -96,7 +101,7 @@ class FastLoginUseCase @Inject constructor(
         withContext(NonCancellable) { initialiseChatJob?.join() }
 
         awaitClose {
-            unlockLoginMutex()
+            if (isLoginMutexLocked) unlockLoginMutex()
         }
     }
 

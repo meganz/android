@@ -167,4 +167,26 @@ class BackgroundFastLoginUseCaseTest {
             inOrder.verify(loginMutex).lock()
             inOrder.verify(loginMutex).unlock()
         }
+
+    @Test
+    fun `test that invoke keeps the login mutex locked when it is cancelled while waiting for it`() =
+        runTest {
+            val heldLoginMutex = Mutex().apply { lock() }
+            val useCase = BackgroundFastLoginUseCase(
+                loginRepository = loginRepository,
+                initialiseMegaChatUseCase = initialiseMegaChatUseCase,
+                getSessionUseCase = getSessionUseCase,
+                getRootNodeExistsUseCase = getRootNodeExistsUseCase,
+                getUserDataUseCase = getUserDataUseCase,
+                loginMutex = heldLoginMutex,
+            )
+
+            val waitingJob = launch { useCase() }
+            advanceUntilIdle()
+            waitingJob.cancel()
+            advanceUntilIdle()
+
+            Truth.assertThat(heldLoginMutex.isLocked).isTrue()
+            verify(loginRepository, never()).fastLogin(session)
+        }
 }

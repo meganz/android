@@ -36,8 +36,19 @@ class FetchNodesUseCase @Inject constructor(
      * @return Flow of [FetchNodesUpdate].
      */
     operator fun invoke(isRefreshSession: Boolean = false) = callbackFlow {
+        // This flow must unlock `loginMutex` only if this flow locked it, and only once, because
+        // another login flow can lock `loginMutex` after the first unlock, and a second unlock then
+        // releases the lock of that other flow.
+        var isLoginMutexLocked = false
+        fun unlockLoginMutex() {
+            if (isLoginMutexLocked) {
+                isLoginMutexLocked = false
+                runCatching { loginMutex.unlock() }
+            }
+        }
         runCatching {
             loginMutex.lock()
+            isLoginMutexLocked = true
             if (!isRefreshSession && rootNodeExistsUseCase()) {
                 trySend(FetchNodesUpdate(progress = Progress(1F)))
                 close()
@@ -52,7 +63,7 @@ class FetchNodesUseCase @Inject constructor(
                 }
                 .collectLatest { update ->
                     if (update.progress?.floatValue == 1F) {
-                        runCatching { loginMutex.unlock() }
+                        unlockLoginMutex()
                     }
                     trySend(update)
                 }
@@ -60,7 +71,7 @@ class FetchNodesUseCase @Inject constructor(
             close(it)
         }
         awaitClose {
-            runCatching { loginMutex.unlock() }
+            unlockLoginMutex()
         }
     }
 }

@@ -3,9 +3,12 @@ package mega.privacy.android.domain.usecase.login
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.Progress
 import mega.privacy.android.domain.entity.login.FetchNodesUpdate
@@ -24,6 +27,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -184,4 +188,61 @@ class FetchNodesUseCaseTest {
 
         verify(loginRepository).fetchNodesFlow()
     }
+
+    @Test
+    fun `test that invoke keeps the login mutex locked when the collector is cancelled while waiting for it`() =
+        runTest {
+            val heldLoginMutex = Mutex().apply { lock() }
+            val useCase = createUseCase(heldLoginMutex)
+
+            val waitingJob = launch { useCase().collect {} }
+            advanceUntilIdle()
+            waitingJob.cancel()
+            advanceUntilIdle()
+
+            assertThat(heldLoginMutex.isLocked).isTrue()
+            verify(loginRepository, never()).fetchNodesFlow()
+        }
+
+    @Test
+    fun `test that invoke does not unlock the login mutex again on close when it was unlocked at full progress`() =
+        runTest {
+            val realLoginMutex = Mutex()
+            val finishedUpdate = FetchNodesUpdate(progress = Progress(1F))
+            whenever(loginRepository.fetchNodesFlow()).thenReturn(flow {
+                emit(finishedUpdate)
+                awaitCancellation()
+            })
+            val useCase = createUseCase(realLoginMutex)
+
+            useCase().test {
+                assertThat(awaitItem()).isEqualTo(finishedUpdate)
+                assertThat(realLoginMutex.isLocked).isFalse()
+                realLoginMutex.lock()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertThat(realLoginMutex.isLocked).isTrue()
+        }
+
+    @Test
+    fun `test that invoke unlocks the login mutex once when nodes are fetched`() = runTest {
+        whenever(loginRepository.fetchNodesFlow()).thenReturn(
+            flowOf(FetchNodesUpdate(progress = Progress(1F)))
+        )
+
+        underTest.invoke().test {
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(loginMutex, times(1)).unlock()
+    }
+
+    private fun createUseCase(mutex: Mutex) = FetchNodesUseCase(
+        loginRepository = loginRepository,
+        resetChatSettingsUseCase = resetChatSettingsUseCase,
+        rootNodeExistsUseCase = rootNodeExistsUseCase,
+        loginMutex = mutex,
+    )
 }

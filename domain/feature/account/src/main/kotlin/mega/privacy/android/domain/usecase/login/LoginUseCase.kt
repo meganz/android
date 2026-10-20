@@ -40,8 +40,13 @@ class LoginUseCase @Inject constructor(
         password: String,
         disableChatApi: Boolean
     ) = callbackFlow {
+        // awaitClose must unlock `loginMutex` only if this flow locked it, because a collector
+        // can be cancelled while it waits for `loginMutex`, and an unlock then releases the lock
+        // of another login flow.
+        var isLoginMutexLocked = false
         runCatching {
             loginMutex.lock()
+            isLoginMutexLocked = true
 
             // logout anonymous chat if needed
             runCatching { chatAnonymousLogoutUseCase() }
@@ -81,7 +86,7 @@ class LoginUseCase @Inject constructor(
         }
 
         awaitClose {
-            unlockLoginMutex()
+            if (isLoginMutexLocked) unlockLoginMutex()
         }
     }
 

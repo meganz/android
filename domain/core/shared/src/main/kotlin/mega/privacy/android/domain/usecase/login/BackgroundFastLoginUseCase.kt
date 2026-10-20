@@ -34,9 +34,10 @@ class BackgroundFastLoginUseCase @Inject constructor(
      *
      */
     suspend operator fun invoke(): String {
+        // lock() must be outside the try block. If this coroutine is cancelled while it waits for
+        // the mutex, the finally block must not unlock the mutex that another login flow holds.
+        loginMutex.lock()
         try {
-            loginMutex.lock()
-
             val session = getSessionUseCase() ?: run {
                 throw SessionNotRetrievedException()
             }
