@@ -6,15 +6,23 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.exception.NotEnoughQuotaMegaException
+import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.exception.node.NodeDoesNotExistsException
 import mega.privacy.android.domain.repository.NodeRepository
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.stream.Stream
 
 @ExperimentalCoroutinesApi
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -108,4 +116,33 @@ internal class MoveNodesToRubbishUseCaseTest {
             Truth.assertThat(result.errorCount).isEqualTo(1)
             Truth.assertThat(result.oldParentHandle).isEqualTo(-1L)
         }
+
+    @ParameterizedTest(name = "exception: {0}")
+    @MethodSource("provideQuotaExceptions")
+    fun `test that invoke throws the quota exception when a move fails because of the storage quota`(
+        exception: Throwable,
+    ) = runTest {
+        val nodeHandle1 = 1L
+        val nodeHandle2 = 2L
+        val rubbishNodeHandle = 3L
+        val rubbishNode = mock<FolderNode> {
+            on { id }.thenReturn(NodeId(rubbishNodeHandle))
+        }
+        whenever(nodeRepository.getInvalidHandle()).thenReturn(-1L)
+        whenever(nodeRepository.getRubbishNode()).thenReturn(rubbishNode)
+        whenever(moveNodeUseCase.invoke(NodeId(nodeHandle1), NodeId(rubbishNodeHandle)))
+            .thenReturn(NodeId(nodeHandle1))
+        whenever(moveNodeUseCase.invoke(NodeId(nodeHandle2), NodeId(rubbishNodeHandle)))
+            .thenAnswer { throw exception }
+
+        assertThrows<Throwable> {
+            underTest.invoke(listOf(nodeHandle1, nodeHandle2))
+        }.also { Truth.assertThat(it).isSameInstanceAs(exception) }
+        verify(moveNodeUseCase).invoke(NodeId(nodeHandle1), NodeId(rubbishNodeHandle))
+    }
+
+    private fun provideQuotaExceptions() = Stream.of(
+        Arguments.of(QuotaExceededMegaException(1)),
+        Arguments.of(NotEnoughQuotaMegaException(1, null)),
+    )
 }

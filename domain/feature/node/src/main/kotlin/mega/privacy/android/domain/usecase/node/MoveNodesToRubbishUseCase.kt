@@ -5,6 +5,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
 import mega.privacy.android.domain.entity.node.MoveRequestResult
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.exception.extension.shouldEmitErrorForNodeMovement
 import mega.privacy.android.domain.exception.node.NodeDoesNotExistsException
 import mega.privacy.android.domain.repository.NodeRepository
 import javax.inject.Inject
@@ -38,6 +39,10 @@ class MoveNodesToRubbishUseCase @Inject constructor(
                         moveNodeUseCase(NodeId(handle), rubbishNode.id)
                     }.onSuccess {
                         nodeRepository.stopSharingNode(NodeId(handle))
+                    }.recover {
+                        // The caller must show a warning for these errors, so they are not counted in errorCount.
+                        if (it.shouldEmitErrorForNodeMovement()) throw it
+                        return@async Result.failure(it)
                     }
                 }
             }

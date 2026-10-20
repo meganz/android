@@ -14,10 +14,17 @@ import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMa
 import mega.privacy.android.core.sharedcomponents.snackbar.SnackBarHandler
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.exception.NotEnoughQuotaMegaException
+import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.node.DeleteNodesUseCase
 import mega.privacy.android.domain.usecase.node.MoveNodesToRubbishUseCase
+import mega.privacy.android.navigation.contract.navOptions
+import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
+import mega.privacy.android.navigation.destination.QuotaWarningUpgradeNavKey
+import mega.privacy.android.navigation.payment.QuotaWarningTrigger
+import mega.privacy.android.navigation.payment.QuotaWarningType
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -29,6 +36,7 @@ import javax.inject.Inject
  * @property nodeMoveRequestMessageMapper [mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper]
  * @property snackBarHandler [mega.privacy.android.core.sharedcomponents.snackbar.SnackBarHandler]
  * @property monitorStorageStateEventUseCase [mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase]
+ * @property navigationEventQueue [mega.privacy.android.navigation.contract.queue.NavigationEventQueue]
  */
 @HiltViewModel
 class MoveToRubbishOrDeleteNodeDialogViewModel @Inject constructor(
@@ -38,6 +46,7 @@ class MoveToRubbishOrDeleteNodeDialogViewModel @Inject constructor(
     private val nodeMoveRequestMessageMapper: NodeMoveRequestMessageMapper,
     private val snackBarHandler: SnackBarHandler,
     private val monitorStorageStateEventUseCase: MonitorStorageStateEventUseCase,
+    private val navigationEventQueue: NavigationEventQueue,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MoveToRubbishOrDeleteNodeDialogUiState())
@@ -88,6 +97,16 @@ class MoveToRubbishOrDeleteNodeDialogViewModel @Inject constructor(
                 snackBarHandler.postSnackbarMessage(message)
             }.onFailure { exception ->
                 Timber.e(exception, "Failed to move nodes to rubbish: $nodeHandles")
+                if (exception is QuotaExceededMegaException || exception is NotEnoughQuotaMegaException) {
+                    // The move runs in applicationScope and can outlive this ViewModel, so the warning is sent from here.
+                    navigationEventQueue.emit(
+                        navKey = QuotaWarningUpgradeNavKey(
+                            type = QuotaWarningType.Storage,
+                            trigger = QuotaWarningTrigger.General,
+                        ),
+                        navOptions = navOptions { dropIfAlreadyShown = true },
+                    )
+                }
             }
         }
     }

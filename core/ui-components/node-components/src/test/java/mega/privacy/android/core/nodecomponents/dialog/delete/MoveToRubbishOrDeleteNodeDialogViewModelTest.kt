@@ -16,21 +16,33 @@ import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.StorageStateEvent
 import mega.privacy.android.domain.entity.node.MoveRequestResult
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.exception.NotEnoughQuotaMegaException
+import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.node.DeleteNodesUseCase
 import mega.privacy.android.domain.usecase.node.MoveNodesToRubbishUseCase
+import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
+import mega.privacy.android.navigation.destination.QuotaWarningUpgradeNavKey
+import mega.privacy.android.navigation.payment.QuotaWarningTrigger
+import mega.privacy.android.navigation.payment.QuotaWarningType
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.util.stream.Stream
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -43,6 +55,7 @@ class MoveToRubbishOrDeleteNodeDialogViewModelTest {
     private val nodeMoveRequestMessageMapper: NodeMoveRequestMessageMapper = mock()
     private val snackBarHandler: SnackBarHandler = mock()
     private val monitorStorageStateEventUseCase: MonitorStorageStateEventUseCase = mock()
+    private val navigationEventQueue: NavigationEventQueue = mock()
     private val applicationScope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher())
 
     private val handles = listOf(
@@ -59,6 +72,7 @@ class MoveToRubbishOrDeleteNodeDialogViewModelTest {
             nodeMoveRequestMessageMapper = nodeMoveRequestMessageMapper,
             snackBarHandler = snackBarHandler,
             monitorStorageStateEventUseCase = monitorStorageStateEventUseCase,
+            navigationEventQueue = navigationEventQueue,
         )
     }
 
@@ -151,6 +165,40 @@ class MoveToRubbishOrDeleteNodeDialogViewModelTest {
             }
         }
 
+    @ParameterizedTest(name = "exception: {0}")
+    @MethodSource("provideQuotaExceptions")
+    fun `test that moveNodesToRubbishBin navigates to the storage quota warning when the move fails because of the storage quota`(
+        exception: Throwable,
+    ) = runTest {
+        stubStorageState(StorageState.Red)
+        whenever(moveNodesToRubbishUseCase(handles)).thenAnswer { throw exception }
+
+        underTest.moveNodesToRubbishBin(handles)
+
+        verify(navigationEventQueue).emit(
+            navKey = eq(
+                QuotaWarningUpgradeNavKey(
+                    type = QuotaWarningType.Storage,
+                    trigger = QuotaWarningTrigger.General,
+                )
+            ),
+            priority = any(),
+            navOptions = anyOrNull(),
+        )
+        verifyNoInteractions(snackBarHandler)
+    }
+
+    @Test
+    fun `test that moveNodesToRubbishBin does not navigate to the storage quota warning when the move fails because of another error`() =
+        runTest {
+            stubStorageState(StorageState.Green)
+            whenever(moveNodesToRubbishUseCase(handles)).thenAnswer { throw RuntimeException() }
+
+            underTest.moveNodesToRubbishBin(handles)
+
+            verifyNoInteractions(navigationEventQueue)
+        }
+
     @Test
     fun `test that deleteNodes invokes deleteNodesUseCase`() =
         runTest {
@@ -176,8 +224,14 @@ class MoveToRubbishOrDeleteNodeDialogViewModelTest {
             nodeMoveRequestMessageMapper,
             snackBarHandler,
             monitorStorageStateEventUseCase,
+            navigationEventQueue,
         )
     }
+
+    private fun provideQuotaExceptions() = Stream.of(
+        Arguments.of(QuotaExceededMegaException(1)),
+        Arguments.of(NotEnoughQuotaMegaException(1, null)),
+    )
 
     private fun stubStorageState(storageState: StorageState) {
         whenever(monitorStorageStateEventUseCase()).thenReturn(
