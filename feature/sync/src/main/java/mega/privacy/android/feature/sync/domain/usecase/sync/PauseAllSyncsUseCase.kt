@@ -1,13 +1,12 @@
 package mega.privacy.android.feature.sync.domain.usecase.sync
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.SetUserPausedSyncUseCase
-import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -23,11 +22,10 @@ internal class PauseAllSyncsUseCase @Inject constructor(
         val syncs = getFolderPairsUseCase().filter { it.hasNoError() }
         withContext(NonCancellable) { // leaving the caller must not leave the syncs half paused
             syncs.forEach { sync ->
-                logFailure("mark sync ${sync.id} as paused by the user") {
-                    setUserPausedSyncUseCase(sync.id, paused = true)
-                }
+                runCatching { setUserPausedSyncUseCase(sync.id, paused = true) }
+                    .logAndSwallowExceptions()
                 if (sync.isActive()) {
-                    logFailure("pause sync ${sync.id}") { pauseSyncUseCase(sync.id) }
+                    runCatching { pauseSyncUseCase(sync.id) }.logAndSwallowExceptions()
                 }
             }
         }
@@ -39,13 +37,3 @@ private fun FolderPair.hasNoError() = syncError == null || syncError == SyncErro
 
 private fun FolderPair.isActive() =
     syncStatus == SyncStatus.SYNCING || syncStatus == SyncStatus.SYNCED
-
-private suspend fun logFailure(action: String, block: suspend () -> Unit): Boolean = try {
-    block()
-    true
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    Timber.e(e, "Could not $action")
-    false
-}
