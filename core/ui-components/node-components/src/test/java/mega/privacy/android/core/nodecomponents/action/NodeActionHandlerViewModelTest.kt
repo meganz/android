@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.nodecomponents.mapper.FileNodeContentToNavKeyMapper
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
 import mega.privacy.android.core.nodecomponents.mapper.NodeSourceTypeToViewTypeMapper
+import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourceUiPolicyRegistry
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.TextFileTypeInfo
@@ -46,7 +47,7 @@ class NodeActionHandlerViewModelTest {
             getFileNodeContentForFileNodeUseCase = getFileNodeContentForFileNodeUseCase,
             nodeContentUriIntentMapper = nodeContentUriIntentMapper,
             fileNodeContentToNavKeyMapper = FileNodeContentToNavKeyMapper(
-                NodeSourceTypeToViewTypeMapper()
+                NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry())
             ),
         )
     }

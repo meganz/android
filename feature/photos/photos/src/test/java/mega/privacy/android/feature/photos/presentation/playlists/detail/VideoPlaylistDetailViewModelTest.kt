@@ -54,6 +54,8 @@ import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.mobile.analytics.event.MediaScreenVideoPlayedFromPlaylistEvent
 import mega.privacy.mobile.analytics.event.MediaScreenVideosAddedToPlaylistEvent
 import mega.privacy.mobile.analytics.event.MediaScreenVideosRemovedFromPlaylistEvent
@@ -99,7 +101,9 @@ class VideoPlaylistDetailViewModelTest {
     private val monitorSortCloudOrderUseCase = mock<MonitorSortCloudOrderUseCase>()
     private val setCloudSortOrderUseCase = mock<SetCloudSortOrder>()
     private val nodeSortConfigurationUiMapper = NodeSortConfigurationUiMapper()
-    private val nodeSourceTypeToViewTypeMapper = NodeSourceTypeToViewTypeMapper()
+    private val nodeSourceTypeToViewTypeMapper = NodeSourceTypeToViewTypeMapper(
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
+    )
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
 
     private val sortOrderFlow = MutableStateFlow<SortOrder?>(SortOrder.ORDER_DEFAULT_ASC)

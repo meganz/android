@@ -15,6 +15,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.core.nodecomponents.mapper.NodeSourceTypeToViewTypeMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.SortOrder
@@ -107,7 +109,9 @@ class VideosTabViewModelTest {
             monitorSortCloudOrderUseCase = monitorSortCloudOrderUseCase,
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
             monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
-            nodeSourceTypeToViewTypeMapper = NodeSourceTypeToViewTypeMapper(),
+            nodeSourceTypeToViewTypeMapper = NodeSourceTypeToViewTypeMapper(
+                NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
+            ),
             getNodeContentUriByHandleUseCase = getNodeContentUriByHandleUseCase,
             getFileTypeInfoByNameUseCase = getFileTypeInfoByNameUseCase,
         )

@@ -1,8 +1,13 @@
 package mega.privacy.android.core.nodecomponents.mapper
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourceUiPolicyRegistry
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
+import mega.privacy.android.shared.nodes.model.NodeSourceUiPolicy
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -11,7 +16,7 @@ import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class NodeSourceTypeToViewTypeMapperTest {
-    private val underTest = NodeSourceTypeToViewTypeMapper()
+    private val underTest = NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry())
 
     @ParameterizedTest(name = "NodeSourceType {0} maps to {1}")
     @MethodSource("provideNodeSourceTypeMappings")
@@ -21,6 +26,23 @@ class NodeSourceTypeToViewTypeMapperTest {
     ) {
         val actual = underTest(nodeSourceType)
         assertThat(actual).isEqualTo(expected)
+    }
+
+    @Test
+    fun `test that invoke returns the legacy view type of a source that another module contributes`() {
+        val featureSource = NodeSourceType("FEATURE_OWNED_SOURCE")
+        val featurePolicy = NodeSourceUiPolicy(
+            type = featureSource,
+            sortOptions = emptyList(),
+            legacyViewType = NodeSourceTypeInt.FILE_BROWSER_ADAPTER,
+            searchPlaceholder = null,
+        )
+        val registry = NodeSourceUiPolicyRegistryImpl(
+            BuiltInNodeSourceUiPolicies.policies + featurePolicy
+        )
+
+        assertThat(NodeSourceTypeToViewTypeMapper(registry)(featureSource))
+            .isEqualTo(NodeSourceTypeInt.FILE_BROWSER_ADAPTER)
     }
 
     private fun provideNodeSourceTypeMappings() = Stream.of(
@@ -42,11 +64,17 @@ class NodeSourceTypeToViewTypeMapperTest {
             NodeSourceType.VIDEO_RECENTLY_WATCHED,
             NodeSourceTypeInt.VIDEO_RECENTLY_WATCHED_ADAPTER
         ),
+        Arguments.of(NodeSourceType.RECENTS_BUCKET, NodeSourceTypeInt.RECENTS_BUCKET_ADAPTER),
+        Arguments.of(NodeSourceType.FOLDER_LINK, NodeSourceTypeInt.FOLDER_LINK_ADAPTER),
+        Arguments.of(NodeSourceType.FILE_LINK, NodeSourceTypeInt.FILE_LINK_ADAPTER),
         Arguments.of(NodeSourceType.OFFLINE, null),
         Arguments.of(NodeSourceType.OTHER, null),
+        Arguments.of(NodeSourceType.TIMELINE, null),
         Arguments.of(NodeSourceType.MEDIA_PLAYER_DEFAULT, null),
         Arguments.of(NodeSourceType.MEDIA_PLAYER_VERSIONS, null),
         Arguments.of(NodeSourceType.VERSIONS, null),
         Arguments.of(NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER, null),
+        Arguments.of(NodeSourceType.MEDIA_PLAYER_ZIP_FILE, null),
+        Arguments.of(NodeSourceType.CONTINUE_WHERE_LEFT_OFF, null),
     )
 }

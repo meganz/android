@@ -2,36 +2,24 @@ package mega.privacy.android.core.nodecomponents.mapper
 
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
+import mega.privacy.android.shared.nodes.model.NodeSourceUiPolicy
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import javax.inject.Inject
 
 /**
- * Mapper to Map [mega.privacy.android.domain.entity.node.NodeSourceType] to Constant
+ * Mapper to Map [mega.privacy.android.domain.entity.node.NodeSourceType] to the legacy
+ * [NodeSourceTypeInt] adapter constant
  */
-class NodeSourceTypeToViewTypeMapper @Inject constructor() {
+class NodeSourceTypeToViewTypeMapper @Inject constructor(
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
+) {
 
     /**
      * invoke
      * @param nodeSourceType [mega.privacy.android.domain.entity.node.NodeSourceType]
-     * @return Int
+     * @return The [NodeSourceUiPolicy.legacyViewType] of the source, or null if the source has no
+     * legacy adapter
      */
-    operator fun invoke(nodeSourceType: NodeSourceType) = when (nodeSourceType) {
-        NodeSourceType.CLOUD_DRIVE, NodeSourceType.HOME -> NodeSourceTypeInt.FILE_BROWSER_ADAPTER
-        NodeSourceType.RUBBISH_BIN -> NodeSourceTypeInt.RUBBISH_BIN_ADAPTER
-        NodeSourceType.LINKS -> NodeSourceTypeInt.LINKS_ADAPTER
-        NodeSourceType.INCOMING_SHARES -> NodeSourceTypeInt.INCOMING_SHARES_ADAPTER
-        NodeSourceType.OUTGOING_SHARES -> NodeSourceTypeInt.OUTGOING_SHARES_ADAPTER
-        NodeSourceType.BACKUPS -> NodeSourceTypeInt.BACKUPS_ADAPTER
-        NodeSourceType.FAVOURITES -> NodeSourceTypeInt.FAVOURITES_ADAPTER
-        NodeSourceType.DOCUMENTS -> NodeSourceTypeInt.DOCUMENTS_BROWSE_ADAPTER
-        NodeSourceType.AUDIO -> NodeSourceTypeInt.AUDIO_BROWSE_ADAPTER
-        NodeSourceType.VIDEOS -> NodeSourceTypeInt.VIDEO_BROWSE_ADAPTER
-        NodeSourceType.SEARCH -> NodeSourceTypeInt.SEARCH_BY_ADAPTER
-        NodeSourceType.VIDEO_PLAYLISTS -> NodeSourceTypeInt.VIDEO_PLAYLISTS_ADAPTER
-        NodeSourceType.VIDEO_RECENTLY_WATCHED -> NodeSourceTypeInt.VIDEO_RECENTLY_WATCHED_ADAPTER
-        NodeSourceType.CHAT -> NodeSourceTypeInt.CHAT_ADAPTER
-        NodeSourceType.RECENTS_BUCKET -> NodeSourceTypeInt.RECENTS_BUCKET_ADAPTER
-        NodeSourceType.FOLDER_LINK -> NodeSourceTypeInt.FOLDER_LINK_ADAPTER
-        NodeSourceType.FILE_LINK -> NodeSourceTypeInt.FILE_LINK_ADAPTER
-        else -> null
-    }
+    operator fun invoke(nodeSourceType: NodeSourceType): Int? =
+        nodeSourceUiPolicyRegistry[nodeSourceType].legacyViewType
 }

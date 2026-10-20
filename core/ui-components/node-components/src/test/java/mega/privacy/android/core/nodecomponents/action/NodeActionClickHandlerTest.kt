@@ -90,6 +90,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.VersionsMenuActi
 import mega.privacy.android.core.nodecomponents.menu.menuaction.ViewInFolderMenuAction
 import mega.privacy.android.core.nodecomponents.model.NodeActionState
 import mega.privacy.android.core.nodecomponents.model.ZipFileTypedNode
+import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourceUiPolicyRegistry
 import mega.privacy.android.core.nodecomponents.sheet.changelabel.ChangeLabelBottomSheet
 import mega.privacy.android.core.nodecomponents.sheet.changelabel.ChangeLabelBottomSheetMultiple
 import mega.privacy.android.domain.entity.ShareData
@@ -1352,7 +1353,7 @@ class NodeActionClickHandlerTest {
     // EditAction Tests
     @Test
     fun `test EditAction canHandle returns true for EditMenuAction`() {
-        val action = EditActionClickHandler(NodeSourceTypeToViewTypeMapper())
+        val action = EditActionClickHandler(NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry()))
         val menuAction = mock<EditMenuAction>()
 
         assertThat(action.canHandle(menuAction)).isTrue()
@@ -1360,7 +1361,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test that EditAction handle navigates to text editor in Edit mode`() {
-        val action = EditActionClickHandler(NodeSourceTypeToViewTypeMapper())
+        val action = EditActionClickHandler(NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry()))
         val menuAction = mock<EditMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
@@ -1375,7 +1376,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test that EditAction handle navigates with node source type when opened from incoming shares`() {
-        val action = EditActionClickHandler(NodeSourceTypeToViewTypeMapper())
+        val action = EditActionClickHandler(NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry()))
         val menuAction = mock<EditMenuAction>()
 
         whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.INCOMING_SHARES)
@@ -1393,7 +1394,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test that EditAction handle dismisses bottom sheet`() {
-        val action = EditActionClickHandler(NodeSourceTypeToViewTypeMapper())
+        val action = EditActionClickHandler(NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry()))
         val menuAction = mock<EditMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
@@ -2108,7 +2109,7 @@ class NodeActionClickHandlerTest {
         ).isFalse()
         assertThat(InfoActionClickHandler(mockMegaNavigator).canHandle(wrongAction)).isFalse()
         assertThat(
-            EditActionClickHandler(NodeSourceTypeToViewTypeMapper()).canHandle(wrongAction)
+            EditActionClickHandler(NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry())).canHandle(wrongAction)
         ).isFalse()
         assertThat(DisputeTakeDownActionClickHandler(mockMegaNavigator).canHandle(wrongAction)).isFalse()
         assertThat(
