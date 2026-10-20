@@ -420,7 +420,7 @@ enum class ApiFeatures(
      */
     OfflineModePhase1(
         experimentName = "aomp1",
-        description = "Enable Offline Mode Phase 1 on the Home screen",
+        description = "Enable Offline Mode Phase 1",
         defaultValue = false,
     ),
 

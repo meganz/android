@@ -21,5 +21,7 @@ sealed interface MainNavState {
         val initialDestination: MainNavItemNavKey,
         val isConnected: Boolean,
         val isCustomisedArrangement: Boolean,
+        /** Whether Offline Mode Phase 1 is on; the app must behave as before when it is off. */
+        val isOfflineModeEnabled: Boolean,
     ) : MainNavState
 }

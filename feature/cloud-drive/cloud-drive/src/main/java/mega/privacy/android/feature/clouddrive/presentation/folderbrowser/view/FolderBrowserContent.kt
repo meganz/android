@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
+import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
+import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.android.core.ui.modifiers.applyScrollToHideBehavior
 import mega.android.core.ui.modifiers.calculateSafeBottomPadding
 import mega.android.core.ui.modifiers.excludingBottomPadding
@@ -127,6 +129,14 @@ internal fun FolderBrowserContent(
         megaResultContract = megaResultContract
     )
 
+    val fileUnavailableOfflineMessage =
+        stringResource(sharedR.string.file_not_available_offline_message)
+    val showFileUnavailableOffline: () -> Unit = {
+        coroutineScope.launch {
+            snackbarHostState?.showAutoDurationSnackbar(fileUnavailableOfflineMessage)
+        }
+    }
+
     val nameCollisionLauncher = rememberNameCollisionLauncher(navigate = navigationHandler::navigate)
     val isListView = uiState.currentViewType == ViewType.LIST
     val spanCount = rememberDynamicSpanCount(isListView = isListView)
@@ -164,7 +174,19 @@ internal fun FolderBrowserContent(
             onLearnMoreClicked = { url -> megaNavigator.launchUrl(context, url) },
         )
 
-        if (uiState.isLoading || folderId == null) {
+        if (uiState.isOfflineMode && folderId == null) {
+            // The root cannot be resolved without a connection, so the folder settles on its empty
+            // layout instead of a skeleton that never resolves.
+            CloudDriveEmptyView(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 56.dp),
+                isRootCloudDrive = uiState.isCloudDriveRoot,
+                onAddItemsClicked = {},
+                showAddItems = false,
+            )
+        } else if (uiState.isLoading || folderId == null) {
             NodesViewSkeleton(
                 isListView = isListView,
                 spanCount = spanCount,
@@ -187,7 +209,7 @@ internal fun FolderBrowserContent(
                         Analytics.tracker.trackEvent(CloudDriveEmptyStateAddFilesPressedEvent)
                         onToggleShowUploadOptionsBottomSheet(true)
                     },
-                    showAddItems = uiState.isUploadAllowed
+                    showAddItems = uiState.isUploadAllowed && !uiState.isOfflineMode,
                 )
             } else {
                 val folderName = uiState.title.text
@@ -265,7 +287,11 @@ internal fun FolderBrowserContent(
                             selection.toggle(it.id)
                         } else {
                             if (it is TypedFileNode) {
-                                selectedFile = it
+                                if (uiState.isOfflineMode && !it.isAvailableOffline) {
+                                    showFileUnavailableOffline()
+                                } else {
+                                    selectedFile = it
+                                }
                             } else if (it is TypedFolderNode) {
                                 navigateToFolder(it, uiState.nodeSourceType)
                             }

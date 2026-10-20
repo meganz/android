@@ -290,6 +290,31 @@ abstract class BottomNavigationTestBase {
         )
     }
 
+    /**
+     * Switches the device in or out of airplane mode, confirms the setting applied, then waits
+     * for the radios to settle, because the connectivity callback the app listens to fires only
+     * after the change reaches the network stack.
+     *
+     * Connectivity is the one piece of state this harness cannot fake: `DefaultNetworkRepository`
+     * reads `ConnectivityManager` directly, with no gateway behind it. A test that uses this must
+     * run on a device attached over USB, because airplane mode drops a wireless adb connection.
+     */
+    protected fun setAirplaneMode(enabled: Boolean) {
+        val state = if (enabled) "enable" else "disable"
+        device.executeShellCommand("cmd connectivity airplane-mode $state")
+
+        val expected = if (enabled) "1" else "0"
+        val deadline = SystemClock.uptimeMillis() + AIRPLANE_SETTLE_MS
+        var actual = ""
+        while (SystemClock.uptimeMillis() < deadline) {
+            actual = device.executeShellCommand("settings get global airplane_mode_on").trim()
+            if (actual == expected) break
+            Thread.sleep(POLL_INTERVAL_MS)
+        }
+        assertThat(actual).isEqualTo(expected)
+        Thread.sleep(AIRPLANE_SETTLE_MS)
+    }
+
     protected fun awaitObject(selector: BySelector, timeout: Long, name: String): UiObject2 {
         if (!device.wait(Until.hasObject(selector), timeout)) {
             throw AssertionError(
@@ -426,6 +451,7 @@ abstract class BottomNavigationTestBase {
         const val TOGGLE_ATTEMPTS = 3
         const val MAX_SCROLL_SWIPES = 5
         const val MAX_MENU_SCROLL_ATTEMPTS = 20
+        const val AIRPLANE_SETTLE_MS = 3_000L
         const val MENU_SCROLL_PERCENT = 0.3f
 
         private val NODE_PATTERN = Regex("<node[^>]*>")

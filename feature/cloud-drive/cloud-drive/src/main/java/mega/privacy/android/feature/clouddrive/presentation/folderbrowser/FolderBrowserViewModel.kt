@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
@@ -39,15 +40,18 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
 import mega.privacy.android.domain.usecase.node.HandleToBase64UseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
@@ -110,6 +114,8 @@ class FolderBrowserViewModel @AssistedInject constructor(
     private val setFolderViewTypeUseCase: SetFolderViewTypeUseCase,
     private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase,
     private val savedStateHandle: SavedStateHandle,
+    private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -141,6 +147,26 @@ class FolderBrowserViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch { observeFolder() }
+        viewModelScope.launch { observeOfflineMode() }
+    }
+
+    /**
+     * Mirrors offline mode into the state while Offline Mode is enabled. With the feature off the
+     * screen must behave as before, so the flag is read before any offline handling is applied.
+     */
+    private suspend fun observeOfflineMode() {
+        combine(
+            monitorOfflineModeUseCase().catch { Timber.e(it) },
+            flow { emit(getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1)) }
+                .catch {
+                    Timber.e(it)
+                    emit(false)
+                },
+        ) { isOffline, isOfflineModeEnabled ->
+            isOffline && isOfflineModeEnabled
+        }.distinctUntilChanged().collect { isOfflineMode ->
+            uiState.update { it.copy(isOfflineMode = isOfflineMode) }
+        }
     }
 
     private suspend fun observeFolder(): Unit = coroutineScope {

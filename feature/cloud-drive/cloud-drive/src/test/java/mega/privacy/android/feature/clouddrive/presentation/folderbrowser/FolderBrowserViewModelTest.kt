@@ -30,11 +30,14 @@ import mega.privacy.android.domain.entity.node.PageRequest
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
@@ -118,6 +121,8 @@ class FolderBrowserViewModelTest {
     private val monitorFolderSortOrderUseCase = mock<MonitorFolderSortOrderUseCase>()
     private val setFolderViewTypeUseCase = mock<SetFolderViewTypeUseCase>()
     private val setFolderSortOrderUseCase = mock<SetFolderSortOrderUseCase>()
+    private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
 
     private val folderId = NodeId(100L)
     private val rootId = NodeId(7L)
@@ -131,6 +136,7 @@ class FolderBrowserViewModelTest {
     private var highlightedId: NodeId? = null
     private var failNextPage = false
     private val createdViewModels = mutableListOf<FolderBrowserViewModel>()
+    private val offlineMode = MutableStateFlow(false)
 
     @BeforeEach
     fun setUp() {
@@ -144,7 +150,7 @@ class FolderBrowserViewModelTest {
             getIncomingShareParentUserEmailUseCase, getNodeAccessPermission, isNodeInBackupsUseCase,
             monitorSortCloudOrderUseCase, handleToBase64UseCase,
             monitorFolderViewTypeUseCase, monitorFolderSortOrderUseCase, setFolderViewTypeUseCase,
-            setFolderSortOrderUseCase,
+            setFolderSortOrderUseCase, monitorOfflineModeUseCase, getFeatureFlagValueUseCase,
         )
         pageRequests.clear()
         failNextPage = false
@@ -154,6 +160,7 @@ class FolderBrowserViewModelTest {
         viewTypes.value = ViewType.LIST
         hiddenNodesEnabled.value = false
         showHiddenItems.value = false
+        offlineMode.value = false
         stubDefaults()
     }
 
@@ -168,6 +175,9 @@ class FolderBrowserViewModelTest {
     }
 
     private fun stubDefaults() {
+        whenever(monitorOfflineModeUseCase()).thenReturn(offlineMode)
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
+            .thenReturn(true)
         wheneverBlocking { getRootNodeIdUseCase() }.thenReturn(rootId)
         val folderInfo = nodeInfo("Test folder", decrypted = true)
         wheneverBlocking { getNodeInfoByIdUseCase(any()) }.thenReturn(folderInfo)
@@ -275,6 +285,8 @@ class FolderBrowserViewModelTest {
         setFolderViewTypeUseCase = setFolderViewTypeUseCase,
         setFolderSortOrderUseCase = setFolderSortOrderUseCase,
         savedStateHandle = savedStateHandle,
+        monitorOfflineModeUseCase = monitorOfflineModeUseCase,
+        getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         args = FolderBrowserViewModel.Args(
             currentFolderId = currentFolderId,
             title = LocalizedText.Literal("Initial"),
@@ -309,6 +321,33 @@ class FolderBrowserViewModelTest {
         assertThat(state.isLoading).isTrue()
         assertThat(state.isCloudDriveRoot).isTrue()
         assertThat(state.currentFolderId).isNull()
+    }
+
+    @Test
+    fun `test that the folder stops loading when offline`() = runTest {
+        wheneverBlocking { getRootNodeIdUseCase() }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+        offlineMode.value = true
+        val underTest = createViewModel(currentFolderId = NodeId(-1L))
+        advanceUntilIdle()
+
+        val state = underTest.uiState.value
+        assertThat(state.isOfflineMode).isTrue()
+        assertThat(state.isLoading).isFalse()
+        assertThat(state.currentFolderId).isNull()
+    }
+
+    @Test
+    fun `test that the folder keeps loading when offline and offline mode is disabled`() = runTest {
+        wheneverBlocking { getRootNodeIdUseCase() }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+        offlineMode.value = true
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
+            .thenReturn(false)
+        val underTest = createViewModel(currentFolderId = NodeId(-1L))
+        advanceUntilIdle()
+
+        val state = underTest.uiState.value
+        assertThat(state.isOfflineMode).isFalse()
+        assertThat(state.isLoading).isTrue()
     }
 
     @Test

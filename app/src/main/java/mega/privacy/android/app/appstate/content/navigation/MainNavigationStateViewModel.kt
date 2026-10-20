@@ -45,7 +45,7 @@ class MainNavigationStateViewModel @Inject constructor(
     mainDestinations: Set<@JvmSuppressWildcards MainNavItem>,
     getEnabledFlaggedItemsUseCase: GetEnabledFlaggedItemsUseCase,
     monitorNavigationItemsPreferenceUseCase: MonitorNavigationItemsPreferenceUseCase,
-    getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     mainNavigationBarReconciler: MainNavigationBarReconciler,
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
     private val monitorStartScreenPreferenceDestinationUseCase: MonitorStartScreenPreferenceDestinationUseCase,
@@ -56,7 +56,7 @@ class MainNavigationStateViewModel @Inject constructor(
 
     val state: StateFlow<MainNavState> by lazy {
         combine(
-            isConnected,
+            connectivityAndOfflineMode,
             getNavigationItems()
                 .logFlow("Navigation Items") { items ->
                     items.map { it.destination.logTypeName() }.toString()
@@ -78,13 +78,14 @@ class MainNavigationStateViewModel @Inject constructor(
                     screenPreferenceDestinationMapper(it) ?: defaultStartScreen
                 }.take(1)
                 .logFlow("Start Screen Preference Destination") { it.logTypeName() },
-        ) { isConnected, navigationItems, mainScreens, barStartDestination, startScreenPreferenceDestination ->
+        ) { (isConnected, isOfflineModeEnabled), navigationItems, mainScreens, barStartDestination, startScreenPreferenceDestination ->
             MainNavState.Data(
                 mainNavItems = navigationItems,
                 mainNavScreens = mainScreens,
                 initialDestination = barStartDestination ?: startScreenPreferenceDestination,
                 isConnected = isConnected,
                 isCustomisedArrangement = barStartDestination != null,
+                isOfflineModeEnabled = isOfflineModeEnabled,
             )
         }.catch { Timber.e(it, "Error in NavigationItemStateViewModel") }
             .asUiStateFlow(
@@ -96,6 +97,19 @@ class MainNavigationStateViewModel @Inject constructor(
     private val isConnected: StateFlow<Boolean> =
         getConnectivityStateOrDefault()
             .stateIn(viewModelScope, SharingStarted.Lazily, true)
+
+    /**
+     * Connectivity paired with the Offline Mode flag. They travel together so the state keeps one
+     * combine source, and so that every offline decision reads the flag it must be gated on.
+     */
+    private val connectivityAndOfflineMode: Flow<Pair<Boolean, Boolean>> = combine(
+        isConnected,
+        flow { emit(getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1)) }
+            .catch {
+                Timber.e(it, "Error reading the Offline Mode flag")
+                emit(false)
+            },
+    ) { connected, isOfflineModeEnabled -> connected to isOfflineModeEnabled }
 
     private val filteredMainNavItemsFlow =
         getEnabledFlaggedItemsUseCase(mainDestinations)
@@ -122,11 +136,12 @@ class MainNavigationStateViewModel @Inject constructor(
             val navigationItemFlows = badgeFlowPair.map { (badgeFlow, mainNavItem) ->
                 combine(
                     isConnected,
+                    isAvailableOffline(mainNavItem),
                     badgeFlow
-                ) { connected: Boolean, badge: MainNavItemBadge? ->
+                ) { connected: Boolean, availableOffline: Boolean, badge: MainNavItemBadge? ->
                     mapToNavigationItem(
                         mainNavItem = mainNavItem,
-                        connected = connected,
+                        isEnabled = connected || availableOffline,
                         badge = badge
                     )
                 }
@@ -135,9 +150,23 @@ class MainNavigationStateViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Whether the item stays usable without a connection: either always, or because the feature
+     * that makes it usable offline is on.
+     */
+    private fun isAvailableOffline(mainNavItem: MainNavItem): Flow<Boolean> = flow {
+        emit(
+            mainNavItem.availableOffline ||
+                    mainNavItem.offlineFeature?.let { getFeatureFlagValueUseCase(it) } == true
+        )
+    }.catch {
+        Timber.e(it, "Error reading the offline feature of ${mainNavItem.id}")
+        emit(mainNavItem.availableOffline)
+    }
+
     private fun mapToNavigationItem(
         mainNavItem: MainNavItem,
-        connected: Boolean,
+        isEnabled: Boolean,
         badge: MainNavItemBadge?,
     ): NavigationItem = NavigationItem(
         destination = mainNavItem.destination,
@@ -146,7 +175,7 @@ class MainNavigationStateViewModel @Inject constructor(
         label = mainNavItem.label,
         preferredSlot = mainNavItem.preferredSlot,
         analyticsEventIdentifier = mainNavItem.analyticsEventIdentifier,
-        isEnabled = connected || mainNavItem.availableOffline,
+        isEnabled = isEnabled,
         badge = badge
     )
 

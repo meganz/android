@@ -84,6 +84,7 @@ class MainNavigationStateViewModelTest {
         )
         stubNavigationItemsPreference(preference = null)
         stubCustomisableNavigationFlag(enabled = false)
+        stubOfflineModeFlag(enabled = false)
     }
 
     @Test
@@ -670,6 +671,36 @@ class MainNavigationStateViewModelTest {
                 }
         }
 
+    @Test
+    fun `test that an item is enabled without a connection when its offline feature is on`() =
+        runTest {
+            stubEmptyStartScreenPreference()
+            stubAllEnabledFlaggedItems()
+            stubConnectivity(connected = false)
+            stubOfflineModeFlag(enabled = true)
+
+            initUnderTest(setOf(offlineFeatureItem()))
+
+            underTest.state.filterIsInstance<MainNavState.Data>().test {
+                assertThat(awaitItem().mainNavItems.single().isEnabled).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that an item is disabled without a connection when its offline feature is off`() =
+        runTest {
+            stubEmptyStartScreenPreference()
+            stubAllEnabledFlaggedItems()
+            stubConnectivity(connected = false)
+            stubOfflineModeFlag(enabled = false)
+
+            initUnderTest(setOf(offlineFeatureItem()))
+
+            underTest.state.filterIsInstance<MainNavState.Data>().test {
+                assertThat(awaitItem().mainNavItems.single().isEnabled).isFalse()
+            }
+        }
+
     private fun initUnderTest(
         mainDestinations: Set<MainNavItem>,
     ) {
@@ -775,6 +806,18 @@ class MainNavigationStateViewModelTest {
         label = android.R.string.paste,
         preferredSlot = PreferredSlot.Last,
     )
+
+    private fun stubOfflineModeFlag(enabled: Boolean) {
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.OfflineModePhase1) }.thenReturn(enabled)
+        }
+    }
+
+    /** An item that is only usable offline while [ApiFeatures.OfflineModePhase1] is on */
+    private fun offlineFeatureItem() = driveItem().stub {
+        on { availableOffline }.thenReturn(false)
+        on { offlineFeature }.thenReturn(ApiFeatures.OfflineModePhase1)
+    }
 
     private fun navItem(
         id: String,

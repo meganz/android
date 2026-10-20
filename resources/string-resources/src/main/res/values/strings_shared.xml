@@ -4643,4 +4643,6 @@
     <string name="chat_composer_record_voice_clip_content_description">Record voice clip</string>
     <!-- Chat room message composer: accessibility label of the smiley button in the text field that shows or hides the emoji keyboard -->
     <string name="chat_composer_emoji_content_description">Emoji</string>
+    <!-- Snackbar shown when the user taps a file while the device is offline and the file has not been saved for offline use -->
+    <string name="file_not_available_offline_message">File not available offline</string>
 </resources>

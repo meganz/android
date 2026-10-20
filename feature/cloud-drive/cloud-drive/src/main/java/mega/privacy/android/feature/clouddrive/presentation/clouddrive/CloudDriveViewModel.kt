@@ -50,6 +50,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.clouddrive.NodeFetchResult
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
@@ -69,6 +70,8 @@ import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.clouddrive.FetchNodesByIdInChunkUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.shares.GetIncomingShareParentUserEmailUseCase
@@ -141,10 +144,46 @@ class CloudDriveViewModel @AssistedInject constructor(
     private val monitorFolderSortOrderUseCase: MonitorFolderSortOrderUseCase,
     private val setFolderViewTypeUseCase: SetFolderViewTypeUseCase,
     private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase,
+    private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
     internal val uiState: StateFlow<CloudDriveUiState> by lazy(LazyThreadSafetyMode.NONE) {
+        combine(
+            monitorContentState().onStart { emit(loadingState) },
+            monitorOfflineMode(),
+        ) { state, isOfflineMode ->
+            state.withOfflineMode(isOfflineMode)
+        }.asUiStateFlow(
+            scope = viewModelScope,
+            initialValue = loadingState,
+        )
+    }
+
+    private val loadingState = CloudDriveUiState.Loading(
+        title = args.title,
+        currentViewType = ViewType.LIST,
+        nodeSourceType = args.nodeSourceType,
+        isCloudDriveRoot = args.isRootNode(),
+    )
+
+    /**
+     * True while the app is offline and Offline Mode is enabled. With the feature off the screen
+     * must behave as before, so the flag is read before any offline handling is applied.
+     */
+    private fun monitorOfflineMode(): Flow<Boolean> = combine(
+        monitorOfflineModeUseCase().catch { Timber.e(it) },
+        flow { emit(getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1)) }
+            .catch {
+                Timber.e(it)
+                emit(false)
+            },
+    ) { isOffline, isOfflineModeEnabled ->
+        isOffline && isOfflineModeEnabled
+    }.distinctUntilChanged()
+
+    private fun monitorContentState(): Flow<CloudDriveUiState> =
         combine(
             stateDataFlow(),
             stateUpdatesFlow(),
@@ -168,16 +207,7 @@ class CloudDriveViewModel @AssistedInject constructor(
                 inactivityMonths = accountInactivity?.inactivityMonths,
                 purgeTimestamp = accountInactivity?.purgeTimestamp,
             )
-
-        }.asUiStateFlow(
-            scope = viewModelScope,
-            initialValue = CloudDriveUiState.Loading(
-                title = args.title,
-                currentViewType = ViewType.LIST,
-                nodeSourceType = args.nodeSourceType,
-            )
-        )
-    }
+        }
 
     private fun stateDataFlow(): Flow<StateData> = currentFolderIdFlow.flatMapLatest { folderId ->
         val nodeInBackups = isNodeInBackups(folderId)

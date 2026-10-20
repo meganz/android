@@ -40,6 +40,7 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.FolderBrowserViewModel
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.view.FolderBrowserContent
 import mega.privacy.android.feature.sync.ui.synclist.SyncListTabFab
@@ -130,48 +131,50 @@ internal fun DriveSyncScreen(
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
         topBar = {
-            val folderId = uiState.currentFolderId
-            if (selection.isInSelectionMode) {
-                NodeSelectionModeAppBar(
-                    modifier = Modifier.testTag(DRIVE_SYNCS_SELECTION_MODE_APP_BAR_TAG),
-                    selection = selection,
-                    total = uiState.total,
-                )
-            } else {
-                MegaTopAppBar(
-                    modifier = Modifier.testTag(DRIVE_SYNCS_MAIN_APP_BAR_TAG),
-                    navigationType = mainTopBarNavigationType,
-                    title = stringResource(sharedR.string.general_drive),
-                    trailingIcons = {
-                        TransfersToolbarWidget {
-                            navigationHandler.navigate(TransfersNavKey())
-                        }
-                    },
-                    actions = buildList {
-                        when {
-                            selectedTabIndex == 0 && folderId != null &&
-                                    uiState.items.isNotEmpty() -> add(
-                                MenuActionWithClick(CommonMenuAction.Search) {
-                                    Analytics.tracker.trackEvent(
-                                        CloudDriveSearchBarPressedEvent
-                                    )
-                                    navigationHandler.navigate(
-                                        SearchNavKey(
-                                            parentHandle = folderId.longValue,
-                                            nodeSourceType = uiState.nodeSourceType
+            TopBarWithNoConnectionPrompt(isOfflineMode = uiState.isOfflineMode) {
+                val folderId = uiState.currentFolderId
+                if (selection.isInSelectionMode) {
+                    NodeSelectionModeAppBar(
+                        modifier = Modifier.testTag(DRIVE_SYNCS_SELECTION_MODE_APP_BAR_TAG),
+                        selection = selection,
+                        total = uiState.total,
+                    )
+                } else {
+                    MegaTopAppBar(
+                        modifier = Modifier.testTag(DRIVE_SYNCS_MAIN_APP_BAR_TAG),
+                        navigationType = mainTopBarNavigationType,
+                        title = stringResource(sharedR.string.general_drive),
+                        trailingIcons = {
+                            TransfersToolbarWidget {
+                                navigationHandler.navigate(TransfersNavKey())
+                            }
+                        },
+                        actions = buildList {
+                            when {
+                                selectedTabIndex == 0 && folderId != null &&
+                                        uiState.items.isNotEmpty() -> add(
+                                    MenuActionWithClick(CommonMenuAction.Search) {
+                                        Analytics.tracker.trackEvent(
+                                            CloudDriveSearchBarPressedEvent
                                         )
-                                    )
-                                }
-                            )
+                                        navigationHandler.navigate(
+                                            SearchNavKey(
+                                                parentHandle = folderId.longValue,
+                                                nodeSourceType = uiState.nodeSourceType
+                                            )
+                                        )
+                                    }
+                                )
 
-                            selectedTabIndex == 1 -> add(
-                                MenuActionWithClick(CommonMenuAction.Settings) {
-                                    navigationHandler.navigate(SyncSettingsNavKey)
-                                }
-                            )
+                                selectedTabIndex == 1 -> add(
+                                    MenuActionWithClick(CommonMenuAction.Settings) {
+                                        navigationHandler.navigate(SyncSettingsNavKey)
+                                    }
+                                )
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         },
         bottomBar = {
@@ -200,7 +203,8 @@ internal fun DriveSyncScreen(
                 )
             } else {
                 val showFab = (uiState.isLoading || uiState.items.isNotEmpty()) &&
-                        !selection.isInSelectionMode
+                        !selection.isInSelectionMode &&
+                        !uiState.isOfflineMode
 
                 AddContentFab(
                     modifier = Modifier

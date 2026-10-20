@@ -12,7 +12,11 @@ import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 
 /**
- * Cloud drive route args
+ * Cloud drive route args.
+ *
+ * It is a [NoNodeNavKey] so that a folder stays reachable without a root node, which the SDK
+ * cannot provide while the device is offline.
+ *
  * @property nodeHandle the handle of the node to display
  * @property nodeName optional name to show as screen title
  * @property nodeSourceType the source type of the node
@@ -28,7 +32,7 @@ data class CloudDriveNavKey(
     val nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
     val highlightedNodeHandle: Long? = null,
     val highlightedNodeNames: List<String>? = null,
-) : NavKey, Parcelable {
+) : NoNodeNavKey, Parcelable {
     override fun toString() = "CloudDriveNavKey(nodeHandle=$nodeHandle, " +
             "nodeSourceType=$nodeSourceType, highlightedNodeHandle=$highlightedNodeHandle, " +
             "highlightedNodeCount=${highlightedNodeNames?.size})"
@@ -56,11 +60,15 @@ data class OfflineNavKey(
             "hasHighlightedFiles=${highlightedFiles != null})"
 }
 
+/**
+ * The Drive tab. It is a [NoNodeNavKey] so that it stays reachable without a root node, which the
+ * SDK cannot provide while the device is offline.
+ */
 @Serializable
 data class DriveSyncNavKey(
     val initialTabIndex: Int = DRIVE_TAB_INDEX,
     val highlightedNodeHandle: Long? = null,
-) : MainNavItemNavKey {
+) : NoNodeNavKey, MainNavItemNavKey {
 
     companion object {
         const val DRIVE_TAB_INDEX = 0

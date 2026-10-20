@@ -31,6 +31,7 @@ import mega.privacy.android.shared.nodes.paging.PagedNodes
  * @property hasWritePermission
  * @property isNodeInBackups
  * @property navigateBack
+ * @property isOfflineMode whether the app is offline, so content that needs the server cannot load
  */
 @Immutable
 data class FolderBrowserUiState(
@@ -48,6 +49,7 @@ data class FolderBrowserUiState(
     val hasWritePermission: Boolean = false,
     val isNodeInBackups: Boolean = false,
     val navigateBack: StateEvent = consumed,
+    val isOfflineMode: Boolean = false,
 ) {
     val items: List<TypedNodeItem<TypedNode>>
         get() = paged.items
@@ -60,10 +62,11 @@ data class FolderBrowserUiState(
         get() = paged.reconcileVersion
 
     /**
-     * True until the first page has landed
+     * True until the first page has landed. Pages cannot be fetched without a connection, so while
+     * offline the folder settles on its empty layout instead of a skeleton that never resolves.
      */
     val isLoading: Boolean
-        get() = paged.loadState == PagedLoadState.FirstPage
+        get() = paged.loadState == PagedLoadState.FirstPage && !isOfflineMode
 
     /**
      * True while a further page is being appended, for the shimmer below the list

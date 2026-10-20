@@ -110,6 +110,29 @@ class CloudDriveUiStateTest {
         assertThat(state.isMediaDiscoveryAllowed).isFalse()
     }
 
+    @Test
+    fun `test that withOfflineMode marks the loading state as offline`() {
+        val state = CloudDriveUiState.Loading(
+            title = LocalizedText.Literal(""),
+            nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+            currentViewType = ViewType.LIST,
+            isCloudDriveRoot = true,
+        )
+
+        val offlineState = state.withOfflineMode(true)
+
+        assertThat(offlineState.isOfflineMode).isTrue()
+        assertThat(offlineState.isCloudDriveRoot).isTrue()
+    }
+
+    @Test
+    fun `test that withOfflineMode marks the data state as offline`() {
+        val state = createDataState()
+
+        assertThat(state.isOfflineMode).isFalse()
+        assertThat(state.withOfflineMode(true).isOfflineMode).isTrue()
+    }
+
     private fun createDataState(
         nodesLoadingState: NodesLoadingState = NodesLoadingState.FullyLoaded,
         isCloudDriveRoot: Boolean = false,

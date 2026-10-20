@@ -34,6 +34,7 @@ import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.clouddrive.presentation.clouddrive.model.CloudDriveUiState
 import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.CloudDriveContent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.navigation.contract.state.ReportSelectionMode
@@ -102,27 +103,9 @@ fun CloudDriveScreen(
 
     MegaScaffoldWithTopAppBarScrollBehavior(
         topBar = {
-            when (val state = uiState) {
-                is CloudDriveUiState.Loading -> {
-                    MegaTopAppBar(
-                        modifier = Modifier.testTag(CLOUD_DRIVE_MAIN_APP_BAR_TAG),
-                        title = uiState.title.text,
-                        navigationType = AppBarNavigationType.Back(onBack),
-                        trailingIcons = {
-                            TransfersToolbarWidget {
-                                navigationHandler.navigate(TransfersNavKey())
-                            }
-                        }
-                    )
-                }
-
-                is CloudDriveUiState.Data -> {
-                    if (selection.isInSelectionMode) {
-                        NodeSelectionModeAppBar(
-                            modifier = Modifier.testTag(CLOUD_DRIVE_SELECTION_MODE_APP_BAR_TAG),
-                            selection = selection,
-                        )
-                    } else {
+            TopBarWithNoConnectionPrompt(isOfflineMode = uiState.isOfflineMode) {
+                when (val state = uiState) {
+                    is CloudDriveUiState.Loading -> {
                         MegaTopAppBar(
                             modifier = Modifier.testTag(CLOUD_DRIVE_MAIN_APP_BAR_TAG),
                             title = uiState.title.text,
@@ -131,43 +114,63 @@ fun CloudDriveScreen(
                                 TransfersToolbarWidget {
                                     navigationHandler.navigate(TransfersNavKey())
                                 }
-                            },
-                            actions = buildList {
-                                if (state.items.isNotEmpty()) {
-                                    add(
-                                        MenuActionWithClick(CommonMenuAction.Search) {
-                                            navigationHandler.navigate(
-                                                SearchNavKey(
-                                                    parentHandle = state.currentFolderId.longValue,
-                                                    nodeSourceType = uiState.nodeSourceType
-                                                )
-                                            )
-                                        }
-                                    )
-                                }
+                            }
+                        )
+                    }
 
-                                if (!state.isCloudDriveRoot) {
-                                    add(
-                                        MenuActionWithClick(
-                                            CommonMenuAction.More
-                                        ) {
-                                            Analytics.tracker.trackEvent(
-                                                CloudDriveParentNodeMoreButtonPressedEvent
-                                            )
-                                            val folderId = state.currentFolderId.longValue
-                                            if (folderId != -1L) {
+                    is CloudDriveUiState.Data -> {
+                        if (selection.isInSelectionMode) {
+                            NodeSelectionModeAppBar(
+                                modifier = Modifier.testTag(CLOUD_DRIVE_SELECTION_MODE_APP_BAR_TAG),
+                                selection = selection,
+                            )
+                        } else {
+                            MegaTopAppBar(
+                                modifier = Modifier.testTag(CLOUD_DRIVE_MAIN_APP_BAR_TAG),
+                                title = uiState.title.text,
+                                navigationType = AppBarNavigationType.Back(onBack),
+                                trailingIcons = {
+                                    TransfersToolbarWidget {
+                                        navigationHandler.navigate(TransfersNavKey())
+                                    }
+                                },
+                                actions = buildList {
+                                    if (state.items.isNotEmpty()) {
+                                        add(
+                                            MenuActionWithClick(CommonMenuAction.Search) {
                                                 navigationHandler.navigate(
-                                                    NodeOptionsBottomSheetNavKey(
-                                                        nodeHandle = folderId,
-                                                        nodeSourceType = uiState.nodeSourceType,
+                                                    SearchNavKey(
+                                                        parentHandle = state.currentFolderId.longValue,
+                                                        nodeSourceType = uiState.nodeSourceType
                                                     )
                                                 )
                                             }
-                                        }
-                                    )
-                                }
-                            },
-                        )
+                                        )
+                                    }
+
+                                    if (!state.isCloudDriveRoot) {
+                                        add(
+                                            MenuActionWithClick(
+                                                CommonMenuAction.More
+                                            ) {
+                                                Analytics.tracker.trackEvent(
+                                                    CloudDriveParentNodeMoreButtonPressedEvent
+                                                )
+                                                val folderId = state.currentFolderId.longValue
+                                                if (folderId != -1L) {
+                                                    navigationHandler.navigate(
+                                                        NodeOptionsBottomSheetNavKey(
+                                                            nodeHandle = folderId,
+                                                            nodeSourceType = uiState.nodeSourceType,
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -190,7 +193,8 @@ fun CloudDriveScreen(
         floatingActionButton = {
             val visible = dataState?.isUploadAllowed == true &&
                     dataState.items.isNotEmpty() &&
-                    !selection.isInSelectionMode
+                    !selection.isInSelectionMode &&
+                    !uiState.isOfflineMode
             AddContentFab(
                 modifier = Modifier
                     .testTag(CLOUD_DRIVE_FAB_TAG)

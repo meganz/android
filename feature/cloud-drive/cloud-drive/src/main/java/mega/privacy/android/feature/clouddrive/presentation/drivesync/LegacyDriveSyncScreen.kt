@@ -43,6 +43,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.clouddrive.presentation.clouddrive.CloudDriveViewModel
 import mega.privacy.android.feature.clouddrive.presentation.clouddrive.model.CloudDriveUiState
 import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.CloudDriveContent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.feature.sync.ui.synclist.SyncListTabFab
 import mega.privacy.android.feature.sync.ui.synclist.rememberSyncListFabState
 import mega.privacy.android.navigation.contract.NavigationHandler
@@ -131,27 +132,9 @@ internal fun LegacyDriveSyncScreen(
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
         topBar = {
-            when (val state = cloudDriveUiState) {
-                is CloudDriveUiState.Loading -> {
-                    MegaTopAppBar(
-                        modifier = Modifier.testTag(DRIVE_SYNCS_MAIN_APP_BAR_TAG),
-                        navigationType = mainTopBarNavigationType,
-                        title = stringResource(sharedR.string.general_drive),
-                        trailingIcons = {
-                            TransfersToolbarWidget {
-                                navigationHandler.navigate(TransfersNavKey())
-                            }
-                        }
-                    )
-                }
-
-                is CloudDriveUiState.Data -> {
-                    if (selection.isInSelectionMode) {
-                        NodeSelectionModeAppBar(
-                            modifier = Modifier.testTag(DRIVE_SYNCS_SELECTION_MODE_APP_BAR_TAG),
-                            selection = selection,
-                        )
-                    } else {
+            TopBarWithNoConnectionPrompt(isOfflineMode = cloudDriveUiState.isOfflineMode) {
+                when (val state = cloudDriveUiState) {
+                    is CloudDriveUiState.Loading -> {
                         MegaTopAppBar(
                             modifier = Modifier.testTag(DRIVE_SYNCS_MAIN_APP_BAR_TAG),
                             navigationType = mainTopBarNavigationType,
@@ -160,35 +143,55 @@ internal fun LegacyDriveSyncScreen(
                                 TransfersToolbarWidget {
                                     navigationHandler.navigate(TransfersNavKey())
                                 }
-                            },
-                            actions = buildList {
-                                when {
-                                    selectedTabIndex == 0 && state.items.isNotEmpty() -> add(
-                                        MenuActionWithClick(CommonMenuAction.Search) {
-                                            Analytics.tracker.trackEvent(
-                                                CloudDriveSearchBarPressedEvent
-                                            )
-                                            navigationHandler.navigate(
-                                                SearchNavKey(
-                                                    parentHandle = state.currentFolderId.longValue,
-                                                    nodeSourceType = state.nodeSourceType
-                                                )
-                                            )
-                                        }
-                                    )
-
-                                    selectedTabIndex == 1 -> add(
-                                        MenuActionWithClick(CommonMenuAction.Settings) {
-                                            navigationHandler.navigate(SyncSettingsNavKey)
-                                        }
-                                    )
-                                }
                             }
                         )
                     }
-                }
-            }
 
+                    is CloudDriveUiState.Data -> {
+                        if (selection.isInSelectionMode) {
+                            NodeSelectionModeAppBar(
+                                modifier = Modifier.testTag(DRIVE_SYNCS_SELECTION_MODE_APP_BAR_TAG),
+                                selection = selection,
+                            )
+                        } else {
+                            MegaTopAppBar(
+                                modifier = Modifier.testTag(DRIVE_SYNCS_MAIN_APP_BAR_TAG),
+                                navigationType = mainTopBarNavigationType,
+                                title = stringResource(sharedR.string.general_drive),
+                                trailingIcons = {
+                                    TransfersToolbarWidget {
+                                        navigationHandler.navigate(TransfersNavKey())
+                                    }
+                                },
+                                actions = buildList {
+                                    when {
+                                        selectedTabIndex == 0 && state.items.isNotEmpty() -> add(
+                                            MenuActionWithClick(CommonMenuAction.Search) {
+                                                Analytics.tracker.trackEvent(
+                                                    CloudDriveSearchBarPressedEvent
+                                                )
+                                                navigationHandler.navigate(
+                                                    SearchNavKey(
+                                                        parentHandle = state.currentFolderId.longValue,
+                                                        nodeSourceType = state.nodeSourceType
+                                                    )
+                                                )
+                                            }
+                                        )
+
+                                        selectedTabIndex == 1 -> add(
+                                            MenuActionWithClick(CommonMenuAction.Settings) {
+                                                navigationHandler.navigate(SyncSettingsNavKey)
+                                            }
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
+            }
         },
         bottomBar = {
             @SuppressLint("ComposeViewModelForwarding")
@@ -214,7 +217,9 @@ internal fun LegacyDriveSyncScreen(
                     onBackupFolderClicked = onBackupFolderClicked,
                 )
             } else {
-                val showFab = dataState?.items?.isEmpty() != true && !selection.isInSelectionMode
+                val showFab = dataState?.items?.isEmpty() != true &&
+                        !selection.isInSelectionMode &&
+                        !cloudDriveUiState.isOfflineMode
 
                 AddContentFab(
                     modifier = Modifier

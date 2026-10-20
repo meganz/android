@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.Flow
+import mega.privacy.android.domain.entity.Feature
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.mobile.analytics.core.event.identifier.NavigationEventIdentifier
 
@@ -24,6 +25,13 @@ interface MainNavItem {
     val preferredSlot: PreferredSlot
     val availableOffline: Boolean
     val analyticsEventIdentifier: NavigationEventIdentifier
+
+    /**
+     * The feature that makes this item usable without a connection, or null when it is never
+     * usable offline. The item stays enabled offline when [availableOffline] is true, or when
+     * this feature is on.
+     */
+    val offlineFeature: Feature? get() = null
 
     /**
      * Analytics identifier tracked when this section is opened from a Menu drawer row rather

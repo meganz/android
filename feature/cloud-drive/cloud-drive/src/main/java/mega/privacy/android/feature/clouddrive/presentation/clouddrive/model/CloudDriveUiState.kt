@@ -21,6 +21,8 @@ import mega.privacy.android.shared.nodes.model.TypedNodeItem
  * @property isMediaDiscoveryAllowed
  * @property items the nodes to show; empty while loading
  * @property nodesLoadingState
+ * @property isCloudDriveRoot
+ * @property isOfflineMode whether the app is offline, so content that needs the server cannot load
  */
 @Immutable
 sealed interface CloudDriveUiState {
@@ -30,6 +32,13 @@ sealed interface CloudDriveUiState {
     val isMediaDiscoveryAllowed: Boolean
     val items: List<TypedNodeItem<TypedNode>>
     val nodesLoadingState: NodesLoadingState
+    val isCloudDriveRoot: Boolean
+    val isOfflineMode: Boolean
+
+    /**
+     * Returns a copy of this state with [isOfflineMode] applied.
+     */
+    fun withOfflineMode(isOfflineMode: Boolean): CloudDriveUiState
 
     /**
      * Loading
@@ -37,15 +46,22 @@ sealed interface CloudDriveUiState {
      * @property title
      * @property nodeSourceType
      * @property currentViewType
+     * @property isCloudDriveRoot
+     * @property isOfflineMode
      */
     data class Loading(
         override val title: LocalizedText,
         override val nodeSourceType: NodeSourceType,
         override val currentViewType: ViewType,
+        override val isCloudDriveRoot: Boolean = false,
+        override val isOfflineMode: Boolean = false,
     ) : CloudDriveUiState {
         override val isMediaDiscoveryAllowed: Boolean = false
         override val items: List<TypedNodeItem<TypedNode>> = emptyList()
         override val nodesLoadingState: NodesLoadingState = NodesLoadingState.Loading
+
+        override fun withOfflineMode(isOfflineMode: Boolean) =
+            copy(isOfflineMode = isOfflineMode)
     }
 
     /**
@@ -67,12 +83,13 @@ sealed interface CloudDriveUiState {
      * @property isNodeInBackups
      * @property inactivityMonths
      * @property purgeTimestamp
+     * @property isOfflineMode
      */
     data class Data(
         override val title: LocalizedText,
         override val nodesLoadingState: NodesLoadingState,
         val currentFolderId: NodeId,
-        val isCloudDriveRoot: Boolean,
+        override val isCloudDriveRoot: Boolean,
         override val items: List<TypedNodeItem<TypedNode>>,
         override val currentViewType: ViewType,
         val navigateBack: StateEvent,
@@ -85,7 +102,11 @@ sealed interface CloudDriveUiState {
         val isNodeInBackups: Boolean = false,
         val inactivityMonths: Int? = null,
         val purgeTimestamp: Long? = null,
+        override val isOfflineMode: Boolean = false,
     ) : CloudDriveUiState {
+
+        override fun withOfflineMode(isOfflineMode: Boolean) =
+            copy(isOfflineMode = isOfflineMode)
 
         /**
          * Flag to determine if inactivity banner should be shown. It is shown whenever an inactive

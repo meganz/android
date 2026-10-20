@@ -28,9 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
+import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.banner.InlineErrorBanner
 import mega.android.core.ui.components.text.SpannableText
+import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.android.core.ui.modifiers.applyScrollToHideBehavior
 import mega.android.core.ui.modifiers.calculateSafeBottomPadding
 import mega.android.core.ui.modifiers.excludingBottomPadding
@@ -133,6 +135,14 @@ internal fun CloudDriveContent(
         megaResultContract = megaResultContract
     )
 
+    val fileUnavailableOfflineMessage =
+        stringResource(sharedR.string.file_not_available_offline_message)
+    val showFileUnavailableOffline: () -> Unit = {
+        coroutineScope.launch {
+            snackbarHostState?.showAutoDurationSnackbar(fileUnavailableOfflineMessage)
+        }
+    }
+
     val nameCollisionLauncher = rememberNameCollisionLauncher(navigate = navigationHandler::navigate)
     val isListView = uiState.currentViewType == ViewType.LIST
     val spanCount = rememberDynamicSpanCount(isListView = isListView)
@@ -195,11 +205,25 @@ internal fun CloudDriveContent(
 
         when (uiState) {
             is CloudDriveUiState.Loading -> {
-                NodesViewSkeleton(
-                    isListView = isListView,
-                    spanCount = spanCount,
-                    delay = NodeSkeletons.defaultDelay,
-                )
+                if (uiState.isOfflineMode) {
+                    // Nodes cannot be fetched without a connection, so the folder settles on its
+                    // empty layout instead of a skeleton that never resolves.
+                    CloudDriveEmptyView(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 56.dp),
+                        isRootCloudDrive = uiState.isCloudDriveRoot,
+                        onAddItemsClicked = {},
+                        showAddItems = false,
+                    )
+                } else {
+                    NodesViewSkeleton(
+                        isListView = isListView,
+                        spanCount = spanCount,
+                        delay = NodeSkeletons.defaultDelay,
+                    )
+                }
             }
 
             is CloudDriveUiState.Data -> {
@@ -214,7 +238,7 @@ internal fun CloudDriveContent(
                             Analytics.tracker.trackEvent(CloudDriveEmptyStateAddFilesPressedEvent)
                             onToggleShowUploadOptionsBottomSheet(true)
                         },
-                        showAddItems = uiState.isUploadAllowed
+                        showAddItems = uiState.isUploadAllowed && !uiState.isOfflineMode,
                     )
                 } else {
                     val folderName = uiState.title.text
@@ -287,7 +311,11 @@ internal fun CloudDriveContent(
                                 selection.toggle(it.id)
                             } else {
                                 if (it is TypedFileNode) {
-                                    selectedFile = it
+                                    if (uiState.isOfflineMode && !it.isAvailableOffline) {
+                                        showFileUnavailableOffline()
+                                    } else {
+                                        selectedFile = it
+                                    }
                                 } else if (it is TypedFolderNode) {
                                     navigateToFolder(it, uiState.nodeSourceType)
                                 }

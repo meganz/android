@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,11 +98,28 @@ fun HomeScreens(
                 hasSetStackFromKey = true
             }
 
+            // While offline a navigation item stays enabled only when it works without a
+            // connection, so the enabled items are the ones the user can keep using.
+            val offlineCapableDestinations by rememberUpdatedState(
+                currentState.mainNavItems
+                    .filter { it.isEnabled }
+                    .map { it.destination::class }
+                    .toSet()
+            )
+
             LaunchedEffect(currentState.isConnected) {
                 if (!currentState.isConnected) {
                     delay(1.seconds)
                     if (!isNetworkChangeHandled) {
-                        homeScreenStacks.switchTopLevel(Home)
+                        // With Offline Mode off, every section goes to Home, as before. With it
+                        // on, a section that cannot load anything without a connection still
+                        // goes to Home, which shows its own offline state, while a section that
+                        // works offline keeps the user where they are.
+                        val staysOnCurrentSection = currentState.isOfflineModeEnabled &&
+                                homeScreenStacks.topLevelKey::class in offlineCapableDestinations
+                        if (!staysOnCurrentSection) {
+                            homeScreenStacks.switchTopLevel(Home)
+                        }
                         isSelectionMode = false
                         isNetworkChangeHandled = true
                     }

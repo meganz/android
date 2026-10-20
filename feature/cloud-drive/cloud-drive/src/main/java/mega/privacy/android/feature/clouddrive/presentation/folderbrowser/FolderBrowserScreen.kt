@@ -32,6 +32,7 @@ import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.view.FolderBrowserContent
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
@@ -99,72 +100,74 @@ fun FolderBrowserScreen(
 
     MegaScaffoldWithTopAppBarScrollBehavior(
         topBar = {
-            val folderId = uiState.currentFolderId
-            when {
-                uiState.isLoading || folderId == null -> {
-                    MegaTopAppBar(
-                        modifier = Modifier.testTag(FOLDER_BROWSER_MAIN_APP_BAR_TAG),
-                        title = uiState.title.text,
-                        navigationType = AppBarNavigationType.Back(onBack),
-                        trailingIcons = {
-                            TransfersToolbarWidget {
-                                navigationHandler.navigate(TransfersNavKey())
+            TopBarWithNoConnectionPrompt(isOfflineMode = uiState.isOfflineMode) {
+                val folderId = uiState.currentFolderId
+                when {
+                    uiState.isLoading || folderId == null -> {
+                        MegaTopAppBar(
+                            modifier = Modifier.testTag(FOLDER_BROWSER_MAIN_APP_BAR_TAG),
+                            title = uiState.title.text,
+                            navigationType = AppBarNavigationType.Back(onBack),
+                            trailingIcons = {
+                                TransfersToolbarWidget {
+                                    navigationHandler.navigate(TransfersNavKey())
+                                }
                             }
-                        }
-                    )
-                }
+                        )
+                    }
 
-                selection.isInSelectionMode -> {
-                    NodeSelectionModeAppBar(
-                        modifier = Modifier.testTag(FOLDER_BROWSER_SELECTION_MODE_APP_BAR_TAG),
-                        selection = selection,
-                        total = uiState.total,
-                    )
-                }
+                    selection.isInSelectionMode -> {
+                        NodeSelectionModeAppBar(
+                            modifier = Modifier.testTag(FOLDER_BROWSER_SELECTION_MODE_APP_BAR_TAG),
+                            selection = selection,
+                            total = uiState.total,
+                        )
+                    }
 
-                else -> {
-                    MegaTopAppBar(
-                        modifier = Modifier.testTag(FOLDER_BROWSER_MAIN_APP_BAR_TAG),
-                        title = uiState.title.text,
-                        navigationType = AppBarNavigationType.Back(onBack),
-                        trailingIcons = {
-                            TransfersToolbarWidget {
-                                navigationHandler.navigate(TransfersNavKey())
-                            }
-                        },
-                        actions = buildList {
-                            if (uiState.items.isNotEmpty()) {
-                                add(
-                                    MenuActionWithClick(CommonMenuAction.Search) {
-                                        navigationHandler.navigate(
-                                            SearchNavKey(
-                                                parentHandle = folderId.longValue,
-                                                nodeSourceType = uiState.nodeSourceType
-                                            )
-                                        )
-                                    }
-                                )
-                            }
-
-                            if (!uiState.isCloudDriveRoot) {
-                                add(
-                                    MenuActionWithClick(CommonMenuAction.More) {
-                                        Analytics.tracker.trackEvent(
-                                            CloudDriveParentNodeMoreButtonPressedEvent
-                                        )
-                                        if (folderId.longValue != -1L) {
+                    else -> {
+                        MegaTopAppBar(
+                            modifier = Modifier.testTag(FOLDER_BROWSER_MAIN_APP_BAR_TAG),
+                            title = uiState.title.text,
+                            navigationType = AppBarNavigationType.Back(onBack),
+                            trailingIcons = {
+                                TransfersToolbarWidget {
+                                    navigationHandler.navigate(TransfersNavKey())
+                                }
+                            },
+                            actions = buildList {
+                                if (uiState.items.isNotEmpty()) {
+                                    add(
+                                        MenuActionWithClick(CommonMenuAction.Search) {
                                             navigationHandler.navigate(
-                                                NodeOptionsBottomSheetNavKey(
-                                                    nodeHandle = folderId.longValue,
-                                                    nodeSourceType = uiState.nodeSourceType,
+                                                SearchNavKey(
+                                                    parentHandle = folderId.longValue,
+                                                    nodeSourceType = uiState.nodeSourceType
                                                 )
                                             )
                                         }
-                                    }
-                                )
-                            }
-                        },
-                    )
+                                    )
+                                }
+
+                                if (!uiState.isCloudDriveRoot) {
+                                    add(
+                                        MenuActionWithClick(CommonMenuAction.More) {
+                                            Analytics.tracker.trackEvent(
+                                                CloudDriveParentNodeMoreButtonPressedEvent
+                                            )
+                                            if (folderId.longValue != -1L) {
+                                                navigationHandler.navigate(
+                                                    NodeOptionsBottomSheetNavKey(
+                                                        nodeHandle = folderId.longValue,
+                                                        nodeSourceType = uiState.nodeSourceType,
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         },
@@ -187,7 +190,8 @@ fun FolderBrowserScreen(
             val visible = !uiState.isLoading &&
                     uiState.isUploadAllowed &&
                     uiState.items.isNotEmpty() &&
-                    !selection.isInSelectionMode
+                    !selection.isInSelectionMode &&
+                    !uiState.isOfflineMode
             AddContentFab(
                 modifier = Modifier
                     .testTag(FOLDER_BROWSER_FAB_TAG)

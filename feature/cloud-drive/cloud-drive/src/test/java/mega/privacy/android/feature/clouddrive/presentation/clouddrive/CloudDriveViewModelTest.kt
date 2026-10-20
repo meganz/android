@@ -34,7 +34,10 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.clouddrive.NodeFetchResult
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
@@ -86,6 +89,7 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.wheneverBlocking
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -124,6 +128,9 @@ class CloudDriveViewModelTest {
     private val monitorAccountInactivityUseCase = mock<MonitorAccountInactivityUseCase>()
     private val acknowledgeLastPurgeUseCase = mock<AcknowledgeLastPurgeUseCase>()
     private val suppressPurgeTimestampUseCase = mock<SuppressPurgeTimestampUseCase>()
+    private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val offlineMode = MutableStateFlow(false)
     private lateinit var testScheduler: TestCoroutineScheduler
 
     @Before
@@ -141,6 +148,10 @@ class CloudDriveViewModelTest {
             .thenAnswer { it.getArgument<Flow<ViewType>>(1) }
         whenever(monitorFolderSortOrderUseCase(any(), any()))
             .thenAnswer { it.getArgument<Flow<SortOrder>>(1) }
+        offlineMode.value = false
+        whenever(monitorOfflineModeUseCase()).thenReturn(offlineMode)
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
+            .thenReturn(true)
     }
 
     @After
@@ -175,6 +186,8 @@ class CloudDriveViewModelTest {
             monitorFolderSortOrderUseCase,
             setFolderViewTypeUseCase,
             setFolderSortOrderUseCase,
+            monitorOfflineModeUseCase,
+            getFeatureFlagValueUseCase,
         )
         Analytics.initialise(null)
     }
@@ -219,6 +232,8 @@ class CloudDriveViewModelTest {
             monitorFolderSortOrderUseCase = monitorFolderSortOrderUseCase,
             setFolderViewTypeUseCase = setFolderViewTypeUseCase,
             setFolderSortOrderUseCase = setFolderSortOrderUseCase,
+            monitorOfflineModeUseCase = monitorOfflineModeUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             args = args,
         )
     }
@@ -320,6 +335,44 @@ class CloudDriveViewModelTest {
                     currentViewType = ViewType.LIST
                 )
             )
+        }
+    }
+
+    @Test
+    fun `test that the state is offline when the device is offline`() = runTest {
+        setupTestData(emptyList())
+        offlineMode.value = true
+        val underTest = createViewModel()
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().isOfflineMode).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that the state is not offline when the device is offline and offline mode is disabled`() =
+        runTest {
+            setupTestData(emptyList())
+            offlineMode.value = true
+            wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
+                .thenReturn(false)
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(awaitDataState().isOfflineMode).isFalse()
+            }
+        }
+
+    @Test
+    fun `test that the state is not offline when the device is connected`() = runTest {
+        setupTestData(emptyList())
+        val underTest = createViewModel()
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().isOfflineMode).isFalse()
         }
     }
 

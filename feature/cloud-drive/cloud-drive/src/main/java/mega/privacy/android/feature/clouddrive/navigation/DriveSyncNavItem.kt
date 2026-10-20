@@ -7,6 +7,8 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.Flow
 import mega.privacy.android.feature.clouddrive.presentation.clouddrive.cloudDriveScreen
 import mega.privacy.android.feature.clouddrive.presentation.drivesync.driveSyncScreen
+import mega.privacy.android.domain.entity.Feature
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.MainNavItem
 import mega.privacy.android.navigation.contract.MainNavItemBadge
@@ -48,6 +50,7 @@ class DriveSyncNavItem : MainNavItem {
     override val label: Int = sharedR.string.general_drive
     override val preferredSlot: PreferredSlot = PreferredSlot.Ordered(1)
     override val availableOffline: Boolean = false
+    override val offlineFeature: Feature = ApiFeatures.OfflineModePhase1
     override val analyticsEventIdentifier: NavigationEventIdentifier =
         CloudDriveBottomNavigationItemEvent
     override val drawerAnalyticsEventIdentifier: NavigationEventIdentifier =
