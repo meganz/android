@@ -2,6 +2,7 @@ package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode.Companion.Initial
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode.Completions
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode.Counter
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode.Interruption
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunState
@@ -17,6 +18,7 @@ import kotlin.time.Duration.Companion.seconds
  * A full episode also ends when files are still pending [EPISODE_IDLE_GRACE] after it filled,
  * even while a sync keeps scanning.
  * Time is passed in so the use case reads no clock.
+ * Store completions applied to the episode are carried to each sample and never decide a boundary.
  */
 internal class AdvanceSyncProgressEpisodeUseCase @Inject constructor() {
 
@@ -58,17 +60,49 @@ internal class AdvanceSyncProgressEpisodeUseCase @Inject constructor() {
         } else {
             base.idleSinceMillis ?: nowMillis
         }
-        val fraction = nextFraction(base.fraction, counters, retired, interruptions)
-        return SyncProgressEpisode(
+        val advanced = SyncProgressEpisode(
             episodeId = base.episodeId,
             counters = counters,
             retiredProcessed = retired,
             interruptions = interruptions,
-            fraction = fraction,
+            fraction = base.fraction,
             idleSinceMillis = idleSince,
-            fullSinceMillis = base.fullSinceMillis
-                ?: nowMillis.takeIf { fraction == 1f && counters.values.sumOf { it.pending } == 0 },
+            fullSinceMillis = base.fullSinceMillis,
+            completions = nextCompletions(base, counters, retired),
+        ).withFraction()
+        val isFull = advanced.fraction == 1f && counters.values.sumOf { it.pending } == 0
+        return advanced.copy(
+            fullSinceMillis = base.fullSinceMillis ?: nowMillis.takeIf { isFull },
         )
+    }
+
+    /**
+     * The run snapshot advances a sync again on every update of any sync, so identical stats must
+     * keep the anchor; only a changed pending count or set of live syncs takes a new one.
+     */
+    private fun nextCompletions(
+        base: SyncProgressEpisode,
+        counters: Map<Long, Counter>,
+        retired: Int,
+    ): Completions {
+        val completions = base.completions
+        if (!completions.hasReading) return completions
+        val processed = maxOf(
+            completions.processed,
+            retired + counters.values.sumOf { it.processed },
+            completions.counted,
+        )
+        val pending = counters.values.sumOf { it.pending }
+        val statsChanged = counters.keys != base.counters.keys || pending != base.pendingItems
+        return if (statsChanged) {
+            completions.copy(
+                processed = processed,
+                processedAtSample = processed,
+                remainingAtSample = pending,
+            )
+        } else {
+            completions.copy(processed = processed)
+        }
     }
 
     /**
@@ -114,24 +148,6 @@ internal class AdvanceSyncProgressEpisodeUseCase @Inject constructor() {
                 awaitingScanEnd = previous.awaitingScanEnd && sample.isScanning,
             )
         }
-    }
-
-    /**
-     * Interrupted files stay in the denominator so a pause keeps its percentage instead of
-     * reading as done, and with nothing live there is nothing to measure, so the fraction is held.
-     */
-    private fun nextFraction(
-        previous: Float?,
-        counters: Map<Long, Counter>,
-        retiredProcessed: Int,
-        interruptions: Map<Long, Interruption>,
-    ): Float? {
-        if (counters.isEmpty() || counters.values.any { it.awaitingScanEnd }) return previous
-        val processed = retiredProcessed + counters.values.sumOf { it.processed }
-        val denominator = processed + counters.values.sumOf { it.pending } +
-                interruptions.values.sumOf { it.pendingItems }
-        if (denominator == 0) return previous
-        return maxOf(previous ?: 0f, processed.toFloat() / denominator)
     }
 
     companion object {

@@ -3,10 +3,12 @@ package mega.privacy.android.feature.sync.domain.usecase.progress
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode.Companion.Initial
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode.Completions
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode.Counter
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressEpisode.Interruption
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncStatsSample
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkState
 import mega.privacy.android.feature.sync.domain.usecase.progress.AdvanceSyncProgressEpisodeUseCase.Companion.EPISODE_IDLE_GRACE
 import mega.privacy.android.feature.sync.domain.usecase.progress.AdvanceSyncProgressEpisodeUseCase.Companion.INTERRUPTION_HOLD
@@ -760,4 +762,236 @@ internal class AdvanceSyncProgressEpisodeUseCaseTest {
         assertThat(episodes.getValue(532_500).fullSinceMillis).isEqualTo(532_500L)
         assertThat(episodes.getValue(570_400).idleSinceMillis).isEqualTo(570_400L)
     }
+
+    @Test
+    fun `test that invoke gives the same episode as before when no store reading arrived`() {
+        deviceRunUntil(Long.MAX_VALUE).values.forEach { episode ->
+            val progress = episode.toProgress()
+            assertThat(episode.completions).isEqualTo(Completions.None)
+            assertThat(progress.remainingItems).isEqualTo(progress.pendingItems)
+        }
+    }
+
+    @Test
+    fun `test that invoke takes the larger of stats processed and store completions as processed`() {
+        val read = tenPending().read(0, previous = null).read(4, previous = 0)
+        val firstSample = read.step(2_000, running(1, 9))
+        val secondSample = firstSample.step(3_000, running(1, 2))
+
+        assertThat(read.toProgress().processedItems).isEqualTo(4)
+        assertThat(firstSample.toProgress().processedItems).isEqualTo(4)
+        assertThat(secondSample.toProgress().processedItems).isEqualTo(8)
+        assertThat(secondSample.completions.counted).isEqualTo(4)
+    }
+
+    @Test
+    fun `test that invoke does not count a completion twice when the store reported it before the sample`() {
+        val episode = tenPending()
+            .read(0, previous = null)
+            .read(4, previous = 0)
+            .step(2_000, running(1, 6))
+        val progress = episode.toProgress()
+
+        assertThat(progress.processedItems).isEqualTo(4)
+        assertThat(progress.remainingItems).isEqualTo(6)
+        assertFraction(episode.fraction, 0.4f)
+    }
+
+    @Test
+    fun `test that invoke does not count a completion twice when the sample reported it before the store`() {
+        val episode = tenPending()
+            .read(0, previous = null)
+            .step(2_000, running(1, 6))
+            .read(4, previous = 0)
+        val progress = episode.toProgress()
+
+        assertThat(progress.processedItems).isEqualTo(4)
+        assertThat(progress.remainingItems).isEqualTo(6)
+        assertFraction(episode.fraction, 0.4f)
+    }
+
+    @Test
+    fun `test that invoke anchors the remaining items at a sample whose pending changed`() {
+        val read = frozenDownload().read(0, previous = null).read(250, previous = 0)
+        val episode = read.step(2_000, runningDownloads(1, 900))
+        val progress = episode.toProgress()
+
+        assertThat(read.toProgress().remainingItems).isEqualTo(750)
+        assertThat(progress.remainingItems).isEqualTo(900)
+        assertThat(progress.processedItems).isEqualTo(250)
+        assertFraction(episode.fraction, 0.25f)
+        assertThat(episode.completions.remainingAtSample).isEqualTo(900)
+        assertThat(episode.completions.processedAtSample).isEqualTo(250)
+    }
+
+    @Test
+    fun `test that invoke keeps the remaining items when the same stats are passed again`() {
+        val episode = frozenDownload()
+            .read(0, previous = null)
+            .read(250, previous = 0)
+            .step(2_000, runningDownloads(1, 1_000))
+        val progress = episode.toProgress()
+
+        assertThat(progress.remainingItems).isEqualTo(750)
+        assertThat(progress.processedItems).isEqualTo(250)
+        assertThat(episode.completions.remainingAtSample).isEqualTo(1_000)
+        assertThat(episode.completions.processedAtSample).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that invoke never lowers processed when a sample reports fewer than the completions`() {
+        val progress = frozenDownload()
+            .read(0, previous = null)
+            .read(300, previous = 0)
+            .step(2_000, runningDownloads(1, 900))
+            .toProgress()
+
+        assertThat(progress.processedItems).isEqualTo(300)
+    }
+
+    @Test
+    fun `test that invoke starts a new episode with no counted completions`() {
+        val episode = tenPending()
+            .read(0, previous = null)
+            .read(10, previous = 0)
+            .step(1_000, running(1, 0, scanning = true))
+            .step(1_000 + grace, running(1, 3))
+        val progress = episode.toProgress()
+
+        assertThat(episode.episodeId).isEqualTo(1L)
+        assertThat(episode.completions).isEqualTo(Completions.None)
+        assertThat(progress.processedItems).isEqualTo(0)
+        assertThat(progress.remainingItems).isEqualTo(3)
+    }
+
+    @Test
+    fun `test that invoke keeps the completions of a sync suspended by Pause all`() {
+        val read = Initial
+            .step(0, running(1, 100))
+            .step(500, running(1, 100))
+            .read(0, previous = null)
+            .read(40, previous = 0)
+        val suspended = read.step(2_000, inState(1, SyncRunState.Suspended))
+        val resumedWithoutStats = suspended.step(3_000, runningWithoutStats(1, since = 3_000))
+        val resumed = resumedWithoutStats.step(4_000, running(1, 100))
+
+        val readProgress = read.toProgress()
+        assertThat(readProgress.processedItems).isEqualTo(40)
+        assertThat(readProgress.remainingItems).isEqualTo(60)
+        assertFraction(read.fraction, 0.4f)
+
+        val suspendedProgress = suspended.toProgress()
+        assertThat(suspended.completions.counted).isEqualTo(40)
+        assertThat(suspendedProgress.processedItems).isEqualTo(40)
+        assertThat(suspendedProgress.interruptedItems).isEqualTo(100)
+        assertThat(suspendedProgress.remainingItems).isEqualTo(0)
+        assertFraction(suspended.fraction, 0.4f)
+
+        val resumedProgress = resumed.toProgress()
+        assertThat(resumed.completions.counted).isEqualTo(40)
+        assertThat(resumedProgress.processedItems).isEqualTo(40)
+        assertThat(resumedProgress.remainingItems).isEqualTo(100)
+    }
+
+    @Test
+    fun `test that invoke does not start the full grace when the stats still report pending files`() {
+        val read = tenPending().read(0, previous = null).read(10, previous = 0)
+        val episodes = listOf(3_000L, 6_000L, 20_000L)
+            .runningFold(read) { episode, millis -> episode.step(millis, running(1, 10)) }
+
+        episodes.forEach { episode ->
+            assertThat(episode.episodeId).isEqualTo(0L)
+            assertThat(episode.fullSinceMillis).isNull()
+            assertFraction(episode.fraction, 1f)
+            assertThat(episode.toProgress().remainingItems).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `test that invoke starts the full grace at a sample with no pending file after the completions filled the episode`() {
+        val read = tenPending()
+            .read(0, previous = null, pendingRows = 2)
+            .read(8, previous = 0, pendingRows = 2)
+        val full = read.step(10_000, running(1, 0, scanning = true))
+        val joined = full.step(10_000 + grace, running(1, 3))
+
+        assertFraction(read.fraction, 0.8f)
+        assertThat(full.fullSinceMillis).isEqualTo(10_000L)
+        assertFraction(full.fraction, 1f)
+        assertThat(full.completions.pendingRows).isEqualTo(2)
+        assertThat(full.toProgress().remainingItems).isEqualTo(0)
+        assertThat(joined.episodeId).isEqualTo(1L)
+    }
+
+    @Test
+    fun `test that invoke follows a frozen download within ten points of the finished count`() {
+        val finishes = (0L..999L).map { k -> 75_947L + k * 177_327L / 999L }
+        fun finishedBy(millis: Long) = finishes.count { it <= millis }
+        val storeLag = 3_000L
+
+        var episode = deviceRunUntil(75_000).getValue(75_000)
+        var last: Long? = null
+        for (millis in 76_000L..260_000L step 1_000L) {
+            val completions = finishedBy(millis - storeLag)
+            val previousFraction = episode.fraction ?: 0f
+            episode = episode.read(
+                completions = completions.toLong(),
+                previous = last,
+                pendingRows = 1_000 - completions,
+            )
+            last = completions.toLong()
+            val finishedPoints = finishedBy(millis) / 10f
+            val percent = episode.fraction!! * 100
+            assertThat(percent).isAtMost(finishedPoints + 0.01f)
+            assertThat(percent).isAtLeast(finishedPoints - 10f)
+            assertThat(episode.fraction!!).isAtLeast(previousFraction)
+        }
+
+        val lastRead = episode.toProgress()
+        assertFraction(episode.fraction, 1f)
+        assertThat(lastRead.remainingItems).isEqualTo(0)
+        assertThat(lastRead.pendingItems).isEqualTo(1_000)
+        assertThat(episode.fullSinceMillis).isNull()
+        assertThat(episode.episodeId).isEqualTo(1L)
+
+        val samples = deviceRun
+            .filter { (millis, _) -> millis > 75_000 }
+            .runningFold(75_000L to episode) { (_, previous), (millis, sync) ->
+                millis to previous.step(millis, sync)
+            }
+            .toMap()
+        val stalePending = samples.getValue(518_000)
+        assertThat(stalePending.toProgress().remainingItems).isEqualTo(2)
+        assertThat(stalePending.toProgress().processedItems).isEqualTo(1_000)
+        assertFraction(stalePending.fraction, 1f)
+        val drained = samples.getValue(532_500)
+        assertThat(drained.fullSinceMillis).isEqualTo(532_500L)
+        assertThat(drained.toProgress().remainingItems).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that invoke anchors the remaining items again when the live syncs change with the same pending`() {
+        val read = frozenDownload().read(0, previous = null).read(250, previous = 0)
+        val episode = read.step(2_000, runningDownloads(2, 1_000))
+        val progress = episode.toProgress()
+
+        assertThat(read.toProgress().remainingItems).isEqualTo(750)
+        assertThat(progress.pendingItems).isEqualTo(1_000)
+        assertThat(progress.remainingItems).isEqualTo(1_000)
+        assertThat(episode.completions.processedAtSample).isEqualTo(250)
+        assertThat(episode.completions.remainingAtSample).isEqualTo(1_000)
+    }
+
+    private val applyCompletions = ApplySyncTransferCompletionsUseCase()
+
+    private fun SyncProgressEpisode.read(completions: Long, previous: Long?, pendingRows: Int = 0) =
+        applyCompletions(this, SyncTransferStoreProgress(completions, pendingRows), previous)
+
+    private fun tenPending(): SyncProgressEpisode = Initial
+        .step(0, running(1, 10))
+        .step(500, running(1, 10))
+
+    private fun frozenDownload(): SyncProgressEpisode = Initial
+        .step(0, runningDownloads(1, 1_000))
+        .step(1_000, runningDownloads(1, 1_000))
 }
