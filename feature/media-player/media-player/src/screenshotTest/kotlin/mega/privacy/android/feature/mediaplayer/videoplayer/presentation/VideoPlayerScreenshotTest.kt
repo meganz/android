@@ -37,6 +37,7 @@ class VideoPlayerScreenshotTest {
                 onRewindClick = {},
                 onFastForwardClick = {},
                 onNextClick = {},
+                onPlayerTap = {},
             )
         }
     }
@@ -56,6 +57,7 @@ class VideoPlayerScreenshotTest {
                 onRewindClick = {},
                 onFastForwardClick = {},
                 onNextClick = {},
+                onPlayerTap = {},
             )
         }
     }
@@ -75,6 +77,7 @@ class VideoPlayerScreenshotTest {
                 onRewindClick = {},
                 onFastForwardClick = {},
                 onNextClick = {},
+                onPlayerTap = {},
             )
         }
     }
@@ -95,4 +98,6 @@ private fun videoState(
     // golden and a colour that stopped being applied would show up as a change.
     currentPositionMs = 72_000L,
     durationMs = 225_000L,
+    isPlaying = playWhenReady && !isLoading,
+    areControlsVisible = true,
 )

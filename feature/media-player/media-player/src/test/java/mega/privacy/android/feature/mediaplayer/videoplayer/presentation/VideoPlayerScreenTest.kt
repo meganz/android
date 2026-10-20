@@ -4,12 +4,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -37,6 +40,8 @@ class VideoPlayerScreenTest {
         playWhenReady: Boolean = false,
         currentPositionMs: Long = 0L,
         durationMs: Long = 0L,
+        isPlaying: Boolean = false,
+        areControlsVisible: Boolean = true,
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
         currentPlayingItemName = "video.mp4",
@@ -47,6 +52,8 @@ class VideoPlayerScreenTest {
         playWhenReady = playWhenReady,
         currentPositionMs = currentPositionMs,
         durationMs = durationMs,
+        isPlaying = isPlaying,
+        areControlsVisible = areControlsVisible,
     )
 
     /**
@@ -61,6 +68,7 @@ class VideoPlayerScreenTest {
         onRewindClick: () -> Unit = {},
         onFastForwardClick: () -> Unit = {},
         onNextClick: () -> Unit = {},
+        onPlayerTap: () -> Unit = {},
         containerWidth: Dp = CONTAINER_WIDTH,
     ) {
         composeTestRule.setContent {
@@ -75,6 +83,7 @@ class VideoPlayerScreenTest {
                     onRewindClick = onRewindClick,
                     onFastForwardClick = onFastForwardClick,
                     onNextClick = onNextClick,
+                    onPlayerTap = onPlayerTap,
                 )
             }
         }
@@ -238,6 +247,68 @@ class VideoPlayerScreenTest {
         TRANSPORT_TEST_TAGS.forEach { composeTestRule.onNodeWithTag(it).performClick() }
 
         assertThat(pressed).isEqualTo(TRANSPORT_TEST_TAGS)
+    }
+
+    @Test
+    fun `test that no controls are shown when they are hidden`() {
+        setScreen(data(areControlsVisible = false), containerWidth = TRANSPORT_CONTAINER_WIDTH)
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_SEEK_BAR_TEST_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_TIME_TEST_TAG).assertDoesNotExist()
+        TRANSPORT_TEST_TAGS.forEach {
+            composeTestRule.onNodeWithTag(it).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `test that the picture is still shown when the controls are hidden`() {
+        setScreen(data(areControlsVisible = false))
+
+        composeTestRule.onNodeWithTag(VIDEO_SURFACE_TEST_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that tapping the picture reports the tap`() {
+        var taps = 0
+        setScreen(data(areControlsVisible = false), onPlayerTap = { taps++ })
+
+        composeTestRule.onNodeWithTag(VIDEO_SURFACE_TEST_TAG).performClick()
+
+        assertThat(taps).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that tapping the scrim beside the controls reports the tap`() {
+        var taps = 0
+        setScreen(data(), onPlayerTap = { taps++ }, containerWidth = TRANSPORT_CONTAINER_WIDTH)
+
+        // Putting the controls away by tapping past them is the common gesture, and the scrim
+        // covers the whole picture while they are up. It takes no pointer input of its own, so
+        // the tap has to reach the picture underneath. Aimed near the top edge rather than at
+        // the node's centre, where the play/pause button sits and would take the tap itself.
+        composeTestRule.onNodeWithTag(VIDEO_SURFACE_TEST_TAG).performTouchInput {
+            click(Offset(centerX, 4f))
+        }
+
+        assertThat(taps).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that tapping a control does not report a tap on the picture`() {
+        var taps = 0
+        setScreen(
+            data(),
+            onPlayerTap = { taps++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        // The whole picture takes taps, and the controls sit on top of it. A control press that
+        // also reached the picture would toggle the controls away under the user's finger.
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG).performClick()
+        TRANSPORT_TEST_TAGS.forEach { composeTestRule.onNodeWithTag(it).performClick() }
+
+        assertThat(taps).isEqualTo(0)
     }
 
     @Test

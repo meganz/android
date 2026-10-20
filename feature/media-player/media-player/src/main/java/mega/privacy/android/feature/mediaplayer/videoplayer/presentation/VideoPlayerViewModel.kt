@@ -1,17 +1,25 @@
 package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
 
 import android.view.TextureView
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.qualifier.ApplicationScope
@@ -92,6 +100,18 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     }
 
     /**
+     * Whether the control strip and its scrim are on screen. Starts visible, as the live player
+     * does, so the first frame tells the user what the controls are before they hide.
+     */
+    private val controlsVisible = MutableStateFlow(true)
+
+    /**
+     * The pending hide. Held so a tap, a pause or a buffer can cancel it before it fires, and so
+     * two taps in quick succession do not leave two hides racing.
+     */
+    private var autoHideJob: Job? = null
+
+    /**
      * The launch is resolved once; everything after it tracks the player.
      *
      * Only a usable launch follows the player state — a rejected one is terminal, so collecting
@@ -100,8 +120,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     val uiState: StateFlow<VideoPlayerUiState> by lazy(LazyThreadSafetyMode.NONE) {
         val resolved = resolvedState
         val state = if (resolved is VideoPlayerUiState.Data) {
-            gateway.playerState.map { player ->
+            combine(gateway.playerState, controlsVisible) { player, areControlsVisible ->
                 resolved.copy(
+                    areControlsVisible = areControlsVisible,
                     // The queue moves the player onto siblings the launch knew nothing about, so
                     // what is playing comes from the player from here on. Until the first item
                     // loads it reports nothing, and the launch is still the better answer.
@@ -113,6 +134,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     videoHeight = player.videoHeight,
                     isLoading = player.isLoading,
                     playWhenReady = player.playWhenReady,
+                    isPlaying = player.isPlaying,
                     currentPositionMs = player.currentPositionMs,
                     durationMs = player.durationMs,
                 )
@@ -139,6 +161,63 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         // instances would have the first one resume the audio player on its way out while the
         // second is still playing. Nothing opens a second one today.
         audioPlayerInterruption.pause()
+
+        viewModelScope.launch {
+            gateway.playerState
+                .map { it.isPlaying }
+                .distinctUntilChanged()
+                .catch { Timber.e(it, "Failed to follow playback for the controls timer") }
+                .collect { playing -> if (playing) scheduleAutoHide() else autoHideJob?.cancel() }
+        }
+    }
+
+    /**
+     * Shows the controls when they are hidden, hides them when they are not.
+     *
+     * The whole picture is the target, as in the live player, so there is nowhere on screen that
+     * does nothing. Showing them starts the countdown only while the picture is moving; hiding by
+     * hand cancels it, because a hide that has already happened has nothing left to do.
+     *
+     * A paused, a buffering and a finished player all keep their controls, which is what the live
+     * player does. Buffering matters most here: the spinner lives inside the play/pause button
+     * rather than in a view of its own, so hiding the strip mid-load would take the only sign of
+     * progress with it.
+     */
+    fun onPlayerTap() {
+        val state = uiState.value as? VideoPlayerUiState.Data ?: return
+        val willBeVisible = controlsVisible.updateAndGet { !it }
+        if (willBeVisible && state.isPlaying) {
+            scheduleAutoHide()
+        } else {
+            autoHideJob?.cancel()
+        }
+    }
+
+    /**
+     * Gives the controls the full delay again after a press that leaves them on screen.
+     *
+     * The live player does this on every seek button, so that pressing one several times in a row
+     * does not run out of time part way through. Only when they are already on screen and the
+     * picture is moving: otherwise there is nothing to keep up, and scheduling here would hide
+     * controls the user is holding open.
+     */
+    private fun restartAutoHideIfRunning() {
+        val state = uiState.value as? VideoPlayerUiState.Data ?: return
+        if (state.areControlsVisible && state.isPlaying) scheduleAutoHide()
+    }
+
+    /**
+     * Restarts the countdown that hides the controls.
+     *
+     * Cancels first, so a tap during a countdown gives the user the full delay again rather than
+     * whatever was left of the previous one.
+     */
+    private fun scheduleAutoHide() {
+        autoHideJob?.cancel()
+        autoHideJob = viewModelScope.launch {
+            delay(CONTROLS_AUTO_HIDE_DELAY)
+            controlsVisible.value = false
+        }
     }
 
     /**
@@ -175,6 +254,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 playWhenReady = false,
                 currentPositionMs = 0L,
                 durationMs = 0L,
+                isPlaying = false,
+                areControlsVisible = true,
             )
         }
     }
@@ -271,6 +352,10 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         val state = uiState.value as? VideoPlayerUiState.Data ?: return
         if (state.durationMs <= 0L) return
         gateway.seekTo(positionMs.coerceIn(0L, state.durationMs))
+        // The seek arrives when the finger lifts, so this gives the user the full delay to read
+        // where they landed. It does not cover the drag itself, which reports nothing until it
+        // ends and so can still run the countdown out under the finger.
+        restartAutoHideIfRunning()
     }
 
     /**
@@ -280,10 +365,16 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
      * That position is sampled every half second, so the landing point drifts between presses;
      * the player knows where it actually is, and clamps at both ends itself.
      */
-    fun onRewindClick() = withResolvedLaunch { gateway.seekBack() }
+    fun onRewindClick() = withResolvedLaunch {
+        gateway.seekBack()
+        restartAutoHideIfRunning()
+    }
 
     /** @see onRewindClick */
-    fun onFastForwardClick() = withResolvedLaunch { gateway.seekForward() }
+    fun onFastForwardClick() = withResolvedLaunch {
+        gateway.seekForward()
+        restartAutoHideIfRunning()
+    }
 
     /**
      * Moves between queue entries. Until the queue is built there is nothing to move to, so
@@ -361,5 +452,17 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
             runCatching { httpServerStopUseCase() }
                 .onFailure { Timber.e(it, "Failed to stop the streaming server") }
         }
+    }
+
+    internal companion object {
+        /**
+         * How long the controls stay on screen before they hide themselves, matching the live
+         * player (`AUDIO_PLAYER_TOOLBAR_INIT_HIDE_DELAY_MS`, which it uses for both players).
+         *
+         * Visible to the module so the tests advance virtual time by this value rather than by
+         * a copy of it that stays behind when it changes.
+         */
+        @VisibleForTesting
+        val CONTROLS_AUTO_HIDE_DELAY = 3.seconds
     }
 }

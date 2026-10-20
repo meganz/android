@@ -44,6 +44,12 @@ sealed interface VideoPlayerUiState {
      * Sampled on a timer while playback runs, and again on every position discontinuity, so a
      * seek lands here even when the timer is stopped because the player is paused.
      * @property durationMs Length of the item, `0` until the player knows it.
+     * @property isPlaying Whether the picture is moving. Motion, not intent: unlike
+     * [playWhenReady] it is `false` while the player buffers and once the item has ended, which is
+     * what the controls countdown has to follow.
+     * @property areControlsVisible Whether the control strip and its scrim are on screen. `true`
+     * when the player opens; the countdown clears it once the picture has been moving for a while,
+     * and a tap on the picture toggles it.
      */
     data class Data(
         val currentPlayingHandle: Long,
@@ -55,6 +61,8 @@ sealed interface VideoPlayerUiState {
         val playWhenReady: Boolean,
         val currentPositionMs: Long,
         val durationMs: Long,
+        val isPlaying: Boolean,
+        val areControlsVisible: Boolean,
     ) : VideoPlayerUiState
 
     /**

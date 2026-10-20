@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
@@ -855,6 +856,226 @@ internal class VideoPlayerViewModelTest {
         verify(gateway, never()).play()
     }
 
+    @Test
+    fun `test that the controls are on screen when the player opens`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitUntilData { true }.areControlsVisible).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that the controls hide once the picture has been moving for the delay`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.areControlsVisible }
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS + 1)
+            assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that the controls stay on screen while playback is paused`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = false, isReady = true)
+            awaitUntilPlayWhenReady(false)
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+            // The latest state after the delay has passed: still on screen, so no countdown ran.
+            val latest = expectMostRecentItem() as VideoPlayerUiState.Data
+            assertThat(latest.areControlsVisible).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that the controls stay on screen while the player buffers`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            // playWhenReady on its own is not enough: the spinner lives in the play/pause button,
+            // so hiding the strip mid-load would take the only sign of progress with it.
+            playerState.value = VideoControllerState(playWhenReady = true, isBuffering = true)
+            awaitUntilData { it.isLoading }
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+            val latest = expectMostRecentItem() as VideoPlayerUiState.Data
+            assertThat(latest.areControlsVisible).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that onPlayerTap hides the controls when they are on screen`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { it.areControlsVisible }
+            underTest.onPlayerTap()
+            assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onPlayerTap does not schedule a hide while playback is paused`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = false, isReady = true)
+            awaitUntilPlayWhenReady(false)
+            // Hide by hand, then bring them back: showing them must not start a countdown while
+            // the picture is standing still.
+            underTest.onPlayerTap()
+            awaitUntilData { !it.areControlsVisible }
+            underTest.onPlayerTap()
+            awaitUntilData { it.areControlsVisible }
+
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+            // No further emission at all, and the state still says visible: nothing scheduled a
+            // hide. Read from the state rather than the queue, which is empty for that reason.
+            expectNoEvents()
+            val current = underTest.uiState.value as VideoPlayerUiState.Data
+            assertThat(current.areControlsVisible).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onPlayerTap does not schedule a hide once playback has ended`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            // The end of an item leaves playWhenReady set — the player stops, the intent does
+            // not — so the countdown has to read the motion rather than the intent. Without that
+            // the controls could never be brought back for good on the last frame.
+            playerState.value = VideoControllerState(playWhenReady = true, isEnded = true)
+            // The ended state is the first one that is not loading, so this waits for it rather
+            // than matching the resolved launch, whose isPlaying is false as well.
+            awaitUntilData { !it.isLoading }
+            underTest.onPlayerTap()
+            awaitUntilData { !it.areControlsVisible }
+            underTest.onPlayerTap()
+            awaitUntilData { it.areControlsVisible }
+
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+            expectNoEvents()
+            val current = underTest.uiState.value as VideoPlayerUiState.Data
+            assertThat(current.areControlsVisible).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that seeking by a step gives the controls the full delay again`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.areControlsVisible }
+
+            // Most of the way through the countdown, then a seek press. Pressing one of these
+            // several times in a row must not run out of time part way through.
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            underTest.onRewindClick()
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            underTest.onFastForwardClick()
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            // Read from the state rather than the queue: combine emits once per source, so the
+            // queue holds duplicates that say nothing about whether a hide has happened.
+            assertThat((underTest.uiState.value as VideoPlayerUiState.Data).areControlsVisible)
+                .isTrue()
+
+            // And the countdown is still live: it fires once a whole delay has passed with no
+            // further press.
+            advanceTimeBy(1_000)
+            assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that scrubbing gives the controls the full delay again`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(
+                playWhenReady = true,
+                isReady = true,
+                durationMs = TEST_DURATION_MS,
+            )
+            awaitUntilData { it.durationMs == TEST_DURATION_MS }
+
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            underTest.onSeekTo(TEST_POSITION_MS)
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            assertThat((underTest.uiState.value as VideoPlayerUiState.Data).areControlsVisible)
+                .isTrue()
+
+            advanceTimeBy(1_000)
+            assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that seeking by a step does not show the controls when they are hidden`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.areControlsVisible }
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS + 1)
+            awaitUntilData { !it.areControlsVisible }
+
+            // A seek can still arrive from a hardware key or a headset while the controls are
+            // away, and it must not put them back on screen.
+            underTest.onRewindClick()
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+            expectNoEvents()
+            assertThat((underTest.uiState.value as VideoPlayerUiState.Data).areControlsVisible)
+                .isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onPlayerTap restarts the delay when it brings the controls back`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.areControlsVisible }
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS + 1)
+            awaitUntilData { !it.areControlsVisible }
+
+            underTest.onPlayerTap()
+            awaitUntilData { it.areControlsVisible }
+            // Most of the way through a fresh delay: nothing yet, which would not hold if the
+            // countdown had carried on from where the first one left off.
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            expectNoEvents()
+            // And it still fires once the whole delay has passed since the tap.
+            advanceTimeBy(1_000)
+            assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private companion object {
         const val LAUNCH_ID = "launch-id"
         const val TEST_HANDLE = 123456L
@@ -863,5 +1084,8 @@ internal class VideoPlayerViewModelTest {
         const val NEXT_FILE_NAME = "next-video.mp4"
         const val TEST_DURATION_MS = 225_000L
         const val TEST_POSITION_MS = 72_000L
+
+        val CONTROLS_AUTO_HIDE_DELAY_MS =
+            VideoPlayerViewModel.CONTROLS_AUTO_HIDE_DELAY.inWholeMilliseconds
     }
 }

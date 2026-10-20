@@ -12,6 +12,7 @@ import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 import mega.privacy.android.core.sharedcomponents.systemui.DarkSystemBarsEffect
 import mega.privacy.android.core.sharedcomponents.systemui.TransparentNavigationBarEffect
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.SystemBarsVisibilityEffect
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.VideoPlayerScreen
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.VideoPlayerViewModel
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
@@ -64,6 +65,12 @@ internal fun EntryProviderScope<NavKey>.videoPlayerScreen(
             if (launchWasUnusable) navigationHandler.back()
         }
 
+        // The bars go with the controls, so the picture is uninterrupted once the controls hide.
+        // Before the launch resolves there are no controls to follow, and the bars stay.
+        SystemBarsVisibilityEffect(
+            visible = (uiState as? VideoPlayerUiState.Data)?.areControlsVisible ?: true
+        )
+
         VideoPlayerScreen(
             uiState = uiState,
             onSurfaceReady = viewModel::onSurfaceReady,
@@ -74,6 +81,7 @@ internal fun EntryProviderScope<NavKey>.videoPlayerScreen(
             onRewindClick = viewModel::onRewindClick,
             onFastForwardClick = viewModel::onFastForwardClick,
             onNextClick = viewModel::onNextClick,
+            onPlayerTap = viewModel::onPlayerTap,
         )
     }
 }

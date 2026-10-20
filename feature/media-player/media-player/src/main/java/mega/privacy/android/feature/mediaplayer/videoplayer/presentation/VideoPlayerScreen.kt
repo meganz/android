@@ -1,17 +1,32 @@
 package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
 
 import android.view.TextureView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import mega.privacy.android.feature.mediaplayer.components.MediaPlayerLoadingIndicator
 import mega.privacy.android.feature.mediaplayer.components.VideoPlayerSeekBar
@@ -24,8 +39,8 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.V
  * subtitles, gestures and the rest arrive one feature at a time against
  * `.ref/video-player-feature-inventory.md`, each bringing the state and callbacks it needs.
  *
- * The controls are always on screen. Showing and hiding them on a tap, and the scrim that goes
- * with it, belong to the controller-visibility work and are not here yet.
+ * The controls and their scrim fade in and out together, driven by [VideoPlayerUiState.Data]
+ * rather than by state held here, so the countdown that hides them can be tested.
  *
  * Stateless by convention — it never takes the ViewModel or a nav key.
  */
@@ -40,10 +55,46 @@ internal fun VideoPlayerScreen(
     onRewindClick: () -> Unit,
     onFastForwardClick: () -> Unit,
     onNextClick: () -> Unit,
+    onPlayerTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val currentOnPlayerTap by rememberUpdatedState(onPlayerTap)
+
+    // The same three insets the live player combines in `updateControllerViewPadding`. The host
+    // draws edge to edge, so without this the seek bar sits under the navigation bar wherever
+    // that bar is 3 buttons rather than a gesture area. The gesture inset also keeps a value
+    // while the bars are hidden, which holds the bar still through most of the fade.
+    val controlsBottomInset = WindowInsets.systemBars
+        .union(WindowInsets.systemGestures)
+        .union(WindowInsets.tappableElement)
+        .asPaddingValues()
+        .calculateBottomPadding()
+
     Box(
-        modifier = modifier.fillMaxSize().background(Color.Black),
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            // The whole picture toggles the controls, as in the live player. A raw pointer
+            // handler rather than `clickable`: that one merges the semantics of everything
+            // inside it, which would hide the controls and the spinner from the semantics tree
+            // and read as one node to TalkBack. The picture is also not a button, so it wants
+            // neither a ripple nor a click action of its own.
+            //
+            // Keyed on Unit so the handler is never torn down: the position ticks while the
+            // video plays, so a key that changed with it could cancel a gesture mid-tap.
+            .pointerInput(Unit) {
+                detectTapGestures { currentOnPlayerTap() }
+            }
+            // A pointer handler produces no semantics, so without this there is no node to
+            // activate once the controls are hidden and a screen reader has no way to bring
+            // them back. Declared on its own rather than through `clickable` so that the
+            // controls below keep their own semantics.
+            .semantics {
+                onClick {
+                    currentOnPlayerTap()
+                    true
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         if (uiState is VideoPlayerUiState.Data) {
@@ -53,30 +104,40 @@ internal fun VideoPlayerScreen(
                 onSurfaceReady = onSurfaceReady,
                 onSurfaceReleased = onSurfaceReleased,
             )
-            // Centred on the picture, with play/pause where the live player's spinner sits. That
-            // button swaps to a spinner while the player works towards a picture, so the screen
-            // never carries two at once.
-            VideoPlayerTransportControls(
-                isPlaying = uiState.playWhenReady,
-                isLoading = uiState.isLoading,
-                onPreviousClick = onPreviousClick,
-                onRewindClick = onRewindClick,
-                onPlayPauseClick = onPlayPauseClick,
-                onFastForwardClick = onFastForwardClick,
-                onNextClick = onNextClick,
-            )
-            VideoPlayerSeekBar(
-                currentPositionMs = uiState.currentPositionMs,
-                durationMs = uiState.durationMs,
-                onSeekTo = onSeekTo,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    // The host activity draws edge to edge, so without this the bar sits under
-                    // the navigation bar. Goes to zero once the player hides the system bars,
-                    // which is the controller-visibility work.
-                    .navigationBarsPadding()
-                    .padding(bottom = CONTROLS_BOTTOM_MARGIN),
-            )
+            AnimatedVisibility(
+                visible = uiState.areControlsVisible,
+                enter = fadeIn(tween(CONTROLS_FADE_DURATION_MS)),
+                exit = fadeOut(tween(CONTROLS_FADE_DURATION_MS)),
+            ) {
+                Box(
+                    // The scrim is what keeps the white controls legible over a bright frame. In
+                    // the live player the control layout is itself the scrim, which is why it
+                    // appears and disappears with the strip rather than standing on its own.
+                    modifier = Modifier.fillMaxSize().background(CONTROLS_SCRIM_COLOR),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Centred on the picture, with play/pause where the live player's spinner
+                    // sits. That button swaps to a spinner while the player works towards a
+                    // picture, so the screen never carries two at once.
+                    VideoPlayerTransportControls(
+                        isPlaying = uiState.playWhenReady,
+                        isLoading = uiState.isLoading,
+                        onPreviousClick = onPreviousClick,
+                        onRewindClick = onRewindClick,
+                        onPlayPauseClick = onPlayPauseClick,
+                        onFastForwardClick = onFastForwardClick,
+                        onNextClick = onNextClick,
+                    )
+                    VideoPlayerSeekBar(
+                        currentPositionMs = uiState.currentPositionMs,
+                        durationMs = uiState.durationMs,
+                        onSeekTo = onSeekTo,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = controlsBottomInset + CONTROLS_BOTTOM_MARGIN),
+                    )
+                }
+            }
         } else if (uiState.showsLoadingIndicator) {
             // Only before the launch resolves: from then on the play/pause button carries the
             // spinner, as the live player's does.
@@ -98,6 +159,22 @@ private val LOADING_INDICATOR_SIZE = 48.dp
  * bar is the bottom of the strip.
  */
 private val CONTROLS_BOTTOM_MARGIN = 30.dp
+
+/**
+ * How long the controls take to fade, matching the live player's `CONTROLLER_FADE_DURATION_MS`.
+ *
+ * The duration only. The live player fades its control strip with `View.animate().alpha()` and so
+ * takes that animator's default curve, which Compose has no exact equivalent of; the default curve
+ * here is close enough at this duration that the two are not told apart side by side.
+ */
+private const val CONTROLS_FADE_DURATION_MS = 300
+
+/**
+ * Black at 50%, the live player's `grey_alpha_050`. A fixed value rather than a theme colour
+ * because the live player has no night variant for it: the picture is dark whatever the app
+ * theme is, and the controls above it are white either way.
+ */
+private val CONTROLS_SCRIM_COLOR = Color.Black.copy(alpha = 0.5f)
 
 /** The spinner shown while the launch is still being resolved. */
 const val VIDEO_PLAYER_LOADING_TEST_TAG = "video_player:loading"
