@@ -107,24 +107,26 @@ class ShareBottomSheetMenuItemTest {
         ),
         Arguments.of(
             false,
-            null,
-            false,
+            AccessPermission.READ,
+            true,
             mock<TypedFileNode> {
                 on { isTakenDown } doReturn false
+                on { isNodeKeyDecrypted } doReturn true
             },
             false,
-            NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
+            NodeSourceType.BACKUPS,
             true,
         ),
         Arguments.of(
             false,
-            null,
+            AccessPermission.OWNER,
             false,
             mock<TypedFileNode> {
                 on { isTakenDown } doReturn true
+                on { isNodeKeyDecrypted } doReturn true
             },
             false,
-            NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
+            NodeSourceType.CLOUD_DRIVE,
             false,
         ),
     )

@@ -12,6 +12,9 @@ import java.io.File
  * Synthetic [TypedFileNode] representing a file inside a zip archive.
  * Used as a placeholder node when the actual MEGA cloud node does not exist,
  * e.g. when the video player is launched from a zip file adapter.
+ *
+ * This node is a local file inside a zip archive, not a cloud node. It has no cloud handle, so it
+ * must be downloaded by copying [file], whatever node source shows it.
  */
 data class ZipFileTypedNode(val file: File) : TypedFileNode {
     override val id: NodeId get() = NodeId(file.name.hashCode().toLong())

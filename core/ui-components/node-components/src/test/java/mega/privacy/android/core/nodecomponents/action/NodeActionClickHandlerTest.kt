@@ -89,6 +89,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.VerifyMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.VersionsMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.ViewInFolderMenuAction
 import mega.privacy.android.core.nodecomponents.model.NodeActionState
+import mega.privacy.android.core.nodecomponents.model.ZipFileTypedNode
 import mega.privacy.android.core.nodecomponents.sheet.changelabel.ChangeLabelBottomSheet
 import mega.privacy.android.core.nodecomponents.sheet.changelabel.ChangeLabelBottomSheetMultiple
 import mega.privacy.android.domain.entity.ShareData
@@ -143,6 +144,8 @@ import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.description
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -152,6 +155,7 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -854,6 +858,63 @@ class NodeActionClickHandlerTest {
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
 
         verify(mockViewModel).downloadNode(withStartMessage = false)
+    }
+
+    @Test
+    fun `test that DownloadAction single node handle calls downloadZipFile when the node is a zip file node`() {
+        val action = DownloadActionClickHandler()
+        val menuAction = mock<DownloadMenuAction>()
+        val zipNode = ZipFileTypedNode(File("archive.zip"))
+
+        action.handle(menuAction, zipNode, mockSingleNodeActionProvider)
+
+        verify(mockViewModel).downloadZipFile(node = zipNode, withStartMessage = false)
+        verify(mockViewModel, never()).downloadNode(withStartMessage = false)
+    }
+
+    @Test
+    fun `test that DownloadAction single node handle calls downloadZipFile when the node is a zip file node from any node source`() {
+        val action = DownloadActionClickHandler()
+        val menuAction = mock<DownloadMenuAction>()
+        val zipNode = ZipFileTypedNode(File("archive.zip"))
+        val sources = builtInNodeSourceTypes() + null
+        assertThat(sources).containsAtLeast(
+            NodeSourceType.CLOUD_DRIVE,
+            NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
+        )
+
+        sources.forEach { source ->
+            clearInvocations(mockViewModel)
+            whenever(mockViewModel.getNodeSourceType()).thenReturn(source)
+
+            action.handle(menuAction, zipNode, mockSingleNodeActionProvider)
+
+            verify(mockViewModel, description("node source ${source?.value}"))
+                .downloadZipFile(node = zipNode, withStartMessage = false)
+            verify(mockViewModel, never().description("node source ${source?.value}"))
+                .downloadNode(any())
+        }
+    }
+
+    /**
+     * Reads the constants from the companion with reflection, so that a new built-in node source
+     * is also checked by the tests that use this list.
+     */
+    private fun builtInNodeSourceTypes(): List<NodeSourceType> =
+        NodeSourceType.Companion::class.java.declaredMethods
+            .filter { it.parameterCount == 0 && it.returnType == NodeSourceType::class.java }
+            .map { it.invoke(NodeSourceType.Companion) as NodeSourceType }
+
+    @Test
+    fun `test that DownloadAction single node handle calls downloadNode when the zip file source node is not a zip file node`() {
+        val action = DownloadActionClickHandler()
+        val menuAction = mock<DownloadMenuAction>()
+        whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.MEDIA_PLAYER_ZIP_FILE)
+
+        action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
+
+        verify(mockViewModel).downloadNode(withStartMessage = false)
+        verify(mockViewModel, never()).downloadZipFile(any(), any())
     }
 
     @Test

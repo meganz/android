@@ -24,6 +24,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuitem.LeaveShareBottomSh
 import mega.privacy.android.core.nodecomponents.menu.menuitem.ManageLinkBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.ManageShareFolderBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.MoveBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.OfflineShareBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.OpenLocationBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.OpenWithBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveAvailableOfflineBottomSheetMenuItem
@@ -44,6 +45,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuitem.UnhideBottomSheetM
 import mega.privacy.android.core.nodecomponents.menu.menuitem.VerifyBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.VersionsBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.ViewInFolderBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.ZipFileShareBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.model.NodeBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.qualifier.Backups
 import mega.privacy.android.core.nodecomponents.qualifier.Chat
@@ -476,7 +478,7 @@ abstract class NodeActionsBottomSheetModule {
         @Singleton
         fun provideVideoPlayerZipFileOptions(
             downloadMenuAction: DownloadBottomSheetMenuItem,
-            shareMenuAction: ShareBottomSheetMenuItem,
+            shareMenuAction: ZipFileShareBottomSheetMenuItem,
         ): Set<NodeBottomSheetMenuItem<MenuActionWithIcon>> = setOf(
             downloadMenuAction,
             shareMenuAction,
@@ -492,7 +494,7 @@ abstract class NodeActionsBottomSheetModule {
         fun provideOfflineBottomSheetOptions(
             infoMenuAction: InfoBottomSheetMenuItem,
             openWithMenuAction: OpenWithBottomSheetMenuItem,
-            shareMenuAction: ShareBottomSheetMenuItem,
+            shareMenuAction: OfflineShareBottomSheetMenuItem,
             downloadMenuAction: DownloadBottomSheetMenuItem,
             removeOfflineMenuAction: RemoveAvailableOfflineBottomSheetMenuItem,
         ): Set<NodeBottomSheetMenuItem<MenuActionWithIcon>> {
