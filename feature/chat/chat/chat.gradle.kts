@@ -34,6 +34,7 @@ dependencies {
     implementation(project(":core:analytics:analytics-tracker"))
     implementation(project(":core:formatter"))
     implementation(project(":shared:chats"))
+    implementation(project(":third-party-lib:twemoji"))
 
     implementation(lib.mega.core.ui)
     implementation(lib.mega.analytics)
