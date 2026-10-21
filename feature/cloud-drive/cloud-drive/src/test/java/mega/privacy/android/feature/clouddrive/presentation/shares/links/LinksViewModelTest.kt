@@ -37,6 +37,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -67,6 +69,8 @@ class LinksViewModelTest {
     private val monitorLinksSortOrderUseCase: MonitorLinksSortOrderUseCase = mock()
     private val setCloudSortOrder: SetCloudSortOrder = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private lateinit var testScheduler: TestCoroutineScheduler
 
@@ -108,6 +112,7 @@ class LinksViewModelTest {
         monitorLinksSortOrderUseCase = monitorLinksSortOrderUseCase,
         setCloudSortOrder = setCloudSortOrder,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
+        nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
     private suspend fun setupTestData(items: List<TypedNode>) {
@@ -146,6 +151,18 @@ class LinksViewModelTest {
             assertThat(initialState.isLoading).isTrue()
             assertThat(initialState.items).isEmpty()
             assertThat(initialState.currentViewType).isEqualTo(ViewType.LIST)
+        }
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the links policy`() = runTest {
+        setupTestData(emptyList())
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.LINKS].sortOptions
+            )
         }
     }
 

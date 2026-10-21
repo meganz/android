@@ -20,6 +20,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
@@ -74,6 +76,8 @@ class OutgoingSharesViewModelTest {
     private val setCloudSortOrder: SetCloudSortOrder = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase = mock()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val folderNodeHandle = 123L
     private val folderNodeId = NodeId(folderNodeHandle)
 
@@ -119,6 +123,7 @@ class OutgoingSharesViewModelTest {
         setCloudSortOrderUseCase = setCloudSortOrder,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
         getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
+        nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
     private suspend fun setupTestData(items: List<ShareNode>, nodeName: String = "Test Folder") {
@@ -172,6 +177,18 @@ class OutgoingSharesViewModelTest {
             assertThat(initialState.items).isEmpty()
             assertThat(initialState.navigateBack).isEqualTo(consumed)
             assertThat(initialState.currentViewType).isEqualTo(ViewType.LIST)
+        }
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the outgoing shares policy`() = runTest {
+        setupTestData(emptyList())
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.OUTGOING_SHARES].sortOptions
+            )
         }
     }
 

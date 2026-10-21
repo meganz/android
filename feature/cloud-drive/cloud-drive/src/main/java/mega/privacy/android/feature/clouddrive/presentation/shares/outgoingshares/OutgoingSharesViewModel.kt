@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -53,9 +54,14 @@ class OutgoingSharesViewModel @Inject constructor(
     private val setCloudSortOrderUseCase: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(OutgoingSharesUiState())
+    private val _uiState = MutableStateFlow(
+        OutgoingSharesUiState(
+            sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.OUTGOING_SHARES].sortOptions,
+        )
+    )
     val uiState = _uiState.asStateFlow()
 
     init {

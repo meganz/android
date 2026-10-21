@@ -7,6 +7,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 
 /**
@@ -20,6 +21,7 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
  * @property hasMediaItems True if there are media(image, video) items in the current folder
  * @property selectedSortOrder The sort order applied to [items]
  * @property selectedSortConfiguration The sort order as shown in the nodes header
+ * @property sortOptions The sort options that the sort bottom sheet shows
  */
 data class OutgoingSharesUiState(
     val isLoading: Boolean = true,
@@ -30,6 +32,7 @@ data class OutgoingSharesUiState(
     val hasMediaItems: Boolean = false,
     val selectedSortOrder: SortOrder = SortOrder.ORDER_DEFAULT_ASC,
     val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
+    val sortOptions: List<NodeSortOption>,
 ) {
 
     /**

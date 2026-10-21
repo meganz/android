@@ -32,6 +32,7 @@ import mega.privacy.android.feature.clouddrive.presentation.shares.links.model.L
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -49,9 +50,14 @@ class LinksViewModel @Inject constructor(
     private val monitorLinksSortOrderUseCase: MonitorLinksSortOrderUseCase,
     private val setCloudSortOrder: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(LinksUiState())
+    private val _uiState = MutableStateFlow(
+        LinksUiState(
+            sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.LINKS].sortOptions,
+        )
+    )
     internal val uiState = _uiState.asStateFlow()
 
     init {

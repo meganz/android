@@ -53,7 +53,6 @@ import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
 import mega.privacy.android.shared.nodes.components.SortBottomSheet
 import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.SharesScreenEvent
@@ -322,10 +321,15 @@ internal fun SharesScreen(
             SharesTab.OutgoingShares -> outgoingSharesUiState.selectedSortConfiguration
             SharesTab.Links -> linksUiState.selectedSortConfiguration
         }
+        val sortOptions = when (selectedTab) {
+            SharesTab.IncomingShares -> incomingSharesUiState.sortOptions
+            SharesTab.OutgoingShares -> outgoingSharesUiState.sortOptions
+            SharesTab.Links -> linksUiState.sortOptions
+        }
 
         SortBottomSheet(
             title = stringResource(sharedR.string.action_sort_by_header),
-            options = NodeSortOption.getOptionsForSourceType(selectedTab.toNodeSourceType()),
+            options = sortOptions,
             sheetState = sortBottomSheetState,
             selectedSort = SortBottomSheetResult(
                 sortOptionItem = selectedSortConfiguration.sortOption,
