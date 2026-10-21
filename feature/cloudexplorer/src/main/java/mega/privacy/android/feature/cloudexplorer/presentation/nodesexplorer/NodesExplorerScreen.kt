@@ -264,6 +264,7 @@ internal fun NodesExplorerScreenContent(
             NodeViewWithHeader(
                 items = visibleItems,
                 nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+                sortOptions = uiState.sortOptions,
                 nodesLoadingState = uiState.nodesLoadingState,
                 emptyView = emptyView,
                 itemListView = { nodeItem ->

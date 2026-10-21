@@ -126,6 +126,7 @@ internal fun IncomingSharesExplorerContent(
             NodeViewWithHeader(
                 items = visibleItems,
                 nodeSourceType = uiState.nodeSourceType,
+                sortOptions = uiState.sortOptions,
                 nodesLoadingState = uiState.nodesLoadingState,
                 emptyView = emptyView,
                 itemListView = { node ->

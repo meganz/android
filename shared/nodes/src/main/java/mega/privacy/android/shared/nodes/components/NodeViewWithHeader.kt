@@ -42,6 +42,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 fun <T : TypedNodeItem<TypedNode>> NodeViewWithHeader(
     items: List<T>,
     nodeSourceType: NodeSourceType,
+    sortOptions: List<NodeSortOption>,
     nodesLoadingState: NodesLoadingState,
     emptyView: @Composable () -> Unit,
     itemListView: @Composable (T) -> Unit,
@@ -68,7 +69,7 @@ fun <T : TypedNodeItem<TypedNode>> NodeViewWithHeader(
         NodeViewWithHeaderLoaded(
             headerData = previewHeaderData,
             items = items,
-            nodeSourceType = nodeSourceType,
+            sortOptions = sortOptions,
             nodesLoadingState = nodesLoadingState,
             emptyView = emptyView,
             itemListView = itemListView,
@@ -94,7 +95,7 @@ fun <T : TypedNodeItem<TypedNode>> NodeViewWithHeader(
             NodeViewWithHeaderLoaded(
                 headerData = headerUiState as NodeHeaderItemUiState.Data,
                 items = items,
-                nodeSourceType = nodeSourceType,
+                sortOptions = sortOptions,
                 nodesLoadingState = nodesLoadingState,
                 emptyView = emptyView,
                 itemListView = itemListView,
@@ -116,7 +117,7 @@ fun <T : TypedNodeItem<TypedNode>> NodeViewWithHeader(
 private fun <T : TypedNodeItem<TypedNode>> NodeViewWithHeaderLoaded(
     headerData: NodeHeaderItemUiState.Data,
     items: List<T>,
-    nodeSourceType: NodeSourceType,
+    sortOptions: List<NodeSortOption>,
     nodesLoadingState: NodesLoadingState,
     emptyView: @Composable () -> Unit,
     itemListView: @Composable (T) -> Unit,
@@ -180,7 +181,7 @@ private fun <T : TypedNodeItem<TypedNode>> NodeViewWithHeaderLoaded(
             if (showSortBottomSheet) {
                 SortBottomSheet(
                     title = stringResource(sharedR.string.action_sort_by_header),
-                    options = NodeSortOption.getOptionsForSourceType(nodeSourceType),
+                    options = sortOptions,
                     sheetState = sortBottomSheetState,
                     selectedSort = SortBottomSheetResult(
                         sortOptionItem = nodeSortConfiguration.sortOption,

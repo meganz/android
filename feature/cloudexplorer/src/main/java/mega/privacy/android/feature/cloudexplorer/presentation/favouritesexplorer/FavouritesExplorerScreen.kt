@@ -91,6 +91,7 @@ internal fun FavouritesExplorerContent(
             NodeViewWithHeader(
                 items = visibleItems,
                 nodeSourceType = uiState.nodeSourceType,
+                sortOptions = uiState.sortOptions,
                 nodesLoadingState = uiState.nodesLoadingState,
                 emptyView = emptyView,
                 itemListView = { nodeItem ->
