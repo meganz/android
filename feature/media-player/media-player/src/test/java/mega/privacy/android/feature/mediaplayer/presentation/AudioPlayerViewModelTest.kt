@@ -29,6 +29,7 @@ import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
+import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUseCase
@@ -45,6 +46,7 @@ import mega.privacy.android.feature.mediaplayer.data.AudioResumeEventQueue
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.mapper.RepeatToggleModeByExoPlayerMapper
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
+import mega.privacy.android.feature.mediaplayer.data.model.AudioQueueItem
 import mega.privacy.android.feature.mediaplayer.presentation.mapper.ArtworkGlowColorMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
 import mega.privacy.android.feature.mediaplayer.presentation.model.PlaybackSpeedSource
@@ -272,6 +274,189 @@ class AudioPlayerViewModelTest {
     fun `test that skipToPrevious calls skipToPrevious on gateway`() = runTest {
         underTest.skipToPrevious()
         verify(gateway).skipToPrevious()
+    }
+
+    @Test
+    fun `test that nextArtwork comes from the queue item after the current one`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(queueItems = threeTrackQueue(), currentQueueIndex = 0)
+            )
+            val state = awaitItem() as AudioPlayerUiState.Data
+            assertThat(state.nextArtwork?.thumbnailData)
+                .isEqualTo(ThumbnailRequest.fromHandle(2L))
+            assertThat(state.previousArtwork).isNull()
+        }
+    }
+
+    @Test
+    fun `test that nextArtwork is null at the end of a queue that does not repeat`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(queueItems = threeTrackQueue(), currentQueueIndex = 2)
+            )
+            val state = awaitItem() as AudioPlayerUiState.Data
+            assertThat(state.nextArtwork).isNull()
+            assertThat(state.previousArtwork?.thumbnailData)
+                .isEqualTo(ThumbnailRequest.fromHandle(2L))
+        }
+    }
+
+    @Test
+    fun `test that nextArtwork wraps to the first item when repeat all is on`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(
+                    queueItems = threeTrackQueue(),
+                    currentQueueIndex = 2,
+                    repeatMode = Player.REPEAT_MODE_ALL,
+                )
+            )
+            val state = awaitItem() as AudioPlayerUiState.Data
+            assertThat(state.nextArtwork?.thumbnailData)
+                .isEqualTo(ThumbnailRequest.fromHandle(1L))
+        }
+    }
+
+    @Test
+    fun `test that previousArtwork wraps to the last item when repeat all is on`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(
+                    queueItems = threeTrackQueue(),
+                    currentQueueIndex = 0,
+                    repeatMode = Player.REPEAT_MODE_ALL,
+                )
+            )
+            val state = awaitItem() as AudioPlayerUiState.Data
+            assertThat(state.previousArtwork?.thumbnailData)
+                .isEqualTo(ThumbnailRequest.fromHandle(3L))
+        }
+    }
+
+    @Test
+    fun `test that previousArtwork is null at the head of a queue that does not repeat`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(
+                    queueItems = threeTrackQueue(),
+                    currentQueueIndex = 0,
+                    repeatMode = Player.REPEAT_MODE_OFF,
+                )
+            )
+            val state = awaitItem() as AudioPlayerUiState.Data
+            assertThat(state.previousArtwork).isNull()
+        }
+    }
+
+    @Test
+    fun `test that neighbour artwork does not wrap when repeat one is on`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(
+                    queueItems = threeTrackQueue(),
+                    currentQueueIndex = 2,
+                    repeatMode = Player.REPEAT_MODE_ONE,
+                )
+            )
+            val state = awaitItem() as AudioPlayerUiState.Data
+            // Only REPEAT_MODE_ALL joins the ends of the queue, because that is the only mode a
+            // skip wraps in. Repeat one replays the current track and goes nowhere.
+            assertThat(state.nextArtwork).isNull()
+        }
+    }
+
+    @Test
+    fun `test that neighbour artwork is null when the queue has one item`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(
+                    queueItems = threeTrackQueue().take(1),
+                    currentQueueIndex = 0,
+                    repeatMode = Player.REPEAT_MODE_ALL,
+                )
+            )
+            val state = awaitItem() as AudioPlayerUiState.Data
+            assertThat(state.nextArtwork).isNull()
+            assertThat(state.previousArtwork).isNull()
+        }
+    }
+
+    @Test
+    fun `test that neighbour artwork is the node thumbnail`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(
+                    audioControllerState(
+                        queueItems = listOf(
+                            AudioQueueItem(mediaId = "a", title = "A", artist = null),
+                            AudioQueueItem(mediaId = "b", title = "B", artist = null, handle = 7L),
+                        ),
+                        currentQueueIndex = 0,
+                    )
+                )
+                val state = awaitItem() as AudioPlayerUiState.Data
+                assertThat(state.nextArtwork?.artworkUri).isNull()
+                assertThat(state.nextArtwork?.thumbnailData)
+                    .isEqualTo(ThumbnailRequest.fromHandle(7L))
+            }
+        }
+
+    @Test
+    fun `test that neighbour artwork is still given when the track has neither artwork nor a handle`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(
+                    audioControllerState(
+                        queueItems = listOf(
+                            AudioQueueItem(mediaId = "a", title = "A", artist = null),
+                            AudioQueueItem(mediaId = "b", title = "B", artist = null),
+                        ),
+                        currentQueueIndex = 0,
+                    )
+                )
+                val state = awaitItem() as AudioPlayerUiState.Data
+                // The strip draws it as the placeholder; dropping it would stop the swipe from
+                // reaching a track that has no image, such as a chat attachment.
+                assertThat(state.nextArtwork).isNotNull()
+                assertThat(state.nextArtwork?.artworkUri).isNull()
+                assertThat(state.nextArtwork?.thumbnailData).isNull()
+            }
+        }
+
+    @Test
+    fun `test that artwork of the playing track comes from the combined metadata and its handle`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(
+                    audioControllerState(
+                        queueItems = threeTrackQueue(),
+                        currentQueueIndex = 1,
+                        artworkUri = "uri-from-tags",
+                        currentMediaItemHandle = 2L,
+                    )
+                )
+                val state = awaitItem() as AudioPlayerUiState.Data
+                assertThat(state.artwork?.artworkUri).isEqualTo("uri-from-tags")
+                assertThat(state.artwork?.thumbnailData)
+                    .isEqualTo(ThumbnailRequest.fromHandle(2L))
+            }
+        }
+
+    @Test
+    fun `test that skipToPreviousMediaItem calls skipToPreviousMediaItem on gateway`() = runTest {
+        underTest.skipToPreviousMediaItem()
+        verify(gateway).skipToPreviousMediaItem()
     }
 
     @Test
@@ -1899,6 +2084,16 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
+    fun `test that skipToPreviousMediaItem is refused when a call is ongoing`() = runTest {
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
+
+        underTest.skipToPreviousMediaItem()
+
+        verify(gateway, never()).skipToPreviousMediaItem()
+        assertThat(underTest.controlBlockedByCall.value).isEqualTo(triggered)
+    }
+
+    @Test
     fun `test that sessionEnded emits when the service ends an active session`() = runTest {
         underTest.uiState.test {
             awaitItem() // Loading
@@ -2154,9 +2349,9 @@ class AudioPlayerViewModelTest {
 }
 
 /**
- * Builds an [AudioControllerState] with [mediaItemCount] defaulting to 1: the ViewModel maps a
- * state with an empty queue to Loading, so tests describing an active player must always carry
- * at least one item.
+ * Builds an [AudioControllerState] whose [mediaItemCount] follows [queueItems], and is one when
+ * no queue is given: the ViewModel maps a state with an empty queue to Loading, so tests
+ * describing an active player must always carry at least one item.
  */
 private fun audioControllerState(
     isPlaying: Boolean = false,
@@ -2164,7 +2359,7 @@ private fun audioControllerState(
     durationMs: Long = 0L,
     repeatMode: Int = Player.REPEAT_MODE_OFF,
     shuffleEnabled: Boolean = false,
-    mediaItemCount: Int = 1,
+    mediaItemCount: Int? = null,
     isBuffering: Boolean = false,
     isIdle: Boolean = false,
     isSessionEnded: Boolean = false,
@@ -2177,13 +2372,14 @@ private fun audioControllerState(
     currentQueueIndex: Int = 0,
     lastItemTransitionWasAuto: Boolean = false,
     hasNext: Boolean = false,
+    queueItems: List<AudioQueueItem> = emptyList(),
 ): AudioControllerState = AudioControllerState(
     isPlaying = isPlaying,
     currentPositionMs = currentPositionMs,
     durationMs = durationMs,
     repeatMode = repeatMode,
     shuffleEnabled = shuffleEnabled,
-    mediaItemCount = mediaItemCount,
+    mediaItemCount = mediaItemCount ?: queueItems.size.coerceAtLeast(1),
     isBuffering = isBuffering,
     isIdle = isIdle,
     isSessionEnded = isSessionEnded,
@@ -2196,4 +2392,11 @@ private fun audioControllerState(
     currentQueueIndex = currentQueueIndex,
     lastItemTransitionWasAuto = lastItemTransitionWasAuto,
     hasNext = hasNext,
+    queueItems = queueItems,
+)
+
+private fun threeTrackQueue() = listOf(
+    AudioQueueItem(mediaId = "a", title = "A", artist = null, handle = 1L),
+    AudioQueueItem(mediaId = "b", title = "B", artist = null, handle = 2L),
+    AudioQueueItem(mediaId = "c", title = "C", artist = null, handle = 3L),
 )

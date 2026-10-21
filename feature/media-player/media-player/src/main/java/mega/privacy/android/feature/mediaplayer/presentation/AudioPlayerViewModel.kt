@@ -56,6 +56,7 @@ import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUi
 import mega.privacy.android.feature.mediaplayer.presentation.model.PlaybackSpeedSource
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerOption
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerState
+import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FILE_LINK_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.RUBBISH_BIN_ADAPTER
 import mega.privacy.mobile.analytics.event.AudioPlayerBack15SecondsEvent
@@ -397,6 +398,55 @@ class AudioPlayerViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Artwork of the queue item [offset] places from the current one in playback order, or `null`
+     * when there is no such track.
+     *
+     * A track that has no image of its own still returns a value, because the strip draws it as
+     * the placeholder and the swipe must be able to reach it. Returning `null` for it would stop
+     * the gesture at every chat attachment and every file inside a zip.
+     *
+     * [AudioControllerState.queueItems] is already in playback order, so the neighbour under
+     * shuffle is the shuffled neighbour rather than the next file in the folder. Under
+     * [Player.REPEAT_MODE_ALL] the ends of the queue join up, which is where skip actually goes,
+     * so the lookup wraps to match — except in a queue of one, where wrapping would show the
+     * current track as its own neighbour.
+     */
+    private fun AudioControllerState.neighbourArtwork(offset: Int): TrackArtwork? {
+        val size = queueItems.size
+        if (size <= 1) return null
+        // An index left over from a queue that has since shrunk would otherwise read past the
+        // end of the list. The gateway clamps a missing index up to zero, so a player with no
+        // item loaded is indistinguishable from one playing the first track and is not caught
+        // here.
+        if (currentQueueIndex !in queueItems.indices) return null
+        val target = currentQueueIndex + offset
+        val item = if (repeatMode == Player.REPEAT_MODE_ALL) {
+            queueItems[((target % size) + size) % size]
+        } else {
+            queueItems.getOrNull(target)
+        } ?: return null
+        return TrackArtwork(
+            // Only the node thumbnail: the playlist items carry no artwork of their own, and the
+            // artwork Media3 extracts from tags belongs to the playing track alone.
+            artworkUri = null,
+            thumbnailData = item.handle?.let { ThumbnailRequest.fromHandle(it) },
+        )
+    }
+
+    /**
+     * Artwork of the playing track.
+     *
+     * Unlike a neighbour, the playing track also has [AudioControllerState.artworkUri], which
+     * Media3 fills in from the tags it extracts. A track whose only image is an embedded one
+     * therefore shows the placeholder while it is a neighbour and its artwork once it is playing.
+     */
+    private fun AudioControllerState.currentArtwork(): TrackArtwork =
+        TrackArtwork(
+            artworkUri = artworkUri,
+            thumbnailData = currentMediaItemHandle?.let { ThumbnailRequest.fromHandle(it) },
+        )
+
     private fun readPhaseTwoFlag() {
         viewModelScope.launch {
             _isPhaseTwoEnabled.value = runCatching {
@@ -529,6 +579,7 @@ class AudioPlayerViewModel @Inject constructor(
         if (userOverriddenMode == null && state.durationMs > 0) {
             _isPodcastMode.value = state.durationMs > PODCAST_MODE_DURATION_MS
         }
+        val currentArtwork = state.currentArtwork()
         playerState.value = AudioPlayerUiState.Data(
             isPlaying = state.isPlaying,
             currentPosition = state.currentPositionMs,
@@ -542,7 +593,7 @@ class AudioPlayerViewModel @Inject constructor(
             artist = state.artist,
             artworkUri = state.artworkUri,
             currentPlayingHandle = state.currentMediaItemHandle,
-            thumbnailData = state.currentMediaItemHandle?.let { ThumbnailRequest.fromHandle(it) },
+            thumbnailData = currentArtwork.thumbnailData,
             currentPlayingItemName = existing?.currentPlayingItemName,
             currentAdapterType = data?.adapterType ?: INVALID_VALUE,
             nodeSourceType = data?.nodeSourceType ?: NodeSourceType.MEDIA_PLAYER_DEFAULT,
@@ -551,6 +602,10 @@ class AudioPlayerViewModel @Inject constructor(
             chatId = data?.chatId,
             msgId = data?.msgId,
             currentPlaybackSpeed = state.playbackSpeed,
+            currentMediaItemId = state.currentMediaItemId,
+            artwork = currentArtwork,
+            previousArtwork = state.neighbourArtwork(-1),
+            nextArtwork = state.neighbourArtwork(1),
         )
     }
 
@@ -657,6 +712,17 @@ class AudioPlayerViewModel @Inject constructor(
 
     fun skipToPrevious() {
         runUnlessInCall { gateway.skipToPrevious() }
+    }
+
+    /**
+     * Goes straight to the previous track, for a swipe across the artwork.
+     *
+     * A swipe names the track it wants. The restart-first rule [skipToPrevious] applies to the
+     * button would make the same gesture mean two different things depending on how far the
+     * current track had played.
+     */
+    fun skipToPreviousMediaItem() {
+        runUnlessInCall { gateway.skipToPreviousMediaItem() }
     }
 
     fun toggleShuffle() {

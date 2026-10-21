@@ -76,6 +76,10 @@ class AudioPlayerScreenTest {
         chatId = null,
         msgId = null,
         currentPlaybackSpeed = 1f,
+        currentMediaItemId = null,
+        artwork = null,
+        previousArtwork = null,
+        nextArtwork = null,
     )
 
     private fun setContent(
