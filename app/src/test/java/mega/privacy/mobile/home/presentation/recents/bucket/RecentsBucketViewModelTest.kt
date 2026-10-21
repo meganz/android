@@ -20,6 +20,8 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.recentactions.GetRecentActionBucketByIdUseCase
@@ -29,6 +31,9 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeastOnce
@@ -38,6 +43,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.stream.Stream
 
 @ExperimentalCoroutinesApi
 @ExtendWith(CoroutineMainDispatcherExtension::class)
@@ -93,9 +99,40 @@ class RecentsBucketViewModelTest {
             recentsParentFolderNameMapper = recentsParentFolderNameMapper,
             monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
-            monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase
+            monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
+            nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
         )
     }
+
+    @ParameterizedTest(name = "nodeSourceType {0} is shared: {1}")
+    @MethodSource("provideIsSharedSourceParameters")
+    fun `test that isSharedSource is set from the node source policy`(
+        nodeSourceType: NodeSourceType,
+        expected: Boolean,
+    ) = runTest {
+        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(null)
+
+        initViewModel(
+            args = RecentsBucketViewModel.Args(
+                identifier = testIdentifier,
+                isMediaBucket = false,
+                folderName = testFolderName,
+                folderHandle = testFolderHandle,
+                nodeSourceType = nodeSourceType,
+                timestamp = testTimestamp,
+                fileCount = testFileCount,
+            )
+        )
+
+        assertThat(underTest.uiState.value.isSharedSource).isEqualTo(expected)
+    }
+
+    private fun provideIsSharedSourceParameters() = Stream.of(
+        Arguments.of(NodeSourceType.CLOUD_DRIVE, false),
+        Arguments.of(NodeSourceType.INCOMING_SHARES, true),
+        Arguments.of(NodeSourceType.OUTGOING_SHARES, true),
+        Arguments.of(NodeSourceType.LINKS, true),
+    )
 
     @Test
     fun `test that initial state has isLoading true`() = runTest {

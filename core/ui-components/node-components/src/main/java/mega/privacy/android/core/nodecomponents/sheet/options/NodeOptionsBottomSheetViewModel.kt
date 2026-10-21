@@ -198,6 +198,7 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
             )
             val nodeItem = nodeViewItemMapper(
                 nodeList = listOf(effectiveNode),
+                nodeSourceType = nodeSourceType,
                 highlightedNodeId = null,
                 // The sheet shows the node's own sensitivity; it doesn't read the hidden nodes setting
                 isHiddenNodesEnabled = true,

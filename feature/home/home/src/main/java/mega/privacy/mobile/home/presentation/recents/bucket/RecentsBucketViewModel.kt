@@ -20,6 +20,7 @@ import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.recentactions.GetRecentActionBucketByIdUseCase
@@ -41,6 +42,7 @@ class RecentsBucketViewModel @AssistedInject constructor(
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
     private val nodeViewItemMapper: NodeViewItemMapper,
     private val recentsParentFolderNameMapper: RecentsParentFolderNameMapper,
+    private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -50,7 +52,8 @@ class RecentsBucketViewModel @AssistedInject constructor(
             timestamp = args.timestamp,
             parentFolderName = LocalizedText.Literal(args.folderName),
             parentFolderHandle = args.folderHandle,
-            nodeSourceType = args.nodeSourceType
+            nodeSourceType = args.nodeSourceType,
+            isSharedSource = nodeSourcePolicyRegistry[args.nodeSourceType].isShared,
         )
     )
     val uiState = _uiState.asStateFlow()

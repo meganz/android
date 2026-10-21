@@ -44,7 +44,6 @@ import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.domain.entity.node.isSharedSource
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
 import mega.privacy.android.navigation.contract.state.ReportSelectionMode
@@ -177,7 +176,7 @@ fun RecentsBucketScreen(
                 nodeSourceData = NodeSourceData.RecentsBucket(
                     bucketId = viewModel.args.identifier,
                     nodeIds = uiState.nodeIds,
-                    isInShare = uiState.nodeSourceType.isSharedSource(),
+                    isInShare = uiState.isSharedSource,
                 ),
                 onDownloadEvent = transferHandler::setTransferEvent,
                 onNavigate = onNavigate,

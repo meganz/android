@@ -17,6 +17,7 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
  * @param parentFolderName localized name of the parent folder
  * @param parentFolderHandle handle of the parent folder
  * @param nodeSourceType source type of the nodes
+ * @param isSharedSource whether [nodeSourceType] is a shared source
  * @param excludeSensitives whether sensitive items are excluded
  * @param isHiddenNodesEnabled whether the hidden nodes feature is enabled
  * @param showHiddenNodes whether to show hidden (sensitive) nodes
@@ -31,6 +32,7 @@ data class RecentsBucketUiState(
     val parentFolderName: LocalizedText = LocalizedText.Literal(""),
     val parentFolderHandle: Long = -1L,
     val nodeSourceType: NodeSourceType,
+    val isSharedSource: Boolean,
     val isHiddenNodesEnabled: Boolean = false,
     val showHiddenNodes: Boolean = false,
     val navigateBack: StateEvent = consumed,

@@ -37,7 +37,8 @@ class RecentsBucketUiStateTest {
         val state = RecentsBucketUiState(
             fileCount = 0,
             isLoading = false,
-            nodeSourceType = testNodeSourceType
+            nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
         )
         assertThat(state.isEmpty).isTrue()
     }
@@ -48,7 +49,8 @@ class RecentsBucketUiStateTest {
             fileCount = 1,
             items = listOf(mock(), mock()),
             isLoading = false,
-            nodeSourceType = testNodeSourceType
+            nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
         )
         assertThat(state.isEmpty).isFalse()
     }
@@ -58,7 +60,8 @@ class RecentsBucketUiStateTest {
         val state = RecentsBucketUiState(
             fileCount = 0,
             isLoading = true,
-            nodeSourceType = testNodeSourceType
+            nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
         )
         assertThat(state.isEmpty).isFalse()
     }
@@ -68,7 +71,8 @@ class RecentsBucketUiStateTest {
         val state = RecentsBucketUiState(
             fileCount = 3,
             isLoading = true,
-            nodeSourceType = testNodeSourceType
+            nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
         )
         assertThat(state.isEmpty).isFalse()
     }
@@ -76,7 +80,8 @@ class RecentsBucketUiStateTest {
     @Test
     fun `test that default values are set correctly`() {
         val state = RecentsBucketUiState(
-            nodeSourceType = testNodeSourceType
+            nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
         )
 
         assertThat(state.items).isEmpty()
@@ -107,6 +112,7 @@ class RecentsBucketUiStateTest {
             parentFolderName = parentFolderName,
             parentFolderHandle = 999L,
             nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
             isHiddenNodesEnabled = true,
             showHiddenNodes = false,
             navigateBack = triggered
@@ -129,6 +135,7 @@ class RecentsBucketUiStateTest {
     fun `test that excludeSensitives is true when isHiddenNodesEnabled is true and showHiddenNodes is false`() {
         val state = RecentsBucketUiState(
             nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
             isHiddenNodesEnabled = true,
             showHiddenNodes = false,
         )
@@ -139,6 +146,7 @@ class RecentsBucketUiStateTest {
     fun `test that excludeSensitives is false when isHiddenNodesEnabled is true and showHiddenNodes is true`() {
         val state = RecentsBucketUiState(
             nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
             isHiddenNodesEnabled = true,
             showHiddenNodes = true,
         )
@@ -149,6 +157,7 @@ class RecentsBucketUiStateTest {
     fun `test that excludeSensitives is false when isHiddenNodesEnabled is false`() {
         val state = RecentsBucketUiState(
             nodeSourceType = testNodeSourceType,
+            isSharedSource = false,
             isHiddenNodesEnabled = false,
             showHiddenNodes = false,
         )

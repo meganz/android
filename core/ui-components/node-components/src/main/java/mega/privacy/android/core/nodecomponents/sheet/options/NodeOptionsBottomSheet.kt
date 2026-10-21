@@ -51,7 +51,6 @@ import mega.privacy.android.core.nodecomponents.mapper.NodeBottomSheetState
 import mega.privacy.android.core.nodecomponents.model.BottomSheetClickHandler
 import mega.privacy.android.core.nodecomponents.model.NodeActionModeMenuItem
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.domain.entity.node.isSharedSource
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.shared.nodes.components.NodeListViewItem
 import mega.privacy.android.shared.nodes.model.text
@@ -216,8 +215,8 @@ private fun NodeOptionsHeader(
         icon = node.iconRes,
         thumbnailData = node.thumbnailData,
         accessPermissionIcon = node.accessPermissionIcon,
-        showBlurEffect = !uiState.nodeSourceType.isSharedSource() && node.showBlurEffect,
-        isSensitive = !uiState.nodeSourceType.isSharedSource() && node.isSensitive,
+        showBlurEffect = node.showBlurEffect,
+        isSensitive = node.isSensitive,
         onItemClicked = {},
         enableClick = false,
     )
