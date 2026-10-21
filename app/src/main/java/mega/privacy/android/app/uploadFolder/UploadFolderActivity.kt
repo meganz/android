@@ -37,7 +37,6 @@ import mega.privacy.android.app.components.PositionDividerItemDecoration
 import mega.privacy.android.app.components.largebundle.largeBundleHolder
 import mega.privacy.android.app.databinding.ActivityUploadFolderBinding
 import mega.privacy.android.app.extensions.consumeInsetsWithToolbar
-import mega.privacy.android.app.fragments.homepage.EventObserver
 import mega.privacy.android.app.fragments.homepage.SortByHeaderViewModel
 import mega.privacy.android.app.interfaces.Scrollable
 import mega.privacy.android.app.modalbottomsheet.SortByBottomSheetDialogFragment.Companion.newInstance
@@ -366,9 +365,11 @@ class UploadFolderActivity : PasscodeActivity(), Scrollable {
         viewModel.getCollisions().observe(this, ::manageCollisions)
         viewModel.onActionResult().observe(this, ::onActivityResult)
 
-        sortByHeaderViewModel.showDialogEvent.observe(this, EventObserver {
-            newInstance(ORDER_OFFLINE).apply { show(supportFragmentManager, this.tag) }
-        })
+        collectFlow(sortByHeaderViewModel.showDialogEvent) { event ->
+            event?.getContentIfNotHandled()?.let {
+                newInstance(ORDER_OFFLINE).apply { show(supportFragmentManager, this.tag) }
+            }
+        }
 
         collectFlow(sortByHeaderViewModel.orderChangeState) { order ->
             folderContentAdapter.notifyItemChanged(0)

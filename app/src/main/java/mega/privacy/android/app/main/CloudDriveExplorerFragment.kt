@@ -31,7 +31,6 @@ import mega.privacy.android.app.components.CustomizedGridLayoutManager
 import mega.privacy.android.app.components.PositionDividerItemDecoration
 import mega.privacy.android.app.databinding.FragmentFileexplorerlistBinding
 import mega.privacy.android.app.domain.usecase.search.LegacySearchUseCase
-import mega.privacy.android.app.fragments.homepage.EventObserver
 import mega.privacy.android.app.fragments.homepage.SortByHeaderViewModel
 import mega.privacy.android.app.main.FileExplorerActivity.Companion.ACTION_CHOOSE_MEGA_FOLDER_SYNC
 import mega.privacy.android.app.main.FileExplorerActivity.Companion.ACTION_UPLOAD_SCAN_TO_CLOUD
@@ -401,7 +400,9 @@ class CloudDriveExplorerFragment : RotatableFragment(), CheckScrollInterface, Se
         updateEmptyScreen()
 
         with(sortByHeaderViewModel) {
-            showDialogEvent.observe(viewLifecycleOwner, EventObserver { showSortByPanel() })
+            viewLifecycleOwner.collectFlow(showDialogEvent) { event ->
+                event?.getContentIfNotHandled()?.let { showSortByPanel() }
+            }
 
             state.flowWithLifecycle(
                 viewLifecycleOwner.lifecycle, Lifecycle.State.RESUMED

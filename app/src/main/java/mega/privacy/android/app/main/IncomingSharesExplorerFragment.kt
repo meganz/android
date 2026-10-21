@@ -25,7 +25,6 @@ import mega.privacy.android.app.components.CustomizedGridLayoutManager
 import mega.privacy.android.app.components.PositionDividerItemDecoration
 import mega.privacy.android.app.databinding.FragmentFileexplorerlistBinding
 import mega.privacy.android.app.domain.usecase.search.LegacySearchUseCase
-import mega.privacy.android.app.fragments.homepage.EventObserver
 import mega.privacy.android.app.fragments.homepage.SortByHeaderViewModel
 import mega.privacy.android.app.main.FileExplorerActivity.Companion.COPY
 import mega.privacy.android.app.main.FileExplorerActivity.Companion.INCOMING_FRAGMENT
@@ -390,10 +389,9 @@ class IncomingSharesExplorerFragment : RotatableFragment(), CheckScrollInterface
         )
         updateEmptyScreen()
 
-        sortByHeaderViewModel.showDialogEvent.observe(
-            viewLifecycleOwner,
-            EventObserver { showSortByPanel() }
-        )
+        viewLifecycleOwner.collectFlow(sortByHeaderViewModel.showDialogEvent) { event ->
+            event?.getContentIfNotHandled()?.let { showSortByPanel() }
+        }
         collectFlow(sortByHeaderViewModel.state) { state ->
             rotatableFragmentViewType = state.viewType
             switchListGridView(state.viewType)

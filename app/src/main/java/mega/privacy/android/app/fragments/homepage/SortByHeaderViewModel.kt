@@ -1,7 +1,5 @@
 package mega.privacy.android.app.fragments.homepage
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -9,6 +7,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
@@ -85,12 +84,12 @@ class SortByHeaderViewModel @Inject constructor(
      */
     val offlineSortOrder: StateFlow<SortOrder> = _offlineSortOrder
 
-    private val _showDialogEvent = MutableLiveData<Event<Unit>>()
+    private val _showDialogEvent = MutableStateFlow<Event<Unit>?>(null)
 
     /**
      * Show Dialog Event
      */
-    val showDialogEvent: LiveData<Event<Unit>> = _showDialogEvent
+    val showDialogEvent: StateFlow<Event<Unit>?> = _showDialogEvent.asStateFlow()
 
     /**
      * Checks whether the current View Type is [ViewType.LIST] or not
