@@ -32,7 +32,7 @@ abstract class AbstractStartTransfersWithWorkerUseCase(
      * the "Start Download" message to the user, with information about the number of files
      * already downloaded, etc. but with a timeout to avoid showing it to far from the context.
      */
-    internal fun startTransfersAndThenWorkerFlow(
+    protected fun startTransfersAndThenWorkerFlow(
         doTransfers: suspend () -> Flow<TransferEvent>,
         startWorker: suspend () -> Unit,
     ) = channelFlow {

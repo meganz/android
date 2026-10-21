@@ -23,7 +23,6 @@ import mega.privacy.android.data.mapper.transfer.TransfersActionGroupProgressNot
 import mega.privacy.android.data.mapper.transfer.TransfersFinishNotificationSummaryBuilder
 import mega.privacy.android.data.mapper.transfer.TransfersNotificationMapper
 import mega.privacy.android.data.mapper.transfer.TransfersProgressNotificationSummaryBuilder
-import mega.privacy.android.domain.usecase.transfers.active.HandleChatTransferEventsUseCase
 import mega.privacy.android.domain.usecase.transfers.active.HandleDownloadTransferEventsUseCase
 import mega.privacy.android.domain.usecase.transfers.active.HandleTransferEventUseCase
 import mega.privacy.android.domain.usecase.transfers.active.HandleUnverifiedBusinessAccountTransferEventUseCase
@@ -105,13 +104,6 @@ abstract class TransfersModule {
     @Binds
     @IntoSet
     abstract fun provideDownloadTransferHandle(useCase: HandleDownloadTransferEventsUseCase): @JvmSuppressWildcards IHandleTransferEventUseCase
-
-    /**
-     * Binds [HandleChatTransferEventsUseCase] to [IHandleTransferEventUseCase] set
-     */
-    @Binds
-    @IntoSet
-    abstract fun provideChatTransferHandle(useCase: HandleChatTransferEventsUseCase): @JvmSuppressWildcards IHandleTransferEventUseCase
 
     /**
      * Binds [HandleUnverifiedBusinessAccountTransferEventUseCase] to [IHandleTransferEventUseCase] set
