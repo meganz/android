@@ -1,10 +1,12 @@
 package mega.privacy.android.app.contacts.requests
 
 import android.graphics.drawable.Drawable
-import com.jraska.livedata.test
+import app.cash.turbine.test
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import mega.privacy.android.app.InstantExecutorExtension
+import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.contacts.requests.adapter.ContactRequestPageAdapter
 import mega.privacy.android.app.contacts.requests.data.ContactRequestItem
 import mega.privacy.android.app.contacts.requests.mapper.ContactRequestItemMapper
@@ -24,10 +26,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verifyBlocking
 
-@ExtendWith(
-    InstantExecutorExtension::class,
-    CoroutineMainDispatcherExtension::class,
-)
+@ExtendWith(CoroutineMainDispatcherExtension::class)
 class ContactRequestsViewModelTest {
     private lateinit var underTest: ContactRequestsViewModel
 
@@ -79,7 +78,7 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
-    fun `handleContactRequest should call manageContactRequestUseCase`() {
+    fun `test that handleContactRequest calls manageContactRequestUseCase`() {
         val requestHandle = 1L
         val action = ContactRequestAction.Accept
         initUnderTest()
@@ -90,125 +89,154 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
-    fun `getDefaultPagerPosition should return OUTGOING when there are outgoing requests and isOutgoing is true`() {
-        val incomingCount = 0
-        val outgoingCount = 1
-        stubRequestCounts(incomingCount = incomingCount, outgoingCount = outgoingCount)
-        initUnderTest()
+    fun `test that getDefaultPagerPosition returns OUTGOING when there are outgoing requests and isOutgoing is true`() =
+        runTest {
+            stubRequestCounts(incomingCount = 0, outgoingCount = 1)
+            initUnderTest()
 
-        val testObserver = underTest.getDefaultPagerPosition(true).test()
-        testObserver.awaitValue().assertValue(ContactRequestPageAdapter.Tabs.OUTGOING.ordinal)
-    }
-
-    @Test
-    fun `getDefaultPagerPosition should return INCOMING when there are incoming requests and isOutgoing is false`() {
-        val incomingCount = 1
-        val outgoingCount = 0
-        stubRequestCounts(incomingCount = incomingCount, outgoingCount = outgoingCount)
-        initUnderTest()
-
-        val testObserver = underTest.getDefaultPagerPosition(false).test()
-        testObserver.awaitValue().assertValue(ContactRequestPageAdapter.Tabs.INCOMING.ordinal)
-    }
+            assertThat(underTest.getDefaultPagerPosition(true).first())
+                .isEqualTo(ContactRequestPageAdapter.Tabs.OUTGOING.ordinal)
+        }
 
     @Test
-    fun `getDefaultPagerPosition should return OUTGOING when there are both incoming and outgoing requests and isOutgoing is true`() {
-        val incomingCount = 1
-        val outgoingCount = 1
-        stubRequestCounts(incomingCount = incomingCount, outgoingCount = outgoingCount)
-        initUnderTest()
+    fun `test that getDefaultPagerPosition returns INCOMING when there are incoming requests and isOutgoing is false`() =
+        runTest {
+            stubRequestCounts(incomingCount = 1, outgoingCount = 0)
+            initUnderTest()
 
-        val testObserver = underTest.getDefaultPagerPosition(true).test()
-        testObserver.awaitValue().assertValue(ContactRequestPageAdapter.Tabs.OUTGOING.ordinal)
-    }
-
-    @Test
-    fun `getDefaultPagerPosition should return INCOMING when there are both incoming and outgoing requests and isOutgoing is false`() {
-        val incomingCount = 1
-        val outgoingCount = 1
-        stubRequestCounts(incomingCount = incomingCount, outgoingCount = outgoingCount)
-        initUnderTest()
-
-        val testObserver = underTest.getDefaultPagerPosition(false).test()
-        testObserver.awaitValue().assertValue(ContactRequestPageAdapter.Tabs.INCOMING.ordinal)
-    }
+            assertThat(underTest.getDefaultPagerPosition(false).first())
+                .isEqualTo(ContactRequestPageAdapter.Tabs.INCOMING.ordinal)
+        }
 
     @Test
-    fun `getDefaultPagerPosition should return OUTGOING when there are no requests and isOutgoing is true`() {
-        val incomingCount = 0
-        val outgoingCount = 0
-        stubRequestCounts(incomingCount = incomingCount, outgoingCount = outgoingCount)
-        initUnderTest()
+    fun `test that getDefaultPagerPosition returns INCOMING when there are only incoming requests and isOutgoing is true`() =
+        runTest {
+            stubRequestCounts(incomingCount = 1, outgoingCount = 0)
+            initUnderTest()
 
-        val testObserver = underTest.getDefaultPagerPosition(true).test()
-        testObserver.awaitValue().assertValue(ContactRequestPageAdapter.Tabs.OUTGOING.ordinal)
-    }
-
-    @Test
-    fun `getDefaultPagerPosition should return INCOMING when there are no requests and isOutgoing is false`() {
-        val incomingCount = 0
-        val outgoingCount = 0
-        stubRequestCounts(incomingCount = incomingCount, outgoingCount = outgoingCount)
-        initUnderTest()
-
-        val testObserver = underTest.getDefaultPagerPosition(false).test()
-        testObserver.awaitValue().assertValue(ContactRequestPageAdapter.Tabs.INCOMING.ordinal)
-    }
+            assertThat(underTest.getDefaultPagerPosition(true).first())
+                .isEqualTo(ContactRequestPageAdapter.Tabs.INCOMING.ordinal)
+        }
 
     @Test
-    fun `test that incoming requests are set when returned`() {
-        val expectedSize = 4
-        stubRequestCounts(incomingCount = expectedSize, outgoingCount = 0)
+    fun `test that getDefaultPagerPosition returns OUTGOING when there are both incoming and outgoing requests and isOutgoing is true`() =
+        runTest {
+            stubRequestCounts(incomingCount = 1, outgoingCount = 1)
+            initUnderTest()
 
-        initUnderTest()
-        underTest.getIncomingRequest().test().awaitValue()
-            .assertValue { it.size == expectedSize }
-    }
-
-    @Test
-    fun `test that outgoing requests are set when returned`() {
-        val expectedSize = 4
-        stubRequestCounts(incomingCount = 0, outgoingCount = expectedSize)
-
-        initUnderTest()
-        underTest.getOutgoingRequest().test().awaitValue()
-            .assertValue { it.size == expectedSize }
-    }
+            assertThat(underTest.getDefaultPagerPosition(true).first())
+                .isEqualTo(ContactRequestPageAdapter.Tabs.OUTGOING.ordinal)
+        }
 
     @Test
-    fun `test that incoming requests are filtered`() {
-        val expectedSize = 4
-        val query = stubRequestCounts(
-            incomingCount = expectedSize,
-            outgoingCount = 0
-        ).incomingContactRequests[0].sourceEmail
+    fun `test that getDefaultPagerPosition returns INCOMING when there are both incoming and outgoing requests and isOutgoing is false`() =
+        runTest {
+            stubRequestCounts(incomingCount = 1, outgoingCount = 1)
+            initUnderTest()
 
-        initUnderTest()
-        val testObserver = underTest.getIncomingRequest().test()
-        testObserver.awaitValue()
-            .assertValue { it.size == expectedSize }
-        underTest.setQuery(query)
-        testObserver.awaitValue().assertValue { it.size == 1 }
-    }
+            assertThat(underTest.getDefaultPagerPosition(false).first())
+                .isEqualTo(ContactRequestPageAdapter.Tabs.INCOMING.ordinal)
+        }
 
     @Test
-    fun `test that outgoing requests are filtered`() {
-        val expectedSize = 4
-        val query = stubRequestCounts(
-            incomingCount = 0,
-            outgoingCount = expectedSize
-        ).outgoingContactRequests[0].targetEmail
+    fun `test that getDefaultPagerPosition returns OUTGOING when there are no requests and isOutgoing is true`() =
+        runTest {
+            stubRequestCounts(incomingCount = 0, outgoingCount = 0)
+            initUnderTest()
 
-        initUnderTest()
-        val testObserver = underTest.getOutgoingRequest().test()
-        testObserver.awaitValue()
-            .assertValue { it.size == expectedSize }
-        underTest.setQuery(query)
-        testObserver.awaitValue().assertValue { it.size == 1 }
-    }
+            assertThat(underTest.getDefaultPagerPosition(true).first())
+                .isEqualTo(ContactRequestPageAdapter.Tabs.OUTGOING.ordinal)
+        }
 
     @Test
-    fun `test that get request returns value if found`() {
+    fun `test that getDefaultPagerPosition returns INCOMING when there are no requests and isOutgoing is false`() =
+        runTest {
+            stubRequestCounts(incomingCount = 0, outgoingCount = 0)
+            initUnderTest()
+
+            assertThat(underTest.getDefaultPagerPosition(false).first())
+                .isEqualTo(ContactRequestPageAdapter.Tabs.INCOMING.ordinal)
+        }
+
+    @Test
+    fun `test that getDefaultPagerPosition returns OUTGOING when requests are not loaded and isOutgoing is true`() =
+        runTest {
+            initUnderTest()
+
+            assertThat(underTest.getDefaultPagerPosition(true).first())
+                .isEqualTo(ContactRequestPageAdapter.Tabs.OUTGOING.ordinal)
+        }
+
+    @Test
+    fun `test that getIncomingRequest emits the incoming requests when they are returned`() =
+        runTest {
+            val expectedSize = 4
+            stubRequestCounts(incomingCount = expectedSize, outgoingCount = 0)
+
+            initUnderTest()
+            underTest.getIncomingRequest().test {
+                assertThat(awaitItem()).hasSize(expectedSize)
+            }
+        }
+
+    @Test
+    fun `test that getOutgoingRequest emits the outgoing requests when they are returned`() =
+        runTest {
+            val expectedSize = 4
+            stubRequestCounts(incomingCount = 0, outgoingCount = expectedSize)
+
+            initUnderTest()
+            underTest.getOutgoingRequest().test {
+                assertThat(awaitItem()).hasSize(expectedSize)
+            }
+        }
+
+    @Test
+    fun `test that getIncomingRequest emits nothing when the requests are not loaded`() =
+        runTest {
+            initUnderTest()
+
+            underTest.getIncomingRequest().test {
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `test that getIncomingRequest emits the filtered requests when setQuery is called`() =
+        runTest {
+            val expectedSize = 4
+            val query = stubRequestCounts(
+                incomingCount = expectedSize,
+                outgoingCount = 0
+            ).incomingContactRequests[0].sourceEmail
+
+            initUnderTest()
+            underTest.getIncomingRequest().test {
+                assertThat(awaitItem()).hasSize(expectedSize)
+                underTest.setQuery(query)
+                assertThat(awaitItem()).hasSize(1)
+            }
+        }
+
+    @Test
+    fun `test that getOutgoingRequest emits the filtered requests when setQuery is called`() =
+        runTest {
+            val expectedSize = 4
+            val query = stubRequestCounts(
+                incomingCount = 0,
+                outgoingCount = expectedSize
+            ).outgoingContactRequests[0].targetEmail
+
+            initUnderTest()
+            underTest.getOutgoingRequest().test {
+                assertThat(awaitItem()).hasSize(expectedSize)
+                underTest.setQuery(query)
+                assertThat(awaitItem()).hasSize(1)
+            }
+        }
+
+    @Test
+    fun `test that getContactRequest returns the request when it is found`() = runTest {
         val expected = stubRequestCounts(
             incomingCount = 1,
             outgoingCount = 0
@@ -216,8 +244,7 @@ class ContactRequestsViewModelTest {
 
         initUnderTest()
 
-        underTest.getContactRequest(expected).test().awaitValue()
-            .assertValue { it?.handle == expected }
+        assertThat(underTest.getContactRequest(expected).first().handle).isEqualTo(expected)
     }
 
     private fun stubRequestCounts(incomingCount: Int, outgoingCount: Int): ContactRequestLists {

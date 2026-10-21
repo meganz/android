@@ -32,6 +32,7 @@ import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
+import mega.privacy.android.app.arch.extensions.collectFlow
 import mega.privacy.android.app.contacts.requests.ContactRequestsFragment.Companion.EXTRA_IS_OUTGOING
 import mega.privacy.android.app.contacts.requests.adapter.ContactRequestListAdapter
 import mega.privacy.android.app.contacts.requests.data.ContactRequestItem
@@ -142,13 +143,13 @@ class ContactRequestsPageFragment : Fragment() {
     }
 
     private fun setupObservers() {
-        val requestLiveData = if (isOutgoing) {
+        val requestFlow = if (isOutgoing) {
             viewModel.getOutgoingRequest()
         } else {
             viewModel.getIncomingRequest()
         }
 
-        requestLiveData.observe(viewLifecycleOwner) { items ->
+        viewLifecycleOwner.collectFlow(requestFlow) { items ->
             showEmptyView(items.isNullOrEmpty(), isOutgoing)
             adapter.submitList(items)
         }

@@ -205,13 +205,11 @@ class ContactListFragment : Fragment() {
     }
 
     private fun setupObservers() {
-
-
-        viewModel.getRecentlyAddedContacts().observe(viewLifecycleOwner) { items ->
+        viewLifecycleOwner.collectFlow(viewModel.getRecentlyAddedContacts()) { items ->
             recentlyAddedAdapter.submitList(items)
         }
 
-        viewModel.getContactsWithHeaders().observe(viewLifecycleOwner) { items ->
+        viewLifecycleOwner.collectFlow(viewModel.getContactsWithHeaders()) { items ->
             binding.listScroller.isVisible = items.size >= MIN_ITEMS_SCROLLBAR
             binding.viewEmpty.isVisible = items.isNullOrEmpty()
             contactsAdapter.submitList(items)

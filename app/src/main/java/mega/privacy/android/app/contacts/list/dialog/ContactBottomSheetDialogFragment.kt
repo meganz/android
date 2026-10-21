@@ -11,15 +11,19 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import coil3.asImage
 import coil3.load
 import coil3.request.transformations
 import coil3.transform.CircleCropTransformation
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
 import mega.privacy.android.app.activities.contract.SelectChatsToAttachActivityContract
 import mega.privacy.android.app.activities.contract.SelectFileToShareActivityContract
+import mega.privacy.android.app.arch.extensions.collectFlow
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.contacts.list.ContactListViewModel
 import mega.privacy.android.app.contacts.list.data.ContactItem
@@ -95,7 +99,8 @@ class ContactBottomSheetDialogFragment : BaseBottomSheetDialogFragment() {
         selectFileLauncher =
             registerForActivityResult(SelectFileToShareActivityContract()) { result ->
                 if (result != null) {
-                    viewModel.getContactEmail(userHandle).observe(viewLifecycleOwner) { email ->
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val email = viewModel.getContactEmail(userHandle).first()
                         val nodes = result.getLongArrayExtra(NODE_HANDLES)
                         if (nodes != null && nodes.isNotEmpty() && !email.isNullOrEmpty()) {
                             nodeAttachmentViewModel.attachNodesToChatByEmail(
@@ -111,7 +116,8 @@ class ContactBottomSheetDialogFragment : BaseBottomSheetDialogFragment() {
         selectChatLauncher =
             registerForActivityResult(SelectChatsToAttachActivityContract()) { result ->
                 if (result != null) {
-                    viewModel.getContactEmail(userHandle).observe(viewLifecycleOwner) { email ->
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val email = viewModel.getContactEmail(userHandle).first()
                         if (!email.isNullOrEmpty()) {
                             val chatIds = result.getLongArrayExtra(SELECTED_CHATS) ?: longArrayOf()
                             val userHandles =
@@ -143,14 +149,20 @@ class ContactBottomSheetDialogFragment : BaseBottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        viewModel.getContact(userHandle).observe(viewLifecycleOwner, ::showContactInfo)
-        viewModel.getContactEmail(userHandle).observe(viewLifecycleOwner) { contactEmail ->
-            contactEmail?.let {
-                setupButtons(it, userHandle)
+        var restoreRemoveContactDialog =
+            savedInstanceState?.getBoolean(STATE_SHOW_REMOVE_DIALOG) == true
+        viewLifecycleOwner.collectFlow(
+            viewModel.getContact(userHandle),
+            collectBlock = ::showContactInfo
+        )
+        viewLifecycleOwner.collectFlow(viewModel.getContactEmail(userHandle)) { contactEmail ->
+            setupButtons(contactEmail, userHandle)
 
-                if (savedInstanceState?.getBoolean(STATE_SHOW_REMOVE_DIALOG) == true) {
-                    showRemoveContactDialog(it)
-                }
+            // The collector runs again each time the view returns to STARTED, so the dialog
+            // must be restored only one time.
+            if (restoreRemoveContactDialog) {
+                restoreRemoveContactDialog = false
+                showRemoveContactDialog(contactEmail)
             }
         }
 

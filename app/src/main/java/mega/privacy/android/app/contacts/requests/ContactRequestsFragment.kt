@@ -8,13 +8,15 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.tabs.TabLayoutMediator
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
 import mega.privacy.android.app.contacts.ContactsActivity
 import mega.privacy.android.app.contacts.requests.adapter.ContactRequestPageAdapter
 import mega.privacy.android.app.contacts.requests.adapter.ContactRequestPageAdapter.Tabs
-import mega.privacy.android.app.data.extensions.observeOnce
 import mega.privacy.android.app.databinding.FragmentContactRequestsBinding
 import mega.privacy.android.app.utils.ColorUtils.setElevationWithColor
 import mega.privacy.android.app.utils.MenuUtils.setupSearchView
@@ -61,8 +63,8 @@ class ContactRequestsFragment : Fragment() {
             }
             setViewPagerPosition(position)
 
-            viewModel.getDefaultPagerPosition(isOutgoing).observeOnce { pagePosition ->
-                pagePosition?.let { setViewPagerPosition(it) }
+            viewLifecycleOwner.lifecycleScope.launch {
+                setViewPagerPosition(viewModel.getDefaultPagerPosition(isOutgoing).first())
             }
         }
     }

@@ -1,16 +1,15 @@
 package mega.privacy.android.app.contacts.list
 
 import android.content.Context
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.asLiveData
-import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -170,7 +169,7 @@ internal class ContactListViewModel @Inject constructor(
     private fun List<ContactItem.Data>.sortedAlphabetically(): List<ContactItem.Data> =
         sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, ContactItem.Data::getTitle))
 
-    fun getRecentlyAddedContacts(): LiveData<List<ContactItem>> =
+    fun getRecentlyAddedContacts(): Flow<List<ContactItem>> =
         combine(
             queryString,
             contacts
@@ -187,15 +186,14 @@ internal class ContactListViewModel @Inject constructor(
             } else {
                 emptyList()
             }
-        }.asLiveData()
+        }
 
-    fun getContactsWithHeaders(): LiveData<List<ContactItem>> =
-        contacts.asLiveData()
+    fun getContactsWithHeaders(): StateFlow<List<ContactItem>> =
+        contacts.asStateFlow()
 
-    fun getContact(userHandle: Long): LiveData<ContactItem.Data?> =
+    fun getContact(userHandle: Long): Flow<ContactItem.Data> =
         contacts.map { contact -> contact.find { it is ContactItem.Data && it.handle == userHandle } }
             .filterIsInstance<ContactItem.Data>()
-            .asLiveData()
 
     /**
      * Get chat room ID
@@ -338,6 +336,6 @@ internal class ContactListViewModel @Inject constructor(
         state.update { it.copy(showForceUpdateDialog = false) }
     }
 
-    fun getContactEmail(userHandle: Long) =
-        getContact(userHandle).map { it?.email }
+    fun getContactEmail(userHandle: Long): Flow<String> =
+        getContact(userHandle).map { it.email }
 }

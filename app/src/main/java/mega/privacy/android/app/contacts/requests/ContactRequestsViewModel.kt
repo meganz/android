@@ -1,8 +1,6 @@
 package mega.privacy.android.app.contacts.requests
 
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
@@ -82,15 +80,14 @@ internal class ContactRequestsViewModel @Inject constructor(
             }
         } ?: this
 
-    fun getIncomingRequest(): LiveData<List<ContactRequestItem>> =
-        _state.mapNotNull { (it as? ContactRequestsState.Data)?.incoming }.asLiveData()
+    fun getIncomingRequest(): Flow<List<ContactRequestItem>> =
+        _state.mapNotNull { (it as? ContactRequestsState.Data)?.incoming }
 
-    fun getOutgoingRequest(): LiveData<List<ContactRequestItem>> =
-        _state.mapNotNull { (it as? ContactRequestsState.Data)?.outGoing }.asLiveData()
+    fun getOutgoingRequest(): Flow<List<ContactRequestItem>> =
+        _state.mapNotNull { (it as? ContactRequestsState.Data)?.outGoing }
 
-    fun getContactRequest(requestHandle: Long): LiveData<ContactRequestItem?> =
+    fun getContactRequest(requestHandle: Long): Flow<ContactRequestItem> =
         _state.mapNotNull { (it as? ContactRequestsState.Data)?.items?.find { item -> item.handle == requestHandle } }
-            .asLiveData()
 
     /**
      * Select item
@@ -144,9 +141,9 @@ internal class ContactRequestsViewModel @Inject constructor(
      * Retrieve ViewPager's default position based on contact requests size and current outgoing value.
      *
      * @param isOutgoing    Whether the current view is for outgoing requests or not.
-     * @return              LiveData with ViewPager's desired position.
+     * @return              Flow with ViewPager's desired position.
      */
-    fun getDefaultPagerPosition(isOutgoing: Boolean): LiveData<Int> =
+    fun getDefaultPagerPosition(isOutgoing: Boolean): Flow<Int> =
         _state.map {
             when {
                 isOutgoing && it.hasOutgoing -> OUTGOING.ordinal
@@ -156,5 +153,5 @@ internal class ContactRequestsViewModel @Inject constructor(
                 isOutgoing -> OUTGOING.ordinal
                 else -> INCOMING.ordinal
             }
-        }.asLiveData(context = viewModelScope.coroutineContext)
+        }
 }
