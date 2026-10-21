@@ -258,14 +258,6 @@ interface MediaPlayerRepository {
     fun monitorPlaybackTimes(): Flow<Map<Long, PlaybackInformation>?>
 
     /**
-     * Get file url by node handle
-     *
-     * @param handle node handle
-     * @return local link
-     */
-    suspend fun getFileUrlByNodeHandle(handle: Long): String?
-
-    /**
      * Get subtitle file info list
      *
      * @param fileSuffix subtitle suffix

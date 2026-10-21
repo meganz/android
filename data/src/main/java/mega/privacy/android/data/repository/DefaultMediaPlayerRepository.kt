@@ -512,12 +512,6 @@ internal class DefaultMediaPlayerRepository @Inject constructor(
             }
         }
 
-    override suspend fun getFileUrlByNodeHandle(handle: Long): String? = withContext(ioDispatcher) {
-        megaApi.getMegaNodeByHandle(handle)?.let { node ->
-            megaApi.httpServerGetLocalLink(node)
-        }
-    }
-
     override suspend fun getSubtitleFileInfoList(fileSuffix: String) =
         withContext(ioDispatcher) {
             getMegaNodeByCategory(

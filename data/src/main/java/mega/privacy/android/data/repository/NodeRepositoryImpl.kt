@@ -1196,16 +1196,6 @@ internal class NodeRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getLocalLink(node: TypedNode): String? = withContext(ioDispatcher) {
-        runCatching {
-            megaNodeMapper(node)?.let { node ->
-                megaApiGateway.httpServerGetLocalLink(node)
-            }
-        }.onFailure {
-            Timber.e(it)
-        }.getOrNull()
-    }
-
     override suspend fun createFolder(name: String, parentNodeId: NodeId?) =
         withContext(ioDispatcher) {
             val parentMegaNode = when (parentNodeId) {

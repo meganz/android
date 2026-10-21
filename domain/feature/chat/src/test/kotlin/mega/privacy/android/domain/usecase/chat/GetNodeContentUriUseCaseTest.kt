@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.chat.ChatImageFile
-import mega.privacy.android.domain.repository.NodeRepository
+import mega.privacy.android.domain.repository.StreamingServerRepository
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerIsRunningUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerStartUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
@@ -22,7 +22,7 @@ import java.io.File
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class GetNodeContentUriUseCaseTest {
     private lateinit var underTest: GetNodeContentUriUseCase
-    private val nodeRepository: NodeRepository = mock()
+    private val streamingServerRepository: StreamingServerRepository = mock()
     private val getNodePreviewFileUseCase: GetNodePreviewFileUseCase = mock()
     private val httpServerStart: MegaApiHttpServerStartUseCase = mock()
     private val httpServerIsRunning: MegaApiHttpServerIsRunningUseCase = mock()
@@ -30,7 +30,7 @@ internal class GetNodeContentUriUseCaseTest {
     @BeforeAll
     fun setup() {
         underTest = GetNodeContentUriUseCase(
-            nodeRepository,
+            streamingServerRepository,
             getNodePreviewFileUseCase,
             httpServerStart,
             httpServerIsRunning
@@ -40,7 +40,7 @@ internal class GetNodeContentUriUseCaseTest {
     @BeforeEach
     fun resetMocks() {
         reset(
-            nodeRepository,
+            streamingServerRepository,
             getNodePreviewFileUseCase,
             httpServerStart,
             httpServerIsRunning
@@ -65,7 +65,7 @@ internal class GetNodeContentUriUseCaseTest {
         val chatFile = mock<ChatImageFile>()
         val link = "link"
         whenever(httpServerIsRunning()).thenReturn(0)
-        whenever(nodeRepository.getLocalLink(chatFile)).thenReturn(link)
+        whenever(streamingServerRepository.getFileStreamingUri(chatFile)).thenReturn(link)
         assertThat(underTest(chatFile)).isEqualTo(
             NodeContentUri.RemoteContentUri(
                 link,
@@ -81,7 +81,7 @@ internal class GetNodeContentUriUseCaseTest {
         val chatFile = mock<ChatImageFile>()
         val link = "link"
         whenever(httpServerIsRunning()).thenReturn(1)
-        whenever(nodeRepository.getLocalLink(chatFile)).thenReturn(link)
+        whenever(streamingServerRepository.getFileStreamingUri(chatFile)).thenReturn(link)
         assertThat(underTest(chatFile)).isEqualTo(
             NodeContentUri.RemoteContentUri(
                 link,

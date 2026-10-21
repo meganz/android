@@ -201,13 +201,6 @@ interface PhotosRepository {
     ): ImageNode?
 
     /**
-     * Get link url by typedFileNode
-     *
-     * @param typedFileNode
-     */
-    suspend fun getHttpServerLocalLink(typedFileNode: TypedFileNode): String?
-
-    /**
      * Check is hidden nodes onboarded
      */
     suspend fun isHiddenNodesOnboarded(): Boolean

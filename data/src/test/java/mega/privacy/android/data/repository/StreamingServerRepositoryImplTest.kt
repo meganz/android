@@ -8,12 +8,12 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.StreamingGateway
 import mega.privacy.android.data.mapper.FileTypeInfoMapper
+import mega.privacy.android.data.mapper.node.MegaNodeMapper
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.TextFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
-import mega.privacy.android.domain.entity.node.Node
-import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.repository.StreamingServerRepository
 import nz.mega.sdk.MegaNode
 import org.junit.Before
@@ -33,6 +33,7 @@ class StreamingServerRepositoryImplTest {
     private val megaApiGateway = mock<MegaApiGateway>()
     private val megaApiFolderGateway = mock<MegaApiFolderGateway>()
     private val fileTypeInfoMapper = mock<FileTypeInfoMapper>()
+    private val megaNodeMapper = mock<MegaNodeMapper>()
 
     private val videoFileTypeInfo =
         VideoFileTypeInfo(mimeType = "video/mp4", extension = "mp4", duration = 10.seconds)
@@ -48,6 +49,7 @@ class StreamingServerRepositoryImplTest {
             megaApiGateway = megaApiGateway,
             megaApiFolderGateway = megaApiFolderGateway,
             fileTypeInfoMapper = fileTypeInfoMapper,
+            megaNodeMapper = megaNodeMapper,
         )
     }
 
@@ -69,15 +71,45 @@ class StreamingServerRepositoryImplTest {
 
     @Test
     fun `test that local file url string is returned if node exists`() = runTest {
-        whenever(megaApiGateway.getMegaNodeByHandle(any())).thenReturn(mock())
-        whenever(fileTypeInfoMapper(any(), any())).thenReturn(textFileTypeInfo)
+        whenever(megaNodeMapper(any())).thenReturn(mock())
         val expected = "expectedUrl"
         whenever(streamingGateway.getLocalLink(any())).thenReturn(expected)
 
-        val actual = underTest.getFileStreamingUri(stubNode(name = "notes.txt"))
+        val actual = underTest.getFileStreamingUri(stubNode(type = textFileTypeInfo))
 
         assertThat(actual).isEqualTo(expected)
     }
+
+    @Test
+    fun `test that getFileStreamingUri returns null when the node mapper fails`() = runTest {
+        whenever(megaNodeMapper(any())).thenThrow(IllegalStateException("Invalid type"))
+
+        val actual = underTest.getFileStreamingUri(stubNode(type = audioFileTypeInfo))
+
+        assertThat(actual).isNull()
+    }
+
+    @Test
+    fun `test that isLastStreamedContentMedia is true when audio was streamed for a typed node`() =
+        runTest {
+            whenever(megaNodeMapper(any())).thenReturn(mock())
+
+            underTest.getFileStreamingUri(stubNode(type = audioFileTypeInfo))
+
+            assertThat(underTest.isLastStreamedContentMedia()).isTrue()
+        }
+
+    @Test
+    fun `test that isLastStreamedContentMedia is unchanged when the node cannot be resolved`() =
+        runTest {
+            stubStreamingByHandle(name = "clip.mp4", fileTypeInfo = videoFileTypeInfo)
+            underTest.getFileStreamingUri(nodeHandle = 1L)
+            whenever(megaNodeMapper(any())).thenReturn(null)
+
+            underTest.getFileStreamingUri(stubNode(type = textFileTypeInfo))
+
+            assertThat(underTest.isLastStreamedContentMedia()).isTrue()
+        }
 
     @Test
     fun `test that isLastStreamedContentMedia is false when nothing has been streamed`() {
@@ -106,10 +138,9 @@ class StreamingServerRepositoryImplTest {
 
     @Test
     fun `test that isLastStreamedContentMedia is false when a text file was streamed`() = runTest {
-        whenever(megaApiGateway.getMegaNodeByHandle(any())).thenReturn(mock())
-        whenever(fileTypeInfoMapper(any(), any())).thenReturn(textFileTypeInfo)
+        whenever(megaNodeMapper(any())).thenReturn(mock())
 
-        underTest.getFileStreamingUri(stubNode(name = "notes.txt"))
+        underTest.getFileStreamingUri(stubNode(type = textFileTypeInfo))
 
         assertThat(underTest.isLastStreamedContentMedia()).isFalse()
     }
@@ -119,8 +150,8 @@ class StreamingServerRepositoryImplTest {
         stubStreamingByHandle(name = "clip.mp4", fileTypeInfo = videoFileTypeInfo)
         underTest.getFileStreamingUri(nodeHandle = 1L)
 
-        whenever(fileTypeInfoMapper(any(), any())).thenReturn(textFileTypeInfo)
-        underTest.getFileStreamingUri(stubNode(name = "notes.txt"))
+        whenever(megaNodeMapper(any())).thenReturn(mock())
+        underTest.getFileStreamingUri(stubNode(type = textFileTypeInfo))
 
         assertThat(underTest.isLastStreamedContentMedia()).isFalse()
     }
@@ -138,9 +169,8 @@ class StreamingServerRepositoryImplTest {
             assertThat(underTest.isLastStreamedContentMedia()).isTrue()
         }
 
-    private fun stubNode(name: String) = mock<Node> {
-        on { id }.thenReturn(NodeId(1L))
-        on { this.name }.thenReturn(name)
+    private fun stubNode(type: FileTypeInfo) = mock<TypedFileNode> {
+        on { this.type }.thenReturn(type)
     }
 
     private suspend fun stubStreamingByHandle(name: String, fileTypeInfo: FileTypeInfo) {

@@ -903,14 +903,6 @@ interface NodeRepository {
     suspend fun getOwnerNodeHandle(nodeId: NodeId): Long?
 
     /**
-     * Get local link
-     *
-     * @param node
-     * @return local link [String]
-     */
-    suspend fun getLocalLink(node: TypedNode): String?
-
-    /**
      * Create a Folder
      *
      * @param name the name of the folder

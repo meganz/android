@@ -24,7 +24,6 @@ import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.node.ImageNodeFileMapper
 import mega.privacy.android.data.mapper.node.ImageNodeMapper
 import mega.privacy.android.data.mapper.node.MegaNodeFromChatMessageMapper
-import mega.privacy.android.data.mapper.node.MegaNodeMapper
 import mega.privacy.android.data.mapper.node.TypedFileNodeToImageNodeMapper
 import mega.privacy.android.data.mapper.node.TypedNodeMapper
 import mega.privacy.android.data.mapper.photos.ContentConsumptionMegaStringMapMapper
@@ -100,7 +99,6 @@ class DefaultPhotosRepositoryTest {
     private val imageNodeFileMapper: ImageNodeFileMapper = mock()
     private val imageNodeMapper: ImageNodeMapper = mock()
     private val megaNodeFromChatMessageMapper: MegaNodeFromChatMessageMapper = mock()
-    private val megaNodeMapper: MegaNodeMapper = mock()
     private val timelineFilterPreferencesJSONMapper: TimelineFilterPreferencesJSONMapper = mock()
     private val contentConsumptionMegaStringMapMapper: ContentConsumptionMegaStringMapMapper =
         mock()
@@ -646,7 +644,6 @@ class DefaultPhotosRepositoryTest {
         megaNodeFromChatMessageMapper = megaNodeFromChatMessageMapper,
         cameraUploadsSettingsPreferenceGateway = cameraUploadsSettingsPreferenceGateway,
         sortOrderIntMapper = sortOrderIntMapper,
-        megaNodeMapper = megaNodeMapper,
         sensitivesMapper = megaStringMapSensitivesMapper,
         sensitivesRetriever = megaStringMapSensitivesRetriever,
         cancelTokenProvider = cancelTokenProvider,

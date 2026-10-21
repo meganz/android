@@ -50,7 +50,6 @@ import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.node.ImageNodeFileMapper
 import mega.privacy.android.data.mapper.node.ImageNodeMapper
 import mega.privacy.android.data.mapper.node.MegaNodeFromChatMessageMapper
-import mega.privacy.android.data.mapper.node.MegaNodeMapper
 import mega.privacy.android.data.mapper.node.TypedFileNodeToImageNodeMapper
 import mega.privacy.android.data.mapper.node.TypedNodeMapper
 import mega.privacy.android.data.mapper.photos.ContentConsumptionMegaStringMapMapper
@@ -128,7 +127,6 @@ internal class DefaultPhotosRepository @Inject constructor(
     private val megaNodeFromChatMessageMapper: MegaNodeFromChatMessageMapper,
     private val cameraUploadsSettingsPreferenceGateway: CameraUploadsSettingsPreferenceGateway,
     private val sortOrderIntMapper: SortOrderIntMapper,
-    private val megaNodeMapper: MegaNodeMapper,
     private val megaSearchFilterMapper: MegaSearchFilterMapper,
     private val megaSearchPageMapper: MegaSearchPageMapper,
     private val cancelTokenProvider: CancelTokenProvider,
@@ -1165,11 +1163,6 @@ internal class DefaultPhotosRepository @Inject constructor(
                     null
                 }
             }
-        }
-
-    override suspend fun getHttpServerLocalLink(typedFileNode: TypedFileNode): String? =
-        withContext(ioDispatcher) {
-            megaNodeMapper(typedFileNode)?.let { megaApiFacade.httpServerGetLocalLink(it) }
         }
 
     override suspend fun isHiddenNodesOnboarded(): Boolean = withContext(ioDispatcher) {

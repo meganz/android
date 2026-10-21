@@ -1,6 +1,6 @@
 package mega.privacy.android.domain.repository
 
-import mega.privacy.android.domain.entity.node.Node
+import mega.privacy.android.domain.entity.node.TypedFileNode
 
 /**
  * Streaming server repository
@@ -28,10 +28,13 @@ interface StreamingServerRepository {
     /**
      * Get file streaming uri for a node
      *
+     * The node is mapped to an SDK node according to its subclass (for example `ChatFile` or
+     * `PublicLinkFile`), so that chat attachments and public link nodes also get a streaming URI.
+     *
      * @param node
      * @return local url string if found
      */
-    suspend fun getFileStreamingUri(node: Node): String?
+    suspend fun getFileStreamingUri(node: TypedFileNode): String?
 
     /**
      * Get file streaming uri for a node handle

@@ -6,12 +6,14 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.StreamingGateway
 import mega.privacy.android.data.mapper.FileTypeInfoMapper
+import mega.privacy.android.data.mapper.node.MegaNodeMapper
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
-import mega.privacy.android.domain.entity.node.Node
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.StreamingServerRepository
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,12 +27,13 @@ import javax.inject.Singleton
  * @constructor Create empty Streaming server repository impl
  */
 @Singleton
-class StreamingServerRepositoryImpl @Inject constructor(
+internal class StreamingServerRepositoryImpl @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val streamingGateway: StreamingGateway,
     private val megaApiGateway: MegaApiGateway,
     private val megaApiFolderGateway: MegaApiFolderGateway,
     private val fileTypeInfoMapper: FileTypeInfoMapper,
+    private val megaNodeMapper: MegaNodeMapper,
 ) : StreamingServerRepository {
 
     @Volatile
@@ -54,11 +57,15 @@ class StreamingServerRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getFileStreamingUri(node: Node) = withContext(ioDispatcher) {
-        megaApiGateway.getMegaNodeByHandle(node.id.longValue)?.let {
-            recordStreamedContentType(node.name)
-            streamingGateway.getLocalLink(it)
-        }
+    override suspend fun getFileStreamingUri(node: TypedFileNode) = withContext(ioDispatcher) {
+        runCatching {
+            megaNodeMapper(node)?.let {
+                lastStreamedContentType = node.type
+                streamingGateway.getLocalLink(it)
+            }
+        }.onFailure {
+            Timber.e(it)
+        }.getOrNull()
     }
 
     override suspend fun getFileStreamingUri(nodeHandle: Long) = withContext(ioDispatcher) {
