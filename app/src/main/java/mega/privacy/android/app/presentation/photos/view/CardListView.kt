@@ -36,6 +36,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import mega.privacy.android.app.R
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.domain.entity.photos.DateCard
 import mega.privacy.android.domain.entity.photos.DateCardCount
 import mega.privacy.android.app.presentation.photos.model.PhotoDownload
@@ -126,6 +127,9 @@ fun CardListView(
                             model = ImageRequest.Builder(LocalContext.current)
                                 .data(imageState.value)
                                 .crossfade(true)
+                                .sensitiveBlur(
+                                    shouldApplySensitiveMode && (photo.isSensitive || photo.isSensitiveInherited)
+                                )
                                 .build(),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,

@@ -25,6 +25,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import mega.privacy.android.core.R
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.original.core.ui.controls.lists.GenericTwoLineListItem
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
@@ -126,6 +127,7 @@ private fun QueueThumbnailView(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(thumbnailData)
                     .crossfade(true)
+                    .sensitiveBlur(isSensitive)
                     .build(),
                 contentDescription = "Thumbnail",
                 placeholder = painterResource(id = icon),

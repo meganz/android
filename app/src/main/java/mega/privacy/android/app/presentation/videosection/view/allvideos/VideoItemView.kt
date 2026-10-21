@@ -57,6 +57,7 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.app.R
 import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
 import mega.privacy.android.core.R as coreR
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.original.core.ui.controls.lists.TagsRow
 import mega.privacy.android.shared.original.core.ui.controls.text.HighlightedText
@@ -116,7 +117,8 @@ internal fun VideoItemView(
                 .blur(16.dp.takeIf { isSensitive } ?: 0.dp),
             thumbnailData = thumbnailData,
             duration = durationInSecondsTextMapper(duration),
-            isFavourite = isFavourite
+            isFavourite = isFavourite,
+            isSensitive = isSensitive,
         )
 
         VideoInfoView(
@@ -160,6 +162,7 @@ internal fun VideoThumbnailView(
     thumbnailData: Any?,
     duration: String,
     isFavourite: Boolean,
+    isSensitive: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -176,6 +179,7 @@ internal fun VideoThumbnailView(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(thumbnailData)
                 .crossfade(true)
+                .sensitiveBlur(isSensitive)
                 .build(),
             contentDescription = VIDEO_ITEM_THUMBNAIL_CONTENT_DESCRIPTION,
             placeholder = painterResource(id = icon),

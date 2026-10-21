@@ -40,6 +40,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.icon.pack.IconPack
 
 @Composable
@@ -90,6 +91,7 @@ fun AlbumGridItem(
                     .Builder(LocalContext.current)
                     .data(coverImage)
                     .crossfade(true)
+                    .sensitiveBlur(isSensitive)
                     .build(),
                 contentDescription = title.full,
                 placeholder = placeholder,

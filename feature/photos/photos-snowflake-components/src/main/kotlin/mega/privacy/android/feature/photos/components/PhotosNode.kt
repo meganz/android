@@ -46,6 +46,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.domain.entity.photos.thumbnail.MediaThumbnailRequest
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.icon.pack.R
@@ -191,10 +192,12 @@ private fun BasicPhotosNode(
     onLongClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val request = remember(thumbnailRequest) {
+    val isBlurred = isSensitive && !isTakenDown
+    val request = remember(thumbnailRequest, isBlurred) {
         ImageRequest.Builder(context)
             .data(thumbnailRequest)
             .crossfade(enable = true)
+            .sensitiveBlur(isBlurred)
             .build()
     }
     val asyncPainter = rememberAsyncImagePainter(model = request)
@@ -230,7 +233,7 @@ private fun BasicPhotosNode(
                 .conditional(!enabled) {
                     this.alpha(0.5f)
                 }
-                .conditional(isSensitive && !isTakenDown) {
+                .conditional(isBlurred) {
                     this
                         .alpha(0.5f)
                         .blur(16.dp)

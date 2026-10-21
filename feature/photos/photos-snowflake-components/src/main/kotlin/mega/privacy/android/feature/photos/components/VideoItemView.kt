@@ -58,6 +58,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.SupportColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.nodes.dialog.TakeDownDialog
@@ -118,7 +119,8 @@ fun VideoItemView(
                 .blur(16.dp.takeIf { isSensitive } ?: 0.dp),
             thumbnailData = thumbnailData,
             duration = duration,
-            isFavourite = isFavourite
+            isFavourite = isFavourite,
+            isSensitive = isSensitive,
         )
 
         VideoInfoView(
@@ -180,6 +182,7 @@ internal fun VideoThumbnailView(
     duration: String,
     isFavourite: Boolean,
     modifier: Modifier = Modifier,
+    isSensitive: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -195,6 +198,7 @@ internal fun VideoThumbnailView(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(thumbnailData)
                 .crossfade(true)
+                .sensitiveBlur(isSensitive)
                 .build(),
             contentDescription = null,
             placeholder = painterResource(id = icon),

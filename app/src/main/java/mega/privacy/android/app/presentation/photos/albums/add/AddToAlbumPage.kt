@@ -44,6 +44,7 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.photos.albums.view.CreateNewAlbumDialog
 import mega.privacy.android.app.presentation.photos.model.PhotoDownload
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.photos.Album.UserAlbum
 import mega.privacy.android.feature.photos.presentation.timeline.component.AlbumListSkeletonView
@@ -197,6 +198,7 @@ private fun AlbumCard(
                         model = ImageRequest.Builder(context)
                             .data(coverData)
                             .crossfade(true)
+                            .sensitiveBlur(isCoverSensitive)
                             .build(),
                         contentDescription = null,
                         modifier = Modifier

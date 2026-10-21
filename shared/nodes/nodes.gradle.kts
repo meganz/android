@@ -40,6 +40,7 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":navigation"))
     implementation(project(":core:formatter"))
+    implementation(project(":core:ui-components:shared-components"))
     implementation(project(":resources:string-resources"))
     implementation(project(":resources:icon-pack"))
     implementation(project(":core:analytics:analytics-tracker"))

@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":resources:icon-pack"))
     implementation(project(":resources:string-resources"))
     implementation(project(":core:ui-components:node-components"))
+    implementation(project(":core:ui-components:shared-components"))
     implementation(project(":domain:core:common"))
     implementation(project(":shared:nodes"))
 

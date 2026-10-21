@@ -19,6 +19,7 @@ android {
 dependencies {
     lintChecks(project(":lint"))
 
+    implementation(project(":core:ui-components:shared-components"))
     implementation(project(":resources:icon-pack"))
     implementation(project(":shared:original-core-ui"))
     testImplementation(project(":core-ui-test"))

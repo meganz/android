@@ -51,6 +51,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.photos.model.PhotoDownload
 import mega.privacy.android.app.utils.TimeUtils
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.domain.entity.photos.Photo
 import mega.privacy.android.domain.entity.photos.ZoomLevel
 import mega.privacy.android.icon.pack.IconPack
@@ -268,6 +269,9 @@ fun PhotoImageView(
                     .data(filePath)
                     .crossfade(true)
                     .diskCachePolicy(CachePolicy.ENABLED)
+                    .sensitiveBlur(
+                        shouldApplySensitiveMode && (photo.isSensitive || photo.isSensitiveInherited)
+                    )
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

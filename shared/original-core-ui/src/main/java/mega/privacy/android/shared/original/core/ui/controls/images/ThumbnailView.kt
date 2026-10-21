@@ -24,6 +24,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.error
 import coil3.request.placeholder
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.icon.pack.R
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import java.io.File
@@ -116,6 +117,7 @@ fun ThumbnailView(
  * @param defaultImage default image
  * @param modifier
  * @param contentScale content scale
+ * @param blurImage true to blur the image below API 31
  */
 @Composable
 @Deprecated("Use the version from core-ui library")
@@ -125,6 +127,7 @@ fun ThumbnailView(
     @DrawableRes defaultImage: Int,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
+    blurImage: Boolean = false,
     onSuccess: (Modifier) -> Modifier,
 ) {
     if (data != null) {
@@ -136,6 +139,7 @@ fun ThumbnailView(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(data)
                 .crossfade(true)
+                .sensitiveBlur(blurImage)
                 .error(defaultImage)
                 .placeholder(defaultImage)
                 .build(),

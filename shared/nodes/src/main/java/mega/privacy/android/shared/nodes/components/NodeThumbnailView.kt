@@ -32,6 +32,7 @@ import mega.android.core.ui.modifiers.conditional
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailUriRequest
 import mega.privacy.android.domain.entity.uri.UriPath
@@ -92,10 +93,11 @@ fun NodeThumbnailView(
 
     } else {
         val context = LocalContext.current
-        val imageRequest = remember(data, context, layoutType) {
+        val imageRequest = remember(data, context, layoutType, blurImage) {
             ImageRequest.Builder(context)
                 .data(data)
                 .crossfade(true)
+                .sensitiveBlur(blurImage)
                 .error(defaultImage)
                 .apply {
                     if (layoutType == ThumbnailLayoutType.List) {

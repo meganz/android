@@ -134,6 +134,7 @@ fun NodeGridViewItem(
                                 .testTag(THUMBNAIL_FILE_TEST_TAG),
                             contentDescription = name,
                             contentScale = ContentScale.Crop,
+                            blurImage = showBlurEffect && isSensitive,
                             onSuccess = { modifier ->
                                 if (!showBlurEffect) {
                                     modifier

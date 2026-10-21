@@ -67,6 +67,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.media.MediaAlbum
 import mega.privacy.android.domain.entity.node.NodeId
@@ -493,6 +494,7 @@ private fun PhotoCard(
                 model = ImageRequest.Builder(context)
                     .data(photoData)
                     .crossfade(true)
+                    .sensitiveBlur(isPhotoSensitive)
                     .build(),
                 contentDescription = null,
                 modifier = Modifier

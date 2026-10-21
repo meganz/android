@@ -142,6 +142,7 @@ fun NodeListViewItem(
                             data = thumbnailData,
                             defaultImage = icon,
                             contentDescription = "Thumbnail",
+                            blurImage = showBlurEffect && isSensitive,
                             onSuccess = { modifier ->
                                 if (!showBlurEffect) {
                                     modifier.size(48.dp)

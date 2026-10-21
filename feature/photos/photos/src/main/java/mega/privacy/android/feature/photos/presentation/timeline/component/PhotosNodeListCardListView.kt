@@ -34,6 +34,7 @@ import mega.android.core.ui.components.surface.SurfaceColor
 import mega.android.core.ui.modifiers.conditional
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.domain.entity.photos.thumbnail.MediaThumbnailRequest
 import mega.privacy.android.feature.photos.presentation.timeline.model.PhotosNodeListCard
 import mega.privacy.android.feature.photos.presentation.timeline.model.PhotosNodeListCardPeriod
@@ -82,11 +83,13 @@ internal fun PhotosNodeListCardListView(
                     .clip(shape = RoundedCornerShape(16.dp))
             ) {
                 val context = LocalContext.current
+                val isSensitiveBlur = isHiddenNodesEnabled && photo.isSensitive
                 val request = remember(
                     photo.id,
                     photo.thumbnailFilePath,
                     photo.previewFilePath,
                     photo.extension,
+                    isSensitiveBlur,
                 ) {
                     ImageRequest.Builder(context)
                         .data(
@@ -100,9 +103,9 @@ internal fun PhotosNodeListCardListView(
                             )
                         )
                         .crossfade(enable = true)
+                        .sensitiveBlur(isSensitiveBlur)
                         .build()
                 }
-                val isSensitiveBlur = isHiddenNodesEnabled && photo.isSensitive
                 BoxSurface(
                     modifier = Modifier
                         .fillMaxWidth()

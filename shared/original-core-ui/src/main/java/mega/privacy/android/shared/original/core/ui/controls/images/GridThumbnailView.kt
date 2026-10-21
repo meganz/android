@@ -23,6 +23,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.error
 import coil3.request.placeholder
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.icon.pack.R
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
 import java.io.File
@@ -89,6 +90,7 @@ fun GridThumbnailView(
     @DrawableRes defaultImage: Int,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
+    blurImage: Boolean = false,
     onSuccess: (Modifier) -> Modifier,
 ) {
     data?.let {
@@ -100,6 +102,7 @@ fun GridThumbnailView(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(data)
                 .crossfade(true)
+                .sensitiveBlur(blurImage)
                 .error(defaultImage)
                 .placeholder(defaultImage)
                 .build(),
