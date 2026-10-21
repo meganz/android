@@ -49,6 +49,9 @@ import mega.privacy.android.core.nodecomponents.action.clickhandler.UnhideAction
 import mega.privacy.android.core.nodecomponents.action.clickhandler.VerifyActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.VersionsActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.ViewInFolderActionClickHandler
+import mega.privacy.android.core.nodecomponents.action.info.FileNodeInfoOpener
+import mega.privacy.android.core.nodecomponents.action.info.OfflineNodeInfoOpener
+import mega.privacy.android.core.nodecomponents.di.NodeInfoOpenerModule
 import mega.privacy.android.core.nodecomponents.dialog.delete.MoveToRubbishOrDeleteDialogArgs
 import mega.privacy.android.core.nodecomponents.dialog.leaveshare.LeaveShareDialogNavKey
 import mega.privacy.android.core.nodecomponents.mapper.NodeHandlesToJsonMapper
@@ -130,6 +133,7 @@ import mega.privacy.android.navigation.destination.FileInfoNavKey
 import mega.privacy.android.navigation.destination.ImportNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.MoveNavKey
+import mega.privacy.android.navigation.destination.OfflineInfoNavKey
 import mega.privacy.android.navigation.destination.ShareLinkNavKey
 import mega.privacy.android.shared.nodes.dialog.removelink.RemoveNodeLinkDialogNavKey
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
@@ -1300,7 +1304,7 @@ class NodeActionClickHandlerTest {
     // InfoAction Tests
     @Test
     fun `test InfoAction canHandle returns true for InfoMenuAction`() {
-        val action = InfoActionClickHandler(mockMegaNavigator)
+        val action = infoActionClickHandler()
         val menuAction = mock<InfoMenuAction>()
 
         assertThat(action.canHandle(menuAction)).isTrue()
@@ -1308,7 +1312,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test that InfoAction handle navigates via FileInfoNavKey when navigationHandler is not null`() {
-        val action = InfoActionClickHandler(mockMegaNavigator)
+        val action = infoActionClickHandler()
         val menuAction = mock<InfoMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
@@ -1318,12 +1322,62 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test that InfoAction handle calls megaNavigator when navigationHandler is null`() {
-        val action = InfoActionClickHandler(mockMegaNavigator)
+        val action = infoActionClickHandler()
         val menuAction = mock<InfoMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProviderNoHandler)
 
         verify(mockMegaNavigator).openFileInfoActivity(mockContext, 123L)
+    }
+
+    @Test
+    fun `test that InfoAction handle navigates via FileInfoNavKey when the source is a cloud source`() {
+        whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.CLOUD_DRIVE)
+        val action = infoActionClickHandler()
+        val menuAction = mock<InfoMenuAction>()
+
+        action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
+
+        verify(mockNavigationHandler).navigate(FileInfoNavKey(nodeHandle = 123L))
+        verify(mockViewModel).dismiss()
+    }
+
+    @Test
+    fun `test that InfoAction handle navigates via OfflineInfoNavKey when the source is offline`() {
+        whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.OFFLINE)
+        val action = infoActionClickHandler()
+        val menuAction = mock<InfoMenuAction>()
+
+        action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
+
+        verify(mockNavigationHandler).navigate(OfflineInfoNavKey(handle = "123"))
+        verify(mockViewModel).dismiss()
+    }
+
+    @Test
+    fun `test that InfoAction handle does not open file info when the source is offline and navigationHandler is null`() {
+        whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.OFFLINE)
+        val action = infoActionClickHandler()
+        val menuAction = mock<InfoMenuAction>()
+
+        action.handle(menuAction, mockFileNode, mockSingleNodeActionProviderNoHandler)
+
+        verify(mockMegaNavigator, never()).openFileInfoActivity(any(), any())
+        verify(mockViewModel).dismiss()
+    }
+
+    private fun infoActionClickHandler(): InfoActionClickHandler {
+        val fileNodeInfoOpener = FileNodeInfoOpener(
+            megaNavigator = mockMegaNavigator,
+            supportedSourceTypes = NodeInfoOpenerModule.provideCloudNodeInfoSources(),
+        )
+        return InfoActionClickHandler(
+            openers = NodeInfoOpenerModule.provideNodeInfoOpeners(
+                fileNodeInfoOpener = fileNodeInfoOpener,
+                offlineNodeInfoOpener = OfflineNodeInfoOpener(),
+            ),
+            fileNodeInfoOpener = fileNodeInfoOpener,
+        )
     }
 
     @Test
@@ -2107,7 +2161,7 @@ class NodeActionClickHandlerTest {
                 mockMegaNavigator
             ).canHandle(wrongAction)
         ).isFalse()
-        assertThat(InfoActionClickHandler(mockMegaNavigator).canHandle(wrongAction)).isFalse()
+        assertThat(infoActionClickHandler().canHandle(wrongAction)).isFalse()
         assertThat(
             EditActionClickHandler(NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry())).canHandle(wrongAction)
         ).isFalse()
