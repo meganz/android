@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mega.privacy.android.app.providers.documentprovider.model.ChildrenSlot
 import mega.privacy.android.app.providers.documentprovider.model.CloudDriveDocumentRow
+import mega.privacy.android.app.providers.documentprovider.model.CloudDriveRootState
 import mega.privacy.android.app.providers.documentprovider.model.CloudDriveSessionState
 import mega.privacy.android.app.providers.documentprovider.model.DocumentSlot
 import mega.privacy.android.domain.entity.node.DefaultTypedFolderNode
@@ -325,6 +326,116 @@ class CloudDriveDocumentDataProviderTest {
         }
 
     // endregion sessionState
+
+    // region rootState
+
+    @Test
+    fun `test that rootState is NotLoggedIn when credentials null`() = runTest {
+        whenever(getAccountCredentialsUseCase()).thenReturn(null)
+        whenever(monitorUserCredentialsUseCase()).thenReturn(flowOf(null))
+
+        underTest.rootState.test {
+            skipItems(1) // skip Initialising
+            assertThat(awaitItem()).isEqualTo(CloudDriveRootState.NotLoggedIn)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @ParameterizedTest(name = "passcode lock enabled: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that rootState is LoggedIn and online when credentials exist`(
+        isPasscodeLockEnabled: Boolean,
+    ) = runTest {
+        whenever(getAccountCredentialsUseCase()).thenReturn(mockedCredentials)
+        whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(flowOf(isPasscodeLockEnabled))
+
+        underTest.rootState.test {
+            skipItems(1) // skip Initialising
+            assertThat(awaitItem()).isEqualTo(
+                CloudDriveRootState.LoggedIn("test@mega.co.nz", isOffline = false)
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that rootState is LoggedIn and offline when connectivity is lost`() = runTest {
+        whenever(getAccountCredentialsUseCase()).thenReturn(mockedCredentials)
+
+        underTest.rootState.test {
+            skipItems(1) // skip Initialising
+            awaitItem()
+            underTest.updateConnectivity(false)
+            assertThat(awaitItem()).isEqualTo(
+                CloudDriveRootState.LoggedIn("test@mega.co.nz", isOffline = true)
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that rootState does not log in when the root node is not loaded`() = runTest {
+        whenever(getRootNodeIdUseCase()).thenReturn(null)
+        whenever(getAccountCredentialsUseCase()).thenReturn(mockedCredentials)
+
+        underTest.rootState.test {
+            skipItems(1) // skip Initialising
+            awaitItem()
+            advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verifyNoInteractions(backgroundFastLoginUseCase, getRootNodeIdUseCase)
+    }
+
+    // endregion rootState
+
+    // region awaitResolvedSessionState
+
+    @Test
+    fun `test that awaitResolvedSessionState logs in and returns Ready when the root node loads after the fast login`() =
+        runTest {
+            whenever(getRootNodeIdUseCase()).thenReturn(null, ROOT_NODE_ID)
+            whenever(getAccountCredentialsUseCase()).thenReturn(mockedCredentials)
+
+            val state = underTest.awaitResolvedSessionState()
+
+            assertThat(state).isEqualTo(
+                CloudDriveSessionState.Ready(
+                    accountName = "test@mega.co.nz",
+                    rootNodeDocumentId = "$DOCUMENT_ID_PREFIX:${ROOT_NODE_ID.longValue}",
+                )
+            )
+            verify(backgroundFastLoginUseCase).invoke()
+        }
+
+    @Test
+    fun `test that awaitResolvedSessionState returns RootNodeNotLoaded when the root node does not load before the timeout`() =
+        runTest {
+            whenever(getRootNodeIdUseCase()).thenReturn(null)
+            whenever(getAccountCredentialsUseCase()).thenReturn(mockedCredentials)
+            underTest.sessionState.test {
+                skipItems(1) // skip Initialising
+                awaitItem()
+
+                assertThat(underTest.awaitResolvedSessionState())
+                    .isEqualTo(CloudDriveSessionState.RootNodeNotLoaded("test@mega.co.nz"))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that awaitResolvedSessionState returns NotLoggedIn without a fast login when credentials are null`() =
+        runTest {
+            whenever(getAccountCredentialsUseCase()).thenReturn(null)
+            whenever(monitorUserCredentialsUseCase()).thenReturn(flowOf(null))
+
+            assertThat(underTest.awaitResolvedSessionState())
+                .isEqualTo(CloudDriveSessionState.NotLoggedIn)
+            verifyNoInteractions(backgroundFastLoginUseCase)
+        }
+
+    // endregion awaitResolvedSessionState
 
     // region documentState
 

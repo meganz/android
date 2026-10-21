@@ -35,6 +35,7 @@ import mega.privacy.android.app.appstate.MegaActivityInternalLauncher
 import mega.privacy.android.app.providers.documentprovider.CloudDriveDocumentDataProvider.Companion.CLOUD_DRIVE_ROOT_ID
 import mega.privacy.android.app.providers.documentprovider.model.ChildrenSlot
 import mega.privacy.android.app.providers.documentprovider.model.CloudDriveDocumentRow
+import mega.privacy.android.app.providers.documentprovider.model.CloudDriveRootState
 import mega.privacy.android.app.providers.documentprovider.model.CloudDriveSessionState
 import mega.privacy.android.app.providers.documentprovider.model.DocumentSlot
 import mega.privacy.android.domain.qualifier.ApplicationScope
@@ -134,17 +135,19 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
         return true
     }
 
+    /**
+     * Uses [CloudDriveDocumentDataProvider.rootState], not `sessionState`, because DocumentsUI and
+     * the file pickers of other apps call this for every enabled provider. A `sessionState`
+     * subscriber would start a background fast login although the user did not open MEGA.
+     */
     override fun queryRoots(projection: Array<String>?): Cursor {
-        val session = dataProvider.sessionState.value
-        val summary = when (session) {
-            is CloudDriveSessionState.Ready -> session.accountName
-            is CloudDriveSessionState.PasscodeLockEnabled -> session.accountName
-            is CloudDriveSessionState.Offline -> session.accountName
-            is CloudDriveSessionState.RootNodeNotLoaded -> session.accountName
-            CloudDriveSessionState.NotLoggedIn -> getLoginToMEGAString()
-            CloudDriveSessionState.Initialising -> getLoadingString()
+        val rootState = dataProvider.rootState.value
+        val summary = when (rootState) {
+            is CloudDriveRootState.LoggedIn -> rootState.accountName
+            CloudDriveRootState.NotLoggedIn -> getLoginToMEGAString()
+            CloudDriveRootState.Initialising -> getLoadingString()
         }
-        val rootId = rootIdForSession(session)
+        val rootId = rootIdForState(rootState)
         val result =
             getMatrixCursor(resolveRootProjection(projection), withLoadingInfo = false).apply {
                 addRootRow(rootId, summary)
@@ -157,34 +160,19 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
 
     private fun listenForRootChanges() {
         rootNotifyJob?.cancel()
-        val before = dataProvider.sessionState.value
-        val wasLoggedIn = before.isLoggedIn
-        val wasOffline = before is CloudDriveSessionState.Offline
+        val before = dataProvider.rootState.value
         rootNotifyJob = applicationScope.launch {
-            dataProvider.sessionState.first { current ->
-                val isLoggedIn = current.isLoggedIn
-                val isOffline = current is CloudDriveSessionState.Offline
-                isLoggedIn != wasLoggedIn || isOffline != wasOffline
-            }
+            dataProvider.rootState.first { it != before }
             delay(NOTIFY_DELAY_MS)
             notifyRootChanged(CLOUD_DRIVE_ROOT_ID)
             notifyDocumentChanged(CLOUD_DRIVE_ROOT_ID)
         }
     }
 
-    private val CloudDriveSessionState.isLoggedIn: Boolean
-        get() = this is CloudDriveSessionState.Ready ||
-                this is CloudDriveSessionState.Offline ||
-                this is CloudDriveSessionState.PasscodeLockEnabled ||
-                this is CloudDriveSessionState.RootNodeNotLoaded
-
-    private fun rootIdForSession(session: CloudDriveSessionState): String = when (session) {
-        CloudDriveSessionState.NotLoggedIn -> LOGGED_OUT_ROOT_ID
-        CloudDriveSessionState.Initialising -> CLOUD_DRIVE_ROOT_ID
-        is CloudDriveSessionState.Ready -> accountScopedRootId(session.accountName)
-        is CloudDriveSessionState.PasscodeLockEnabled -> accountScopedRootId(session.accountName)
-        is CloudDriveSessionState.Offline -> accountScopedRootId(session.accountName)
-        is CloudDriveSessionState.RootNodeNotLoaded -> accountScopedRootId(session.accountName)
+    private fun rootIdForState(rootState: CloudDriveRootState): String = when (rootState) {
+        CloudDriveRootState.NotLoggedIn -> LOGGED_OUT_ROOT_ID
+        CloudDriveRootState.Initialising -> CLOUD_DRIVE_ROOT_ID
+        is CloudDriveRootState.LoggedIn -> accountScopedRootId(rootState.accountName)
     }
 
     private fun accountScopedRootId(accountName: String): String =
@@ -338,7 +326,7 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
 
         val isWrite = dataProvider.isPendingDocumentId(documentId)
 
-        when (dataProvider.sessionState.value) {
+        when (awaitResolvedSessionState(signal)) {
             CloudDriveSessionState.NotLoggedIn -> throwAuthenticationRequired()
             is CloudDriveSessionState.PasscodeLockEnabled ->
                 throw FileNotFoundException(getPasscodeLockEnabledString())
@@ -368,6 +356,27 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
         val file = resolveLocalFile(documentId, signal)
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
+
+    /**
+     * Returns the resolved session state for [openDocument]. An app that has a URI permission can
+     * call [openDocument] after a cold start, before any query has started the fast login. The
+     * wait starts the fast login, so that [openDocument] does not fail with "Node not found".
+     * Throws [OperationCanceledException] when [signal] is cancelled.
+     */
+    private fun awaitResolvedSessionState(signal: CancellationSignal?): CloudDriveSessionState =
+        try {
+            runBlocking(openDocumentDispatcher) {
+                val job = coroutineContext[Job]
+                signal?.setOnCancelListener { job?.cancel() }
+                try {
+                    dataProvider.awaitResolvedSessionState()
+                } finally {
+                    signal?.setOnCancelListener(null)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw OperationCanceledException(e.message)
+        }
 
     @Synchronized
     private fun trackFileOpenIfNew(documentId: String) {

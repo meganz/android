@@ -3,6 +3,25 @@ package mega.privacy.android.app.providers.documentprovider.model
 import androidx.compose.runtime.Stable
 
 /**
+ * State of the Cloud Drive root row. It is built from local state only (credentials, passcode
+ * lock, connectivity), so that `queryRoots` does not log in.
+ */
+@Stable
+sealed interface CloudDriveRootState {
+    /** Before the first credentials / passcode / connectivity read completes. */
+    data object Initialising : CloudDriveRootState
+
+    /** No credentials available. */
+    data object NotLoggedIn : CloudDriveRootState
+
+    /** Credentials available for [accountName]. [isOffline] is true without network connectivity. */
+    data class LoggedIn(
+        val accountName: String,
+        val isOffline: Boolean,
+    ) : CloudDriveRootState
+}
+
+/**
  * Session-level state of the Cloud Drive document provider, independent of any specific
  * document or children request. The provider uses this to decide auth prompts, offline
  * banners, and root cursor summary text.

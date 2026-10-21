@@ -21,9 +21,11 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mega.privacy.android.analytics.test.AnalyticsTestRule
+import mega.privacy.android.app.BuildConfig
 import mega.privacy.android.app.R
 import mega.privacy.android.app.providers.documentprovider.model.ChildrenSlot
 import mega.privacy.android.app.providers.documentprovider.model.CloudDriveDocumentRow
+import mega.privacy.android.app.providers.documentprovider.model.CloudDriveRootState
 import mega.privacy.android.app.providers.documentprovider.model.CloudDriveSessionState
 import mega.privacy.android.app.providers.documentprovider.model.DocumentSlot
 import mega.privacy.android.shared.resources.R as sharedR
@@ -35,12 +37,14 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.FileNotFoundException
@@ -64,6 +68,7 @@ class CloudDriveDocumentProviderTest {
 
     private val sessionState =
         MutableStateFlow<CloudDriveSessionState>(CloudDriveSessionState.Initialising)
+    private val rootState = MutableStateFlow<CloudDriveRootState>(CloudDriveRootState.Initialising)
     private val documentState = MutableStateFlow<DocumentSlot>(DocumentSlot.Idle)
     private val childrenState = MutableStateFlow<ChildrenSlot>(ChildrenSlot.Idle)
 
@@ -88,9 +93,13 @@ class CloudDriveDocumentProviderTest {
         Dispatchers.setMain(testDispatcher)
         testScope = TestScope(testDispatcher)
         sessionState.value = CloudDriveSessionState.Initialising
+        rootState.value = CloudDriveRootState.Initialising
         documentState.value = DocumentSlot.Idle
         childrenState.value = ChildrenSlot.Idle
         whenever(mockDataProvider.sessionState).thenReturn(sessionState)
+        whenever(mockDataProvider.rootState).thenReturn(rootState)
+        wheneverBlocking { mockDataProvider.awaitResolvedSessionState() }
+            .thenAnswer { sessionState.value }
         whenever(mockDataProvider.documentState).thenReturn(documentState)
         whenever(mockDataProvider.childrenState).thenReturn(childrenState)
         whenever(mockDataProvider.findCachedChildRow(any())).thenReturn(null)
@@ -139,9 +148,9 @@ class CloudDriveDocumentProviderTest {
     }
 
     @Test
-    fun `test that queryRoots returns one root row with account name when session is Ready`() =
+    fun `test that queryRoots returns one root row with account name when root state is LoggedIn`() =
         runTest {
-            setReadySession()
+            rootState.value = CloudDriveRootState.LoggedIn("test@mega.co.nz", isOffline = false)
             createProvider()
 
             val cursor: Cursor = underTest.queryRoots(null)
@@ -159,7 +168,7 @@ class CloudDriveDocumentProviderTest {
     @Test
     fun `test that queryRoots advertises zero root flags so DocumentsUI does not show create action`() =
         runTest {
-            setReadySession()
+            rootState.value = CloudDriveRootState.LoggedIn("test@mega.co.nz", isOffline = false)
             createProvider()
 
             val cursor: Cursor = underTest.queryRoots(null)
@@ -172,8 +181,8 @@ class CloudDriveDocumentProviderTest {
         }
 
     @Test
-    fun `test that queryRoots returns login summary when session is NotLoggedIn`() = runTest {
-        sessionState.value = CloudDriveSessionState.NotLoggedIn
+    fun `test that queryRoots returns login summary when root state is NotLoggedIn`() = runTest {
+        rootState.value = CloudDriveRootState.NotLoggedIn
         createProvider()
 
         val cursor: Cursor = underTest.queryRoots(null)
@@ -188,22 +197,9 @@ class CloudDriveDocumentProviderTest {
     }
 
     @Test
-    fun `test that queryRoots returns account summary when session is Offline`() = runTest {
-        sessionState.value = CloudDriveSessionState.Offline("test@mega.co.nz")
-        createProvider()
-
-        val cursor: Cursor = underTest.queryRoots(null)
-        assertThat(cursor.count).isEqualTo(1)
-        cursor.moveToFirst()
-        assertThat(cursor.getString(cursor.getColumnIndex(Root.COLUMN_SUMMARY)))
-            .isEqualTo("test@mega.co.nz")
-    }
-
-    @Test
-    fun `test that queryRoots returns account summary when session is PasscodeLockEnabled`() =
+    fun `test that queryRoots returns account summary when root state is LoggedIn and offline`() =
         runTest {
-            sessionState.value =
-                CloudDriveSessionState.PasscodeLockEnabled("test@mega.co.nz")
+            rootState.value = CloudDriveRootState.LoggedIn("test@mega.co.nz", isOffline = true)
             createProvider()
 
             val cursor: Cursor = underTest.queryRoots(null)
@@ -212,6 +208,48 @@ class CloudDriveDocumentProviderTest {
             assertThat(cursor.getString(cursor.getColumnIndex(Root.COLUMN_SUMMARY)))
                 .isEqualTo("test@mega.co.nz")
         }
+
+    @Test
+    fun `test that queryRoots returns loading summary when root state is Initialising`() =
+        runTest {
+            createProvider()
+
+            val cursor: Cursor = underTest.queryRoots(null)
+            assertThat(cursor.count).isEqualTo(1)
+            cursor.moveToFirst()
+            val expectedSummary = ApplicationProvider.getApplicationContext<Context>()
+                .getString(sharedR.string.photos_loading_indicator_text)
+            assertThat(cursor.getString(cursor.getColumnIndex(Root.COLUMN_SUMMARY)))
+                .isEqualTo(expectedSummary)
+            assertThat(cursor.getString(cursor.getColumnIndex(Root.COLUMN_ROOT_ID)))
+                .isEqualTo(CLOUD_DRIVE_ROOT_ID)
+        }
+
+    @Test
+    fun `test that queryRoots does not read sessionState`() = runTest {
+        rootState.value = CloudDriveRootState.LoggedIn("test@mega.co.nz", isOffline = false)
+        createProvider()
+
+        underTest.queryRoots(null)
+        testScheduler.advanceUntilIdle()
+
+        verify(mockDataProvider, never()).sessionState
+    }
+
+    @Test
+    fun `test that queryRoots notifies the roots uri when root state changes`() = runTest {
+        createProvider()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val rootsUri =
+            DocumentsContract.buildRootsUri(BuildConfig.CLOUD_DRIVE_DOCUMENT_PROVIDER_AUTHORITY)
+
+        underTest.queryRoots(null)
+        rootState.value = CloudDriveRootState.LoggedIn("test@mega.co.nz", isOffline = false)
+        testScheduler.advanceUntilIdle()
+
+        assertThat(shadowOf(context.contentResolver).notifiedUris.map { it.uri })
+            .contains(rootsUri)
+    }
 
     @Test
     fun `test that queryDocument throws exception when document id null`() = runTest {
@@ -750,6 +788,43 @@ class CloudDriveDocumentProviderTest {
                 assertThat(String(input.readBytes())).isEqualTo("hello")
             }
             verifyBlocking(mockDataProvider) { openDocumentFile("$CLOUD_DRIVE_ROOT_ID:123") }
+        }
+
+    @Test
+    fun `test that openDocument opens the file when the session resolves after a cold start`() =
+        runTest {
+            val tempFile = File.createTempFile("cloud_drive_doc", ".txt").apply {
+                writeText("hello")
+                deleteOnExit()
+            }
+            wheneverBlocking { mockDataProvider.awaitResolvedSessionState() }.thenReturn(
+                CloudDriveSessionState.Ready(
+                    accountName = "test@mega.co.nz",
+                    rootNodeDocumentId = ROOT_NODE_DOCUMENT_ID,
+                )
+            )
+            wheneverBlocking { mockDataProvider.openDocumentFile(any()) }.thenReturn(tempFile)
+            createProvider()
+
+            val pfd = underTest.openDocument("$CLOUD_DRIVE_ROOT_ID:123", "r", null)
+
+            ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
+                assertThat(String(input.readBytes())).isEqualTo("hello")
+            }
+            verifyBlocking(mockDataProvider) { awaitResolvedSessionState() }
+        }
+
+    @Test
+    fun `test that openDocument throws AuthenticationRequiredException when the resolved session is NotLoggedIn`() =
+        runTest {
+            setReadySession()
+            wheneverBlocking { mockDataProvider.awaitResolvedSessionState() }
+                .thenReturn(CloudDriveSessionState.NotLoggedIn)
+            createProvider()
+
+            assertThrows<AuthenticationRequiredException> {
+                underTest.openDocument("$CLOUD_DRIVE_ROOT_ID:123", "r", null)
+            }
         }
 
     @Test

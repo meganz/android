@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.app.providers.documentprovider.model.ChildrenSlot
 import mega.privacy.android.app.providers.documentprovider.model.CloudDriveDocumentRow
+import mega.privacy.android.app.providers.documentprovider.model.CloudDriveRootState
 import mega.privacy.android.app.providers.documentprovider.model.CloudDriveSessionState
 import mega.privacy.android.app.providers.documentprovider.model.DocumentSlot
 import mega.privacy.android.core.coroutine.asUiStateFlow
@@ -206,9 +207,10 @@ class CloudDriveDocumentDataProvider @Inject constructor(
     }
 
     // A flow in `combine` can emit the same value again, e.g. the passcode DataStore after a write
-    // on app stop. An equal `AppSession` must not restart the `flatMapLatest` inner flow, because
-    // the restart cancels a `BackgroundFastLoginUseCase` call that waits for the login mutex.
-    private fun monitorSessionState(): Flow<CloudDriveSessionState> =
+    // on app stop. An equal `AppSession` must not restart the `flatMapLatest` inner flow in
+    // `monitorSessionState`, because the restart cancels a `BackgroundFastLoginUseCase` call that
+    // waits for the login mutex.
+    private fun monitorAppSession(): Flow<AppSession> =
         combine(
             monitorPasscodeLockPreferenceUseCase.get()().catch {
                 Timber.e(it)
@@ -231,7 +233,40 @@ class CloudDriveDocumentDataProvider @Inject constructor(
                 !isConnected -> AppSession.Offline(accountName)
                 else -> AppSession.Ready(accountName)
             }
-        }.distinctUntilChanged().flatMapLatest { raw ->
+        }.distinctUntilChanged()
+
+    /**
+     * Root row state for `queryRoots`. [rootState] reads only local state and never starts the fast
+     * login, because DocumentsUI and the file pickers of other apps query the roots of every enabled
+     * provider, also when the user has not opened MEGA.
+     */
+    val rootState: StateFlow<CloudDriveRootState> by lazy {
+        monitorAppSession()
+            .map { session ->
+                when (session) {
+                    AppSession.NotLoggedIn -> CloudDriveRootState.NotLoggedIn
+                    is AppSession.PasscodeLockEnabled ->
+                        CloudDriveRootState.LoggedIn(session.accountName, isOffline = false)
+
+                    is AppSession.Offline ->
+                        CloudDriveRootState.LoggedIn(session.accountName, isOffline = true)
+
+                    is AppSession.Ready ->
+                        CloudDriveRootState.LoggedIn(session.accountName, isOffline = false)
+                }
+            }
+            .catch { e ->
+                Timber.e(e, "CloudDriveDocumentDataProvider rootState")
+                emit(CloudDriveRootState.NotLoggedIn)
+            }
+            .asUiStateFlow(
+                scope = applicationScope,
+                initialValue = CloudDriveRootState.Initialising,
+            )
+    }
+
+    private fun monitorSessionState(): Flow<CloudDriveSessionState> =
+        monitorAppSession().flatMapLatest { raw ->
             when (raw) {
                 AppSession.NotLoggedIn ->
                     flowOf<CloudDriveSessionState>(CloudDriveSessionState.NotLoggedIn)
@@ -477,6 +512,20 @@ class CloudDriveDocumentDataProvider @Inject constructor(
             childrenRequestFlow.emit(parentDocumentId)
         }
     }
+
+    /**
+     * Returns the value of [sessionState] when it is no longer [CloudDriveSessionState.Initialising]
+     * or [CloudDriveSessionState.RootNodeNotLoaded]. Collecting [sessionState] here starts the fast
+     * login when the root node is not loaded. Returns the current [sessionState] value when the wait
+     * takes longer than [SESSION_RESOLVE_TIMEOUT_MS].
+     */
+    suspend fun awaitResolvedSessionState(): CloudDriveSessionState =
+        withTimeoutOrNull(SESSION_RESOLVE_TIMEOUT_MS) {
+            sessionState.first {
+                it !is CloudDriveSessionState.Initialising &&
+                        it !is CloudDriveSessionState.RootNodeNotLoaded
+            }
+        } ?: sessionState.value
 
     fun refreshRootNode() {
         applicationScope.launch {
@@ -789,5 +838,9 @@ class CloudDriveDocumentDataProvider @Inject constructor(
         // Cap how long the upload watcher waits for the real node to surface; on timeout we
         // still drop the placeholder so the listing refreshes with whatever the SDK has.
         private const val UPLOAD_COMPLETION_TIMEOUT_MS = 30 * 60 * 1000L
+
+        // Cap how long openDocument blocks for the fast login after a cold start (20 s), so that
+        // the caller gets an error instead of a hang when the login cannot complete.
+        private const val SESSION_RESOLVE_TIMEOUT_MS = 20_000L
     }
 }
