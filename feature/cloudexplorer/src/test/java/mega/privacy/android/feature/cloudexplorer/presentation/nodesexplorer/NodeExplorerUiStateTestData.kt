@@ -7,6 +7,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 
 /** Builds a [NodeExplorerUiState.Data] with sensible defaults for tests. */
@@ -24,6 +25,7 @@ internal fun nodeExplorerDataState(
     navigateBack: StateEvent = consumed,
     folderName: LocalizedText = LocalizedText.Literal(""),
     isRoot: Boolean = true,
+    sortOptions: List<NodeSortOption> = NodeSortOption.getOptionsForSourceType(nodeSourceType),
 ) = NodeExplorerUiState.Data(
     currentFolderId = currentFolderId,
     nodeSourceType = nodeSourceType,
@@ -38,4 +40,5 @@ internal fun nodeExplorerDataState(
     navigateBack = navigateBack,
     folderName = folderName,
     isRoot = isRoot,
+    sortOptions = sortOptions,
 )

@@ -22,6 +22,8 @@ import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.Nod
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -50,6 +52,8 @@ class IncomingSharesExplorerViewModelTest {
     private val getIncomingSharesChildrenNodeUseCase = mock<GetIncomingSharesChildrenNodeUseCase>()
     private val searchUseCase = mock<SearchUseCase>()
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     @BeforeEach
     fun setUp() {
@@ -84,7 +88,22 @@ class IncomingSharesExplorerViewModelTest {
             searchUseCase = searchUseCase,
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
             getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>(),
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         )
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the incoming shares policy`() = runTest {
+        whenever { getIncomingSharesChildrenNodeUseCase(-1) } doReturn emptyList()
+
+        initViewModel()
+
+        viewModel.uiState.test {
+            assertThat(awaitDataUntil { true }.sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.INCOMING_SHARES].sortOptions
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

@@ -10,6 +10,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.feature.cloudexplorer.presentation.components.selectableNodeIds
 import mega.privacy.android.feature.cloudexplorer.presentation.components.visibleNodeItems
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.TabSignal
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 
 /**
@@ -36,6 +37,7 @@ sealed interface NodeExplorerUiState {
         val navigateBack: StateEvent,
         val folderName: LocalizedText,
         val isRoot: Boolean,
+        val sortOptions: List<NodeSortOption>,
     ) : NodeExplorerUiState
 }
 

@@ -23,6 +23,7 @@ import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.Nod
 import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.NodesResult
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -38,6 +39,7 @@ class IncomingSharesExplorerViewModel @Inject constructor(
     searchUseCase: SearchUseCase,
     nodeSourceTypeToSearchTargetMapper: NodeSourceTypeToSearchTargetMapper,
     private val getIncomingSharesChildrenNodeUseCase: GetIncomingSharesChildrenNodeUseCase,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : NodeExplorerSharedViewModel(
     monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
     monitorStorageStateUseCase = monitorStorageStateUseCase,
@@ -51,6 +53,7 @@ class IncomingSharesExplorerViewModel @Inject constructor(
         nodeId = NodeId(-1),
         nodeSourceType = NodeSourceType.INCOMING_SHARES,
     ),
+    sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.INCOMING_SHARES].sortOptions,
 ) {
 
     override val folderNameFlow: Flow<LocalizedText> = flowOf(LocalizedText.Literal(""))

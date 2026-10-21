@@ -32,6 +32,7 @@ import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -65,6 +66,7 @@ class NodeExplorerSharedViewModelTest {
     private val nodeId = NodeId(1234L)
     private val nodeSourceType = NodeSourceType.INCOMING_SHARES
     private val args = NodeExplorerSharedViewModel.Args(nodeId, nodeSourceType)
+    private val sortOptions = listOf(NodeSortOption.Size, NodeSortOption.Name)
 
     @BeforeEach
     fun setUp() {
@@ -99,6 +101,7 @@ class NodeExplorerSharedViewModelTest {
             searchUseCase = searchUseCase,
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
             args = args,
+            sortOptions = sortOptions,
         )
     }
 
@@ -113,6 +116,7 @@ class NodeExplorerSharedViewModelTest {
             val actual = awaitData()
             assertThat(actual.currentFolderId).isEqualTo(nodeId)
             assertThat(actual.nodeSourceType).isEqualTo(nodeSourceType)
+            assertThat(actual.sortOptions).isEqualTo(sortOptions)
             assertThat(actual.isStorageOverQuota).isFalse()
             assertThat(actual.isHiddenNodesEnabled).isFalse()
             assertThat(actual.showHiddenNodes).isFalse()
@@ -346,6 +350,7 @@ private class TestNodeExplorerSharedViewModel(
     searchUseCase: SearchUseCase,
     nodeSourceTypeToSearchTargetMapper: NodeSourceTypeToSearchTargetMapper,
     args: Args,
+    sortOptions: List<NodeSortOption>,
 ) : NodeExplorerSharedViewModel(
     monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
     monitorStorageStateUseCase = monitorStorageStateUseCase,
@@ -356,6 +361,7 @@ private class TestNodeExplorerSharedViewModel(
     searchUseCase = searchUseCase,
     nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
     args = args,
+    sortOptions = sortOptions,
 ) {
     var nodesResult = NodesResult(emptyList(), NodesLoadingState.FullyLoaded)
 

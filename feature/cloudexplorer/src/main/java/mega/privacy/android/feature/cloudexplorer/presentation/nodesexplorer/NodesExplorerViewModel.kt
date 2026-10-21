@@ -26,6 +26,7 @@ import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,6 +44,7 @@ class NodesExplorerViewModel @AssistedInject constructor(
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
     searchUseCase: SearchUseCase,
     nodeSourceTypeToSearchTargetMapper: NodeSourceTypeToSearchTargetMapper,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val args: Args,
 ) : NodeExplorerSharedViewModel(
     monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
@@ -54,6 +56,7 @@ class NodesExplorerViewModel @AssistedInject constructor(
     searchUseCase = searchUseCase,
     nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
     args = args,
+    sortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].folderSortOptions,
 ) {
 
     override val nodesFlow: Flow<NodesResult> = refreshSignal

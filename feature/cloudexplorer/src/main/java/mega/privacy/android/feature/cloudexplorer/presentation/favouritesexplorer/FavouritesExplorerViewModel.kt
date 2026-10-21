@@ -27,6 +27,7 @@ import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.Nod
 import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.NodesResult
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,6 +42,7 @@ class FavouritesExplorerViewModel @AssistedInject constructor(
     searchUseCase: SearchUseCase,
     nodeSourceTypeToSearchTargetMapper: NodeSourceTypeToSearchTargetMapper,
     private val getAllFavoritesUseCase: GetAllFavoritesUseCase,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val args: Args,
 ) : NodeExplorerSharedViewModel(
     monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
@@ -55,6 +57,7 @@ class FavouritesExplorerViewModel @AssistedInject constructor(
         nodeId = NodeId(-1),
         nodeSourceType = NodeSourceType.FAVOURITES,
     ),
+    sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.FAVOURITES].sortOptions,
 ) {
 
     // Favourites are served by an already-reactive use case, so no SDK node-update monitoring.

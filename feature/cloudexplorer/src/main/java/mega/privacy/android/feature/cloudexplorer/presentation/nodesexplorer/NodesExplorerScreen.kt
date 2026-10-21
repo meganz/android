@@ -57,6 +57,7 @@ import mega.privacy.android.shared.nodes.components.previewdata.previewFileNodeU
 import mega.privacy.android.shared.nodes.components.previewdata.previewFolderNodeUiItem
 import mega.privacy.android.shared.nodes.model.NodeHeaderItemUiState
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.nodes.selection.NodeSelectionState
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelectionState
@@ -384,6 +385,7 @@ internal fun previewNodeExplorerData(
     navigateBack = consumed,
     folderName = LocalizedText.Literal(""),
     isRoot = true,
+    sortOptions = NodeSortOption.getOptionsForSourceType(nodeSourceType),
 )
 
 internal const val NODES_EXPLORER_VIEW_TAG = "nodes_explorer_view"

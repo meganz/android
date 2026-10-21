@@ -41,6 +41,7 @@ import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import timber.log.Timber
 
@@ -48,6 +49,8 @@ import timber.log.Timber
  * Shared ViewModel for node explorer screens (cloud, incoming shares, favourites). Builds the whole
  * [uiState] reactively from the source's [nodesFlow] plus the shared monitors; subclasses only
  * supply how nodes are fetched plus the folder title/root flags.
+ *
+ * @param sortOptions the sort options that [NodeExplorerUiState.Data.sortOptions] exposes for this source
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 abstract class NodeExplorerSharedViewModel(
@@ -60,6 +63,7 @@ abstract class NodeExplorerSharedViewModel(
     private val searchUseCase: SearchUseCase,
     private val nodeSourceTypeToSearchTargetMapper: NodeSourceTypeToSearchTargetMapper,
     private val args: Args,
+    private val sortOptions: List<NodeSortOption>,
 ) : ViewModel() {
 
     /** Raw nodes for this source, with the current loading progress. */
@@ -189,6 +193,7 @@ abstract class NodeExplorerSharedViewModel(
                     navigateBack = navigateBack,
                     folderName = folderInfo.folderName,
                     isRoot = folderInfo.isRoot,
+                    sortOptions = sortOptions,
                 )
             }
         }.asUiStateFlow(viewModelScope, NodeExplorerUiState.Loading)

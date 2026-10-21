@@ -27,6 +27,8 @@ import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -59,6 +61,8 @@ class NodesExplorerViewModelTest {
     private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
     private val searchUseCase = mock<SearchUseCase>()
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val nodeId = NodeId(rootNodeHandle)
     private val nodeSourceType = NodeSourceType.CLOUD_DRIVE
@@ -93,7 +97,7 @@ class NodesExplorerViewModelTest {
         } doReturn emptyList()
     }
 
-    private fun initViewModel() {
+    private fun initViewModel(args: NodeExplorerSharedViewModel.Args = this.args) {
         viewModel = NodesExplorerViewModel(
             monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
             monitorStorageStateUseCase = monitorStorageStateUseCase,
@@ -107,8 +111,24 @@ class NodesExplorerViewModelTest {
             searchUseCase = searchUseCase,
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
             getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>(),
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             args = args,
         )
+    }
+
+    @Test
+    fun `test that sortOptions is the folderSortOptions of the node source policy`() = runTest {
+        val linksArgs = NodeExplorerSharedViewModel.Args(nodeId, NodeSourceType.LINKS)
+        whenever(monitorNodeUpdatesByIdUseCase(nodeId, NodeSourceType.LINKS)) doReturn emptyFlow()
+
+        initViewModel(linksArgs)
+
+        viewModel.uiState.test {
+            assertThat(awaitData().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.LINKS].folderSortOptions
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

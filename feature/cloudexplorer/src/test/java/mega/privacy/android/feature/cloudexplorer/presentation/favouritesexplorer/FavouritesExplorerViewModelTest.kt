@@ -27,6 +27,8 @@ import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.Nod
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -57,6 +59,8 @@ class FavouritesExplorerViewModelTest {
     private val getAllFavoritesUseCase = mock<GetAllFavoritesUseCase>()
     private val searchUseCase = mock<SearchUseCase>()
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     @BeforeEach
     fun setUp() {
@@ -91,11 +95,26 @@ class FavouritesExplorerViewModelTest {
             searchUseCase = searchUseCase,
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
             getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>(),
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             args = FavouritesExplorerViewModel.Args(showFiles),
         )
     }
 
     private fun nodeUiItem(node: TypedNode): NodeViewItem<TypedNode> = NodeViewItem(node = node)
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the favourites policy`() = runTest {
+        whenever(getAllFavoritesUseCase()) doReturn flowOf(emptyList())
+
+        initViewModel()
+
+        viewModel.uiState.test {
+            assertThat(awaitData().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.FAVOURITES].sortOptions
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `test that loadNodes passes only folder favourites as items when showFiles is false`() =
