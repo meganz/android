@@ -13,13 +13,19 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.node.NodeMapper
+import mega.privacy.android.data.mapper.node.TypedNodeMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
 import mega.privacy.android.data.mapper.search.MegaSearchPageMapper
+import mega.privacy.android.domain.entity.FolderTypeData
 import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodePage
+import mega.privacy.android.domain.entity.node.PageRequest
+import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.UnTypedNode
 import mega.privacy.android.domain.entity.search.SearchParameters
+import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.extension.getNodeMappingStrategy
 import mega.privacy.android.domain.extension.mapAsync
 import mega.privacy.android.domain.qualifier.IoDispatcher
@@ -28,6 +34,7 @@ import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
 import mega.privacy.android.domain.usecase.GetOthersSortOrder
 import nz.mega.sdk.MegaNode
+import nz.mega.sdk.MegaSearchFilter
 import nz.mega.sdk.MegaSearchPage
 import javax.inject.Inject
 
@@ -38,6 +45,8 @@ import javax.inject.Inject
  */
 internal class SearchRepositoryImpl @Inject constructor(
     private val nodeMapper: NodeMapper,
+    private val typedNodeMapper: TypedNodeMapper,
+    private val megaNodePaging: MegaNodePaging,
     private val sortOrderIntMapper: SortOrderIntMapper,
     private val cancelTokenProvider: CancelTokenProvider,
     private val getLinksSOrtOrderUseCase: GetLinksSortOrderUseCase,
@@ -57,30 +66,62 @@ internal class SearchRepositoryImpl @Inject constructor(
         order: SortOrder,
         parameters: SearchParameters,
     ): List<UnTypedNode> = withContext(ioDispatcher) {
-        val megaCancelToken = cancelTokenProvider.getOrCreateCancelToken()
-        val (query, searchTarget, searchCategory, modificationDate, creationDate, description, tag) = parameters
-        val queryFilter = megaSearchFilterMapper(
-            searchQuery = query,
-            parentHandle = nodeId ?: NodeId(-1L),
-            searchTarget = searchTarget,
-            searchCategory = searchCategory,
-            modificationDate = modificationDate,
-            creationDate = creationDate,
-            description = description,
-            tag = tag,
-            useAndForTextQuery = parameters.useAndForTextQuery
-                ?: (description == null && tag == null),
-        )
         val offlineItems = async { getAllOfflineNodeHandle() }
         val searchList = async {
             megaApiGateway.searchWithFilter(
-                filter = queryFilter,
+                filter = searchFilter(nodeId, parameters),
                 order = sortOrderIntMapper(order),
-                megaCancelToken = megaCancelToken,
+                megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
                 megaSearchPage = resultsLimitPage(),
             )
         }
         mapMegaNodesToUnTypedNodes(searchList.await(), offlineItems.await())
+    }
+
+    override suspend fun searchPage(
+        nodeId: NodeId?,
+        order: SortOrder,
+        parameters: SearchParameters,
+        page: PageRequest,
+        folderTypeData: FolderTypeData?,
+        sensitivityFilter: SensitivityFilterOption?,
+    ): NodePage<TypedNode> = withContext(ioDispatcher) {
+        val offlineItems = async { getAllOfflineNodeHandle() }
+        val fetched = megaApiGateway.searchWithFilter(
+            filter = searchFilter(nodeId, parameters, sensitivityFilter),
+            order = sortOrderIntMapper(order),
+            megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
+            megaSearchPage = megaNodePaging.requestFor(page),
+        )
+        megaNodePaging.pageOf(page, fetched).mapNodes { rows ->
+            typedNodeMapper(
+                megaNodes = rows,
+                folderTypeData = folderTypeData,
+                offlineItems = offlineItems.await(),
+            )
+        }
+    }
+
+    override suspend fun searchInFolderLinkPage(
+        nodeId: NodeId?,
+        order: SortOrder,
+        parameters: SearchParameters,
+        page: PageRequest,
+        sensitivityFilter: SensitivityFilterOption?,
+    ): NodePage<TypedNode> = withContext(ioDispatcher) {
+        val fetched = megaApiFolderGateway.search(
+            filter = searchFilter(nodeId, parameters, sensitivityFilter),
+            order = sortOrderIntMapper(order),
+            megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
+            megaSearchPage = megaNodePaging.requestFor(page),
+        )
+        megaNodePaging.pageOf(page, fetched).mapNodes { rows ->
+            typedNodeMapper(
+                megaNodes = rows,
+                folderTypeData = null,
+                fromFolderLink = true,
+            )
+        }
     }
 
     override suspend fun getChildren(
@@ -117,21 +158,8 @@ internal class SearchRepositoryImpl @Inject constructor(
         order: SortOrder,
         parameters: SearchParameters,
     ): List<UnTypedNode> = withContext(ioDispatcher) {
-        val (query, searchTarget, searchCategory, modificationDate, creationDate, description, tag) = parameters
-        val filter = megaSearchFilterMapper(
-            searchQuery = query,
-            parentHandle = nodeId ?: NodeId(-1L),
-            searchTarget = searchTarget,
-            searchCategory = searchCategory,
-            modificationDate = modificationDate,
-            creationDate = creationDate,
-            description = description,
-            tag = tag,
-            useAndForTextQuery = parameters.useAndForTextQuery
-                ?: (description == null && tag == null),
-        )
         megaApiFolderGateway.search(
-            filter = filter,
+            filter = searchFilter(nodeId, parameters),
             order = sortOrderIntMapper(order),
             megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
             megaSearchPage = resultsLimitPage(),
@@ -145,6 +173,25 @@ internal class SearchRepositoryImpl @Inject constructor(
      */
     private fun resultsLimitPage(): MegaSearchPage =
         megaSearchPageMapper(offset = 0, limit = MAX_SEARCH_RESULTS.toLong())
+
+    private fun searchFilter(
+        nodeId: NodeId?,
+        parameters: SearchParameters,
+        sensitivityFilter: SensitivityFilterOption? = null,
+    ): MegaSearchFilter =
+        megaSearchFilterMapper(
+            searchQuery = parameters.query,
+            parentHandle = nodeId ?: NodeId(-1L),
+            searchTarget = parameters.searchTarget,
+            searchCategory = parameters.searchCategory,
+            modificationDate = parameters.modificationDate,
+            creationDate = parameters.creationDate,
+            description = parameters.description,
+            tag = parameters.tag,
+            useAndForTextQuery = parameters.useAndForTextQuery
+                ?: (parameters.description == null && parameters.tag == null),
+            sensitivityFilter = sensitivityFilter,
+        )
 
     private suspend fun getAllOfflineNodeHandle() =
         megaLocalRoomGateway.getAllOfflineInfo().associateBy { it.handle }

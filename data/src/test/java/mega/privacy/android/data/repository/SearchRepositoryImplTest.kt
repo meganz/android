@@ -14,13 +14,16 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.node.NodeMapper
+import mega.privacy.android.data.mapper.node.TypedNodeMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
 import mega.privacy.android.data.mapper.search.MegaSearchPageMapper
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.PageRequest
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
+import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.repository.SearchRepository
 import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -46,6 +50,7 @@ import org.mockito.kotlin.whenever
 class SearchRepositoryImplTest {
     private lateinit var underTest: SearchRepository
     private val nodeMapper: NodeMapper = mock()
+    private val typedNodeMapper: TypedNodeMapper = mock()
     private val megaApiGateway: MegaApiGateway = mock()
     private val megaApiFolderGateway: MegaApiFolderGateway = mock()
     private val ioDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher()
@@ -74,6 +79,8 @@ class SearchRepositoryImplTest {
     fun setUp() {
         underTest = SearchRepositoryImpl(
             nodeMapper = nodeMapper,
+            typedNodeMapper = typedNodeMapper,
+            megaNodePaging = MegaNodePaging(megaSearchPageMapper),
             megaApiGateway = megaApiGateway,
             megaApiFolderGateway = megaApiFolderGateway,
             ioDispatcher = ioDispatcher,
@@ -385,6 +392,220 @@ class SearchRepositoryImplTest {
         whenever(recentSearchDao.monitorRecentSearches()).thenReturn(flowOf(entities))
         val result = underTest.monitorRecentSearches().first()
         assertThat(result).containsExactly("query1", "query2").inOrder()
+    }
+
+    @Test
+    fun `test that searchPage asks the sdk for one row more than the page limit`() = runTest {
+        stubPageQuery()
+        whenever(
+            megaApiGateway.searchWithFilter(
+                filter = anyOrNull(),
+                order = any(),
+                megaCancelToken = any(),
+                megaSearchPage = any(),
+            )
+        ).thenReturn(emptyList())
+
+        underTest.searchPage(
+            nodeId = nodeId,
+            order = SortOrder.ORDER_NONE,
+            parameters = SearchParameters(query = "query"),
+            page = PageRequest(offset = 40, limit = 20),
+            folderTypeData = null,
+            sensitivityFilter = null,
+        )
+
+        verify(megaSearchPageMapper).invoke(offset = 40L, limit = 21L)
+    }
+
+    @Test
+    fun `test that searchPage reports more rows when the sdk returns more than the page limit`() =
+        runTest {
+            stubPageQuery()
+            val sdkNodes = stubMappedNodes(3)
+            whenever(
+                megaApiGateway.searchWithFilter(
+                    filter = anyOrNull(),
+                    order = any(),
+                    megaCancelToken = any(),
+                    megaSearchPage = any(),
+                )
+            ).thenReturn(sdkNodes)
+
+            val actual = underTest.searchPage(
+                nodeId = nodeId,
+                order = SortOrder.ORDER_NONE,
+                parameters = SearchParameters(query = "query"),
+                page = PageRequest(offset = 10, limit = 2),
+                folderTypeData = null,
+                sensitivityFilter = null,
+            )
+
+            assertThat(actual.nodes).hasSize(2)
+            assertThat(actual.hasMore).isTrue()
+            assertThat(actual.nextOffset).isEqualTo(12)
+        }
+
+    @Test
+    fun `test that searchPage reports no more rows when the sdk returns fewer than it asked for`() =
+        runTest {
+            stubPageQuery()
+            val sdkNodes = stubMappedNodes(3)
+            whenever(
+                megaApiGateway.searchWithFilter(
+                    filter = anyOrNull(),
+                    order = any(),
+                    megaCancelToken = any(),
+                    megaSearchPage = any(),
+                )
+            ).thenReturn(sdkNodes)
+
+            val actual = underTest.searchPage(
+                nodeId = nodeId,
+                order = SortOrder.ORDER_NONE,
+                parameters = SearchParameters(query = "query"),
+                page = PageRequest(offset = 0, limit = 3),
+                folderTypeData = null,
+                sensitivityFilter = null,
+            )
+
+            assertThat(actual.nodes).hasSize(3)
+            assertThat(actual.hasMore).isFalse()
+            assertThat(actual.nextOffset).isEqualTo(3)
+        }
+
+    @Test
+    fun `test that searchInFolderLinkPage asks the folder link api for one row more than the page limit`() =
+        runTest {
+            stubPageQuery()
+            whenever(
+                megaApiFolderGateway.search(
+                    filter = anyOrNull(),
+                    order = any(),
+                    megaCancelToken = any(),
+                    megaSearchPage = any(),
+                )
+            ).thenReturn(emptyList())
+
+            underTest.searchInFolderLinkPage(
+                nodeId = nodeId,
+                order = SortOrder.ORDER_NONE,
+                parameters = SearchParameters(query = "query"),
+                page = PageRequest(offset = 80, limit = 40),
+                sensitivityFilter = null,
+            )
+
+            verify(megaSearchPageMapper).invoke(offset = 80L, limit = 41L)
+        }
+
+    @Test
+    fun `test that searchInFolderLinkPage reports more rows when the folder link api returns more than the page limit`() =
+        runTest {
+            stubPageQuery()
+            val sdkNodes = stubMappedNodes(2)
+            whenever(
+                megaApiFolderGateway.search(
+                    filter = anyOrNull(),
+                    order = any(),
+                    megaCancelToken = any(),
+                    megaSearchPage = any(),
+                )
+            ).thenReturn(sdkNodes)
+
+            val actual = underTest.searchInFolderLinkPage(
+                nodeId = nodeId,
+                order = SortOrder.ORDER_NONE,
+                parameters = SearchParameters(query = "query"),
+                page = PageRequest(offset = 5, limit = 1),
+                sensitivityFilter = null,
+            )
+
+            assertThat(actual.nodes).hasSize(1)
+            assertThat(actual.hasMore).isTrue()
+            assertThat(actual.nextOffset).isEqualTo(6)
+        }
+
+    @Test
+    fun `test that searchPage leaves sensitive nodes out of the sdk query when asked`() = runTest {
+        stubPageQuery()
+        whenever(
+            megaApiGateway.searchWithFilter(
+                filter = anyOrNull(),
+                order = any(),
+                megaCancelToken = any(),
+                megaSearchPage = any(),
+            )
+        ).thenReturn(emptyList())
+
+        underTest.searchPage(
+            nodeId = nodeId,
+            order = SortOrder.ORDER_NONE,
+            parameters = SearchParameters(query = "sensitive page"),
+            page = PageRequest(offset = 0, limit = 20),
+            folderTypeData = null,
+            sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+        )
+
+        verify(megsSearchFilterMapper).invoke(
+            searchQuery = "sensitive page",
+            parentHandle = nodeId,
+            sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+        )
+    }
+
+    @Test
+    fun `test that searchInFolderLinkPage leaves sensitive nodes out of the sdk query when asked`() =
+        runTest {
+            stubPageQuery()
+            whenever(
+                megaApiFolderGateway.search(
+                    filter = anyOrNull(),
+                    order = any(),
+                    megaCancelToken = any(),
+                    megaSearchPage = any(),
+                )
+            ).thenReturn(emptyList())
+
+            underTest.searchInFolderLinkPage(
+                nodeId = nodeId,
+                order = SortOrder.ORDER_NONE,
+                parameters = SearchParameters(query = "sensitive folder link page"),
+                page = PageRequest(offset = 0, limit = 20),
+                sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+            )
+
+            verify(megsSearchFilterMapper).invoke(
+                searchQuery = "sensitive folder link page",
+                parentHandle = nodeId,
+                sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+            )
+        }
+
+    private suspend fun stubPageQuery() {
+        whenever(sortOrderIntMapper(any(), any())).thenReturn(0)
+        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(megaCancelToken)
+        whenever(megaLocalRoomGateway.getAllOfflineInfo()).thenReturn(emptyList())
+    }
+
+    /**
+     * Returns [count] SDK nodes, which the typed node mapper maps one for one, so that the page
+     * carries them all.
+     */
+    private suspend fun stubMappedNodes(count: Int): List<MegaNode> {
+        whenever(
+            typedNodeMapper(
+                megaNodes = any(),
+                folderTypeData = anyOrNull(),
+                offlineItems = anyOrNull(),
+                fromFolderLink = any(),
+            )
+        ).thenAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            (invocation.arguments.first() as List<MegaNode>).map { typedNode }
+        }
+        return (0 until count).map { index ->
+            mock<MegaNode> { on { handle } doReturn index.toLong() }
+        }
     }
 
     companion object {

@@ -8,6 +8,8 @@ import mega.privacy.android.domain.entity.node.DefaultTypedFolderNode
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.domain.extension.getNodeMappingStrategy
+import mega.privacy.android.domain.extension.mapAsync
 import nz.mega.sdk.MegaNode
 import javax.inject.Inject
 
@@ -57,4 +59,29 @@ internal class TypedNodeMapper @Inject constructor(
             }
         }
     }
+
+    /**
+     * Converts the nodes of a page to [TypedNode]s, leaving out the nodes that cannot be mapped.
+     *
+     * The concurrency follows the list size, because a reconcile re-reads the whole loaded prefix
+     * and one call can then map several pages.
+     *
+     * @param megaNodes the rows of the page
+     * @param folderTypeData Pre-fetched data for folder type determination
+     * @param offlineItems the offline nodes by handle, null when the nodes have no offline state
+     * @param fromFolderLink Whether the nodes are from a folder link
+     */
+    suspend operator fun invoke(
+        megaNodes: List<MegaNode>,
+        folderTypeData: FolderTypeData?,
+        offlineItems: Map<String, Offline>? = null,
+        fromFolderLink: Boolean = false,
+    ): List<TypedNode> = megaNodes.mapAsync(getNodeMappingStrategy(megaNodes.size)) { megaNode ->
+        invoke(
+            megaNode = megaNode,
+            folderTypeData = folderTypeData,
+            offline = offlineItems?.get(megaNode.handle.toString()),
+            fromFolderLink = fromFolderLink,
+        )
+    }.filterNotNull()
 }

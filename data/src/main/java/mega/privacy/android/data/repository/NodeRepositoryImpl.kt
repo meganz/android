@@ -53,7 +53,6 @@ import mega.privacy.android.data.mapper.node.TypedNodeMapper
 import mega.privacy.android.data.mapper.node.label.NodeLabelIntMapper
 import mega.privacy.android.data.mapper.node.label.NodeLabelMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
-import mega.privacy.android.data.mapper.search.MegaSearchPageMapper
 import mega.privacy.android.data.mapper.shares.AccessPermissionIntMapper
 import mega.privacy.android.data.mapper.shares.AccessPermissionMapper
 import mega.privacy.android.data.mapper.shares.ShareDataMapper
@@ -151,7 +150,7 @@ internal class NodeRepositoryImpl @Inject constructor(
     private val megaNodeMapper: MegaNodeMapper,
     private val nodeLabelIntMapper: NodeLabelIntMapper,
     private val megaSearchFilterMapper: MegaSearchFilterMapper,
-    private val megaSearchPageMapper: MegaSearchPageMapper,
+    private val megaNodePaging: MegaNodePaging,
     private val cancelTokenProvider: CancelTokenProvider,
     private val workManagerGateway: WorkManagerGateway,
     private val stringListMapper: StringListMapper,
@@ -1435,30 +1434,19 @@ internal class NodeRepositoryImpl @Inject constructor(
             sensitivityFilter = sensitivityFilter,
         )
         val offlineItemsDiffer = async { getAllOfflineNodeHandle() }
-        // The SDK cannot count a filtered query, so one extra row tells whether more follow
         val fetched = megaApiGateway.getChildren(
             filter = filter,
             order = sortOrderIntMapper(order),
             megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
-            megaSearchPage = megaSearchPageMapper(
-                offset = page.offset.toLong(),
-                limit = page.limit.toLong() + 1,
-            ),
+            megaSearchPage = megaNodePaging.requestFor(page),
         )
-        val pageNodes = fetched.take(page.limit)
-        val offlineItems = offlineItemsDiffer.await()
-        val typedNodes = pageNodes.mapAsync(ConcurrencyStrategy.Parallel) { megaNode ->
+        megaNodePaging.pageOf(page, fetched).mapNodes { rows ->
             typedNodeMapper(
-                megaNode = megaNode,
+                megaNodes = rows,
                 folderTypeData = folderTypeData,
-                offline = offlineItems[megaNode.handle.toString()],
+                offlineItems = offlineItemsDiffer.await(),
             )
-        }.filterNotNull()
-        NodePage(
-            nodes = typedNodes,
-            nextOffset = page.offset + pageNodes.size,
-            hasMore = fetched.size > page.limit,
-        )
+        }
     }
 
     override suspend fun getFolderChildInfo(

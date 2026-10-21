@@ -44,8 +44,11 @@ class SearchUseCaseTest {
         favouritesRepository = favouritesRepository,
         sortFavouritesUseCase = sortFavouritesUseCase,
         addNodesTypeUseCase = addNodesTypeUseCase,
-        mapNodeToShareUseCase = mapNodeToShareUseCase,
-        nodeRepository = nodeRepository,
+        getSearchParentNodeIdUseCase = GetSearchParentNodeIdUseCase(searchRepository),
+        mapIncomingShareNodesUseCase = MapIncomingShareNodesUseCase(
+            nodeRepository = nodeRepository,
+            mapNodeToShareUseCase = mapNodeToShareUseCase,
+        ),
     )
 
     @Test

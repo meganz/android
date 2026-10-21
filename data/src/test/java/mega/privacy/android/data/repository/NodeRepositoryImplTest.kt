@@ -212,7 +212,7 @@ internal class NodeRepositoryImplTest {
             nodeLabelIntMapper = nodeLabelIntMapper,
             cancelTokenProvider = cancelTokenProvider,
             megaSearchFilterMapper = megaSearchFilterMapper,
-            megaSearchPageMapper = megaSearchPageMapper,
+            megaNodePaging = MegaNodePaging(megaSearchPageMapper),
             workManagerGateway = workManagerGateway,
             stringListMapper = stringListMapper,
             nodeLabelMapper = nodeLabelMapper,
@@ -2328,7 +2328,7 @@ internal class NodeRepositoryImplTest {
                 nodeLabelIntMapper = nodeLabelIntMapper,
                 cancelTokenProvider = cancelTokenProvider,
                 megaSearchFilterMapper = megaSearchFilterMapper,
-                megaSearchPageMapper = megaSearchPageMapper,
+                megaNodePaging = MegaNodePaging(megaSearchPageMapper),
                 workManagerGateway = workManagerGateway,
                 stringListMapper = stringListMapper,
                 nodeLabelMapper = nodeLabelMapper,
@@ -2543,12 +2543,14 @@ internal class NodeRepositoryImplTest {
         whenever(megaLocalRoomGateway.getAllOfflineInfo()).thenReturn(emptyList())
         whenever(
             typedNodeMapper(
-                megaNode = any(),
+                megaNodes = any(),
                 folderTypeData = anyOrNull(),
-                offline = anyOrNull(),
+                offlineItems = anyOrNull(),
                 fromFolderLink = any(),
-                requireSerializedData = any(),
             )
-        ).thenReturn(mock<TypedNode>())
+        ).thenAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            (invocation.arguments.first() as List<MegaNode>).map { mock<TypedNode>() }
+        }
     }
 }

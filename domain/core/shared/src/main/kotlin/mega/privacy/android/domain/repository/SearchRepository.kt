@@ -1,10 +1,15 @@
 package mega.privacy.android.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import mega.privacy.android.domain.entity.FolderTypeData
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodePage
+import mega.privacy.android.domain.entity.node.PageRequest
+import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.UnTypedNode
 import mega.privacy.android.domain.entity.search.SearchParameters
+import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 
 /**
  * Search Repository
@@ -25,6 +30,26 @@ interface SearchRepository {
     ): List<UnTypedNode>
 
     /**
+     * One page of a recursive search below [nodeId], typed and in the given order.
+     *
+     * @param nodeId where the search starts, null for the whole account
+     * @param order the order the SDK applies before it slices the page
+     * @param parameters the query and its filters
+     * @param page the offset and size of the page
+     * @param folderTypeData pre-fetched data for folder type determination
+     * @param sensitivityFilter optional filter to exclude sensitive (hidden) nodes via the SDK
+     *   search filter
+     */
+    suspend fun searchPage(
+        nodeId: NodeId?,
+        order: SortOrder,
+        parameters: SearchParameters,
+        page: PageRequest,
+        folderTypeData: FolderTypeData?,
+        sensitivityFilter: SensitivityFilterOption?,
+    ): NodePage<TypedNode>
+
+    /**
      * Get children of a node and return list of [UnTypedNode]
      * @param nodeId [NodeId] place to be searched
      * @param order [SortOrder] locally saved user selected sort order
@@ -35,6 +60,27 @@ interface SearchRepository {
         order: SortOrder,
         parameters: SearchParameters,
     ): List<UnTypedNode>
+
+    /**
+     * One page of a search inside a folder link, typed and in the given order.
+     *
+     * The nodes of a folder link belong to another account, so they carry no folder type of
+     * their own and no offline state.
+     *
+     * @param nodeId where the search starts
+     * @param order the order the SDK applies before it slices the page
+     * @param parameters the query and its filters
+     * @param page the offset and size of the page
+     * @param sensitivityFilter optional filter to exclude sensitive (hidden) nodes via the SDK
+     *   search filter
+     */
+    suspend fun searchInFolderLinkPage(
+        nodeId: NodeId?,
+        order: SortOrder,
+        parameters: SearchParameters,
+        page: PageRequest,
+        sensitivityFilter: SensitivityFilterOption?,
+    ): NodePage<TypedNode>
 
     /**
      * Search nodes in a folder link and return list of [UnTypedNode]
