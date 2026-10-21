@@ -31,7 +31,6 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSel
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeSourceType
-import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -56,6 +55,7 @@ import mega.privacy.android.shared.nodes.components.rememberDynamicSpanCount
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
+import mega.privacy.android.shared.nodes.selection.rememberPagedNodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.search.presentation.SearchShellScaffold
 import mega.privacy.android.shared.search.presentation.model.SearchEmptyContent
@@ -83,10 +83,18 @@ fun SearchScreen(
         viewModel = nodeOptionsActionViewModel,
         megaNavigator = megaNavigator,
     )
-    val selection = rememberNodeSelection(
-        items = uiState.items,
-        loadingState = uiState.nodesLoadingState,
-    )
+    // A paged search selects the loaded rows only, and prunes the selection after a re-read
+    val selection = if (uiState.isPaged) {
+        rememberPagedNodeSelection(
+            items = uiState.items,
+            reconcileVersion = uiState.reconcileVersion,
+        )
+    } else {
+        rememberNodeSelection(
+            items = uiState.items,
+            loadingState = uiState.nodesLoadingState,
+        )
+    }
     NodeSelectionActionsEffect(
         selection = selection,
         nodeSourceType = uiState.nodeSourceType,
@@ -176,7 +184,12 @@ fun SearchScreen(
             spanCount = spanCount,
             items = uiState.items,
             highlightText = uiState.searchedQuery,
-            isNextPageLoading = uiState.nodesLoadingState == NodesLoadingState.PartiallyLoaded,
+            isNextPageLoading = uiState.isNextPageLoading,
+            onRetryLoadMore = if (uiState.isNextPageFailed) {
+                { onAction(SearchUiAction.RetryLoadClicked) }
+            } else {
+                null
+            },
             onMenuClicked = { node ->
                 localKeyboardController?.hide()
                 navigationHandler.navigate(
@@ -217,6 +230,11 @@ fun SearchScreen(
             showSortOrder = false,
             showChangeViewType = false,
             nodeSelectionState = selection.state,
+            onVisibleRangeChanged = if (uiState.isPaged) {
+                { onAction(SearchUiAction.VisibleRangeChanged(it)) }
+            } else {
+                null
+            },
         )
     }
 

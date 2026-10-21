@@ -34,4 +34,16 @@ sealed interface SearchUiAction {
     data class SelectTag(val tag: String) : SearchUiAction
 
     data object ClearTagFilter : SearchUiAction
+
+    /**
+     * The item indices on screen changed, so that a paged list can load the rows ahead
+     *
+     * @property range the indices of the visible items
+     */
+    data class VisibleRangeChanged(val range: IntRange) : SearchUiAction
+
+    /**
+     * The user asked to load a page that failed again
+     */
+    data object RetryLoadClicked : SearchUiAction
 }

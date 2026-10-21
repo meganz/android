@@ -52,6 +52,15 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Paged search: search results load page by page instead of in one capped call
+     */
+    SearchPagination(
+        experimentName = "ascpg",
+        description = "Pagination in search screen",
+        defaultValue = false,
+    ),
+
+    /**
      * Reflects the state of an offline download while it is still running: the node is shown as
      * already available offline, and removing it from offline cancels its download.
      */

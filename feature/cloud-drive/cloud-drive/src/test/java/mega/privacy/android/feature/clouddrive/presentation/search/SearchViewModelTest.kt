@@ -1,38 +1,41 @@
 package mega.privacy.android.feature.clouddrive.presentation.search
 
-import app.cash.turbine.test
+import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.NodeInfo
+import mega.privacy.android.domain.entity.node.NodePage
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
-import mega.privacy.android.domain.entity.node.SortDirection
-import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.node.PageRequest
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
-import mega.privacy.android.domain.entity.search.DateFilterOption
 import mega.privacy.android.domain.entity.search.SearchCategory
+import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.entity.search.TypeFilterOption
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
-import mega.privacy.android.domain.usecase.canceltoken.CancelCancelTokenUseCase
+import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetPublicChildNodeFromIdUseCase
 import mega.privacy.android.domain.usecase.node.GetAllNodeTagsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
@@ -41,32 +44,29 @@ import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCas
 import mega.privacy.android.domain.usecase.search.ClearRecentSearchesUseCase
 import mega.privacy.android.domain.usecase.search.MonitorRecentSearchesUseCase
 import mega.privacy.android.domain.usecase.search.SaveRecentSearchUseCase
-import mega.privacy.android.domain.usecase.search.SearchUseCase
+import mega.privacy.android.domain.usecase.search.SearchNodesPageUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
+import mega.privacy.android.feature.clouddrive.presentation.search.SearchViewModel.Companion.PAGE_SIZE
+import mega.privacy.android.feature.clouddrive.presentation.search.mapper.SearchParametersMapper
 import mega.privacy.android.feature.clouddrive.presentation.search.mapper.SearchPlaceholderMapper
 import mega.privacy.android.feature.clouddrive.presentation.search.mapper.TypeFilterToSearchMapper
-import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchFilterResult
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchFilterType
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiAction
-import mega.privacy.android.feature.clouddrive.presentation.search.model.filterOptionsFor
+import mega.privacy.android.shared.nodes.components.previewdata.previewFileNodeUiItem
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
-import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.argThat
-import org.mockito.kotlin.atLeast
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -74,76 +74,169 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.wheneverBlocking
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SearchViewModelTest {
-    private val searchUseCase: SearchUseCase = mock()
-    private val cancelCancelTokenUseCase: CancelCancelTokenUseCase = mock()
-    private val nodeViewItemMapper: NodeViewItemMapper = mock()
-    private val typeFilterToSearchMapper: TypeFilterToSearchMapper = mock()
-    private val setCloudSortOrderUseCase: SetCloudSortOrder = mock()
-    private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
-    private val monitorSortCloudOrderUseCase: MonitorSortCloudOrderUseCase = mock()
-    private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
-    private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase = mock()
-    private val monitorNodeUpdatesByIdUseCase: MonitorNodeUpdatesByIdUseCase = mock()
-    private val setViewTypeUseCase: SetViewType = mock()
-    private val monitorViewTypeUseCase: MonitorViewType = mock()
-    private val nodeSourceTypeToSearchTargetMapper: NodeSourceTypeToSearchTargetMapper = mock()
-    private val searchPlaceholderMapper: SearchPlaceholderMapper = mock()
-    private val getNodeInfoByIdUseCase: GetNodeInfoByIdUseCase = mock()
-    private val saveRecentSearchUseCase: SaveRecentSearchUseCase = mock()
-    private val monitorRecentSearchesUseCase: MonitorRecentSearchesUseCase = mock()
-    private val clearRecentSearchesUseCase: ClearRecentSearchesUseCase = mock()
-    private val getAllNodeTagsUseCase: GetAllNodeTagsUseCase = mock()
-    private val getRootNodeIdUseCase: GetRootNodeIdUseCase = mock()
-    private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase = mock()
-    private val nodeSourceType = NodeSourceType.CLOUD_DRIVE
-    private val parentHandle = 123L
-    private val args = SearchViewModel.Args(
-        parentHandle = parentHandle,
-        nodeSourceType = nodeSourceType
+
+    private val searchNodesPageUseCase = mock<SearchNodesPageUseCase>()
+    private val typeFilterToSearchMapper = mock<TypeFilterToSearchMapper>()
+    private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val nodeViewItemMapper = mock<NodeViewItemMapper>()
+    private val setViewTypeUseCase = mock<SetViewType>()
+    private val monitorViewTypeUseCase = mock<MonitorViewType>()
+    private val monitorSortCloudOrderUseCase = mock<MonitorSortCloudOrderUseCase>()
+    private val nodeSortConfigurationUiMapper = mock<NodeSortConfigurationUiMapper>()
+    private val setCloudSortOrderUseCase = mock<SetCloudSortOrder>()
+    private val monitorHiddenNodesEnabledUseCase = mock<MonitorHiddenNodesEnabledUseCase>()
+    private val monitorShowHiddenItemsUseCase = mock<MonitorShowHiddenItemsUseCase>()
+    private val monitorNodeUpdatesByIdUseCase = mock<MonitorNodeUpdatesByIdUseCase>()
+    private val searchPlaceholderMapper = mock<SearchPlaceholderMapper>()
+    private val getNodeInfoByIdUseCase = mock<GetNodeInfoByIdUseCase>()
+    private val saveRecentSearchUseCase = mock<SaveRecentSearchUseCase>()
+    private val monitorRecentSearchesUseCase = mock<MonitorRecentSearchesUseCase>()
+    private val clearRecentSearchesUseCase = mock<ClearRecentSearchesUseCase>()
+    private val getAllNodeTagsUseCase = mock<GetAllNodeTagsUseCase>()
+    private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
+    private val getPublicChildNodeFromIdUseCase = mock<GetPublicChildNodeFromIdUseCase>()
+    private val getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>()
+
+    private val placeholder = LocalizedText.StringRes(sharedR.string.search_bar_placeholder_text)
+    private val nodeUpdates = MutableSharedFlow<NodeChanges>(extraBufferCapacity = 8)
+    private val sortOrders = MutableStateFlow(SortOrder.ORDER_DEFAULT_ASC)
+    private val hiddenNodesEnabled = MutableStateFlow(false)
+    private val showHiddenItems = MutableStateFlow(false)
+    private val requests = mutableListOf<Request>()
+    private var source: List<TypedNode> = emptyList()
+    private var failNextPage = false
+    private val createdViewModels = mutableListOf<SearchViewModel>()
+
+    /**
+     * One call of the paged search, with what the view model asked for
+     */
+    private data class Request(
+        val parameters: SearchParameters,
+        val sortOrder: SortOrder,
+        val excludeSensitives: Boolean,
+        val page: PageRequest,
     )
 
+    @BeforeEach
+    fun setUp() {
+        reset(
+            searchNodesPageUseCase, typeFilterToSearchMapper, nodeSourceTypeToSearchTargetMapper,
+            nodeViewItemMapper, setViewTypeUseCase, monitorViewTypeUseCase,
+            monitorSortCloudOrderUseCase, nodeSortConfigurationUiMapper, setCloudSortOrderUseCase,
+            monitorHiddenNodesEnabledUseCase, monitorShowHiddenItemsUseCase,
+            monitorNodeUpdatesByIdUseCase, searchPlaceholderMapper, getNodeInfoByIdUseCase,
+            saveRecentSearchUseCase, monitorRecentSearchesUseCase, clearRecentSearchesUseCase,
+            getAllNodeTagsUseCase, getRootNodeIdUseCase, getPublicChildNodeFromIdUseCase,
+            getContactVerificationWarningUseCase,
+        )
+        requests.clear()
+        failNextPage = false
+        source = nodes(1L..PAGE_SIZE + 10L)
+        sortOrders.value = SortOrder.ORDER_DEFAULT_ASC
+        hiddenNodesEnabled.value = false
+        showHiddenItems.value = false
+        stubDefaults()
+    }
+
+    /**
+     * A ViewModel's collectors outlive its test on the unconfined Main dispatcher and would keep
+     * reacting to the shared stub flows, so every ViewModel is cancelled when its test ends
+     */
     @AfterEach
     fun tearDown() {
-        reset(
-            searchUseCase,
-            cancelCancelTokenUseCase,
-            nodeViewItemMapper,
-            monitorNodeUpdatesByIdUseCase,
-            nodeSourceTypeToSearchTargetMapper,
-            saveRecentSearchUseCase,
-            monitorRecentSearchesUseCase,
-            clearRecentSearchesUseCase,
-            getAllNodeTagsUseCase,
-            getRootNodeIdUseCase,
-            getPublicChildNodeFromIdUseCase,
-            getNodeInfoByIdUseCase,
+        createdViewModels.forEach { it.viewModelScope.cancel() }
+        createdViewModels.clear()
+    }
+
+    private fun stubDefaults() {
+        whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
+        whenever(nodeSourceTypeToSearchTargetMapper(any())).thenReturn(SearchTarget.ROOT_NODES)
+        whenever(monitorViewTypeUseCase()).thenReturn(MutableStateFlow(ViewType.LIST))
+        whenever(monitorSortCloudOrderUseCase()).thenReturn(sortOrders)
+        whenever(nodeSortConfigurationUiMapper(any<SortOrder>(), any()))
+            .thenReturn(NodeSortConfiguration.default)
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(hiddenNodesEnabled)
+        whenever(monitorShowHiddenItemsUseCase()).thenReturn(showHiddenItems)
+        whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(nodeUpdates)
+        whenever(monitorRecentSearchesUseCase()).thenReturn(emptyFlow())
+        whenever(searchPlaceholderMapper(any(), anyOrNull()))
+            .thenReturn(placeholder)
+        wheneverBlocking { getRootNodeIdUseCase() }.thenReturn(NodeId(1L))
+        wheneverBlocking { getAllNodeTagsUseCase(any()) }.thenReturn(emptyList())
+        wheneverBlocking { getContactVerificationWarningUseCase() }.thenReturn(false)
+        wheneverBlocking {
+            nodeViewItemMapper(
+                nodeList = any(),
+                nodeSourceType = any(),
+                highlightedNodeId = anyOrNull(),
+                isHiddenNodesEnabled = any(),
+                highlightedNames = anyOrNull(),
+                isContactVerificationOn = any(),
+                isPublicNodes = any(),
+            )
+        }.thenAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            val nodes = invocation.arguments[0] as List<TypedNode>
+            nodes.map { node -> previewFileNodeUiItem(id = node.id.longValue).copy(node = node) }
+        }
+        wheneverBlocking {
+            searchNodesPageUseCase(any(), any(), any(), any(), any(), any())
+        }.thenAnswer { invocation ->
+            if (failNextPage) {
+                failNextPage = false
+                throw IllegalStateException("page failed")
+            }
+            val request = Request(
+                parameters = invocation.getArgument(2),
+                sortOrder = invocation.getArgument(3),
+                excludeSensitives = invocation.getArgument(4),
+                page = invocation.getArgument(5),
+            )
+            requests += request
+            pageOf(request.page)
+        }
+    }
+
+    private fun pageOf(page: PageRequest): NodePage<TypedNode> {
+        val rows = source.drop(page.offset).take(page.limit)
+        return NodePage(
+            nodes = rows,
+            nextOffset = page.offset + rows.size,
+            hasMore = source.size > page.offset + page.limit,
         )
     }
 
+    private fun nodes(ids: LongRange): List<TypedNode> =
+        ids.map { previewFileNodeUiItem(id = it).node }
+
     private fun createViewModel(
-        args: SearchViewModel.Args = this.args,
+        nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
     ) = SearchViewModel(
-        args = args,
-        searchUseCase = searchUseCase,
-        cancelCancelTokenUseCase = cancelCancelTokenUseCase,
+        args = SearchViewModel.Args(
+            parentHandle = -1L,
+            nodeSourceType = nodeSourceType,
+        ),
+        searchNodesPageUseCase = searchNodesPageUseCase,
+        searchParametersMapper = SearchParametersMapper(
+            typeFilterToSearchMapper = typeFilterToSearchMapper,
+            nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
+        ),
         nodeViewItemMapper = nodeViewItemMapper,
-        typeFilterToSearchMapper = typeFilterToSearchMapper,
-        setCloudSortOrderUseCase = setCloudSortOrderUseCase,
-        nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
-        monitorSortCloudOrderUseCase = monitorSortCloudOrderUseCase,
+        nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
         setViewTypeUseCase = setViewTypeUseCase,
         monitorViewTypeUseCase = monitorViewTypeUseCase,
-        monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
+        monitorSortCloudOrderUseCase = monitorSortCloudOrderUseCase,
+        nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
+        setCloudSortOrderUseCase = setCloudSortOrderUseCase,
         monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
+        monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
         monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
-        nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
         searchPlaceholderMapper = searchPlaceholderMapper,
         getNodeInfoByIdUseCase = getNodeInfoByIdUseCase,
         saveRecentSearchUseCase = saveRecentSearchUseCase,
@@ -152,1787 +245,427 @@ class SearchViewModelTest {
         getAllNodeTagsUseCase = getAllNodeTagsUseCase,
         getRootNodeIdUseCase = getRootNodeIdUseCase,
         getPublicChildNodeFromIdUseCase = getPublicChildNodeFromIdUseCase,
-    )
+        getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
+    ).also { createdViewModels += it }
 
-    private fun setupTestData(
-        items: List<TypedNode> = emptyList(),
-    ) {
-        val nodeItems = items.map { node -> NodeViewItem(node = node) }
-        runBlocking {
-            whenever(
-                nodeViewItemMapper(
-                    nodeList = any(),
-                    nodeSourceType = any(),
-                    highlightedNodeId = anyOrNull(),
-                    isHiddenNodesEnabled = any(),
-                    highlightedNames = anyOrNull(),
-                    isContactVerificationOn = any(),
-                    isPublicNodes = any(),
-                )
-            ).thenReturn(nodeItems)
-            whenever(searchUseCase(any(), any(), any())).thenReturn(items)
-        }
-
-        whenever(monitorViewTypeUseCase()).thenReturn(flowOf(ViewType.LIST))
-        whenever(monitorSortCloudOrderUseCase()).thenReturn(flowOf(SortOrder.ORDER_DEFAULT_ASC))
-        whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_DEFAULT_ASC)).thenReturn(
-            NodeSortConfiguration.default
-        )
-        whenever(
-            monitorNodeUpdatesByIdUseCase(
-                NodeId(parentHandle),
-                nodeSourceType,
-                acceptAllUpdates = true
-            )
-        ).thenReturn(flowOf())
-        whenever(nodeSourceTypeToSearchTargetMapper(any())).thenReturn(SearchTarget.ROOT_NODES)
-        runBlocking {
-            whenever(getNodeInfoByIdUseCase(any())).thenReturn(null)
-            whenever(
-                searchPlaceholderMapper(
-                    nodeSourceType = any(),
-                    nodeName = anyOrNull()
-                )
-            ).thenReturn(LocalizedText.StringRes(sharedR.string.search_bar_placeholder_text))
-        }
-        whenever(monitorRecentSearchesUseCase()).thenReturn(flowOf(emptyList()))
+    /** Keeps [SearchViewModel.uiState] collected so the pager's re-read gate is open */
+    private fun TestScope.observe(underTest: SearchViewModel) {
+        backgroundScope.launch { underTest.uiState.collect {} }
+        runCurrent()
     }
 
+    private fun SearchViewModel.search(text: String) =
+        processAction(SearchUiAction.UpdateSearchText(text))
+
+    private fun SearchViewModel.itemIds() = uiState.value.items.map { it.id.longValue }
+
     @Test
-    fun `test that initial state has empty search text and idle loading state`() = runTest {
+    fun `test that nothing is searched before a text, a tag or a filter is set`() = runTest {
         val underTest = createViewModel()
-
-        underTest.uiState.test {
-            val state = awaitItem()
-            assertThat(state.searchText).isEmpty()
-            assertThat(state.searchedQuery).isEmpty()
-            assertThat(state.items).isEmpty()
-            assertThat(state.nodesLoadingState).isEqualTo(NodesLoadingState.Idle)
-        }
-    }
-
-    @Test
-    fun `test that UpdateSearchText action updates searchText immediately`() = runTest {
-        val underTest = createViewModel()
-
-        underTest.uiState.test {
-            val initialState = awaitItem()
-            assertThat(initialState.searchText).isEmpty()
-
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-            val updatedState = awaitItem()
-            assertThat(updatedState.searchText).isEqualTo("test")
-        }
-    }
-
-    @Test
-    fun `test that search is performed after debounce time when query is not empty`() = runTest {
-        val typedFileNode = mock<TypedFileNode> {
-            on { id }.thenReturn(NodeId(123L))
-            on { name }.thenReturn("file.txt")
-        }
-        whenever(
-            searchUseCase(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        ).thenReturn(listOf(typedFileNode))
-        setupTestData(listOf(typedFileNode))
-
-        val underTest = createViewModel()
-
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-
-        underTest.uiState.test {
-            val state = awaitItem()
-            assertThat(state.items).hasSize(1)
-            assertThat(state.searchedQuery).isEqualTo("test")
-            assertThat(state.nodesLoadingState).isEqualTo(NodesLoadingState.FullyLoaded)
-        }
-    }
-
-    @Test
-    fun `test that sort order change shows loading state immediately when item count is large`() =
-        runTest {
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            val nodes = List(SearchViewModel.SORT_LOADING_ITEMS_THRESHOLD + 1) { typedFileNode }
-            setupTestData(nodes)
-            whenever(
-                searchUseCase(
-                    parentHandle = any(),
-                    nodeSourceType = any(),
-                    searchParameters = any(),
-                )
-            ).thenReturn(nodes).doSuspendableAnswer { awaitCancellation() }
-            val sortOrderFlow = MutableSharedFlow<SortOrder>()
-            whenever(monitorSortCloudOrderUseCase()).thenReturn(sortOrderFlow)
-            whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_MODIFICATION_DESC))
-                .thenReturn(NodeSortConfiguration.default)
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            underTest.uiState.test {
-                assertThat(awaitItem().nodesLoadingState)
-                    .isEqualTo(NodesLoadingState.FullyLoaded)
-
-                sortOrderFlow.emit(SortOrder.ORDER_MODIFICATION_DESC)
-                advanceUntilIdle()
-
-                val state = expectMostRecentItem()
-                assertThat(state.nodesLoadingState).isEqualTo(NodesLoadingState.Loading)
-                assertThat(state.items).isEmpty()
-            }
-        }
-
-    @Test
-    fun `test that sort order change keeps current results when item count is small`() =
-        runTest {
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            setupTestData(listOf(typedFileNode))
-            whenever(
-                searchUseCase(
-                    parentHandle = any(),
-                    nodeSourceType = any(),
-                    searchParameters = any(),
-                )
-            ).thenReturn(listOf(typedFileNode)).doSuspendableAnswer { awaitCancellation() }
-            val sortOrderFlow = MutableSharedFlow<SortOrder>()
-            whenever(monitorSortCloudOrderUseCase()).thenReturn(sortOrderFlow)
-            whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_MODIFICATION_DESC))
-                .thenReturn(NodeSortConfiguration.default)
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            underTest.uiState.test {
-                assertThat(awaitItem().nodesLoadingState)
-                    .isEqualTo(NodesLoadingState.FullyLoaded)
-
-                sortOrderFlow.emit(SortOrder.ORDER_MODIFICATION_DESC)
-                advanceUntilIdle()
-
-                val state = expectMostRecentItem()
-                assertThat(state.nodesLoadingState).isEqualTo(NodesLoadingState.FullyLoaded)
-                assertThat(state.items).hasSize(1)
-            }
-        }
-
-    @Test
-    fun `test that sort order emission does not show loading state when no search is active`() =
-        runTest {
-            val sortOrderFlow = MutableSharedFlow<SortOrder>()
-            whenever(monitorSortCloudOrderUseCase()).thenReturn(sortOrderFlow)
-            whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_MODIFICATION_DESC))
-                .thenReturn(NodeSortConfiguration.default)
-
-            val underTest = createViewModel()
-            advanceUntilIdle()
-
-            underTest.uiState.test {
-                assertThat(awaitItem().nodesLoadingState).isEqualTo(NodesLoadingState.Idle)
-
-                sortOrderFlow.emit(SortOrder.ORDER_MODIFICATION_DESC)
-                advanceUntilIdle()
-
-                assertThat(expectMostRecentItem().nodesLoadingState)
-                    .isEqualTo(NodesLoadingState.Idle)
-            }
-        }
-
-    @Test
-    fun `test that empty query clears items and sets state to idle`() = runTest {
-        val typedFileNode = mock<TypedFileNode> {
-            on { id }.thenReturn(NodeId(123L))
-            on { name }.thenReturn("file.txt")
-        }
-        whenever(
-            searchUseCase(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        ).thenReturn(listOf(typedFileNode))
-        setupTestData(listOf(typedFileNode))
-
-        val underTest = createViewModel()
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-        reset(searchUseCase, nodeViewItemMapper, typeFilterToSearchMapper)
-        whenever(
-            searchUseCase(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        ).thenReturn(listOf(typedFileNode))
-        whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-        setupTestData(listOf(typedFileNode))
-
-        underTest.uiState.test {
-            skipItems(1)
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-            skipItems(1)
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-            val stateWithResults = awaitItem()
-            assertThat(stateWithResults.items).hasSize(1)
-            assertThat(stateWithResults.searchedQuery).isEqualTo("test")
-
-            underTest.processAction(SearchUiAction.UpdateSearchText(""))
-            val textClearedState = awaitItem()
-            assertThat(textClearedState.searchText).isEmpty()
-
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            val stateAfterClear = awaitItem()
-            assertThat(stateAfterClear.searchText).isEmpty()
-            assertThat(stateAfterClear.items).isEmpty()
-            assertThat(stateAfterClear.searchedQuery).isEmpty()
-            assertThat(stateAfterClear.nodesLoadingState).isEqualTo(NodesLoadingState.Idle)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that cancelCancelTokenUseCase is called before performing search`() = runTest {
-        val typedFileNode = mock<TypedFileNode> {
-            on { id }.thenReturn(NodeId(123L))
-            on { name }.thenReturn("file.txt")
-        }
-        whenever(
-            searchUseCase(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        ).thenReturn(listOf(typedFileNode))
-        setupTestData(emptyList())
-
-        val underTest = createViewModel()
-
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-
-        verify(cancelCancelTokenUseCase).invoke()
-    }
-
-    @Test
-    fun `test that items are cleared when search fails with non-cancellation exception`() =
-        runTest {
-            whenever(
-                searchUseCase(
-                    parentHandle = any(),
-                    nodeSourceType = any(),
-                    searchParameters = any(),
-                )
-            ).thenThrow(RuntimeException("Search failed"))
-
-            val underTest = createViewModel()
-
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-
-            underTest.uiState.test {
-                val state = awaitItem()
-                assertThat(state.items).isEmpty()
-                assertThat(state.nodesLoadingState).isEqualTo(NodesLoadingState.FullyLoaded)
-            }
-        }
-
-    @Test
-    fun `test that multiple rapid updates only trigger one search after debounce`() = runTest {
-        val typedFileNode = mock<TypedFileNode> {
-            on { id }.thenReturn(NodeId(123L))
-            on { name }.thenReturn("file.txt")
-        }
-        whenever(
-            searchUseCase(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        ).thenReturn(listOf(typedFileNode))
-        setupTestData(listOf(typedFileNode))
-
-        val underTest = createViewModel()
-
-        underTest.processAction(SearchUiAction.UpdateSearchText("t"))
-        advanceTimeBy(100)
-        underTest.processAction(SearchUiAction.UpdateSearchText("te"))
-        advanceTimeBy(100)
-        underTest.processAction(SearchUiAction.UpdateSearchText("tes"))
-        advanceTimeBy(100)
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-
-        underTest.uiState.test {
-            val state = awaitItem()
-            assertThat(state.searchText).isEqualTo("test")
-            assertThat(state.searchedQuery).isEqualTo("test")
-        }
-    }
-
-    @Test
-    fun `test that typeFilterToSearchMapper is called with correct parameters when performing search`() =
-        runTest {
-            val query = "test query"
-            val typeFilterOption = TypeFilterOption.Audio
-            val expectedSearchCategory = SearchCategory.AUDIO
-
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(
-                SearchCategory.ALL
-            )
-
-            setupTestData(emptyList())
-
-            val underTest = createViewModel()
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-            reset(typeFilterToSearchMapper)
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(
-                SearchCategory.ALL
-            )
-
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(typeFilterToSearchMapper, times(1)).invoke(
-                typeFilterOption = null,
-                nodeSourceType = nodeSourceType
-            )
-        }
-
-    @Test
-    fun `test that typeFilterToSearchMapper is called with selected type filter option`() =
-        runTest {
-            val query = "test query"
-            val typeFilterOption = TypeFilterOption.Video
-            val expectedSearchCategory = SearchCategory.VIDEO
-
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            whenever(typeFilterToSearchMapper(typeFilterOption, nodeSourceType)).thenReturn(
-                expectedSearchCategory
-            )
-
-            setupTestData(emptyList())
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            underTest.processAction(
-                SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.TYPE.name,
-                    optionId = typeFilterOption.name,
-                )
-            )
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(typeFilterToSearchMapper, times(1)).invoke(
-                typeFilterOption = typeFilterOption,
-                nodeSourceType = nodeSourceType
-            )
-        }
-
-    @Test
-    fun `test that SearchParameters is constructed correctly with type filter`() = runTest {
-        val query = "test query"
-        val typeFilterOption = TypeFilterOption.Documents
-        val expectedSearchCategory = SearchCategory.DOCUMENTS
-
-        whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-        whenever(typeFilterToSearchMapper(typeFilterOption, nodeSourceType)).thenReturn(
-            expectedSearchCategory
-        )
-
-        setupTestData(emptyList())
-
-        val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText(query))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
         advanceUntilIdle()
 
-        underTest.processAction(SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.TYPE.name,
-                    optionId = typeFilterOption.name,
-                ))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-
-        verify(searchUseCase, atLeast(1)).invoke(
-            parentHandle = any(),
-            nodeSourceType = any(),
-            searchParameters = argThat { params ->
-                params.query == query &&
-                        params.searchCategory == expectedSearchCategory &&
-                        params.modificationDate == null &&
-                        params.creationDate == null
-            },
-        )
+        assertThat(requests).isEmpty()
+        assertThat(underTest.uiState.value.nodesLoadingState).isEqualTo(NodesLoadingState.Idle)
+        assertThat(underTest.uiState.value.isPreSearch).isTrue()
+        assertThat(underTest.uiState.value.isPaged).isTrue()
     }
 
     @Test
-    fun `test that SearchParameters is constructed correctly with date modified filter`() =
-        runTest {
-            val query = "test query"
-            val dateModifiedFilter = DateFilterOption.Last7Days
-
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-
-            setupTestData(emptyList())
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            underTest.processAction(
-                SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.LAST_MODIFIED.name,
-                    optionId = dateModifiedFilter.name,
-                )
-            )
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(searchUseCase, atLeast(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.query == query &&
-                            params.modificationDate == dateModifiedFilter &&
-                            params.creationDate == null
-                },
-            )
-        }
-
-    @Test
-    fun `test that SearchParameters is constructed correctly with date added filter`() =
-        runTest {
-            val query = "test query"
-            val dateAddedFilter = DateFilterOption.Today
-
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-
-            setupTestData(emptyList())
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            underTest.processAction(
-                SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.DATE_ADDED.name,
-                    optionId = dateAddedFilter.name,
-                )
-            )
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(searchUseCase, atLeast(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.query == query &&
-                            params.modificationDate == null &&
-                            params.creationDate == dateAddedFilter
-                },
-            )
-        }
-
-    @Test
-    fun `test that SearchParameters is constructed correctly with all filters`() = runTest {
-        val query = "test query"
-        val typeFilterOption = TypeFilterOption.Images
-        val dateModifiedFilter = DateFilterOption.Last30Days
-        val dateAddedFilter = DateFilterOption.ThisYear
-        val expectedSearchCategory = SearchCategory.IMAGES
-
-        whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-        whenever(typeFilterToSearchMapper(typeFilterOption, nodeSourceType)).thenReturn(
-            expectedSearchCategory
-        )
-
-        setupTestData(emptyList())
-
+    fun `test that the landing state does not wait for the hidden node settings`() = runTest {
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(MutableSharedFlow())
         val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText(query))
-        underTest.processAction(SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.TYPE.name,
-                    optionId = typeFilterOption.name,
-                ))
-        underTest.processAction(
-            SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.LAST_MODIFIED.name,
-                    optionId = dateModifiedFilter.name,
-                )
-        )
-        underTest.processAction(
-            SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.DATE_ADDED.name,
-                    optionId = dateAddedFilter.name,
-                )
-        )
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
         advanceUntilIdle()
 
-        verify(searchUseCase, atLeast(1)).invoke(
-            parentHandle = any(),
-            nodeSourceType = any(),
-            searchParameters = argThat { params ->
-                params.query == query &&
-                        params.searchCategory == expectedSearchCategory &&
-                        params.modificationDate == dateModifiedFilter &&
-                        params.creationDate == dateAddedFilter
-            },
-        )
+        assertThat(underTest.uiState.value.isLoading).isFalse()
+        assertThat(underTest.uiState.value.isPreSearch).isTrue()
     }
 
     @Test
-    fun `test that typeFilterToSearchMapper is called with correct nodeSourceType for FAVOURITES`() =
-        runTest {
-            val query = "test query"
-            val favouritesArgs = SearchViewModel.Args(
-                parentHandle = parentHandle,
-                nodeSourceType = NodeSourceType.FAVOURITES
-            )
-            val expectedSearchCategory = SearchCategory.FAVOURITES
-
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(
-                expectedSearchCategory
-            )
-
-            setupTestData(emptyList())
-
-            val underTest = createViewModel(favouritesArgs)
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(typeFilterToSearchMapper, times(1)).invoke(
-                typeFilterOption = null,
-                nodeSourceType = NodeSourceType.FAVOURITES
-            )
-
-            verify(searchUseCase, times(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.searchCategory == expectedSearchCategory
-                },
-            )
-        }
-
-    @Test
-    fun `test that typeFilterToSearchMapper is called with correct nodeSourceType for DOCUMENTS`() =
-        runTest {
-            val query = "test query"
-            val documentsArgs = SearchViewModel.Args(
-                parentHandle = parentHandle,
-                nodeSourceType = NodeSourceType.DOCUMENTS
-            )
-            val expectedSearchCategory = SearchCategory.ALL_DOCUMENTS
-
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(
-                expectedSearchCategory
-            )
-
-            setupTestData(emptyList())
-
-            val underTest = createViewModel(documentsArgs)
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(typeFilterToSearchMapper, times(1)).invoke(
-                typeFilterOption = null,
-                nodeSourceType = NodeSourceType.DOCUMENTS
-            )
-
-            verify(searchUseCase, times(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.searchCategory == expectedSearchCategory
-                },
-            )
-        }
-
-    @Test
-    fun `test that filter update triggers new search with updated parameters`() = runTest {
-        val query = "test query"
-        val initialTypeFilter = TypeFilterOption.Audio
-        val updatedTypeFilter = TypeFilterOption.Video
-        val initialSearchCategory = SearchCategory.AUDIO
-        val updatedSearchCategory = SearchCategory.VIDEO
-
-        whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-        whenever(typeFilterToSearchMapper(initialTypeFilter, nodeSourceType)).thenReturn(
-            initialSearchCategory
-        )
-        whenever(typeFilterToSearchMapper(updatedTypeFilter, nodeSourceType)).thenReturn(
-            updatedSearchCategory
-        )
-
-        setupTestData(emptyList())
-
+    fun `test that a typed text searches the first page in the cloud sort order`() = runTest {
         val underTest = createViewModel()
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
+        underTest.search("report")
         advanceUntilIdle()
-        reset(typeFilterToSearchMapper)
-        whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-        whenever(typeFilterToSearchMapper(initialTypeFilter, nodeSourceType)).thenReturn(
-            initialSearchCategory
-        )
-        whenever(typeFilterToSearchMapper(updatedTypeFilter, nodeSourceType)).thenReturn(
-            updatedSearchCategory
-        )
 
-        underTest.processAction(SearchUiAction.UpdateSearchText(query))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
+        val request = requests.single()
+        assertThat(request.page).isEqualTo(PageRequest(offset = 0, limit = PAGE_SIZE))
+        assertThat(request.parameters.query).isEqualTo("report")
+        assertThat(request.sortOrder).isEqualTo(SortOrder.ORDER_DEFAULT_ASC)
+        assertThat(underTest.itemIds()).isEqualTo((1L..PAGE_SIZE).toList())
+        assertThat(underTest.uiState.value.searchedQuery).isEqualTo("report")
+        assertThat(underTest.uiState.value.nodesLoadingState)
+            .isEqualTo(NodesLoadingState.FullyLoaded)
+    }
+
+    @Test
+    fun `test that typing searches once for the last text after the debounce`() = runTest {
+        val underTest = createViewModel()
+        advanceUntilIdle()
+
+        underTest.search("r")
+        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS / 2)
+        underTest.search("re")
+        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS / 2)
+        underTest.search("rep")
+        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS - 1)
+        assertThat(requests).isEmpty()
+
+        advanceUntilIdle()
+
+        assertThat(requests.map { it.parameters.query }).containsExactly("rep")
+    }
+
+    @Test
+    fun `test that a filter searches at once with an empty text`() = runTest {
+        val underTest = createViewModel()
         advanceUntilIdle()
 
         underTest.processAction(
-            SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.TYPE.name,
-                    optionId = initialTypeFilter.name,
-                )
+            SearchUiAction.SelectFilterOption(SearchFilterType.TYPE.name, TypeFilterOption.Images.name)
         )
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
+        runCurrent()
 
-        underTest.processAction(
-            SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.TYPE.name,
-                    optionId = updatedTypeFilter.name,
-                )
-        )
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-
-        verify(typeFilterToSearchMapper, times(1)).invoke(initialTypeFilter, nodeSourceType)
-        verify(typeFilterToSearchMapper, times(1)).invoke(updatedTypeFilter, nodeSourceType)
-
-        verify(searchUseCase, atLeast(1)).invoke(
-            parentHandle = any(),
-            nodeSourceType = any(),
-            searchParameters = argThat { params ->
-                params.searchCategory == updatedSearchCategory
-            },
-        )
+        assertThat(requests).hasSize(1)
+        verify(typeFilterToSearchMapper).invoke(TypeFilterOption.Images, NodeSourceType.CLOUD_DRIVE)
     }
 
     @Test
-    fun `test that search maps items as public nodes when source type is folder link`() =
+    fun `test that a visible range near the end loads the next page`() = runTest {
+        val underTest = createViewModel()
+        underTest.search("report")
+        advanceUntilIdle()
+
+        underTest.processAction(SearchUiAction.VisibleRangeChanged(PAGE_SIZE - 5..PAGE_SIZE - 1))
+        advanceUntilIdle()
+
+        assertThat(requests.last().page.offset).isEqualTo(PAGE_SIZE)
+        assertThat(underTest.itemIds()).hasSize(source.size)
+    }
+
+    @Test
+    fun `test that a node update re-reads the loaded rows in one call`() = runTest {
+        val underTest = createViewModel()
+        observe(underTest)
+        underTest.search("report")
+        advanceUntilIdle()
+        source = source.filter { it.id.longValue != 3L }
+
+        nodeUpdates.emit(NodeChanges.Attributes)
+        advanceUntilIdle()
+
+        assertThat(requests.last().page).isEqualTo(PageRequest(offset = 0, limit = PAGE_SIZE))
+        assertThat(underTest.itemIds()).doesNotContain(3L)
+        assertThat(underTest.uiState.value.reconcileVersion).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that a removed search folder navigates back and the consumed action resets it`() =
         runTest {
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            setupTestData(listOf(typedFileNode))
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            val underTest = createViewModel(
-                args = SearchViewModel.Args(
-                    parentHandle = parentHandle,
-                    nodeSourceType = NodeSourceType.FOLDER_LINK,
-                    folderLinkUrl = "https://mega.nz/folder/abc#key",
-                )
-            )
-
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(nodeViewItemMapper)(
-                nodeList = any(),
-                nodeSourceType = eq(NodeSourceType.FOLDER_LINK),
-                highlightedNodeId = anyOrNull(),
-                isHiddenNodesEnabled = any(),
-                highlightedNames = anyOrNull(),
-                isContactVerificationOn = any(),
-                isPublicNodes = eq(true),
-            )
-        }
-
-    @Test
-    fun `test that search placeholder is resolved from public node when source type is folder link`() =
-        runTest {
-            setupTestData()
-            val underTest = createViewModel(
-                args = SearchViewModel.Args(
-                    parentHandle = parentHandle,
-                    nodeSourceType = NodeSourceType.FOLDER_LINK,
-                    folderLinkUrl = "https://mega.nz/folder/abc#key",
-                )
-            )
-            advanceUntilIdle()
-
-            verify(getPublicChildNodeFromIdUseCase)(NodeId(parentHandle))
-            verify(getNodeInfoByIdUseCase, never())(any())
-            underTest.uiState.test {
-                awaitItem()
-            }
-        }
-
-    @Test
-    fun `test that hidden node settings are not monitored and hidden nodes are shown when source type is folder link`() =
-        runTest {
-            setupTestData()
-            // Not covered by tearDown; clear interactions leaked from earlier tests
-            reset(monitorHiddenNodesEnabledUseCase, monitorShowHiddenItemsUseCase)
-            val underTest = createViewModel(
-                args = SearchViewModel.Args(
-                    parentHandle = parentHandle,
-                    nodeSourceType = NodeSourceType.FOLDER_LINK,
-                    folderLinkUrl = "https://mega.nz/folder/abc#key",
-                )
-            )
-            advanceUntilIdle()
-
-            verifyNoInteractions(monitorHiddenNodesEnabledUseCase)
-            verifyNoInteractions(monitorShowHiddenItemsUseCase)
-            underTest.uiState.test {
-                val state = awaitItem()
-                assertThat(state.isHiddenNodeSettingsLoading).isFalse()
-                assertThat(state.isHiddenNodesEnabled).isFalse()
-                assertThat(state.showHiddenNodes).isTrue()
-            }
-        }
-
-    @Test
-    fun `test that setCloudSortOrder calls use case and refetches sort order`() = runTest {
-        val sortConfiguration =
-            NodeSortConfiguration(NodeSortOption.Name, SortDirection.Ascending)
-        val expectedSortOrder = SortOrder.ORDER_DEFAULT_ASC
-
-        whenever(nodeSortConfigurationUiMapper(sortConfiguration)).thenReturn(expectedSortOrder)
-        whenever(monitorSortCloudOrderUseCase()).thenReturn(flowOf(expectedSortOrder))
-
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
-        underTest.processAction(SearchUiAction.SetSortOrder(sortConfiguration))
-        advanceUntilIdle()
-
-        verify(setCloudSortOrderUseCase).invoke(expectedSortOrder)
-    }
-
-    @Test
-    fun `test that ChangeViewTypeClicked action toggles from LIST to GRID`() = runTest {
-        setupTestData(emptyList())
-        whenever(monitorViewTypeUseCase()).thenReturn(flowOf(ViewType.LIST))
-        val underTest = createViewModel()
-
-        underTest.processAction(SearchUiAction.ChangeViewTypeClicked)
-        advanceUntilIdle()
-
-        verify(setViewTypeUseCase).invoke(ViewType.GRID)
-    }
-
-    @Test
-    fun `test that ChangeViewTypeClicked action toggles from GRID to LIST`() = runTest {
-        setupTestData(emptyList())
-        whenever(monitorViewTypeUseCase()).thenReturn(flowOf(ViewType.GRID))
-        val underTest = createViewModel()
-
-        underTest.processAction(SearchUiAction.ChangeViewTypeClicked)
-        advanceUntilIdle()
-
-        verify(setViewTypeUseCase).invoke(ViewType.LIST)
-    }
-
-    @Test
-    fun `test that monitorViewType updates currentViewType in UI state`() = runTest {
-        setupTestData(emptyList())
-        whenever(monitorViewTypeUseCase()).thenReturn(flowOf(ViewType.LIST))
-        val underTest = createViewModel()
-
-        underTest.uiState.test {
-            val updatedState = awaitItem() // State after monitorViewType flow emits
-            assertThat(updatedState.currentViewType).isEqualTo(ViewType.LIST)
-        }
-    }
-
-    @Test
-    fun `test that monitorShowHiddenNodesSettings updates showHiddenNodes`() =
-        runTest {
-            setupTestData(emptyList())
-            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
-            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
-
-            val underTest = createViewModel()
-
-            underTest.uiState.test {
-                val finalState = awaitItem()
-                assertThat(finalState.isHiddenNodeSettingsLoading).isFalse()
-                assertThat(finalState.isLoading).isFalse()
-                assertThat(finalState.showHiddenNodes).isTrue()
-            }
-        }
-
-    @Test
-    fun `test that monitorHiddenNodesEnabledUseCase handles disabled state gracefully`() = runTest {
-        setupTestData(emptyList())
-        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
-        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
-
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val finalState = awaitItem()
-            assertThat(finalState.isHiddenNodesEnabled).isFalse()
-        }
-    }
-
-    @Test
-    fun `test that monitorHiddenNodesEnabledUseCase handles enabled state correctly`() = runTest {
-        setupTestData(emptyList())
-        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
-        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
-
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val finalState = awaitItem()
-            assertThat(finalState.isHiddenNodesEnabled).isTrue()
-        }
-    }
-
-    @Test
-    fun `test that all hidden nodes properties are updated correctly`() =
-        runTest {
-            setupTestData(emptyList())
-            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
-            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
-
             val underTest = createViewModel()
             advanceUntilIdle()
 
-            underTest.uiState.test {
-                val finalState = awaitItem()
-                assertThat(finalState.showHiddenNodes).isTrue()
-                assertThat(finalState.isHiddenNodesEnabled).isTrue()
-            }
-        }
-
-    @Test
-    fun `test that monitorNodeUpdates triggers navigateBack when NodeChanges_Remove is received`() =
-        runTest {
-            setupTestData(emptyList())
-            whenever(
-                monitorNodeUpdatesByIdUseCase(
-                    NodeId(parentHandle),
-                    nodeSourceType,
-                    acceptAllUpdates = true
-                )
-            ).thenReturn(flowOf(NodeChanges.Remove))
-
-            val underTest = createViewModel()
+            nodeUpdates.emit(NodeChanges.Remove)
             advanceUntilIdle()
-
-            underTest.uiState.test {
-                val updatedState = awaitItem()
-                assertThat(updatedState.navigateBack).isEqualTo(triggered)
-            }
-        }
-
-    @Test
-    fun `test that monitorNodeUpdates does not trigger performSearch when nodes are loading`() =
-        runTest {
-            setupTestData(emptyList())
-
-            whenever(
-                monitorNodeUpdatesByIdUseCase(
-                    NodeId(parentHandle),
-                    nodeSourceType,
-                    acceptAllUpdates = true
-                )
-            ).thenReturn(flowOf(NodeChanges.Attributes))
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-
-            advanceTimeBy(100)
-
-            verify(searchUseCase, times(0)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        }
-
-    @Test
-    fun `test that monitorNodeUpdates does not trigger navigateBack for Attributes`() = runTest {
-        setupTestData(emptyList())
-        whenever(
-            monitorNodeUpdatesByIdUseCase(
-                NodeId(parentHandle),
-                nodeSourceType,
-                acceptAllUpdates = true
-            )
-        ).thenReturn(flowOf(NodeChanges.Attributes))
-
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val updatedState = awaitItem()
-            assertThat(updatedState.navigateBack).isEqualTo(consumed)
-        }
-    }
-
-    @Test
-    fun `test that monitorNodeUpdates handles multiple NodeChanges correctly`() = runTest {
-        setupTestData(emptyList())
-        val nodeChangesFlow = flowOf(NodeChanges.Attributes, NodeChanges.Remove)
-        whenever(
-            monitorNodeUpdatesByIdUseCase(
-                NodeId(parentHandle),
-                nodeSourceType,
-                acceptAllUpdates = true
-            )
-        ).thenReturn(nodeChangesFlow)
-
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val finalState = awaitItem()
-            assertThat(finalState.navigateBack).isEqualTo(triggered)
-        }
-    }
-
-    @Test
-    fun `test that NavigateBackEventConsumed action consumes the navigate back event`() = runTest {
-        setupTestData(emptyList())
-        whenever(monitorNodeUpdatesByIdUseCase(NodeId(parentHandle), acceptAllUpdates = true)).thenReturn(flowOf(NodeChanges.Remove))
-
-        val underTest = createViewModel()
-
-        underTest.uiState.test {
-            val stateAfterRemove = awaitItem() // State after Remove triggers navigateBack
-            assertThat(stateAfterRemove.navigateBack).isEqualTo(triggered)
+            assertThat(underTest.uiState.value.navigateBack).isEqualTo(triggered)
 
             underTest.processAction(SearchUiAction.NavigateBackEventConsumed)
-            val stateAfterConsume = awaitItem() // State after consuming the event
-            assertThat(stateAfterConsume.navigateBack).isEqualTo(consumed)
-        }
-    }
-
-    @Test
-    fun `test that SearchParameters includes description and tag when nodeSourceType is not RUBBISH_BIN`() =
-        runTest {
-            val query = "#test"
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            setupTestData(listOf(typedFileNode))
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(searchUseCase, atLeast(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.description == query && params.tag == "test"
-                },
-            )
+            assertThat(underTest.uiState.value.navigateBack).isEqualTo(consumed)
         }
 
     @Test
-    fun `test that SearchParameters includes description but tag is null when nodeSourceType is RUBBISH_BIN`() =
-        runTest {
-            val query = "#test"
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            val rubbishBinArgs = SearchViewModel.Args(
-                parentHandle = parentHandle,
-                nodeSourceType = NodeSourceType.RUBBISH_BIN
-            )
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            setupTestData(listOf(typedFileNode))
-            whenever(
-                monitorNodeUpdatesByIdUseCase(
-                    NodeId(parentHandle),
-                    NodeSourceType.RUBBISH_BIN,
-                    acceptAllUpdates = true
-                )
-            ).thenReturn(flowOf())
-
-            val underTest = createViewModel(rubbishBinArgs)
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(searchUseCase, atLeast(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.description == query && params.tag == null
-                },
-            )
-        }
-
-    @Test
-    fun `test that init loads node tags when searching from the cloud drive root`() = runTest {
-        setupTestData()
-        whenever(
-            monitorNodeUpdatesByIdUseCase(
-                NodeId(-1L),
-                NodeSourceType.CLOUD_DRIVE,
-                acceptAllUpdates = true
-            )
-        ).thenReturn(flowOf())
-        whenever(getAllNodeTagsUseCase(searchString = "")).thenReturn(listOf("marketing", "2026"))
-
-        val underTest = createViewModel(
-            SearchViewModel.Args(
-                parentHandle = -1L,
-                nodeSourceType = NodeSourceType.CLOUD_DRIVE
-            )
-        )
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            assertThat(awaitItem().tags).containsExactly("marketing", "2026").inOrder()
-        }
-    }
-
-    @Test
-    fun `test that init loads node tags when parent handle is the root node id`() = runTest {
-        setupTestData()
-        whenever(getRootNodeIdUseCase()).thenReturn(NodeId(parentHandle))
-        whenever(getAllNodeTagsUseCase(searchString = "")).thenReturn(listOf("marketing"))
-
+    fun `test that a failed first page shows no results for the text`() = runTest {
+        failNextPage = true
         val underTest = createViewModel()
+        underTest.search("report")
         advanceUntilIdle()
 
-        underTest.uiState.test {
-            assertThat(awaitItem().tags).containsExactly("marketing")
-        }
+        val state = underTest.uiState.value
+        assertThat(state.items).isEmpty()
+        assertThat(state.searchedQuery).isEqualTo("report")
+        assertThat(state.nodesLoadingState).isEqualTo(NodesLoadingState.FullyLoaded)
+        assertThat(state.isEmpty).isTrue()
     }
 
     @Test
-    fun `test that init does not call getAllNodeTagsUseCase when parent is not the root node`() =
-        runTest {
-            setupTestData()
-            whenever(getRootNodeIdUseCase()).thenReturn(NodeId(999L))
-
-            createViewModel()
-            advanceUntilIdle()
-
-            verify(getAllNodeTagsUseCase, never()).invoke(any())
-        }
-
-    @Test
-    fun `test that init does not call getAllNodeTagsUseCase when nodeSourceType is not CLOUD_DRIVE`() =
-        runTest {
-            setupTestData()
-            whenever(
-                monitorNodeUpdatesByIdUseCase(
-                    NodeId(-1L),
-                    NodeSourceType.FAVOURITES,
-                    acceptAllUpdates = true
-                )
-            ).thenReturn(flowOf())
-
-            createViewModel(
-                SearchViewModel.Args(
-                    parentHandle = -1L,
-                    nodeSourceType = NodeSourceType.FAVOURITES
-                )
-            )
-            advanceUntilIdle()
-
-            verify(getAllNodeTagsUseCase, never()).invoke(any())
-        }
-
-    @Test
-    fun `test that SelectTag action searches by tag only and keeps the search field untouched`() =
-        runTest {
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            setupTestData(listOf(typedFileNode))
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.SelectTag("marketing"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            assertThat(underTest.uiState.value.searchText).isEmpty()
-            assertThat(underTest.uiState.value.tagFilterOption).isEqualTo("marketing")
-            verify(searchUseCase, atLeast(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.query.isEmpty() &&
-                            params.description == null &&
-                            params.tag == "marketing" &&
-                            params.useAndForTextQuery == true
-                },
-            )
-        }
-
-    @Test
-    fun `test that UpdateSearchText action searches within the tag when a tag filter is active`() =
-        runTest {
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            setupTestData(listOf(typedFileNode))
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.SelectTag("marketing"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            underTest.processAction(SearchUiAction.UpdateSearchText("holiday"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(searchUseCase, atLeast(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.query == "holiday" &&
-                            params.description == null &&
-                            params.tag == "marketing" &&
-                            params.useAndForTextQuery == true
-                },
-            )
-        }
-
-    @Test
-    fun `test that SelectFilter action performs search instantly when query is empty`() =
-        runTest {
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.IMAGES)
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("photo.jpg")
-            }
-            setupTestData(listOf(typedFileNode))
-
-            val underTest = createViewModel()
-            underTest.processAction(
-                SearchUiAction.SelectFilterOption(
-            filterId = SearchFilterType.TYPE.name,
-            optionId = TypeFilterOption.Images.name,
-        )
-            )
-            advanceUntilIdle()
-
-            verify(searchUseCase, atLeast(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.query.isEmpty() && params.description == null && params.tag == null
-                },
-            )
-            verify(saveRecentSearchUseCase, never()).invoke(any())
-            assertThat(underTest.uiState.value.isPreSearch).isFalse()
-            assertThat(underTest.uiState.value.items).hasSize(1)
-        }
-
-    @Test
-    fun `test that clearing the last filter with empty query returns to pre-search state`() =
-        runTest {
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.IMAGES)
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("photo.jpg")
-            }
-            setupTestData(listOf(typedFileNode))
-
-            val underTest = createViewModel()
-            underTest.processAction(
-                SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.TYPE.name,
-                    optionId = TypeFilterOption.Images.name,
-                )
-            )
-            advanceUntilIdle()
-            assertThat(underTest.uiState.value.isPreSearch).isFalse()
-
-            underTest.processAction(
-                SearchUiAction.SelectFilterOption(
-                    filterId = SearchFilterType.TYPE.name,
-                    optionId = null,
-                )
-            )
-            advanceUntilIdle()
-
-            with(underTest.uiState.value) {
-                assertThat(isPreSearch).isTrue()
-                assertThat(items).isEmpty()
-            }
-        }
-
-    @Test
-    fun `test that a new search cancels the search in flight when triggered from another path`() =
-        runTest {
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            val slowNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(1L))
-                on { name }.thenReturn("slow.txt")
-            }
-            val fastNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(2L))
-                on { name }.thenReturn("fast.txt")
-            }
-            setupTestData()
-            var searchCount = 0
-            whenever(searchUseCase(any(), any(), any())).doSuspendableAnswer {
-                if (searchCount++ == 0) {
-                    delay(10_000)
-                    listOf(slowNode)
-                } else {
-                    listOf(fastNode)
-                }
-            }
-            whenever(
-                nodeViewItemMapper(
-                    nodeList = any(),
-                    nodeSourceType = any(),
-                    highlightedNodeId = anyOrNull(),
-                    isHiddenNodesEnabled = any(),
-                    highlightedNames = anyOrNull(),
-                    isContactVerificationOn = any(),
-                    isPublicNodes = any(),
-                )
-            ).doSuspendableAnswer { invocation ->
-                invocation.getArgument<List<TypedNode>>(0)
-                    .map { NodeViewItem(node = it) }
-            }
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText("query"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-
-            underTest.processAction(SearchUiAction.SelectTag("marketing"))
-            advanceUntilIdle()
-
-            val itemIds = underTest.uiState.value.items.map { it.node.id }
-            assertThat(itemIds).containsExactly(NodeId(2L))
-        }
-
-    @Test
-    fun `test that ClearTagFilter action returns to pre-search state when query is empty`() =
-        runTest {
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            setupTestData(listOf(typedFileNode))
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.SelectTag("marketing"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-            assertThat(underTest.uiState.value.isPreSearch).isFalse()
-
-            underTest.processAction(SearchUiAction.ClearTagFilter)
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            with(underTest.uiState.value) {
-                assertThat(tagFilterOption).isNull()
-                assertThat(isPreSearch).isTrue()
-                assertThat(items).isEmpty()
-            }
-        }
-
-    @Test
-    fun `test that SelectTag action does not save the search to recent searches`() = runTest {
-        whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-        val typedFileNode = mock<TypedFileNode> {
-            on { id }.thenReturn(NodeId(123L))
-            on { name }.thenReturn("file.txt")
-        }
-        setupTestData(listOf(typedFileNode))
-
+    fun `test that a failed page keeps the loaded rows and can be retried`() = runTest {
+        source = nodes(1L..(PAGE_SIZE * 3L))
         val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.SelectTag("marketing"))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
+        underTest.search("report")
+        advanceUntilIdle()
+        failNextPage = true
+
+        underTest.processAction(SearchUiAction.VisibleRangeChanged(PAGE_SIZE - 5..PAGE_SIZE - 1))
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.isNextPageFailed).isTrue()
+        assertThat(underTest.itemIds()).hasSize(PAGE_SIZE)
+
+        underTest.processAction(SearchUiAction.RetryLoadClicked)
         advanceUntilIdle()
 
-        verify(searchUseCase, atLeast(1)).invoke(any(), any(), any())
+        assertThat(underTest.uiState.value.isNextPageFailed).isFalse()
+        assertThat(underTest.itemIds()).hasSize(PAGE_SIZE * 2)
+    }
+
+    @Test
+    fun `test that hidden nodes are left out of the SDK search when enabled and not shown`() =
+        runTest {
+            hiddenNodesEnabled.value = true
+            val underTest = createViewModel(NodeSourceType.FAVOURITES)
+            underTest.search("report")
+            advanceUntilIdle()
+
+            assertThat(requests.single().excludeSensitives).isTrue()
+        }
+
+    @Test
+    fun `test that hidden nodes are kept in the SDK search when they are shown`() = runTest {
+        hiddenNodesEnabled.value = true
+        showHiddenItems.value = true
+        val underTest = createViewModel()
+        underTest.search("report")
+        advanceUntilIdle()
+
+        assertThat(requests.single().excludeSensitives).isFalse()
+    }
+
+    @Test
+    fun `test that hidden nodes are kept in the SDK search of a shared source`() = runTest {
+        hiddenNodesEnabled.value = true
+        val underTest = createViewModel(NodeSourceType.INCOMING_SHARES)
+        underTest.search("report")
+        advanceUntilIdle()
+
+        assertThat(requests.single().excludeSensitives).isFalse()
+    }
+
+    @Test
+    fun `test that a folder link search never reads the hidden node settings`() = runTest {
+        val underTest = createViewModel(NodeSourceType.FOLDER_LINK)
+        underTest.search("report")
+        advanceUntilIdle()
+
+        assertThat(requests.single().excludeSensitives).isFalse()
+        verify(monitorHiddenNodesEnabledUseCase, never()).invoke()
+    }
+
+    @Test
+    fun `test that the first page waits for the hidden node settings`() = runTest {
+        val settings = MutableSharedFlow<Boolean>()
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(settings)
+        val underTest = createViewModel()
+        underTest.search("report")
+        advanceUntilIdle()
+        assertThat(requests).isEmpty()
+        assertThat(underTest.uiState.value.items).isEmpty()
+
+        settings.emit(false)
+        advanceUntilIdle()
+
+        assertThat(requests).hasSize(1)
+    }
+
+    @Test
+    fun `test that a hidden node settings change searches again`() = runTest {
+        hiddenNodesEnabled.value = true
+        val underTest = createViewModel()
+        underTest.search("report")
+        advanceUntilIdle()
+
+        showHiddenItems.value = true
+        advanceUntilIdle()
+
+        assertThat(requests.map { it.excludeSensitives }).containsExactly(true, false).inOrder()
+    }
+
+    @Test
+    fun `test that the text is saved as a recent search after the first page only`() = runTest {
+        val underTest = createViewModel()
+        observe(underTest)
+        underTest.search("report")
+        advanceUntilIdle()
+
+        underTest.processAction(SearchUiAction.VisibleRangeChanged(PAGE_SIZE - 5..PAGE_SIZE - 1))
+        advanceUntilIdle()
+        nodeUpdates.emit(NodeChanges.Attributes)
+        advanceUntilIdle()
+
+        verify(saveRecentSearchUseCase, times(1)).invoke("report")
+    }
+
+    @Test
+    fun `test that a tag search with an empty text saves no recent search`() = runTest {
+        val underTest = createViewModel()
+        underTest.processAction(SearchUiAction.SelectTag("work"))
+        advanceUntilIdle()
+
+        assertThat(requests.single().parameters.tag).isEqualTo("work")
         verify(saveRecentSearchUseCase, never()).invoke(any())
     }
 
     @Test
-    fun `test that UpdateSearchText action saves the search to recent searches when typed after a tag search`() =
-        runTest {
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            val typedFileNode = mock<TypedFileNode> {
-                on { id }.thenReturn(NodeId(123L))
-                on { name }.thenReturn("file.txt")
-            }
-            setupTestData(listOf(typedFileNode))
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.SelectTag("marketing"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            underTest.processAction(SearchUiAction.UpdateSearchText("holiday"))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(saveRecentSearchUseCase).invoke("holiday")
+    fun `test that a sort change keeps the rows until the new first page lands`() = runTest {
+        val underTest = createViewModel()
+        underTest.search("report")
+        advanceUntilIdle()
+        val hold = CompletableDeferred<Unit>()
+        wheneverBlocking {
+            searchNodesPageUseCase(any(), any(), any(), eq(SortOrder.ORDER_SIZE_DESC), any(), any())
+        }.doSuspendableAnswer { invocation ->
+            hold.await()
+            pageOf(invocation.getArgument(5)).let { it.copy(nodes = it.nodes.reversed()) }
         }
 
-    @Test
-    fun `test that SearchParameters tag removes hash prefix correctly`() = runTest {
-        val query = "test"
-        whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-        val typedFileNode = mock<TypedFileNode> {
-            on { id }.thenReturn(NodeId(123L))
-            on { name }.thenReturn("file.txt")
-        }
-        setupTestData(listOf(typedFileNode))
+        sortOrders.value = SortOrder.ORDER_SIZE_DESC
+        runCurrent()
 
-        val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText(query))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
+        assertThat(underTest.uiState.value.isLoading).isFalse()
+        assertThat(underTest.itemIds()).isEqualTo((1L..PAGE_SIZE).toList())
+
+        hold.complete(Unit)
         advanceUntilIdle()
 
-        verify(searchUseCase, atLeast(1)).invoke(
-            parentHandle = any(),
-            nodeSourceType = any(),
-            searchParameters = argThat { params ->
-                params.description == query && params.tag == query
-            },
-        )
+        assertThat(underTest.itemIds().first()).isEqualTo(PAGE_SIZE.toLong())
     }
 
     @Test
-    fun `test that nodeSourceTypeToSearchTargetMapper is called with correct nodeSourceType and SearchTarget is used in SearchParameters`() =
-        runTest {
-            val query = "test query"
-            val incomingSharesArgs = SearchViewModel.Args(
-                parentHandle = parentHandle,
-                nodeSourceType = NodeSourceType.INCOMING_SHARES
-            )
-            val expectedSearchTarget = SearchTarget.INCOMING_SHARE
-
-            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
-            setupTestData(emptyList())
-            whenever(
-                monitorNodeUpdatesByIdUseCase(
-                    NodeId(parentHandle),
-                    NodeSourceType.INCOMING_SHARES,
-                    acceptAllUpdates = true
-                )
-            ).thenReturn(flowOf())
-            whenever(nodeSourceTypeToSearchTargetMapper(NodeSourceType.INCOMING_SHARES)).thenReturn(
-                expectedSearchTarget
-            )
-
-            val underTest = createViewModel(incomingSharesArgs)
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-            reset(nodeSourceTypeToSearchTargetMapper)
-            whenever(nodeSourceTypeToSearchTargetMapper(NodeSourceType.INCOMING_SHARES)).thenReturn(
-                expectedSearchTarget
-            )
-
-            underTest.processAction(SearchUiAction.UpdateSearchText(query))
-            advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-            advanceUntilIdle()
-
-            verify(nodeSourceTypeToSearchTargetMapper, atLeast(1)).invoke(
-                nodeSourceType = NodeSourceType.INCOMING_SHARES
-            )
-
-            verify(searchUseCase, atLeast(1)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = argThat { params ->
-                    params.searchTarget == expectedSearchTarget
-                },
-            )
-        }
-
-    @Test
-    fun `test that updateSearchPlaceholder sets placeholder when parentHandle is -1L`() = runTest {
-        val args = SearchViewModel.Args(
-            parentHandle = -1L,
-            nodeSourceType = NodeSourceType.CLOUD_DRIVE
-        )
-        val expectedPlaceholder =
-            LocalizedText.StringRes(sharedR.string.search_placeholder_cloud_drive)
-        setupTestData(emptyList())
-        whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
-        whenever(
-            searchPlaceholderMapper(
-                nodeSourceType = NodeSourceType.CLOUD_DRIVE,
-                nodeName = null
-            )
-        ).thenReturn(expectedPlaceholder)
-
-        val underTest = createViewModel(args)
-        advanceUntilIdle()
-
-        underTest.uiState.test {
-            val state = awaitItem()
-            assertThat(state.placeholderText).isEqualTo(expectedPlaceholder)
-        }
-    }
-
-    @Test
-    fun `test that updateSearchPlaceholder sets placeholder when node name is available`() =
-        runTest {
-            val nodeName = "My Folder"
-            val nodeInfo = NodeInfo(name = nodeName, isNodeKeyDecrypted = true)
-            val expectedPlaceholder = LocalizedText.StringRes(
-                resId = sharedR.string.search_placeholder_folder,
-                formatArgs = listOf(nodeName)
-            )
-            setupTestData(emptyList())
-            whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
-            whenever(getNodeInfoByIdUseCase(NodeId(parentHandle))).thenReturn(nodeInfo)
-            whenever(
-                searchPlaceholderMapper(
-                    nodeSourceType = nodeSourceType,
-                    nodeName = nodeName
-                )
-            ).thenReturn(expectedPlaceholder)
-
-            val underTest = createViewModel()
-            advanceUntilIdle()
-
-            underTest.uiState.test {
-                val state = awaitItem()
-                assertThat(state.placeholderText).isEqualTo(expectedPlaceholder)
-            }
-        }
-
-    @Test
-    fun `test that updateSearchPlaceholder sets placeholder when node info is null`() = runTest {
-        val expectedPlaceholder =
-            LocalizedText.StringRes(sharedR.string.search_bar_placeholder_text)
-        setupTestData(emptyList())
-        whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
-        whenever(getNodeInfoByIdUseCase(NodeId(parentHandle))).thenReturn(null)
-        whenever(
-            searchPlaceholderMapper(
-                nodeSourceType = nodeSourceType,
-                nodeName = null
-            )
-        ).thenReturn(expectedPlaceholder)
-
+    fun `test that a sort change keeps the rows however many are loaded`() = runTest {
+        source = nodes(1L..(PAGE_SIZE * 3L))
         val underTest = createViewModel()
+        underTest.search("report")
         advanceUntilIdle()
-
-        underTest.uiState.test {
-            val state = awaitItem()
-            assertThat(state.placeholderText).isEqualTo(expectedPlaceholder)
-        }
-    }
-
-    @Test
-    fun `test that updateSearchPlaceholder falls back to default when mapper throws exception`() =
-        runTest {
-            val nodeInfo = NodeInfo(name = "My Folder", isNodeKeyDecrypted = true)
-            val expectedPlaceholder =
-                LocalizedText.StringRes(sharedR.string.search_bar_placeholder_text)
-            setupTestData(emptyList())
-            whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
-            whenever(getNodeInfoByIdUseCase(NodeId(parentHandle))).thenReturn(nodeInfo)
-            whenever(
-                searchPlaceholderMapper(
-                    nodeSourceType = nodeSourceType,
-                    nodeName = nodeInfo.name
-                )
-            ).thenThrow(RuntimeException("Mapper error"))
-
-            val underTest = createViewModel()
-            advanceUntilIdle()
-
-            underTest.uiState.test {
-                val state = awaitItem()
-                assertThat(state.placeholderText).isEqualTo(expectedPlaceholder)
-            }
-        }
-
-    @Test
-    fun `test that monitorRecentSearches updates UI state with recent searches`() = runTest {
-        val recentSearches = listOf("query1", "query2", "query3")
-        setupTestData(emptyList())
-        reset(monitorRecentSearchesUseCase)
-        whenever(monitorRecentSearchesUseCase()).thenReturn(flowOf(recentSearches))
-
-        val underTest = createViewModel()
+        underTest.processAction(SearchUiAction.VisibleRangeChanged(PAGE_SIZE - 5..PAGE_SIZE - 1))
         advanceUntilIdle()
-
-        verify(monitorRecentSearchesUseCase).invoke()
-        assertThat(underTest.uiState.value.recentSearches).isEqualTo(recentSearches)
-        assertThat(underTest.uiState.value.isRecentSearchesLoading).isFalse()
-    }
-
-    @Test
-    fun `test that SelectRecentSearch action updates search text and triggers search`() = runTest {
-        val query = "recent query"
-        val typedFileNode = mock<TypedFileNode> {
-            on { id }.thenReturn(NodeId(123L))
-            on { name }.thenReturn("file.txt")
-        }
-        whenever(
-            searchUseCase(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        ).thenReturn(listOf(typedFileNode))
-        setupTestData(listOf(typedFileNode))
-
-        val underTest = createViewModel()
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-
-        underTest.processAction(SearchUiAction.SelectRecentSearch(query))
-
-        underTest.uiState.test {
-            val state = awaitItem()
-            assertThat(state.searchText).isEqualTo(query)
-        }
-
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-
-        verify(searchUseCase).invoke(
-            parentHandle = any(),
-            nodeSourceType = any(),
-            searchParameters = any(),
-        )
-    }
-
-    @Test
-    fun `test that ClearRecentSearches action calls clearRecentSearchesUseCase`() = runTest {
-        setupTestData(emptyList())
-
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
-        underTest.processAction(SearchUiAction.ClearRecentSearches)
-        advanceUntilIdle()
-
-        verify(clearRecentSearchesUseCase).invoke()
-    }
-
-    @Test
-    fun `test that saveRecentSearchUseCase is called after successful search`() = runTest {
-        val query = "test query"
-        val typedFileNode = mock<TypedFileNode> {
-            on { id }.thenReturn(NodeId(123L))
-            on { name }.thenReturn("file.txt")
-        }
-        whenever(
-            searchUseCase(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        ).thenReturn(listOf(typedFileNode))
-        setupTestData(listOf(typedFileNode))
-
-        val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText(query))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-
-        verify(saveRecentSearchUseCase).invoke(query)
-    }
-
-    @Test
-    fun `test that saveRecentSearchUseCase is not called when search fails`() = runTest {
-        val query = "test query"
-        setupTestData(emptyList())
-        reset(searchUseCase, saveRecentSearchUseCase)
-        whenever(
-            searchUseCase(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
-            )
-        ).thenThrow(RuntimeException("Search failed"))
-
-        val underTest = createViewModel()
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-
-        underTest.processAction(SearchUiAction.UpdateSearchText(query))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-
-        verify(saveRecentSearchUseCase, never()).invoke(any())
-    }
-
-    @Test
-    fun `test that saveRecentSearchUseCase is not called for empty query`() = runTest {
-        val query = ""
-        setupTestData(emptyList())
-
-        val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText(query))
-        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS + 100)
-        advanceUntilIdle()
-
-        verify(saveRecentSearchUseCase, times(0)).invoke(any())
-    }
-
-    @Test
-    fun `test that shellState exposes the filter chips for cloud drive`() = runTest {
-        setupTestData()
-        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
-        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
-        assertThat(underTest.shellState.value.filters.map { it.id }).containsExactly(
-            SearchFilterType.TYPE.name,
-            SearchFilterType.LAST_MODIFIED.name,
-            SearchFilterType.DATE_ADDED.name,
-        )
-    }
-
-    @Test
-    fun `test that filterOptions returns the type options`() = runTest {
-        setupTestData()
-        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
-        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
-        val options = underTest.uiState.value.filterOptionsFor(SearchFilterType.TYPE.name)
-
-        assertThat(options).isNotNull()
-        assertThat(options!!.options.map { it.id })
-            .containsExactlyElementsIn(TypeFilterOption.entries.map { it.name })
-    }
-
-    @Test
-    fun `test that onFilterOptionSelected applies the selected filter`() = runTest {
-        setupTestData()
-        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
-        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
-        val underTest = createViewModel()
-        advanceUntilIdle()
-
         underTest.processAction(
-            SearchUiAction.SelectFilterOption(
-                filterId = SearchFilterType.TYPE.name,
-                optionId = TypeFilterOption.Video.name,
-            )
+            SearchUiAction.VisibleRangeChanged(PAGE_SIZE * 2 - 5..PAGE_SIZE * 2 - 1)
         )
         advanceUntilIdle()
+        val loaded = underTest.itemIds()
+        assertThat(loaded).hasSize(PAGE_SIZE * 3)
+        val hold = CompletableDeferred<Unit>()
+        val sortedPages = mutableListOf<PageRequest>()
+        wheneverBlocking {
+            searchNodesPageUseCase(any(), any(), any(), eq(SortOrder.ORDER_SIZE_DESC), any(), any())
+        }.doSuspendableAnswer { invocation ->
+            hold.await()
+            val page = invocation.getArgument<PageRequest>(5)
+            sortedPages += page
+            pageOf(page)
+        }
 
-        assertThat(underTest.uiState.value.typeFilterOption).isEqualTo(TypeFilterOption.Video)
+        sortOrders.value = SortOrder.ORDER_SIZE_DESC
+        runCurrent()
+
+        assertThat(underTest.uiState.value.isLoading).isFalse()
+        assertThat(underTest.itemIds()).isEqualTo(loaded)
+        hold.complete(Unit)
+        advanceUntilIdle()
+
+        assertThat(sortedPages).containsExactly(PageRequest(offset = 0, limit = PAGE_SIZE))
+        assertThat(underTest.itemIds()).hasSize(PAGE_SIZE)
     }
 
     @Test
-    fun `test that search results exclude sensitive items when hidden nodes are enabled and not shown`() =
-        runTest {
-            val visibleNode = mock<TypedFileNode> { on { id } doReturn NodeId(1L) }
-            val sensitiveNode = mock<TypedFileNode> { on { id } doReturn NodeId(2L) }
-            stubSensitiveResults(visibleNode, sensitiveNode)
-            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
-            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-            advanceUntilIdle()
-
-            assertThat(underTest.uiState.value.items.map { it.node.id }).containsExactly(NodeId(1L))
-        }
-
-    @Test
-    fun `test that search results keep sensitive items when hidden items are shown`() = runTest {
-        val visibleNode = mock<TypedFileNode> { on { id } doReturn NodeId(1L) }
-        val sensitiveNode = mock<TypedFileNode> { on { id } doReturn NodeId(2L) }
-        stubSensitiveResults(visibleNode, sensitiveNode)
-        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
-        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
-
+    fun `test that a new text clears the rows of the previous search`() = runTest {
         val underTest = createViewModel()
-        underTest.processAction(SearchUiAction.UpdateSearchText("test"))
+        underTest.search("report")
+        advanceUntilIdle()
+        val hold = CompletableDeferred<Unit>()
+        wheneverBlocking { searchNodesPageUseCase(any(), any(), any(), any(), any(), any()) }
+            .doSuspendableAnswer { invocation ->
+                hold.await()
+                pageOf(invocation.getArgument(5))
+            }
+
+        underTest.search("invoice")
         advanceUntilIdle()
 
-        assertThat(underTest.uiState.value.items.map { it.node.id })
-            .containsExactly(NodeId(1L), NodeId(2L)).inOrder()
+        assertThat(underTest.uiState.value.items).isEmpty()
+        assertThat(underTest.uiState.value.isLoading).isTrue()
+        hold.complete(Unit)
     }
 
     @Test
-    fun `test that search runs again when hidden node settings change after results are shown`() =
-        runTest {
-            val node = mock<TypedFileNode> { on { id } doReturn NodeId(1L) }
-            setupTestData(listOf(node))
-            val showHiddenItems = MutableSharedFlow<Boolean>(replay = 1)
-            showHiddenItems.emit(false)
-            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
-            whenever(monitorShowHiddenItemsUseCase()).thenReturn(showHiddenItems)
-
-            val underTest = createViewModel()
-            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
-            advanceUntilIdle()
-            showHiddenItems.emit(true)
-            advanceUntilIdle()
-
-            verify(searchUseCase, times(2)).invoke(
-                parentHandle = any(),
-                nodeSourceType = any(),
-                searchParameters = any(),
+    fun `test that a superseded search cannot publish its rows`() = runTest {
+        val first = CompletableDeferred<Unit>()
+        wheneverBlocking {
+            searchNodesPageUseCase(any(), any(), any(), any(), any(), any())
+        }.doSuspendableAnswer { invocation ->
+            val parameters = invocation.getArgument<SearchParameters>(2)
+            if (parameters.query == "report") first.await()
+            NodePage(
+                nodes = if (parameters.query == "report") nodes(900L..901L) else nodes(1L..2L),
+                nextOffset = 2,
+                hasMore = false,
             )
-            assertThat(underTest.uiState.value.showHiddenNodes).isTrue()
         }
+        val underTest = createViewModel()
+        underTest.search("report")
+        advanceUntilIdle()
 
-    private fun stubSensitiveResults(visibleNode: TypedFileNode, sensitiveNode: TypedFileNode) {
-        val items = listOf(
-            NodeViewItem<TypedNode>(node = visibleNode),
-            NodeViewItem<TypedNode>(node = sensitiveNode, isSensitive = true),
+        underTest.search("invoice")
+        advanceUntilIdle()
+        first.complete(Unit)
+        advanceUntilIdle()
+
+        assertThat(underTest.itemIds()).containsExactly(1L, 2L).inOrder()
+        assertThat(underTest.uiState.value.searchedQuery).isEqualTo("invoice")
+    }
+
+    @Test
+    fun `test that clearing the text returns to the pre-search state`() = runTest {
+        val underTest = createViewModel()
+        underTest.search("report")
+        advanceUntilIdle()
+
+        underTest.search("")
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.items).isEmpty()
+        assertThat(underTest.uiState.value.nodesLoadingState).isEqualTo(NodesLoadingState.Idle)
+        assertThat(underTest.uiState.value.isPreSearch).isTrue()
+    }
+
+    @Test
+    fun `test that a node update refreshes the placeholder and the tags`() = runTest {
+        val underTest = createViewModel()
+        advanceUntilIdle()
+
+        nodeUpdates.emit(NodeChanges.Attributes)
+        advanceUntilIdle()
+
+        verify(searchPlaceholderMapper, times(2)).invoke(any(), anyOrNull())
+        verify(getAllNodeTagsUseCase, times(2)).invoke(any())
+        assertThat(underTest.uiState.value.placeholderText).isEqualTo(placeholder)
+    }
+
+    @Test
+    fun `test that contact verification is never checked outside a shared source`() = runTest {
+        val underTest = createViewModel()
+        underTest.search("report")
+        advanceUntilIdle()
+
+        verify(getContactVerificationWarningUseCase, never()).invoke()
+        verifyMapperContactVerification(false)
+    }
+
+    @Test
+    fun `test that contact verification is passed to the mapper for a shared source`() = runTest {
+        wheneverBlocking { getContactVerificationWarningUseCase() }.thenReturn(true)
+        val underTest = createViewModel(NodeSourceType.INCOMING_SHARES)
+        underTest.search("report")
+        advanceUntilIdle()
+
+        verifyMapperContactVerification(true)
+    }
+
+    private suspend fun verifyMapperContactVerification(isContactVerificationOn: Boolean) {
+        verify(nodeViewItemMapper).invoke(
+            nodeList = any(),
+            nodeSourceType = any(),
+            highlightedNodeId = anyOrNull(),
+            isHiddenNodesEnabled = any(),
+            highlightedNames = anyOrNull(),
+            isContactVerificationOn = eq(isContactVerificationOn),
+            isPublicNodes = any(),
         )
-        setupTestData(listOf(visibleNode, sensitiveNode))
-        runBlocking {
-            whenever(
-                nodeViewItemMapper(
-                    nodeList = any(),
-                    nodeSourceType = any(),
-                    highlightedNodeId = anyOrNull(),
-                    isHiddenNodesEnabled = any(),
-                    highlightedNames = anyOrNull(),
-                    isContactVerificationOn = any(),
-                    isPublicNodes = any(),
-                )
-            ).thenReturn(items)
-        }
     }
 }

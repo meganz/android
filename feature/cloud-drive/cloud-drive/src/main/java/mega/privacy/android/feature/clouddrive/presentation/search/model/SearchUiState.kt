@@ -4,35 +4,42 @@ import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.consumed
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
-import mega.privacy.android.domain.entity.VideoFileTypeInfo
-import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
-import mega.privacy.android.feature.clouddrive.presentation.search.mapper.labelResId
-import mega.privacy.android.feature.clouddrive.presentation.search.mapper.titleResId
-import mega.privacy.android.shared.search.presentation.model.SearchFilterOption
-import mega.privacy.android.shared.search.presentation.model.SearchFilterOptions
 import mega.privacy.android.domain.entity.search.DateFilterOption
 import mega.privacy.android.domain.entity.search.TypeFilterOption
+import mega.privacy.android.feature.clouddrive.presentation.search.mapper.labelResId
+import mega.privacy.android.feature.clouddrive.presentation.search.mapper.titleResId
+import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.TypedNodeItem
+import mega.privacy.android.shared.nodes.paging.PagedLoadState
+import mega.privacy.android.shared.nodes.paging.PagedNodes
+import mega.privacy.android.shared.search.presentation.model.SearchFilterChipState
+import mega.privacy.android.shared.search.presentation.model.SearchFilterOption
+import mega.privacy.android.shared.search.presentation.model.SearchFilterOptions
+import mega.privacy.android.shared.search.presentation.model.SearchShellState
 
 /**
  * UI state for search screen
  * @param searchText Current text in the search field
  * @param searchedQuery The last searched query
- * @param items The search results, without the sensitive nodes that the hidden nodes settings hide
+ * @param paged The results loaded so far, without the sensitive nodes that the hidden nodes
+ * settings hide; null before the first search. A search that loads every result at once holds
+ * them as one page with no more rows.
+ * @param isPaged true when the results load page by page, so that selection and the list follow
+ * the loaded rows
  */
 data class SearchUiState(
     val searchText: String = "",
     val searchedQuery: String = "",
     val nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
-    val items: List<NodeViewItem<TypedNode>> = emptyList(),
+    val paged: PagedNodes<TypedNode>? = null,
     val currentViewType: ViewType = ViewType.LIST,
-    val nodesLoadingState: NodesLoadingState = NodesLoadingState.Idle,
     val isHiddenNodeSettingsLoading: Boolean = true,
     val isHiddenNodesEnabled: Boolean = false,
     val showHiddenNodes: Boolean = false,
@@ -50,11 +57,50 @@ data class SearchUiState(
     val isRecentSearchesLoading: Boolean = true,
     val tags: List<String> = emptyList(),
     val tagFilterOption: String? = null,
+    val isPaged: Boolean = false,
 ) {
+    /**
+     * The results loaded so far
+     */
+    val items: List<TypedNodeItem<TypedNode>>
+        get() = paged?.items.orEmpty()
+
+    /**
+     * Bumped each time a re-read replaced the loaded rows
+     */
+    val reconcileVersion: Int
+        get() = paged?.reconcileVersion ?: 0
+
+    /**
+     * True while a page after the first is loading
+     */
+    val isNextPageLoading: Boolean
+        get() = paged?.loadState == PagedLoadState.LoadingMore
+
+    /**
+     * True when a page after the first failed to load
+     */
+    val isNextPageFailed: Boolean
+        get() = paged?.loadState == PagedLoadState.PageFailed
+
+    /**
+     * The load state that the legacy search view model and its selection read
+     */
+    val nodesLoadingState: NodesLoadingState
+        get() = when (paged?.loadState) {
+            null -> NodesLoadingState.Idle
+            PagedLoadState.FirstPage -> NodesLoadingState.Loading
+            PagedLoadState.LoadingMore -> NodesLoadingState.PartiallyLoaded
+            PagedLoadState.Idle,
+            PagedLoadState.FirstPageFailed,
+            PagedLoadState.PageFailed,
+                -> NodesLoadingState.FullyLoaded
+        }
+
     /**
      * True if nodes or hidden node settings are loading
      */
-    val isLoading = nodesLoadingState == NodesLoadingState.Loading || isHiddenNodeSettingsLoading
+    val isLoading = paged?.loadState == PagedLoadState.FirstPage || isHiddenNodeSettingsLoading
 
     /**
      * True if any type or date filter is active
@@ -71,7 +117,7 @@ data class SearchUiState(
     /**
      * True when no search has been performed yet
      */
-    val isPreSearch = nodesLoadingState == NodesLoadingState.Idle && tagFilterOption == null &&
+    val isPreSearch = paged == null && tagFilterOption == null &&
             (searchText.isEmpty() || searchedQuery.isEmpty())
 
     /**
@@ -92,6 +138,47 @@ data class SearchUiState(
             nodeSourceType == NodeSourceType.HOME ||
             nodeSourceType == NodeSourceType.FOLDER_LINK
 }
+
+/**
+ * The state the shared search shell shows
+ */
+internal fun SearchUiState.toShellState(): SearchShellState = SearchShellState(
+    searchText = searchText,
+    searchedQuery = searchedQuery,
+    placeholder = placeholderText,
+    isLoading = isLoading,
+    isPreSearch = isPreSearch,
+    isEmpty = isEmpty,
+    recentSearches = recentSearches,
+    isRecentSearchesLoading = isRecentSearchesLoading,
+    filters = if (isFilterAllowed) toFilterChips() else emptyList(),
+    tags = tags,
+    selectedTag = tagFilterOption,
+)
+
+private fun SearchUiState.toFilterChips(): List<SearchFilterChipState> = listOf(
+    SearchFilterChipState(
+        id = SearchFilterType.TYPE.name,
+        label = LocalizedText.StringRes(
+            typeFilterOption?.labelResId ?: SearchFilterType.TYPE.titleResId
+        ),
+        isSelected = typeFilterOption != null,
+    ),
+    SearchFilterChipState(
+        id = SearchFilterType.LAST_MODIFIED.name,
+        label = LocalizedText.StringRes(
+            dateModifiedFilterOption?.labelResId ?: SearchFilterType.LAST_MODIFIED.titleResId
+        ),
+        isSelected = dateModifiedFilterOption != null,
+    ),
+    SearchFilterChipState(
+        id = SearchFilterType.DATE_ADDED.name,
+        label = LocalizedText.StringRes(
+            dateAddedFilterOption?.labelResId ?: SearchFilterType.DATE_ADDED.titleResId
+        ),
+        isSelected = dateAddedFilterOption != null,
+    ),
+)
 
 /**
  * The options of one search filter chip, or null when [filterId] is not a known filter

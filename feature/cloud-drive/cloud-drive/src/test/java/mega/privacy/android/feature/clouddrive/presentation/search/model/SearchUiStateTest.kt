@@ -2,6 +2,8 @@ package mega.privacy.android.feature.clouddrive.presentation.search.model
 
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.paging.PagedLoadState
+import mega.privacy.android.shared.nodes.paging.PagedNodes
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
@@ -66,9 +68,8 @@ class SearchUiStateTest {
         val items = createTestItems(0)
 
         val state = SearchUiState(
-            items = items,
+            paged = PagedNodes(items = items, loadState = PagedLoadState.Idle),
             searchedQuery = "test",
-            nodesLoadingState = NodesLoadingState.FullyLoaded,
             isHiddenNodeSettingsLoading = false,
             showHiddenNodes = false,
             isHiddenNodesEnabled = true
@@ -82,9 +83,8 @@ class SearchUiStateTest {
         val items = createTestItems(0)
 
         val state = SearchUiState(
-            items = items,
+            paged = PagedNodes(items = items, loadState = PagedLoadState.FirstPage),
             searchedQuery = "test",
-            nodesLoadingState = NodesLoadingState.Loading,
             isHiddenNodeSettingsLoading = false,
             showHiddenNodes = false,
             isHiddenNodesEnabled = true
@@ -96,9 +96,8 @@ class SearchUiStateTest {
     @Test
     fun `test that isEmpty returns false when searchedQuery is empty`() {
         val state = SearchUiState(
-            items = emptyList(),
+            paged = PagedNodes(loadState = PagedLoadState.Idle),
             searchedQuery = "",
-            nodesLoadingState = NodesLoadingState.FullyLoaded,
             isHiddenNodeSettingsLoading = false
         )
 
@@ -110,8 +109,7 @@ class SearchUiStateTest {
         val items = createTestItems(1)
 
         val state = SearchUiState(
-            items = items,
-            nodesLoadingState = NodesLoadingState.FullyLoaded,
+            paged = PagedNodes(items = items, loadState = PagedLoadState.Idle),
             isHiddenNodeSettingsLoading = false,
             showHiddenNodes = false,
             isHiddenNodesEnabled = true
@@ -121,22 +119,20 @@ class SearchUiStateTest {
     }
 
     @Test
-    fun `test that isPreSearch returns true when nodesLoadingState is Idle and searchText is empty`() {
+    fun `test that isPreSearch returns true when nothing was searched and searchText is empty`() {
         val state = SearchUiState(
             searchText = "",
             searchedQuery = "",
-            nodesLoadingState = NodesLoadingState.Idle
         )
 
         assertThat(state.isPreSearch).isTrue()
     }
 
     @Test
-    fun `test that isPreSearch returns true when nodesLoadingState is Idle and searchedQuery is empty`() {
+    fun `test that isPreSearch returns true when nothing was searched and searchedQuery is empty`() {
         val state = SearchUiState(
             searchText = "test",
             searchedQuery = "",
-            nodesLoadingState = NodesLoadingState.Idle
         )
 
         assertThat(state.isPreSearch).isTrue()
@@ -147,7 +143,7 @@ class SearchUiStateTest {
         val state = SearchUiState(
             searchText = "test",
             searchedQuery = "test",
-            nodesLoadingState = NodesLoadingState.FullyLoaded
+            paged = PagedNodes(loadState = PagedLoadState.Idle),
         )
 
         assertThat(state.isPreSearch).isFalse()
@@ -158,7 +154,7 @@ class SearchUiStateTest {
         val state = SearchUiState(
             searchText = "test",
             searchedQuery = "",
-            nodesLoadingState = NodesLoadingState.Loading
+            paged = PagedNodes(),
         )
 
         assertThat(state.isPreSearch).isFalse()
@@ -174,9 +170,50 @@ class SearchUiStateTest {
             createFileItem(id = 5L, type = StaticImageFileTypeInfo("image/png", "png")),
         )
 
-        val state = SearchUiState(items = items)
+        val state = SearchUiState(paged = PagedNodes(items = items))
 
         assertThat(state.visibleMediaNodeIds).containsExactly(30L, 20L, 5L).inOrder()
+    }
+
+    @Test
+    fun `test that nodesLoadingState follows the load state of the page`() {
+        val expected = mapOf(
+            null to NodesLoadingState.Idle,
+            PagedLoadState.FirstPage to NodesLoadingState.Loading,
+            PagedLoadState.LoadingMore to NodesLoadingState.PartiallyLoaded,
+            PagedLoadState.Idle to NodesLoadingState.FullyLoaded,
+            PagedLoadState.FirstPageFailed to NodesLoadingState.FullyLoaded,
+            PagedLoadState.PageFailed to NodesLoadingState.FullyLoaded,
+        )
+
+        expected.forEach { (loadState, nodesLoadingState) ->
+            val state = SearchUiState(paged = loadState?.let { PagedNodes(loadState = it) })
+            assertThat(state.nodesLoadingState).isEqualTo(nodesLoadingState)
+        }
+    }
+
+    @Test
+    fun `test that a failed first page shows the empty result once searched`() {
+        val state = SearchUiState(
+            searchedQuery = "test",
+            paged = PagedNodes(loadState = PagedLoadState.FirstPageFailed),
+            isHiddenNodeSettingsLoading = false,
+        )
+
+        assertThat(state.isEmpty).isTrue()
+        assertThat(state.isLoading).isFalse()
+    }
+
+    @Test
+    fun `test that a failed later page keeps the rows and reports the failure`() {
+        val items = createTestItems(2)
+        val state = SearchUiState(
+            paged = PagedNodes(items = items, loadState = PagedLoadState.PageFailed),
+        )
+
+        assertThat(state.items).isEqualTo(items)
+        assertThat(state.isNextPageFailed).isTrue()
+        assertThat(state.isNextPageLoading).isFalse()
     }
 
     private fun createFileItem(

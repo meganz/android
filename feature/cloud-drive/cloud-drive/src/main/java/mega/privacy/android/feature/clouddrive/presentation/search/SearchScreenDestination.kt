@@ -14,8 +14,10 @@ import de.palm.composestateevents.EventEffect
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.sheet.options.HandleNodeOptionsActionResult
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.destination.CreateAccountNavKey
 import mega.privacy.android.navigation.destination.LoginNavKey
 import mega.privacy.android.navigation.destination.SearchNavKey
@@ -29,15 +31,11 @@ fun EntryProviderScope<NavKey>.searchScreen(
     onTransfer: (TransferTriggerEvent) -> Unit,
 ) {
     entry<SearchNavKey> { key ->
-        val viewModel = hiltViewModel<SearchViewModel, SearchViewModel.Factory> { factory ->
-            factory.create(
-                SearchViewModel.Args(
-                    parentHandle = key.parentHandle,
-                    nodeSourceType = key.nodeSourceType,
-                    folderLinkUrl = key.folderLinkUrl,
-                )
-            )
-        }
+        val args = SearchViewModel.Args(
+            parentHandle = key.parentHandle,
+            nodeSourceType = key.nodeSourceType,
+            folderLinkUrl = key.folderLinkUrl,
+        )
         val nodeOptionsActionSourceType = if (key.nodeSourceType == NodeSourceType.FOLDER_LINK) {
             NodeSourceType.FOLDER_LINK
         } else {
@@ -51,17 +49,41 @@ fun EntryProviderScope<NavKey>.searchScreen(
         var showLoginRequiredSheet by rememberSaveable { mutableStateOf(false) }
         val activity = LocalActivity.current
 
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-        val shellState by viewModel.shellState.collectAsStateWithLifecycle()
+        FeatureFlagGate(
+            feature = ApiFeatures.SearchPagination,
+            disabled = {
+                val viewModel =
+                    hiltViewModel<LegacySearchViewModel, LegacySearchViewModel.Factory> { factory ->
+                        factory.create(args)
+                    }
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val shellState by viewModel.shellState.collectAsStateWithLifecycle()
 
-        SearchScreen(
-            navigationHandler = navigationHandler,
-            onTransfer = onTransfer,
-            nodeOptionsActionViewModel = nodeOptionsActionViewModel,
-            uiState = uiState,
-            shellState = shellState,
-            onAction = viewModel::processAction,
-        )
+                SearchScreen(
+                    navigationHandler = navigationHandler,
+                    onTransfer = onTransfer,
+                    nodeOptionsActionViewModel = nodeOptionsActionViewModel,
+                    uiState = uiState,
+                    shellState = shellState,
+                    onAction = viewModel::processAction,
+                )
+            },
+        ) {
+            val viewModel = hiltViewModel<SearchViewModel, SearchViewModel.Factory> { factory ->
+                factory.create(args)
+            }
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val shellState by viewModel.shellState.collectAsStateWithLifecycle()
+
+            SearchScreen(
+                navigationHandler = navigationHandler,
+                onTransfer = onTransfer,
+                nodeOptionsActionViewModel = nodeOptionsActionViewModel,
+                uiState = uiState,
+                shellState = shellState,
+                onAction = viewModel::processAction,
+            )
+        }
 
         HandleNodeOptionsActionResult(
             nodeOptionsActionViewModel = nodeOptionsActionViewModel,

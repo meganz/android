@@ -1,0 +1,528 @@
+package mega.privacy.android.feature.clouddrive.presentation.search
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import mega.android.core.ui.model.LocalizedText
+import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.node.NodeChanges
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.NodesLoadingState
+import mega.privacy.android.domain.entity.preference.ViewType
+import mega.privacy.android.domain.entity.search.SearchParameters
+import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
+import mega.privacy.android.domain.usecase.SetCloudSortOrder
+import mega.privacy.android.domain.usecase.canceltoken.CancelCancelTokenUseCase
+import mega.privacy.android.domain.usecase.folderlink.GetPublicChildNodeFromIdUseCase
+import mega.privacy.android.domain.usecase.node.GetAllNodeTagsUseCase
+import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
+import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
+import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
+import mega.privacy.android.domain.usecase.search.ClearRecentSearchesUseCase
+import mega.privacy.android.domain.usecase.search.MonitorRecentSearchesUseCase
+import mega.privacy.android.domain.usecase.search.SaveRecentSearchUseCase
+import mega.privacy.android.domain.usecase.search.SearchUseCase
+import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
+import mega.privacy.android.domain.usecase.viewtype.SetViewType
+import mega.privacy.android.feature.clouddrive.presentation.search.mapper.SearchParametersMapper
+import mega.privacy.android.feature.clouddrive.presentation.search.mapper.SearchPlaceholderMapper
+import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchFilterResult
+import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiAction
+import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiState
+import mega.privacy.android.feature.clouddrive.presentation.search.model.toShellState
+import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
+import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.paging.PagedLoadState
+import mega.privacy.android.shared.nodes.paging.PagedNodes
+import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.search.presentation.model.SearchShellState
+import timber.log.Timber
+import kotlin.coroutines.cancellation.CancellationException
+
+
+/**
+ * Search that loads every result in one capped call. [SearchViewModel] replaces it behind
+ * [mega.privacy.android.domain.featuretoggle.ApiFeatures.SearchPagination]; a fix here must be
+ * mirrored there until this class is deleted.
+ */
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+@HiltViewModel(assistedFactory = LegacySearchViewModel.Factory::class)
+class LegacySearchViewModel @AssistedInject constructor(
+    @Assisted private val args: SearchViewModel.Args,
+    private val searchUseCase: SearchUseCase,
+    private val cancelCancelTokenUseCase: CancelCancelTokenUseCase,
+    private val nodeViewItemMapper: NodeViewItemMapper,
+    private val searchParametersMapper: SearchParametersMapper,
+    private val setViewTypeUseCase: SetViewType,
+    private val monitorViewTypeUseCase: MonitorViewType,
+    private val monitorSortCloudOrderUseCase: MonitorSortCloudOrderUseCase,
+    private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
+    private val setCloudSortOrderUseCase: SetCloudSortOrder,
+    private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
+    private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
+    private val monitorNodeUpdatesByIdUseCase: MonitorNodeUpdatesByIdUseCase,
+    private val searchPlaceholderMapper: SearchPlaceholderMapper,
+    private val getNodeInfoByIdUseCase: GetNodeInfoByIdUseCase,
+    private val saveRecentSearchUseCase: SaveRecentSearchUseCase,
+    private val monitorRecentSearchesUseCase: MonitorRecentSearchesUseCase,
+    private val clearRecentSearchesUseCase: ClearRecentSearchesUseCase,
+    private val getAllNodeTagsUseCase: GetAllNodeTagsUseCase,
+    private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
+    private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(
+        SearchUiState(
+            nodeSourceType = args.nodeSourceType,
+            folderLinkUrl = args.folderLinkUrl,
+        )
+    )
+    val uiState = _uiState.asStateFlow()
+
+    /**
+     * State consumed by the shared search shell, derived from [uiState].
+     */
+    val shellState: StateFlow<SearchShellState> = uiState
+        .map { it.toShellState() }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(SHELL_STATE_STOP_TIMEOUT_MS),
+            _uiState.value.toShellState(),
+        )
+
+    private val searchQueryFlow = MutableStateFlow("")
+    private var searchJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            searchQueryFlow
+                .debounce(SEARCH_DEBOUNCE_MS)
+                .collect { query -> launchSearch(query) }
+        }
+        monitorViewType()
+        monitorSortOrder()
+        monitorHiddenNodeSettings()
+        monitorNodeUpdates()
+        updateSearchPlaceholder()
+        monitorRecentSearches()
+        loadNodeTags()
+    }
+
+    fun processAction(action: SearchUiAction) {
+        when (action) {
+            is SearchUiAction.UpdateSearchText -> updateSearchText(action.text)
+            is SearchUiAction.SelectFilterOption ->
+                SearchFilterResult.of(action.filterId, action.optionId)?.let(::updateFilter)
+
+            is SearchUiAction.SetSortOrder -> setSortOrder(action.sortConfiguration)
+            is SearchUiAction.ChangeViewTypeClicked -> onChangeViewTypeClicked()
+            is SearchUiAction.NavigateBackEventConsumed -> onNavigateBackEventConsumed()
+            is SearchUiAction.SelectRecentSearch -> onSelectRecentSearch(action.query)
+            is SearchUiAction.ClearRecentSearches -> onClearRecentSearches()
+            is SearchUiAction.SelectTag -> onSelectTag(action.tag)
+            is SearchUiAction.ClearTagFilter -> onClearTagFilter()
+            // The whole result set is loaded at once, so there is no page to load or retry
+            is SearchUiAction.VisibleRangeChanged, SearchUiAction.RetryLoadClicked -> Unit
+        }
+    }
+
+    /**
+     * Filter options for the tapped chip, or null if the id is unknown.
+     */
+    private fun updateFilter(result: SearchFilterResult) {
+        _uiState.update { state ->
+            when (result) {
+                is SearchFilterResult.Type -> state.copy(typeFilterOption = result.option)
+                is SearchFilterResult.DateModified -> state.copy(dateModifiedFilterOption = result.option)
+                is SearchFilterResult.DateAdded -> state.copy(dateAddedFilterOption = result.option)
+            }.withSearchLoadingIfActive()
+        }
+        launchSearch(_uiState.value.searchText)
+    }
+
+    private fun updateSearchText(text: String) {
+        _uiState.update { it.copy(searchText = text).withSearchLoadingIfActive() }
+        searchQueryFlow.value = text
+    }
+
+    /**
+     * Launch a search, cancelling any search still in flight so searches triggered from
+     * different paths never run concurrently and race to publish results.
+     */
+    private fun launchSearch(
+        query: String = uiState.value.searchedQuery,
+        tag: String? = _uiState.value.tagFilterOption,
+    ) {
+        val previousSearch = searchJob
+        searchJob = viewModelScope.launch {
+            previousSearch?.apply {
+                cancel()
+                // Join non-cancellably so an aborted join can't let an older search outlive newer ones
+                withContext(NonCancellable) { join() }
+            }
+            ensureActive()
+            performSearch(query, tag)
+        }
+    }
+
+    private suspend fun performSearch(query: String, tag: String?) {
+        if (query.isEmpty() && tag == null && !_uiState.value.hasActiveFilters) {
+            _uiState.update { state ->
+                state.copy(paged = null, searchedQuery = query)
+            }
+            return
+        }
+
+        runCatching {
+            cancelCancelTokenUseCase()
+            val nodes = searchUseCase(
+                parentHandle = NodeId(args.parentHandle),
+                nodeSourceType = args.nodeSourceType,
+                searchParameters = getSearchParameters(query = query, tag = tag),
+            )
+            val current = uiState.value
+            val items = nodeViewItemMapper(
+                nodeList = nodes,
+                nodeSourceType = args.nodeSourceType,
+                highlightedNodeId = null,
+                isHiddenNodesEnabled = current.isHiddenNodesEnabled,
+                highlightedNames = null,
+                isContactVerificationOn = current.isContactVerificationOn,
+                isPublicNodes = args.nodeSourceType == NodeSourceType.FOLDER_LINK,
+            ).filter { current.showHiddenNodes || !it.isSensitive }
+            _uiState.update { state ->
+                state.copy(
+                    paged = PagedNodes(
+                        items = items,
+                        loadState = PagedLoadState.Idle,
+                        hasMore = false
+                    ),
+                    searchedQuery = query,
+                )
+            }
+            if (query.isNotEmpty()) {
+                saveRecentSearchUseCase(query)
+            }
+        }.onFailure { throwable ->
+            if (throwable !is CancellationException) {
+                _uiState.update { state ->
+                    state.copy(paged = PagedNodes(loadState = PagedLoadState.Idle, hasMore = false))
+                }
+            }
+        }
+    }
+
+    private fun getSearchParameters(query: String, tag: String?): SearchParameters {
+        val state = uiState.value
+        return searchParametersMapper(
+            query = query,
+            tag = tag,
+            nodeSourceType = args.nodeSourceType,
+            typeFilterOption = state.typeFilterOption,
+            dateModifiedFilterOption = state.dateModifiedFilterOption,
+            dateAddedFilterOption = state.dateAddedFilterOption,
+        )
+    }
+
+    private fun monitorNodeUpdates() {
+        // Folder link nodes belong to another account, so account node updates don't apply
+        if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) return
+        viewModelScope.launch {
+            monitorNodeUpdatesByIdUseCase(
+                nodeId = NodeId(args.parentHandle),
+                nodeSourceType = args.nodeSourceType,
+                // Search results span nodes at any depth,  so any update is relevant
+                acceptAllUpdates = true,
+            )
+                .catch { Timber.e(it) }
+                .collectLatest { change ->
+                    if (change == NodeChanges.Remove) {
+                        // If current folder is moved to rubbish bin, navigate back
+                        _uiState.update {
+                            it.copy(navigateBack = triggered)
+                        }
+                    } else {
+                        // If nodes are currently loading, ignore updates
+                        if (!uiState.value.nodesLoadingState.isInProgress) {
+                            launchSearch()
+                            updateSearchPlaceholder()
+                            loadNodeTags()
+                        }
+                    }
+                }
+        }
+    }
+
+    /**
+     * This method will toggle node view type between list and grid.
+     */
+    private fun onChangeViewTypeClicked() {
+        viewModelScope.launch {
+            runCatching {
+                val toggledViewType = when (uiState.value.currentViewType) {
+                    ViewType.LIST -> ViewType.GRID
+                    ViewType.GRID -> ViewType.LIST
+                }
+                setViewTypeUseCase(toggledViewType)
+            }.onFailure {
+                Timber.e(it, "Failed to change view type")
+            }
+        }
+    }
+
+    private fun monitorViewType() {
+        viewModelScope.launch {
+            monitorViewTypeUseCase()
+                .catch { Timber.e(it) }
+                .collect { viewType ->
+                    _uiState.update { it.copy(currentViewType = viewType) }
+                }
+        }
+    }
+
+    private fun monitorSortOrder() {
+        monitorSortCloudOrderUseCase()
+            .catch { Timber.e(it) }
+            .filterNotNull()
+            .onEach { sortOrder ->
+                updateSortOrder(sortOrder)
+                launchSearch()
+            }
+            .launchIn(viewModelScope)
+    }
+
+    /**
+     * Reset to the loading state when a search is about to run; apply within the same update as
+     * the change triggering the search, so the condition sees the new values and both land in a
+     * single emission. Left unchanged when the change leads back to the pre-search state, so the
+     * landing view shows directly.
+     *
+     * @param itemCountThreshold minimum item count required to reset — lists below it reload
+     * near-instantly, so they stay visible instead of flashing the loading state
+     */
+    private fun SearchUiState.withSearchLoadingIfActive(itemCountThreshold: Int = 0): SearchUiState =
+        if (items.size >= itemCountThreshold &&
+            (searchText.isNotEmpty() || searchedQuery.isNotEmpty() ||
+                    tagFilterOption != null || hasActiveFilters)
+        ) {
+            copy(paged = PagedNodes())
+        } else {
+            this
+        }
+
+    private fun updateSortOrder(sortOrder: SortOrder) {
+        val sortOrderPair = nodeSortConfigurationUiMapper(sortOrder)
+        _uiState.update { state ->
+            state.copy(
+                selectedSortConfiguration = sortOrderPair,
+                selectedSortOrder = sortOrder
+            ).withSearchLoadingIfActive(itemCountThreshold = SORT_LOADING_ITEMS_THRESHOLD)
+        }
+    }
+
+    private fun setSortOrder(sortConfiguration: NodeSortConfiguration) {
+        viewModelScope.launch {
+            runCatching {
+                val order = nodeSortConfigurationUiMapper(sortConfiguration)
+                setCloudSortOrderUseCase(order)
+            }.onFailure {
+                Timber.e(it, "Failed to set cloud sort order")
+            }
+        }
+    }
+
+    private fun monitorHiddenNodeSettings() {
+        // Folder link doesn't need hidden nodes check, instead it will cause infinite loading
+        if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+            _uiState.update { state ->
+                state.copy(
+                    isHiddenNodeSettingsLoading = false,
+                    isHiddenNodesEnabled = false,
+                    showHiddenNodes = true,
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            combine(
+                monitorHiddenNodesEnabledUseCase()
+                    .catch { Timber.e(it) },
+                monitorShowHiddenItemsUseCase()
+                    .catch { Timber.e(it) },
+                ::Pair
+            ).collectLatest { pair ->
+                val isHiddenNodesEnabled = pair.first
+                val showHiddenItems = pair.second
+                _uiState.update { state ->
+                    state.copy(
+                        isHiddenNodeSettingsLoading = false,
+                        isHiddenNodesEnabled = isHiddenNodesEnabled,
+                        showHiddenNodes = showHiddenItems
+                    )
+                }
+                // Shown results were mapped and filtered with the previous settings. A search that
+                // is still running reads the new settings when it maps its results.
+                if (uiState.value.nodesLoadingState == NodesLoadingState.FullyLoaded) {
+                    launchSearch()
+                }
+            }
+        }
+    }
+
+    /**
+     * Consume navigate back event
+     */
+    private fun onNavigateBackEventConsumed() {
+        _uiState.update { state ->
+            state.copy(navigateBack = consumed)
+        }
+    }
+
+    private fun updateSearchPlaceholder() {
+        viewModelScope.launch {
+            val nodeId = NodeId(args.parentHandle)
+            val placeholder = runCatching {
+                val nodeName = args.parentHandle
+                    .takeIf { it != -1L }
+                    ?.let {
+                        if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+                            getPublicChildNodeFromIdUseCase(nodeId)?.name
+                        } else {
+                            getNodeInfoByIdUseCase(nodeId)?.name
+                        }
+                    }
+                searchPlaceholderMapper(
+                    nodeName = nodeName,
+                    nodeSourceType = args.nodeSourceType
+                )
+            }.getOrElse {
+                LocalizedText.StringRes(sharedR.string.search_bar_placeholder_text)
+            }
+            _uiState.update {
+                it.copy(placeholderText = placeholder)
+            }
+        }
+    }
+
+    /**
+     * Monitor recent searches and update state
+     */
+    private fun monitorRecentSearches() {
+        viewModelScope.launch {
+            monitorRecentSearchesUseCase()
+                .catch { Timber.e(it) }
+                .collect { recentSearches ->
+                    _uiState.update { state ->
+                        state.copy(
+                            recentSearches = recentSearches,
+                            isRecentSearchesLoading = false
+                        )
+                    }
+                }
+        }
+    }
+
+    /**
+     * Handle select recent search action
+     */
+    private fun onSelectRecentSearch(query: String) {
+        updateSearchText(query)
+    }
+
+    /**
+     * Load the tags shown in the pre-search state; only offered at the Cloud Drive root,
+     * where tag-only search is supported
+     */
+    private fun loadNodeTags() {
+        if (args.nodeSourceType != NodeSourceType.CLOUD_DRIVE) return
+        viewModelScope.launch {
+            runCatching {
+                val isCloudDriveRoot = args.parentHandle == -1L ||
+                        args.parentHandle == getRootNodeIdUseCase()?.longValue
+                if (isCloudDriveRoot) {
+                    getAllNodeTagsUseCase(searchString = "")
+                } else {
+                    null
+                }
+            }.onSuccess { tags ->
+                _uiState.update { it.copy(tags = tags.orEmpty()) }
+            }.onFailure {
+                Timber.e(it, "Error loading node tags")
+            }
+        }
+    }
+
+    /**
+     * Activate a tag filter without touching the search field
+     */
+    private fun onSelectTag(tag: String) {
+        _uiState.update { it.copy(tagFilterOption = tag).withSearchLoadingIfActive() }
+        launchSearch(_uiState.value.searchText)
+    }
+
+    /**
+     * Clear the tag filter, falling back to a plain text search or the pre-search state
+     */
+    private fun onClearTagFilter() {
+        _uiState.update { it.copy(tagFilterOption = null).withSearchLoadingIfActive() }
+        launchSearch(_uiState.value.searchText)
+    }
+
+    /**
+     * Handle clear recent searches action
+     */
+    private fun onClearRecentSearches() {
+        viewModelScope.launch {
+            runCatching {
+                clearRecentSearchesUseCase()
+            }.onFailure { Timber.e(it) }
+        }
+    }
+
+    @AssistedFactory
+    interface Factory {
+        fun create(args: SearchViewModel.Args): LegacySearchViewModel
+    }
+
+    companion object {
+        const val SEARCH_DEBOUNCE_MS = 300L
+
+        /**
+         * Item count from which a sort change resets to the loading state instead of keeping
+         * the current results on screen while they re-sort
+         */
+        const val SORT_LOADING_ITEMS_THRESHOLD = 1000
+        private const val SHELL_STATE_STOP_TIMEOUT_MS = 5_000L
+    }
+}
+
