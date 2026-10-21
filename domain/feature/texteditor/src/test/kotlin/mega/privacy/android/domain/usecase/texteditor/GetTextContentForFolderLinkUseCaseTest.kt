@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.usecase.node.GetFolderLinkNodeContentUriUseCase
 import org.junit.jupiter.api.BeforeEach
@@ -28,12 +29,14 @@ internal class GetTextContentForFolderLinkUseCaseTest {
     private val getFolderLinkNodeContentUriUseCase: GetFolderLinkNodeContentUriUseCase = mock()
     private val readStreamingContentUseCase: ReadStreamingContentUseCase = mock()
     private val fileSystemRepository: FileSystemRepository = mock()
+    private val detectTextEncodingUseCase: DetectTextEncodingUseCase = mock()
 
     private val underTest = GetTextContentForFolderLinkUseCase(
         ioDispatcher = ioDispatcher,
         getFolderLinkNodeContentUriUseCase = getFolderLinkNodeContentUriUseCase,
         readStreamingContentUseCase = readStreamingContentUseCase,
         fileSystemRepository = fileSystemRepository,
+        detectTextEncodingUseCase = detectTextEncodingUseCase,
     )
 
     private val node: TypedFileNode = mock()
@@ -44,6 +47,7 @@ internal class GetTextContentForFolderLinkUseCaseTest {
             getFolderLinkNodeContentUriUseCase,
             readStreamingContentUseCase,
             fileSystemRepository,
+            detectTextEncodingUseCase,
         )
     }
 
@@ -91,4 +95,46 @@ internal class GetTextContentForFolderLinkUseCaseTest {
         verify(fileSystemRepository).readLinesFromPathInChunks(file.absolutePath, 500)
         verify(readStreamingContentUseCase, never()).invoke(any())
     }
+
+    @Test
+    fun `test that invoke reads local content with the encoding detected from its first bytes`() =
+        runTest {
+            val file = File("/tmp/folder-link-gbk.txt")
+            val sample = byteArrayOf(0xC4.toByte(), 0xE3.toByte())
+            val gbk = TextEncoding("GB18030")
+            whenever(getFolderLinkNodeContentUriUseCase(node))
+                .thenReturn(NodeContentUri.LocalContentUri(file))
+            whenever(fileSystemRepository.readFirstBytesFromPath(file.absolutePath, 8192))
+                .thenReturn(sample)
+            whenever(detectTextEncodingUseCase(sample)).thenReturn(gbk)
+            whenever(fileSystemRepository.readLinesFromPathInChunks(file.absolutePath, 500, gbk))
+                .thenReturn(flowOf(listOf("你好")))
+
+            val chunks = underTest(node = node).toList()
+
+            assertThat(chunks.flatten()).containsExactly("你好")
+        }
+
+    @Test
+    fun `test that invoke reads local content as UTF-8 when its first bytes cannot be read`() =
+        runTest {
+            val file = File("/tmp/folder-link-unreadable.txt")
+            whenever(getFolderLinkNodeContentUriUseCase(node))
+                .thenReturn(NodeContentUri.LocalContentUri(file))
+            whenever(fileSystemRepository.readFirstBytesFromPath(file.absolutePath, 8192))
+                .thenReturn(null)
+            whenever(
+                fileSystemRepository.readLinesFromPathInChunks(
+                    file.absolutePath,
+                    500,
+                    TextEncoding.Utf8,
+                )
+            ).thenReturn(flowOf(listOf("x")))
+
+            underTest(node = node).toList()
+
+            verify(fileSystemRepository)
+                .readLinesFromPathInChunks(file.absolutePath, 500, TextEncoding.Utf8)
+            verify(detectTextEncodingUseCase, never()).invoke(any())
+        }
 }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.usecase.node.GetFolderLinkNodeContentUriUseCase
@@ -28,6 +29,7 @@ class GetTextContentForFolderLinkUseCase @Inject constructor(
     private val getFolderLinkNodeContentUriUseCase: GetFolderLinkNodeContentUriUseCase,
     private val readStreamingContentUseCase: ReadStreamingContentUseCase,
     private val fileSystemRepository: FileSystemRepository,
+    private val detectTextEncodingUseCase: DetectTextEncodingUseCase,
 ) {
 
     /**
@@ -41,12 +43,7 @@ class GetTextContentForFolderLinkUseCase @Inject constructor(
     ): Flow<List<String>> = flow {
         when (val contentUri = getFolderLinkNodeContentUriUseCase(node)) {
             is NodeContentUri.LocalContentUri ->
-                emitAll(
-                    fileSystemRepository.readLinesFromPathInChunks(
-                        contentUri.file.absolutePath,
-                        chunkSizeLines,
-                    )
-                )
+                emitAll(readLines(contentUri.file.absolutePath, chunkSizeLines))
 
             is NodeContentUri.RemoteContentUri -> {
                 // NodeContentUri.shouldStopHttpSever is intentionally not honored here: the local
@@ -58,4 +55,14 @@ class GetTextContentForFolderLinkUseCase @Inject constructor(
             }
         }
     }.flowOn(ioDispatcher)
+
+    private suspend fun readLines(path: String, chunkSizeLines: Int): Flow<List<String>> {
+        val sample = fileSystemRepository.readFirstBytesFromPath(path, ENCODING_SAMPLE_BYTES)
+        val encoding = sample?.let { detectTextEncodingUseCase(it) } ?: TextEncoding.Utf8
+        return fileSystemRepository.readLinesFromPathInChunks(path, chunkSizeLines, encoding)
+    }
+
+    private companion object {
+        const val ENCODING_SAMPLE_BYTES = 8192
+    }
 }
