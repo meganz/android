@@ -21,6 +21,7 @@ import mega.privacy.android.feature.photos.presentation.playlists.model.VideoPla
 import mega.privacy.android.feature.photos.presentation.videos.model.VideoUiEntity
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,8 +36,12 @@ class VideoPlaylistDetailScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val sortOptions =
+        listOf(NodeSortOption.Name, NodeSortOption.Modified, NodeSortOption.Size)
+
     private fun setComposeContent(
         uiState: VideoPlaylistDetailUiState = VideoPlaylistDetailUiState.Data(
+            sortOptions = sortOptions,
             isCloudExplorerAvailable = false,
         ),
         showRenameVideoPlaylistDialog: () -> Unit = {},
@@ -108,6 +113,7 @@ class VideoPlaylistDetailScreenTest {
         setComposeContent(
             uiState = VideoPlaylistDetailUiState.Data(
                 playlistDetail = null,
+                sortOptions = sortOptions,
                 isCloudExplorerAvailable = false,
             )
         )
@@ -130,6 +136,7 @@ class VideoPlaylistDetailScreenTest {
                 playlistDetail = mock<VideoPlaylistDetailUiEntity> {
                     on { videos }.thenReturn(emptyList())
                 },
+                sortOptions = sortOptions,
                 isCloudExplorerAvailable = false,
             )
         )
@@ -157,6 +164,7 @@ class VideoPlaylistDetailScreenTest {
         setComposeContent(
             uiState = VideoPlaylistDetailUiState.Data(
                 playlistDetail = playlistDetail,
+                sortOptions = sortOptions,
                 isCloudExplorerAvailable = false,
             )
         )
@@ -249,6 +257,7 @@ class VideoPlaylistDetailScreenTest {
             uiState = VideoPlaylistDetailUiState.Data(
                 playlistDetail = playlistDetail,
                 selectedTypedNodes = setOf(selectedNode),
+                sortOptions = sortOptions,
                 isCloudExplorerAvailable = false,
             )
         )
@@ -291,6 +300,7 @@ class VideoPlaylistDetailScreenTest {
             uiState = VideoPlaylistDetailUiState.Data(
                 playlistDetail = playlistDetail,
                 selectedTypedNodes = setOf(selectedNode),
+                sortOptions = sortOptions,
                 isCloudExplorerAvailable = false,
             ),
             selectAll = { selectAllInvoked = true }
@@ -326,6 +336,7 @@ class VideoPlaylistDetailScreenTest {
             uiState = VideoPlaylistDetailUiState.Data(
                 playlistDetail = playlistDetail,
                 selectedTypedNodes = emptySet(),
+                sortOptions = sortOptions,
                 isCloudExplorerAvailable = false,
             )
         )

@@ -62,6 +62,7 @@ import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.mobile.analytics.event.MediaScreenVideoPlayedFromPlaylistEvent
 import mega.privacy.mobile.analytics.event.MediaScreenVideoPlaylistDeletedEvent
 import mega.privacy.mobile.analytics.event.MediaScreenVideoPlaylistRenamedEvent
@@ -91,9 +92,12 @@ class VideoPlaylistDetailViewModel @AssistedInject constructor(
     private val setCloudSortOrderUseCase: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val args: Args,
 ) : ViewModel() {
     private val selectedVideoIdsFlow = MutableStateFlow<Set<Long>>(emptySet())
+
+    private val sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.CLOUD_DRIVE].sortOptions
 
     internal val navigateToVideoPlayerEvent: StateFlow<StateEventWithContent<NavKey>>
         field: MutableStateFlow<StateEventWithContent<NavKey>> = MutableStateFlow(consumed())
@@ -173,6 +177,7 @@ class VideoPlaylistDetailViewModel @AssistedInject constructor(
                 selectedTypedNodes = selectedNodes,
                 isHiddenNodesEnabled = isHiddenNodesEnabled,
                 selectedSortConfiguration = sortOrderPair,
+                sortOptions = sortOptions,
                 isCloudExplorerAvailable = isCloudExplorerAvailable,
             )
         }.catch {

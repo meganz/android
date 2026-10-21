@@ -6,6 +6,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.feature.photos.presentation.playlists.detail.model.VideoPlaylistDetailSelectionMenuAction
 import mega.privacy.android.feature.photos.presentation.playlists.detail.model.VideoPlaylistDetailUiEntity
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 
 @Stable
 sealed interface VideoPlaylistDetailUiState {
@@ -22,6 +23,7 @@ sealed interface VideoPlaylistDetailUiState {
      * @property areAllSelected Whether all items are selected
      * @property selectedElementIds Element ids of selected videos (derived from playlistDetail.videos)
      * @property selectedSortConfiguration the selected sort configuration
+     * @property sortOptions the sort options shown in the sort bottom sheet
      */
     data class Data(
         val playlistDetail: VideoPlaylistDetailUiEntity? = null,
@@ -29,6 +31,7 @@ sealed interface VideoPlaylistDetailUiState {
         val showHiddenItems: Boolean = false,
         val isHiddenNodesEnabled: Boolean = false,
         val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
+        val sortOptions: List<NodeSortOption>,
         val isCloudExplorerAvailable: Boolean,
     ) : VideoPlaylistDetailUiState {
         val selectedElementIds: Set<Long>

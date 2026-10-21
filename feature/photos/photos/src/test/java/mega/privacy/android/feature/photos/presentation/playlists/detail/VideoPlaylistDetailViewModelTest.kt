@@ -23,6 +23,7 @@ import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedVideoNode
@@ -101,9 +102,10 @@ class VideoPlaylistDetailViewModelTest {
     private val monitorSortCloudOrderUseCase = mock<MonitorSortCloudOrderUseCase>()
     private val setCloudSortOrderUseCase = mock<SetCloudSortOrder>()
     private val nodeSortConfigurationUiMapper = NodeSortConfigurationUiMapper()
-    private val nodeSourceTypeToViewTypeMapper = NodeSourceTypeToViewTypeMapper(
+    private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
-    )
+    private val nodeSourceTypeToViewTypeMapper =
+        NodeSourceTypeToViewTypeMapper(nodeSourceUiPolicyRegistry)
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
 
     private val sortOrderFlow = MutableStateFlow<SortOrder?>(SortOrder.ORDER_DEFAULT_ASC)
@@ -144,6 +146,7 @@ class VideoPlaylistDetailViewModelTest {
             setCloudSortOrderUseCase = setCloudSortOrderUseCase,
             nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             args = args,
         )
     }
@@ -475,6 +478,19 @@ class VideoPlaylistDetailViewModelTest {
                     cancelAndIgnoreRemainingEvents()
                 }
         }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the cloud drive policy`() = runTest {
+        stubInitialValues()
+        underTest.uiState
+            .filterIsInstance<VideoPlaylistDetailUiState.Data>()
+            .test {
+                assertThat(awaitItem().sortOptions).isEqualTo(
+                    nodeSourceUiPolicyRegistry[NodeSourceType.CLOUD_DRIVE].sortOptions
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
+    }
 
     @Test
     fun `test that selectedSortConfiguration is derived from monitorSortCloudOrderUseCase`() =
