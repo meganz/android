@@ -5,6 +5,7 @@ import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.UnitTestOptions
 import com.android.build.api.dsl.LibraryExtension
 import com.android.build.gradle.internal.tasks.ManagedDeviceInstrumentationTestTask
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.configure
@@ -83,17 +84,27 @@ private fun Project.setTestReportPath(unitTestOptions: UnitTestOptions) {
     }
 }
 
+private const val DEFAULT_STALL_TIMEOUT_MINUTES = 10L
+
 /**
  * Report the instrumented test a Gradle Managed Device task is currently running.
  *
  * AGP prints nothing between the start of such a task and its report at the end, which leaves a
  * full run of `:app:ciPixelGmsDebugAndroidTest` opaque for the best part of an hour. Set the
  * `mega.androidTest.progress` Gradle property to `false` to turn this off.
+ *
+ * The progress monitor also stops the emulator when no test starts for
+ * `mega.androidTest.stallTimeoutMinutes` (default [DEFAULT_STALL_TIMEOUT_MINUTES], 0 turns off the
+ * stall check). The longest test takes about 75 s, so the default leaves a wide margin before a run
+ * counts as stalled.
  */
 fun Project.logManagedDeviceTestProgress() {
     if (providers.gradleProperty("mega.androidTest.progress").orNull?.toBoolean() == false) return
 
     val testListFile = layout.buildDirectory.file("androidTestProgress/test-list.txt")
+    val stallTimeoutMinutes = providers.gradleProperty("mega.androidTest.stallTimeoutMinutes")
+        .map { it.toLong() }
+        .orElse(DEFAULT_STALL_TIMEOUT_MINUTES)
 
     tasks.withType<ManagedDeviceInstrumentationTestTask>().configureEach {
         // Scoped to the project: convention plugin classes reach separate projects through
@@ -109,8 +120,17 @@ fun Project.logManagedDeviceTestProgress() {
             progressService.get().start(
                 resultsDir = resultsDir.get().asFile,
                 testListFile = testListFile.get().asFile,
+                stallTimeoutMinutes = stallTimeoutMinutes.get(),
                 log = { line -> taskLogger.lifecycle(line) },
             )
+        }
+        doLast {
+            if (progressService.get().isStalled(resultsDir.get().asFile)) {
+                throw GradleException(
+                    "The managed device run stalled, so its emulator was stopped and the remaining " +
+                        "tests did not run. See the $LOG_PREFIX lines above."
+                )
+            }
         }
     }
 }

@@ -113,17 +113,14 @@ pipeline {
         }
         failure {
             script {
-                common = load('jenkinsfile/common.groovy')
-
-                common.downloadJenkinsConsoleLog(CONSOLE_LOG_FILE)
-                String jenkinsLog = common.uploadFileToArtifactory(artifactoryFolder(common), CONSOLE_LOG_FILE)
-
-                if (common.hasGitLabMergeRequest()) {
-                    common.sendToMR(deviceTestFailureMessage("<br/>", jenkinsLog, false))
-                }
-                String slackMessage = deviceTestFailureMessage("\n", jenkinsLog, true)
-                slackSend color: 'danger', message: slackMessage
-                slackSend channel: env.SLACK_CHANNEL_ANDROID_DEV_TEAM, color: 'danger', message: slackMessage
+                sendDeviceTestFailure("Failed")
+            }
+        }
+        // The pipeline timeout aborts the build instead of failing it, and a run that stops at
+        // the timeout is the one that most needs a report.
+        aborted {
+            script {
+                sendDeviceTestFailure("Aborted")
             }
         }
         success {
@@ -277,15 +274,35 @@ private String branchLines(String lineBreak) {
 }
 
 /**
+ * Upload the console log, then send the failure message to the GitLab MR and to Slack.
+ *
+ * @param outcome the build result shown in the message title, e.g. "Failed" or "Aborted"
+ */
+private void sendDeviceTestFailure(String outcome) {
+    common = load('jenkinsfile/common.groovy')
+
+    common.downloadJenkinsConsoleLog(CONSOLE_LOG_FILE)
+    String jenkinsLog = common.uploadFileToArtifactory(artifactoryFolder(common), CONSOLE_LOG_FILE)
+
+    if (common.hasGitLabMergeRequest()) {
+        common.sendToMR(deviceTestFailureMessage(outcome, "<br/>", jenkinsLog, false))
+    }
+    String slackMessage = deviceTestFailureMessage(outcome, "\n", jenkinsLog, true)
+    slackSend color: 'danger', message: slackMessage
+    slackSend channel: env.SLACK_CHANNEL_ANDROID_DEV_TEAM, color: 'danger', message: slackMessage
+}
+
+/**
  * Compose the device test failure message to be sent to the GitLab MR or Slack.
  *
+ * @param outcome the build result shown in the message title, e.g. "Failed" or "Aborted"
  * @param lineBreak the line break used between the lines. GitLab accepts HTML "<br/>", and Slack accepts "\n"
  * @param logFile the uploaded Jenkins console log URL
  * @param slackFormat true to format links for Slack, false for GitLab Markdown
  * @return failure message
  */
-private String deviceTestFailureMessage(String lineBreak, String logFile, boolean slackFormat) {
-    return ":x: Android Device Test Failed!(BuildNumber: ${env.BUILD_NUMBER}, Node: ${env.NODE_NAME})" +
+private String deviceTestFailureMessage(String outcome, String lineBreak, String logFile, boolean slackFormat) {
+    return ":x: Android Device Test ${outcome}!(BuildNumber: ${env.BUILD_NUMBER}, Node: ${env.NODE_NAME})" +
             "${lineBreak}Test Summary:${deviceTestSummaryLines(lineBreak)}" +
             "${lineBreak}Total Time:\t${buildDuration()}" +
             branchLines(lineBreak) +

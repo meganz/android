@@ -2,10 +2,12 @@ package mega.privacy.android.gradle
 
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 
-private const val LOG_PREFIX = "[androidTest]"
+internal const val LOG_PREFIX = "[androidTest]"
 private const val LOGCAT_PREFIX = "logcat-"
 private const val LOGCAT_SUFFIX = ".txt"
 private const val EXIT_CODE_FILE = "test-result-exit-code.txt"
@@ -27,10 +29,16 @@ private const val SHUTDOWN_TIMEOUT_MS = 2_000L
  * reconciled against the full file list at the end and anything still unreported is emitted then.
  * Files left over from an earlier run are ignored until this run rewrites them: the task empties
  * the directory in its action, which is after the `doFirst` that starts this monitor.
+ *
+ * A run can stop between two tests and never continue, because the next instrumentation does not
+ * start. The task then waits until the pipeline timeout, and the results of the tests that ran are
+ * lost. When no test starts for [stallTimeoutMinutes], the monitor stops the emulator, so that the
+ * task fails with the results it has.
  */
 internal class AndroidTestProgressMonitor(
-    private val resultsDir: File,
+    val resultsDir: File,
     private val testListFile: File,
+    private val stallTimeoutMinutes: Long,
     private val log: (String) -> Unit,
 ) {
     private val startedAt = System.currentTimeMillis()
@@ -38,6 +46,13 @@ internal class AndroidTestProgressMonitor(
     private val startedTests = mutableSetOf<String>()
     private var total = 0
     private var reported = 0
+    private var lastStartAt = startedAt
+    private var lastStartedTest: String? = null
+
+    /** True after the monitor found a stall and stopped the emulator. */
+    @Volatile
+    var stalled = false
+        private set
 
     @Volatile
     private var stopped = false
@@ -51,6 +66,7 @@ internal class AndroidTestProgressMonitor(
             val finished = File(resultsDir, EXIT_CODE_FILE).isFromThisRun()
             scan()
             if (finished || stopped) break
+            checkStall()
             try {
                 Thread.sleep(POLL_INTERVAL_MS)
             } catch (interrupted: InterruptedException) {
@@ -64,14 +80,17 @@ internal class AndroidTestProgressMonitor(
     private fun scan() {
         val files = logcatFiles() ?: return
 
+        val changed = mutableListOf<String>()
         val transitioned = mutableListOf<String>()
         for (file in files) {
             val firstLine = file.readFirstLine() ?: continue
             val previous = firstLines.put(file.name, firstLine)
+            if (previous != firstLine) changed += file.name
             if (previous != null && previous != firstLine && startedTests.add(file.name)) {
                 transitioned += file.name
             }
         }
+        recordActivity(changed, transitioned)
         if (transitioned.isEmpty()) return
 
         if (total == 0) {
@@ -80,6 +99,30 @@ internal class AndroidTestProgressMonitor(
         }
         if (startedTests.size > total) total = startedTests.size
         transitioned.forEach(::report)
+    }
+
+    /**
+     * Records the time of the last test start and the name of that test for the stall check.
+     *
+     * A module without the test orchestrator has no enumeration pass: a logcat file first appears
+     * when its test starts and is never rewritten, so a new logcat file also counts as a test start.
+     * The first line of a logcat file starts with the logcat time stamp, so the file with the
+     * greatest first line belongs to the test that started last.
+     */
+    private fun recordActivity(changed: List<String>, transitioned: List<String>) {
+        if (changed.isEmpty()) return
+        lastStartAt = System.currentTimeMillis()
+        lastStartedTest = transitioned.ifEmpty { changed }.maxBy { firstLines.getValue(it) }
+    }
+
+    private fun checkStall() {
+        if (stallTimeoutMinutes <= 0 || stalled) return
+        val sinceLastStart = (System.currentTimeMillis() - lastStartAt).milliseconds
+        if (sinceLastStart < stallTimeoutMinutes.minutes) return
+        stalled = true
+        val after = lastStartedTest?.let { "after ${displayNameOf(it)} started" } ?: "since the task started"
+        log("$LOG_PREFIX no test started for $stallTimeoutMinutes min $after; the run is stalled")
+        stopStalledManagedEmulator(log)
     }
 
     /** Emit anything the polling never caught changing, so the tally is always complete. */
@@ -182,14 +225,25 @@ abstract class AndroidTestProgressService : BuildService<BuildServiceParameters.
      *
      * @param resultsDir the task's results directory, where the per-test logcat files appear
      * @param testListFile where the enumerated suite is written once it is known
+     * @param stallTimeoutMinutes time without a test start after which the emulator is stopped,
+     * or 0 to never stop it
      * @param log sink for the progress lines
      */
-    fun start(resultsDir: File, testListFile: File, log: (String) -> Unit) {
-        val monitor = AndroidTestProgressMonitor(resultsDir, testListFile, log)
+    fun start(resultsDir: File, testListFile: File, stallTimeoutMinutes: Long, log: (String) -> Unit) {
+        val monitor = AndroidTestProgressMonitor(resultsDir, testListFile, stallTimeoutMinutes, log)
         val thread = Thread(monitor::run, "mega-android-test-progress").apply { isDaemon = true }
         synchronized(monitors) { monitors += monitor to thread }
         thread.start()
     }
+
+    /**
+     * Whether the run that writes to [resultsDir] stalled and its emulator was stopped.
+     *
+     * When the stall is between two tests, no test is running when the emulator stops. AGP then
+     * reports the tests that ran as the whole run and the task passes, so the caller must fail it.
+     */
+    fun isStalled(resultsDir: File): Boolean =
+        synchronized(monitors) { monitors.any { (monitor, _) -> monitor.resultsDir == resultsDir && monitor.stalled } }
 
     override fun close() {
         val running = synchronized(monitors) { monitors.toList().also { monitors.clear() } }
