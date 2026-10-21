@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
@@ -41,6 +42,7 @@ class VideoPlayerScreenTest {
         currentPositionMs: Long = 0L,
         durationMs: Long = 0L,
         isPlaying: Boolean = false,
+        currentPlayingItemTitle: String = "video.mp4",
         areControlsVisible: Boolean = true,
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
@@ -53,6 +55,7 @@ class VideoPlayerScreenTest {
         currentPositionMs = currentPositionMs,
         durationMs = durationMs,
         isPlaying = isPlaying,
+        currentPlayingItemTitle = currentPlayingItemTitle,
         areControlsVisible = areControlsVisible,
     )
 
@@ -69,6 +72,8 @@ class VideoPlayerScreenTest {
         onFastForwardClick: () -> Unit = {},
         onNextClick: () -> Unit = {},
         onPlayerTap: () -> Unit = {},
+        onBackClick: () -> Unit = {},
+        onMoreActionsClick: () -> Unit = {},
         containerWidth: Dp = CONTAINER_WIDTH,
     ) {
         composeTestRule.setContent {
@@ -84,6 +89,8 @@ class VideoPlayerScreenTest {
                     onFastForwardClick = onFastForwardClick,
                     onNextClick = onNextClick,
                     onPlayerTap = onPlayerTap,
+                    onBackClick = onBackClick,
+                    onMoreActionsClick = onMoreActionsClick,
                 )
             }
         }
@@ -312,6 +319,55 @@ class VideoPlayerScreenTest {
     }
 
     @Test
+    fun `test that the top bar shows what is playing once the launch resolves`() {
+        setScreen(
+            data(currentPlayingItemTitle = "holiday.mp4"),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_TOP_BAR_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText("holiday.mp4").assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that no top bar is shown when the controls are hidden`() {
+        setScreen(
+            data(areControlsVisible = false),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_TOP_BAR_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that tapping back reports the click`() {
+        var clicks = 0
+        setScreen(
+            data(),
+            onBackClick = { clicks++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        composeTestRule.onNodeWithContentDescription(BACK_DESCRIPTION).performClick()
+
+        assertThat(clicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that tapping more actions reports the click`() {
+        var clicks = 0
+        setScreen(
+            data(),
+            onMoreActionsClick = { clicks++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_MORE_ACTIONS_BUTTON_TEST_TAG).performClick()
+
+        assertThat(clicks).isEqualTo(1)
+    }
+
+    @Test
     fun `test that no controls are shown when the launch source is unusable`() {
         setScreen(VideoPlayerUiState.InvalidLaunchSource)
 
@@ -340,6 +396,9 @@ class VideoPlayerScreenTest {
          * default, so this is also the tightest real fit.
          */
         val TRANSPORT_CONTAINER_WIDTH = 320.dp
+
+        /** What `AppBarNavigationType.Back` labels its affordance with in the core-ui top bar. */
+        const val BACK_DESCRIPTION = "Navigation Icon"
 
         /** What `VideoPlayerPlayPauseButton` labels its icon with; it carries no string resource. */
         const val PLAY_DESCRIPTION = "Play"

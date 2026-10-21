@@ -2,6 +2,7 @@ package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
 
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,14 +10,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -28,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.feature.mediaplayer.components.MediaPlayerLoadingIndicator
 import mega.privacy.android.feature.mediaplayer.components.VideoPlayerSeekBar
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
@@ -56,6 +62,48 @@ internal fun VideoPlayerScreen(
     onFastForwardClick: () -> Unit,
     onNextClick: () -> Unit,
     onPlayerTap: () -> Unit,
+    onBackClick: () -> Unit,
+    onMoreActionsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // The picture is black whatever theme the app is in, and the controls are drawn white
+    // for it. The live player gets this by forcing night mode on its own activity; this one
+    // shares an activity with the rest of the app, so it takes the theme for its own subtree
+    // instead. Same call the rebuilt audio player makes, including the legacy status bar
+    // colour being left off, which AND-24916 showed puts a grey band behind the bars.
+    AndroidTheme(isDark = true, useLegacyStatusBarColor = false) {
+        VideoPlayerContent(
+            uiState = uiState,
+            onSurfaceReady = onSurfaceReady,
+            onSurfaceReleased = onSurfaceReleased,
+            onPlayPauseClick = onPlayPauseClick,
+            onSeekTo = onSeekTo,
+            onPreviousClick = onPreviousClick,
+            onRewindClick = onRewindClick,
+            onFastForwardClick = onFastForwardClick,
+            onNextClick = onNextClick,
+            onPlayerTap = onPlayerTap,
+            onBackClick = onBackClick,
+            onMoreActionsClick = onMoreActionsClick,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun VideoPlayerContent(
+    uiState: VideoPlayerUiState,
+    onSurfaceReady: (TextureView) -> Unit,
+    onSurfaceReleased: () -> Unit,
+    onPlayPauseClick: () -> Unit,
+    onSeekTo: (Long) -> Unit,
+    onPreviousClick: () -> Unit,
+    onRewindClick: () -> Unit,
+    onFastForwardClick: () -> Unit,
+    onNextClick: () -> Unit,
+    onPlayerTap: () -> Unit,
+    onBackClick: () -> Unit,
+    onMoreActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentOnPlayerTap by rememberUpdatedState(onPlayerTap)
@@ -137,6 +185,29 @@ internal fun VideoPlayerScreen(
                             .padding(bottom = controlsBottomInset + CONTROLS_BOTTOM_MARGIN),
                     )
                 }
+            }
+            // Declared after the controls so it paints over their scrim. The scrim fills the
+            // whole picture, so a bar drawn before it reads at half strength. Its own block
+            // rather than part of theirs because the live player fades its top bar on a
+            // linear curve and its control strip on the default one: same trigger, same
+            // duration, different curve.
+            AnimatedVisibility(
+                visible = uiState.areControlsVisible,
+                enter = fadeIn(tween(CONTROLS_FADE_DURATION_MS, easing = LinearEasing)),
+                exit = fadeOut(tween(CONTROLS_FADE_DURATION_MS, easing = LinearEasing)),
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
+                VideoPlayerTopBar(
+                    title = uiState.currentPlayingItemTitle,
+                    onBackPressed = onBackClick,
+                    onMoreActionsClicked = onMoreActionsClick,
+                    // The bar insets itself by the system bars and the cutout, so only the
+                    // landscape navigation bar column is left to clear. In landscape the bar
+                    // stops before it rather than running under it, as the live player's does.
+                    modifier = Modifier.windowInsetsPadding(
+                        WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+                    ),
+                )
             }
         } else if (uiState.showsLoadingIndicator) {
             // Only before the launch resolves: from then on the play/pause button carries the

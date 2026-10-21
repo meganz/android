@@ -121,15 +121,18 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         val resolved = resolvedState
         val state = if (resolved is VideoPlayerUiState.Data) {
             combine(gateway.playerState, controlsVisible) { player, areControlsVisible ->
+                val name = player.currentMediaName ?: resolved.currentPlayingItemName
                 resolved.copy(
                     areControlsVisible = areControlsVisible,
+                    // The title tag wins where the item has one, as in the live player. Resolved
+                    // here rather than in the bar, so the screen renders what it is handed.
+                    currentPlayingItemTitle = player.title ?: name,
                     // The queue moves the player onto siblings the launch knew nothing about, so
                     // what is playing comes from the player from here on. Until the first item
                     // loads it reports nothing, and the launch is still the better answer.
                     currentPlayingHandle = player.currentMediaHandle
                         ?: resolved.currentPlayingHandle,
-                    currentPlayingItemName = player.currentMediaName
-                        ?: resolved.currentPlayingItemName,
+                    currentPlayingItemName = name,
                     videoWidth = player.videoWidth,
                     videoHeight = player.videoHeight,
                     isLoading = player.isLoading,
@@ -255,6 +258,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 currentPositionMs = 0L,
                 durationMs = 0L,
                 isPlaying = false,
+                currentPlayingItemTitle = source.fileName,
                 areControlsVisible = true,
             )
         }

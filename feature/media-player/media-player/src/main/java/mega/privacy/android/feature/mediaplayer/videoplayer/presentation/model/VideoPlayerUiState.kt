@@ -47,6 +47,10 @@ sealed interface VideoPlayerUiState {
      * @property isPlaying Whether the picture is moving. Motion, not intent: unlike
      * [playWhenReady] it is `false` while the player buffers and once the item has ended, which is
      * what the controls countdown has to follow.
+     * @property currentPlayingItemTitle What the top bar shows. The item's own title tag where it
+     * has one, and [currentPlayingItemName] where it does not, which is how the live player picks
+     * between them. A file carries a title tag only when it was authored with one, so most videos
+     * fall back to the file name.
      * @property areControlsVisible Whether the control strip and its scrim are on screen. `true`
      * when the player opens; the countdown clears it once the picture has been moving for a while,
      * and a tap on the picture toggles it.
@@ -62,6 +66,7 @@ sealed interface VideoPlayerUiState {
         val currentPositionMs: Long,
         val durationMs: Long,
         val isPlaying: Boolean,
+        val currentPlayingItemTitle: String,
         val areControlsVisible: Boolean,
     ) : VideoPlayerUiState
 

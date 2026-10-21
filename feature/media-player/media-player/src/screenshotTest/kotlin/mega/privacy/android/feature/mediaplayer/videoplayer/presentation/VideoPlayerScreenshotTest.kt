@@ -14,11 +14,11 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.V
  * in a preview — so these goldens are about the controls and the black they sit on, which is the
  * whole of what this screen draws itself.
  *
- * Recorded in both themes although the player is always dark. The background, the throbber and
- * the control icon take their colours explicitly, so the two goldens may differ in one place
- * only: the played part of the scrub bar and its scrubber, which follow the theme because the
- * live player's `played_color` and `scrubber_color` do. A difference anywhere else is the signal
- * that something started following the app theme when it should not.
+ * Recorded in both themes although the player is always dark, and **the two goldens of a state
+ * must be byte for byte the same**. The screen applies a dark theme to its own subtree, as the
+ * live player gets from forcing night mode on its activity, so nothing inside it may vary with
+ * the app theme. Any difference between the pair is the signal that something started following
+ * the app theme when it should not.
  */
 class VideoPlayerScreenshotTest {
 
@@ -38,6 +38,8 @@ class VideoPlayerScreenshotTest {
                 onFastForwardClick = {},
                 onNextClick = {},
                 onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
             )
         }
     }
@@ -58,6 +60,8 @@ class VideoPlayerScreenshotTest {
                 onFastForwardClick = {},
                 onNextClick = {},
                 onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
             )
         }
     }
@@ -78,6 +82,41 @@ class VideoPlayerScreenshotTest {
                 onFastForwardClick = {},
                 onNextClick = {},
                 onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+            )
+        }
+    }
+
+    /**
+     * A title longer than the bar, which is what most recordings and downloads carry.
+     *
+     * The golden holds the truncation: the title must end in an ellipsis between the back arrow
+     * and the overflow button, and must not push either of them off the bar or wrap to a second
+     * line.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerLongTitle() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(
+                    isLoading = false,
+                    playWhenReady = true,
+                    title = "A recording with a title far longer than the bar can show.mp4",
+                ),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
             )
         }
     }
@@ -86,6 +125,7 @@ class VideoPlayerScreenshotTest {
 private fun videoState(
     isLoading: Boolean,
     playWhenReady: Boolean = false,
+    title: String = "video.mp4",
 ) = VideoPlayerUiState.Data(
     currentPlayingHandle = 1L,
     currentPlayingItemName = "video.mp4",
@@ -99,5 +139,6 @@ private fun videoState(
     currentPositionMs = 72_000L,
     durationMs = 225_000L,
     isPlaying = playWhenReady && !isLoading,
+    currentPlayingItemTitle = title,
     areControlsVisible = true,
 )

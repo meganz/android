@@ -857,6 +857,41 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
+    fun `test that the title falls back to the file name when the item carries no title tag`() =
+        runTest {
+            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                // A name the launch did not carry, so the assertion cannot be satisfied by the
+                // resolved launch state before the player has reported anything. This is also
+                // the real case: the queue moving on to a sibling the launch knew nothing about.
+                playerState.value = VideoControllerState(currentMediaName = NEXT_FILE_NAME)
+                val state = awaitUntilData { it.currentPlayingItemName == NEXT_FILE_NAME }
+                assertThat(state.currentPlayingItemTitle).isEqualTo(NEXT_FILE_NAME)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the title tag is shown when the item carries one`() = runTest {
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(
+                currentMediaName = NEXT_FILE_NAME,
+                title = TEST_TITLE_TAG,
+            )
+            // Awaited on the name rather than the title, so a lost title tag fails on the
+            // assertion below and says so, instead of timing out with nothing to read.
+            val state = awaitUntilData { it.currentPlayingItemName == NEXT_FILE_NAME }
+            assertThat(state.currentPlayingItemTitle).isEqualTo(TEST_TITLE_TAG)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `test that the controls are on screen when the player opens`() = runTest {
         whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
@@ -1080,6 +1115,7 @@ internal class VideoPlayerViewModelTest {
         const val LAUNCH_ID = "launch-id"
         const val TEST_HANDLE = 123456L
         const val TEST_FILE_NAME = "video.mp4"
+        const val TEST_TITLE_TAG = "The California Coast"
         const val NEXT_HANDLE = 654321L
         const val NEXT_FILE_NAME = "next-video.mp4"
         const val TEST_DURATION_MS = 225_000L

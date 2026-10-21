@@ -82,6 +82,10 @@ internal fun EntryProviderScope<NavKey>.videoPlayerScreen(
             onFastForwardClick = viewModel::onFastForwardClick,
             onNextClick = viewModel::onNextClick,
             onPlayerTap = viewModel::onPlayerTap,
+            onBackClick = navigationHandler::back,
+            // The menu behind this is the node actions, which are not rebuilt yet. The button is
+            // laid out so the bar matches the one that will ship, and does nothing until they are.
+            onMoreActionsClick = {},
         )
     }
 }
