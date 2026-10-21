@@ -27,6 +27,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerIsRunnin
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerStartUseCase
 import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.streaming.GetStreamingUriStringForNode
+import mega.privacy.android.shared.nodes.openwith.createOpenWithChooser
 import mega.privacy.android.shared.resources.R as sharedResR
 import timber.log.Timber
 import java.io.File
@@ -112,7 +113,9 @@ class OpenWithBottomSheetMenuItem @Inject constructor(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 parentCoroutineScope.ensureActive()
-                navController.context.startActivity(this)
+                navController.context.startActivity(
+                    createOpenWithChooser(navController.context, this)
+                )
             } else if (localFile == null) {
                 parentCoroutineScope.ensureActive()
                 navController.navigate(cannotOpenFileDialog)
@@ -138,7 +141,9 @@ class OpenWithBottomSheetMenuItem @Inject constructor(
                 if (resolveActivity(context.packageManager) != null) {
                     flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
                     parentCoroutineScope.ensureActive()
-                    navController.context.startActivity(this@apply)
+                    navController.context.startActivity(
+                        createOpenWithChooser(navController.context, this@apply)
+                    )
                 } else {
                     snackBarHandler.postSnackbarMessage(sharedResR.string.intent_not_available)
                 }

@@ -18,6 +18,7 @@ import mega.privacy.android.app.presentation.meeting.chat.view.dialog.CanNotOpen
 import mega.privacy.android.app.presentation.meeting.chat.view.message.attachment.NodeAttachmentMessageViewModel
 import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
+import mega.privacy.android.shared.nodes.openwith.createOpenWithChooser
 import mega.privacy.mobile.analytics.event.ChatConversationOpenWithActionMenuItemEvent
 import timber.log.Timber
 
@@ -58,7 +59,7 @@ internal class OpenWithMessageAction(
                     )
                 }
                 runCatching {
-                    context.startActivity(intent)
+                    context.startActivity(createOpenWithChooser(context, intent))
                     onHandled()
                 }.onFailure {
                     showDownloadDialog = true

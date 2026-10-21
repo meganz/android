@@ -234,7 +234,8 @@ class OfflineNodeActionsViewModel @Inject constructor(
 
                     else -> OfflineNodeActionUiEntity.Other(
                         file = localFile,
-                        mimeType = info.fileTypeInfo?.mimeType ?: "*/*"
+                        mimeType = info.fileTypeInfo?.mimeType ?: "*/*",
+                        isOpenWith = true,
                     )
                 }
 

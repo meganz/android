@@ -76,9 +76,11 @@ sealed interface OfflineNodeActionUiEntity {
      * Other content
      * @property file [File]
      * @property mimeType [String]
+     * @property isOpenWith true for the "Open with" action, which must not offer MEGA itself
      */
     data class Other(
         val file: File,
         val mimeType: String,
+        val isOpenWith: Boolean = false,
     ) : OfflineNodeActionUiEntity
 }

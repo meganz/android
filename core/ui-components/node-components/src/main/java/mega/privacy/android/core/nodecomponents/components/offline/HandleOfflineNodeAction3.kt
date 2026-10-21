@@ -22,6 +22,7 @@ import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
+import mega.privacy.android.shared.nodes.openwith.createOpenWithChooser
 import mega.privacy.android.shared.resources.R as sharedR
 import java.io.File
 import java.util.UUID
@@ -212,12 +213,16 @@ private suspend fun openFile(
         }
 
         is OfflineNodeActionUiEntity.Other -> {
-            val intent = Intent(Intent.ACTION_VIEW).apply {
+            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
                 applyNodeContentUri(this, content.file, content.mimeType, false)
             }
             safeLaunchActivity(
                 context = context,
-                intent = intent,
+                intent = if (content.isOpenWith) {
+                    createOpenWithChooser(context, viewIntent)
+                } else {
+                    viewIntent
+                },
                 snackBarHostState = snackBarHostState
             )
         }
