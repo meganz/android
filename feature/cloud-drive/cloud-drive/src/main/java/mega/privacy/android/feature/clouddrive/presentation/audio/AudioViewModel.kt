@@ -33,6 +33,7 @@ import mega.privacy.android.feature.clouddrive.presentation.audio.model.AudioUiS
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -49,7 +50,10 @@ class AudioViewModel @Inject constructor(
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
     private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase,
     private val monitorOfflineNodeUpdatesUseCase: MonitorOfflineNodeUpdatesUseCase,
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
+
+    private val sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.AUDIO].sortOptions
 
     private val openedFileNode = MutableStateFlow<TypedFileNode?>(null)
 
@@ -116,6 +120,7 @@ class AudioViewModel @Inject constructor(
                 openedFileNode = opened,
                 selectedSortOrder = sortOrder,
                 selectedSortConfiguration = nodeSortConfigurationUiMapper(sortOrder),
+                sortOptions = sortOptions,
             )
         }.asUiStateFlow(
             viewModelScope,

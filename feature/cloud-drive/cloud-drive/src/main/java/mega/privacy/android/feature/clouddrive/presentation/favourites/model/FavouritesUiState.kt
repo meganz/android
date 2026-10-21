@@ -4,6 +4,7 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 
 /**
@@ -11,10 +12,12 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
  * @property isLoading True if nodes are currently loading
  * @property items List of favourite nodes
  * @property currentViewType The current view type
+ * @property sortOptions Sort options to show in the sort bottom sheet
  * @property selectedSortOrder The sort order applied to [items]
  * @property selectedSortConfiguration The sort order as shown in the nodes header
  */
 data class FavouritesUiState(
+    val sortOptions: List<NodeSortOption>,
     val isLoading: Boolean = true,
     val items: List<NodeViewItem<TypedNode>> = emptyList(),
     val currentViewType: ViewType = ViewType.LIST,

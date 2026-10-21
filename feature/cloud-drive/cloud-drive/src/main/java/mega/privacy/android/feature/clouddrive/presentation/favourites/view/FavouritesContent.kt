@@ -50,7 +50,6 @@ import mega.privacy.android.shared.nodes.components.SortBottomSheet
 import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.components.rememberDynamicSpanCount
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.selection.NodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ViewModeButtonPressedEvent
@@ -170,7 +169,7 @@ internal fun FavouritesContent(
         if (showSortBottomSheet) {
             SortBottomSheet(
                 title = stringResource(sharedR.string.action_sort_by_header),
-                options = NodeSortOption.getOptionsForSourceType(NodeSourceType.FAVOURITES),
+                options = uiState.sortOptions,
                 sheetState = sortBottomSheetState,
                 selectedSort = SortBottomSheetResult(
                     sortOptionItem = uiState.selectedSortConfiguration.sortOption,

@@ -6,6 +6,7 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 
 /**
@@ -32,6 +33,7 @@ sealed interface AudioUiState {
      * @property openedFileNode File opened for playback / actions, if any.
      * @property selectedSortOrder Domain sort order for opened-file handling.
      * @property selectedSortConfiguration Sort UI state for the nodes header.
+     * @property sortOptions Sort options to show in the sort bottom sheet.
      */
     data class Data(
         override val items: List<NodeViewItem<TypedNode>>,
@@ -39,5 +41,6 @@ sealed interface AudioUiState {
         val openedFileNode: TypedFileNode?,
         val selectedSortOrder: SortOrder,
         val selectedSortConfiguration: NodeSortConfiguration,
+        val sortOptions: List<NodeSortOption>,
     ) : AudioUiState
 }

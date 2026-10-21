@@ -28,6 +28,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -59,6 +61,8 @@ class FavouritesViewModelTest {
     private val monitorSortCloudOrderUseCase: MonitorSortCloudOrderUseCase = mock()
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase = mock()
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     @AfterEach
     fun tearDown() {
@@ -85,6 +89,7 @@ class FavouritesViewModelTest {
         monitorSortCloudOrderUseCase = monitorSortCloudOrderUseCase,
         monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
         monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
+        nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
     private suspend fun setupTestData(items: List<TypedNode>) {
@@ -127,6 +132,18 @@ class FavouritesViewModelTest {
             assertThat(initialState.isLoading).isTrue()
             assertThat(initialState.items).isEmpty()
             assertThat(initialState.currentViewType).isEqualTo(ViewType.LIST)
+        }
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the favourites policy`() = runTest {
+        setupTestData(emptyList())
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.FAVOURITES].sortOptions
+            )
         }
     }
 

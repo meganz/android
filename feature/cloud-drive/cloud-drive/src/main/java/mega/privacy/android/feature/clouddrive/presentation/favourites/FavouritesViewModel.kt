@@ -36,6 +36,7 @@ import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -51,9 +52,14 @@ class FavouritesViewModel @Inject constructor(
     private val monitorSortCloudOrderUseCase: MonitorSortCloudOrderUseCase,
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(FavouritesUiState())
+    private val _uiState = MutableStateFlow(
+        FavouritesUiState(
+            sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.FAVOURITES].sortOptions,
+        )
+    )
     internal val uiState = _uiState.asStateFlow()
 
     init {

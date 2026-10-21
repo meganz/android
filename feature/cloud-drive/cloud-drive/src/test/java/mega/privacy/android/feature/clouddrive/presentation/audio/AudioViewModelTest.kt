@@ -39,6 +39,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -71,6 +73,8 @@ class AudioViewModelTest {
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
     private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase = mock()
     private val monitorOfflineNodeUpdatesUseCase: MonitorOfflineNodeUpdatesUseCase = mock()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val sortOrderFlow = MutableStateFlow(SortOrder.ORDER_MODIFICATION_DESC)
 
@@ -88,6 +92,7 @@ class AudioViewModelTest {
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
             monitorOfflineNodeUpdatesUseCase = monitorOfflineNodeUpdatesUseCase,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         )
     }
 
@@ -177,6 +182,20 @@ class AudioViewModelTest {
                     assertThat(data.items).isEmpty()
                     assertThat(data.currentViewType).isEqualTo(ViewType.LIST)
                     assertThat(data.selectedSortOrder).isEqualTo(SortOrder.ORDER_MODIFICATION_DESC)
+                }
+        }
+
+    @Test
+    fun `test that uiState sortOptions is the sortOptions of the audio policy`() =
+        runTest {
+            setupStubs()
+
+            underTest.uiState
+                .filterIsInstance<AudioUiState.Data>()
+                .test {
+                    assertThat(awaitItem().sortOptions).isEqualTo(
+                        nodeSourceUiPolicyRegistry[NodeSourceType.AUDIO].sortOptions
+                    )
                 }
         }
 
