@@ -40,6 +40,7 @@ import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.shared.nodes.components.SORT_ORDER_TAG
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.nodes.selection.NodeSelection
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
@@ -369,6 +370,12 @@ class ContactSharedFoldersScreenTest {
             shares = IncomingSharesUiState(
                 isLoading = isLoading,
                 items = items,
+                sortOptions = listOf(
+                    NodeSortOption.Name,
+                    NodeSortOption.Created,
+                    NodeSortOption.Modified,
+                    NodeSortOption.Size,
+                ),
             ),
         )
         composeRule.setContent {

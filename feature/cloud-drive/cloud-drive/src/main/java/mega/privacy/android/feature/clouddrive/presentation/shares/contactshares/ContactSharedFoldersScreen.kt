@@ -22,7 +22,6 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSel
 import mega.privacy.android.core.nodecomponents.model.NodeActionState
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.clouddrive.presentation.shares.contactshares.model.ContactSharedFoldersUiState
@@ -33,7 +32,6 @@ import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
 import mega.privacy.android.shared.nodes.components.SortBottomSheet
 import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.selection.NodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 
@@ -118,7 +116,7 @@ internal fun ContactSharedFoldersScreen(
     if (showSortBottomSheet) {
         SortBottomSheet(
             title = stringResource(sharedR.string.action_sort_by_header),
-            options = NodeSortOption.getOptionsForSourceType(NodeSourceType.INCOMING_SHARES),
+            options = sharesState.sortOptions,
             sheetState = sortBottomSheetState,
             selectedSort = SortBottomSheetResult(
                 sortOptionItem = sharesState.selectedSortConfiguration.sortOption,

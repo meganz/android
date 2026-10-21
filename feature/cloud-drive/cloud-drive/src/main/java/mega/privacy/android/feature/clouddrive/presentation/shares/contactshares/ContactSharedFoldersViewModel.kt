@@ -41,6 +41,7 @@ import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueu
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
 
@@ -65,13 +66,16 @@ class ContactSharedFoldersViewModel @AssistedInject constructor(
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         ContactSharedFoldersUiState(
             contactName = null,
-            shares = IncomingSharesUiState(),
+            shares = IncomingSharesUiState(
+                sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.INCOMING_SHARES].sortOptions,
+            ),
         )
     )
     internal val uiState = _uiState.asStateFlow()

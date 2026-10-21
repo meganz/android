@@ -40,6 +40,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -75,6 +77,8 @@ class ContactSharedFoldersViewModelTest {
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase = mock()
     private val snackbarEventQueue: SnackbarEventQueue = mock()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val email = "john@mega.co.nz"
 
@@ -130,6 +134,18 @@ class ContactSharedFoldersViewModelTest {
 
         underTest.uiState.test {
             assertThat(awaitItem().contactName).isNull()
+        }
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the incoming shares policy`() = runTest {
+        stubUseCases()
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().shares.sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.INCOMING_SHARES].sortOptions
+            )
         }
     }
 
@@ -418,6 +434,7 @@ class ContactSharedFoldersViewModelTest {
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
         getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
         snackbarEventQueue = snackbarEventQueue,
+        nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         args = ContactSharedFoldersViewModel.Args(email = email),
     )
 }
