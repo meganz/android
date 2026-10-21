@@ -46,7 +46,6 @@ import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.modifiers.calculateSafeBottomPadding
 import mega.android.core.ui.modifiers.conditional
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.feature.photos.presentation.playlists.videoselect.SelectVideoSearchUiState
@@ -59,7 +58,6 @@ import mega.privacy.android.shared.nodes.components.NodesViewSkeleton
 import mega.privacy.android.shared.nodes.components.SortBottomSheet
 import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.resources.R as sharedR
 
 @Composable
@@ -270,7 +268,7 @@ fun SelectVideosSearchScreen(
                         if (showSortBottomSheet) {
                             SortBottomSheet(
                                 title = stringResource(sharedR.string.action_sort_by_header),
-                                options = NodeSortOption.getOptionsForSourceType(NodeSourceType.CLOUD_DRIVE),
+                                options = uiState.sortOptions,
                                 sheetState = sortBottomSheetState,
                                 selectedSort = SortBottomSheetResult(
                                     sortOptionItem = uiState.selectedSortConfiguration.sortOption,

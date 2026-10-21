@@ -8,6 +8,7 @@ import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.feature.photos.presentation.playlists.videoselect.model.SelectVideoItemUiEntity
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 
 @Stable
 sealed interface SelectVideoSearchUiState {
@@ -25,6 +26,7 @@ sealed interface SelectVideoSearchUiState {
      * @property navigateBack Event to trigger navigation back action.
      * @property nodesLoadingState Pagination / loading state for search results.
      * @property selectedSortConfiguration Sort order applied to the result list.
+     * @property sortOptions Sort options shown in the sort bottom sheet.
      * @property showHiddenItems When true, sensitive nodes are included in [items].
      * @property selectItemHandles Handles of videos currently selected for add-to-playlist.
      * @property placeholderText Localized hint for the search input.
@@ -42,6 +44,7 @@ sealed interface SelectVideoSearchUiState {
         val navigateBack: StateEvent = consumed,
         val nodesLoadingState: NodesLoadingState = NodesLoadingState.Loading,
         val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
+        val sortOptions: List<NodeSortOption>,
         val showHiddenItems: Boolean = false,
         val selectItemHandles: Set<Long> = emptySet(),
         val placeholderText: LocalizedText = LocalizedText.Literal(""),

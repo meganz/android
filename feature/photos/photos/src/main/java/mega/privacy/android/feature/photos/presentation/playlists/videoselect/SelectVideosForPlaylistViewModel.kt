@@ -29,6 +29,7 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -47,6 +48,7 @@ import mega.privacy.android.feature.photos.presentation.playlists.videoselect.mo
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.mobile.analytics.event.MediaScreenVideosAddedToPlaylistEvent
 import timber.log.Timber
 
@@ -65,9 +67,12 @@ class SelectVideosForPlaylistViewModel @AssistedInject constructor(
     private val setViewTypeUseCase: SetViewType,
     private val monitorViewTypeUseCase: MonitorViewType,
     private val addVideosToPlaylistUseCase: AddVideosToPlaylistUseCase,
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val args: Args,
 ) : ViewModel() {
     private val selectedVideoHandlesFlow = MutableStateFlow<Set<Long>>(emptySet())
+
+    private val sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.CLOUD_DRIVE].sortOptions
 
     internal val navigateToFolderEvent: StateFlow<StateEventWithContent<SelectVideoItemUiEntity>>
         field: MutableStateFlow<StateEventWithContent<SelectVideoItemUiEntity>> = MutableStateFlow(
@@ -152,6 +157,7 @@ class SelectVideosForPlaylistViewModel @AssistedInject constructor(
                 items = items,
                 showHiddenItems = showHiddenItems,
                 selectedSortConfiguration = sortOrderPair,
+                sortOptions = sortOptions,
                 currentViewType = viewType,
                 nodesLoadingState = loadingState,
                 selectItemHandles = selectedHandles

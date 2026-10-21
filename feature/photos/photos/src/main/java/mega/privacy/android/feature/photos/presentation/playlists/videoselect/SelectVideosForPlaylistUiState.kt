@@ -8,6 +8,7 @@ import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.feature.photos.presentation.playlists.videoselect.model.SelectVideoItemUiEntity
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 
 @Stable
 sealed interface SelectVideosForPlaylistUiState {
@@ -23,6 +24,7 @@ sealed interface SelectVideosForPlaylistUiState {
      * @property navigateBack Event to trigger navigation back action
      * @property nodesLoadingState The current state of node loading
      * @property selectedSortConfiguration The selected sort configuration for the items
+     * @property sortOptions The sort options shown in the sort bottom sheet
      * @property showHiddenItems Whether hidden items are shown
      * @property selectItemHandles The list of selected item handles
      * @property areAllSelected Whether all items are selected
@@ -35,6 +37,7 @@ sealed interface SelectVideosForPlaylistUiState {
         val navigateBack: StateEvent = consumed,
         val nodesLoadingState: NodesLoadingState = NodesLoadingState.Loading,
         val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
+        val sortOptions: List<NodeSortOption>,
         val showHiddenItems: Boolean = false,
         val selectItemHandles: Set<Long> = emptySet(),
     ) : SelectVideosForPlaylistUiState {

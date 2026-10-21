@@ -16,6 +16,7 @@ import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
@@ -35,6 +36,8 @@ import mega.privacy.android.feature.photos.presentation.playlists.videoselect.ma
 import mega.privacy.android.feature.photos.presentation.playlists.videoselect.model.SelectVideoItemUiEntity
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.MediaScreenVideosAddedToPlaylistEvent
 import org.junit.jupiter.api.AfterEach
@@ -71,6 +74,8 @@ class SelectVideosSearchViewModelTest {
     private val setViewTypeUseCase = mock<SetViewType>()
     private val monitorViewTypeUseCase = mock<MonitorViewType>()
     private val addVideosToPlaylistUseCase = mock<AddVideosToPlaylistUseCase>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val rootNodeId = NodeId(0L)
     private val folderNodeId = NodeId(100L)
@@ -193,8 +198,21 @@ class SelectVideosSearchViewModelTest {
             setViewTypeUseCase = setViewTypeUseCase,
             monitorViewTypeUseCase = monitorViewTypeUseCase,
             addVideosToPlaylistUseCase = addVideosToPlaylistUseCase,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             args = args,
         )
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the cloud drive policy`() = runTest {
+        stubInitialValues()
+
+        underTest.uiState.filterIsInstance<SelectVideoSearchUiState.Data>().test {
+            assertThat(awaitItem().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.CLOUD_DRIVE].sortOptions
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

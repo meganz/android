@@ -26,6 +26,7 @@ import mega.privacy.android.feature.photos.presentation.playlists.videoselect.vi
 import mega.privacy.android.feature.photos.presentation.videos.VIDEO_TAB_SORT_BOTTOM_SHEET_TEST_TAG
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,8 +41,11 @@ class SelectVideosSearchScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val sortOptions =
+        listOf(NodeSortOption.Name, NodeSortOption.Modified, NodeSortOption.Size)
+
     private fun setComposeContent(
-        uiState: SelectVideoSearchUiState = SelectVideoSearchUiState.Data(),
+        uiState: SelectVideoSearchUiState = SelectVideoSearchUiState.Data(sortOptions = sortOptions),
         updateSearchQuery: (String?) -> Unit = {},
         onSortNodes: (NodeSortConfiguration) -> Unit = {},
         onChangeViewTypeClick: () -> Unit = {},
@@ -83,6 +87,7 @@ class SelectVideosSearchScreenTest {
     fun `test that empty view is displayed when Data state has no items`() {
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Title"),
                 items = emptyList(),
             )
@@ -109,6 +114,7 @@ class SelectVideosSearchScreenTest {
         )
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -142,6 +148,7 @@ class SelectVideosSearchScreenTest {
         )
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.GRID,
@@ -165,6 +172,7 @@ class SelectVideosSearchScreenTest {
     fun `test that selection top bar is displayed when selectItemHandles is not empty`() {
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Cloud Drive"),
                 isCloudDriveRoot = true,
                 items = emptyList(),
@@ -188,6 +196,7 @@ class SelectVideosSearchScreenTest {
         )
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -211,6 +220,7 @@ class SelectVideosSearchScreenTest {
         )
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -224,6 +234,7 @@ class SelectVideosSearchScreenTest {
     fun `test that selection top app bar is displayed for Data state`() {
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 selectItemHandles = setOf(1L, 2L)
             )
         )
@@ -253,6 +264,7 @@ class SelectVideosSearchScreenTest {
         )
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -289,6 +301,7 @@ class SelectVideosSearchScreenTest {
         )
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -314,6 +327,7 @@ class SelectVideosSearchScreenTest {
         )
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -329,6 +343,7 @@ class SelectVideosSearchScreenTest {
     fun `test that searchText is shown in search top bar when Data has searchText`() {
         setComposeContent(
             uiState = SelectVideoSearchUiState.Data(
+                sortOptions = sortOptions,
                 items = emptyList(),
                 searchText = "my query",
                 searchedQuery = "my query",

@@ -18,6 +18,7 @@ import mega.privacy.android.feature.photos.presentation.playlists.videoselect.mo
 import mega.privacy.android.feature.photos.presentation.videos.VIDEO_TAB_SORT_BOTTOM_SHEET_TEST_TAG
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,8 +33,11 @@ class SelectVideosForPlaylistScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val sortOptions =
+        listOf(NodeSortOption.Name, NodeSortOption.Modified, NodeSortOption.Size)
+
     private fun setComposeContent(
-        uiState: SelectVideosForPlaylistUiState = SelectVideosForPlaylistUiState.Data(),
+        uiState: SelectVideosForPlaylistUiState = SelectVideosForPlaylistUiState.Data(sortOptions = sortOptions),
         onSortNodes: (NodeSortConfiguration) -> Unit = {},
         onChangeViewTypeClick: () -> Unit = {},
         onItemClicked: (SelectVideoItemUiEntity) -> Unit = {},
@@ -71,6 +75,7 @@ class SelectVideosForPlaylistScreenTest {
     fun `test that empty view is displayed when Data state has no items`() {
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Title"),
                 items = emptyList(),
             )
@@ -93,6 +98,7 @@ class SelectVideosForPlaylistScreenTest {
         )
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -124,6 +130,7 @@ class SelectVideosForPlaylistScreenTest {
         )
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.GRID,
@@ -146,6 +153,7 @@ class SelectVideosForPlaylistScreenTest {
     fun `test that top bar is displayed as expected when selectedHandles is not empty`() {
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Cloud Drive"),
                 isCloudDriveRoot = true,
                 items = emptyList(),
@@ -169,6 +177,7 @@ class SelectVideosForPlaylistScreenTest {
         )
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -192,6 +201,7 @@ class SelectVideosForPlaylistScreenTest {
         )
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -203,7 +213,7 @@ class SelectVideosForPlaylistScreenTest {
 
     @Test
     fun `test that selection top app bar is displayed for Data state`() {
-        setComposeContent(uiState = SelectVideosForPlaylistUiState.Data())
+        setComposeContent(uiState = SelectVideosForPlaylistUiState.Data(sortOptions = sortOptions))
         SELECT_VIDEOS_SELECTION_TOP_APP_BAR_TAG.assertIsDisplayedWithTag()
     }
 
@@ -222,6 +232,7 @@ class SelectVideosForPlaylistScreenTest {
         )
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -249,6 +260,7 @@ class SelectVideosForPlaylistScreenTest {
         )
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -284,6 +296,7 @@ class SelectVideosForPlaylistScreenTest {
         )
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
@@ -309,6 +322,7 @@ class SelectVideosForPlaylistScreenTest {
         )
         setComposeContent(
             uiState = SelectVideosForPlaylistUiState.Data(
+                sortOptions = sortOptions,
                 title = LocalizedText.Literal("Folder"),
                 items = items,
                 currentViewType = ViewType.LIST,
