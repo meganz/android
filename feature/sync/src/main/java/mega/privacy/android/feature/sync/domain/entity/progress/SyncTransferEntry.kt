@@ -5,8 +5,9 @@ import mega.privacy.android.domain.entity.transfer.TransferState
 /**
  * One sync transfer as the SDK reported it, keyed by [tag].
  *
- * @property location The name of the folder that holds the file, resolved once when the path is
- * read; null otherwise
+ * @property path The file path; a tracked entry drops it once [syncId] is set, a completed entry keeps it
+ * @property location The name of the folder that holds the file, resolved once when the path is read
+ * @property syncId The sync whose root holds the path; null until the path resolves to a root
  */
 internal data class SyncTransferEntry(
     val tag: Int,
@@ -23,4 +24,5 @@ internal data class SyncTransferEntry(
     val isForeignOverQuota: Boolean,
     val path: String?,
     val location: String? = null,
+    val syncId: Long? = null,
 )

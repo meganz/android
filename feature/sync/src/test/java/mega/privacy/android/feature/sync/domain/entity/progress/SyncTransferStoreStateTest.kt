@@ -22,4 +22,9 @@ internal class SyncTransferStoreStateTest {
     fun `test that reset returns NotSeeded`() {
         assertThat(SyncTransferStore.reset()).isEqualTo(SyncTransferStoreState.NotSeeded)
     }
+
+    @Test
+    fun `test that NotSeeded holds no sync roots`() {
+        assertThat(SyncTransferStoreState.NotSeeded.syncRoots).isEmpty()
+    }
 }

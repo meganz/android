@@ -62,6 +62,7 @@ internal class ApplySyncTransferStoreInputUseCaseTest {
             planSyncTransferClearUseCase = PlanSyncTransferClearUseCase(),
             settleSyncTransferCompletionsUseCase =
                 SettleSyncTransferCompletionsUseCase(ApplySyncTransferCountersUseCase()),
+            resolveSyncTransferSyncUseCase = ResolveSyncTransferSyncUseCase(),
         )
     }
 

@@ -1,10 +1,12 @@
 package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import javax.inject.Inject
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toPersistentHashMap
 import kotlinx.collections.immutable.toPersistentHashSet
 import kotlinx.collections.immutable.toPersistentList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncMediaType
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncRoot
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferEntry
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferEvent
@@ -22,7 +24,10 @@ import mega.privacy.android.feature.sync.domain.usecase.progress.PlaceSyncTransf
 import mega.privacy.android.feature.sync.domain.usecase.progress.SettleSyncTransferCompletionsUseCase.Completion
 import mega.privacy.android.feature.sync.domain.usecase.progress.SettleSyncTransferCompletionsUseCase.Emission
 
-/** Folds one store input into the next state, applying desktop's sync transfer rules. */
+/**
+ * Folds one store input into the next state, applying desktop's sync transfer rules and
+ * attributing rows to their sync.
+ */
 internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
     private val getSyncMediaTypeUseCase: GetSyncMediaTypeUseCase,
     private val placeSyncTransferUseCase: PlaceSyncTransferUseCase,
@@ -33,6 +38,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
     private val decideOptimisticPauseUseCase: DecideOptimisticPauseUseCase,
     private val planSyncTransferClearUseCase: PlanSyncTransferClearUseCase,
     private val settleSyncTransferCompletionsUseCase: SettleSyncTransferCompletionsUseCase,
+    private val resolveSyncTransferSyncUseCase: ResolveSyncTransferSyncUseCase,
 ) {
     operator fun invoke(
         state: SyncTransferStoreState,
@@ -57,6 +63,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
             SyncTransferStoreInput.ClearAllCompleted -> fold.clear(tags = null)
             is SyncTransferStoreInput.SetOptimisticPause -> input.tags.forEach { fold.applyPause(it, input.isPaused) }
             is SyncTransferStoreInput.RevertOptimisticPause -> fold.applyPause(input.tag, requestedPause = null)
+            is SyncTransferStoreInput.SetSyncRoots -> fold.setSyncRoots(input.roots)
         }
         return fold.commit(nowMillis, completedLimit)
     }
@@ -73,6 +80,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
         private val reseedRemoved = state.reseedRemoved.toPersistentHashSet().builder()
         private val reseedKeptCompleting = state.reseedKeptCompleting.toPersistentHashSet().builder()
         private var completed = state.completed.toPersistentList()
+        private var roots: ImmutableList<SyncRoot> = state.syncRoots
         private val journal = ArrayList<Emission>()
 
         fun seed(entries: List<SyncTransferEntry>) {
@@ -89,7 +97,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
                 EventStep.Stale -> Unit
                 is EventStep.Complete -> {
                     leave(tag, stored)
-                    complete(entry, step.mediaType)
+                    complete(entry, step.mediaType, stored?.entry?.syncId)
                 }
 
                 is EventStep.RollBack -> {
@@ -99,7 +107,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
 
                 is EventStep.Merge -> {
                     reseedKeptCompleting.remove(tag)
-                    active[tag] = step.row
+                    active[tag] = step.row.copy(entry = attribute(step.row.entry))
                 }
 
                 EventStep.Place -> parked?.let { put(entry, it.mediaType, it) }
@@ -132,7 +140,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
                 present += tag
                 when (step) {
                     ReseedStep.Terminal, ReseedStep.Unchanged -> Unit
-                    is ReseedStep.Merge -> active[tag] = step.row
+                    is ReseedStep.Merge -> active[tag] = step.row.copy(entry = attribute(step.row.entry))
                     ReseedStep.Place -> parked?.let { put(entry, it.mediaType, it) }
                     ReseedStep.Admit -> admit(entry, entry.notificationNumber)
                 }
@@ -171,6 +179,26 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
             decideOptimisticPauseUseCase(row, requestedPause)?.let { active[tag] = it }
         }
 
+        fun setSyncRoots(newRoots: List<SyncRoot>) {
+            if (newRoots == roots) return
+            roots = newRoots.toPersistentList()
+            for ((tag, row) in state.active) {
+                val attributed = attribute(row.entry)
+                if (attributed !== row.entry) active[tag] = row.copy(entry = attributed)
+            }
+            var changed = false
+            val reattributed = completed.map { row ->
+                val attributed = attribute(row.entry, keepPath = true)
+                if (attributed === row.entry) {
+                    row
+                } else {
+                    changed = true
+                    row.copy(entry = attributed)
+                }
+            }
+            if (changed) completed = reattributed.toPersistentList()
+        }
+
         fun commit(nowMillis: Long, completedLimit: Int): SyncTransferStoreState {
             val next = SyncTransferStoreState(
                 isSeeded = isSeeded,
@@ -180,6 +208,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
                 counts = state.counts,
                 reseedRemoved = reseedRemoved.build(),
                 reseedKeptCompleting = reseedKeptCompleting.build(),
+                syncRoots = roots,
             )
             return settleSyncTransferCompletionsUseCase(next, journal, nowMillis, completedLimit)
         }
@@ -203,7 +232,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
             when (val placement = placeSyncTransferUseCase(entry, mediaType, parked, active.size, trackedLimit)) {
                 Placement.Track -> {
                     if (parked != null) overflow.remove(entry.tag)
-                    active[entry.tag] = SyncTransferRow(entry, mediaType, optimisticPause = null)
+                    active[entry.tag] = SyncTransferRow(attribute(entry), mediaType, optimisticPause = null)
                 }
 
                 is Placement.Park -> overflow[entry.tag] = placement.entry
@@ -211,11 +240,23 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
             }
         }
 
-        private fun complete(entry: SyncTransferEntry, mediaType: SyncMediaType) {
+        private fun complete(entry: SyncTransferEntry, mediaType: SyncMediaType, knownSyncId: Long? = null) {
             journal += Emission(
                 SyncTransferTransition.Completed(entry.direction, entry.notificationNumber),
-                Completion(entry, mediaType),
+                Completion(attribute(entry, knownSyncId, keepPath = true), mediaType),
             )
+        }
+
+        // The stored row's id wins over the finish path, because the start and finish paths can differ in form.
+        // A completed row keeps its path, because the row menu opens the file from it.
+        private fun attribute(
+            entry: SyncTransferEntry,
+            knownSyncId: Long? = null,
+            keepPath: Boolean = false,
+        ): SyncTransferEntry {
+            if (entry.syncId != null) return entry
+            val syncId = knownSyncId ?: resolveSyncTransferSyncUseCase(entry.path, roots) ?: return entry
+            return entry.copy(syncId = syncId, path = if (keepPath) entry.path else null)
         }
 
         private fun rollBack(direction: SyncTransferDirection, mediaType: SyncMediaType, at: Long) {

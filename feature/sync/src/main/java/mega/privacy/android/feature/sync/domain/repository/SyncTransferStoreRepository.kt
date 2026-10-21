@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncRoot
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreCommand
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreState
 
@@ -33,6 +34,9 @@ internal interface SyncTransferStoreRepository {
 
     /** Reconciles the active rows with a fresh snapshot, through the ordered feed. */
     suspend fun requestReseed()
+
+    /** Sets the sync roots that rows are attributed against; the store run applies them in order with the feed. */
+    suspend fun setSyncRoots(roots: List<SyncRoot>)
 
     /** Starts a new generation and publishes NotSeeded at once; the feed is read again. Never starts it. */
     suspend fun reset()

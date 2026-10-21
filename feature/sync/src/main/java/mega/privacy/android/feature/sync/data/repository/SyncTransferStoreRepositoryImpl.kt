@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.feature.sync.data.feed.SyncTransferFeed
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncRoot
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStore
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreCommand
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreInput
@@ -111,6 +112,9 @@ internal class SyncTransferStoreRepositoryImpl @Inject constructor(
 
     override suspend fun revertOptimisticPause(tag: Int) =
         enqueue(SyncTransferStoreInput.RevertOptimisticPause(tag))
+
+    override suspend fun setSyncRoots(roots: List<SyncRoot>) =
+        enqueue(SyncTransferStoreInput.SetSyncRoots(roots))
 
     override suspend fun requestReseed() {
         reseedRequests.emit(Unit)

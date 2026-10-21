@@ -17,6 +17,7 @@ import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.ZipFileTypeInfo
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.domain.usecase.GetFileTypeInfoByNameUseCase
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncRoot
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferEntry
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferEvent
@@ -306,6 +307,32 @@ internal class RunSyncTransferStoreUseCaseTest {
         assertThat(published).hasSize(1)
     }
 
+    @Test
+    fun `test that invoke attributes a row with the roots of the same generation`() = runTest {
+        stubCommands(
+            SyncTransferStoreCommand(0L, SyncTransferStoreInput.SetSyncRoots(listOf(SyncRoot(5L, "/sync")))),
+            command(0L, seed(entry(1).copy(path = "/sync/f1.jpg"))),
+        )
+
+        underTest()
+
+        assertThat(published.last().state.active.getValue(1).entry.syncId).isEqualTo(5L)
+    }
+
+    @Test
+    fun `test that invoke starts a new generation without the roots of the older one`() = runTest {
+        stubCommands(
+            SyncTransferStoreCommand(0L, SyncTransferStoreInput.SetSyncRoots(listOf(SyncRoot(5L, "/sync")))),
+            command(1L, seed(entry(1).copy(path = "/sync/f1.jpg"))),
+        )
+
+        underTest()
+
+        val state = published.last().state
+        assertThat(state.syncRoots).isEmpty()
+        assertThat(state.active.getValue(1).entry.syncId).isNull()
+    }
+
     private fun createUnderTest(applySyncTransferStoreInputUseCase: ApplySyncTransferStoreInputUseCase) =
         RunSyncTransferStoreUseCase(
             syncTransferStoreRepository = syncTransferStoreRepository,
@@ -331,6 +358,7 @@ internal class RunSyncTransferStoreUseCaseTest {
             planSyncTransferClearUseCase = PlanSyncTransferClearUseCase(),
             settleSyncTransferCompletionsUseCase =
                 SettleSyncTransferCompletionsUseCase(ApplySyncTransferCountersUseCase()),
+            resolveSyncTransferSyncUseCase = ResolveSyncTransferSyncUseCase(),
         )
     }
 

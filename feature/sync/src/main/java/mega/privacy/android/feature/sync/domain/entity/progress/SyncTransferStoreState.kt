@@ -8,7 +8,11 @@ import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 
-/** One immutable snapshot of every sync transfer seen in the session. */
+/**
+ * One immutable snapshot of every sync transfer seen in the session.
+ *
+ * @property syncRoots The sync roots that rows are attributed against
+ */
 internal data class SyncTransferStoreState(
     val isSeeded: Boolean,
     val active: ImmutableMap<Int, SyncTransferRow>,
@@ -17,6 +21,7 @@ internal data class SyncTransferStoreState(
     val counts: SyncTransferCounts,
     val reseedRemoved: ImmutableSet<Int>,
     val reseedKeptCompleting: ImmutableSet<Int> = persistentSetOf(),
+    val syncRoots: ImmutableList<SyncRoot> = persistentListOf(),
 ) {
     companion object {
         /** The state before the first seed: nothing tracked and every counter empty. */

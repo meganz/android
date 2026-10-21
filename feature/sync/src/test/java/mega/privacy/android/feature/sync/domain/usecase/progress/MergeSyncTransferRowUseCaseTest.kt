@@ -65,6 +65,44 @@ internal class MergeSyncTransferRowUseCaseTest {
         assertThat(merged.optimisticPause).isEqualTo(expected)
     }
 
+    @Test
+    fun `test that invoke keeps the sync id of the stored row when the entry has none`() {
+        val stored = row(entry(TransferState.STATE_QUEUED).copy(syncId = 7L))
+
+        val merged = underTest(stored, entry(TransferState.STATE_ACTIVE, n = 2L))
+
+        assertThat(merged.entry.syncId).isEqualTo(7L)
+    }
+
+    @Test
+    fun `test that invoke drops the path of the entry when the stored row is attributed`() {
+        val stored = row(entry(TransferState.STATE_QUEUED).copy(syncId = 7L))
+
+        val merged = underTest(stored, entry(TransferState.STATE_ACTIVE, n = 2L).copy(path = "/a/b.jpg"))
+
+        assertThat(merged.entry.path).isNull()
+        assertThat(merged.entry.syncId).isEqualTo(7L)
+    }
+
+    @Test
+    fun `test that invoke keeps the stored path when the entry has none and the row is not attributed`() {
+        val stored = row(entry(TransferState.STATE_QUEUED).copy(path = "/a/b.jpg"))
+
+        val merged = underTest(stored, entry(TransferState.STATE_ACTIVE, n = 2L))
+
+        assertThat(merged.entry.path).isEqualTo("/a/b.jpg")
+        assertThat(merged.entry.syncId).isNull()
+    }
+
+    @Test
+    fun `test that invoke takes the path of the entry when the row is not attributed`() {
+        val stored = row(entry(TransferState.STATE_QUEUED))
+
+        val merged = underTest(stored, entry(TransferState.STATE_ACTIVE, n = 2L).copy(path = "/a/c.jpg"))
+
+        assertThat(merged.entry.path).isEqualTo("/a/c.jpg")
+    }
+
     private fun monotonicBytes(): Stream<Arguments> = Stream.of(
         Arguments.of(60L, 100L, 40L, 100L, 60L),
         Arguments.of(60L, 100L, 80L, 100L, 80L),

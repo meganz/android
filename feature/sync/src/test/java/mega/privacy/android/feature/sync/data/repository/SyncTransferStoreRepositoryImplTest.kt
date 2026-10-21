@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.feature.sync.data.feed.SyncTransferFeed
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncRoot
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferEntry
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferEvent
@@ -352,6 +353,37 @@ internal class SyncTransferStoreRepositoryImplTest {
         startCollecting(underTest)
 
         assertThat(reseedRequestCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that setSyncRoots enqueues a command stamped with the generation at call time`() = runTest {
+        val underTest = createUnderTest()
+        startCollecting(underTest)
+        val before = listOf(SyncRoot(1L, "/sync/a"))
+        val after = listOf(SyncRoot(2L, "/sync/b"))
+
+        underTest.setSyncRoots(before)
+        underTest.reset()
+        underTest.setSyncRoots(after)
+        runCurrent()
+
+        assertThat(received).containsExactly(
+            SyncTransferStoreCommand(0L, SyncTransferStoreInput.SetSyncRoots(before)),
+            SyncTransferStoreCommand(1L, SyncTransferStoreInput.SetSyncRoots(after)),
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that setSyncRoots drops the roots sent before a reset`() = runTest {
+        val underTest = createUnderTest(StandardTestDispatcher(testScheduler))
+        startCollecting(underTest)
+        val roots = listOf(SyncRoot(1L, "/sync/a"))
+
+        underTest.setSyncRoots(roots)
+        underTest.reset()
+        runCurrent()
+
+        assertThat(received.map { it.input }).doesNotContain(SyncTransferStoreInput.SetSyncRoots(roots))
     }
 
     private fun TestScope.createUnderTest(

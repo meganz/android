@@ -17,4 +17,7 @@ internal sealed interface SyncTransferStoreInput {
 
     /** Drops a row's optimistic pause after its request failed. */
     data class RevertOptimisticPause(val tag: Int) : SyncTransferStoreInput
+
+    /** Replaces the sync roots that rows are attributed against, and attributes the rows that wait for one. */
+    data class SetSyncRoots(val roots: List<SyncRoot>) : SyncTransferStoreInput
 }
