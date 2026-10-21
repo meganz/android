@@ -33,6 +33,7 @@ import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineNodeUiItem
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineUiState
 import mega.privacy.android.navigation.destination.OfflineNavKey
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 import java.io.File
 
@@ -53,9 +54,11 @@ class OfflineViewModel @AssistedInject constructor(
     private val setOfflineSortOrder: SetOfflineSortOrder,
     private val getSortOrderByNodeSourceTypeUseCase: GetSortOrderByNodeSourceTypeUseCase,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         OfflineUiState(
+            sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.OFFLINE].sortOptions,
             nodeId = navKey.nodeId,
             title = navKey.title,
             path = navKey.path,

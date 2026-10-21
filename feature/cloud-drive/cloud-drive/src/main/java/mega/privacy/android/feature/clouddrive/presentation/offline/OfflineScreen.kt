@@ -51,7 +51,6 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.Selecti
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
@@ -70,7 +69,6 @@ import mega.privacy.android.shared.nodes.components.NodesViewSkeleton
 import mega.privacy.android.shared.nodes.components.SortBottomSheet
 import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.BackButtonPressedEvent
 import mega.privacy.mobile.analytics.event.OfflineScreenEvent
@@ -450,7 +448,7 @@ internal fun OfflineScreen(
         if (showSortBottomSheet) {
             SortBottomSheet(
                 modifier = Modifier.testTag(OFFLINE_SCREEN_SORT_BOTTOM_SHEET_TAG),
-                options = NodeSortOption.getOptionsForSourceType(NodeSourceType.OFFLINE),
+                options = uiState.sortOptions,
                 title = stringResource(sharedR.string.action_sort_by_header),
                 sheetState = sortBottomSheetState,
                 selectedSort = SortBottomSheetResult(

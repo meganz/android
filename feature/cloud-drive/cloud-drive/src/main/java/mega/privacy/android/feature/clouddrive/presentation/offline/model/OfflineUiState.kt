@@ -3,6 +3,7 @@ package mega.privacy.android.feature.clouddrive.presentation.offline.model
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -22,8 +23,10 @@ import mega.privacy.android.domain.entity.preference.ViewType
  * @param closeSearchViewEvent Event to close search view
  * @param openFolderInPageEvent Event to open folder in a new fragment
  * @param openOfflineNodeEvent Event to open offline node
+ * @param sortOptions The sort options shown in the sort bottom sheet
  */
 data class OfflineUiState(
+    val sortOptions: List<NodeSortOption>,
     val isLoadingCurrentFolder: Boolean = true,
     val isLoadingChildFolders: Boolean = false,
     val showOfflineWarning: Boolean = false,

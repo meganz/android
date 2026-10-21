@@ -10,6 +10,7 @@ import mega.privacy.android.feature.clouddrive.presentation.offline.OfflineScree
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineNodeUiItem
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineUiState
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 
 @CombinedThemePreviews
 @Composable
@@ -17,6 +18,7 @@ private fun PreviewOfflineScreenList() {
     AndroidThemeForPreviews {
         OfflineScreen(
             uiState = OfflineUiState(
+                sortOptions = listOf(NodeSortOption.Name, NodeSortOption.Size, NodeSortOption.Modified),
                 isLoadingCurrentFolder = false,
                 isLoadingChildFolders = false,
                 offlineNodes = listOf(
@@ -62,6 +64,7 @@ private fun PreviewOfflineScreenGrid() {
     AndroidThemeForPreviews {
         OfflineScreen(
             uiState = OfflineUiState(
+                sortOptions = listOf(NodeSortOption.Name, NodeSortOption.Size, NodeSortOption.Modified),
                 isLoadingCurrentFolder = false,
                 isLoadingChildFolders = false,
                 offlineNodes = listOf(
@@ -110,6 +113,7 @@ private fun PreviewEmptyOfflineScreen() {
     AndroidThemeForPreviews {
         OfflineScreen(
             uiState = OfflineUiState(
+                sortOptions = listOf(NodeSortOption.Name, NodeSortOption.Size, NodeSortOption.Modified),
                 isLoadingCurrentFolder = false,
                 isLoadingChildFolders = false,
                 offlineNodes = listOf(),
@@ -148,6 +152,7 @@ private fun PreviewLoadingOfflineScreen() {
     AndroidThemeForPreviews {
         OfflineScreen(
             uiState = OfflineUiState(
+                sortOptions = listOf(NodeSortOption.Name, NodeSortOption.Size, NodeSortOption.Modified),
                 isLoadingCurrentFolder = true,
                 isLoadingChildFolders = false,
                 offlineNodes = listOf(),

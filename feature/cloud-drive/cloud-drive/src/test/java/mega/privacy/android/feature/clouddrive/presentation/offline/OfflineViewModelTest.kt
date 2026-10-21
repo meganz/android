@@ -29,6 +29,8 @@ import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineNodeUiItem
 import mega.privacy.android.navigation.destination.OfflineNavKey
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +61,8 @@ class OfflineViewModelTest {
     private val getSortOrderByNodeSourceTypeUseCase: GetSortOrderByNodeSourceTypeUseCase = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
     private val setViewType: SetViewType = mock()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private lateinit var underTest: OfflineViewModel
 
     @Before
@@ -91,9 +95,22 @@ class OfflineViewModelTest {
             setOfflineSortOrder = setOfflineSortOrder,
             getSortOrderByNodeSourceTypeUseCase = getSortOrderByNodeSourceTypeUseCase,
             nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
-            setViewType = setViewType
+            setViewType = setViewType,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         )
     }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the offline node source policy`() =
+        runTest {
+            initViewModel()
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().sortOptions).isEqualTo(
+                    nodeSourceUiPolicyRegistry[NodeSourceType.OFFLINE].sortOptions
+                )
+            }
+        }
 
     @Test
     fun `test that the online status is updated correctly when true`() = runTest {
