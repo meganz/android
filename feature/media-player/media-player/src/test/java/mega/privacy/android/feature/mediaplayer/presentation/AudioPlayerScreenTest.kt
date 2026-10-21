@@ -2,6 +2,7 @@ package mega.privacy.android.feature.mediaplayer.presentation
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -25,7 +26,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.feature.mediaplayer.components.AudioMetadataSection
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
 import org.junit.Rule
 import org.junit.Test
@@ -808,10 +811,42 @@ class AudioPlayerScreenTest {
         }
     }
 
+    @Test
+    fun `test that the metadata section is the same height with and without an artist`() {
+        composeTestRule.setContent {
+            AndroidTheme(isDark = true) {
+                Column {
+                    AudioMetadataSection(
+                        title = "A file name.mp3",
+                        artist = null,
+                        modifier = Modifier.testTag(NO_ARTIST_TAG),
+                    )
+                    AudioMetadataSection(
+                        title = "A track title",
+                        artist = "An artist",
+                        modifier = Modifier.testTag(WITH_ARTIST_TAG),
+                    )
+                }
+            }
+        }
+
+        val withoutArtist = composeTestRule.onNodeWithTag(NO_ARTIST_TAG, useUnmergedTree = true)
+            .getBoundsInRoot()
+        val withArtist = composeTestRule.onNodeWithTag(WITH_ARTIST_TAG, useUnmergedTree = true)
+            .getBoundsInRoot()
+
+        // The artwork above takes the height this leaves, so it would move when the tags arrive
+        // and the artist line appeared.
+        assertThat(withoutArtist.bottom - withoutArtist.top)
+            .isEqualTo(withArtist.bottom - withArtist.top)
+    }
+
     private companion object {
         const val LANDSCAPE_QUALIFIERS = "w800dp-h400dp-land"
         const val LANDSCAPE_WIDTH_DP = 800f
         const val QUEUE_TAG = "test:queue"
+        const val NO_ARTIST_TAG = "test:metadata_no_artist"
+        const val WITH_ARTIST_TAG = "test:metadata_with_artist"
 
         /**
          * Distance each drag test stays clear of the threshold, as a fraction of the height. The
