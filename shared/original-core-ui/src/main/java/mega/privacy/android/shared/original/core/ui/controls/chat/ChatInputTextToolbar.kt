@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.InputTransformation
@@ -127,6 +128,9 @@ fun ChatInputTextToolbar(
         modifier = modifier
             .fillMaxWidth()
             .background(color = DSTokens.colors.background.pageBackground)
+            .conditional(isInputExpanded) {
+                statusBarsPadding()
+            }
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         if (showExpandButton || isInputExpanded) {

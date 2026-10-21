@@ -64,7 +64,7 @@ fun ChatEditMessageView(
                 text = content,
                 style = MaterialTheme.typography.caption,
                 textColor = TextColor.Secondary,
-                overflow = LongTextBehaviour.Ellipsis(),
+                overflow = LongTextBehaviour.Ellipsis(maxLines = 1),
             )
         }
 
