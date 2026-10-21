@@ -49,7 +49,6 @@ import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.CloudDriveEmptyView
-import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.sortOptionsSourceType
 import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.trackAnalyticsEvent
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.model.FolderBrowserAction
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.model.FolderBrowserUiState
@@ -76,7 +75,6 @@ import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.components.rememberDynamicSpanCount
 import mega.privacy.android.shared.nodes.dialog.newfolder.NewFolderResultEffect
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.namecollision.rememberNameCollisionLauncher
 import mega.privacy.android.shared.nodes.selection.NodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
@@ -385,7 +383,7 @@ internal fun FolderBrowserContent(
             if (showSortBottomSheet) {
                 SortBottomSheet(
                     title = stringResource(sharedR.string.action_sort_by_header),
-                    options = NodeSortOption.getOptionsForSourceType(uiState.nodeSourceType.sortOptionsSourceType()),
+                    options = uiState.sortOptions,
                     sheetState = sortBottomSheetState,
                     selectedSort = SortBottomSheetResult(
                         sortOptionItem = uiState.selectedSortConfiguration.sortOption,

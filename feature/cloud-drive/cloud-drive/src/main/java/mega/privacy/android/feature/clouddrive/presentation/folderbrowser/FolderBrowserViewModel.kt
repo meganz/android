@@ -74,6 +74,7 @@ import mega.privacy.android.shared.nodes.paging.NodeListPager
 import mega.privacy.android.shared.nodes.paging.NodeListPagerInputs
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.nodes.paging.PagedNodes
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ViewModeGridMenuItemEvent
 import mega.privacy.mobile.analytics.event.ViewModeListMenuItemEvent
@@ -116,6 +117,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -124,6 +126,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
             FolderBrowserUiState(
                 title = args.title,
                 nodeSourceType = args.nodeSourceType,
+                sortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].folderSortOptions,
                 isCloudDriveRoot = args.isRootNode(),
             )
         )

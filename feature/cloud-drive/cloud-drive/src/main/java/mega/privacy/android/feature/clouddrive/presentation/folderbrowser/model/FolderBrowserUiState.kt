@@ -10,6 +10,7 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.TypedNodeItem
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.nodes.paging.PagedNodes
@@ -19,6 +20,7 @@ import mega.privacy.android.shared.nodes.paging.PagedNodes
  *
  * @property title
  * @property nodeSourceType
+ * @property sortOptions the sort options offered inside the folder
  * @property isCloudDriveRoot whether the folder is the Cloud Drive root
  * @property currentFolderId the resolved folder; null until the root has been resolved
  * @property currentViewType
@@ -37,6 +39,7 @@ import mega.privacy.android.shared.nodes.paging.PagedNodes
 data class FolderBrowserUiState(
     val title: LocalizedText,
     val nodeSourceType: NodeSourceType,
+    val sortOptions: List<NodeSortOption>,
     val isCloudDriveRoot: Boolean,
     val currentFolderId: NodeId? = null,
     val currentViewType: ViewType = ViewType.LIST,

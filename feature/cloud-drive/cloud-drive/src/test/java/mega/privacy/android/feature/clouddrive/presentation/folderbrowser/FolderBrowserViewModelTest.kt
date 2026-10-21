@@ -63,6 +63,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ViewModeGridMenuItemEvent
 import org.junit.jupiter.api.AfterEach
@@ -123,6 +125,8 @@ class FolderBrowserViewModelTest {
     private val setFolderSortOrderUseCase = mock<SetFolderSortOrderUseCase>()
     private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val folderId = NodeId(100L)
     private val rootId = NodeId(7L)
@@ -287,6 +291,7 @@ class FolderBrowserViewModelTest {
         savedStateHandle = savedStateHandle,
         monitorOfflineModeUseCase = monitorOfflineModeUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+        nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         args = FolderBrowserViewModel.Args(
             currentFolderId = currentFolderId,
             title = LocalizedText.Literal("Initial"),
@@ -391,6 +396,16 @@ class FolderBrowserViewModelTest {
 
         assertThat(underTest.uiState.value.isCloudDriveRoot).isFalse()
         verify(getRootNodeIdUseCase, never()).invoke()
+    }
+
+    @Test
+    fun `test that sortOptions is the folderSortOptions of the node source policy`() = runTest {
+        val underTest = createViewModel(nodeSourceType = NodeSourceType.INCOMING_SHARES)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.sortOptions).isEqualTo(
+            nodeSourceUiPolicyRegistry[NodeSourceType.INCOMING_SHARES].folderSortOptions
+        )
     }
 
     @Test
