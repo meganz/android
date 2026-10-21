@@ -4126,17 +4126,13 @@
     <!-- Sync exclusions Add form: helper line under the name field explaining the two wildcard characters. Keep the asterisk and the question mark exactly as they are, they are typed by the user. -->
     <string name="sync_exclusions_add_name_wildcard_helper">Use “*” for any characters and “?” for one character</string>
     <!-- Sync exclusions Add form: error under the name field when an existing rule already excludes the typed name. -->
-    <string name="sync_exclusions_add_name_duplicate_error">You’ve already excluded this name</string>
+    <string name="sync_exclusions_add_name_duplicate_error">This exclusion rule already exists</string>
     <!-- Title of the error shown in place of the file content when a preview cannot be loaded -->
     <string name="file_preview_error_title">Can’t preview this file</string>
     <!-- Description of the error shown in place of the file content when a preview cannot be loaded -->
     <string name="file_preview_error_description">Something went wrong loading this preview</string>
     <!-- Label for a button that retries the action that just failed -->
     <string name="general_try_again">Try again</string>
-    <!-- Title of the error state shown in place of a folder's contents when the first page of the folder could not be loaded -->
-    <string name="node_list_load_error_title">Couldn’t load this folder</string>
-    <!-- Message shown at the end of a folder's list when the next page of items could not be loaded. A "Try again" button is next to it -->
-    <string name="node_list_load_more_error_message">Couldn’t load more items</string>
     <!-- Sync exclusions Add form: description line shown once Extensions is chosen as the type, explaining what the rule will do. -->
     <string name="sync_exclusions_add_description_extensions">Files with these extensions aren’t synced</string>
     <!-- Sync exclusions Add form: helper line under the extensions field, telling the user how to enter more than one extension. Use the comma your language normally uses; the field accepts the ASCII comma and the fullwidth, ideographic and Arabic ones. -->
@@ -4366,8 +4362,6 @@
     <string name="text_editor_format_quote">Quote</string>
     <!-- Content description for the code button in the rich text editor's formatting toolbar, which styles the selected text as a snippet of computer code -->
     <string name="text_editor_format_code">Code</string>
-    <!-- Content description for the code block button in the rich text editor's formatting toolbar, which turns the current line into a block of computer code set apart from the surrounding text -->
-    <string name="text_editor_format_code_block">Code block</string>
     <!-- Content description for the link button in the rich text editor's formatting toolbar, which opens the dialog for adding a web link -->
     <string name="text_editor_format_link">Link</string>
     <!-- Label of the text style chip in the rich text editor's formatting toolbar when the current line is ordinary paragraph text rather than a heading -->
@@ -4608,9 +4602,11 @@
     <!-- Label shown when a GIF search returns no results. [A] and [/A] mark the part shown in a different colour. -->
     <string name="chat_giphy_picker_no_results">No [A]GIFs[/A] found</string>
     <!-- Label shown when GIFs cannot be loaded because the GIPHY service is unavailable -->
-    <string name="chat_giphy_picker_server_down">No available GIFs. Please try again later</string>
+    <string name="chat_giphy_picker_server_down">GIFs are unavailable. Try again later.</string>
     <!-- Label shown at the bottom of the GIF list once there are no more results. [A] and [/A] mark the part shown in a different colour. -->
     <string name="chat_giphy_picker_end_of_results">[A]End of[/A] results</string>
+    <!-- Content description for the code block button in the rich text editor's formatting toolbar, which turns the current line into a block of computer code set apart from the surrounding text -->
+    <string name="text_editor_format_code_block">Code block</string>
     <!-- Chat room: small italic label added after the text of a message that the sender edited after sending it -->
     <string name="edited_message_text">(edited)</string>
     <!-- Chat room: red text shown below a message of the user that could not be sent. A tap on the message shows the options to send it again or delete it. -->
@@ -4643,6 +4639,10 @@
     <string name="chat_composer_record_voice_clip_content_description">Record voice clip</string>
     <!-- Chat room message composer: accessibility label of the smiley button in the text field that shows or hides the emoji keyboard -->
     <string name="chat_composer_emoji_content_description">Emoji</string>
+    <!-- Title of the error state shown in place of a folder's contents when the first page of the folder could not be loaded -->
+    <string name="node_list_load_error_title">Couldn’t load this folder</string>
+    <!-- Message shown at the end of a folder's list when the next page of items could not be loaded. A "Try again" button is next to it -->
+    <string name="node_list_load_more_error_message">Couldn’t load more items</string>
     <!-- Snackbar shown when the user taps a file while the device is offline and the file has not been saved for offline use -->
     <string name="file_not_available_offline_message">File not available offline</string>
 </resources>
