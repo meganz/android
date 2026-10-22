@@ -82,7 +82,6 @@ import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
 import mega.privacy.android.shared.nodes.dialog.TakeDownDialog
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffClearHistoryDialogConfirmedEvent
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffClearHistoryMenuItemEvent
@@ -261,7 +260,7 @@ internal fun ContinueWhereLeftOffListScreen(
     if (uiState.showSortSheet) {
         SortBottomSheet(
             title = stringResource(sharedR.string.action_sort_by_header),
-            options = NodeSortOption.getOptionsForSourceType(NodeSourceType.CONTINUE_WHERE_LEFT_OFF),
+            options = uiState.sortOptions,
             sheetState = sortSheetState,
             selectedSort = SortBottomSheetResult(
                 sortOptionItem = uiState.sortConfiguration.sortOption,

@@ -30,6 +30,7 @@ import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.nodes.components.GRID_VIEW_TOGGLE_TAG
 import mega.privacy.android.shared.nodes.components.LIST_VIEW_TOGGLE_TAG
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ViewedLinksClearHistoryConfirmButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ViewedLinksClearHistoryDialogEvent
@@ -59,6 +60,7 @@ class ViewedLinksScreenTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     private val navigationIconContentDescription = "Navigation Icon"
+    private val sortOptions = listOf(NodeSortOption.Name, NodeSortOption.LastAccessed)
 
     private val fileLinkItem = ViewedLinkUiItem(
         viewedLink = ViewedLink(
@@ -232,7 +234,10 @@ class ViewedLinksScreenTest {
     fun `test that grid view toggle is displayed when current view type is LIST`() {
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.LIST),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.LIST,
+            ),
         )
 
         composeRule.waitForIdle()
@@ -243,7 +248,10 @@ class ViewedLinksScreenTest {
     fun `test that list view toggle is displayed when current view type is GRID`() {
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
         )
 
         composeRule.waitForIdle()
@@ -255,7 +263,10 @@ class ViewedLinksScreenTest {
         var clicked = false
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.LIST),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.LIST,
+            ),
             onChangeViewTypeClick = { clicked = true },
         )
 
@@ -270,7 +281,10 @@ class ViewedLinksScreenTest {
         var clicked = false
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
             onChangeViewTypeClick = { clicked = true },
         )
 
@@ -284,7 +298,10 @@ class ViewedLinksScreenTest {
     fun `test that grid items are displayed when current view type is GRID`() {
         setContent(
             items = listOf(fileLinkItem, folderLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
         )
 
         composeRule.waitForIdle()
@@ -296,7 +313,10 @@ class ViewedLinksScreenTest {
     fun `test that list items are not displayed when current view type is GRID`() {
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
         )
 
         composeRule.waitForIdle()
@@ -308,7 +328,10 @@ class ViewedLinksScreenTest {
     fun `test that grid loading items are displayed in grid view while refresh is loading`() {
         setContent(
             items = null,
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
         )
 
         composeRule.onAllNodesWithTag(VIEWED_LINK_GRID_LOADING_ITEM_TEST_TAG)
@@ -319,7 +342,10 @@ class ViewedLinksScreenTest {
     fun `test that list loading items are not displayed in grid view while refresh is loading`() {
         setContent(
             items = null,
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
         )
 
         composeRule.onAllNodesWithTag(VIEWED_LINK_LOADING_ITEM_TEST_TAG)
@@ -332,7 +358,10 @@ class ViewedLinksScreenTest {
 
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
             onFileLinkClicked = { clickedUrl = it },
         )
 
@@ -348,7 +377,10 @@ class ViewedLinksScreenTest {
 
         setContent(
             items = listOf(folderLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
             onFolderLinkClicked = { clickedUrl = it },
         )
 
@@ -370,7 +402,10 @@ class ViewedLinksScreenTest {
     fun `test that selection toolbar is shown when items are selected`() {
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(selectedNodeHandles = setOf(fileLinkItem.viewedLink.nodeHandle)),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                selectedNodeHandles = setOf(fileLinkItem.viewedLink.nodeHandle),
+            ),
         )
 
         composeRule.onNodeWithTag(VIEWED_LINKS_SELECTION_TOOLBAR_TAG).assertIsDisplayed()
@@ -398,7 +433,10 @@ class ViewedLinksScreenTest {
         var navigatedToFile = false
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(selectedNodeHandles = setOf(999L)),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                selectedNodeHandles = setOf(999L),
+            ),
             onToggleSelection = { toggledHandle = it },
             onFileLinkClicked = { navigatedToFile = true },
         )
@@ -415,7 +453,10 @@ class ViewedLinksScreenTest {
         var toggledHandle: Long? = null
         setContent(
             items = listOf(folderLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
             onToggleSelection = { toggledHandle = it },
         )
 
@@ -431,7 +472,10 @@ class ViewedLinksScreenTest {
         var cleared = false
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(selectedNodeHandles = setOf(1L)),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                selectedNodeHandles = setOf(1L),
+            ),
             onClearSelection = { cleared = true },
         )
 
@@ -465,7 +509,10 @@ class ViewedLinksScreenTest {
     fun `test that folder link event is tracked when a grid folder link item is clicked`() {
         setContent(
             items = listOf(folderLinkItem),
-            uiState = ViewedLinksUiState(currentViewType = ViewType.GRID),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                currentViewType = ViewType.GRID,
+            ),
         )
         composeRule.waitForIdle()
         analyticsRule.events.clear()
@@ -479,7 +526,10 @@ class ViewedLinksScreenTest {
     fun `test that no link event is tracked when an item is clicked in selection mode`() {
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(selectedNodeHandles = setOf(999L)),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                selectedNodeHandles = setOf(999L),
+            ),
         )
         composeRule.waitForIdle()
         analyticsRule.events.clear()
@@ -551,7 +601,10 @@ class ViewedLinksScreenTest {
     fun `test that remove selected toolbar event is tracked when the selection clear action is clicked`() {
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(selectedNodeHandles = setOf(fileLinkItem.viewedLink.nodeHandle)),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                selectedNodeHandles = setOf(fileLinkItem.viewedLink.nodeHandle),
+            ),
         )
         composeRule.waitForIdle()
         analyticsRule.events.clear()
@@ -566,7 +619,10 @@ class ViewedLinksScreenTest {
         var deleted = false
         setContent(
             items = listOf(fileLinkItem),
-            uiState = ViewedLinksUiState(selectedNodeHandles = setOf(fileLinkItem.viewedLink.nodeHandle)),
+            uiState = ViewedLinksUiState(
+                sortOptions = sortOptions,
+                selectedNodeHandles = setOf(fileLinkItem.viewedLink.nodeHandle),
+            ),
             onDeleteSelectedLinks = { deleted = true },
         )
         composeRule.waitForIdle()
@@ -595,7 +651,7 @@ class ViewedLinksScreenTest {
      */
     private fun setContent(
         items: List<ViewedLinkUiItem>?,
-        uiState: ViewedLinksUiState = ViewedLinksUiState(),
+        uiState: ViewedLinksUiState = ViewedLinksUiState(sortOptions = sortOptions),
         onFolderLinkClicked: (String) -> Unit = {},
         onFileLinkClicked: (String) -> Unit = {},
         onClearAllLinks: () -> Unit = {},

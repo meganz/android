@@ -14,6 +14,7 @@ import mega.privacy.android.shared.nodes.model.NodeSortOption
  *
  * @property clearAllLinksEvent Event triggered when the viewed links history has been cleared.
  * @property sortConfiguration The active sort option and direction.
+ * @property sortOptions The sort options that the sort sheet shows.
  * @property currentViewType Whether the list is shown as list or grid.
  * @property selectedNodeHandles Node handles currently selected in multi-selection mode.
  * @property isConnected Whether the device currently has a network connection.
@@ -27,6 +28,7 @@ data class ViewedLinksUiState(
         sortOption = NodeSortOption.Created,
         sortDirection = SortDirection.Descending,
     ),
+    val sortOptions: List<NodeSortOption>,
     val currentViewType: ViewType = ViewType.LIST,
     val selectedNodeHandles: Set<Long> = emptySet(),
     val isConnected: Boolean = true,

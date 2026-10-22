@@ -19,6 +19,7 @@ import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffClearHistoryDialogConfirmedEvent
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffClearHistoryMenuItemEvent
@@ -46,6 +47,7 @@ class ContinueWhereLeftOffListScreenTest {
 
     private val viewModel = mock<ContinueWhereLeftOffListViewModel>()
     private val transferHandler = mock<TransferHandler>()
+    private val sortOptions = listOf(NodeSortOption.Name, NodeSortOption.LastAccessed)
 
     private val pdfItem = ContinueWhereLeftOffItem(
         nodeHandle = 1L,
@@ -56,7 +58,7 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that more button pressed event is tracked when more menu is clicked`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false))
+        setContent(ContinueWhereLeftOffListUiState(sortOptions = sortOptions, isLoading = false))
 
         composeRule.onNodeWithTag(CommonMenuAction.More.testTag, useUnmergedTree = true)
             .performClick()
@@ -67,7 +69,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that clear history menu item event is tracked when clear history is clicked`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, showOptionsSheet = true))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                showOptionsSheet = true,
+            )
+        )
 
         composeRule.onNodeWithTag(CLEAR_HISTORY_TAG, useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
@@ -79,7 +87,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that clear history dialog confirmed event is tracked when clear is confirmed`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, showOptionsSheet = true))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                showOptionsSheet = true,
+            )
+        )
 
         composeRule.onNodeWithTag(CLEAR_HISTORY_TAG, useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
@@ -92,7 +106,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that clear history dialog confirmed event is not tracked when the dialog is dismissed`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, showOptionsSheet = true))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                showOptionsSheet = true,
+            )
+        )
 
         composeRule.onNodeWithTag(CLEAR_HISTORY_TAG, useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
@@ -106,7 +126,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that list item pressed event is tracked when an item is clicked in list view`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, items = listOf(pdfItem)))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                items = listOf(pdfItem),
+            )
+        )
 
         composeRule.onNodeWithText(pdfItem.title).performClick()
 
@@ -118,6 +144,7 @@ class ContinueWhereLeftOffListScreenTest {
     fun `test that list item pressed event is tracked when an item is clicked in grid view`() {
         setContent(
             ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
                 isLoading = false,
                 items = listOf(pdfItem),
                 currentViewType = ViewType.GRID,
@@ -133,7 +160,13 @@ class ContinueWhereLeftOffListScreenTest {
     @Test
     fun `test that list item pressed event is not tracked when a taken down item is clicked`() {
         val takenDownItem = pdfItem.copy(isTakenDown = true)
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, items = listOf(takenDownItem)))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                items = listOf(takenDownItem),
+            )
+        )
 
         composeRule.onNodeWithText(takenDownItem.title).performClick()
 
@@ -143,7 +176,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that clear history option is displayed when more menu is clicked`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, showOptionsSheet = true))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                showOptionsSheet = true,
+            )
+        )
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(CLEAR_HISTORY_TAG, useUnmergedTree = true)
@@ -152,7 +191,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that clear confirmation dialog is not displayed by default`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, showOptionsSheet = true))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                showOptionsSheet = true,
+            )
+        )
 
         composeRule.onAllNodesWithTag(CLEAR_HISTORY_DIALOG_TAG, useUnmergedTree = true)
             .assertCountEquals(0)
@@ -160,7 +205,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that tapping clear history shows the confirmation dialog and does not call clearAll`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, showOptionsSheet = true))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                showOptionsSheet = true,
+            )
+        )
 
         composeRule.onNodeWithTag(CLEAR_HISTORY_TAG, useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
@@ -173,7 +224,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that tapping clear in the confirmation dialog calls clearAll`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, showOptionsSheet = true))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                showOptionsSheet = true,
+            )
+        )
 
         composeRule.onNodeWithTag(CLEAR_HISTORY_TAG, useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
@@ -185,7 +242,13 @@ class ContinueWhereLeftOffListScreenTest {
 
     @Test
     fun `test that tapping dismiss in the confirmation dialog hides it without calling clearAll`() {
-        setContent(ContinueWhereLeftOffListUiState(isLoading = false, showOptionsSheet = true))
+        setContent(
+            ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
+                isLoading = false,
+                showOptionsSheet = true,
+            )
+        )
 
         composeRule.onNodeWithTag(CLEAR_HISTORY_TAG, useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
@@ -203,6 +266,7 @@ class ContinueWhereLeftOffListScreenTest {
         var navigatedBack = false
         setContent(
             ContinueWhereLeftOffListUiState(
+                sortOptions = sortOptions,
                 isLoading = false,
                 clearHistoryCompletedEvent = triggered,
             ),

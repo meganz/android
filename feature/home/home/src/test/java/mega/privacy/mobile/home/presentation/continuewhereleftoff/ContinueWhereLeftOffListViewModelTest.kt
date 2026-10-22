@@ -18,6 +18,7 @@ import mega.privacy.android.domain.entity.continuewhereleftoff.ContinueWhereLeft
 import mega.privacy.android.domain.entity.continuewhereleftoff.ContinueWhereLeftOffSortField
 import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -30,6 +31,8 @@ import mega.privacy.android.domain.usecase.continuewhereleftoff.SetContinueWhere
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.mobile.analytics.core.event.identifier.ItemSelectedEventIdentifier
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffGridViewSelectedEvent
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffListViewSelectedEvent
@@ -73,6 +76,8 @@ class ContinueWhereLeftOffListViewModelTest {
     private val getCurrentVersionNodeUseCase = mock<GetCurrentVersionNodeUseCase>()
     private val clearRecentlyUsedItemsUseCase = mock<ClearRecentlyUsedItemsUseCase>()
     private val monitorConnectivityUseCase = mock<MonitorConnectivityUseCase>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val sampleItems = listOf(
         ContinueWhereLeftOffItem(
@@ -113,6 +118,7 @@ class ContinueWhereLeftOffListViewModelTest {
                 mock { on { it.invoke() } doReturn true },
             ),
             monitorConnectivityUseCase = monitorConnectivityUseCase,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         )
     }
 
@@ -162,6 +168,19 @@ class ContinueWhereLeftOffListViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the continue where left off policy`() =
+        runTest {
+            stubEmptyItems()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().sortOptions).isEqualTo(
+                    nodeSourceUiPolicyRegistry[NodeSourceType.CONTINUE_WHERE_LEFT_OFF].sortOptions
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 
     @Test
     fun `test that initial items is empty list`() = runTest {

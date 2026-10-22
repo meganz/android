@@ -65,7 +65,6 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.list.NodeActionListTile
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.RecentlyViewedLinkType
 import mega.privacy.android.domain.entity.node.ViewedLink
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailUriRequest
@@ -224,7 +223,7 @@ internal fun ViewedLinksScreen(
     if (showSortSheet) {
         SortBottomSheet(
             title = stringResource(sharedR.string.action_sort_by_header),
-            options = NodeSortOption.getOptionsForSourceType(NodeSourceType.CONTINUE_WHERE_LEFT_OFF),
+            options = uiState.sortOptions,
             sheetState = sortSheetState,
             selectedSort = SortBottomSheetResult(
                 sortOptionItem = uiState.sortConfiguration.sortOption,
@@ -679,7 +678,9 @@ private fun ViewedLinksScreenPreview() {
     val lazyItems = flowOf(PagingData.from(previewItems)).collectAsLazyPagingItems()
     AndroidThemeForPreviews {
         ViewedLinksScreen(
-            uiState = ViewedLinksUiState(),
+            uiState = ViewedLinksUiState(
+                sortOptions = listOf(NodeSortOption.Name, NodeSortOption.LastAccessed),
+            ),
             lazyItems = lazyItems,
             onFolderLinkClicked = {},
             onFileLinkClicked = {},
@@ -700,7 +701,9 @@ private fun ViewedLinksScreenLoadingPreview() {
     val lazyItems = flowOf<PagingData<ViewedLinkUiItem>>().collectAsLazyPagingItems()
     AndroidThemeForPreviews {
         ViewedLinksScreen(
-            uiState = ViewedLinksUiState(),
+            uiState = ViewedLinksUiState(
+                sortOptions = listOf(NodeSortOption.Name, NodeSortOption.LastAccessed),
+            ),
             lazyItems = lazyItems,
             onFolderLinkClicked = {},
             onFileLinkClicked = {},

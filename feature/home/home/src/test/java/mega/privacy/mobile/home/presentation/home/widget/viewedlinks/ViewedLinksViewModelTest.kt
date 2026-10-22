@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.RecentlyViewedLinkType
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedFileNode
@@ -34,6 +35,8 @@ import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueu
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.mapper.ViewedLinksSortMapper
 import org.junit.jupiter.api.BeforeEach
@@ -66,6 +69,8 @@ class ViewedLinksViewModelTest {
     private val setViewTypeUseCase = mock<SetViewType>()
     private val monitorConnectivityUseCase = mock<MonitorConnectivityUseCase>()
     private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private lateinit var underTest: ViewedLinksViewModel
 
@@ -137,6 +142,7 @@ class ViewedLinksViewModelTest {
             setViewTypeUseCase = setViewTypeUseCase,
             monitorConnectivityUseCase = monitorConnectivityUseCase,
             monitorOfflineModeUseCase = monitorOfflineModeUseCase,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         )
     }
 
@@ -346,6 +352,19 @@ class ViewedLinksViewModelTest {
 
             verify(monitorViewedLinksUseCase)
                 .invoke(ViewedLinksSortField.LastAccessed, SortDirection.Descending)
+        }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the continue where left off policy`() =
+        runTest {
+            initViewModel(links = emptyList())
+
+            underTest.uiState.test {
+                assertThat(awaitItem().sortOptions).isEqualTo(
+                    nodeSourceUiPolicyRegistry[NodeSourceType.CONTINUE_WHERE_LEFT_OFF].sortOptions
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test

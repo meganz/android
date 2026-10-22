@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.RecentlyViewedLinkType
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.ViewedLink
@@ -44,6 +45,7 @@ import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.shared.nodes.extension.getIcon
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.mapper.ViewedLinksSortMapper
 import timber.log.Timber
@@ -73,6 +75,7 @@ import javax.inject.Inject
  * @param monitorViewTypeUseCase
  * @param setViewTypeUseCase
  * @param monitorConnectivityUseCase
+ * @param nodeSourceUiPolicyRegistry
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -90,7 +93,10 @@ internal class ViewedLinksViewModel @Inject constructor(
     private val monitorViewTypeUseCase: MonitorViewType,
     private val setViewTypeUseCase: SetViewType,
     private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
+    private val sortOptions =
+        nodeSourceUiPolicyRegistry[NodeSourceType.CONTINUE_WHERE_LEFT_OFF].sortOptions
     private val resolvedLinkCache = lruCache<String, ViewedLinkUiItem>(maxSize = PAGE_SIZE * 100)
     private val clearAllLinksEvent = MutableStateFlow<StateEvent>(consumed)
     private val selectedNodeHandles = MutableStateFlow<Set<Long>>(emptySet())
@@ -103,7 +109,7 @@ internal class ViewedLinksViewModel @Inject constructor(
             state.copy(isOfflineMode = isOfflineMode)
         }.asUiStateFlow(
             viewModelScope,
-            ViewedLinksUiState(),
+            ViewedLinksUiState(sortOptions = sortOptions),
         )
     }
 
@@ -119,6 +125,7 @@ internal class ViewedLinksViewModel @Inject constructor(
             ViewedLinksUiState(
                 clearAllLinksEvent = clearAllLinksEvent,
                 sortConfiguration = sortConfiguration,
+                sortOptions = sortOptions,
                 currentViewType = viewType,
                 selectedNodeHandles = selectedHandles,
                 isConnected = isConnected,

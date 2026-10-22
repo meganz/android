@@ -24,6 +24,7 @@ import mega.privacy.android.domain.entity.continuewhereleftoff.ContinueWhereLeft
 import mega.privacy.android.domain.entity.continuewhereleftoff.ContinueWhereLeftOffSortField
 import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -37,6 +38,7 @@ import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.mobile.analytics.core.event.identifier.ItemSelectedEventIdentifier
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffGridViewSelectedEvent
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffListViewSelectedEvent
@@ -57,7 +59,11 @@ internal class ContinueWhereLeftOffListViewModel @Inject constructor(
     private val clearRecentlyUsedItemsUseCase: ClearRecentlyUsedItemsUseCase,
     private val nameResolver: ContinueWhereLeftOffNameResolver,
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
+
+    private val sortOptions =
+        nodeSourceUiPolicyRegistry[NodeSourceType.CONTINUE_WHERE_LEFT_OFF].sortOptions
 
     private val uiAction = MutableStateFlow(UiAction())
     private val openNodeEventChannel =
@@ -87,6 +93,7 @@ internal class ContinueWhereLeftOffListViewModel @Inject constructor(
                 isConnected = isConnected,
                 openNodeEvent = openNodeEvent,
                 sortConfiguration = sortConfiguration,
+                sortOptions = sortOptions,
                 showSortSheet = action.showSortSheet,
                 showOptionsSheet = action.showOptionsSheet,
                 currentViewType = action.currentViewType,
@@ -96,7 +103,7 @@ internal class ContinueWhereLeftOffListViewModel @Inject constructor(
             Timber.e(e, "Failed to load CWLO list items")
         }.asUiStateFlow(
             viewModelScope,
-            ContinueWhereLeftOffListUiState(),
+            ContinueWhereLeftOffListUiState(sortOptions = sortOptions),
         )
     }
 
