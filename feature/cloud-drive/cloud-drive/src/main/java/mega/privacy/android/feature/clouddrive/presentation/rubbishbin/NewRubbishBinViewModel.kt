@@ -46,6 +46,7 @@ import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.android.shared.resources.R as sharedR
 import nz.mega.sdk.MegaApiJava
 import timber.log.Timber
@@ -62,6 +63,7 @@ import timber.log.Timber
  * @param getRubbishBinFolderUseCase [mega.privacy.android.domain.usecase.rubbishbin.GetRubbishBinFolderUseCase]
  * @param nodeViewItemMapper [mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper] to convert TypedNode to NodeViewItem
  * @param nodeSortConfigurationUiMapper [mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper] for sort configuration mapping
+ * @param nodeSourceUiPolicyRegistry Provides the sort options of the rubbish bin
  */
 @HiltViewModel(assistedFactory = NewRubbishBinViewModel.Factory::class)
 class NewRubbishBinViewModel @AssistedInject constructor(
@@ -82,6 +84,7 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     private val cleanRubbishBinUseCase: CleanRubbishBinUseCase,
     private val nodeViewItemMapper: NodeViewItemMapper,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val navKey: RubbishBinNavKey,
 ) : ViewModel() {
     private val args = navKey
@@ -90,7 +93,11 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     /**
      * The RubbishBin UI State
      */
-    private val _uiState = MutableStateFlow(NewRubbishBinUiState())
+    private val _uiState = MutableStateFlow(
+        NewRubbishBinUiState(
+            sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.RUBBISH_BIN].sortOptions,
+        )
+    )
 
     /**
      * The RubbishBin UI State accessible outside the ViewModel

@@ -20,6 +20,7 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.folderlink.FetchFolderNodesResult
 import mega.privacy.android.domain.entity.folderlink.FolderLoginStatus
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.RecentlyViewedLinkType
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedFileNode
@@ -56,6 +57,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -101,6 +104,8 @@ internal class FolderLinkViewModelTest {
     private val monitorFolderSortOrderUseCase: MonitorFolderSortOrderUseCase = mock()
     private val setFolderViewTypeUseCase: SetFolderViewTypeUseCase = mock()
     private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase = mock()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val folderKey = "folder_key_base64"
 
@@ -133,6 +138,7 @@ internal class FolderLinkViewModelTest {
             setFolderViewTypeUseCase = setFolderViewTypeUseCase,
             setFolderSortOrderUseCase = setFolderSortOrderUseCase,
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             args = args,
         )
     }
@@ -193,6 +199,17 @@ internal class FolderLinkViewModelTest {
                 any(),
             )
         ).thenReturn(result)
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the folder link policy`() = runTest {
+        initViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.FOLDER_LINK].sortOptions
+            )
+        }
     }
 
     @Test

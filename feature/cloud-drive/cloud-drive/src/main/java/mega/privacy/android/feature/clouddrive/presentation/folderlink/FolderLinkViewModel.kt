@@ -27,6 +27,7 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.folderlink.FolderLoginStatus
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.RecentlyViewedLinkType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
@@ -61,6 +62,7 @@ import mega.privacy.android.feature.clouddrive.presentation.folderlink.model.Fol
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.mobile.analytics.event.ViewModeGridMenuItemEvent
 import mega.privacy.mobile.analytics.event.ViewModeListMenuItemEvent
 import timber.log.Timber
@@ -90,6 +92,7 @@ internal class FolderLinkViewModel @AssistedInject constructor(
     private val setFolderViewTypeUseCase: SetFolderViewTypeUseCase,
     private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -97,6 +100,7 @@ internal class FolderLinkViewModel @AssistedInject constructor(
         FolderLinkUiState(
             url = args.uriString,
             isOpenedAtEntryFolder = args.entryFolderHandle != null,
+            sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.FOLDER_LINK].sortOptions,
         )
     )
     val uiState: StateFlow<FolderLinkUiState> = _uiState.asStateFlow()

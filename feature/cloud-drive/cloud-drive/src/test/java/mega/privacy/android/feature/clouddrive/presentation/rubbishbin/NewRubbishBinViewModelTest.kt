@@ -45,6 +45,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -85,6 +87,8 @@ class NewRubbishBinViewModelTest {
     private val nodeSortConfigurationUiMapper = mock<NodeSortConfigurationUiMapper>()
     private val cleanRubbishBinUseCase = mock<CleanRubbishBinUseCase>()
     private val getNodesByIdInChunkUseCase = mock<GetNodesByIdInChunkUseCase>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     @BeforeEach
     fun setUp() {
@@ -130,6 +134,7 @@ class NewRubbishBinViewModelTest {
             nodeViewItemMapper = nodeViewItemMapper,
             nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
             cleanRubbishBinUseCase = cleanRubbishBinUseCase,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             navKey = RubbishBinNavKey(null),
             getNodesByIdInChunkUseCase = getNodesByIdInChunkUseCase,
         )
@@ -145,6 +150,15 @@ class NewRubbishBinViewModelTest {
             assertThat(initial.currentViewType).isEqualTo(ViewType.LIST)
             assertThat(initial.sortConfiguration).isEqualTo(NodeSortConfiguration.default)
             assertThat(initial.isHiddenNodesEnabled).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the rubbish bin policy`() = runTest {
+        underTest.uiState.test {
+            assertThat(awaitItem().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.RUBBISH_BIN].sortOptions
+            )
         }
     }
 

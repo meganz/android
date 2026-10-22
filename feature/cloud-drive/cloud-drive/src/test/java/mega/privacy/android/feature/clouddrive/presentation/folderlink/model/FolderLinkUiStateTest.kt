@@ -16,6 +16,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that isRootFolder returns true when both rootNode and currentFolderNode are null`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = null,
             currentFolderNode = null,
         )
@@ -26,6 +27,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that isRootFolder returns false when opened at an entry folder and both nodes are null`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = null,
             currentFolderNode = null,
             isOpenedAtEntryFolder = true,
@@ -39,6 +41,7 @@ class FolderLinkUiStateTest {
     fun `test that isRootFolder returns true when rootNode and currentFolderNode have same id`() {
         val node = mockFolderNode(id = 1L, name = "Folder")
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = node,
             currentFolderNode = node,
         )
@@ -49,6 +52,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that isRootFolder returns false when rootNode and currentFolderNode have different ids`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = mockFolderNode(id = 1L),
             currentFolderNode = mockFolderNode(id = 2L),
         )
@@ -59,6 +63,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that isRootFolder returns false when rootNode is null and currentFolderNode is not`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = null,
             currentFolderNode = mockFolderNode(id = 1L),
         )
@@ -69,6 +74,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that isRootFolder returns false when rootNode is not null and currentFolderNode is null`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = mockFolderNode(id = 1L),
             currentFolderNode = null,
         )
@@ -79,6 +85,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that title returns Literal with folder name when currentFolderNode has a name`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = mockFolderNode(id = 1L, name = "Root"),
             currentFolderNode = mockFolderNode(id = 1L, name = "Root"),
         )
@@ -89,6 +96,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that title returns Literal with subfolder name when currentFolderNode is a subfolder`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = mockFolderNode(id = 1L, name = "Root"),
             currentFolderNode = mockFolderNode(id = 2L, name = "SubFolder"),
         )
@@ -99,6 +107,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that title returns StringRes when currentFolderNode is null and isRootFolder is true`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = null,
             currentFolderNode = null,
         )
@@ -111,6 +120,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that title returns empty Literal when currentFolderNode is null and isRootFolder is false`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             rootNode = mockFolderNode(id = 1L),
             currentFolderNode = null,
         )
@@ -121,6 +131,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that title returns empty Literal when contentState is Expired`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             contentState = FolderLinkContentState.Expired,
             rootNode = mockFolderNode(id = 1L, name = "Root"),
             currentFolderNode = mockFolderNode(id = 1L, name = "Root"),
@@ -132,6 +143,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that title returns empty Literal when contentState is Unavailable`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             contentState = FolderLinkContentState.Unavailable,
             rootNode = mockFolderNode(id = 1L, name = "Root"),
             currentFolderNode = mockFolderNode(id = 1L, name = "Root"),
@@ -143,6 +155,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that subTitle returns StringRes when isRootFolder is true and contentState is Loaded`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             contentState = FolderLinkContentState.Loaded,
             rootNode = null,
             currentFolderNode = null,
@@ -156,6 +169,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that subTitle returns null when isRootFolder is false`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             contentState = FolderLinkContentState.Loaded,
             rootNode = mockFolderNode(id = 1L),
             currentFolderNode = mockFolderNode(id = 2L),
@@ -167,6 +181,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that subTitle returns null when contentState is Expired`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             contentState = FolderLinkContentState.Expired,
             rootNode = null,
             currentFolderNode = null,
@@ -178,6 +193,7 @@ class FolderLinkUiStateTest {
     @Test
     fun `test that subTitle returns null when contentState is Unavailable`() {
         val underTest = FolderLinkUiState(
+            sortOptions = emptyList(),
             contentState = FolderLinkContentState.Unavailable,
             rootNode = null,
             currentFolderNode = null,

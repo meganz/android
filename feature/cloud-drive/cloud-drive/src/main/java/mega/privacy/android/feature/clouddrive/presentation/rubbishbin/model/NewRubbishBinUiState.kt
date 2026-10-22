@@ -9,6 +9,7 @@ import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 
 /**
@@ -20,12 +21,14 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
  * @property items List of [NodeViewItem] to display
  * @property currentViewType ViewType The current ViewType used by the UI
  * @property sortConfiguration [mega.privacy.android.shared.nodes.model.NodeSortConfiguration] of current list
+ * @property sortOptions The sort options shown in the sort bottom sheet
  * @property sortOrder The sort order applied to [items]
  * @property nodesLoadingState Current state of node loading
  * @property isHiddenNodesEnabled Whether hidden nodes feature is enabled for the account
  * @property messageEvent Event to show a message
  */
 data class NewRubbishBinUiState(
+    val sortOptions: List<NodeSortOption>,
     val title: LocalizedText = LocalizedText.Literal(""),
     val currentFolderId: NodeId = NodeId(-1L),
     val parentFolderId: NodeId? = null,

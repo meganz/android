@@ -10,6 +10,7 @@ import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.resources.R as sharedR
 
@@ -23,6 +24,7 @@ data class FolderLinkUiState(
     val currentViewType: ViewType = ViewType.LIST,
     val selectedSortOrder: SortOrder = SortOrder.ORDER_DEFAULT_ASC,
     val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
+    val sortOptions: List<NodeSortOption>,
     val navigateBackEvent: StateEvent = consumed,
     val rootNode: TypedFolderNode? = null,
     val currentFolderNode: TypedFolderNode? = null,

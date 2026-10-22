@@ -95,6 +95,7 @@ class FolderLinkContentTest {
     fun `test that loading skeleton is displayed when state is Loading`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loading,
             )
         )
@@ -107,6 +108,7 @@ class FolderLinkContentTest {
     fun `test that decryption key required text is displayed`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.DecryptionKeyRequired(
                     url = "https://mega.nz/folder/abc",
                     isKeyIncorrect = false,
@@ -121,6 +123,7 @@ class FolderLinkContentTest {
     fun `test that invalid decryption key text is displayed when key is incorrect`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.DecryptionKeyRequired(
                     url = "https://mega.nz/folder/abc",
                     isKeyIncorrect = true,
@@ -135,6 +138,7 @@ class FolderLinkContentTest {
     fun `test that expired text is displayed when state is Expired`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Expired,
             )
         )
@@ -146,6 +150,7 @@ class FolderLinkContentTest {
     fun `test that unavailable text is displayed when state is Unavailable`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Unavailable,
             )
         )
@@ -157,6 +162,7 @@ class FolderLinkContentTest {
     fun `test that empty view is displayed when Loaded with no items`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loaded,
                 items = emptyList(),
             )
@@ -169,6 +175,7 @@ class FolderLinkContentTest {
     fun `test that loading tag is not displayed when state is Expired`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Expired,
             )
         )
@@ -180,6 +187,7 @@ class FolderLinkContentTest {
     fun `test that expired tag is not displayed when state is Loading`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loading,
             )
         )
@@ -191,6 +199,7 @@ class FolderLinkContentTest {
     fun `test that unavailable tag is not displayed when state is Loading`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loading,
             )
         )
@@ -202,6 +211,7 @@ class FolderLinkContentTest {
     fun `test that guest banner is not displayed for authenticated user`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loaded,
                 hasCredentials = true,
             )
@@ -214,6 +224,7 @@ class FolderLinkContentTest {
     fun `test that guest banner is not displayed when banner has been dismissed`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loaded,
                 hasCredentials = false,
                 isGuestBannerDismissed = true,
@@ -227,6 +238,7 @@ class FolderLinkContentTest {
     fun `test that guest banner is not displayed when content is still Loading`() {
         setupComposeContent(
             uiState = FolderLinkUiState(
+                sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loading,
                 hasCredentials = false,
             )
@@ -236,6 +248,7 @@ class FolderLinkContentTest {
     }
 
     private fun loadedState(vararg items: NodeViewItem<TypedNode>) = FolderLinkUiState(
+        sortOptions = emptyList(),
         contentState = FolderLinkContentState.Loaded,
         items = items.toList(),
     )
@@ -253,7 +266,7 @@ class FolderLinkContentTest {
     }
 
     private fun setupComposeContent(
-        uiState: FolderLinkUiState = FolderLinkUiState(),
+        uiState: FolderLinkUiState = FolderLinkUiState(sortOptions = emptyList()),
         selectedIds: Set<NodeId> = emptySet(),
         onAction: (FolderLinkAction) -> Unit = {},
     ) {
