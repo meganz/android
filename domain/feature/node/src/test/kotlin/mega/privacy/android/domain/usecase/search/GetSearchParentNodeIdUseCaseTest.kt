@@ -2,8 +2,10 @@ package mega.privacy.android.domain.usecase.search
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.di.NodeSourcePolicyModule
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.repository.SearchRepository
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
@@ -16,7 +18,12 @@ class GetSearchParentNodeIdUseCaseTest {
         onBlocking { getInvalidHandle() } doReturn NodeId(-1L)
     }
 
-    private val underTest = GetSearchParentNodeIdUseCase(searchRepository)
+    private val underTest = GetSearchParentNodeIdUseCase(
+        searchRepository = searchRepository,
+        nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
+            NodeSourcePolicyModule.provideBuiltInNodeSourcePolicies()
+        ),
+    )
 
     @Test
     fun `test that invoke returns the folder the user is in`() = runTest {

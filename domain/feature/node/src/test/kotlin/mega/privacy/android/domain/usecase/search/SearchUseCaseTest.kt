@@ -2,6 +2,7 @@ package mega.privacy.android.domain.usecase.search
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.di.NodeSourcePolicyModule
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -12,6 +13,7 @@ import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.repository.FavouritesRepository
 import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.repository.SearchRepository
@@ -20,6 +22,9 @@ import mega.privacy.android.domain.usecase.favourites.SortFavouritesUseCase
 import mega.privacy.android.domain.usecase.node.AddNodesTypeUseCase
 import mega.privacy.android.domain.usecase.shares.MapNodeToShareUseCase
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
@@ -27,6 +32,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.stream.Stream
 
 class SearchUseCaseTest {
 
@@ -44,7 +50,12 @@ class SearchUseCaseTest {
         favouritesRepository = favouritesRepository,
         sortFavouritesUseCase = sortFavouritesUseCase,
         addNodesTypeUseCase = addNodesTypeUseCase,
-        getSearchParentNodeIdUseCase = GetSearchParentNodeIdUseCase(searchRepository),
+        getSearchParentNodeIdUseCase = GetSearchParentNodeIdUseCase(
+            searchRepository = searchRepository,
+            nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
+                NodeSourcePolicyModule.provideBuiltInNodeSourcePolicies()
+            ),
+        ),
         mapIncomingShareNodesUseCase = MapIncomingShareNodesUseCase(
             nodeRepository = nodeRepository,
             mapNodeToShareUseCase = mapNodeToShareUseCase,
@@ -552,4 +563,50 @@ class SearchUseCaseTest {
             assertThat(result).containsExactly(folderNode)
             verify(nodeRepository, times(0)).getNodeAccessPermission(any())
         }
+
+    @ParameterizedTest(name = "when node source type is {0}, then the parent node is {1}")
+    @MethodSource("provideSearchRootParameters")
+    fun `test that invoke searches from the root node of the source policy when parentHandle is invalid`(
+        nodeSourceType: NodeSourceType,
+        expectedParentNode: NodeId?,
+    ) = runTest {
+        whenever(searchRepository.getInvalidHandle()).thenReturn(NodeId(-1))
+        whenever(getCloudSortOrder()).thenReturn(SortOrder.ORDER_NONE)
+        whenever(searchRepository.getRootNodeId()).thenReturn(cloudRootNodeId)
+        whenever(searchRepository.getRubbishNodeId()).thenReturn(rubbishRootNodeId)
+        whenever(searchRepository.getBackUpNodeId()).thenReturn(backupsRootNodeId)
+        val searchParameters = SearchParameters(
+            query = "query",
+            searchTarget = SearchTarget.ROOT_NODES,
+            searchCategory = SearchCategory.ALL,
+        )
+
+        underTest(
+            parentHandle = NodeId(-1),
+            nodeSourceType = nodeSourceType,
+            searchParameters = searchParameters,
+        )
+
+        verify(searchRepository).search(
+            nodeId = expectedParentNode,
+            order = SortOrder.ORDER_NONE,
+            parameters = searchParameters,
+        )
+    }
+
+    companion object {
+        private val cloudRootNodeId = NodeId(1L)
+        private val rubbishRootNodeId = NodeId(2L)
+        private val backupsRootNodeId = NodeId(3L)
+
+        @JvmStatic
+        fun provideSearchRootParameters(): Stream<Arguments> = Stream.of(
+            Arguments.of(NodeSourceType.CLOUD_DRIVE, cloudRootNodeId),
+            Arguments.of(NodeSourceType.RUBBISH_BIN, rubbishRootNodeId),
+            Arguments.of(NodeSourceType.BACKUPS, backupsRootNodeId),
+            Arguments.of(NodeSourceType.HOME, null),
+            Arguments.of(NodeSourceType.INCOMING_SHARES, null),
+            Arguments.of(NodeSourceType.OTHER, null),
+        )
+    }
 }
