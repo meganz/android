@@ -127,4 +127,29 @@ internal class SyncWorkStateMapperTest {
         assertThat(actual.isStorageOverQuota).isFalse()
         verify(sync, times(1)).error
     }
+
+    @Test
+    fun `test that invoke sets the local root from the sync local folder`() {
+        val sync = mockMegaSync(backupId = 1L, localFolder = "/storage/emulated/0/Sync")
+
+        assertThat(underTest(sync, null, null).localRoot).isEqualTo("/storage/emulated/0/Sync")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(ints = [0, 1, 2, 4, 5])
+    fun `test that invoke keeps the local root in every run state`(runState: Int) {
+        val sync = mockMegaSync(
+            backupId = 1L,
+            runState = runState,
+            localFolder = "/storage/emulated/0/Sync",
+        )
+
+        assertThat(underTest(sync, stats = sample, runningSinceMillis = 42L).localRoot)
+            .isEqualTo("/storage/emulated/0/Sync")
+    }
+
+    @Test
+    fun `test that invoke leaves the local root null when the sdk reports none`() {
+        assertThat(underTest(mockMegaSync(backupId = 1L), null, null).localRoot).isNull()
+    }
 }

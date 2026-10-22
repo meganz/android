@@ -32,8 +32,9 @@ import kotlin.time.Duration.Companion.seconds
  * Feeds the sync transfer store from the shared SDK transfer flow.
  * It subscribes, and waits for the SDK listener to be registered, before reading the snapshot,
  * so a finish can never fall between the two; a later re-registration triggers a reseed.
- * Raw events are conflated per tag before mapping, so a progress tick costs two getters,
- * not a full mapping, even in worker processes with no screen open.
+ * Raw events are conflated per tag before mapping, so a progress tick costs two getters, not a
+ * full mapping. The path is read for snapshot entries, finishes and survivors that hold their
+ * start, because the store attributes a row to its sync from it.
  */
 internal class SyncTransferFeed @Inject constructor(
     private val megaApiGateway: MegaApiGateway,
@@ -144,7 +145,10 @@ internal class SyncTransferFeed @Inject constructor(
                     type = type,
                     entry = syncTransferMapper(
                         survivor.raw.event.transfer,
-                        readPath = type == SyncTransferEventType.Finish,
+                        // A survivor that holds its start admits a row, and the store attributes a
+                        // row by its path.
+                        readPath = type == SyncTransferEventType.Finish ||
+                                survivor.startNumber != null,
                     ),
                     startNotificationNumber = survivor.startNumber,
                 )
@@ -164,7 +168,7 @@ internal class SyncTransferFeed @Inject constructor(
         return transfers
             .filter { it.isSyncTransfer && !it.isFolderTransfer }
             .mapNotNull { transfer ->
-                runCatching { syncTransferMapper(transfer, readPath = false) }
+                runCatching { syncTransferMapper(transfer, readPath = true) }
                     .onFailure { Timber.w(it, "Sync transfer snapshot entry dropped") }
                     .getOrNull()
             }

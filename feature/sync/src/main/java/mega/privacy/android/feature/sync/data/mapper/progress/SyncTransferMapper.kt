@@ -12,7 +12,7 @@ import javax.inject.Inject
 /**
  * Maps a sync [MegaTransfer] to a [SyncTransferEntry], reading each getter at most once.
  * The path, and the location resolved from it, are read only when [invoke]'s `readPath` is set or
- * the transfer has ended, so active rows stay small and parse-free.
+ * the transfer has ended; the caller sets it when the store must attribute the row to its sync.
  */
 internal class SyncTransferMapper @Inject constructor(
     private val transferStateMapper: TransferStateMapper,

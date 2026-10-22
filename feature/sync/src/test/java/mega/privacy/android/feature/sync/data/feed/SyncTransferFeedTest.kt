@@ -162,10 +162,10 @@ internal class SyncTransferFeedTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(syncTransferMapper).invoke(syncUpload, false)
-        verify(syncTransferMapper).invoke(secondSyncUpload, false)
-        verify(syncTransferMapper).invoke(syncDownload, false)
-        verify(syncTransferMapper, never()).invoke(any(), eq(true))
+        verify(syncTransferMapper).invoke(syncUpload, true)
+        verify(syncTransferMapper).invoke(secondSyncUpload, true)
+        verify(syncTransferMapper).invoke(syncDownload, true)
+        verify(syncTransferMapper, never()).invoke(any(), eq(false))
         verify(syncTransferMapper, never()).invoke(eq(nonSyncUpload), any())
         verify(syncTransferMapper, never()).invoke(eq(folderUpload), any())
         verify(syncTransferMapper, never()).invoke(eq(nonSyncDownload), any())
@@ -458,7 +458,7 @@ internal class SyncTransferFeedTest {
     }
 
     @Test
-    fun `test that updates reads the path only for finish and terminal events`() = runTest {
+    fun `test that updates reads the path of seed start and finish events but not of a plain update or retry`() = runTest {
         val seeded = syncTransfer(tag = 9, number = 1)
         stubSnapshot(uploads = listOf(seeded))
         val started = syncTransfer(tag = 1, number = 2)
@@ -476,12 +476,67 @@ internal class SyncTransferFeedTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(syncTransferMapper).invoke(seeded, false)
-        verify(syncTransferMapper).invoke(started, false)
+        verify(syncTransferMapper).invoke(seeded, true)
+        verify(syncTransferMapper).invoke(started, true)
         verify(syncTransferMapper).invoke(updated, false)
         verify(syncTransferMapper).invoke(retrying, false)
         verify(syncTransferMapper).invoke(finished, true)
         verify(syncTransferMapper, never()).invoke(eq(finished), eq(false))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(SyncTransferEventType::class, names = ["Update", "TemporaryError"])
+    fun `test that updates reads the path of the survivor that follows its start in the same chunk`(
+        type: SyncTransferEventType,
+    ) = runTest {
+        val started = syncTransfer(tag = 1, number = 1)
+        val followed = syncTransfer(tag = 1, number = 2)
+
+        createUnderTest().updates().test {
+            awaitItem()
+            globalTransfers.emit(callback(SyncTransferEventType.Start, started))
+            globalTransfers.emit(callback(type, followed))
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(syncTransferMapper).invoke(followed, true)
+        verify(syncTransferMapper, never()).invoke(eq(started), any())
+    }
+
+    @Test
+    fun `test that updates does not read the path of an update whose start was in an earlier chunk`() =
+        runTest {
+            val started = syncTransfer(tag = 1, number = 1)
+            val later = syncTransfer(tag = 1, number = 2)
+
+            createUnderTest().updates().test {
+                awaitItem()
+                globalTransfers.emit(callback(SyncTransferEventType.Start, started))
+                awaitItem()
+                globalTransfers.emit(callback(SyncTransferEventType.Update, later))
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify(syncTransferMapper).invoke(started, true)
+            verify(syncTransferMapper).invoke(later, false)
+            verify(syncTransferMapper, never()).invoke(eq(later), eq(true))
+        }
+
+    @Test
+    fun `test that updates reads the path of every reseed entry`() = runTest {
+        val reseeded = syncTransfer(tag = 7, number = 7)
+        stubUploadSnapshots(emptyList(), listOf(reseeded))
+
+        createUnderTest().updates(reseedRequests).test {
+            awaitItem()
+            reseedRequests.emit(Unit)
+            assertThat(awaitItem()).isInstanceOf(SyncTransferUpdate.Reseed::class.java)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(syncTransferMapper).invoke(reseeded, true)
     }
 
     @Test

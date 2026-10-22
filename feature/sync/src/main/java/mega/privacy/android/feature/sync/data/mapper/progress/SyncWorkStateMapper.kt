@@ -11,6 +11,8 @@ import javax.inject.Inject
 /**
  * Maps a sync to its work state. Stats and the running since time are kept only while Running,
  * because the SDK rebuilds its counters whenever a sync leaves Running.
+ * The local root is kept in every run state, so the completed rows of a sync that is not running
+ * can still be attributed.
  */
 internal class SyncWorkStateMapper @Inject constructor(
     private val syncRunStateMapper: SyncRunStateMapper,
@@ -32,6 +34,7 @@ internal class SyncWorkStateMapper @Inject constructor(
             stats = if (isRunning) stats else null,
             runningSinceMillis = if (isRunning) runningSinceMillis else null,
             hasError = syncError != SyncError.NO_SYNC_ERROR,
+            localRoot = sync.localFolder,
         )
     }
 }

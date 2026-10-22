@@ -12,10 +12,12 @@ internal fun mockMegaSync(
     backupId: Long,
     runState: Int = MegaSync.SyncRunningState.RUNSTATE_RUNNING.swigValue(),
     error: Int = 0,
+    localFolder: String? = null,
 ): MegaSync = mock {
     on { this.backupId } doReturn backupId
     on { this.runState } doReturn runState
     on { this.error } doReturn error
+    on { this.localFolder } doReturn localFolder
 }
 
 internal fun mockMegaSyncStats(

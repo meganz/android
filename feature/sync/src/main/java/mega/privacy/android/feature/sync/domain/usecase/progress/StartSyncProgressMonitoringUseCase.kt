@@ -34,6 +34,7 @@ internal class StartSyncProgressMonitoringUseCaseImpl @Inject constructor(
     private val runSyncTransferStoreUseCase: RunSyncTransferStoreUseCase,
     private val resetSyncTransferStoreUseCase: ResetSyncTransferStoreUseCase,
     private val reconcileSyncTransfersUseCase: ReconcileSyncTransfersUseCase,
+    private val forwardSyncRootsToStoreUseCase: ForwardSyncRootsToStoreUseCase,
 ) : StartSyncProgressMonitoringUseCase {
 
     override suspend fun invoke() {
@@ -61,6 +62,7 @@ internal class StartSyncProgressMonitoringUseCaseImpl @Inject constructor(
                 launch { runCatching { runSyncRunSnapshotUseCase() }.logAndSwallowExceptions() }
                 launch { runCatching { runSyncTransferStoreUseCase() }.logAndSwallowExceptions() }
                 launch { runCatching { reconcileSyncTransfersUseCase() }.logAndSwallowExceptions() }
+                launch { runCatching { forwardSyncRootsToStoreUseCase() }.logAndSwallowExceptions() }
             }
         } finally {
             withContext(NonCancellable) {

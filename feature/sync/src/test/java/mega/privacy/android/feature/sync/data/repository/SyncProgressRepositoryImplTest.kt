@@ -1037,6 +1037,39 @@ internal class SyncProgressRepositoryImplTest {
             assertThat(updates.last().generation).isEqualTo(2L)
         }
 
+    @Test
+    fun `test that monitorSyncWorkStates keeps the local root of a sync when its stats arrive`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L, localFolder = "/storage/emulated/0/Sync")))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+
+            emit(stats(1L, uploads = 4))
+            runCurrent()
+
+            val actual = current().single()
+            assertThat(actual.localRoot).isEqualTo("/storage/emulated/0/Sync")
+            assertThat(actual.stats?.pendingItems).isEqualTo(4)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates reads the new local root of a sync from its state change`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L, localFolder = "/old")))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+
+            emit(
+                MegaSyncListenerEvent.OnSyncStateChanged(
+                    mockMegaSync(1L, running, localFolder = "/new")
+                )
+            )
+            runCurrent()
+
+            assertThat(current().single().localRoot).isEqualTo("/new")
+        }
+
     companion object {
         private const val RACE_ROUNDS = 1_000
         private const val PAUSED_ID = -3379080672914143295L

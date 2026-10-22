@@ -45,6 +45,7 @@ class StartSyncProgressMonitoringUseCaseImplTest {
     private val runSyncTransferStoreUseCase = mock<RunSyncTransferStoreUseCase>()
     private val resetSyncTransferStoreUseCase = mock<ResetSyncTransferStoreUseCase>()
     private val reconcileSyncTransfersUseCase = mock<ReconcileSyncTransfersUseCase>()
+    private val forwardSyncRootsToStoreUseCase = mock<ForwardSyncRootsToStoreUseCase>()
 
     private val rootA = NodeId(1L)
     private val rootB = NodeId(2L)
@@ -53,6 +54,7 @@ class StartSyncProgressMonitoringUseCaseImplTest {
     private lateinit var runSnapshotRun: SuspendedRun
     private lateinit var storeRun: SuspendedRun
     private lateinit var reconcilerRun: SuspendedRun
+    private lateinit var forwarderRun: SuspendedRun
 
     @BeforeAll
     fun setUp() {
@@ -64,6 +66,7 @@ class StartSyncProgressMonitoringUseCaseImplTest {
             runSyncTransferStoreUseCase = runSyncTransferStoreUseCase,
             resetSyncTransferStoreUseCase = resetSyncTransferStoreUseCase,
             reconcileSyncTransfersUseCase = reconcileSyncTransfersUseCase,
+            forwardSyncRootsToStoreUseCase = forwardSyncRootsToStoreUseCase,
         )
     }
 
@@ -77,16 +80,19 @@ class StartSyncProgressMonitoringUseCaseImplTest {
             runSyncTransferStoreUseCase,
             resetSyncTransferStoreUseCase,
             reconcileSyncTransfersUseCase,
+            forwardSyncRootsToStoreUseCase,
         )
         session = MutableStateFlow(null)
         runSnapshotRun = SuspendedRun()
         storeRun = SuspendedRun()
         reconcilerRun = SuspendedRun()
+        forwarderRun = SuspendedRun()
         whenever(monitorLoggedInRootNodeUseCase()).thenReturn(session)
         wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.SyncProgress) }.thenReturn(true)
         wheneverBlocking { runSyncRunSnapshotUseCase() }.doSuspendableAnswer { runSnapshotRun.await() }
         wheneverBlocking { runSyncTransferStoreUseCase() }.doSuspendableAnswer { storeRun.await() }
         wheneverBlocking { reconcileSyncTransfersUseCase() }.doSuspendableAnswer { reconcilerRun.await() }
+        wheneverBlocking { forwardSyncRootsToStoreUseCase() }.doSuspendableAnswer { forwarderRun.await() }
     }
 
     @Test
@@ -542,6 +548,86 @@ class StartSyncProgressMonitoringUseCaseImplTest {
 
         verify(reconcileSyncTransfersUseCase).invoke()
         assertThat(reconcilerRun.starts).isEqualTo(0)
+        assertThat(runSnapshotRun.isRunning).isTrue()
+        assertThat(storeRun.isRunning).isTrue()
+        verify(resetSyncRunSnapshotUseCase, times(1)).invoke()
+        verify(resetSyncTransferStoreUseCase, times(1)).invoke()
+        assertThat(runner.isActive).isTrue()
+    }
+
+    @Test
+    fun `test that invoke runs the roots forwarder after both resets when an account logs in with the flag enabled`() =
+        runTest {
+            backgroundScope.launch { underTest() }
+            runCurrent()
+
+            session.value = rootA
+            runCurrent()
+
+            val order = inOrder(
+                resetSyncRunSnapshotUseCase,
+                resetSyncTransferStoreUseCase,
+                forwardSyncRootsToStoreUseCase,
+            )
+            order.verify(resetSyncRunSnapshotUseCase).invoke()
+            order.verify(resetSyncTransferStoreUseCase).invoke()
+            order.verify(forwardSyncRootsToStoreUseCase).invoke()
+            assertThat(forwarderRun.starts).isEqualTo(1)
+            assertThat(forwarderRun.isRunning).isTrue()
+        }
+
+    @Test
+    fun `test that invoke does not run the roots forwarder when the flag is disabled`() = runTest {
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.SyncProgress) }.thenReturn(false)
+        backgroundScope.launch { underTest() }
+        runCurrent()
+
+        session.value = rootA
+        runCurrent()
+
+        verifyNoInteractions(forwardSyncRootsToStoreUseCase)
+    }
+
+    @Test
+    fun `test that invoke cancels the roots forwarder when the account logs out`() = runTest {
+        backgroundScope.launch { underTest() }
+        runCurrent()
+        session.value = rootA
+        runCurrent()
+
+        session.value = null
+        runCurrent()
+
+        assertThat(forwarderRun.starts).isEqualTo(1)
+        assertThat(forwarderRun.cancellations).isEqualTo(1)
+        assertThat(forwarderRun.isRunning).isFalse()
+    }
+
+    @Test
+    fun `test that invoke runs a new roots forwarder for the next account`() = runTest {
+        backgroundScope.launch { underTest() }
+        runCurrent()
+        session.value = rootA
+        runCurrent()
+
+        session.value = rootB
+        runCurrent()
+
+        verify(forwardSyncRootsToStoreUseCase, times(2)).invoke()
+        assertThat(forwarderRun.starts).isEqualTo(2)
+        assertThat(forwarderRun.cancellations).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that a failing roots forwarder does not stop the run snapshot and store runs`() = runTest {
+        doThrow(RuntimeException("boom")).whenever(forwardSyncRootsToStoreUseCase).invoke()
+        val runner = backgroundScope.launch { underTest() }
+        runCurrent()
+
+        session.value = rootA
+        runCurrent()
+
+        assertThat(forwarderRun.starts).isEqualTo(0)
         assertThat(runSnapshotRun.isRunning).isTrue()
         assertThat(storeRun.isRunning).isTrue()
         verify(resetSyncRunSnapshotUseCase, times(1)).invoke()
