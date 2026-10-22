@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,6 +43,8 @@ import kotlinx.coroutines.delay
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.indicators.InfiniteProgressBarIndicator
 import mega.android.core.ui.model.menu.MenuActionWithIcon
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.core.nodecomponents.action.SingleNodeActionHandler
 import mega.privacy.android.core.nodecomponents.components.selectionmode.SelectionModeBottomBar
 import mega.privacy.android.core.sharedcomponents.button.rememberDebouncedCallback
@@ -307,7 +311,18 @@ internal fun PdfViewerScreen(
                         }
 
                         uiState.error != null && !uiState.isPasswordError -> {
-                            PdfViewerErrorContent(onRetry = onRetry)
+                            val verticalInset = maxOf(
+                                innerPadding.calculateTopPadding(),
+                                innerPadding.calculateBottomPadding(),
+                            )
+                            PdfViewerErrorContent(
+                                onRetry = onRetry,
+                                // The larger inset keeps the content centred and clear of both bars.
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = verticalInset),
+                            )
                         }
 
                         // Note: when isPasswordError=true, no branch matches intentionally.
@@ -419,6 +434,37 @@ internal fun PdfViewerScreen(
                 isAutoShowKeyboard = passwordDialogAutoKeyboard,
             )
         }
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun PdfViewerScreenErrorPreview() {
+    AndroidThemeForPreviews {
+        PdfViewerScreen(
+            uiState = PdfViewerState(
+                isLoading = false,
+                title = "Document.pdf",
+                error = PdfViewerError.FileNotFound,
+            ),
+            onBack = {},
+            onMoreClicked = {},
+            onPageChanged = { _, _ -> },
+            onLoadComplete = {},
+            onError = {},
+            onSubmitPassword = {},
+            onDismissPasswordDialog = {},
+            onPasswordInputChanged = {},
+            onRetry = {},
+            onUploadToCloudDrive = {},
+            onActivateSearch = {},
+            onDeactivateSearch = {},
+            onSearchQueryChanged = {},
+            onNavigateToNextMatch = {},
+            onNavigateToPreviousMatch = {},
+            bottomBarActions = emptyList(),
+            singleNodeActionHandler = SingleNodeActionHandler { _, _ -> },
+        )
     }
 }
 
