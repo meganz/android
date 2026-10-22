@@ -2,7 +2,6 @@ package mega.privacy.android.domain.usecase.search
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import mega.privacy.android.domain.di.NodeSourcePolicyModule
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -13,6 +12,7 @@ import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.repository.FavouritesRepository
 import mega.privacy.android.domain.repository.NodeRepository
@@ -30,6 +30,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -44,6 +45,9 @@ class SearchUseCaseTest {
     private val sortFavouritesUseCase: SortFavouritesUseCase = mock()
     private val mapNodeToShareUseCase: MapNodeToShareUseCase = mock()
     private val nodeRepository: NodeRepository = mock()
+    private val nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
+        BuiltInNodeSourcePolicies.policies + folderLinkPolicy.copy(type = publicNodesSource)
+    )
 
     private val underTest = SearchUseCase(
         getCloudSortOrder = getCloudSortOrder,
@@ -53,14 +57,13 @@ class SearchUseCaseTest {
         addNodesTypeUseCase = addNodesTypeUseCase,
         getNodeSourceParentIdUseCase = GetNodeSourceParentIdUseCase(
             searchRepository = searchRepository,
-            nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
-                NodeSourcePolicyModule.provideBuiltInNodeSourcePolicies()
-            ),
+            nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
         ),
         mapIncomingShareNodesUseCase = MapIncomingShareNodesUseCase(
             nodeRepository = nodeRepository,
             mapNodeToShareUseCase = mapNodeToShareUseCase,
         ),
+        nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
     )
 
     @Test
@@ -472,6 +475,27 @@ class SearchUseCaseTest {
         }
 
     @Test
+    fun `test that searchInFolderLink is called when the source policy searches public nodes`() =
+        runTest {
+            whenever(searchRepository.getInvalidHandle()).thenReturn(NodeId(-1))
+            whenever(getCloudSortOrder()).thenReturn(SortOrder.ORDER_NONE)
+            val searchParameters = SearchParameters(query = "test")
+
+            underTest(
+                parentHandle = NodeId(123456),
+                nodeSourceType = publicNodesSource,
+                searchParameters = searchParameters,
+            )
+
+            verify(searchRepository).searchInFolderLink(
+                nodeId = NodeId(123456),
+                order = SortOrder.ORDER_NONE,
+                parameters = searchParameters,
+            )
+            verify(searchRepository, never()).search(anyOrNull(), any(), any())
+        }
+
+    @Test
     fun `test that root incoming share search results are wrapped as share nodes while inner results stay plain`() =
         runTest {
             val rootNode = mock<TypedFolderNode> {
@@ -599,6 +623,9 @@ class SearchUseCaseTest {
         private val cloudRootNodeId = NodeId(1L)
         private val rubbishRootNodeId = NodeId(2L)
         private val backupsRootNodeId = NodeId(3L)
+        private val publicNodesSource = NodeSourceType("PUBLIC_NODES_SOURCE")
+        private val folderLinkPolicy = BuiltInNodeSourcePolicies.policies
+            .first { it.type == NodeSourceType.FOLDER_LINK }
 
         @JvmStatic
         fun provideSearchRootParameters(): Stream<Arguments> = Stream.of(

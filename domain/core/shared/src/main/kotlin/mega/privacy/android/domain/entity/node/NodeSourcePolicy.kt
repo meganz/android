@@ -25,6 +25,8 @@ import mega.privacy.android.domain.entity.search.SearchTarget
  * hides them. Shares, links and the rubbish bin show every node.
  * @property showsContactVerification True if the nodes show the contact verification state of
  * their share, so the verification setting is read for them
+ * @property searchesPublicNodes True if the nodes are the public nodes of a folder link, so a search
+ * from this source must run over the folder link and not over the nodes of the account
  */
 data class NodeSourcePolicy(
     val type: NodeSourceType,
@@ -37,5 +39,6 @@ data class NodeSourcePolicy(
     val isShared: Boolean,
     val excludesHiddenNodes: Boolean,
     val showsContactVerification: Boolean,
+    val searchesPublicNodes: Boolean,
     val listCategory: SearchCategory? = null,
 )

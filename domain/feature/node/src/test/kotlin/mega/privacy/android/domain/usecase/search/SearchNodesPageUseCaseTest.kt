@@ -13,6 +13,8 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.entity.search.SensitivityFilterOption
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.repository.SearchRepository
 import mega.privacy.android.domain.usecase.GetFolderTypeDataUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
@@ -40,6 +42,9 @@ class SearchNodesPageUseCaseTest {
         getNodeSourceParentIdUseCase = getNodeSourceParentIdUseCase,
         getFolderTypeDataUseCase = getFolderTypeDataUseCase,
         mapIncomingShareNodesUseCase = mapIncomingShareNodesUseCase,
+        nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
+            BuiltInNodeSourcePolicies.policies + folderLinkPolicy.copy(type = publicNodesSource)
+        ),
     )
 
     @Test
@@ -167,6 +172,34 @@ class SearchNodesPageUseCaseTest {
     }
 
     @Test
+    fun `test that invoke asks the folder link api when the source policy searches public nodes`() =
+        runTest {
+            val page = PageRequest(offset = 0, limit = 10)
+            val parameters = SearchParameters(query = "doc")
+            whenever(searchRepository.searchInFolderLinkPage(anyOrNull(), any(), any(), any(), anyOrNull()))
+                .thenReturn(NodePage(nodes = emptyList(), nextOffset = 0, hasMore = false))
+
+            underTest(
+                parentHandle = NodeId(7),
+                nodeSourceType = publicNodesSource,
+                searchParameters = parameters,
+                sortOrder = SortOrder.ORDER_DEFAULT_ASC,
+                excludeSensitives = false,
+                page = page,
+            )
+
+            verify(searchRepository).searchInFolderLinkPage(
+                nodeId = NodeId(7),
+                order = SortOrder.ORDER_DEFAULT_ASC,
+                parameters = parameters,
+                page = page,
+                sensitivityFilter = null,
+            )
+            verify(searchRepository, never())
+                .searchPage(anyOrNull(), any(), any(), any(), anyOrNull(), anyOrNull())
+        }
+
+    @Test
     fun `test that invoke leaves sensitive nodes out of the search when they are hidden`() =
         runTest {
             val page = PageRequest(offset = 0, limit = 10)
@@ -222,5 +255,8 @@ class SearchNodesPageUseCaseTest {
         val invalidHandle = NodeId(-1L)
         val rootNodeId = NodeId(1L)
         val folderTypeData: FolderTypeData = mock()
+        val publicNodesSource = NodeSourceType("PUBLIC_NODES_SOURCE")
+        val folderLinkPolicy = BuiltInNodeSourcePolicies.policies
+            .first { it.type == NodeSourceType.FOLDER_LINK }
     }
 }

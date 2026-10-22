@@ -9,6 +9,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.entity.search.SensitivityFilterOption
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.repository.SearchRepository
 import mega.privacy.android.domain.usecase.GetFolderTypeDataUseCase
 import javax.inject.Inject
@@ -21,19 +22,21 @@ import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
  * or applied a filter, and shows nothing until then. It therefore needs no listing of a root, and
  * every source answers with a recursive search below the searched folder.
  *
- * A folder link is the exception, because the folder link api answers it, and its nodes carry no
- * folder type of their own.
+ * A source whose policy searches public nodes, such as a folder link, is the exception, because
+ * the folder link api answers it, and its nodes carry no folder type of their own.
  *
  * @property searchRepository
  * @property getNodeSourceParentIdUseCase
  * @property getFolderTypeDataUseCase
  * @property mapIncomingShareNodesUseCase
+ * @property nodeSourcePolicyRegistry
  */
 class SearchNodesPageUseCase @Inject constructor(
     private val searchRepository: SearchRepository,
     private val getNodeSourceParentIdUseCase: GetNodeSourceParentIdUseCase,
     private val getFolderTypeDataUseCase: GetFolderTypeDataUseCase,
     private val mapIncomingShareNodesUseCase: MapIncomingShareNodesUseCase,
+    private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
 ) {
     /**
      * Invoke
@@ -56,7 +59,7 @@ class SearchNodesPageUseCase @Inject constructor(
     ): NodePage<TypedNode> {
         val sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly
             .takeIf { excludeSensitives }
-        val nodePage = if (nodeSourceType == NodeSourceType.FOLDER_LINK) {
+        val nodePage = if (nodeSourcePolicyRegistry[nodeSourceType].searchesPublicNodes) {
             searchRepository.searchInFolderLinkPage(
                 nodeId = parentHandle,
                 order = sortOrder,

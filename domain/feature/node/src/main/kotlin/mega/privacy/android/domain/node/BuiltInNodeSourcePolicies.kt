@@ -74,6 +74,7 @@ object BuiltInNodeSourcePolicies {
             tracksOfflineAvailability = false,
             downloadsAsPublicNodes = true,
             excludesHiddenNodes = false,
+            searchesPublicNodes = true,
         ),
         policy(
             type = NodeSourceType.FILE_LINK,
@@ -101,6 +102,7 @@ object BuiltInNodeSourcePolicies {
         isShared: Boolean = false,
         excludesHiddenNodes: Boolean = true,
         showsContactVerification: Boolean = false,
+        searchesPublicNodes: Boolean = false,
         listCategory: SearchCategory? = null,
     ) = NodeSourcePolicy(
         type = type,
@@ -113,6 +115,7 @@ object BuiltInNodeSourcePolicies {
         isShared = isShared,
         excludesHiddenNodes = excludesHiddenNodes,
         showsContactVerification = showsContactVerification,
+        searchesPublicNodes = searchesPublicNodes,
         listCategory = listCategory,
     )
 }

@@ -128,4 +128,10 @@ class NodeSourcePolicyModuleTest {
 
         assertThat(registry[type].downloadsAsPublicNodes).isEqualTo(expected)
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInTypes")
+    fun `test that searchesPublicNodes is true only for folder link`(type: NodeSourceType) {
+        assertThat(registry[type].searchesPublicNodes).isEqualTo(type == NodeSourceType.FOLDER_LINK)
+    }
 }

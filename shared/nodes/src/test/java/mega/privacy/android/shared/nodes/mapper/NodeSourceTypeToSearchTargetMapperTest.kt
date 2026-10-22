@@ -78,5 +78,6 @@ internal class NodeSourceTypeToSearchTargetMapperTest {
         isShared = false,
         excludesHiddenNodes = true,
         showsContactVerification = false,
+        searchesPublicNodes = false,
     )
 }
