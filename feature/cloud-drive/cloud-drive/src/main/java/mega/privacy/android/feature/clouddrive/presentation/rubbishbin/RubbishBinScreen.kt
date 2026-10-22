@@ -52,6 +52,8 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.model.NewRubbishBinUiState
+import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.model.RubbishBinAction
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.ClearRubbishBinDialog
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.RubbishBinAppBarAction
 import mega.privacy.android.icon.pack.R as iconPackR
@@ -82,9 +84,10 @@ import mega.privacy.android.shared.resources.R as sharedR
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RubbishBinScreen(
-    viewModel: NewRubbishBinViewModel,
     navigationHandler: NavigationHandler,
     onTransfer: (TransferTriggerEvent) -> Unit,
+    uiState: NewRubbishBinUiState,
+    onAction: (RubbishBinAction) -> Unit,
     nodeOptionsActionViewModel: NodeOptionsActionViewModel =
         hiltViewModel<NodeOptionsActionViewModel, NodeOptionsActionViewModel.Factory>(
             creationCallback = { it.create(NodeSourceType.RUBBISH_BIN) }
@@ -95,7 +98,6 @@ internal fun RubbishBinScreen(
     val megaNavigator = rememberMegaNavigator()
     val onBackPressedDispatcher =
         LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val overQuotaUiState by overQuotaStatusViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = LocalSnackBarHostState.current
     val coroutineScope = rememberCoroutineScope()
@@ -131,7 +133,7 @@ internal fun RubbishBinScreen(
 
     EventEffect(
         event = uiState.messageEvent,
-        onConsumed = viewModel::onMessageShown
+        onConsumed = { onAction(RubbishBinAction.MessageShown) }
     ) { message ->
         coroutineScope.launch {
             snackbarHostState?.showSnackbar(message.get(context))
@@ -263,7 +265,7 @@ internal fun RubbishBinScreen(
 
                     ScrollToHideNodeHeaderItem(
                         onSortOrderClick = { showSortBottomSheet = true },
-                        onChangeViewTypeClick = viewModel::onChangeViewTypeClicked,
+                        onChangeViewTypeClick = { onAction(RubbishBinAction.ChangeViewTypeClicked) },
                         sortConfiguration = uiState.sortConfiguration,
                         isListView = uiState.currentViewType == ViewType.LIST,
                     )
@@ -329,9 +331,7 @@ internal fun RubbishBinScreen(
     if (showClearRubbishBinDialog) {
         ClearRubbishBinDialog(
             onDismiss = { showClearRubbishBinDialog = false },
-            onClearRubbishBin = {
-                viewModel.clearRubbishBin()
-            }
+            onClearRubbishBin = { onAction(RubbishBinAction.ClearRubbishBinClicked) }
         )
     }
 
@@ -350,10 +350,12 @@ internal fun RubbishBinScreen(
             },
             onSortOptionSelected = { result ->
                 result?.let {
-                    viewModel.setSortConfiguration(
-                        NodeSortConfiguration(
-                            sortOption = it.sortOptionItem,
-                            sortDirection = it.sortDirection
+                    onAction(
+                        RubbishBinAction.SetSortOrder(
+                            NodeSortConfiguration(
+                                sortOption = it.sortOptionItem,
+                                sortDirection = it.sortDirection
+                            )
                         )
                     )
                     showSortBottomSheet = false

@@ -39,6 +39,7 @@ import mega.privacy.android.domain.usecase.rubbishbin.GetRubbishBinFolderUseCase
 import mega.privacy.android.domain.usecase.rubbishbin.GetRubbishBinNodeChildrenUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
+import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.model.RubbishBinAction
 import mega.privacy.android.navigation.destination.RubbishBinNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
@@ -198,7 +199,7 @@ class NewRubbishBinViewModelTest {
     @Test
     fun `test that on clicking on change view type to Grid it calls setViewType atleast once`() =
         runTest {
-            underTest.onChangeViewTypeClicked()
+            underTest.processAction(RubbishBinAction.ChangeViewTypeClicked)
             verify(setViewType, times(1)).invoke(ViewType.GRID)
         }
 
@@ -292,7 +293,7 @@ class NewRubbishBinViewModelTest {
     )
 
     @Test
-    fun `test that setSortConfiguration updates sort configuration and refreshes nodes`() =
+    fun `test that SetSortOrder updates sort configuration and refreshes nodes`() =
         runTest {
             val newSortConfig = NodeSortConfiguration(NodeSortOption.Name, SortDirection.Descending)
             whenever(nodeSortConfigurationUiMapper.invoke(newSortConfig)).thenReturn(SortOrder.ORDER_DEFAULT_DESC)
@@ -308,7 +309,7 @@ class NewRubbishBinViewModelTest {
                 )
             ).thenReturn(emptyList())
 
-            underTest.setSortConfiguration(newSortConfig)
+            underTest.processAction(RubbishBinAction.SetSortOrder(newSortConfig))
 
             verify(setCloudSortOrder).invoke(SortOrder.ORDER_DEFAULT_DESC)
             underTest.uiState.test {

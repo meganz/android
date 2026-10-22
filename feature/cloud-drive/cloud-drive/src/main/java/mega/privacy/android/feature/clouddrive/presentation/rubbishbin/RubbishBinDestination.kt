@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.clouddrive.presentation.rubbishbin
 
+import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
@@ -31,10 +33,13 @@ fun EntryProviderScope<NavKey>.rubbishBin(
             onTransfer = transferHandler::setTransferEvent,
         )
 
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
         RubbishBinScreen(
-            viewModel = viewModel,
             navigationHandler = navigationHandler,
             onTransfer = transferHandler::setTransferEvent,
+            uiState = uiState,
+            onAction = viewModel::processAction,
             nodeOptionsActionViewModel = nodeOptionsActionViewModel,
         )
     }

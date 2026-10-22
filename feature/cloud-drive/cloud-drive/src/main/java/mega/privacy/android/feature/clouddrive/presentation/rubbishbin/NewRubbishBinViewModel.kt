@@ -41,6 +41,7 @@ import mega.privacy.android.domain.usecase.rubbishbin.GetRubbishBinNodeChildrenU
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.model.NewRubbishBinUiState
+import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.model.RubbishBinAction
 import mega.privacy.android.navigation.destination.RubbishBinNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
@@ -193,9 +194,21 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     }
 
     /**
+     * @param action the UI action to handle
+     */
+    fun processAction(action: RubbishBinAction) {
+        when (action) {
+            is RubbishBinAction.ChangeViewTypeClicked -> onChangeViewTypeClicked()
+            is RubbishBinAction.SetSortOrder -> setSortConfiguration(action.sortConfiguration)
+            is RubbishBinAction.ClearRubbishBinClicked -> clearRubbishBin()
+            is RubbishBinAction.MessageShown -> onMessageShown()
+        }
+    }
+
+    /**
      * Set sort configuration and refresh nodes
      */
-    fun setSortConfiguration(sortConfiguration: NodeSortConfiguration) {
+    private fun setSortConfiguration(sortConfiguration: NodeSortConfiguration) {
         viewModelScope.launch {
             val sortOrder = nodeSortConfigurationUiMapper(sortConfiguration)
             runCatching {
@@ -318,7 +331,7 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     /**
      * This method will toggle view type
      */
-    fun onChangeViewTypeClicked() {
+    private fun onChangeViewTypeClicked() {
         viewModelScope.launch {
             when (_uiState.value.currentViewType) {
                 ViewType.LIST -> setViewType(ViewType.GRID)
@@ -330,7 +343,7 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     /**
      * Clear/Empty the rubbish bin
      */
-    fun clearRubbishBin() = viewModelScope.launch {
+    private fun clearRubbishBin() = viewModelScope.launch {
         runCatching {
             cleanRubbishBinUseCase()
         }.onFailure { throwable ->
@@ -348,7 +361,7 @@ class NewRubbishBinViewModel @AssistedInject constructor(
         }
     }
 
-    fun onMessageShown() {
+    private fun onMessageShown() {
         _uiState.update {
             it.copy(messageEvent = consumed())
         }
