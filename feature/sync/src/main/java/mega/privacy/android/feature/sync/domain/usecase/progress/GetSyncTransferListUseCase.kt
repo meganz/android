@@ -25,23 +25,27 @@ internal class GetSyncTransferListUseCase @Inject constructor(
 
     /**
      * The rows [filter] shows in desktop order, at most [limit] of them, with the true row count
-     * and the desktop tab counters.
+     * and the desktop tab counters. With a [syncId], only the rows attributed to that sync, and
+     * counters recomputed from them.
      */
     operator fun invoke(
         state: SyncTransferStoreState,
         filter: SyncTransferFilter,
         context: SyncTransferRowContext,
         limit: Int = VISIBLE_ROW_LIMIT,
+        syncId: Long? = null,
     ): SyncTransferList {
         val active = state.active.values
-            .filter { matchesActive(filter, it) }
+            .filter { (syncId == null || it.entry.syncId == syncId) && matchesActive(filter, it) }
             .map {
                 val rowState = getSyncTransferRowStateUseCase(it, context, directionSpeed = null)
                 SyncTransferListItem.Active(it, rowState.status, rowState.isOwnPause)
             }
         // The store keeps completed rows newest first, and they all sort after the active ones.
         val finished = state.completed
-            .filter { matchesCompleted(filter, it) }
+            .filter {
+                (syncId == null || it.entry.syncId == syncId) && matchesCompleted(filter, it)
+            }
             .map { SyncTransferListItem.Finished(it) }
         val window = active.smallest(limit, order)
         val items = window + finished.take((limit - window.size).coerceAtLeast(0))
@@ -49,7 +53,7 @@ internal class GetSyncTransferListUseCase @Inject constructor(
             isSeeded = state.isSeeded,
             items = items.toImmutableList(),
             totalCount = active.size + finished.size,
-            counts = getSyncTransferFilterCountsUseCase(state, filter),
+            counts = getSyncTransferFilterCountsUseCase(state, filter, syncId),
         )
     }
 

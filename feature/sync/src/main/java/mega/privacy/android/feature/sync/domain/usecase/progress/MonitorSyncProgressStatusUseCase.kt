@@ -19,6 +19,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseReasonI
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressInput
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressTimeline
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunSnapshot
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.MonitorSyncPauseReasonUseCase
 import javax.inject.Inject
 
@@ -26,7 +27,8 @@ import javax.inject.Inject
  * Monitors the sync episode status: the phase of the current run and its progress.
  * After a busy phase it waits [ResolveSyncProgressStatusUseCase.IDLE_DEBOUNCE] before showing the
  * run as finished, then shows Completed for [ResolveSyncProgressStatusUseCase.COMPLETED_HOLD]
- * when the run processed files.
+ * when the run processed files. With a sync id the same rules run over that sync's own run; the
+ * pause reason stays app-wide.
  */
 internal class MonitorSyncProgressStatusUseCase @Inject constructor(
     private val monitorSyncRunSnapshotUseCase: MonitorSyncRunSnapshotUseCase,
@@ -40,11 +42,12 @@ internal class MonitorSyncProgressStatusUseCase @Inject constructor(
     /**
      * Invoke
      *
+     * @param syncId The sync to report; null reports every sync (the app-wide status)
      * @return the status, emitted at once when not seeded; distinct
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(): Flow<SyncProgressStatus> = combine(
-        monitorSyncRunSnapshotUseCase(),
+    operator fun invoke(syncId: Long? = null): Flow<SyncProgressStatus> = combine(
+        monitorSyncRunSnapshotUseCase().forSync(syncId),
         monitorSyncPauseReasonUseCase()
             .distinctUntilChanged()
             .map<SyncPauseReason?, SyncPauseReasonInput> { SyncPauseReasonInput.Known(it) }
@@ -69,4 +72,8 @@ internal class MonitorSyncProgressStatusUseCase @Inject constructor(
         }
         .distinctUntilChanged()
         .flowOn(defaultDispatcher)
+
+    // An update of another sync leaves the narrowed snapshot equal, so the scan must not rerun for it.
+    private fun Flow<SyncRunSnapshot>.forSync(syncId: Long?): Flow<SyncRunSnapshot> =
+        if (syncId == null) this else map { it.narrowedTo(syncId) }.distinctUntilChanged()
 }

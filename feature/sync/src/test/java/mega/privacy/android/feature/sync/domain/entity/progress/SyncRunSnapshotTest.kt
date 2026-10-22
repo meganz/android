@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.domain.entity.progress
 
 import com.google.common.truth.Truth.assertThat
+import kotlinx.collections.immutable.persistentMapOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -112,4 +113,87 @@ internal class SyncRunSnapshotTest {
 
         assertThat(snapshot.hasTransferWork).isTrue()
     }
+
+    @Test
+    fun `test that narrowedTo keeps only the given sync`() {
+        val snapshot = seeded(sync(1), sync(2), sync(3))
+
+        assertThat(snapshot.narrowedTo(2).syncs.map { it.syncId }).containsExactly(2L)
+    }
+
+    @Test
+    fun `test that narrowedTo takes the progress of the given sync from the per sync map`() {
+        val snapshot = seeded(sync(1), sync(2)).copy(
+            progress = progress(12),
+            perSync = persistentMapOf(1L to progress(7), 2L to progress(5)),
+        )
+
+        assertThat(snapshot.narrowedTo(1).progress).isEqualTo(progress(7))
+        assertThat(snapshot.narrowedTo(2).progress).isEqualTo(progress(5))
+    }
+
+    @Test
+    fun `test that narrowedTo keeps only the progress entry of the given sync in the per sync map`() {
+        val snapshot = seeded(sync(1), sync(2)).copy(
+            progress = progress(12),
+            perSync = persistentMapOf(1L to progress(7), 2L to progress(5)),
+        )
+
+        assertThat(snapshot.narrowedTo(1).perSync).isEqualTo(mapOf(1L to progress(7)))
+    }
+
+    @Test
+    fun `test that narrowedTo leaves no syncs and no progress when the given sync is not listed`() {
+        val snapshot = seeded(sync(2)).copy(
+            progress = progress(5),
+            perSync = persistentMapOf(2L to progress(5)),
+        )
+
+        val actual = snapshot.narrowedTo(1)
+
+        assertThat(actual.syncs).isEmpty()
+        assertThat(actual.progress).isEqualTo(SyncEpisodeProgress.None)
+        assertThat(actual.perSync).isEmpty()
+    }
+
+    @Test
+    fun `test that narrowedTo gives the given sync no progress when it has no entry in the per sync map`() {
+        val snapshot = seeded(sync(1)).copy(progress = progress(4))
+
+        val actual = snapshot.narrowedTo(1)
+
+        assertThat(actual.progress).isEqualTo(SyncEpisodeProgress.None)
+        assertThat(actual.syncs).hasSize(1)
+    }
+
+    @Test
+    fun `test that narrowedTo keeps the seeded flag of the snapshot`() {
+        assertThat(seeded(sync(1)).narrowedTo(1).isSeeded).isTrue()
+    }
+
+    @Test
+    fun `test that narrowedTo keeps a not seeded snapshot not seeded`() {
+        val actual = SyncRunSnapshot.NotSeeded.narrowedTo(1)
+
+        assertThat(actual.isSeeded).isFalse()
+        assertThat(actual.syncs).isEmpty()
+    }
+
+    @Test
+    fun `test that narrowedTo makes hasTransferWork depend on the given sync only`() {
+        val snapshot = seeded(sync(1), sync(2, stats = sample(scanning = true)))
+
+        assertThat(snapshot.narrowedTo(1).hasTransferWork).isFalse()
+        assertThat(snapshot.narrowedTo(2).hasTransferWork).isTrue()
+        assertThat(snapshot.hasTransferWork).isTrue()
+    }
+
+    private fun progress(pending: Int, processed: Int = 0, interrupted: Int = 0) =
+        SyncEpisodeProgress(
+            episodeId = 3,
+            processedItems = processed,
+            pendingItems = pending,
+            interruptedItems = interrupted,
+            fraction = 0.5f,
+        )
 }

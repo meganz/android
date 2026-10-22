@@ -19,13 +19,16 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBloc
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunSnapshot
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreState
 import mega.privacy.android.feature.sync.domain.extension.throttleLatest
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Monitors the sync status for the whole app (desktop's status chain). Inputs are throttled to
- * one calculation per [THROTTLE]; a time-based rule is recomputed when it changes.
+ * Monitors the sync status for the whole app or for one sync (desktop's status chain). Inputs are
+ * throttled to one calculation per [THROTTLE]; a time-based rule is recomputed when it changes.
+ * With a sync id it reads that sync's run, status and pending rows, never Waiting or IssuesFound;
+ * the blockers stay app-wide.
  */
 internal class MonitorSyncEngineStatusUseCase @Inject constructor(
     private val monitorSyncRunSnapshotUseCase: MonitorSyncRunSnapshotUseCase,
@@ -41,29 +44,35 @@ internal class MonitorSyncEngineStatusUseCase @Inject constructor(
     /**
      * Invoke
      *
+     * @param syncId The sync to report; null reports every sync (the app-wide state)
      * @return the state, distinct; emits once every input has emitted, and is NotSeeded until
      * all of them are seeded
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(): Flow<SyncEngineState> {
-        val runSnapshot = monitorSyncRunSnapshotUseCase()
-        // A distinct Boolean keeps stats samples from restarting the shared waiting poll.
-        val signals = runSnapshot
-            .map { it.syncs.any { sync -> sync.runState == SyncRunState.Running } }
-            .distinctUntilChanged()
-            .flatMapLatest { isAnyRunning ->
-                if (isAnyRunning) {
-                    monitorSyncEngineSignalsUseCase()
-                } else {
-                    flowOf(SyncEngineSignals.NotWaiting)
+    operator fun invoke(syncId: Long? = null): Flow<SyncEngineState> {
+        val runSnapshot = monitorSyncRunSnapshotUseCase().forSync(syncId)
+        val signals = if (syncId == null) {
+            // A distinct Boolean keeps stats samples from restarting the shared waiting poll.
+            runSnapshot
+                .map { it.syncs.any { sync -> sync.runState == SyncRunState.Running } }
+                .distinctUntilChanged()
+                .flatMapLatest { isAnyRunning ->
+                    if (isAnyRunning) {
+                        monitorSyncEngineSignalsUseCase()
+                    } else {
+                        flowOf(SyncEngineSignals.NotWaiting)
+                    }
                 }
-            }
+        } else {
+            // The SDK's waiting and stall flags are app-wide, so one sync never reports them.
+            flowOf(SyncEngineSignals.NotWaiting)
+        }
         val store = monitorSyncTransferStoreUseCase()
-            .map { StoreInputs(it.isSeeded, it.counts.pendingSyncTransfers) }
+            .map { StoreInputs(it.isSeeded, pendingSyncTransfers(it, syncId)) }
             .distinctUntilChanged()
         return combine(
             runSnapshot,
-            monitorSyncProgressStatusUseCase(),
+            monitorSyncProgressStatusUseCase(syncId),
             monitorSyncProgressBlockersUseCase(),
             signals,
             store,
@@ -94,6 +103,17 @@ internal class MonitorSyncEngineStatusUseCase @Inject constructor(
             nowMillis = currentTimeProvider(),
         )
     )
+
+    // An update of another sync leaves the narrowed snapshot equal, so nothing is recalculated for it.
+    private fun Flow<SyncRunSnapshot>.forSync(syncId: Long?): Flow<SyncRunSnapshot> =
+        if (syncId == null) this else map { it.narrowedTo(syncId) }.distinctUntilChanged()
+
+    private fun pendingSyncTransfers(state: SyncTransferStoreState, syncId: Long?): Int =
+        if (syncId == null) {
+            state.counts.pendingSyncTransfers
+        } else {
+            state.active.values.count { it.entry.syncId == syncId }
+        }
 
     private data class StoreInputs(val isSeeded: Boolean, val pendingSyncTransfers: Int)
 

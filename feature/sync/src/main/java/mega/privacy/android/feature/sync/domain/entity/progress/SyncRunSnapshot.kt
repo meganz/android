@@ -26,6 +26,20 @@ internal data class SyncRunSnapshot(
             sync.hasWork && !(sync.runState == SyncRunState.Running && sync.hasError)
         }
 
+    /**
+     * Returns this snapshot as one sync sees it: that sync only, its own progress from [perSync],
+     * none when it has no entry, and the same [isSeeded]. A sync that is not listed leaves no syncs,
+     * so a seeded snapshot then reads as NoSyncs.
+     */
+    fun narrowedTo(syncId: Long): SyncRunSnapshot {
+        val own = perSync[syncId]
+        return copy(
+            syncs = syncs.filter { it.syncId == syncId },
+            progress = own ?: SyncEpisodeProgress.None,
+            perSync = if (own == null) persistentMapOf() else persistentMapOf(syncId to own),
+        )
+    }
+
     companion object {
         val NotSeeded = SyncRunSnapshot(
             isSeeded = false,

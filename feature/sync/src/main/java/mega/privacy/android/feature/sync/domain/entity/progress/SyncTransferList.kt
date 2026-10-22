@@ -24,9 +24,10 @@ internal sealed interface SyncTransferListItem {
 }
 
 /**
- * Desktop's tab counters, read from the store's lifetime counts whatever the filter is.
- * [searchUploads] and [searchDownloads] count the search matches per direction and are 0 for
- * every other filter.
+ * Desktop's tab counters: the store's lifetime counts whatever the filter is, or, for one sync,
+ * recomputed from that sync's tracked rows (a lower bound: overflow and unattributed rows are not
+ * counted). [searchUploads] and [searchDownloads] count the search matches per direction and are 0
+ * for every other filter.
  */
 internal data class SyncTransferFilterCounts(
     val pending: Int,
