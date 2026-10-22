@@ -2392,6 +2392,8 @@
     <string name="settings_help_rate_app">Rate us</string>
     <!-- Menu item to make a node available offline -->
     <string name="node_menu_action_make_available_offline">Make available offline</string>
+    <!-- Menu item to save a copy of a file or folder to the Offline section of the app, so that the user can open it without a connection -->
+    <string name="node_menu_action_copy_to_offline">Copy to offline</string>
     <!-- The name of the Device Center Bottom Sheet item to remove a folder connection -->
     <string name="device_center_bottom_sheet_item_remove_connection">Remove connection</string>
     <!-- The Snackbar message to inform the User that the folder connection has been successfully removed -->

@@ -150,7 +150,7 @@ class NodeOptionsBottomSheetComposeTest {
         // Create a simple action that renders a text
         whenever(mockAction.control).thenReturn { handler ->
             NodeActionListTile(
-                menuAction = AvailableOfflineMenuAction(),
+                menuAction = AvailableOfflineMenuAction(mock()),
                 isDestructive = false,
                 onActionClicked = {}
             )
@@ -246,7 +246,7 @@ class NodeOptionsBottomSheetComposeTest {
             mock<NodeActionModeMenuItem>().apply {
                 whenever(control).thenReturn { handler ->
                     NodeActionListTile(
-                        menuAction = AvailableOfflineMenuAction(),
+                        menuAction = AvailableOfflineMenuAction(mock()),
                         isDestructive = false,
                         onActionClicked = {}
                     )
@@ -294,7 +294,7 @@ class NodeOptionsBottomSheetComposeTest {
             mock<NodeActionModeMenuItem>().apply {
                 whenever(control).thenReturn { handler ->
                     NodeActionListTile(
-                        menuAction = AvailableOfflineMenuAction(),
+                        menuAction = AvailableOfflineMenuAction(mock()),
                         isDestructive = false,
                         onActionClicked = {}
                     )
@@ -322,7 +322,7 @@ class NodeOptionsBottomSheetComposeTest {
 
         whenever(mockAction.control).thenReturn { handler ->
             NodeActionListTile(
-                menuAction = AvailableOfflineMenuAction(),
+                menuAction = AvailableOfflineMenuAction(mock()),
                 isDestructive = false,
                 onActionClicked = {}
             )
@@ -349,7 +349,7 @@ class NodeOptionsBottomSheetComposeTest {
 
         whenever(mockAction1.control).thenReturn { handler ->
             NodeActionListTile(
-                menuAction = AvailableOfflineMenuAction(),
+                menuAction = AvailableOfflineMenuAction(mock()),
                 isDestructive = false,
                 onActionClicked = {}
             )
@@ -357,7 +357,7 @@ class NodeOptionsBottomSheetComposeTest {
 
         whenever(mockAction2.control).thenReturn { handler ->
             NodeActionListTile(
-                menuAction = AvailableOfflineMenuAction(),
+                menuAction = AvailableOfflineMenuAction(mock()),
                 isDestructive = false,
                 onActionClicked = {}
             )
@@ -386,7 +386,7 @@ class NodeOptionsBottomSheetComposeTest {
             mock<NodeActionModeMenuItem>().apply {
                 whenever(control).thenReturn { handler ->
                     NodeActionListTile(
-                        menuAction = AvailableOfflineMenuAction(),
+                        menuAction = AvailableOfflineMenuAction(mock()),
                         isDestructive = false,
                         onActionClicked = {}
                     )
