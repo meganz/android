@@ -1228,6 +1228,48 @@ class MenuViewModelTest {
         }
     }
 
+    @ParameterizedTest(name = "offline feature enabled: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that a menu row is available offline only when its offline feature is enabled`(
+        isOfflineFeatureEnabled: Boolean,
+    ) = runTest {
+        stubDefaultDependencies()
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1))
+            .thenReturn(isOfflineFeatureEnabled)
+        val accountItem = NavDrawerItem.Account(
+            destination = TestDestination,
+            icon = Icons.Default.Home,
+            title = R.string.ok,
+            offlineFeature = ApiFeatures.OfflineModePhase1,
+        )
+
+        initUnderTest(menuItems = mapOf(1 to accountItem))
+
+        underTest.uiState.test {
+            val state = awaitItem()
+            assertThat(state.offlineAvailableDestinations.contains(TestDestination::class))
+                .isEqualTo(isOfflineFeatureEnabled)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that a menu row without an offline feature is never available offline`() = runTest {
+        stubDefaultDependencies()
+        val accountItem = NavDrawerItem.Account(
+            destination = TestDestination,
+            icon = Icons.Default.Home,
+            title = R.string.ok,
+        )
+
+        initUnderTest(menuItems = mapOf(1 to accountItem))
+
+        underTest.uiState.test {
+            assertThat(awaitItem().offlineAvailableDestinations).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun initUnderTest(
         menuItems: Map<Int, NavDrawerItem> = emptyMap(),
         mainNavItems: Set<MainNavItem> = emptySet(),

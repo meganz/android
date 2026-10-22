@@ -77,6 +77,7 @@ data class ChatUiState(
     val callInThisChat: ChatCall? = null,
     val storageState: StorageState = StorageState.Unknown,
     val isConnected: Boolean = false,
+    val isOfflineModeEnabled: Boolean = false,
     val schedIsPending: Boolean = false,
     val scheduledMeeting: ChatScheduledMeeting? = null,
     val usersTyping: List<String?> = emptyList(),
@@ -139,10 +140,25 @@ data class ChatUiState(
     val myPermission = chat?.ownPrivilege ?: ChatRoomPermission.Unknown
 
     /**
-     * True if the current logged in user has moderator permission, false otherwise.
+     * True while the app is offline and Offline Mode is enabled. The chat room stays readable,
+     * but nothing that needs the server is offered.
+     */
+    val isOfflineMode = isOfflineModeEnabled && !isConnected
+
+    /**
+     * True if the privilege of the current logged in user allows writing in this chat, independent
+     * of the connection. It stays true while offline, so that the actions that only read the
+     * cached history, such as the message long press menu, keep working.
      */
     val haveWritePermission = chat?.ownPrivilege == ChatRoomPermission.Standard
             || chat?.ownPrivilege == ChatRoomPermission.Moderator
+
+    /**
+     * True if the current logged in user can send a message in this chat. A message cannot be sent
+     * without a connection, so while offline the composer is not shown, the same as for a
+     * participant without write permission.
+     */
+    val canSendMessages = haveWritePermission && !isOfflineMode
 
     /**
      * True if the current chat is opened from a link and the current logged in user is not participating.

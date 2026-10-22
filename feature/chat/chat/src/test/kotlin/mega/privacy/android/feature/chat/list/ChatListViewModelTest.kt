@@ -25,6 +25,9 @@ import mega.privacy.android.domain.entity.ChatRoomLastMessage
 import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.domain.entity.chat.ChatRoomItem
 import mega.privacy.android.domain.entity.chat.ChatStatus
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.entity.chat.MeetingTooltipItem
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
@@ -76,6 +79,8 @@ import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.invocation.InvocationOnMock
 import org.mockito.kotlin.any
@@ -125,6 +130,8 @@ class ChatListViewModelTest {
     private val muteChatPushNotificationUseCase = mock<MuteChatPushNotificationUseCase>()
     private val monitorChatsDoNotDisturbEnabledUseCase =
         mock<MonitorChatsDoNotDisturbEnabledUseCase>()
+    private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val snackbarEventQueue = mock<SnackbarEventQueue>()
     private val chatRoomTitleMapper = mock<ChatRoomTitleMapper>()
 
@@ -170,6 +177,10 @@ class ChatListViewModelTest {
         stubChatStatus(ChatStatus.Online)
         stubDoNotDisturbEnabled(false)
         stubMeetingTooltip(MeetingTooltipItem.NONE)
+        whenever(monitorOfflineModeUseCase()).thenReturn(flowOf(false))
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doReturn false
+        }
         underTest = ChatListViewModel(
             getChatsUseCase = getChatsUseCase,
             chatLastMessageFormatter = chatLastMessageFormatter,
@@ -189,6 +200,8 @@ class ChatListViewModelTest {
             getChatMuteOptionListUseCase = getChatMuteOptionListUseCase,
             muteChatPushNotificationUseCase = muteChatPushNotificationUseCase,
             monitorChatsDoNotDisturbEnabledUseCase = monitorChatsDoNotDisturbEnabledUseCase,
+            monitorOfflineModeUseCase = monitorOfflineModeUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             snackbarEventQueue = snackbarEventQueue,
             chatRoomActions = chatRoomActions,
             applicationScope = applicationScope,
@@ -251,6 +264,29 @@ class ChatListViewModelTest {
                 assertThat(actual.meetings.items()).containsExactly(meetingUiItem)
             }
         }
+
+    @ParameterizedTest(name = "offline: {0}, feature enabled: {1} -> isOfflineMode: {2}")
+    @CsvSource(
+        "false, false, false",
+        "false, true, false",
+        "true, false, false",
+        "true, true, true",
+    )
+    fun `test that uiState is in offline mode only when offline and the feature is enabled`(
+        isOffline: Boolean,
+        isFeatureEnabled: Boolean,
+        expected: Boolean,
+    ) = runTest {
+        stubChatRooms()
+        whenever(monitorOfflineModeUseCase()).thenReturn(flowOf(isOffline))
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doReturn isFeatureEnabled
+        }
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().isOfflineMode).isEqualTo(expected)
+        }
+    }
 
     @Test
     fun `test that a tab with no chat rooms is Empty when there is no search query`() = runTest {

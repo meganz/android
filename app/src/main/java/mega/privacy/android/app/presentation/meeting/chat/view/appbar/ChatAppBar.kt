@@ -115,6 +115,9 @@ internal fun ChatAppBar(
         titleIcons = { if (uiState.isNoteToSelf) null else TitleIcons(uiState) },
         marqueeSubtitle = if (uiState.isNoteToSelf) false else uiState.userLastGreen != null,
         actions = getChatRoomActions(uiState, canSelect),
+        // Offline the actions all need the server, so they stay listed but disabled while the
+        // back navigation keeps working.
+        actionsEnabled = !uiState.isOfflineMode,
         onActionPressed = onActionPressed@{
             when (it) {
                 is ChatRoomMenuAction.AudioCall, is ChatRoomMenuAction.VideoCall -> {
@@ -190,7 +193,9 @@ internal fun ChatAppBar(
 private fun getChatRoomActions(uiState: ChatUiState, canSelect: Boolean): List<ChatRoomMenuAction> =
     buildList {
         with(uiState) {
-            if (isJoiningOrLeaving || isPreviewMode || !isConnected) return@buildList
+            if (isJoiningOrLeaving || isPreviewMode) return@buildList
+            // While offline the actions are still listed, because ChatAppBar shows them disabled.
+            if (!isConnected && !isOfflineMode) return@buildList
 
             val hasModeratorPermission = myPermission == ChatRoomPermission.Moderator
 

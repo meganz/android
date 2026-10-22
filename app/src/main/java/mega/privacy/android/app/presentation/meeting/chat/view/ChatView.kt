@@ -422,7 +422,7 @@ internal fun ChatView(
                     }
                 },
                 bottomBar = {
-                    if (haveWritePermission) {
+                    if (canSendMessages) {
                         val onAttachmentClick: () -> Unit = {
                             focusManager.clearFocus()
                             coroutineScope.launch {

@@ -38,6 +38,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * points up.
  * @param isSearchAvailable Whether there is anything worth searching.
  * @param hasArchivedChats Whether the user has any archived chat.
+ * @param areActionsEnabled Whether the actions can be used. Every action needs the server, so
+ * while offline they stay visible and are shown disabled.
  * @param navigationType Navigation affordance of the app bar.
  * @param onPresenceClick Called when the user asks to change their presence.
  * @param onSearchClick Called when the search affordance is pressed.
@@ -52,6 +54,7 @@ internal fun ChatListTopAppBar(
     isPresencePickerOpen: Boolean,
     isSearchAvailable: Boolean,
     hasArchivedChats: Boolean,
+    areActionsEnabled: Boolean,
     navigationType: AppBarNavigationType,
     onPresenceClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -80,6 +83,7 @@ internal fun ChatListTopAppBar(
                     icon = IconPack.Medium.Thin.Outline.SearchLarge,
                     contentDescription = stringResource(sharedR.string.search_placeholder_chat),
                     onClick = onSearchClick,
+                    enabled = areActionsEnabled,
                 )
             }
             if (hasArchivedChats) {
@@ -88,10 +92,12 @@ internal fun ChatListTopAppBar(
                     icon = IconPack.Medium.Thin.Outline.Archive,
                     contentDescription = stringResource(sharedR.string.chat_archived_chats_title),
                     onClick = onArchivedClick,
+                    enabled = areActionsEnabled,
                 )
             }
         },
         actions = listOf(ChatListMenuAction.OpenLink, ChatListMenuAction.DoNotDisturb),
+        actionsEnabled = areActionsEnabled,
         onActionPressed = { action ->
             when (action) {
                 ChatListMenuAction.OpenLink -> onOpenLinkClick()
@@ -108,16 +114,18 @@ private fun RowScope.ChatListTopAppBarIcon(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     IconButton(
         modifier = Modifier.testTag(testTag),
         onClick = onClick,
+        enabled = enabled,
     ) {
         MegaIcon(
             modifier = Modifier.size(24.dp),
             painter = rememberVectorPainter(icon),
             contentDescription = contentDescription,
-            tint = IconColor.Primary,
+            tint = if (enabled) IconColor.Primary else IconColor.Disabled,
         )
     }
 }
@@ -148,6 +156,26 @@ internal sealed interface ChatListMenuAction : MenuAction {
     }
 }
 
+@CombinedThemePreviews
+@Composable
+private fun ChatListTopAppBarWithDisabledActionsPreview() {
+    AndroidThemeForPreviews {
+        ChatListTopAppBar(
+            chatStatus = ChatStatus.NoNetworkConnection,
+            isPresencePickerOpen = false,
+            isSearchAvailable = true,
+            hasArchivedChats = true,
+            areActionsEnabled = false,
+            navigationType = AppBarNavigationType.None,
+            onPresenceClick = {},
+            onSearchClick = {},
+            onArchivedClick = {},
+            onOpenLinkClick = {},
+            onDoNotDisturbClick = {},
+        )
+    }
+}
+
 @StringRes
 private fun ChatStatus.labelId(): Int = when (this) {
     ChatStatus.Online -> sharedR.string.online_status
@@ -174,6 +202,7 @@ private fun ChatListTopAppBarPreview() {
             isPresencePickerOpen = false,
             isSearchAvailable = true,
             hasArchivedChats = true,
+            areActionsEnabled = true,
             navigationType = AppBarNavigationType.None,
             onPresenceClick = {},
             onSearchClick = {},
@@ -193,6 +222,7 @@ private fun ChatListTopAppBarWithoutActionsPreview() {
             isPresencePickerOpen = false,
             isSearchAvailable = false,
             hasArchivedChats = false,
+            areActionsEnabled = true,
             navigationType = AppBarNavigationType.None,
             onPresenceClick = {},
             onSearchClick = {},

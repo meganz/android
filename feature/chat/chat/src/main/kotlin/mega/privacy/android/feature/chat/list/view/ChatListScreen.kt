@@ -141,6 +141,14 @@ internal fun ChatListScreen(
         }
     }
 
+    val canActOnRooms = (uiState as? ChatListUiState.Data)?.canActOnRooms ?: true
+
+    // Selection mode acts on the server, so leave it when the connection drops. Without this the
+    // selection app bar stays up with the row checkboxes no longer responding.
+    LaunchedEffect(canActOnRooms) {
+        if (!canActOnRooms) exitSelection()
+    }
+
     ChatListScreenContent(
         uiState = uiState,
         showMeetingTab = showMeetingTab,
@@ -150,6 +158,7 @@ internal fun ChatListScreen(
         onItemClick = onItemClick,
         onNewChatClick = onNewChatClick,
         onInviteFriendClick = onInviteFriendClick,
+        areActionsEnabled = canActOnRooms,
         onMeetingFabClick = { showMeetingActions = true },
         onMeetingActionClick = onMeetingActionClick,
         onArchivedClick = onArchivedClick,
@@ -160,20 +169,23 @@ internal fun ChatListScreen(
             onSearchQueryChange(it.ifBlank { null })
         },
         modifier = modifier,
-        onItemLongClick = selectionState::toggleSelection,
-        onItemMoreClick = { chatId ->
+        onItemLongClick = selectionState::toggleSelection.takeIf { canActOnRooms },
+        onItemMoreClick = { chatId: Long ->
             actionsState = ChatListBulkActionsUiState.ShowingActions(setOf(chatId))
-        },
+        }.takeIf { canActOnRooms },
         selectionMode = selectionMode,
         selectedChatIds = selectionState.selectedChatIds,
         selectedCount = selectionState.selectedCount,
         isAllSelected = selectableChatIds.isNotEmpty() &&
                 selectionState.selectedChatIds.containsAll(selectableChatIds),
-        onSelectionToggle = selectionState::toggleSelection,
-        onSelectAll = { selectionState.selectAll(selectableChatIds) },
+        onSelectionToggle = selectionState::toggleSelection.takeIf { canActOnRooms },
+        onSelectAll = { if (canActOnRooms) selectionState.selectAll(selectableChatIds) },
         onCancelSelection = exitSelection,
         onBulkActionsClick = {
-            actionsState = ChatListBulkActionsUiState.ShowingActions(selectionState.selectedChatIds)
+            if (canActOnRooms) {
+                actionsState =
+                    ChatListBulkActionsUiState.ShowingActions(selectionState.selectedChatIds)
+            }
         },
         onPresenceClick = { showStatusDialog = true },
         isPresencePickerOpen = showStatusDialog,
@@ -268,6 +280,7 @@ internal fun ChatListScreenContent(
     onItemClick: (Long) -> Unit,
     onNewChatClick: () -> Unit,
     onInviteFriendClick: () -> Unit,
+    areActionsEnabled: Boolean,
     onMeetingFabClick: () -> Unit,
     onMeetingActionClick: (MeetingAction) -> Unit,
     onArchivedClick: () -> Unit,
@@ -332,6 +345,8 @@ internal fun ChatListScreenContent(
                     chatStatus = (uiState as? ChatListUiState.Data)?.chatStatus,
                     isSearchAvailable = (uiState as? ChatListUiState.Data)?.isSearchAvailable
                         ?: false,
+                    areActionsEnabled = (uiState as? ChatListUiState.Data)?.areActionsEnabled
+                        != false,
                     hasArchivedChats = (uiState as? ChatListUiState.Data)?.hasArchivedChats
                         ?: false,
                     navigationType = navigationType,
@@ -345,7 +360,7 @@ internal fun ChatListScreenContent(
             }
         },
         floatingActionButton = {
-            if (uiState is ChatListUiState.Data && !searchMode) {
+            if (uiState is ChatListUiState.Data && !searchMode && uiState.canActOnRooms) {
                 val isMeetingsTab = selectedTabIndex == MEETINGS_TAB_INDEX
                 Box(modifier = Modifier.applyScrollToHideFabBehavior()) {
                     MegaFab(
@@ -433,6 +448,7 @@ internal fun ChatListScreenContent(
                             contentPadding = PaddingValues(
                                 bottom = paddingValues.calculateBottomPadding() + FAB_BOTTOM_CLEARANCE,
                             ),
+                            areActionsEnabled = areActionsEnabled,
                             onItemLongClick = onItemLongClick,
                             onItemMoreClick = onItemMoreClick,
                             selectionMode = selectionMode,
@@ -460,6 +476,7 @@ internal fun ChatListScreenContent(
                             contentPadding = PaddingValues(
                                 bottom = paddingValues.calculateBottomPadding() + FAB_BOTTOM_CLEARANCE,
                             ),
+                            areActionsEnabled = areActionsEnabled,
                             onItemLongClick = onItemLongClick,
                             onItemMoreClick = onItemMoreClick,
                             selectionMode = selectionMode,
@@ -661,6 +678,7 @@ private fun ChatListScreenSearchActivePreview() {
             onOpenLinkClick = {},
             onSearchModeChange = {},
             onQueryChange = {},
+            areActionsEnabled = true,
         )
     }
 }
@@ -687,6 +705,7 @@ private fun ChatListScreenNoResultsPreview() {
             onOpenLinkClick = {},
             onSearchModeChange = {},
             onQueryChange = {},
+            areActionsEnabled = true,
         )
     }
 }
@@ -714,6 +733,7 @@ private fun ChatListScreenSelectionModePreview() {
             onMeetingActionClick = {},
             onArchivedClick = {},
             onOpenLinkClick = {},
+            areActionsEnabled = true,
         )
     }
 }

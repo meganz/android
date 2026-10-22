@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -29,7 +30,10 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.chat.CreateGroupChatRoomUseCase
 import mega.privacy.android.domain.usecase.chat.GetChatMuteOptionListUseCase
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.chat.GetChatsUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.chat.GetChatsUseCase.ChatRoomType
 import mega.privacy.android.domain.usecase.chat.GetCurrentChatStatusUseCase
 import mega.privacy.android.domain.usecase.chat.GetMeetingTooltipsUseCase
@@ -83,6 +87,8 @@ internal class ChatListViewModel @Inject constructor(
     private val getChatMuteOptionListUseCase: GetChatMuteOptionListUseCase,
     private val muteChatPushNotificationUseCase: MuteChatPushNotificationUseCase,
     private val monitorChatsDoNotDisturbEnabledUseCase: MonitorChatsDoNotDisturbEnabledUseCase,
+    private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
     private val chatRoomActions: ChatRoomActions,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -134,6 +140,36 @@ internal class ChatListViewModel @Inject constructor(
      */
     val uiState: StateFlow<ChatListUiState> by lazy(LazyThreadSafetyMode.NONE) {
         combine(
+            monitorContentState(),
+            monitorOfflineMode(),
+        ) { state, isOfflineMode ->
+            when (state) {
+                is ChatListUiState.Data -> state.copy(isOfflineMode = isOfflineMode)
+                ChatListUiState.Loading -> state
+            }
+        }.asUiStateFlow(
+            viewModelScope,
+            ChatListUiState.Loading,
+        )
+    }
+
+    /**
+     * True while the app is offline and Offline Mode is enabled. With the feature off the screen
+     * must behave as before, so the flag is read before any offline handling is applied.
+     */
+    private fun monitorOfflineMode(): Flow<Boolean> = combine(
+        monitorOfflineModeUseCase().catch { Timber.e(it) },
+        flow { emit(getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1)) }
+            .catch {
+                Timber.e(it)
+                emit(false)
+            },
+    ) { isOffline, isOfflineModeEnabled ->
+        isOffline && isOfflineModeEnabled
+    }.distinctUntilChanged()
+
+    private fun monitorContentState(): Flow<ChatListUiState> =
+        combine(
             chatRoomsFlow(),
             queryChannel.receiveAsFlow().onStart { emit(null) },
             hasAnyContactFlow(),
@@ -154,11 +190,7 @@ internal class ChatListViewModel @Inject constructor(
             )
         }.catch { e ->
             Timber.e(e, "Failed to load chat list")
-        }.asUiStateFlow(
-            viewModelScope,
-            ChatListUiState.Loading,
-        )
-    }
+        }
 
     /**
      * Update the active search query, filtering both tabs within the lazy [uiState] composition.

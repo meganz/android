@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.onEach
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.usecase.account.contactrequest.MonitorContactRequestsUseCase
 import mega.privacy.android.domain.usecase.call.MonitorActiveCallUseCase
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.chat.GetNumUnreadChatsUseCase
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.DefaultIconBadge
@@ -103,6 +104,7 @@ class ChatItem(
             null
         }
     },
+    offlineFeature = ApiFeatures.OfflineModePhase1,
     analyticsEventIdentifier = MyMenuChatNavigationItemEvent,
 )
 

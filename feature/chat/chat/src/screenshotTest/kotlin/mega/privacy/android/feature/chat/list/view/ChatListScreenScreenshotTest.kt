@@ -172,6 +172,7 @@ class ChatListScreenScreenshotTest {
                 onOpenLinkClick = {},
                 onSearchModeChange = {},
                 onQueryChange = {},
+                areActionsEnabled = true,
             )
         }
     }
@@ -207,6 +208,7 @@ class ChatListScreenScreenshotTest {
                 onOpenLinkClick = {},
                 onSearchModeChange = {},
                 onQueryChange = {},
+                areActionsEnabled = true,
             )
         }
     }
@@ -235,6 +237,7 @@ class ChatListScreenScreenshotTest {
                 selectedChatIds = setOf(1L),
                 selectedCount = 1,
                 isAllSelected = false,
+                areActionsEnabled = true,
             )
         }
     }

@@ -74,6 +74,8 @@ import mega.privacy.android.shared.original.core.ui.utils.composeLet
  * @param onActionPressed Action for each available option.
  * @param maxActionsToShow The Max [actions] to be shown, if there are more they will be under three dots menu
  * @param enabled if false, the navigation icon and actions will be disabled
+ * @param actionsEnabled if false, only the actions are disabled, so the user can still
+ * navigate back from a screen whose actions all need a connection
  * @param elevation Elevation.
  */
 @Composable
@@ -88,6 +90,7 @@ fun MegaAppBar(
     onActionPressed: ((MenuAction) -> Unit)? = null,
     maxActionsToShow: Int = 4,
     enabled: Boolean = true,
+    actionsEnabled: Boolean = true,
     elevation: Dp = LocalMegaAppBarElevation.current,
     windowInsets: WindowInsets = WindowInsets.statusBars,
     isStatusBarColorEnabled: Boolean = true,
@@ -110,6 +113,7 @@ fun MegaAppBar(
         actions = actions.addClick(onActionPressed),
         maxActionsToShow = maxActionsToShow,
         enabled = enabled,
+        actionsEnabled = actionsEnabled,
         elevation = elevation,
         windowInsets = windowInsets,
         isStatusBarColorEnabled = isStatusBarColorEnabled
@@ -132,6 +136,8 @@ fun MegaAppBar(
  * @param actions Available options.
  * @param maxActionsToShow The Max [actions] to be shown, if there are more they will be under three dots menu
  * @param enabled if false, the navigation icon and actions will be disabled
+ * @param actionsEnabled if false, only the actions are disabled, so the user can still
+ * navigate back from a screen whose actions all need a connection
  * @param elevation Elevation.
  */
 @Composable
@@ -145,6 +151,7 @@ fun MegaAppBar(
     actions: List<MenuActionWithClick>? = null,
     maxActionsToShow: Int = 4,
     enabled: Boolean = true,
+    actionsEnabled: Boolean = true,
     elevation: Dp = LocalMegaAppBarElevation.current,
     windowInsets: WindowInsets = WindowInsets.statusBars,
     isStatusBarColorEnabled: Boolean = true
@@ -165,6 +172,7 @@ fun MegaAppBar(
         actions = actions,
         maxActionsToShow = maxActionsToShow,
         enabled = enabled,
+        actionsEnabled = actionsEnabled,
         elevation = elevation,
         windowInsets = windowInsets,
         isStatusBarColorEnabled = isStatusBarColorEnabled
@@ -190,6 +198,8 @@ fun MegaAppBar(
  * @param onActionPressed Action for each available option.
  * @param maxActionsToShow The Max [actions] to be shown, if there are more they will be under three dots menu
  * @param enabled if false, the navigation icon and actions will be disabled
+ * @param actionsEnabled if false, only the actions are disabled, so the user can still
+ * navigate back from a screen whose actions all need a connection
  * @param elevation Elevation.
  */
 @Composable
@@ -206,6 +216,7 @@ fun MegaAppBar(
     onActionPressed: ((MenuAction) -> Unit)? = null,
     maxActionsToShow: Int = 4,
     enabled: Boolean = true,
+    actionsEnabled: Boolean = true,
     elevation: Dp = LocalMegaAppBarElevation.current,
     windowInsets: WindowInsets = WindowInsets.statusBars,
 ) = CompositionLocalProvider(
@@ -234,6 +245,7 @@ fun MegaAppBar(
         actions = actions.addClick(onActionPressed),
         maxActionsToShow = maxActionsToShow,
         enabled = enabled,
+        actionsEnabled = actionsEnabled,
         elevation = elevation,
         windowInsets = windowInsets
     )
@@ -283,6 +295,7 @@ internal fun BaseMegaAppBar(
     actions: List<MenuActionWithClick>? = null,
     maxActionsToShow: Int = 4,
     enabled: Boolean = true,
+    actionsEnabled: Boolean = true,
     elevation: Dp = LocalMegaAppBarElevation.current,
     windowInsets: WindowInsets = WindowInsets.statusBars,
     isStatusBarColorEnabled: Boolean = true
@@ -302,6 +315,7 @@ internal fun BaseMegaAppBar(
     badgeCount = badgeCount,
     maxActionsToShow = maxActionsToShow,
     enabled = enabled,
+    actionsEnabled = actionsEnabled,
     elevation = elevation,
     windowInsets = windowInsets,
     isStatusBarColorEnabled = isStatusBarColorEnabled
@@ -317,6 +331,7 @@ internal fun BaseMegaAppBar(
     badgeCount: Int? = null,
     maxActionsToShow: Int = 4,
     enabled: Boolean = true,
+    actionsEnabled: Boolean = true,
     elevation: Dp = LocalMegaAppBarElevation.current,
     windowInsets: WindowInsets = WindowInsets.statusBars,
     isStatusBarColorEnabled: Boolean = true,
@@ -388,7 +403,7 @@ internal fun BaseMegaAppBar(
                 MenuActions(
                     actions = actions,
                     maxActionsToShow = maxActionsToShow,
-                    enabled = enabled,
+                    enabled = enabled && actionsEnabled,
                 )
             }
         },

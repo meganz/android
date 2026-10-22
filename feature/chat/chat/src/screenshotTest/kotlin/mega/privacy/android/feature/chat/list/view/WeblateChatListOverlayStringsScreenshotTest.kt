@@ -51,6 +51,7 @@ class WeblateChatListOverlayStringsScreenshotTest {
                         isPresencePickerOpen = false,
                         isSearchAvailable = true,
                         hasArchivedChats = true,
+                        areActionsEnabled = true,
                         navigationType = AppBarNavigationType.None,
                         onPresenceClick = {},
                         onSearchClick = {},

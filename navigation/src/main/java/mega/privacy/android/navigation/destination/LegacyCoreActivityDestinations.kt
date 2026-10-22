@@ -11,6 +11,7 @@ import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
+import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 import mega.privacy.android.navigation.payment.QuotaWarningTrigger
 import mega.privacy.android.navigation.payment.QuotaWarningType
@@ -121,10 +122,18 @@ data class ShowChatMessagesNavKey(
  */
 @Serializable
 @Parcelize
+/**
+ * Navigation key for the chat list.
+ *
+ * It is a [NoNodeNavKey] so that the chat list stays reachable without a root node, which the SDK
+ * cannot fetch while offline. The marker is a static type check in
+ * `PendingBackStackNavigationHandler`, so it cannot be put behind a feature flag; the screen is
+ * safe to show in that state because it reads the chat cache rather than the node tree.
+ */
 data class ChatListNavKey(
     val createNewChat: Boolean = false,
     val showMeetingTab: Boolean = false,
-) : MainNavItemNavKey, Parcelable
+) : NoNodeNavKey, MainNavItemNavKey, Parcelable
 
 /**
  * Navigation key for ManageChatHistoryActivity

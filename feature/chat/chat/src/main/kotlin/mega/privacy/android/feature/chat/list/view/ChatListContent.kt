@@ -51,6 +51,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param onItemClick Callback when a row is clicked, with the chat id.
  * @param onNewChatClick Callback when the empty Chats tab new-chat action is clicked.
  * @param onInviteFriendClick Callback when the empty Chats tab invite-a-friend action is clicked.
+ * @param areActionsEnabled Whether the empty state actions can be used. They all need the server,
+ * so while offline they stay visible and are shown disabled.
  * @param onMeetingActionClick Callback when an empty Meetings tab action is clicked.
  * @param modifier [Modifier]
  * @param contentPadding Padding for the list content.
@@ -71,6 +73,7 @@ internal fun ChatListContent(
     onItemClick: (Long) -> Unit,
     onNewChatClick: () -> Unit,
     onInviteFriendClick: () -> Unit,
+    areActionsEnabled: Boolean,
     onMeetingActionClick: (MeetingAction) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
@@ -87,6 +90,7 @@ internal fun ChatListContent(
             hasAnyContact = hasAnyContact,
             onNewChatClick = onNewChatClick,
             onInviteFriendClick = onInviteFriendClick,
+            areActionsEnabled = areActionsEnabled,
             onMeetingActionClick = onMeetingActionClick,
             modifier = modifier,
         )
@@ -153,6 +157,7 @@ private fun ChatListEmptyView(
     hasAnyContact: Boolean,
     onNewChatClick: () -> Unit,
     onInviteFriendClick: () -> Unit,
+    areActionsEnabled: Boolean,
     onMeetingActionClick: (MeetingAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -204,18 +209,21 @@ private fun ChatListEmptyView(
                         modifier = Modifier.testTag(MEETING_LIST_EMPTY_START_TAG),
                         text = stringResource(sharedR.string.chat_meeting_actions_start_now),
                         onClick = { onMeetingActionClick(MeetingAction.Start) },
+                        enabled = areActionsEnabled,
                     )
 
                     hasAnyContact -> PrimaryFilledButton(
                         modifier = Modifier.testTag(CHAT_LIST_EMPTY_NEW_CHAT_TAG),
                         text = stringResource(sharedR.string.new_chat_title),
                         onClick = onNewChatClick,
+                        enabled = areActionsEnabled,
                     )
 
                     else -> PrimaryFilledButton(
                         modifier = Modifier.testTag(CHAT_LIST_EMPTY_INVITE_TAG),
                         text = stringResource(sharedR.string.chat_recent_invite_friend),
                         onClick = onInviteFriendClick,
+                        enabled = areActionsEnabled,
                     )
                 }
             },
@@ -225,6 +233,7 @@ private fun ChatListEmptyView(
                         modifier = Modifier.testTag(MEETING_LIST_EMPTY_SCHEDULE_TAG),
                         text = stringResource(sharedR.string.chat_meeting_actions_schedule),
                         onClick = { onMeetingActionClick(MeetingAction.Schedule) },
+                        enabled = areActionsEnabled,
                     )
                 }
             } else {
@@ -279,6 +288,7 @@ private fun ChatListContentEmptyPreview() {
             onItemClick = {},
             onNewChatClick = {},
             onInviteFriendClick = {},
+            areActionsEnabled = true,
             onMeetingActionClick = {},
         )
     }
@@ -295,6 +305,7 @@ private fun ChatListContentEmptyWithoutContactsPreview() {
             onItemClick = {},
             onNewChatClick = {},
             onInviteFriendClick = {},
+            areActionsEnabled = true,
             onMeetingActionClick = {},
         )
     }
@@ -311,6 +322,7 @@ private fun MeetingListContentEmptyPreview() {
             onItemClick = {},
             onNewChatClick = {},
             onInviteFriendClick = {},
+            areActionsEnabled = true,
             onMeetingActionClick = {},
         )
     }
@@ -327,6 +339,7 @@ private fun ChatListContentNoResultsPreview() {
             onItemClick = {},
             onNewChatClick = {},
             onInviteFriendClick = {},
+            areActionsEnabled = true,
             onMeetingActionClick = {},
         )
     }

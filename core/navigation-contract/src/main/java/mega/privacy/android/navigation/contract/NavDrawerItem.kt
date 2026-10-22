@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.Flow
+import mega.privacy.android.domain.entity.Feature
 import mega.privacy.mobile.analytics.core.event.identifier.NavigationEventIdentifier
 
 /**
@@ -14,6 +15,12 @@ sealed interface NavDrawerItem {
     val icon: ImageVector
     val title: Int
     val availableOffline: Boolean
+
+    /**
+     * Feature that makes this item usable without a connection. The item stays disabled while
+     * offline until the feature is on, so the behaviour cannot change before the feature ships.
+     */
+    val offlineFeature: Feature? get() = null
     val analyticsEventIdentifier: NavigationEventIdentifier?
 
     /**
@@ -34,6 +41,7 @@ sealed interface NavDrawerItem {
         val badge: Flow<MainNavItemBadge?>? = null,
         @StringRes val actionLabel: Int? = null,
         override val availableOffline: Boolean = false,
+        override val offlineFeature: Feature? = null,
         override val analyticsEventIdentifier: NavigationEventIdentifier? = null,
     ) : NavDrawerItem
 

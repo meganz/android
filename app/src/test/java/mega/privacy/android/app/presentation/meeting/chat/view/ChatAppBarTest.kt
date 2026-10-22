@@ -2,8 +2,10 @@ package mega.privacy.android.app.presentation.meeting.chat.view
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -1298,6 +1300,68 @@ class ChatAppBarTest {
         composeTestRule.onNodeWithTag(TAG_MENU_ACTIONS_SHOW_MORE, true).performClick()
         composeTestRule.onNodeWithTag(ChatRoomMenuAction.TEST_TAG_UNARCHIVE_ACTION)
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that audio call is shown but disabled when offline and offline mode is enabled`() {
+        initComposeRuleContent(
+            ChatUiState(
+                chat = mock<ChatRoom> { on { ownPrivilege } doReturn ChatRoomPermission.Moderator },
+                isConnected = false,
+                isOfflineModeEnabled = true,
+            )
+        )
+        composeTestRule.onNodeWithTag(ChatRoomMenuAction.TEST_TAG_AUDIO_CALL_ACTION, true).apply {
+            assertIsDisplayed()
+            onChildren().onFirst().assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun `test that video call is shown but disabled when offline and offline mode is enabled`() {
+        initComposeRuleContent(
+            ChatUiState(
+                chat = mock<ChatRoom> { on { ownPrivilege } doReturn ChatRoomPermission.Moderator },
+                isConnected = false,
+                isOfflineModeEnabled = true,
+            )
+        )
+        composeTestRule.onNodeWithTag(ChatRoomMenuAction.TEST_TAG_VIDEO_CALL_ACTION, true).apply {
+            assertIsDisplayed()
+            onChildren().onFirst().assertIsNotEnabled()
+        }
+    }
+
+
+    @Test
+    fun `test that the overflow button is shown but disabled when offline and offline mode is enabled`() {
+        initComposeRuleContent(
+            ChatUiState(
+                chat = mock<ChatRoom> {
+                    on { ownPrivilege } doReturn ChatRoomPermission.Moderator
+                    on { isGroup } doReturn true
+                },
+                isConnected = false,
+                isOfflineModeEnabled = true,
+            )
+        )
+        composeTestRule.onNodeWithTag(TAG_MENU_ACTIONS_SHOW_MORE, true).apply {
+            assertIsDisplayed()
+            onChildren().onFirst().assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun `test that audio call is hidden when offline and offline mode is disabled`() {
+        initComposeRuleContent(
+            ChatUiState(
+                chat = mock<ChatRoom> { on { ownPrivilege } doReturn ChatRoomPermission.Moderator },
+                isConnected = false,
+                isOfflineModeEnabled = false,
+            )
+        )
+        composeTestRule.onNodeWithTag(ChatRoomMenuAction.TEST_TAG_AUDIO_CALL_ACTION)
+            .assertDoesNotExist()
     }
 
     private fun initComposeRuleContent(state: ChatUiState) {

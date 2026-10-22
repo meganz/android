@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -138,14 +139,23 @@ private fun RowScope.OverflowDropDown(
             }
         ) {
             actions.forEach { (menuAction, onActionClick) ->
+                val actionEnabled = enabled && menuAction.enabled
                 DropdownMenuItem(
                     onClick = {
                         onActionClick()
                         showMoreMenu = false
                     },
-                    modifier = Modifier.testTag(menuAction.testTag)
+                    modifier = Modifier.testTag(menuAction.testTag),
+                    enabled = actionEnabled,
                 ) {
-                    Text(text = menuAction.getDescription())
+                    Text(
+                        text = menuAction.getDescription(),
+                        color = if (actionEnabled) {
+                            Color.Unspecified
+                        } else {
+                            DSTokens.colors.text.disabled
+                        },
+                    )
                 }
             }
         }

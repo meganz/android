@@ -24,6 +24,7 @@ class ChatListToolbarScreenshotTest {
                 isPresencePickerOpen = false,
                 isSearchAvailable = true,
                 hasArchivedChats = true,
+                areActionsEnabled = true,
                 navigationType = AppBarNavigationType.None,
                 onPresenceClick = {},
                 onSearchClick = {},
@@ -44,6 +45,7 @@ class ChatListToolbarScreenshotTest {
                 isPresencePickerOpen = true,
                 isSearchAvailable = true,
                 hasArchivedChats = true,
+                areActionsEnabled = true,
                 navigationType = AppBarNavigationType.None,
                 onPresenceClick = {},
                 onSearchClick = {},
@@ -64,6 +66,7 @@ class ChatListToolbarScreenshotTest {
                 isPresencePickerOpen = false,
                 isSearchAvailable = false,
                 hasArchivedChats = false,
+                areActionsEnabled = true,
                 navigationType = AppBarNavigationType.None,
                 onPresenceClick = {},
                 onSearchClick = {},
@@ -101,6 +104,27 @@ class ChatListToolbarScreenshotTest {
         }
     }
 
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun ChatListToolbarWithDisabledActions() {
+        AndroidThemeForPreviews {
+            ChatListTopAppBar(
+                chatStatus = ChatStatus.NoNetworkConnection,
+                isPresencePickerOpen = false,
+                isSearchAvailable = true,
+                hasArchivedChats = true,
+                areActionsEnabled = false,
+                navigationType = AppBarNavigationType.None,
+                onPresenceClick = {},
+                onSearchClick = {},
+                onArchivedClick = {},
+                onOpenLinkClick = {},
+                onDoNotDisturbClick = {},
+            )
+        }
+    }
+
     @Composable
     private fun ChatListToolbarWithPresence(chatStatus: ChatStatus) {
         ChatListTopAppBar(
@@ -108,6 +132,7 @@ class ChatListToolbarScreenshotTest {
             isPresencePickerOpen = false,
             isSearchAvailable = true,
             hasArchivedChats = true,
+            areActionsEnabled = true,
             navigationType = AppBarNavigationType.None,
             onPresenceClick = {},
             onSearchClick = {},

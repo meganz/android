@@ -305,6 +305,7 @@ class ChatViewModel @Inject constructor(
     init {
         getApiFeatureFlag()
         getCloudExplorerFeatureFlag()
+        getOfflineModeFeatureFlag()
         checkUsersCallLimitReminders()
         getMyUserHandle()
         checkGeolocation()
@@ -335,6 +336,15 @@ class ChatViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    private fun getOfflineModeFeatureFlag() {
+        viewModelScope.launch {
+            val enabled = runCatching {
+                getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1)
+            }.onFailure { Timber.e(it) }.getOrDefault(false)
+            _state.update { state -> state.copy(isOfflineModeEnabled = enabled) }
         }
     }
 

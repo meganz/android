@@ -35,6 +35,8 @@ sealed interface ChatListUiState {
      * @property isDoNotDisturbEnabled Whether every chat is currently silenced, driving whether the
      * do-not-disturb toolbar action offers to unmute instead of a mute period.
      * @property meetingTooltip Onboarding tooltip still owed to the user on the Meetings tab.
+     * @property isOfflineMode Whether the app is offline with Offline Mode on. The list stays
+     * readable, but everything that needs the server is withheld.
      */
     data class Data(
         val chats: ChatListTabState,
@@ -47,5 +49,19 @@ sealed interface ChatListUiState {
         val chatStatus: ChatStatus?,
         val isDoNotDisturbEnabled: Boolean,
         val meetingTooltip: MeetingTooltipItem,
-    ) : ChatListUiState
+        val isOfflineMode: Boolean = false,
+    ) : ChatListUiState {
+
+        /**
+         * Whether the toolbar actions can be used. Search, open link and do not disturb all need
+         * the server, so while offline they stay visible and are shown disabled.
+         */
+        val areActionsEnabled = !isOfflineMode
+
+        /**
+         * Whether actions that need the server are offered: starting a chat or meeting, inviting a
+         * contact, and selecting rooms to act on them in bulk.
+         */
+        val canActOnRooms = !isOfflineMode
+    }
 }

@@ -9,6 +9,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -193,8 +194,16 @@ class MenuViewModel @Inject constructor(
                     navigationBarSections = navigationBarSections,
                 )
             }.collect { myAccountItems ->
+                val offlineAvailableDestinations = myAccountItems
+                    .filter { isAvailableOffline(it) }
+                    .map { it.destination::class }
+                    .toImmutableSet()
                 _uiState.update {
-                    it.copy(myAccountItems = myAccountItems, privacySuiteItems = privacySuiteItems)
+                    it.copy(
+                        myAccountItems = myAccountItems,
+                        privacySuiteItems = privacySuiteItems,
+                        offlineAvailableDestinations = offlineAvailableDestinations,
+                    )
                 }
             }
         }
@@ -223,6 +232,17 @@ class MenuViewModel @Inject constructor(
         emit(NavigationBarSections(emptyList(), emptySet()))
     }
 
+    /**
+     * Whether the row stays usable without a connection: either always, or because the feature
+     * that makes it usable offline is on.
+     */
+    private suspend fun isAvailableOffline(item: NavDrawerItem): Boolean =
+        item.availableOffline || runCatching {
+            item.offlineFeature?.let { getFeatureFlagValueUseCase(it) } == true
+        }.onFailure {
+            Timber.e(it, "Error reading the offline feature of row ${item.title}")
+        }.getOrDefault(false)
+
     private fun navigationBarSections(
         enabledItems: Set<MainNavItem>,
         preference: NavigationItemsPreference?,
@@ -246,6 +266,7 @@ class MenuViewModel @Inject constructor(
                     title = item.label,
                     badge = item.badge,
                     availableOffline = item.availableOffline,
+                    offlineFeature = item.offlineFeature,
                     analyticsEventIdentifier = item.drawerAnalyticsEventIdentifier,
                 )
             }
