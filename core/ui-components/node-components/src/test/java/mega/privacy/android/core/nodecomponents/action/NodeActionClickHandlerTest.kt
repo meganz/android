@@ -1,9 +1,9 @@
 package mega.privacy.android.core.nodecomponents.action
 
 import android.content.Context
+import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.navigation3.runtime.NavKey
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,7 +13,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.menu.MenuAction
-import mega.privacy.android.analytics.test.AnalyticsTestRule
+import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.core.nodecomponents.action.clickhandler.AddToActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.AddToAlbumActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.AddToPlaylistActionClickHandler
@@ -51,7 +51,12 @@ import mega.privacy.android.core.nodecomponents.action.clickhandler.VersionsActi
 import mega.privacy.android.core.nodecomponents.action.clickhandler.ViewInFolderActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.info.FileNodeInfoOpener
 import mega.privacy.android.core.nodecomponents.action.info.OfflineNodeInfoOpener
+import mega.privacy.android.core.nodecomponents.action.share.CloudNodeShareStrategy
+import mega.privacy.android.core.nodecomponents.action.share.OfflineNodeShareStrategy
+import mega.privacy.android.core.nodecomponents.action.share.ShareIntentLauncher
+import mega.privacy.android.core.nodecomponents.action.share.ZipFileNodeShareStrategy
 import mega.privacy.android.core.nodecomponents.di.NodeInfoOpenerModule
+import mega.privacy.android.core.nodecomponents.di.NodeShareStrategyModule
 import mega.privacy.android.core.nodecomponents.dialog.delete.MoveToRubbishOrDeleteDialogArgs
 import mega.privacy.android.core.nodecomponents.dialog.leaveshare.LeaveShareDialogNavKey
 import mega.privacy.android.core.nodecomponents.mapper.NodeHandlesToJsonMapper
@@ -98,6 +103,7 @@ import mega.privacy.android.core.nodecomponents.sheet.changelabel.ChangeLabelBot
 import mega.privacy.android.core.nodecomponents.sheet.changelabel.ChangeLabelBottomSheetMultiple
 import mega.privacy.android.domain.entity.ShareData
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeShareContentUri
 import mega.privacy.android.domain.entity.node.NodeNameCollisionType
 import mega.privacy.android.domain.entity.node.NodeNameCollisionsResult
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -138,19 +144,19 @@ import mega.privacy.android.navigation.destination.ShareLinkNavKey
 import mega.privacy.android.shared.nodes.dialog.removelink.RemoveNodeLinkDialogNavKey
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import mega.privacy.android.navigation.destination.SyncNewFolderNavKey
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.NullSource
 import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.ArgumentMatchers.anyList
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
-import org.mockito.kotlin.clearInvocations
-import org.mockito.kotlin.description
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -162,9 +168,25 @@ import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.File
 
-@RunWith(AndroidJUnit4::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class NodeActionClickHandlerTest {
+
+    companion object {
+        @JvmField
+        @RegisterExtension
+        val analyticsExtension = AnalyticsTestExtension()
+
+        /**
+         * Reads the constants from the companion with reflection, so that a new built-in node source
+         * is also checked by the tests that use this list.
+         */
+        @JvmStatic
+        private fun builtInNodeSourceTypes(): List<NodeSourceType> =
+            NodeSourceType.Companion::class.java.declaredMethods
+                .filter { it.parameterCount == 0 && it.returnType == NodeSourceType::class.java }
+                .map { it.invoke(NodeSourceType.Companion) as NodeSourceType }
+    }
+
     private val testScope = TestScope(UnconfinedTestDispatcher())
     private val mockContext = mock<Context>()
     private val mockNavigationHandler = mock<NavigationHandler>()
@@ -281,10 +303,7 @@ class NodeActionClickHandlerTest {
         addToAlbumLauncher = mockAddToAlbumLauncher
     )
 
-    @get:Rule
-    val analyticsRule = AnalyticsTestRule()
-
-    @Before
+    @BeforeEach
     fun setUp() {
         // Reset mocks
         whenever(mockViewModel.uiState).thenReturn(MutableStateFlow(NodeActionState()))
@@ -305,7 +324,7 @@ class NodeActionClickHandlerTest {
         }
     }
 
-    @After
+    @AfterEach
     fun resetMocks() {
         reset(
             mockContext,
@@ -878,37 +897,29 @@ class NodeActionClickHandlerTest {
     }
 
     @Test
-    fun `test that DownloadAction single node handle calls downloadZipFile when the node is a zip file node from any node source`() {
-        val action = DownloadActionClickHandler()
-        val menuAction = mock<DownloadMenuAction>()
-        val zipNode = ZipFileTypedNode(File("archive.zip"))
-        val sources = builtInNodeSourceTypes() + null
-        assertThat(sources).containsAtLeast(
+    fun `test that builtInNodeSourceTypes returns the built-in node sources`() {
+        assertThat(builtInNodeSourceTypes()).containsAtLeast(
             NodeSourceType.CLOUD_DRIVE,
             NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
         )
-
-        sources.forEach { source ->
-            clearInvocations(mockViewModel)
-            whenever(mockViewModel.getNodeSourceType()).thenReturn(source)
-
-            action.handle(menuAction, zipNode, mockSingleNodeActionProvider)
-
-            verify(mockViewModel, description("node source ${source?.value}"))
-                .downloadZipFile(node = zipNode, withStartMessage = false)
-            verify(mockViewModel, never().description("node source ${source?.value}"))
-                .downloadNode(any())
-        }
     }
 
-    /**
-     * Reads the constants from the companion with reflection, so that a new built-in node source
-     * is also checked by the tests that use this list.
-     */
-    private fun builtInNodeSourceTypes(): List<NodeSourceType> =
-        NodeSourceType.Companion::class.java.declaredMethods
-            .filter { it.parameterCount == 0 && it.returnType == NodeSourceType::class.java }
-            .map { it.invoke(NodeSourceType.Companion) as NodeSourceType }
+    @ParameterizedTest(name = "node source {0}")
+    @MethodSource("builtInNodeSourceTypes")
+    @NullSource
+    fun `test that DownloadAction single node handle calls downloadZipFile when the node is a zip file node from any node source`(
+        source: NodeSourceType?,
+    ) {
+        val action = DownloadActionClickHandler()
+        val menuAction = mock<DownloadMenuAction>()
+        val zipNode = ZipFileTypedNode(File("archive.zip"))
+        whenever(mockViewModel.getNodeSourceType()).thenReturn(source)
+
+        action.handle(menuAction, zipNode, mockSingleNodeActionProvider)
+
+        verify(mockViewModel).downloadZipFile(node = zipNode, withStartMessage = false)
+        verify(mockViewModel, never()).downloadNode(any())
+    }
 
     @Test
     fun `test that DownloadAction single node handle calls downloadNode when the zip file source node is not a zip file node`() {
@@ -1566,17 +1577,37 @@ class NodeActionClickHandlerTest {
         verify(mockMegaNavigator, never()).openAuthenticityCredentialsActivity(any(), any(), any())
     }
 
+    private fun shareActionClickHandler(): ShareActionClickHandler {
+        val shareIntentLauncher = ShareIntentLauncher(mockNodeShareContentUrisIntentMapper)
+        val cloudNodeShareStrategy = CloudNodeShareStrategy(
+            getLocalFilePathUseCase = mockGetLocalFilePathUseCase,
+            exportNodesUseCase = mockExportNodeUseCase,
+            shareIntentLauncher = shareIntentLauncher,
+            supportedSourceTypes = NodeShareStrategyModule.provideCloudNodeShareSources(),
+        )
+        return ShareActionClickHandler(
+            strategies = NodeShareStrategyModule.provideNodeShareStrategies(
+                cloudNodeShareStrategy = cloudNodeShareStrategy,
+                offlineNodeShareStrategy = OfflineNodeShareStrategy(
+                    exportNodesUseCase = mockExportNodeUseCase,
+                    getOfflineNodeInformationByNodeIdUseCase = mockGetOfflineNodeInformationByNodeIdUseCase,
+                    getOfflineFileUseCase = mockGetOfflineFileUseCase,
+                    monitorConnectivityUseCase = mockMonitorConnectivityUseCase,
+                    shareIntentLauncher = shareIntentLauncher,
+                ),
+                zipFileNodeShareStrategy = ZipFileNodeShareStrategy(
+                    cloudNodeShareStrategy = cloudNodeShareStrategy,
+                    shareIntentLauncher = shareIntentLauncher,
+                ),
+            ),
+            cloudNodeShareStrategy = cloudNodeShareStrategy,
+        )
+    }
+
     // ShareAction Tests
     @Test
     fun `test ShareAction canHandle returns true for ShareMenuAction`() {
-        val action = ShareActionClickHandler(
-            mockGetLocalFilePathUseCase,
-            mockExportNodeUseCase,
-            mockGetOfflineNodeInformationByNodeIdUseCase,
-            mockGetOfflineFileUseCase,
-            mockNodeShareContentUrisIntentMapper,
-            mockMonitorConnectivityUseCase
-        )
+        val action = shareActionClickHandler()
         val menuAction = mock<ShareMenuAction>()
 
         assertThat(action.canHandle(menuAction)).isTrue()
@@ -1584,14 +1615,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test ShareAction single node handle calls getLocalFilePathUseCase`() = runTest {
-        val action = ShareActionClickHandler(
-            mockGetLocalFilePathUseCase,
-            mockExportNodeUseCase,
-            mockGetOfflineNodeInformationByNodeIdUseCase,
-            mockGetOfflineFileUseCase,
-            mockNodeShareContentUrisIntentMapper,
-            mockMonitorConnectivityUseCase
-        )
+        val action = shareActionClickHandler()
         val menuAction = mock<ShareMenuAction>()
 
         whenever(mockGetLocalFilePathUseCase(any())).thenReturn("/test/path")
@@ -1604,14 +1628,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test ShareAction single node handle collects connectivity before NonCancellable for offline source`() =
         runTest {
-            val action = ShareActionClickHandler(
-                mockGetLocalFilePathUseCase,
-                mockExportNodeUseCase,
-                mockGetOfflineNodeInformationByNodeIdUseCase,
-                mockGetOfflineFileUseCase,
-                mockNodeShareContentUrisIntentMapper,
-                mockMonitorConnectivityUseCase
-            )
+            val action = shareActionClickHandler()
             val menuAction = mock<ShareMenuAction>()
 
             whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.OFFLINE)
@@ -1628,14 +1645,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test ShareAction single node handle does not collect connectivity for non-offline source`() =
         runTest {
-            val action = ShareActionClickHandler(
-                mockGetLocalFilePathUseCase,
-                mockExportNodeUseCase,
-                mockGetOfflineNodeInformationByNodeIdUseCase,
-                mockGetOfflineFileUseCase,
-                mockNodeShareContentUrisIntentMapper,
-                mockMonitorConnectivityUseCase
-            )
+            val action = shareActionClickHandler()
             val menuAction = mock<ShareMenuAction>()
 
             whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.CLOUD_DRIVE)
@@ -1650,14 +1660,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test ShareAction single node handle calls dismiss even when share throws exception`() =
         runTest {
-            val action = ShareActionClickHandler(
-                mockGetLocalFilePathUseCase,
-                mockExportNodeUseCase,
-                mockGetOfflineNodeInformationByNodeIdUseCase,
-                mockGetOfflineFileUseCase,
-                mockNodeShareContentUrisIntentMapper,
-                mockMonitorConnectivityUseCase
-            )
+            val action = shareActionClickHandler()
             val menuAction = mock<ShareMenuAction>()
 
             whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.CLOUD_DRIVE)
@@ -1672,14 +1675,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test ShareAction single node handle falls through to link sharing when local file does not exist`() =
         runTest {
-            val action = ShareActionClickHandler(
-                mockGetLocalFilePathUseCase,
-                mockExportNodeUseCase,
-                mockGetOfflineNodeInformationByNodeIdUseCase,
-                mockGetOfflineFileUseCase,
-                mockNodeShareContentUrisIntentMapper,
-                mockMonitorConnectivityUseCase
-            )
+            val action = shareActionClickHandler()
             val menuAction = mock<ShareMenuAction>()
 
             whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.CLOUD_DRIVE)
@@ -1703,14 +1699,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test ShareAction multi node handle collects connectivity before NonCancellable for offline source`() =
         runTest {
-            val action = ShareActionClickHandler(
-                mockGetLocalFilePathUseCase,
-                mockExportNodeUseCase,
-                mockGetOfflineNodeInformationByNodeIdUseCase,
-                mockGetOfflineFileUseCase,
-                mockNodeShareContentUrisIntentMapper,
-                mockMonitorConnectivityUseCase
-            )
+            val action = shareActionClickHandler()
             val menuAction = mock<ShareMenuAction>()
             val nodes = listOf(mockFileNode)
 
@@ -1722,6 +1711,102 @@ class NodeActionClickHandlerTest {
             testScope.advanceUntilIdle()
 
             verify(mockMonitorConnectivityUseCase).invoke()
+            verify(mockViewModel).dismiss()
+        }
+
+    @Test
+    fun `test that ShareAction single node handle shares the zip file when the source is the zip file source`() =
+        runTest {
+            val file = File.createTempFile("share", ".mp4").apply { deleteOnExit() }
+            val zipNode = ZipFileTypedNode(file)
+            whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.MEDIA_PLAYER_ZIP_FILE)
+            whenever(mockNodeShareContentUrisIntentMapper(any(), any(), anyOrNull())).thenReturn(Intent())
+
+            shareActionClickHandler().handle(mock<ShareMenuAction>(), zipNode, mockSingleNodeActionProvider)
+            testScope.advanceUntilIdle()
+
+            verify(mockNodeShareContentUrisIntentMapper).invoke(
+                title = file.name,
+                content = NodeShareContentUri.LocalContentUris(listOf(file)),
+                mimeType = zipNode.type.mimeType,
+            )
+            verify(mockGetLocalFilePathUseCase, never()).invoke(any())
+            verify(mockViewModel).dismiss()
+        }
+
+    @Test
+    fun `test that ShareAction single node handle does not share when the zip file source node is not a zip file node`() =
+        runTest {
+            whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.MEDIA_PLAYER_ZIP_FILE)
+
+            shareActionClickHandler().handle(mock<ShareMenuAction>(), mockFileNode, mockSingleNodeActionProvider)
+            testScope.advanceUntilIdle()
+
+            verifyNoInteractions(mockNodeShareContentUrisIntentMapper)
+            verify(mockGetLocalFilePathUseCase, never()).invoke(any())
+            verify(mockViewModel).dismiss()
+        }
+
+    @Test
+    fun `test that ShareAction multi node handle shares as cloud nodes when the source is the zip file source`() =
+        runTest {
+            whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.MEDIA_PLAYER_ZIP_FILE)
+
+            shareActionClickHandler().handle(
+                mock<ShareMenuAction>(),
+                listOf(mockFileNode),
+                mockMultipleNodesActionProvider
+            )
+            testScope.advanceUntilIdle()
+
+            verify(mockGetLocalFilePathUseCase).invoke(mockFileNode)
+            verify(mockViewModel).dismiss()
+        }
+
+    @Test
+    fun `test that ShareAction single node handle exports the offline folder when connected`() =
+        runTest {
+            whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.OFFLINE)
+            whenever(mockMonitorConnectivityUseCase()).thenReturn(flowOf(true))
+
+            shareActionClickHandler().handle(mock<ShareMenuAction>(), mockFolderNode, mockSingleNodeActionProvider)
+            testScope.advanceUntilIdle()
+
+            verify(mockExportNodeUseCase).invoke(
+                nodeToExport = NodeId(456L),
+                expireTime = null,
+                callerName = "ShareActionClickHandler:single",
+            )
+            verify(mockViewModel).dismiss()
+        }
+
+    @Test
+    fun `test that ShareAction single node handle does not export the offline folder when not connected`() =
+        runTest {
+            whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.OFFLINE)
+            whenever(mockMonitorConnectivityUseCase()).thenReturn(flowOf(false))
+
+            shareActionClickHandler().handle(mock<ShareMenuAction>(), mockFolderNode, mockSingleNodeActionProvider)
+            testScope.advanceUntilIdle()
+
+            verifyNoInteractions(mockExportNodeUseCase)
+            verify(mockViewModel).dismiss()
+        }
+
+    @Test
+    fun `test that ShareAction multi node handle does not export offline folders when not connected`() =
+        runTest {
+            whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.OFFLINE)
+            whenever(mockMonitorConnectivityUseCase()).thenReturn(flowOf(false))
+
+            shareActionClickHandler().handle(
+                mock<ShareMenuAction>(),
+                listOf(mockFileNode, mockFolderNode),
+                mockMultipleNodesActionProvider
+            )
+            testScope.advanceUntilIdle()
+
+            verifyNoInteractions(mockExportNodeUseCase)
             verify(mockViewModel).dismiss()
         }
 
@@ -2098,14 +2183,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test ShareAction multiple nodes handle calls getLocalFilePathUseCase for first node`() =
         runTest {
-            val action = ShareActionClickHandler(
-                mockGetLocalFilePathUseCase,
-                mockExportNodeUseCase,
-                mockGetOfflineNodeInformationByNodeIdUseCase,
-                mockGetOfflineFileUseCase,
-                mockNodeShareContentUrisIntentMapper,
-                mockMonitorConnectivityUseCase
-            )
+            val action = shareActionClickHandler()
             val menuAction = mock<ShareMenuAction>()
             val nodes = listOf(mockFileNode, mockFolderNode)
 
@@ -2172,14 +2250,7 @@ class NodeActionClickHandlerTest {
             )
         ).isFalse()
         assertThat(
-            ShareActionClickHandler(
-                mockGetLocalFilePathUseCase,
-                mockExportNodeUseCase,
-                mockGetOfflineNodeInformationByNodeIdUseCase,
-                mockGetOfflineFileUseCase,
-                mockNodeShareContentUrisIntentMapper,
-                mockMonitorConnectivityUseCase
-            ).canHandle(wrongAction)
+            shareActionClickHandler().canHandle(wrongAction)
         ).isFalse()
         assertThat(RemoveShareActionClickHandler(mockNodeHandlesToJsonMapper).canHandle(wrongAction)).isFalse()
         assertThat(RemoveLinkActionClickHandler().canHandle(wrongAction)).isFalse()
