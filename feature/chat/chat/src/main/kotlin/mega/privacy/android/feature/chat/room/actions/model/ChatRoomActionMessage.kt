@@ -50,4 +50,23 @@ sealed interface ChatRoomActionMessage {
      * The user could not leave the chat room.
      */
     data object LeaveChatFailed : ChatRoomActionMessage
+
+    /**
+     * Files were copied to the cloud drive, or some or all of them could not be copied.
+     *
+     * @property totalCount Number of files that were copied or that failed. The files with a name
+     * collision are not counted.
+     * @property errorCount Number of files that could not be copied.
+     */
+    data class Imported(val totalCount: Int, val errorCount: Int) : ChatRoomActionMessage
+
+    /**
+     * The files could not be added to the cloud drive.
+     */
+    data object ImportFailed : ChatRoomActionMessage
+
+    /**
+     * The file is not available offline anymore.
+     */
+    data object RemovedFromOffline : ChatRoomActionMessage
 }

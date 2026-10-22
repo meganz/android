@@ -3,6 +3,7 @@ package mega.privacy.android.feature.chat.room.actions.model
 import androidx.compose.runtime.Stable
 import de.palm.composestateevents.StateEventWithContent
 import kotlinx.collections.immutable.ImmutableList
+import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
 
 /**
@@ -25,12 +26,15 @@ sealed interface ChatRoomActionsUiState {
      * when the sheet is not shown.
      * @property actionEvent Carries what the screen must do for a message action.
      * @property messageEvent Carries the outcome of a message action that the screen shows.
+     * @property transferEvent Carries a download of the files of messages, which the transfers
+     * implementation starts. The transfer handler shows all the messages about the download.
      */
     data class Data(
         val areTransfersPaused: Boolean,
         val reactionsInfo: ReactionsInfo?,
         val actionEvent: StateEventWithContent<ChatRoomActionEvent>,
         val messageEvent: StateEventWithContent<ChatRoomActionMessage>,
+        val transferEvent: StateEventWithContent<TransferTriggerEvent>,
     ) : ChatRoomActionsUiState
 }
 

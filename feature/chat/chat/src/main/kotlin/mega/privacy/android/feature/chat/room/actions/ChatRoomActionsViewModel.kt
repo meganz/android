@@ -28,10 +28,17 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.chat.messages.ContactAttachmentMessage
+import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
 import mega.privacy.android.domain.entity.contacts.InviteContactRequest
+import mega.privacy.android.domain.entity.node.NodeNameCollision
+import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.exception.NotEnoughQuotaMegaException
+import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.exception.chat.CreateChatException
+import mega.privacy.android.domain.exception.node.ForeignNodeException
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.chat.GetShareChatNodesUseCase
 import mega.privacy.android.domain.usecase.chat.LeaveChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorLeaveChatUseCase
 import mega.privacy.android.domain.usecase.chat.message.GetChatFromContactMessagesUseCase
@@ -43,6 +50,10 @@ import mega.privacy.android.domain.usecase.chat.message.reactions.DeleteReaction
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFullNameUseCase
 import mega.privacy.android.domain.usecase.contact.InviteContactWithHandleUseCase
+import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.ImportTypedNodesUseCase
+import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
@@ -55,6 +66,7 @@ import mega.privacy.android.feature.chat.room.actions.model.MessageAction
 import mega.privacy.android.feature.chat.room.actions.model.ReactionsInfo
 import mega.privacy.android.feature.chat.runCatchingCancellable
 import timber.log.Timber
+import java.util.UUID
 
 /**
  * Drives the actions on the messages of the chat room: which actions apply to the messages that
@@ -79,6 +91,11 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
     private val pauseTransfersQueueUseCase: PauseTransfersQueueUseCase,
     private val monitorLeaveChatUseCase: MonitorLeaveChatUseCase,
     private val leaveChatUseCase: LeaveChatUseCase,
+    private val getShareChatNodesUseCase: GetShareChatNodesUseCase,
+    private val getNodeContentUriUseCase: GetNodeContentUriUseCase,
+    private val isAvailableOfflineUseCase: IsAvailableOfflineUseCase,
+    private val removeOfflineNodeUseCase: RemoveOfflineNodeUseCase,
+    private val importTypedNodesUseCase: ImportTypedNodesUseCase,
     private val applicableMessageActionsMapper: ApplicableMessageActionsMapper,
     private val forwardMessagesResultMapper: ForwardMessagesResultMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -101,6 +118,8 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
         Channel<StateEventWithContent<ChatRoomActionEvent>>(Channel.BUFFERED)
     private val messageEventChannel =
         Channel<StateEventWithContent<ChatRoomActionMessage>>(Channel.BUFFERED)
+    private val transferEventChannel =
+        Channel<StateEventWithContent<TransferTriggerEvent>>(Channel.BUFFERED)
 
     init {
         // The request to leave comes from the chat room information screen, which is above the
@@ -119,12 +138,14 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
             monitorReactionsInfo(),
             actionEventChannel.receiveAsFlow().onStart { emit(consumed()) },
             messageEventChannel.receiveAsFlow().onStart { emit(consumed()) },
-        ) { areTransfersPaused, reactionsInfo, actionEvent, messageEvent ->
+            transferEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+        ) { areTransfersPaused, reactionsInfo, actionEvent, messageEvent, transferEvent ->
             ChatRoomActionsUiState.Data(
                 areTransfersPaused = areTransfersPaused,
                 reactionsInfo = reactionsInfo,
                 actionEvent = actionEvent,
                 messageEvent = messageEvent,
+                transferEvent = transferEvent,
             )
         }.catch { Timber.e(it, "Failed to observe the chat room actions") }
             .asUiStateFlow(viewModelScope, ChatRoomActionsUiState.Loading)
@@ -245,15 +266,150 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
             MessageAction.Invite -> invite(messages.filterIsInstance<ContactAttachmentMessage>())
             MessageAction.Retry -> retry(messages)
             MessageAction.ResumeTransfers -> resumeTransfers()
-            MessageAction.Select,
-            MessageAction.OpenWith,
-            MessageAction.Share,
-            MessageAction.Import,
-            MessageAction.SaveToDevice,
-            MessageAction.AvailableOffline,
-                -> Unit
+            MessageAction.OpenWith ->
+                messages.filterIsInstance<NodeAttachmentMessage>().firstOrNull()?.let(::openWith)
+
+            MessageAction.Share -> share(messages.filterIsInstance<NodeAttachmentMessage>())
+            MessageAction.Import -> messages.filterIsInstance<NodeAttachmentMessage>()
+                .takeIf { it.isNotEmpty() }
+                ?.let { sendActionEvent(ChatRoomActionEvent.PickImportFolder(it.toImmutableList())) }
+
+            MessageAction.SaveToDevice -> messages.filterIsInstance<NodeAttachmentMessage>()
+                .map { it.fileNode }
+                .takeIf { it.isNotEmpty() }
+                ?.let {
+                    sendTransferEvent(
+                        TransferTriggerEvent.StartDownloadNode(nodes = it, withStartMessage = true)
+                    )
+                }
+
+            MessageAction.AvailableOffline -> messages.filterIsInstance<NodeAttachmentMessage>()
+                .firstOrNull()?.let(::toggleAvailableOffline)
+
+            MessageAction.Select -> Unit
         }
     }
+
+    private fun sendTransferEvent(event: TransferTriggerEvent) {
+        transferEventChannel.trySend(triggered(event))
+    }
+
+    private fun openWith(message: NodeAttachmentMessage) {
+        viewModelScope.launch {
+            runCatchingCancellable { getNodeContentUriUseCase(message.fileNode) }
+                .onSuccess {
+                    sendActionEvent(
+                        ChatRoomActionEvent.OpenWith(it, message.fileNode.type.mimeType)
+                    )
+                }.onFailure { Timber.e(it, "Failed to get the content of the file") }
+        }
+    }
+
+    private fun share(messages: List<NodeAttachmentMessage>) {
+        if (messages.isEmpty()) return
+        val files = messages.map { it.fileNode }
+        viewModelScope.launch {
+            runCatchingCancellable { getShareChatNodesUseCase(files) }
+                .onSuccess { content ->
+                    val mimeType = files.map { it.type.mimeType }.distinct().singleOrNull()
+                        ?: ANY_MIME_TYPE
+                    // Several files get a generated title, because no file name describes all of
+                    // them.
+                    val title = files.singleOrNull()?.name ?: "${UUID.randomUUID()}.url"
+                    sendActionEvent(ChatRoomActionEvent.ShareFiles(content, title, mimeType))
+                }.onFailure { Timber.e(it, "Failed to share the files") }
+        }
+    }
+
+    private fun toggleAvailableOffline(message: NodeAttachmentMessage) {
+        val file = message.fileNode
+        viewModelScope.launch {
+            runCatchingCancellable {
+                if (isAvailableOfflineUseCase(file)) {
+                    removeOfflineNodeUseCase(file.id)
+                    messageEventChannel.send(triggered(ChatRoomActionMessage.RemovedFromOffline))
+                } else {
+                    sendTransferEvent(
+                        TransferTriggerEvent.StartDownloadForOffline(
+                            node = file,
+                            withStartMessage = true,
+                        )
+                    )
+                }
+            }.onFailure { Timber.e(it, "Failed to change the offline state of the file") }
+        }
+    }
+
+    /**
+     * Opens the PDF file of a message in the PDF viewer.
+     *
+     * @param message The message with the PDF file.
+     */
+    fun onOpenPdf(message: NodeAttachmentMessage) {
+        viewModelScope.launch {
+            runCatchingCancellable { getNodeContentUriUseCase(message.fileNode) }
+                .onSuccess { sendActionEvent(ChatRoomActionEvent.OpenPdf(message, it)) }
+                .onFailure { Timber.e(it, "Failed to get the content of the PDF file") }
+        }
+    }
+
+    /**
+     * Copies the files of the messages to the folder that the user selected in the cloud drive.
+     *
+     * @param messages The messages with the files to import.
+     * @param parentHandle Handle of the destination folder.
+     */
+    fun onImportFolderSelected(messages: Collection<NodeAttachmentMessage>, parentHandle: Long) {
+        if (messages.isEmpty()) return
+        applicationScope.launch {
+            runCatchingCancellable {
+                importTypedNodesUseCase(messages.map { it.fileNode }, parentHandle)
+            }.onSuccess { result ->
+                val totalCount = result.copySuccess + result.copyError
+                if (totalCount > 0) {
+                    messageEventChannel.send(
+                        triggered(ChatRoomActionMessage.Imported(totalCount, result.copyError))
+                    )
+                }
+                val collisions = result.conflictNodes.mapNotNull { collision ->
+                    messages.firstOrNull { it.fileNode.id.longValue == collision.nodeHandle }
+                        ?.let { collision.toChatCollision(it) }
+                }
+                if (collisions.isNotEmpty()) {
+                    sendActionEvent(
+                        ChatRoomActionEvent.ResolveNameCollisions(collisions.toImmutableList())
+                    )
+                }
+            }.onFailure {
+                Timber.e(it, "Failed to import the files")
+                when (it) {
+                    is ForeignNodeException ->
+                        sendActionEvent(ChatRoomActionEvent.ShowForeignStorageOverQuota)
+
+                    is QuotaExceededMegaException, is NotEnoughQuotaMegaException ->
+                        sendActionEvent(ChatRoomActionEvent.OpenStorageUpsell)
+
+                    else -> messageEventChannel.send(triggered(ChatRoomActionMessage.ImportFailed))
+                }
+            }
+        }
+    }
+
+    private fun NodeNameCollision.toChatCollision(message: NodeAttachmentMessage) =
+        NodeNameCollision.Chat(
+            collisionHandle = collisionHandle,
+            nodeHandle = nodeHandle,
+            name = name,
+            size = size,
+            childFolderCount = childFolderCount,
+            childFileCount = childFileCount,
+            lastModified = lastModified,
+            parentHandle = parentHandle,
+            isFile = isFile,
+            renameName = renameName,
+            chatId = message.chatId,
+            messageId = message.msgId,
+        )
 
     private fun sendActionEvent(event: ChatRoomActionEvent) {
         actionEventChannel.trySend(triggered(event))
@@ -445,8 +601,19 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
         messageEventChannel.trySend(consumed())
     }
 
+    /**
+     * Clears the download once the transfers implementation has received it.
+     */
+    fun onTransferEventConsumed() {
+        transferEventChannel.trySend(consumed())
+    }
+
     private data class ReactionsInfoRequest(
         val initialReaction: String,
         val reactions: List<UIReaction>,
     )
+
+    private companion object {
+        const val ANY_MIME_TYPE = "*/*"
+    }
 }

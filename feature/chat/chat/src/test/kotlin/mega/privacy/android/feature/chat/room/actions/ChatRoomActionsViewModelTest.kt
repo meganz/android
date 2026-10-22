@@ -16,11 +16,25 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.PdfFileTypeInfo
+import mega.privacy.android.domain.entity.UnknownFileTypeInfo
 import mega.privacy.android.domain.entity.chat.messages.ContactAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.ForwardResult
+import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
 import mega.privacy.android.domain.entity.contacts.InviteContactRequest
+import mega.privacy.android.domain.entity.node.ImportNodesResult
+import mega.privacy.android.domain.entity.node.NodeContentUri
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeNameCollision
+import mega.privacy.android.domain.entity.node.NodeShareContentUri
+import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
+import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.exception.NotEnoughQuotaMegaException
+import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.exception.chat.CreateChatException
+import mega.privacy.android.domain.exception.node.ForeignNodeException
+import mega.privacy.android.domain.usecase.chat.GetShareChatNodesUseCase
 import mega.privacy.android.domain.usecase.chat.LeaveChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorLeaveChatUseCase
 import mega.privacy.android.domain.usecase.chat.message.GetChatFromContactMessagesUseCase
@@ -32,6 +46,10 @@ import mega.privacy.android.domain.usecase.chat.message.reactions.DeleteReaction
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFullNameUseCase
 import mega.privacy.android.domain.usecase.contact.InviteContactWithHandleUseCase
+import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.ImportTypedNodesUseCase
+import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
@@ -51,6 +69,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
@@ -60,6 +79,7 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(CoroutineMainDispatcherExtension::class)
@@ -83,6 +103,11 @@ class ChatRoomActionsViewModelTest {
     private val pauseTransfersQueueUseCase = mock<PauseTransfersQueueUseCase>()
     private val monitorLeaveChatUseCase = mock<MonitorLeaveChatUseCase>()
     private val leaveChatUseCase = mock<LeaveChatUseCase>()
+    private val getShareChatNodesUseCase = mock<GetShareChatNodesUseCase>()
+    private val getNodeContentUriUseCase = mock<GetNodeContentUriUseCase>()
+    private val isAvailableOfflineUseCase = mock<IsAvailableOfflineUseCase>()
+    private val removeOfflineNodeUseCase = mock<RemoveOfflineNodeUseCase>()
+    private val importTypedNodesUseCase = mock<ImportTypedNodesUseCase>()
     private val applicableMessageActionsMapper = mock<ApplicableMessageActionsMapper>()
     private val forwardMessagesResultMapper = mock<ForwardMessagesResultMapper>()
 
@@ -109,6 +134,11 @@ class ChatRoomActionsViewModelTest {
             pauseTransfersQueueUseCase = pauseTransfersQueueUseCase,
             monitorLeaveChatUseCase = monitorLeaveChatUseCase,
             leaveChatUseCase = leaveChatUseCase,
+            getShareChatNodesUseCase = getShareChatNodesUseCase,
+            getNodeContentUriUseCase = getNodeContentUriUseCase,
+            isAvailableOfflineUseCase = isAvailableOfflineUseCase,
+            removeOfflineNodeUseCase = removeOfflineNodeUseCase,
+            importTypedNodesUseCase = importTypedNodesUseCase,
             applicableMessageActionsMapper = applicableMessageActionsMapper,
             forwardMessagesResultMapper = forwardMessagesResultMapper,
             applicationScope = applicationScope,
@@ -133,6 +163,11 @@ class ChatRoomActionsViewModelTest {
             pauseTransfersQueueUseCase,
             monitorLeaveChatUseCase,
             leaveChatUseCase,
+            getShareChatNodesUseCase,
+            getNodeContentUriUseCase,
+            isAvailableOfflineUseCase,
+            removeOfflineNodeUseCase,
+            importTypedNodesUseCase,
             applicableMessageActionsMapper,
             forwardMessagesResultMapper,
         )
@@ -622,6 +657,323 @@ class ChatRoomActionsViewModelTest {
         }
     }
 
+    @Test
+    fun `test that onMessageAction opens the file in another app when the action is open with`() =
+        runTest {
+            val message = fileMessage(id = MESSAGE_ID, nodeHandle = 10L)
+            val content = NodeContentUri.RemoteContentUri("http://127.0.0.1/file", true)
+            getNodeContentUriUseCase.stub {
+                onBlocking { invoke(message.fileNode) } doReturn content
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageAction(MessageAction.OpenWith, listOf(message))
+
+                assertThat(awaitActionEvent())
+                    .isEqualTo(ChatRoomActionEvent.OpenWith(content, PdfFileTypeInfo.mimeType))
+            }
+        }
+
+    @Test
+    fun `test that onMessageAction does not open the file when its content cannot be resolved`() =
+        runTest {
+            getNodeContentUriUseCase.stub { onBlocking { invoke(any()) } doThrow RuntimeException() }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageAction(MessageAction.OpenWith, listOf(fileMessage(id = 1L)))
+
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `test that onMessageAction shares one file with its name and type when the action is share`() =
+        runTest {
+            val message = fileMessage(id = 1L, name = "document.pdf")
+            val content = NodeShareContentUri.RemoteContentUris(listOf("link"))
+            getShareChatNodesUseCase.stub {
+                onBlocking { invoke(listOf(message.fileNode)) } doReturn content
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageAction(MessageAction.Share, listOf(message))
+
+                assertThat(awaitActionEvent()).isEqualTo(
+                    ChatRoomActionEvent.ShareFiles(content, "document.pdf", PdfFileTypeInfo.mimeType)
+                )
+            }
+        }
+
+    @Test
+    fun `test that onMessageAction shares several files with a generated title and any type`() =
+        runTest {
+            val messages = listOf(
+                fileMessage(id = 1L, nodeHandle = 10L),
+                fileMessage(id = 2L, nodeHandle = 20L, mimeType = "text/plain"),
+            )
+            val content = NodeShareContentUri.RemoteContentUris(listOf("a", "b"))
+            getShareChatNodesUseCase.stub { onBlocking { invoke(any()) } doReturn content }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageAction(MessageAction.Share, messages)
+
+                val actual = awaitActionEvent() as ChatRoomActionEvent.ShareFiles
+                assertThat(actual.content).isEqualTo(content)
+                assertThat(actual.mimeType).isEqualTo("*/*")
+                assertThat(actual.title).endsWith(".url")
+            }
+        }
+
+    @Test
+    fun `test that onMessageAction downloads the files when the action is save to device`() =
+        runTest {
+            val messages = listOf(fileMessage(id = 1L, nodeHandle = 10L), fileMessage(id = 2L))
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageAction(MessageAction.SaveToDevice, messages)
+
+                assertThat(awaitTransferEvent()).isEqualTo(
+                    TransferTriggerEvent.StartDownloadNode(
+                        nodes = messages.map { it.fileNode },
+                        withStartMessage = true,
+                    )
+                )
+            }
+        }
+
+    @Test
+    fun `test that onMessageAction downloads the file for offline when it is not available offline`() =
+        runTest {
+            val message = fileMessage(id = 1L)
+            isAvailableOfflineUseCase.stub { onBlocking { invoke(message.fileNode) } doReturn false }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageAction(MessageAction.AvailableOffline, listOf(message))
+
+                assertThat(awaitTransferEvent()).isEqualTo(
+                    TransferTriggerEvent.StartDownloadForOffline(
+                        node = message.fileNode,
+                        withStartMessage = true,
+                    )
+                )
+            }
+            verifyNoInteractions(removeOfflineNodeUseCase)
+        }
+
+    @Test
+    fun `test that onMessageAction removes the file from offline when it is available offline`() =
+        runTest {
+            val message = fileMessage(id = 1L, nodeHandle = 10L)
+            isAvailableOfflineUseCase.stub { onBlocking { invoke(message.fileNode) } doReturn true }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageAction(MessageAction.AvailableOffline, listOf(message))
+
+                assertThat(awaitMessageEvent()).isEqualTo(ChatRoomActionMessage.RemovedFromOffline)
+            }
+            verify(removeOfflineNodeUseCase).invoke(NodeId(10L))
+        }
+
+    @Test
+    fun `test that onMessageAction opens the folder picker when the action is import`() = runTest {
+        val messages = listOf(fileMessage(id = 1L))
+
+        underTest.uiState.test {
+            awaitDataState()
+            underTest.onMessageAction(MessageAction.Import, messages)
+
+            assertThat(awaitActionEvent())
+                .isEqualTo(ChatRoomActionEvent.PickImportFolder(messages.toImmutableList()))
+        }
+    }
+
+    @Test
+    fun `test that onOpenPdf opens the PDF viewer with the content of the file`() = runTest {
+        val message = fileMessage(id = MESSAGE_ID)
+        val content = NodeContentUri.LocalContentUri(File("/cache/document.pdf"))
+        getNodeContentUriUseCase.stub { onBlocking { invoke(message.fileNode) } doReturn content }
+
+        underTest.uiState.test {
+            awaitDataState()
+            underTest.onOpenPdf(message)
+
+            assertThat(awaitActionEvent()).isEqualTo(ChatRoomActionEvent.OpenPdf(message, content))
+        }
+    }
+
+    @Test
+    fun `test that onImportFolderSelected shows the copy result`() = runTest {
+        val messages = listOf(fileMessage(id = 1L, nodeHandle = 10L))
+        importTypedNodesUseCase.stub {
+            onBlocking { invoke(messages.map { it.fileNode }, PARENT_HANDLE) } doReturn
+                    ImportNodesResult(copySuccess = 2, copyError = 1, conflictNodes = emptyList())
+        }
+
+        underTest.uiState.test {
+            awaitDataState()
+            underTest.onImportFolderSelected(messages, PARENT_HANDLE)
+
+            assertThat(awaitMessageEvent())
+                .isEqualTo(ChatRoomActionMessage.Imported(totalCount = 3, errorCount = 1))
+        }
+    }
+
+    @Test
+    fun `test that onImportFolderSelected opens the name collisions with the chat and message of each file`() =
+        runTest {
+            val messages = listOf(
+                fileMessage(id = 1L, nodeHandle = 10L),
+                fileMessage(id = 2L, nodeHandle = 20L),
+            )
+            val collision = NodeNameCollision.Default(
+                collisionHandle = 30L,
+                nodeHandle = 20L,
+                name = "file.pdf",
+                size = 5L,
+                childFolderCount = 0,
+                childFileCount = 0,
+                lastModified = 6L,
+                parentHandle = PARENT_HANDLE,
+                isFile = true,
+            )
+            importTypedNodesUseCase.stub {
+                onBlocking { invoke(any(), any()) } doReturn
+                        ImportNodesResult(copySuccess = 0, copyError = 0, conflictNodes = listOf(collision))
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onImportFolderSelected(messages, PARENT_HANDLE)
+
+                assertThat(awaitActionEvent()).isEqualTo(
+                    ChatRoomActionEvent.ResolveNameCollisions(
+                        listOf(
+                            NodeNameCollision.Chat(
+                                collisionHandle = 30L,
+                                nodeHandle = 20L,
+                                name = "file.pdf",
+                                size = 5L,
+                                childFolderCount = 0,
+                                childFileCount = 0,
+                                lastModified = 6L,
+                                parentHandle = PARENT_HANDLE,
+                                isFile = true,
+                                chatId = CHAT_ID,
+                                messageId = 2L,
+                            )
+                        ).toImmutableList()
+                    )
+                )
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `test that onImportFolderSelected shows the foreign storage warning when the owner storage is full`() =
+        runTest {
+            importTypedNodesUseCase.stub {
+                onBlocking { invoke(any(), any()) } doThrow ForeignNodeException()
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onImportFolderSelected(listOf(fileMessage(id = 1L)), PARENT_HANDLE)
+
+                assertThat(awaitActionEvent())
+                    .isEqualTo(ChatRoomActionEvent.ShowForeignStorageOverQuota)
+            }
+        }
+
+    @Test
+    fun `test that onImportFolderSelected opens the storage upsell when the quota is exceeded`() =
+        runTest {
+            importTypedNodesUseCase.stub {
+                onBlocking { invoke(any(), any()) } doAnswer { throw QuotaExceededMegaException(1) }
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onImportFolderSelected(listOf(fileMessage(id = 1L)), PARENT_HANDLE)
+
+                assertThat(awaitActionEvent()).isEqualTo(ChatRoomActionEvent.OpenStorageUpsell)
+            }
+        }
+
+    @Test
+    fun `test that onImportFolderSelected opens the storage upsell when there is not enough quota`() =
+        runTest {
+            importTypedNodesUseCase.stub {
+                onBlocking { invoke(any(), any()) } doAnswer { throw NotEnoughQuotaMegaException(1, null) }
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onImportFolderSelected(listOf(fileMessage(id = 1L)), PARENT_HANDLE)
+
+                assertThat(awaitActionEvent()).isEqualTo(ChatRoomActionEvent.OpenStorageUpsell)
+            }
+        }
+
+    @Test
+    fun `test that onImportFolderSelected shows the import error when the import fails for another reason`() =
+        runTest {
+            importTypedNodesUseCase.stub {
+                onBlocking { invoke(any(), any()) } doThrow RuntimeException()
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onImportFolderSelected(listOf(fileMessage(id = 1L)), PARENT_HANDLE)
+
+                assertThat(awaitMessageEvent()).isEqualTo(ChatRoomActionMessage.ImportFailed)
+            }
+        }
+
+    @Test
+    fun `test that onTransferEventConsumed clears the transfer event`() = runTest {
+        underTest.uiState.test {
+            awaitDataState()
+            underTest.onMessageAction(MessageAction.SaveToDevice, listOf(fileMessage(id = 1L)))
+            awaitTransferEvent()
+
+            underTest.onTransferEventConsumed()
+
+            assertThat(awaitDataState().transferEvent)
+                .isInstanceOf(StateEventWithContentConsumed::class.java)
+        }
+    }
+
+    private fun fileMessage(
+        id: Long,
+        nodeHandle: Long = 1L,
+        name: String = "file.pdf",
+        mimeType: String = PdfFileTypeInfo.mimeType,
+    ): NodeAttachmentMessage {
+        val file = mock<ChatDefaultFile> {
+            on { this.id } doReturn NodeId(nodeHandle)
+            on { this.name } doReturn name
+            on { type } doReturn
+                    if (mimeType == PdfFileTypeInfo.mimeType) PdfFileTypeInfo
+                    else UnknownFileTypeInfo(mimeType = mimeType, extension = "txt")
+        }
+        return mock {
+            on { msgId } doReturn id
+            on { chatId } doReturn CHAT_ID
+            on { fileNode } doReturn file
+        }
+    }
+
+    private suspend fun ReceiveTurbine<ChatRoomActionsUiState>.awaitTransferEvent(): TransferTriggerEvent =
+        (awaitDataState { it.transferEvent is StateEventWithContentTriggered }.transferEvent
+                as StateEventWithContentTriggered).content
+
     private fun text(id: Long, content: String? = null, time: Long = 0L): TypedMessage =
         mock<TypedMessage> {
             on { msgId } doReturn id
@@ -670,5 +1022,6 @@ class ChatRoomActionsViewModelTest {
         const val OTHER_CHAT_ID = 5L
         const val CONTACT_HANDLE = 6L
         const val CONTACT_EMAIL = "contact@mega.nz"
+        const val PARENT_HANDLE = 7L
     }
 }

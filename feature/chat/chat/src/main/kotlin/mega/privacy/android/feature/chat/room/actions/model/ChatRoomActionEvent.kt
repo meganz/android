@@ -1,7 +1,11 @@
 package mega.privacy.android.feature.chat.room.actions.model
 
 import kotlinx.collections.immutable.ImmutableList
+import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
+import mega.privacy.android.domain.entity.node.NodeContentUri
+import mega.privacy.android.domain.entity.node.NodeNameCollision
+import mega.privacy.android.domain.entity.node.NodeShareContentUri
 
 /**
  * Something that the screen must do once for a message action, because it needs the screen: a
@@ -62,4 +66,68 @@ sealed interface ChatRoomActionEvent {
      * @property chatId Id of the chat.
      */
     data class OpenChat(val chatId: Long) : ChatRoomActionEvent
+
+    /**
+     * The files must be shared with other apps.
+     *
+     * @property content The files or the links to share.
+     * @property title Title of the share.
+     * @property mimeType MIME type of all the files, or a wildcard type when the files have
+     * different types.
+     */
+    data class ShareFiles(
+        val content: NodeShareContentUri,
+        val title: String,
+        val mimeType: String,
+    ) : ChatRoomActionEvent
+
+    /**
+     * The file must open in another app. The screen must start the chooser from
+     * `createOpenWithChooser`, so that MEGA is not offered.
+     *
+     * @property content The local file or the streaming link of the file.
+     * @property mimeType MIME type of the file.
+     */
+    data class OpenWith(val content: NodeContentUri, val mimeType: String) : ChatRoomActionEvent
+
+    /**
+     * The PDF viewer must open the file of the message.
+     *
+     * @property message The message with the PDF file.
+     * @property content The local file or the streaming link of the PDF file.
+     */
+    data class OpenPdf(
+        val message: NodeAttachmentMessage,
+        val content: NodeContentUri,
+    ) : ChatRoomActionEvent
+
+    /**
+     * The folder picker must open, so that the user selects where the files go in the cloud
+     * drive.
+     *
+     * @property messages The messages with the files to import.
+     */
+    data class PickImportFolder(
+        val messages: ImmutableList<NodeAttachmentMessage>,
+    ) : ChatRoomActionEvent
+
+    /**
+     * The name collision screen must open for the files that have the same name as a node in
+     * the destination folder.
+     *
+     * @property collisions The files with a name collision.
+     */
+    data class ResolveNameCollisions(
+        val collisions: ImmutableList<NodeNameCollision.Chat>,
+    ) : ChatRoomActionEvent
+
+    /**
+     * The storage upsell must open, because the cloud drive has not enough space for the files.
+     */
+    data object OpenStorageUpsell : ChatRoomActionEvent
+
+    /**
+     * The warning must show that the storage of the owner of the shared folder is full.
+     */
+    data object ShowForeignStorageOverQuota : ChatRoomActionEvent
 }
