@@ -1,0 +1,44 @@
+package mega.privacy.android.feature.chat.room.actions.model
+
+import androidx.compose.runtime.Stable
+import kotlinx.collections.immutable.ImmutableList
+import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
+
+/**
+ * State of the actions on the messages of the chat room.
+ */
+@Stable
+sealed interface ChatRoomActionsUiState {
+
+    /**
+     * The state is still being resolved.
+     */
+    data object Loading : ChatRoomActionsUiState
+
+    /**
+     * The state of the actions.
+     *
+     * @property areTransfersPaused True if the transfers are paused. The actions that apply to a
+     * pending attachment depend on it.
+     * @property reactionsInfo The reactions that the reactions information sheet shows, or null
+     * when the sheet is not shown.
+     */
+    data class Data(
+        val areTransfersPaused: Boolean,
+        val reactionsInfo: ReactionsInfo?,
+    ) : ChatRoomActionsUiState
+}
+
+/**
+ * The reactions of a message, with the names of the users who gave them.
+ *
+ * @property initialReaction The reaction that the sheet shows first.
+ * @property reactions The reactions of the message. The name of each user is the full name.
+ * @property myUserHandle Handle of the current user, so that the sheet can mark the reactions of
+ * the current user. Null if the handle could not be resolved.
+ */
+data class ReactionsInfo(
+    val initialReaction: String,
+    val reactions: ImmutableList<UIReaction>,
+    val myUserHandle: Long?,
+)
