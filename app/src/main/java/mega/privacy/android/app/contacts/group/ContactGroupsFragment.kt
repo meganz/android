@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import mega.privacy.android.app.R
+import mega.privacy.android.app.arch.extensions.collectFlow
 import mega.privacy.android.app.contacts.ContactsActivity
 import mega.privacy.android.app.contacts.group.adapter.ContactGroupsAdapter
 import mega.privacy.android.app.contacts.group.data.ContactGroupItem
@@ -77,16 +78,17 @@ class ContactGroupsFragment : Fragment() {
                 val allowAddParticipants =
                     intent.getBooleanExtra(AddContactActivity.ALLOW_ADD_PARTICIPANTS, false)
 
-                viewModel.getGroupChatRoom(contactsData, chatTitle, allowAddParticipants)
-                    .observe(viewLifecycleOwner) { chatId ->
-                        if (chatId == MEGACHAT_INVALID_HANDLE) {
-                            (requireActivity() as SnackbarShower).showSnackbar(
-                                getString(R.string.create_chat_error)
-                            )
-                        } else {
-                            openGroupChatScreen(chatId)
-                        }
+                viewLifecycleOwner.collectFlow(
+                    viewModel.getGroupChatRoom(contactsData, chatTitle, allowAddParticipants)
+                ) { chatId ->
+                    if (chatId == MEGACHAT_INVALID_HANDLE) {
+                        (requireActivity() as SnackbarShower).showSnackbar(
+                            getString(R.string.create_chat_error)
+                        )
+                    } else {
+                        openGroupChatScreen(chatId)
                     }
+                }
             }
     }
 
@@ -156,7 +158,7 @@ class ContactGroupsFragment : Fragment() {
     }
 
     private fun setupObservers() {
-        viewModel.getGroups().observe(viewLifecycleOwner, ::showGroups)
+        viewLifecycleOwner.collectFlow(viewModel.getGroups(), collectBlock = ::showGroups)
     }
 
     /**

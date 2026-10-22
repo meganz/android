@@ -1,15 +1,17 @@
 package mega.privacy.android.app.contacts.group
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.contacts.group.data.ContactGroupItem
 import mega.privacy.android.app.contacts.usecase.GetContactGroupsUseCase
-import mega.privacy.android.app.utils.notifyObserver
 import mega.privacy.android.domain.usecase.chat.CreateGroupChatRoomUseCase
 import nz.mega.sdk.MegaChatApiJava.MEGACHAT_INVALID_HANDLE
 import timber.log.Timber
@@ -26,8 +28,8 @@ class ContactGroupsViewModel @Inject constructor(
     private val createGroupChatRoomUseCase: CreateGroupChatRoomUseCase,
 ) : ViewModel() {
 
-    private val groups: MutableLiveData<List<ContactGroupItem>> = MutableLiveData()
-    private var queryString: String? = null
+    private val groups = MutableStateFlow<List<ContactGroupItem>?>(null)
+    private val queryString = MutableStateFlow<String?>(null)
 
     init {
         viewModelScope.launch {
@@ -41,18 +43,21 @@ class ContactGroupsViewModel @Inject constructor(
         }
     }
 
-    fun getGroups(): LiveData<List<ContactGroupItem>> =
-        groups.map { items ->
-            if (!queryString.isNullOrBlank()) {
-                items.filter { it.title.contains(queryString!!, true) }
+    /**
+     * Get the contact groups filtered by the current query.
+     * The flow emits nothing until the contact groups are loaded.
+     */
+    fun getGroups(): Flow<List<ContactGroupItem>> =
+        combine(groups.filterNotNull(), queryString) { items, query ->
+            if (!query.isNullOrBlank()) {
+                items.filter { it.title.contains(query, true) }
             } else {
                 items
             }
         }
 
     fun setQuery(query: String?) {
-        queryString = query
-        groups.takeIf { it.value != null }?.notifyObserver()
+        queryString.value = query
     }
 
     /**
@@ -60,14 +65,14 @@ class ContactGroupsViewModel @Inject constructor(
      *
      * @param contactsData List of contacts who will participate in the chat
      * @param chatTitle Title of the group chat room
-     * @return chat ID of the new group chat room
+     * @return Flow that emits the chat ID of the new group chat room one time only
      */
     fun getGroupChatRoom(
         contactsData: ArrayList<String>,
         chatTitle: String?,
         allowAddParticipants: Boolean,
-    ): LiveData<Long> {
-        val result = MutableLiveData<Long>()
+    ): Flow<Long> {
+        val result = Channel<Long>(Channel.CONFLATED)
         viewModelScope.launch {
             runCatching {
                 createGroupChatRoomUseCase(
@@ -78,13 +83,13 @@ class ContactGroupsViewModel @Inject constructor(
                     false
                 )
             }.onSuccess { chatId ->
-                result.value = chatId
+                result.send(chatId)
             }.onFailure {
                 Timber.e(it)
-                result.value = MEGACHAT_INVALID_HANDLE
+                result.send(MEGACHAT_INVALID_HANDLE)
             }
         }
 
-        return result
+        return result.receiveAsFlow()
     }
 }
