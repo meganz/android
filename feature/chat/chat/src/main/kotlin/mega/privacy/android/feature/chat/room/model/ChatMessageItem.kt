@@ -13,7 +13,7 @@ import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
  * Each subtype is one row layout. The row content comes from the type of [message].
  */
 @Immutable
-sealed interface ChatMessageItem {
+sealed interface ChatMessageItem : ChatListItem {
 
     /**
      * The message of the row.
