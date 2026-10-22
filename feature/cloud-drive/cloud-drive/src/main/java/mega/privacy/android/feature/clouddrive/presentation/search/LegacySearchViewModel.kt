@@ -64,6 +64,7 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.nodes.paging.PagedNodes
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.search.presentation.model.SearchShellState
 import timber.log.Timber
@@ -99,12 +100,14 @@ class LegacySearchViewModel @AssistedInject constructor(
     private val getAllNodeTagsUseCase: GetAllNodeTagsUseCase,
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
     private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         SearchUiState(
             nodeSourceType = args.nodeSourceType,
             folderLinkUrl = args.folderLinkUrl,
+            sortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].sortOptions,
         )
     )
     val uiState = _uiState.asStateFlow()

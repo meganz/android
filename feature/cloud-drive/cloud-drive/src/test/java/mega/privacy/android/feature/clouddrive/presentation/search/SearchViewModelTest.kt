@@ -59,6 +59,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -102,6 +104,8 @@ class SearchViewModelTest {
     private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
     private val getPublicChildNodeFromIdUseCase = mock<GetPublicChildNodeFromIdUseCase>()
     private val getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val placeholder = LocalizedText.StringRes(sharedR.string.search_bar_placeholder_text)
     private val nodeUpdates = MutableSharedFlow<NodeChanges>(extraBufferCapacity = 8)
@@ -246,6 +250,7 @@ class SearchViewModelTest {
         getRootNodeIdUseCase = getRootNodeIdUseCase,
         getPublicChildNodeFromIdUseCase = getPublicChildNodeFromIdUseCase,
         getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
+        nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     ).also { createdViewModels += it }
 
     /** Keeps [SearchViewModel.uiState] collected so the pager's re-read gate is open */
@@ -268,6 +273,15 @@ class SearchViewModelTest {
         assertThat(underTest.uiState.value.nodesLoadingState).isEqualTo(NodesLoadingState.Idle)
         assertThat(underTest.uiState.value.isPreSearch).isTrue()
         assertThat(underTest.uiState.value.isPaged).isTrue()
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the node source policy`() = runTest {
+        val underTest = createViewModel(NodeSourceType.INCOMING_SHARES)
+
+        assertThat(underTest.uiState.value.sortOptions).isEqualTo(
+            nodeSourceUiPolicyRegistry[NodeSourceType.INCOMING_SHARES].sortOptions
+        )
     }
 
     @Test

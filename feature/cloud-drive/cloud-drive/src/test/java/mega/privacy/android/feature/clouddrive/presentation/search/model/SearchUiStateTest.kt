@@ -58,7 +58,7 @@ class SearchUiStateTest {
             NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
             NodeSourceType.ZIP_BROWSER,
         ).forEach { sourceType ->
-            val state = SearchUiState(nodeSourceType = sourceType)
+            val state = SearchUiState(sortOptions = emptyList(), nodeSourceType = sourceType)
             assertThat(state.isFilterAllowed).isEqualTo(sourceType in allowed)
         }
     }
@@ -68,6 +68,7 @@ class SearchUiStateTest {
         val items = createTestItems(0)
 
         val state = SearchUiState(
+            sortOptions = emptyList(),
             paged = PagedNodes(items = items, loadState = PagedLoadState.Idle),
             searchedQuery = "test",
             isHiddenNodeSettingsLoading = false,
@@ -83,6 +84,7 @@ class SearchUiStateTest {
         val items = createTestItems(0)
 
         val state = SearchUiState(
+            sortOptions = emptyList(),
             paged = PagedNodes(items = items, loadState = PagedLoadState.FirstPage),
             searchedQuery = "test",
             isHiddenNodeSettingsLoading = false,
@@ -96,6 +98,7 @@ class SearchUiStateTest {
     @Test
     fun `test that isEmpty returns false when searchedQuery is empty`() {
         val state = SearchUiState(
+            sortOptions = emptyList(),
             paged = PagedNodes(loadState = PagedLoadState.Idle),
             searchedQuery = "",
             isHiddenNodeSettingsLoading = false
@@ -109,6 +112,7 @@ class SearchUiStateTest {
         val items = createTestItems(1)
 
         val state = SearchUiState(
+            sortOptions = emptyList(),
             paged = PagedNodes(items = items, loadState = PagedLoadState.Idle),
             isHiddenNodeSettingsLoading = false,
             showHiddenNodes = false,
@@ -121,6 +125,7 @@ class SearchUiStateTest {
     @Test
     fun `test that isPreSearch returns true when nothing was searched and searchText is empty`() {
         val state = SearchUiState(
+            sortOptions = emptyList(),
             searchText = "",
             searchedQuery = "",
         )
@@ -131,6 +136,7 @@ class SearchUiStateTest {
     @Test
     fun `test that isPreSearch returns true when nothing was searched and searchedQuery is empty`() {
         val state = SearchUiState(
+            sortOptions = emptyList(),
             searchText = "test",
             searchedQuery = "",
         )
@@ -141,6 +147,7 @@ class SearchUiStateTest {
     @Test
     fun `test that isPreSearch returns false when search has been performed`() {
         val state = SearchUiState(
+            sortOptions = emptyList(),
             searchText = "test",
             searchedQuery = "test",
             paged = PagedNodes(loadState = PagedLoadState.Idle),
@@ -152,6 +159,7 @@ class SearchUiStateTest {
     @Test
     fun `test that isPreSearch returns false when loading`() {
         val state = SearchUiState(
+            sortOptions = emptyList(),
             searchText = "test",
             searchedQuery = "",
             paged = PagedNodes(),
@@ -170,7 +178,7 @@ class SearchUiStateTest {
             createFileItem(id = 5L, type = StaticImageFileTypeInfo("image/png", "png")),
         )
 
-        val state = SearchUiState(paged = PagedNodes(items = items))
+        val state = SearchUiState(sortOptions = emptyList(), paged = PagedNodes(items = items))
 
         assertThat(state.visibleMediaNodeIds).containsExactly(30L, 20L, 5L).inOrder()
     }
@@ -187,7 +195,10 @@ class SearchUiStateTest {
         )
 
         expected.forEach { (loadState, nodesLoadingState) ->
-            val state = SearchUiState(paged = loadState?.let { PagedNodes(loadState = it) })
+            val state = SearchUiState(
+                sortOptions = emptyList(),
+                paged = loadState?.let { PagedNodes(loadState = it) },
+            )
             assertThat(state.nodesLoadingState).isEqualTo(nodesLoadingState)
         }
     }
@@ -195,6 +206,7 @@ class SearchUiStateTest {
     @Test
     fun `test that a failed first page shows the empty result once searched`() {
         val state = SearchUiState(
+            sortOptions = emptyList(),
             searchedQuery = "test",
             paged = PagedNodes(loadState = PagedLoadState.FirstPageFailed),
             isHiddenNodeSettingsLoading = false,
@@ -208,6 +220,7 @@ class SearchUiStateTest {
     fun `test that a failed later page keeps the rows and reports the failure`() {
         val items = createTestItems(2)
         val state = SearchUiState(
+            sortOptions = emptyList(),
             paged = PagedNodes(items = items, loadState = PagedLoadState.PageFailed),
         )
 

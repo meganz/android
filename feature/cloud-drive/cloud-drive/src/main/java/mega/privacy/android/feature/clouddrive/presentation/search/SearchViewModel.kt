@@ -73,6 +73,7 @@ import mega.privacy.android.shared.nodes.paging.NodeListPager
 import mega.privacy.android.shared.nodes.paging.NodeListPagerInputs
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.nodes.paging.PagedNodes
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.search.presentation.model.SearchShellState
 import timber.log.Timber
@@ -110,6 +111,7 @@ class SearchViewModel @AssistedInject constructor(
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
     private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
     val uiState: StateFlow<SearchUiState>
@@ -117,6 +119,7 @@ class SearchViewModel @AssistedInject constructor(
             SearchUiState(
                 nodeSourceType = args.nodeSourceType,
                 folderLinkUrl = args.folderLinkUrl,
+                sortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].sortOptions,
                 isPaged = true,
                 // The settings are part of the search key, so no row is shown before they are
                 // known, and the landing state has nothing to wait for

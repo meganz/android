@@ -58,6 +58,8 @@ import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -103,6 +105,8 @@ class LegacySearchViewModelTest {
     private val getAllNodeTagsUseCase: GetAllNodeTagsUseCase = mock()
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase = mock()
     private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase = mock()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val nodeSourceType = NodeSourceType.CLOUD_DRIVE
     private val parentHandle = 123L
     private val args = SearchViewModel.Args(
@@ -155,6 +159,7 @@ class LegacySearchViewModelTest {
         getAllNodeTagsUseCase = getAllNodeTagsUseCase,
         getRootNodeIdUseCase = getRootNodeIdUseCase,
         getPublicChildNodeFromIdUseCase = getPublicChildNodeFromIdUseCase,
+        nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
     private fun setupTestData(
@@ -199,6 +204,21 @@ class LegacySearchViewModelTest {
             ).thenReturn(LocalizedText.StringRes(sharedR.string.search_bar_placeholder_text))
         }
         whenever(monitorRecentSearchesUseCase()).thenReturn(flowOf(emptyList()))
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the node source policy`() = runTest {
+        val incomingSharesArgs = SearchViewModel.Args(
+            parentHandle = parentHandle,
+            nodeSourceType = NodeSourceType.INCOMING_SHARES
+        )
+        val underTest = createViewModel(incomingSharesArgs)
+
+        underTest.uiState.test {
+            assertThat(awaitItem().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.INCOMING_SHARES].sortOptions
+            )
+        }
     }
 
     @Test

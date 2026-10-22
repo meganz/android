@@ -16,6 +16,7 @@ import mega.privacy.android.domain.entity.search.TypeFilterOption
 import mega.privacy.android.feature.clouddrive.presentation.search.mapper.labelResId
 import mega.privacy.android.feature.clouddrive.presentation.search.mapper.titleResId
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.TypedNodeItem
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.nodes.paging.PagedNodes
@@ -28,6 +29,7 @@ import mega.privacy.android.shared.search.presentation.model.SearchShellState
  * UI state for search screen
  * @param searchText Current text in the search field
  * @param searchedQuery The last searched query
+ * @param sortOptions The sort options of the node source type
  * @param paged The results loaded so far, without the sensitive nodes that the hidden nodes
  * settings hide; null before the first search. A search that loads every result at once holds
  * them as one page with no more rows.
@@ -51,6 +53,7 @@ data class SearchUiState(
     val folderLinkUrl: String? = null,
     val selectedSortOrder: SortOrder = SortOrder.ORDER_DEFAULT_ASC,
     val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
+    val sortOptions: List<NodeSortOption>,
     val navigateBack: StateEvent = consumed,
     val placeholderText: LocalizedText = LocalizedText.Literal(""),
     val recentSearches: List<String> = emptyList(),
