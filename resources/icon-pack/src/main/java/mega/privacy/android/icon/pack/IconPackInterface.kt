@@ -203,6 +203,7 @@ interface IconPackInterface {
                 val HardDrive: ImageVector
                 val Heart: ImageVector
                 val HeartBroken: ImageVector
+                val Headphones: ImageVector
                 val HelpCircle: ImageVector
                 val Home: ImageVector
                 val Image01: ImageVector
@@ -225,6 +226,8 @@ interface IconPackInterface {
                 val Menu04: ImageVector
                 val MessageArrowUp: ImageVector
                 val MessageChatCircle: ImageVector
+                val Mic: ImageVector
+                val MicOff: ImageVector
                 val Minimize02: ImageVector
                 val MinusCircle: ImageVector
                 val MoreVertical: ImageVector
@@ -285,6 +288,7 @@ interface IconPackInterface {
                 val Video: ImageVector
                 val VideoJoin: ImageVector
                 val VideoPlus: ImageVector
+                val VideoOff: ImageVector
                 val VPN: ImageVector
                 val X: ImageVector
                 val XCircle: ImageVector

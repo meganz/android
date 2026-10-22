@@ -450,6 +450,16 @@ enum class ApiFeatures(
         experimentName = "chsf",
         description = "Enable the Compose version of the chat shared files screen",
         defaultValue = false,
+    ),
+
+    /**
+     * Opens the meeting pre-call screens (create, join and join as guest) as Compose destinations
+     * in the single activity instead of in the legacy meeting activity.
+     */
+    MeetingComposeFeature(
+        experimentName = "nmeet",
+        description = "Enable the Compose meeting pre-call screens in the single activity",
+        defaultValue = false,
     );
 
     companion object : FeatureFlagValueProvider {

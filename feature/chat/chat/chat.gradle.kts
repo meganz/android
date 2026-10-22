@@ -43,6 +43,7 @@ dependencies {
     implementation(lib.coil.compose)
     implementation(androidx.material3.window)
     implementation(androidx.bundles.compose.bom)
+    implementation(androidx.compose.activity)
     implementation(androidx.compose.runtime.retain)
     implementation(androidx.material3)
     implementation(androidx.hilt.navigation)

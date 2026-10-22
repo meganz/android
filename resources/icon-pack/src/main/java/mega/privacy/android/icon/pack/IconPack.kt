@@ -98,6 +98,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineFormatSquar
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineGearSixImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineGifImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineHardDriveImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineHeadphonesImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineHeartBrokenImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineHeartImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineHelpCircleImageVector
@@ -124,6 +125,8 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMenu01Image
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMenu04ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMessageArrowUpImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMessageChatCircleImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMicImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMicOffImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMinimize02ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMinusCircleImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMoreVerticalImageVector
@@ -185,6 +188,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineUsersImageV
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineVPNImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineVideoImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineVideoJoinImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineVideoOffImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineVideoPlusImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineVolumeImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineVolumeMaxImageVector
@@ -514,6 +518,9 @@ public object IconPack : IconPackInterface {
                 override val HardDrive: ImageVector by
                         lazy { createMediumThinOutlineHardDriveImageVector() }
 
+                override val Headphones: ImageVector by
+                        lazy { createMediumThinOutlineHeadphonesImageVector() }
+
                 override val Heart: ImageVector by
                         lazy { createMediumThinOutlineHeartImageVector() }
 
@@ -587,6 +594,11 @@ public object IconPack : IconPackInterface {
 
                 override val MessageChatCircle: ImageVector by
                         lazy { createMediumThinOutlineMessageChatCircleImageVector() }
+
+                override val Mic: ImageVector by lazy { createMediumThinOutlineMicImageVector() }
+
+                override val MicOff: ImageVector by
+                        lazy { createMediumThinOutlineMicOffImageVector() }
 
                 override val Minimize02: ImageVector by
                         lazy { createMediumThinOutlineMinimize02ImageVector() }
@@ -760,6 +772,9 @@ public object IconPack : IconPackInterface {
 
                 override val VideoJoin: ImageVector by
                         lazy { createMediumThinOutlineVideoJoinImageVector() }
+
+                override val VideoOff: ImageVector by
+                        lazy { createMediumThinOutlineVideoOffImageVector() }
 
                 override val VideoPlus: ImageVector by
                         lazy { createMediumThinOutlineVideoPlusImageVector() }
