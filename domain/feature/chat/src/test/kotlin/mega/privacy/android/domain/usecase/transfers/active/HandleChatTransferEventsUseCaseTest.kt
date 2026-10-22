@@ -1,5 +1,11 @@
 package mega.privacy.android.domain.usecase.transfers.active
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.chat.PendingMessageState
 import mega.privacy.android.domain.entity.chat.messages.pending.UpdatePendingMessageStateRequest
@@ -9,8 +15,12 @@ import mega.privacy.android.domain.entity.transfer.Transfer
 import mega.privacy.android.domain.entity.transfer.TransferAppData
 import mega.privacy.android.domain.entity.transfer.TransferEvent
 import mega.privacy.android.domain.entity.transfer.TransferType
+import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.chat.message.AttachNodeWithPendingMessageUseCase
 import mega.privacy.android.domain.usecase.chat.message.UpdatePendingMessageUseCase
+import mega.privacy.android.domain.usecase.file.IsPdfFileUseCase
+import mega.privacy.android.domain.usecase.transfers.uploads.SetNodeAttributesAfterUploadUseCase
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -18,13 +28,20 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class HandleChatTransferEventsUseCaseTest {
 
@@ -32,22 +49,136 @@ class HandleChatTransferEventsUseCaseTest {
 
     private val attachNodeWithPendingMessageUseCase = mock<AttachNodeWithPendingMessageUseCase>()
     private val updatePendingMessageUseCase = mock<UpdatePendingMessageUseCase>()
-
+    private val setNodeAttributesAfterUploadUseCase = mock<SetNodeAttributesAfterUploadUseCase>()
+    private val isPdfFileUseCase = mock<IsPdfFileUseCase>()
+    private val applicationScheduler = TestCoroutineScheduler()
+    private val applicationScope = CoroutineScope(UnconfinedTestDispatcher(applicationScheduler))
 
     @BeforeAll
     fun setUp() {
         underTest = HandleChatTransferEventsUseCase(
-            attachNodeWithPendingMessageUseCase,
-            updatePendingMessageUseCase,
+            attachNodeWithPendingMessageUseCase = attachNodeWithPendingMessageUseCase,
+            updatePendingMessageUseCase = updatePendingMessageUseCase,
+            setNodeAttributesAfterUploadUseCase = setNodeAttributesAfterUploadUseCase,
+            isPdfFileUseCase = isPdfFileUseCase,
+            applicationScope = applicationScope,
         )
     }
 
     @BeforeEach
-    fun cleanUp() {
+    fun cleanUp() = runTest {
         reset(
             attachNodeWithPendingMessageUseCase,
             updatePendingMessageUseCase,
+            setNodeAttributesAfterUploadUseCase,
+            isPdfFileUseCase,
         )
+        whenever(isPdfFileUseCase(any())) doReturn false
+    }
+
+    @AfterEach
+    fun tearDown() {
+        applicationScope.coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun `test that invoke sets the node attributes when a finish transfer event is received`() =
+        runTest {
+            val transfer = createFinishedChatTransfer()
+
+            underTest(TransferEvent.TransferFinishEvent(transfer, null))
+
+            verify(setNodeAttributesAfterUploadUseCase).invoke(
+                nodeHandle = NODE_HANDLE,
+                uriPath = UriPath(LOCAL_PATH),
+                appData = transfer.appData,
+            )
+        }
+
+    @Test
+    fun `test that invoke attaches the node before the node attributes are set when the file is not a PDF`() =
+        runTest {
+            val transfer = createFinishedChatTransfer()
+            whenever(setNodeAttributesAfterUploadUseCase(any(), any(), anyOrNull())) doSuspendableAnswer {
+                CompletableDeferred<Unit>().await()
+            }
+
+            underTest(TransferEvent.TransferFinishEvent(transfer, null))
+
+            verify(attachNodeWithPendingMessageUseCase).invoke(PENDING_MESSAGE_ID, NodeId(NODE_HANDLE))
+        }
+
+    @Test
+    fun `test that invoke attaches the node after the node attributes are set when the file is a PDF`() =
+        runTest {
+            val transfer = createFinishedChatTransfer()
+            val nodeAttributesSet = CompletableDeferred<Unit>()
+            whenever(isPdfFileUseCase(UriPath(LOCAL_PATH))) doReturn true
+            whenever(setNodeAttributesAfterUploadUseCase(any(), any(), anyOrNull())) doSuspendableAnswer {
+                nodeAttributesSet.await()
+            }
+
+            underTest(TransferEvent.TransferFinishEvent(transfer, null))
+
+            verify(attachNodeWithPendingMessageUseCase, never()).invoke(any(), any())
+
+            nodeAttributesSet.complete(Unit)
+
+            verify(attachNodeWithPendingMessageUseCase).invoke(PENDING_MESSAGE_ID, NodeId(NODE_HANDLE))
+        }
+
+    @Test
+    fun `test that invoke attaches the node when setting the node attributes times out and the file is a PDF`() =
+        runTest {
+            val transfer = createFinishedChatTransfer()
+            whenever(isPdfFileUseCase(UriPath(LOCAL_PATH))) doReturn true
+            whenever(setNodeAttributesAfterUploadUseCase(any(), any(), anyOrNull())) doSuspendableAnswer {
+                CompletableDeferred<Unit>().await()
+            }
+
+            underTest(TransferEvent.TransferFinishEvent(transfer, null))
+            applicationScheduler.advanceTimeBy(29.seconds)
+            applicationScheduler.runCurrent()
+
+            verify(attachNodeWithPendingMessageUseCase, never()).invoke(any(), any())
+
+            applicationScheduler.advanceTimeBy(2.seconds)
+            applicationScheduler.runCurrent()
+
+            verify(attachNodeWithPendingMessageUseCase).invoke(PENDING_MESSAGE_ID, NodeId(NODE_HANDLE))
+        }
+
+    @Test
+    fun `test that invoke attaches the node at once when checking if the file is a PDF fails`() =
+        runTest {
+            val transfer = createFinishedChatTransfer()
+            whenever(isPdfFileUseCase(UriPath(LOCAL_PATH))) doThrow RuntimeException()
+            whenever(setNodeAttributesAfterUploadUseCase(any(), any(), anyOrNull())) doSuspendableAnswer {
+                CompletableDeferred<Unit>().await()
+            }
+
+            underTest(TransferEvent.TransferFinishEvent(transfer, null))
+
+            verify(attachNodeWithPendingMessageUseCase).invoke(PENDING_MESSAGE_ID, NodeId(NODE_HANDLE))
+        }
+
+    @Test
+    fun `test that invoke attaches the node when setting the node attributes fails and the file is a PDF`() =
+        runTest {
+            val transfer = createFinishedChatTransfer()
+            whenever(isPdfFileUseCase(UriPath(LOCAL_PATH))) doReturn true
+            whenever(setNodeAttributesAfterUploadUseCase(any(), any(), anyOrNull())) doThrow RuntimeException()
+
+            underTest(TransferEvent.TransferFinishEvent(transfer, null))
+
+            verify(attachNodeWithPendingMessageUseCase).invoke(PENDING_MESSAGE_ID, NodeId(NODE_HANDLE))
+        }
+
+    private fun createFinishedChatTransfer() = mock<Transfer> {
+        on { transferType } doReturn TransferType.CHAT_UPLOAD
+        on { nodeHandle } doReturn NODE_HANDLE
+        on { localPath } doReturn LOCAL_PATH
+        on { appData } doReturn listOf(TransferAppData.ChatUpload(PENDING_MESSAGE_ID))
     }
 
     @Test
@@ -63,6 +194,7 @@ class HandleChatTransferEventsUseCaseTest {
         val transfer = mock<Transfer> {
             on { this.transferType } doReturn TransferType.CHAT_UPLOAD
             on { this.nodeHandle } doReturn nodeHandle
+            on { this.localPath } doReturn LOCAL_PATH
             on { this.appData } doReturn appData
         }
 
@@ -139,6 +271,7 @@ class HandleChatTransferEventsUseCaseTest {
         val transfer = mock<Transfer> {
             on { this.transferType } doReturn TransferType.CHAT_UPLOAD
             on { this.nodeHandle } doReturn nodeHandle
+            on { this.localPath } doReturn LOCAL_PATH
             on { this.appData } doReturn appData
         }
         VerifyCallsAfterTransferEvent(
@@ -241,6 +374,7 @@ class HandleChatTransferEventsUseCaseTest {
             on { it.appData } doReturn appData
             on { it.isAlreadyTransferred } doReturn true
             on { it.nodeHandle } doReturn nodeHandle
+            on { it.localPath } doReturn LOCAL_PATH
         }
         VerifyCallsAfterTransferEvent(
             name = "testAttachAlreadyUploaded",
@@ -363,5 +497,11 @@ class HandleChatTransferEventsUseCaseTest {
         this.forEach {
             it.verifyCalls()
         }
+    }
+
+    private companion object {
+        const val PENDING_MESSAGE_ID = 1230L
+        const val NODE_HANDLE = 4560L
+        const val LOCAL_PATH = "content://file.pdf"
     }
 }

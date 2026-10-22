@@ -62,7 +62,7 @@ class HandleUploadTransferEventsUseCase @Inject constructor(
         applicationScope.launch {
             withContext(NonCancellable) {
                 events.filter { event ->
-                    (event.transfer.transferType == TransferType.GENERAL_UPLOAD || event.transfer.transferType == TransferType.CHAT_UPLOAD)
+                    event.transfer.transferType == TransferType.GENERAL_UPLOAD
                             && event is TransferEvent.TransferFinishEvent
                             && event.error == null
                 }.forEach { event ->

@@ -56,24 +56,22 @@ class HandleUploadTransferEventsUseCaseTest {
         )
     }
 
-    @ParameterizedTest
-    @EnumSource(value = TransferType::class, names = ["GENERAL_UPLOAD", "CHAT_UPLOAD"])
-    fun `test that set node attributes use case is invoked when a finish transfer event is received`(
-        transferType: TransferType,
-    ) = runTest(testDispatcher) {
-        val transfer = createTransferMock(transferType)
-        val finishEvent = TransferEvent.TransferFinishEvent(transfer, null)
+    @Test
+    fun `test that set node attributes use case is invoked when a finish transfer event is received`() =
+        runTest(testDispatcher) {
+            val transfer = createTransferMock(TransferType.GENERAL_UPLOAD)
+            val finishEvent = TransferEvent.TransferFinishEvent(transfer, null)
 
-        underTest(finishEvent)
+            underTest(finishEvent)
 
-        advanceUntilIdle()
+            advanceUntilIdle()
 
-        verify(setNodeAttributesAfterUploadUseCase)(
-            nodeHandle = transfer.nodeHandle,
-            uriPath = UriPath(transfer.localPath),
-            appData = transfer.appData
-        )
-    }
+            verify(setNodeAttributesAfterUploadUseCase)(
+                nodeHandle = transfer.nodeHandle,
+                uriPath = UriPath(transfer.localPath),
+                appData = transfer.appData
+            )
+        }
 
     @Test
     fun `test that set node attributes use case is invoked for each correct transfer only when multiple finish transfer events are received`() =
@@ -85,12 +83,9 @@ class HandleUploadTransferEventsUseCaseTest {
             val finishUploadEvent = TransferEvent.TransferFinishEvent(uploadTransfer, null)
             val finishChatEvent = TransferEvent.TransferFinishEvent(chatTransfer, null)
             val finishUploadEventError = TransferEvent.TransferFinishEvent(uploadTransfer2, mock())
-            val finishEventsOk = listOf(
-                finishUploadEvent,
-                finishChatEvent,
-            )
+            val finishEventsOk = listOf(finishUploadEvent)
 
-            underTest(*finishEventsOk.toTypedArray() + finishUploadEventError)
+            underTest(*finishEventsOk.toTypedArray() + finishChatEvent + finishUploadEventError)
 
             // Advance the dispatcher to allow the background processing to complete
             advanceUntilIdle()
@@ -108,10 +103,10 @@ class HandleUploadTransferEventsUseCaseTest {
     @ParameterizedTest
     @EnumSource(
         value = TransferType::class,
-        names = ["GENERAL_UPLOAD", "CHAT_UPLOAD"],
+        names = ["GENERAL_UPLOAD"],
         mode = EnumSource.Mode.EXCLUDE
     )
-    fun `test that not upload transfer events are filtered out`(
+    fun `test that not general upload transfer events are filtered out`(
         transferType: TransferType,
     ) = runTest(testDispatcher) {
         val transfer = createTransferMock(transferType)
