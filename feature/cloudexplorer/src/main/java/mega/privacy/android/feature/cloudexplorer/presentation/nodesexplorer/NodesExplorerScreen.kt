@@ -386,7 +386,14 @@ internal fun previewNodeExplorerData(
     navigateBack = consumed,
     folderName = LocalizedText.Literal(""),
     isRoot = true,
-    sortOptions = NodeSortOption.getOptionsForSourceType(nodeSourceType),
+    sortOptions = listOf(
+        NodeSortOption.Name,
+        NodeSortOption.Favourite,
+        NodeSortOption.Label,
+        NodeSortOption.Created,
+        NodeSortOption.Modified,
+        NodeSortOption.Size,
+    ),
 )
 
 internal const val NODES_EXPLORER_VIEW_TAG = "nodes_explorer_view"

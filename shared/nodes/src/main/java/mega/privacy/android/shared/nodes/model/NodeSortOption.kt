@@ -1,7 +1,6 @@
 package mega.privacy.android.shared.nodes.model
 
 import androidx.annotation.StringRes
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.shared.resources.R as sharedR
 
@@ -44,82 +43,6 @@ enum class NodeSortOption(
         sharedR.string.action_sort_by_link_created,
         defaultSortDirection = SortDirection.Descending,
     );
-
-    /**
-     * Get available sort options based on the node source type
-     */
-    companion object {
-        fun getOptionsForSourceType(sourceType: NodeSourceType) = when (sourceType) {
-            NodeSourceType.INCOMING_SHARES -> listOf(
-                Name,
-                Created,
-                Modified,
-                Size
-            )
-
-            NodeSourceType.OUTGOING_SHARES -> listOf(
-                Name,
-                Favourite,
-                Label,
-                ShareCreated,
-                Modified,
-                Size
-            )
-
-            NodeSourceType.LINKS -> listOf(
-                Name,
-                Favourite,
-                Label,
-                LinkCreated,
-                Modified,
-                Size
-            )
-
-            NodeSourceType.OFFLINE -> listOf(
-                Name,
-                Size,
-                Modified
-            )
-
-            NodeSourceType.CLOUD_DRIVE -> listOf(
-                Name,
-                Favourite,
-                Label,
-                Created,
-                Modified,
-                Size
-            )
-
-            NodeSourceType.RUBBISH_BIN -> listOf(
-                Name,
-                Favourite,
-                Label,
-                Created,
-                Modified,
-                Size
-            )
-
-            NodeSourceType.VIDEO_PLAYLISTS -> listOf(
-                Name,
-                Created,
-                Modified
-            )
-
-            NodeSourceType.CONTINUE_WHERE_LEFT_OFF -> listOf(
-                Name,
-                LastAccessed,
-            )
-
-            else -> listOf(
-                Name,
-                Favourite,
-                Label,
-                Created,
-                Modified,
-                Size
-            )
-        }
-    }
 }
 
 data class NodeSortConfiguration(

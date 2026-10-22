@@ -43,11 +43,9 @@ class NodeSourceUiPolicyModuleTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("builtInTypes")
-    fun `test that sortOptions matches NodeSortOption getOptionsForSourceType`(
-        type: NodeSourceType,
-    ) {
+    fun `test that sortOptions matches the sort options of each source`(type: NodeSourceType) {
         assertThat(registry[type].sortOptions)
-            .containsExactlyElementsIn(NodeSortOption.getOptionsForSourceType(type))
+            .containsExactlyElementsIn(expectedSortOptions(type))
             .inOrder()
     }
 
@@ -67,8 +65,61 @@ class NodeSourceUiPolicyModuleTest {
         val expectedSourceType = if (type in sharedTypes) NodeSourceType.CLOUD_DRIVE else type
 
         assertThat(registry[type].folderSortOptions)
-            .containsExactlyElementsIn(NodeSortOption.getOptionsForSourceType(expectedSourceType))
+            .containsExactlyElementsIn(expectedSortOptions(expectedSourceType))
             .inOrder()
+    }
+
+    private fun expectedSortOptions(type: NodeSourceType): List<NodeSortOption> = when (type) {
+        NodeSourceType.INCOMING_SHARES -> listOf(
+            NodeSortOption.Name,
+            NodeSortOption.Created,
+            NodeSortOption.Modified,
+            NodeSortOption.Size,
+        )
+
+        NodeSourceType.OUTGOING_SHARES -> listOf(
+            NodeSortOption.Name,
+            NodeSortOption.Favourite,
+            NodeSortOption.Label,
+            NodeSortOption.ShareCreated,
+            NodeSortOption.Modified,
+            NodeSortOption.Size,
+        )
+
+        NodeSourceType.LINKS -> listOf(
+            NodeSortOption.Name,
+            NodeSortOption.Favourite,
+            NodeSortOption.Label,
+            NodeSortOption.LinkCreated,
+            NodeSortOption.Modified,
+            NodeSortOption.Size,
+        )
+
+        NodeSourceType.OFFLINE -> listOf(
+            NodeSortOption.Name,
+            NodeSortOption.Size,
+            NodeSortOption.Modified,
+        )
+
+        NodeSourceType.VIDEO_PLAYLISTS -> listOf(
+            NodeSortOption.Name,
+            NodeSortOption.Created,
+            NodeSortOption.Modified,
+        )
+
+        NodeSourceType.CONTINUE_WHERE_LEFT_OFF -> listOf(
+            NodeSortOption.Name,
+            NodeSortOption.LastAccessed,
+        )
+
+        else -> listOf(
+            NodeSortOption.Name,
+            NodeSortOption.Favourite,
+            NodeSortOption.Label,
+            NodeSortOption.Created,
+            NodeSortOption.Modified,
+            NodeSortOption.Size,
+        )
     }
 
     /**

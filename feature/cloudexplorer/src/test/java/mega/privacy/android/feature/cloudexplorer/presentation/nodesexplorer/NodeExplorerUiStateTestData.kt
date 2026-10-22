@@ -25,7 +25,14 @@ internal fun nodeExplorerDataState(
     navigateBack: StateEvent = consumed,
     folderName: LocalizedText = LocalizedText.Literal(""),
     isRoot: Boolean = true,
-    sortOptions: List<NodeSortOption> = NodeSortOption.getOptionsForSourceType(nodeSourceType),
+    sortOptions: List<NodeSortOption> = listOf(
+        NodeSortOption.Name,
+        NodeSortOption.Favourite,
+        NodeSortOption.Label,
+        NodeSortOption.Created,
+        NodeSortOption.Modified,
+        NodeSortOption.Size,
+    ),
 ) = NodeExplorerUiState.Data(
     currentFolderId = currentFolderId,
     nodeSourceType = nodeSourceType,

@@ -5,7 +5,6 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.SearchRoot
 import mega.privacy.android.domain.entity.node.SortOrderPreference
-import mega.privacy.android.domain.entity.node.isSharedSource
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
@@ -52,8 +51,14 @@ class NodeSourcePolicyModuleTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("builtInTypes")
-    fun `test that isShared matches isSharedSource`(type: NodeSourceType) {
-        assertThat(registry[type].isShared).isEqualTo(type.isSharedSource())
+    fun `test that isShared is true only for shares and links`(type: NodeSourceType) {
+        val sharedTypes = setOf(
+            NodeSourceType.INCOMING_SHARES,
+            NodeSourceType.OUTGOING_SHARES,
+            NodeSourceType.LINKS,
+        )
+
+        assertThat(registry[type].isShared).isEqualTo(type in sharedTypes)
     }
 
     @ParameterizedTest(name = "{0}")
