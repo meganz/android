@@ -51,6 +51,7 @@ import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -70,6 +71,7 @@ class VideosTabViewModel @Inject constructor(
     private val nodeSourceTypeToViewTypeMapper: NodeSourceTypeToViewTypeMapper,
     private val getNodeContentUriByHandleUseCase: GetNodeContentUriByHandleUseCase,
     private val getFileTypeInfoByNameUseCase: GetFileTypeInfoByNameUseCase,
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
     private val queryFlow = MutableStateFlow<String?>(null)
     private val selectedVideoIdsFlow = MutableStateFlow<List<Long>>(emptyList())
@@ -168,6 +170,7 @@ class VideosTabViewModel @Inject constructor(
                 allVideoEntities = uiEntities,
                 query = query,
                 selectedSortConfiguration = sortOrderPair,
+                sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.VIDEOS].sortOptions,
                 showHiddenItems = showHiddenItems,
                 selectedTypedNodes = videoNodes.filter { it.id.longValue in selectedItems }
             )

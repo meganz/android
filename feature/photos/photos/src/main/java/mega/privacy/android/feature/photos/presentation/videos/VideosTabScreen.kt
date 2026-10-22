@@ -49,7 +49,6 @@ import mega.privacy.android.shared.nodes.components.SortBottomSheet
 import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.components.TagsRow
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.DurationFilterAllDurationsClickedEvent
 import mega.privacy.mobile.analytics.event.DurationFilterBetween10and60SecondsClickedEvent
@@ -265,7 +264,7 @@ internal fun VideosTabScreen(
                         SortBottomSheet(
                             modifier = Modifier.testTag(VIDEO_TAB_SORT_BOTTOM_SHEET_TEST_TAG),
                             title = stringResource(sharedR.string.action_sort_by_header),
-                            options = NodeSortOption.getOptionsForSourceType(NodeSourceType.CLOUD_DRIVE),
+                            options = uiState.sortOptions,
                             sheetState = sortBottomSheetState,
                             selectedSort = SortBottomSheetResult(
                                 sortOptionItem = uiState.selectedSortConfiguration.sortOption,

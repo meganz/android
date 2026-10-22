@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.feature.photos.presentation.videos.model.VideoUiEntity
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption
 
 
 @Stable
@@ -16,6 +17,7 @@ sealed interface VideosTabUiState {
      * @property allVideoEntities the all video items
      * @property query the search query
      * @property selectedSortConfiguration the selected sort configuration
+     * @property sortOptions the sort options that the sort bottom sheet shows
      * @property selectedTypedNodes the selected typed node list
      * @property showHiddenItems whether to show hidden items
      */
@@ -23,6 +25,7 @@ sealed interface VideosTabUiState {
         val allVideoEntities: List<VideoUiEntity> = emptyList(),
         val query: String? = null,
         val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
+        val sortOptions: List<NodeSortOption>,
         val selectedTypedNodes: List<TypedNode> = emptyList(),
         val showHiddenItems: Boolean = false,
     ) : VideosTabUiState {

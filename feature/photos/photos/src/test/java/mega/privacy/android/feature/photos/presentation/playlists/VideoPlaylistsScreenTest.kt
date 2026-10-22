@@ -17,6 +17,9 @@ import mega.privacy.android.feature.photos.presentation.playlists.model.VideoPla
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.shared.nodes.components.SORT_ORDER_TAG
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Created
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Modified
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Name
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,8 +33,10 @@ class VideoPlaylistsScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val sortOptions = listOf(Name, Created, Modified)
+
     private fun setComposeContent(
-        uiState: VideoPlaylistsTabUiState = VideoPlaylistsTabUiState.Data(),
+        uiState: VideoPlaylistsTabUiState = VideoPlaylistsTabUiState.Data(sortOptions = sortOptions),
         videoPlaylistEditState: VideoPlaylistEditState = VideoPlaylistEditState(),
         showVideoPlaylistRemovedDialog: Boolean = false,
         onSortNodes: (NodeSortConfiguration) -> Unit = {},
@@ -102,6 +107,7 @@ class VideoPlaylistsScreenTest {
     fun `test that empty view is displayed as expected`() {
         setComposeContent(
             uiState = VideoPlaylistsTabUiState.Data(
+                sortOptions = sortOptions,
                 videoPlaylistEntities = emptyList()
             )
         )
@@ -119,6 +125,7 @@ class VideoPlaylistsScreenTest {
         val video = createVideoPlaylistUiEntity(1L)
         setComposeContent(
             uiState = VideoPlaylistsTabUiState.Data(
+                sortOptions = sortOptions,
                 videoPlaylistEntities = listOf(video)
             )
         )
@@ -136,6 +143,7 @@ class VideoPlaylistsScreenTest {
         val video = createVideoPlaylistUiEntity(1L)
         setComposeContent(
             uiState = VideoPlaylistsTabUiState.Data(
+                sortOptions = sortOptions,
                 videoPlaylistEntities = listOf(video)
             ),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
@@ -150,6 +158,7 @@ class VideoPlaylistsScreenTest {
         val onSortNodes = mock<(NodeSortConfiguration) -> Unit>()
         setComposeContent(
             uiState = VideoPlaylistsTabUiState.Data(
+                sortOptions = sortOptions,
                 videoPlaylistEntities = listOf(video)
             ),
             onSortNodes = onSortNodes
@@ -170,6 +179,7 @@ class VideoPlaylistsScreenTest {
         val video = createVideoPlaylistUiEntity(1L)
         setComposeContent(
             uiState = VideoPlaylistsTabUiState.Data(
+                sortOptions = sortOptions,
                 videoPlaylistEntities = listOf(video)
             ),
             showVideoPlaylistRemovedDialog = true
@@ -183,6 +193,7 @@ class VideoPlaylistsScreenTest {
         val video = createVideoPlaylistUiEntity(1L)
         setComposeContent(
             uiState = VideoPlaylistsTabUiState.Data(
+                sortOptions = sortOptions,
                 videoPlaylistEntities = listOf(video)
             ),
             videoPlaylistEditState = VideoPlaylistEditState(
@@ -198,6 +209,7 @@ class VideoPlaylistsScreenTest {
         val video = createVideoPlaylistUiEntity(1L)
         setComposeContent(
             uiState = VideoPlaylistsTabUiState.Data(
+                sortOptions = sortOptions,
                 videoPlaylistEntities = listOf(video)
             )
         )

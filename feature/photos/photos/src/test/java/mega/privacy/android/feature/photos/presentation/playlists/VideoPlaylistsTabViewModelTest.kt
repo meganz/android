@@ -18,6 +18,8 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
@@ -25,6 +27,7 @@ import mega.privacy.android.domain.entity.TextFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.videosection.SystemVideoPlaylist
@@ -89,6 +92,8 @@ class VideoPlaylistsTabViewModelTest {
     private val createVideoPlaylistUseCase = mock<CreateVideoPlaylistUseCase>()
     private val getNextDefaultAlbumNameUseCase = mock<GetNextDefaultAlbumNameUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     private val expectedId = NodeId(1L)
     private val expectedPlaylist = VideoPlaylistUiEntity(
@@ -125,6 +130,7 @@ class VideoPlaylistsTabViewModelTest {
         createVideoPlaylistUseCase = createVideoPlaylistUseCase,
         getNextDefaultAlbumNameUseCase = getNextDefaultAlbumNameUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+        nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
     @ParameterizedTest(name = "when the cloud explorer flag is {0}")
@@ -324,6 +330,19 @@ class VideoPlaylistsTabViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the video playlists policy`() = runTest {
+        stubInitialValues()
+        underTest.uiState
+            .filterIsInstance<VideoPlaylistsTabUiState.Data>()
+            .test {
+                assertThat(awaitItem().sortOptions).isEqualTo(
+                    nodeSourceUiPolicyRegistry[NodeSourceType.VIDEO_PLAYLISTS].sortOptions
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
+    }
 
     @Test
     fun `test that Data state is returned if values found`() = runTest {

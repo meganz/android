@@ -18,6 +18,12 @@ import mega.privacy.android.feature.photos.presentation.videos.model.VideoUiEnti
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.shared.nodes.components.SORT_ORDER_TAG
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Created
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Favourite
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Label
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Modified
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Name
+import mega.privacy.android.shared.nodes.model.NodeSortOption.Size
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +38,8 @@ class VideosTabScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val sortOptions = listOf(Name, Favourite, Label, Created, Modified, Size)
+
     val testVideoType = VideoFileTypeInfo(
         extension = "mp4",
         mimeType = "video/mp4",
@@ -39,7 +47,7 @@ class VideosTabScreenTest {
     )
 
     private fun setComposeContent(
-        uiState: VideosTabUiState = VideosTabUiState.Data(),
+        uiState: VideosTabUiState = VideosTabUiState.Data(sortOptions = sortOptions),
         videosSelectionUiState: VideosTabUiState.Selection = VideosTabUiState.Selection(),
         onClick: (item: VideoUiEntity) -> Unit = {},
         onLongClick: (item: VideoUiEntity) -> Unit = {},
@@ -81,6 +89,7 @@ class VideosTabScreenTest {
     fun `test that empty view is displayed as expected`() {
         setComposeContent(
             uiState = VideosTabUiState.Data(
+                sortOptions = sortOptions,
                 allVideoEntities = emptyList()
             )
         )
@@ -99,6 +108,7 @@ class VideosTabScreenTest {
         val video = createVideoUiEntity(1L)
         setComposeContent(
             uiState = VideosTabUiState.Data(
+                sortOptions = sortOptions,
                 allVideoEntities = listOf(video)
             )
         )
@@ -118,6 +128,7 @@ class VideosTabScreenTest {
         val video = createVideoUiEntity(1L)
         setComposeContent(
             uiState = VideosTabUiState.Data(
+                sortOptions = sortOptions,
                 allVideoEntities = listOf(video)
             ),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
@@ -130,7 +141,7 @@ class VideosTabScreenTest {
     @Test
     fun `test that Location VideosFilterBottomSheet is displayed after location filter button is clicked`() {
         setComposeContent(
-            uiState = VideosTabUiState.Data()
+            uiState = VideosTabUiState.Data(sortOptions = sortOptions)
         )
 
         composeTestRule.onNodeWithTag(
@@ -144,7 +155,7 @@ class VideosTabScreenTest {
     @Test
     fun `test that Duration VideosFilterBottomSheet is displayed after duration filter button is clicked`() {
         setComposeContent(
-            uiState = VideosTabUiState.Data()
+            uiState = VideosTabUiState.Data(sortOptions = sortOptions)
         )
 
         composeTestRule.onNodeWithTag(
@@ -161,6 +172,7 @@ class VideosTabScreenTest {
         val onSortNodes = mock<(NodeSortConfiguration) -> Unit>()
         setComposeContent(
             uiState = VideosTabUiState.Data(
+                sortOptions = sortOptions,
                 allVideoEntities = listOf(video),
             ),
             onSortNodes = onSortNodes

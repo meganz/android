@@ -30,7 +30,6 @@ import mega.android.core.ui.modifiers.calculateSafeBottomPadding
 import mega.android.core.ui.modifiers.excludingBottomPadding
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.entity.videosection.PlaylistType
 import mega.privacy.android.feature.photos.components.EditVideoPlaylistDialog
@@ -49,7 +48,6 @@ import mega.privacy.android.shared.nodes.components.NodeHeaderItem
 import mega.privacy.android.shared.nodes.components.SortBottomSheet
 import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.MediaScreenCreateVideoPlaylistDialogConfirmedEvent
 import mega.privacy.mobile.analytics.event.MediaScreenCreateVideoPlaylistDialogDismissedEvent
@@ -310,7 +308,7 @@ internal fun VideoPlaylistsTabScreen(
                     SortBottomSheet(
                         modifier = Modifier.testTag(VIDEO_PLAYLISTS_TAB_SORT_BOTTOM_SHEET_TEST_TAG),
                         title = stringResource(sharedR.string.action_sort_by_header),
-                        options = NodeSortOption.getOptionsForSourceType(NodeSourceType.VIDEO_PLAYLISTS),
+                        options = uiState.sortOptions,
                         sheetState = sortBottomSheetState,
                         selectedSort = SortBottomSheetResult(
                             sortOptionItem = uiState.selectedSortConfiguration.sortOption,

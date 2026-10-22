@@ -24,6 +24,7 @@ import mega.privacy.android.domain.entity.TextFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedVideoNode
@@ -80,6 +81,8 @@ class VideosTabViewModelTest {
     private val monitorHiddenNodesEnabledUseCase = mock<MonitorHiddenNodesEnabledUseCase>()
     private val getFileTypeInfoByNameUseCase = mock<GetFileTypeInfoByNameUseCase>()
     private val nodeSortConfigurationUiMapper = NodeSortConfigurationUiMapper()
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val expectedId = NodeId(1L)
     private val expectedVideo = VideoUiEntity(
         id = expectedId,
@@ -110,10 +113,11 @@ class VideosTabViewModelTest {
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
             monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
             nodeSourceTypeToViewTypeMapper = NodeSourceTypeToViewTypeMapper(
-                NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
+                nodeSourceUiPolicyRegistry
             ),
             getNodeContentUriByHandleUseCase = getNodeContentUriByHandleUseCase,
             getFileTypeInfoByNameUseCase = getFileTypeInfoByNameUseCase,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         )
     }
 
@@ -171,6 +175,17 @@ class VideosTabViewModelTest {
         }
         underTest.uiState.test {
             assertThat(awaitItem()).isInstanceOf(VideosTabUiState.Loading::class.java)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that sortOptions is the sortOptions of the videos policy`() = runTest {
+        stubInitialValues()
+        underTest.uiState.filterIsInstance<VideosTabUiState.Data>().test {
+            assertThat(awaitItem().sortOptions).isEqualTo(
+                nodeSourceUiPolicyRegistry[NodeSourceType.VIDEOS].sortOptions
+            )
             cancelAndIgnoreRemainingEvents()
         }
     }
