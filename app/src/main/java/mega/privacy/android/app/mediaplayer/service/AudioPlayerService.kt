@@ -63,6 +63,8 @@ import mega.privacy.android.app.appstate.global.quota.TransferOverQuotaSource
 import mega.privacy.android.app.mediaplayer.AudioPlayQueueBuilder
 import mega.privacy.android.app.mediaplayer.AudioPlayQueueFilterDiff
 import mega.privacy.android.app.mediaplayer.isStreamingOverQuotaError
+import mega.privacy.android.app.mediaplayer.isUnplayableContentError
+import mega.privacy.android.app.mediaplayer.isUnreadableStreamError
 import mega.privacy.android.app.mediaplayer.miniplayer.MiniAudioPlayerController
 import mega.privacy.android.app.mediaplayer.model.AudioPlayQueueParams
 import mega.privacy.android.app.mediaplayer.model.MediaPlaySources
@@ -250,6 +252,15 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     private val playedPastThresholdTracker = PlayedPastThresholdTracker()
     private var isTransferOverQuota = false
     private var playbackRetryCount = 0
+
+    /**
+     * Whether the attempt that is being retried failed with the ambiguous "no extractor could
+     * read the stream" code. Only a second one in a row means the content really cannot be read
+     * — the first can be an empty body, which a later attempt reports as an IO error instead.
+     *
+     * Reset wherever [playbackRetryCount] is, because it describes the same attempt sequence.
+     */
+    private var previousErrorWasUnreadableStream = false
     private var retryJob: Job? = null
     private var absorbJob: Job? = null
     private var pausedByExternalCommand = false
@@ -632,6 +643,11 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             isNotificationDismissed = false
             audioPlayerSessionSignals.setDismissed(false)
+            // A new track gets its own retry budget. Carrying the previous track's count over
+            // spends attempts this one never made, and the first-error checks that ask for a
+            // fresh count — the blocked node, and the one retry an unreadable stream is given
+            // — would be skipped for it.
+            resetRetryBudget()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -713,14 +729,14 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                 player?.playbackState == Player.STATE_IDLE -> {
                     // Pressing play after a terminal error is a deliberate action: grant a
                     // fresh retry budget instead of failing immediately at the exhausted count.
-                    playbackRetryCount = 0
+                    resetRetryBudget()
                     player?.prepare()
                 }
             }
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_READY) playbackRetryCount = 0
+            if (state == Player.STATE_READY) resetRetryBudget()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -735,6 +751,13 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             // succeed, and pressing play re-checks the quota and re-raises the warning
             // (see handlePlayRequestedWhileOverQuota).
             retryJob = lifecycleScope.launch {
+                // The code decides whether the user waits ten seconds or none, so it has to be
+                // readable from a log when a classification turns out wrong in the field.
+                Timber.w(
+                    error,
+                    "Playback error %s",
+                    PlaybackException.getErrorCodeName(error.errorCode),
+                )
                 val isOverQuota =
                     isStreamingOverQuotaError(error.errorCode, isInTransferOverQuotaUseCase)
                 // The flag is re-checked after the suspending query: the over-quota event can
@@ -751,8 +774,24 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                     playbackRetryCount == 0 && isCurrentNodeBlocked() ->
                         enterPlaybackErrorState(AudioPlayerError.NodeBlocked)
 
+                    // The player read the file and could not make sense of it. Every attempt
+                    // reads the same bytes, so the backoff only makes the user wait for an
+                    // answer that is already decided.
+                    isUnplayableContentError(error.errorCode) ->
+                        enterPlaybackErrorState(AudioPlayerError.Unplayable)
+
+                    // "No extractor could read the stream" also covers a stream that ended
+                    // before any extractor had enough to go on, which is how a MEGA streaming
+                    // failure arrives. One more attempt separates the two: a stream that is
+                    // merely empty comes back as an IO code, while unreadable content reports
+                    // the same thing again.
+                    previousErrorWasUnreadableStream && isUnreadableStreamError(error.errorCode) ->
+                        enterPlaybackErrorState(AudioPlayerError.Unplayable)
+
                     playbackRetryCount < MAX_PLAYBACK_RETRIES -> {
                         playbackRetryCount++
+                        previousErrorWasUnreadableStream =
+                            isUnreadableStreamError(error.errorCode)
                         // Immediate retries would burn the whole budget inside a single
                         // transient network blip; back off a little longer on each attempt.
                         delay(PLAYBACK_RETRY_BACKOFF * playbackRetryCount)
@@ -781,6 +820,17 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             ?.let { mediaHandleStore.getHandle(it) } ?: return false
         return runCatching { checkNodeAccessibilityUseCase(NodeId(handle)) }
             .exceptionOrNull() is BlockedMegaException
+    }
+
+    /**
+     * Gives the current track a full retry budget again, and forgets what the last attempt
+     * failed with. The two always move together: the flag describes the attempt sequence the
+     * count measures, so a budget that starts over must not be read against an error from
+     * before it.
+     */
+    private fun resetRetryBudget() {
+        playbackRetryCount = 0
+        previousErrorWasUnreadableStream = false
     }
 
     /**
@@ -1089,7 +1139,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         // A pending same-playlist absorb resolves a resume position then seeks; against the new
         // timeline that seek could target a stale index (IllegalSeekPositionException).
         absorbJob?.cancel()
-        playbackRetryCount = 0
+        resetRetryBudget()
         // A fresh launch is a deliberate play request, like pressing play while over quota
         // (handlePlayRequestedWhileOverQuota): the stream is requested again and the SDK raises
         // the warning again if the quota window is still open. Skipping prepare() here instead
@@ -1183,7 +1233,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         queueMoveRebuildJob?.cancel()
         retryJob?.cancel()
         absorbJob?.cancel()
-        playbackRetryCount = 0
+        resetRetryBudget()
         playQueueBuildJob = lifecycleScope.launch {
             val currentHandle = player?.currentMediaItem?.mediaId
                 ?.let { mediaHandleStore.getHandle(it) }

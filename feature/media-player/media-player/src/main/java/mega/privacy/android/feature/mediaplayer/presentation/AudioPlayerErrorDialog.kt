@@ -34,6 +34,10 @@ internal fun AudioPlayerErrorDialog(
         is AudioPlayerError.NodeBlocked ->
             stringResource(sharedR.string.file_info_taken_down_file_warning)
 
+        // Always the plain message: the file cannot be played whatever the network is doing.
+        is AudioPlayerError.Unplayable ->
+            stringResource(sharedR.string.unable_to_open_selected_file_message)
+
         is AudioPlayerError.RetryExhausted ->
             if (error.isNetworkAvailable) {
                 stringResource(sharedR.string.unable_to_open_selected_file_message)
@@ -65,6 +69,7 @@ private class AudioPlayerErrorPreviewProvider : PreviewParameterProvider<AudioPl
         AudioPlayerError.RetryExhausted(isNetworkAvailable = true),
         AudioPlayerError.RetryExhausted(isNetworkAvailable = false),
         AudioPlayerError.NodeBlocked,
+        AudioPlayerError.Unplayable,
         AudioPlayerError.QueueBuildFailed(isNetworkAvailable = true),
     )
 }

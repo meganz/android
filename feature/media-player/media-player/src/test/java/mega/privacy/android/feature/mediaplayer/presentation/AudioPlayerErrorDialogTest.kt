@@ -48,6 +48,17 @@ class AudioPlayerErrorDialogTest {
     }
 
     @Test
+    fun `test that Unplayable shows the generic open-failure message whatever the network is doing`() {
+        setDialog(AudioPlayerError.Unplayable)
+
+        // The file cannot be played either way, so this one does not take the no-network wording
+        // the retry-exhausted cases switch to.
+        composeTestRule
+            .onNodeWithText(string(sharedR.string.unable_to_open_selected_file_message))
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `test that NodeBlocked shows the taken-down message`() {
         setDialog(AudioPlayerError.NodeBlocked)
 

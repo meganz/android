@@ -25,6 +25,14 @@ sealed interface AudioPlayerError {
     data object NodeBlocked : AudioPlayerError
 
     /**
+     * The player read the file and could not make sense of it, so no retry can help.
+     *
+     * Kept apart from [RetryExhausted] because nothing was retried: the error named the content
+     * on the first attempt, and the user is told straight away rather than after the backoff.
+     */
+    data object Unplayable : AudioPlayerError
+
+    /**
      * The play queue could not be built and nothing is loaded in the player.
      *
      * @property isNetworkAvailable whether the device had a network connection when the build
