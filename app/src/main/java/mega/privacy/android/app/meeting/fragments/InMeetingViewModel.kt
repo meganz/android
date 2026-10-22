@@ -43,7 +43,6 @@ import mega.privacy.android.app.main.controllers.ChatController
 import mega.privacy.android.app.meeting.activity.MeetingActivity.Companion.MEETING_CHAT_ID
 import mega.privacy.android.app.meeting.CallLocalVideoController
 import mega.privacy.android.app.meeting.adapter.Participant
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.meeting.listeners.GroupVideoListener
 import mega.privacy.android.app.presentation.mapper.GetStringFromStringResMapper
 import mega.privacy.android.app.presentation.meeting.model.InMeetingUiState
@@ -93,7 +92,6 @@ import mega.privacy.android.domain.usecase.call.GetChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.MonitorParticipatingInAnotherCallUseCase
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
-import mega.privacy.android.domain.usecase.call.SetIgnoredCallUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
 import mega.privacy.android.domain.usecase.chat.EndCallUseCase
 import mega.privacy.android.domain.usecase.chat.HoldChatCallUseCase
@@ -149,7 +147,6 @@ import kotlin.time.DurationUnit
  * @property monitorCallReconnectingStatusUseCase       [MonitorCallReconnectingStatusUseCase]
  * @property endCallUseCase                     [EndCallUseCase]
  * @property getParticipantsChangesUseCase      [GetParticipantsChangesUseCase]
- * @property rtcAudioManagerGateway             [RTCAudioManagerGateway]
  * @property setChatVideoInDeviceUseCase        [SetChatVideoInDeviceUseCase]
  * @property megaChatApiGateway                 [MegaChatApiGateway]
  * @property chatManagement                     [ChatManagement]
@@ -187,7 +184,6 @@ class InMeetingViewModel @Inject constructor(
     private val monitorCallReconnectingStatusUseCase: MonitorCallReconnectingStatusUseCase,
     private val endCallUseCase: EndCallUseCase,
     private val getParticipantsChangesUseCase: GetParticipantsChangesUseCase,
-    private val rtcAudioManagerGateway: RTCAudioManagerGateway,
     private val setChatVideoInDeviceUseCase: SetChatVideoInDeviceUseCase,
     private val megaChatApiGateway: MegaChatApiGateway,
     private val chatManagement: ChatManagement,
@@ -218,7 +214,6 @@ class InMeetingViewModel @Inject constructor(
     private val lowerHandToStopSpeakUseCase: LowerHandToStopSpeakUseCase,
     private val isRaiseToHandSuggestionShownUseCase: IsRaiseToHandSuggestionShownUseCase,
     private val setRaiseToHandSuggestionShownUseCase: SetRaiseToHandSuggestionShownUseCase,
-    private val setIgnoredCallUseCase: SetIgnoredCallUseCase,
     private val setChatTitleUseCase: SetChatTitleUseCase,
     private val isConnectedToInternetUseCase: IsConnectedToInternetUseCase,
     private val getMyUserHandleUseCase: GetMyUserHandleUseCase,
@@ -2499,34 +2494,6 @@ class InMeetingViewModel @Inject constructor(
     }
 
     /**
-     * Ignore call
-     */
-    private fun ignoreCall() {
-        viewModelScope.launch {
-            runCatching {
-                setIgnoredCallUseCase(_state.value.currentChatId)
-            }.onSuccess {
-                if (it) {
-                    Timber.d("Call was ignored")
-                }
-            }.onFailure { exception ->
-                Timber.e(exception)
-            }
-        }
-    }
-
-    /**
-     * Method for remove incoming call notification
-     */
-    private fun removeIncomingCallNotification(chatId: Long) {
-        inMeetingRepository.getMeeting(chatId)?.let { call ->
-            rtcAudioManagerGateway.stopSounds()
-            rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
-            CallUtil.clearIncomingCallNotification(call.callId)
-        }
-    }
-
-    /**
      * Method to hang up a specific call
      *
      * @param callId Call ID
@@ -3349,19 +3316,6 @@ class InMeetingViewModel @Inject constructor(
         }
         participants.value?.sortByDescending { it.isPresenting }
         _state.update { it.copy(updateListUi = true) }
-    }
-
-    /**
-     * On reject button tapped
-     *
-     * @param chatId Chat id of the incoming call
-     */
-    fun onRejectBottomTap(chatId: Long) {
-        removeIncomingCallNotification(chatId)
-        when {
-            isOneToOneCall() == true -> checkClickEndButton()
-            else -> ignoreCall()
-        }
     }
 
     /**
