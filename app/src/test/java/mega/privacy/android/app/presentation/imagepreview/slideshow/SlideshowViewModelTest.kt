@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,14 +30,18 @@ import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageUseCase
 import mega.privacy.android.domain.usecase.node.AddImageTypeUseCase
+import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
+import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.slideshow.MonitorSecureSlideshowTutorialShownUseCase
 import mega.privacy.android.domain.usecase.slideshow.SetSecureSlideshowTutorialShownUseCase
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -61,6 +66,15 @@ class SlideshowViewModelTest {
     private val checkUri: CheckFileUriUseCase = mock()
     private val clearImageResultUseCase: ClearImageResultUseCase = mock()
     private val largeBundleHolder: LargeBundleHolder = mock()
+    private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
+    private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase = mock()
+
+    @BeforeEach
+    fun resetHiddenNodeMocks() {
+        reset(monitorShowHiddenItemsUseCase, monitorHiddenNodesEnabledUseCase)
+        whenever(monitorShowHiddenItemsUseCase()) doReturn flowOf(false)
+        whenever(monitorHiddenNodesEnabledUseCase()) doReturn flowOf(false)
+    }
 
     private fun initViewModel() = SlideshowViewModel(
         savedStateHandle = savedStateHandle,
@@ -76,6 +90,8 @@ class SlideshowViewModelTest {
         checkUri = checkUri,
         clearImageResultUseCase = clearImageResultUseCase,
         largeBundleHolder = largeBundleHolder,
+        monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
+        monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
     )
 
     @Test
@@ -149,6 +165,107 @@ class SlideshowViewModelTest {
         assertThat(underTest.state.value.order).isEqualTo(SlideshowOrder.Oldest)
     }
 
+    @Test
+    fun `test that hidden nodes are excluded when hidden nodes are enabled and show hidden items is off`() =
+        runTest {
+            val visibleNode = imageNode(id = 1L, modificationTime = 100L)
+            val markedNode = imageNode(id = 2L, modificationTime = 200L, isMarkedSensitive = true)
+            val inheritedNode =
+                imageNode(id = 3L, modificationTime = 300L, isSensitiveInherited = true)
+            stubHiddenNodeSlideshow(listOf(visibleNode, markedNode, inheritedNode))
+            whenever(monitorHiddenNodesEnabledUseCase()) doReturn flowOf(true)
+            whenever(monitorShowHiddenItemsUseCase()) doReturn flowOf(false)
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.imageNodes).containsExactly(visibleNode)
+        }
+
+    @Test
+    fun `test that hidden nodes are included when show hidden items is on`() = runTest {
+        val visibleNode = imageNode(id = 1L, modificationTime = 100L)
+        val markedNode = imageNode(id = 2L, modificationTime = 200L, isMarkedSensitive = true)
+        stubHiddenNodeSlideshow(listOf(visibleNode, markedNode))
+        whenever(monitorHiddenNodesEnabledUseCase()) doReturn flowOf(true)
+        whenever(monitorShowHiddenItemsUseCase()) doReturn flowOf(true)
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.imageNodes)
+            .containsExactly(visibleNode, markedNode)
+    }
+
+    @Test
+    fun `test that hidden nodes are included when hidden nodes are not enabled`() = runTest {
+        val visibleNode = imageNode(id = 1L, modificationTime = 100L)
+        val markedNode = imageNode(id = 2L, modificationTime = 200L, isMarkedSensitive = true)
+        stubHiddenNodeSlideshow(listOf(visibleNode, markedNode))
+        whenever(monitorHiddenNodesEnabledUseCase()) doReturn flowOf(false)
+        whenever(monitorShowHiddenItemsUseCase()) doReturn flowOf(false)
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.imageNodes)
+            .containsExactly(visibleNode, markedNode)
+    }
+
+    @Test
+    fun `test that hidden nodes are included when the account details are not loaded`() =
+        runTest {
+            val visibleNode = imageNode(id = 1L, modificationTime = 100L)
+            val markedNode = imageNode(id = 2L, modificationTime = 200L, isMarkedSensitive = true)
+            stubHiddenNodeSlideshow(listOf(visibleNode, markedNode))
+            whenever(monitorHiddenNodesEnabledUseCase()) doReturn MutableSharedFlow()
+            whenever(monitorShowHiddenItemsUseCase()) doReturn flowOf(false)
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.isInitialized).isTrue()
+            assertThat(underTest.state.value.imageNodes)
+                .containsExactly(visibleNode, markedNode)
+        }
+
+    @Test
+    fun `test that a node is removed from the slideshow when it is hidden while the slideshow plays`() =
+        runTest {
+            val firstNode = imageNode(id = 1L, modificationTime = 100L)
+            val secondNode = imageNode(id = 2L, modificationTime = 200L)
+            val hiddenSecondNode =
+                imageNode(id = 2L, modificationTime = 200L, isMarkedSensitive = true)
+            val nodesFlow = MutableStateFlow(listOf(firstNode, secondNode))
+            stubHiddenNodeSlideshow(nodesFlow)
+            whenever(monitorHiddenNodesEnabledUseCase()) doReturn flowOf(true)
+            whenever(monitorShowHiddenItemsUseCase()) doReturn flowOf(false)
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            nodesFlow.value = listOf(firstNode, hiddenSecondNode)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.imageNodes).containsExactly(firstNode)
+        }
+
+    private fun stubHiddenNodeSlideshow(imageNodes: List<ImageNode>) =
+        stubHiddenNodeSlideshow(flowOf(imageNodes))
+
+    private fun stubHiddenNodeSlideshow(imageNodes: Flow<List<ImageNode>>) {
+        val fetcher = mock<ImageNodeFetcher>()
+        whenever(fetcher.monitorImageNodes(any())) doReturn imageNodes
+        whenever(monitorSlideshowOrderSettingUseCase()) doReturn flowOf(SlideshowOrder.Newest)
+        whenever(monitorSlideshowSpeedSettingUseCase()) doReturn flowOf()
+        whenever(monitorSlideshowRepeatSettingUseCase()) doReturn flowOf()
+        whenever(monitorSecureSlideshowTutorialShownUseCase()) doReturn flowOf(true)
+        whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
+            .thenReturn(ImagePreviewFetcherSource.DEFAULT)
+        whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE))
+            .thenReturn(1L)
+        imageNodeFetchers[ImagePreviewFetcherSource.DEFAULT] = fetcher
+    }
+
     private fun stubTimelineSlideshow(
         fetcher: ImageNodeFetcher,
         orderFlow: Flow<SlideshowOrder?>,
@@ -164,13 +281,20 @@ class SlideshowViewModelTest {
         imageNodeFetchers[ImagePreviewFetcherSource.TIMELINE] = fetcher
     }
 
-    private fun imageNode(id: Long, modificationTime: Long): ImageNode {
+    private fun imageNode(
+        id: Long,
+        modificationTime: Long,
+        isMarkedSensitive: Boolean = false,
+        isSensitiveInherited: Boolean = false,
+    ): ImageNode {
         val imageType = mock<StaticImageFileTypeInfo>()
         return mock {
             on { this.id } doReturn NodeId(id)
             on { type } doReturn imageType
             on { hasThumbnail } doReturn true
             on { this.modificationTime } doReturn modificationTime
+            on { this.isMarkedSensitive } doReturn isMarkedSensitive
+            on { this.isSensitiveInherited } doReturn isSensitiveInherited
         }
     }
 }

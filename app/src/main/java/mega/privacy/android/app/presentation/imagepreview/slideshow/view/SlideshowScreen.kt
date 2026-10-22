@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -145,11 +146,13 @@ fun SlideshowScreen(
         val speed = viewState.speed ?: SlideshowSpeed.Normal
         val repeat = viewState.repeat
         val isPlaying = viewState.isPlaying
-        val pagerState = rememberPagerState(
-            initialPage = currentImageNodeIndex,
-            initialPageOffsetFraction = 0f,
-            pageCount = { imageNodes.size },
-        )
+        val pagerState = key(viewState.order) {
+            rememberPagerState(
+                initialPage = currentImageNodeIndex,
+                initialPageOffsetFraction = 0f,
+                pageCount = { imageNodes.size },
+            )
+        }
 
         MegaScaffold(
             scaffoldState = scaffoldState,

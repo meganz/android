@@ -16,9 +16,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.components.largebundle.LargeBundleHolder
@@ -28,6 +30,7 @@ import mega.privacy.android.app.presentation.imagepreview.fetcher.ImageNodeFetch
 import mega.privacy.android.app.presentation.imagepreview.fetcher.TimelineImageNodeFetcher
 import mega.privacy.android.app.presentation.imagepreview.fetcher.TimelineImageNodeFetcher.Companion.timelineSortOrderWithDirection
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
+import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenuSource
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowState
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.imageviewer.ImageResult
@@ -43,6 +46,8 @@ import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageUseCase
 import mega.privacy.android.domain.usecase.node.AddImageTypeUseCase
+import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
+import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.slideshow.MonitorSecureSlideshowTutorialShownUseCase
 import mega.privacy.android.domain.usecase.slideshow.SetSecureSlideshowTutorialShownUseCase
 import timber.log.Timber
@@ -64,10 +69,16 @@ class SlideshowViewModel @Inject constructor(
     private val checkUri: CheckFileUriUseCase,
     private val clearImageResultUseCase: ClearImageResultUseCase,
     private val largeBundleHolder: LargeBundleHolder,
+    private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
+    private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
 ) : ViewModel() {
     private val imagePreviewFetcherSource: ImagePreviewFetcherSource
         get() = savedStateHandle[ImagePreviewViewModel.IMAGE_NODE_FETCHER_SOURCE]
             ?: ImagePreviewFetcherSource.TIMELINE
+
+    private val imagePreviewMenuSource: ImagePreviewMenuSource
+        get() = savedStateHandle[ImagePreviewViewModel.IMAGE_PREVIEW_MENU_OPTIONS]
+            ?: ImagePreviewMenuSource.TIMELINE
 
     private suspend fun loadParams(): Bundle {
         return savedStateHandle.get<String>(ImagePreviewViewModel.FETCHER_PARAMS)?.let {
@@ -120,9 +131,15 @@ class SlideshowViewModel @Inject constructor(
             .map { it ?: SlideshowOrder.Shuffle }
             .distinctUntilChanged()
 
-        monitorSortedImageNodes(params, orderFlow).onEach { (settingOrder, imageNodes) ->
+        combine(
+            monitorSortedImageNodes(params, orderFlow),
+            monitorHideSensitiveNodes(),
+            ::Pair,
+        ).onEach { (sortedImageNodes, hideSensitiveNodes) ->
+            val (settingOrder, imageNodes) = sortedImageNodes
             val sortedItems = imageNodes.filter {
-                it.type !is VideoFileTypeInfo && (it.hasThumbnail || it.hasPreview)
+                it.type !is VideoFileTypeInfo && (it.hasThumbnail || it.hasPreview) &&
+                        !(hideSensitiveNodes && (it.isMarkedSensitive || it.isSensitiveInherited))
             }.distinctBy { it.id }
 
             val (currentImageNodeIndex, currentImageNode) = findCurrentImageNode(
@@ -150,6 +167,30 @@ class SlideshowViewModel @Inject constructor(
                 )
             }
         }.launchIn(viewModelScope)
+    }
+
+    /**
+     * Applies the same hidden node rule as the image viewer, so that the slideshow does not show
+     * an image that the viewer and the grid hide.
+     *
+     * [MonitorHiddenNodesEnabledUseCase] emits nothing until the account details load, so the
+     * flow starts with false and shows all nodes. The image viewer also shows all nodes while
+     * the account type is unknown.
+     */
+    private fun monitorHideSensitiveNodes(): Flow<Boolean> {
+        if (imagePreviewFetcherSource == ImagePreviewFetcherSource.RUBBISH_BIN ||
+            imagePreviewMenuSource == ImagePreviewMenuSource.RUBBISH_BIN
+        ) return flowOf(false)
+
+        return combine(
+            monitorShowHiddenItemsUseCase(),
+            monitorHiddenNodesEnabledUseCase().onStart { emit(false) },
+        ) { showHiddenItems, isHiddenNodesEnabled ->
+            isHiddenNodesEnabled && !showHiddenItems
+        }.catch {
+            Timber.e(it)
+            emit(false)
+        }.distinctUntilChanged()
     }
 
     /**
