@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.chat.room.actions.model
 
 import androidx.compose.runtime.Stable
+import de.palm.composestateevents.StateEventWithContent
 import kotlinx.collections.immutable.ImmutableList
 import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
 
@@ -22,10 +23,14 @@ sealed interface ChatRoomActionsUiState {
      * pending attachment depend on it.
      * @property reactionsInfo The reactions that the reactions information sheet shows, or null
      * when the sheet is not shown.
+     * @property actionEvent Carries what the screen must do for a message action.
+     * @property messageEvent Carries the outcome of a message action that the screen shows.
      */
     data class Data(
         val areTransfersPaused: Boolean,
         val reactionsInfo: ReactionsInfo?,
+        val actionEvent: StateEventWithContent<ChatRoomActionEvent>,
+        val messageEvent: StateEventWithContent<ChatRoomActionMessage>,
     ) : ChatRoomActionsUiState
 }
 

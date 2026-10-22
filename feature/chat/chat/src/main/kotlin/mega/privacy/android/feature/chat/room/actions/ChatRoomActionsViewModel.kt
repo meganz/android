@@ -6,6 +6,9 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -18,20 +21,35 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.domain.entity.chat.messages.ContactAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
+import mega.privacy.android.domain.entity.contacts.InviteContactRequest
+import mega.privacy.android.domain.exception.chat.CreateChatException
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.chat.LeaveChatUseCase
+import mega.privacy.android.domain.usecase.chat.MonitorLeaveChatUseCase
+import mega.privacy.android.domain.usecase.chat.message.GetChatFromContactMessagesUseCase
+import mega.privacy.android.domain.usecase.chat.message.ResendMessageUseCase
+import mega.privacy.android.domain.usecase.chat.message.delete.DeleteMessagesUseCase
+import mega.privacy.android.domain.usecase.chat.message.forward.ForwardMessagesUseCase
 import mega.privacy.android.domain.usecase.chat.message.reactions.AddReactionUseCase
 import mega.privacy.android.domain.usecase.chat.message.reactions.DeleteReactionUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFullNameUseCase
+import mega.privacy.android.domain.usecase.contact.InviteContactWithHandleUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
+import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
 import mega.privacy.android.feature.chat.room.actions.mapper.ApplicableMessageActionsMapper
+import mega.privacy.android.feature.chat.room.actions.mapper.ForwardMessagesResultMapper
+import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
+import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionMessage
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
 import mega.privacy.android.feature.chat.room.actions.model.MessageAction
 import mega.privacy.android.feature.chat.room.actions.model.ReactionsInfo
@@ -40,7 +58,8 @@ import timber.log.Timber
 
 /**
  * Drives the actions on the messages of the chat room: which actions apply to the messages that
- * the user selected, and the reactions of the messages.
+ * the user selected, what each action does, the reactions of the messages, and leaving the chat
+ * room.
  *
  * The screen keeps select mode and the selected messages in a [ChatMessageSelectionState], and
  * gives the selected messages to this view model.
@@ -52,7 +71,16 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
     private val getParticipantFullNameUseCase: GetParticipantFullNameUseCase,
     private val addReactionUseCase: AddReactionUseCase,
     private val deleteReactionUseCase: DeleteReactionUseCase,
+    private val forwardMessagesUseCase: ForwardMessagesUseCase,
+    private val deleteMessagesUseCase: DeleteMessagesUseCase,
+    private val getChatFromContactMessagesUseCase: GetChatFromContactMessagesUseCase,
+    private val inviteContactWithHandleUseCase: InviteContactWithHandleUseCase,
+    private val resendMessageUseCase: ResendMessageUseCase,
+    private val pauseTransfersQueueUseCase: PauseTransfersQueueUseCase,
+    private val monitorLeaveChatUseCase: MonitorLeaveChatUseCase,
+    private val leaveChatUseCase: LeaveChatUseCase,
     private val applicableMessageActionsMapper: ApplicableMessageActionsMapper,
+    private val forwardMessagesResultMapper: ForwardMessagesResultMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val chatId: Long,
 ) : ViewModel() {
@@ -69,6 +97,17 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
     }
 
     private val reactionsInfoRequestChannel = Channel<ReactionsInfoRequest?>(Channel.BUFFERED)
+    private val actionEventChannel =
+        Channel<StateEventWithContent<ChatRoomActionEvent>>(Channel.BUFFERED)
+    private val messageEventChannel =
+        Channel<StateEventWithContent<ChatRoomActionMessage>>(Channel.BUFFERED)
+
+    init {
+        // The request to leave comes from the chat room information screen, which is above the
+        // chat room. The chat room does not collect the ui state then, so the request must be
+        // collected for the life of the view model.
+        monitorLeaveChat()
+    }
 
     val uiState: StateFlow<ChatRoomActionsUiState> by lazy(LazyThreadSafetyMode.NONE) {
         combine(
@@ -78,10 +117,14 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
                     emit(false)
                 },
             monitorReactionsInfo(),
-        ) { areTransfersPaused, reactionsInfo ->
+            actionEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+            messageEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+        ) { areTransfersPaused, reactionsInfo, actionEvent, messageEvent ->
             ChatRoomActionsUiState.Data(
                 areTransfersPaused = areTransfersPaused,
                 reactionsInfo = reactionsInfo,
+                actionEvent = actionEvent,
+                messageEvent = messageEvent,
             )
         }.catch { Timber.e(it, "Failed to observe the chat room actions") }
             .asUiStateFlow(viewModelScope, ChatRoomActionsUiState.Loading)
@@ -125,6 +168,25 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
             }.awaitAll().toMap()
         }
 
+    private fun monitorLeaveChat() {
+        viewModelScope.launch {
+            monitorLeaveChatUseCase()
+                .filter { it == chatId }
+                .catch { Timber.e(it, "Failed to monitor the request to leave the chat room") }
+                .collect { leaveChat() }
+        }
+    }
+
+    private fun leaveChat() {
+        applicationScope.launch {
+            runCatchingCancellable { leaveChatUseCase(chatId) }
+                .onFailure {
+                    Timber.e(it, "Failed to leave the chat room")
+                    messageEventChannel.send(triggered(ChatRoomActionMessage.LeaveChatFailed))
+                }
+        }
+    }
+
     /**
      * Gets the actions that apply to all the messages that the user selected.
      *
@@ -139,6 +201,176 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
             areTransfersPaused = (uiState.value as? ChatRoomActionsUiState.Data)
                 ?.areTransfersPaused == true,
         )
+
+    /**
+     * Does a message action on the messages. Call it only with an action that
+     * [getApplicableActions] returned for the same messages.
+     *
+     * [MessageAction.Select] does nothing here, because the screen starts select mode in its
+     * [ChatMessageSelectionState].
+     *
+     * @param action The action that the user clicked.
+     * @param messages The messages of the action.
+     */
+    fun onMessageAction(action: MessageAction, messages: Collection<TypedMessage>) {
+        if (messages.isEmpty()) return
+        when (action) {
+            MessageAction.Edit -> messages.first().let {
+                sendActionEvent(ChatRoomActionEvent.EditMessage(it.msgId, it.content))
+            }
+
+            MessageAction.EditLocation ->
+                sendActionEvent(ChatRoomActionEvent.EditLocation(messages.first().msgId))
+
+            MessageAction.Copy -> sendActionEvent(
+                ChatRoomActionEvent.CopyText(
+                    messages.sortedBy { it.time }.joinToString("\n") { it.content.orEmpty() }
+                )
+            )
+
+            MessageAction.Forward -> sendActionEvent(
+                ChatRoomActionEvent.PickForwardDestinations(messages.toImmutableList())
+            )
+
+            MessageAction.Delete ->
+                sendActionEvent(ChatRoomActionEvent.ConfirmDelete(messages.toImmutableList()))
+
+            MessageAction.ContactInfo -> (messages.first() as? ContactAttachmentMessage)?.let {
+                sendActionEvent(ChatRoomActionEvent.OpenContactInfo(it.contactEmail))
+            }
+
+            MessageAction.SendMessage ->
+                openChatWith(messages.filterIsInstance<ContactAttachmentMessage>())
+
+            MessageAction.Invite -> invite(messages.filterIsInstance<ContactAttachmentMessage>())
+            MessageAction.Retry -> retry(messages)
+            MessageAction.ResumeTransfers -> resumeTransfers()
+            MessageAction.Select,
+            MessageAction.OpenWith,
+            MessageAction.Share,
+            MessageAction.Import,
+            MessageAction.SaveToDevice,
+            MessageAction.AvailableOffline,
+                -> Unit
+        }
+    }
+
+    private fun sendActionEvent(event: ChatRoomActionEvent) {
+        actionEventChannel.trySend(triggered(event))
+    }
+
+    private fun openChatWith(messages: List<ContactAttachmentMessage>) {
+        if (messages.isEmpty()) return
+        viewModelScope.launch {
+            runCatchingCancellable { getChatFromContactMessagesUseCase(messages) }
+                .onSuccess { sendActionEvent(ChatRoomActionEvent.OpenChat(it)) }
+                .onFailure { Timber.e(it, "Failed to get the chat with the contacts") }
+        }
+    }
+
+    private fun invite(messages: List<ContactAttachmentMessage>) {
+        if (messages.isEmpty()) return
+        applicationScope.launch {
+            val requests = coroutineScope {
+                messages.map { message ->
+                    async {
+                        runCatchingCancellable {
+                            inviteContactWithHandleUseCase(
+                                email = message.contactEmail,
+                                handle = message.contactHandle,
+                                message = null,
+                            )
+                        }.onFailure { Timber.e(it, "Failed to invite the contact") }
+                            .getOrNull()
+                    }
+                }.awaitAll()
+            }
+            val message = if (messages.size == 1) {
+                ChatRoomActionMessage.ContactInvited(
+                    email = messages.first().contactEmail,
+                    request = requests.first(),
+                )
+            } else {
+                val sentCount = requests.count { it == InviteContactRequest.Sent }
+                val alreadySentCount = requests.count { it == InviteContactRequest.AlreadySent }
+                ChatRoomActionMessage.ContactsInvited(
+                    sentCount = sentCount,
+                    alreadySentCount = alreadySentCount,
+                    failedCount = requests.size - sentCount - alreadySentCount,
+                )
+            }
+            messageEventChannel.send(triggered(message))
+        }
+    }
+
+    private fun retry(messages: Collection<TypedMessage>) {
+        applicationScope.launch {
+            // Each message is sent again in its own call, so that one failure does not stop the
+            // other messages.
+            messages.forEach { message ->
+                runCatchingCancellable { resendMessageUseCase(message) }
+                    .onFailure { Timber.e(it, "Failed to send the message again") }
+            }
+        }
+    }
+
+    private fun resumeTransfers() {
+        viewModelScope.launch {
+            runCatchingCancellable { pauseTransfersQueueUseCase(false) }
+                .onFailure { Timber.e(it, "Failed to resume the transfers") }
+        }
+    }
+
+    /**
+     * Deletes the messages after the user confirmed it.
+     *
+     * @param messages The messages to delete.
+     */
+    fun onDeleteConfirmed(messages: Collection<TypedMessage>) {
+        if (messages.isEmpty()) return
+        applicationScope.launch {
+            runCatchingCancellable { deleteMessagesUseCase(messages.toList()) }
+                .onFailure { Timber.e(it, "Failed to delete the messages") }
+        }
+    }
+
+    /**
+     * Forwards the messages to the chats and contacts that the user selected in the chat picker.
+     *
+     * @param messages The messages to forward.
+     * @param chatIds Ids of the chats that receive the messages.
+     * @param contactHandles Handles of the contacts that receive the messages. A chat is created
+     * with a contact that has no chat with the user.
+     */
+    fun onForwardMessages(
+        messages: Collection<TypedMessage>,
+        chatIds: List<Long>?,
+        contactHandles: List<Long>?,
+    ) {
+        if (messages.isEmpty()) return
+        applicationScope.launch {
+            runCatchingCancellable {
+                forwardMessagesUseCase(messages.toList(), chatIds, contactHandles)
+            }.onSuccess { results ->
+                messageEventChannel.send(
+                    triggered(
+                        ChatRoomActionMessage.Forwarded(
+                            forwardMessagesResultMapper(results, messages.size)
+                        )
+                    )
+                )
+            }.onFailure {
+                Timber.e(it, "Failed to forward the messages")
+                if (it is CreateChatException) {
+                    messageEventChannel.send(
+                        triggered(
+                            ChatRoomActionMessage.ForwardChatNotCreated(contactHandles?.size ?: 0)
+                        )
+                    )
+                }
+            }
+        }
+    }
 
     /**
      * Adds a reaction of the current user to a message.
@@ -197,6 +429,20 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
      */
     fun onReactionsInfoDismissed() {
         reactionsInfoRequestChannel.trySend(null)
+    }
+
+    /**
+     * Clears the action event once the screen has handled it.
+     */
+    fun onActionEventConsumed() {
+        actionEventChannel.trySend(consumed())
+    }
+
+    /**
+     * Clears the message event once the screen has shown it.
+     */
+    fun onMessageEventConsumed() {
+        messageEventChannel.trySend(consumed())
     }
 
     private data class ReactionsInfoRequest(
