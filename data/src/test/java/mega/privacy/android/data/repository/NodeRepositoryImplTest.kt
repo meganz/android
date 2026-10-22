@@ -2531,7 +2531,7 @@ internal class NodeRepositoryImplTest {
         ).thenReturn(filter)
         whenever(megaSearchPageMapper(any(), any())).thenReturn(searchPage)
         whenever(sortOrderIntMapper(any(), any())).thenReturn(0)
-        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
+        cancelTokenProvider.stubCallToken(token)
         whenever(
             megaApiGateway.getChildren(
                 filter = eq(filter),

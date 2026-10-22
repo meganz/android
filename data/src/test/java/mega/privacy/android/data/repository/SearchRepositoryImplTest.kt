@@ -40,6 +40,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -581,9 +582,71 @@ class SearchRepositoryImplTest {
             )
         }
 
+    @Test
+    fun `test that searchPage passes a cancel token of its own to the sdk`() = runTest {
+        stubPageQuery()
+        val callToken = mock<MegaCancelToken>()
+        cancelTokenProvider.stubCallToken(callToken)
+        whenever(
+            megaApiGateway.searchWithFilter(
+                filter = anyOrNull(),
+                order = any(),
+                megaCancelToken = any(),
+                megaSearchPage = any(),
+            )
+        ).thenReturn(emptyList())
+
+        underTest.searchPage(
+            nodeId = nodeId,
+            order = SortOrder.ORDER_NONE,
+            parameters = SearchParameters(query = "own token"),
+            page = PageRequest(offset = 0, limit = 20),
+            folderTypeData = null,
+            sensitivityFilter = null,
+        )
+
+        verify(megaApiGateway).searchWithFilter(
+            filter = anyOrNull(),
+            order = any(),
+            megaCancelToken = eq(callToken),
+            megaSearchPage = any(),
+        )
+    }
+
+    @Test
+    fun `test that searchInFolderLinkPage passes a cancel token of its own to the sdk`() =
+        runTest {
+            stubPageQuery()
+            val callToken = mock<MegaCancelToken>()
+            cancelTokenProvider.stubCallToken(callToken)
+            whenever(
+                megaApiFolderGateway.search(
+                    filter = anyOrNull(),
+                    order = any(),
+                    megaCancelToken = any(),
+                    megaSearchPage = any(),
+                )
+            ).thenReturn(emptyList())
+
+            underTest.searchInFolderLinkPage(
+                nodeId = nodeId,
+                order = SortOrder.ORDER_NONE,
+                parameters = SearchParameters(query = "own folder link token"),
+                page = PageRequest(offset = 0, limit = 20),
+                sensitivityFilter = null,
+            )
+
+            verify(megaApiFolderGateway).search(
+                filter = anyOrNull(),
+                order = any(),
+                megaCancelToken = eq(callToken),
+                megaSearchPage = any(),
+            )
+        }
+
     private suspend fun stubPageQuery() {
         whenever(sortOrderIntMapper(any(), any())).thenReturn(0)
-        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(megaCancelToken)
+        cancelTokenProvider.stubCallToken(megaCancelToken)
         whenever(megaLocalRoomGateway.getAllOfflineInfo()).thenReturn(emptyList())
     }
 

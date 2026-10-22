@@ -87,12 +87,14 @@ internal class SearchRepositoryImpl @Inject constructor(
         sensitivityFilter: SensitivityFilterOption?,
     ): NodePage<TypedNode> = withContext(ioDispatcher) {
         val offlineItems = async { getAllOfflineNodeHandle() }
-        val fetched = megaApiGateway.searchWithFilter(
-            filter = searchFilter(nodeId, parameters, sensitivityFilter),
-            order = sortOrderIntMapper(order),
-            megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
-            megaSearchPage = megaNodePaging.requestFor(page),
-        )
+        val fetched = cancelTokenProvider.withCallToken { token ->
+            megaApiGateway.searchWithFilter(
+                filter = searchFilter(nodeId, parameters, sensitivityFilter),
+                order = sortOrderIntMapper(order),
+                megaCancelToken = token,
+                megaSearchPage = megaNodePaging.requestFor(page),
+            )
+        }
         megaNodePaging.pageOf(page, fetched).mapNodes { rows ->
             typedNodeMapper(
                 megaNodes = rows,
@@ -109,12 +111,14 @@ internal class SearchRepositoryImpl @Inject constructor(
         page: PageRequest,
         sensitivityFilter: SensitivityFilterOption?,
     ): NodePage<TypedNode> = withContext(ioDispatcher) {
-        val fetched = megaApiFolderGateway.search(
-            filter = searchFilter(nodeId, parameters, sensitivityFilter),
-            order = sortOrderIntMapper(order),
-            megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
-            megaSearchPage = megaNodePaging.requestFor(page),
-        )
+        val fetched = cancelTokenProvider.withCallToken { token ->
+            megaApiFolderGateway.search(
+                filter = searchFilter(nodeId, parameters, sensitivityFilter),
+                order = sortOrderIntMapper(order),
+                megaCancelToken = token,
+                megaSearchPage = megaNodePaging.requestFor(page),
+            )
+        }
         megaNodePaging.pageOf(page, fetched).mapNodes { rows ->
             typedNodeMapper(
                 megaNodes = rows,

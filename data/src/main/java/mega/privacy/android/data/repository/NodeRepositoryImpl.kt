@@ -1434,12 +1434,14 @@ internal class NodeRepositoryImpl @Inject constructor(
             sensitivityFilter = sensitivityFilter,
         )
         val offlineItemsDiffer = async { getAllOfflineNodeHandle() }
-        val fetched = megaApiGateway.getChildren(
-            filter = filter,
-            order = sortOrderIntMapper(order),
-            megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
-            megaSearchPage = megaNodePaging.requestFor(page),
-        )
+        val fetched = cancelTokenProvider.withCallToken { token ->
+            megaApiGateway.getChildren(
+                filter = filter,
+                order = sortOrderIntMapper(order),
+                megaCancelToken = token,
+                megaSearchPage = megaNodePaging.requestFor(page),
+            )
+        }
         megaNodePaging.pageOf(page, fetched).mapNodes { rows ->
             typedNodeMapper(
                 megaNodes = rows,
