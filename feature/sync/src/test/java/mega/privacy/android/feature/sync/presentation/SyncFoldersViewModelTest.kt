@@ -50,6 +50,10 @@ import mega.privacy.android.feature.sync.domain.entity.StallIssueType
 import mega.privacy.android.feature.sync.domain.entity.StalledIssue
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncCardProgressUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.ChangeSyncLocalRootUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncsUseCase
@@ -76,10 +80,12 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
@@ -123,6 +129,7 @@ internal class SyncFoldersViewModelTest {
     private val monitorSelectedMegaFolderUseCase: MonitorSelectedMegaFolderUseCase = mock()
     private val clearSelectedMegaFolderUseCase: ClearSelectedMegaFolderUseCase = mock()
     private val monitorSyncPauseReasonUseCase: MonitorSyncPauseReasonUseCase = mock()
+    private val monitorSyncCardProgressUseCase: MonitorSyncCardProgressUseCase = mock()
     private lateinit var underTest: SyncFoldersViewModel
 
     private val folderPairs = listOf(
@@ -207,6 +214,7 @@ internal class SyncFoldersViewModelTest {
         whenever(monitorStalledIssuesUseCase()).thenReturn(flowOf(stalledIssues))
         whenever(monitorSelectedMegaFolderUseCase()).thenReturn(flow { awaitCancellation() })
         whenever(monitorSyncPauseReasonUseCase()).thenReturn(flowOf(null))
+        whenever(monitorSyncCardProgressUseCase()).thenReturn(flow { awaitCancellation() })
     }
 
     @AfterEach
@@ -241,6 +249,7 @@ internal class SyncFoldersViewModelTest {
             getCompleteFolderInfoUseCase,
             monitorSyncPauseReasonUseCase,
             getFeatureFlagValueUseCase,
+            monitorSyncCardProgressUseCase,
         )
     }
 
@@ -759,6 +768,56 @@ internal class SyncFoldersViewModelTest {
         }
 
 
+    @Test
+    fun `test that init exposes the card progress in the state`() = runTest {
+        whenever(monitorSyncCardProgressUseCase()).thenReturn(flowOf(mapOf(3L to cardProgress())))
+
+        initViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().cardProgress).containsExactly(3L, cardProgress())
+        }
+    }
+
+    @Test
+    fun `test that uiState does not read the folder info again when the card progress updates`() =
+        runTest {
+            val cardProgressFlow = MutableStateFlow<Map<Long, SyncCardProgress>>(emptyMap())
+            whenever(monitorSyncCardProgressUseCase()).thenReturn(cardProgressFlow)
+            initViewModel()
+            clearInvocations(getCompleteFolderInfoUseCase)
+
+            cardProgressFlow.value = mapOf(3L to cardProgress())
+
+            verifyNoInteractions(getCompleteFolderInfoUseCase)
+            assertThat(underTest.uiState.value.cardProgress)
+                .containsExactly(3L, cardProgress())
+        }
+
+    @Test
+    fun `test that init keeps the last card progress when the card progress flow fails`() =
+        runTest {
+            whenever(monitorSyncCardProgressUseCase()).thenReturn(flow {
+                emit(mapOf(3L to cardProgress()))
+                throw IllegalStateException("card progress failed")
+            })
+
+            initViewModel()
+
+            val state = underTest.uiState.value
+            assertThat(state.cardProgress).containsExactly(3L, cardProgress())
+            assertThat(state.syncUiItems).isEqualTo(syncUiItems)
+        }
+
+    private fun cardProgress() = SyncCardProgress(
+        status = SyncCardStatus.Updating,
+        percent = 42,
+        itemsLeft = 7,
+        uploadSpeed = 300L,
+        downloadSpeed = null,
+        pauseAction = SyncPauseAction.Pause,
+    )
+
     private fun getSyncUiItem(status: SyncStatus): SyncUiItem = SyncUiItem(
         id = 3L,
         syncType = SyncType.TYPE_TWOWAY,
@@ -809,6 +868,7 @@ internal class SyncFoldersViewModelTest {
             monitorSelectedMegaFolderUseCase = monitorSelectedMegaFolderUseCase,
             clearSelectedMegaFolderUseCase = clearSelectedMegaFolderUseCase,
             monitorSyncPauseReasonUseCase = monitorSyncPauseReasonUseCase,
+            monitorSyncCardProgressUseCase = monitorSyncCardProgressUseCase,
         )
     }
 }

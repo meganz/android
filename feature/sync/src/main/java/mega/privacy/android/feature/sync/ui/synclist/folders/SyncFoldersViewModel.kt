@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +47,7 @@ import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.MoveDeconfiguredBackupNodesUseCase
 import mega.privacy.android.domain.usecase.node.RemoveDeconfiguredBackupNodesUseCase
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncCardProgressUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.ChangeSyncLocalRootUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncsUseCase
@@ -103,6 +105,7 @@ internal class SyncFoldersViewModel @Inject constructor(
     private val monitorSelectedMegaFolderUseCase: MonitorSelectedMegaFolderUseCase,
     private val clearSelectedMegaFolderUseCase: ClearSelectedMegaFolderUseCase,
     private val monitorSyncPauseReasonUseCase: MonitorSyncPauseReasonUseCase,
+    private val monitorSyncCardProgressUseCase: MonitorSyncCardProgressUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SyncFoldersUiState(persistentListOf()))
@@ -131,6 +134,16 @@ internal class SyncFoldersViewModel @Inject constructor(
                 .catch { Timber.e(it) }
                 .collect { reason ->
                     _uiState.update { state -> state.copy(syncPauseReason = reason) }
+                }
+        }
+
+        viewModelScope.launch {
+            monitorSyncCardProgressUseCase()
+                .catch { Timber.e(it) }
+                .collect { cardProgress ->
+                    _uiState.update { state ->
+                        state.copy(cardProgress = cardProgress.toImmutableMap())
+                    }
                 }
         }
 
