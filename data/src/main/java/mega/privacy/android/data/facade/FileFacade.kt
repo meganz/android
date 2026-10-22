@@ -2022,8 +2022,14 @@ internal class FileFacade @Inject constructor(
         }.getOrDefault(false)
     }
 
-    // A folder on no mounted volume (a removed SD card) has no uuid to ask about, and its usable
-    // space is then the only figure there is.
+    // A folder on no mounted volume (a removed SD card) has no uuid to ask about, so
+    // allocatableBytes and allocateBytes use its usable space, the only figure there is.
+    @SuppressLint("UsableSpace")
+    override fun allocatableBytes(directory: File): Long = runCatching {
+        val storageManager = context.getSystemService(StorageManager::class.java)
+        storageManager.getAllocatableBytes(storageManager.getUuidForPath(directory))
+    }.getOrElse { directory.usableSpace }
+
     @SuppressLint("UsableSpace")
     override fun allocateBytes(directory: File, bytes: Long): Long = runCatching {
         val storageManager = context.getSystemService(StorageManager::class.java)

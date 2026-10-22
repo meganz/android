@@ -808,6 +808,12 @@ interface FileGateway {
     fun hasSuitableAppToOpenFile(mimeType: String): Boolean
 
     /**
+     * The bytes that can be written under [directory], counting cached data the system would clear
+     * to make room, so a write that would succeed is not refused for lack of space.
+     */
+    fun allocatableBytes(directory: File): Long
+
+    /**
      * Makes [bytes] writable under [directory], asking the system to clear cached data to make
      * room. Writing a file does not clear that data, so space that only counts it is not there
      * when the bytes are written.
