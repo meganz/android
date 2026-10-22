@@ -12,6 +12,8 @@ import kotlinx.collections.immutable.persistentSetOf
  * One immutable snapshot of every sync transfer seen in the session.
  *
  * @property syncRoots The sync roots that rows are attributed against
+ * @property completions Transfers finished per sync id since the store was last reset. Counted when a
+ * transfer finishes, so clearing the completed list, cutting it at its limit or reseeding never lowers it
  */
 internal data class SyncTransferStoreState(
     val isSeeded: Boolean,
@@ -22,6 +24,7 @@ internal data class SyncTransferStoreState(
     val reseedRemoved: ImmutableSet<Int>,
     val reseedKeptCompleting: ImmutableSet<Int> = persistentSetOf(),
     val syncRoots: ImmutableList<SyncRoot> = persistentListOf(),
+    val completions: ImmutableMap<Long, Long> = persistentHashMapOf(),
 ) {
     companion object {
         /** The state before the first seed: nothing tracked and every counter empty. */
@@ -33,6 +36,7 @@ internal data class SyncTransferStoreState(
             counts = SyncTransferCounts.Empty,
             reseedRemoved = persistentHashSetOf(),
             reseedKeptCompleting = persistentHashSetOf(),
+            completions = persistentHashMapOf(),
         )
     }
 }

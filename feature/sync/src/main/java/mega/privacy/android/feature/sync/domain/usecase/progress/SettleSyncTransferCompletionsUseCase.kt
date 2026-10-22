@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import javax.inject.Inject
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.toPersistentHashMap
 import kotlinx.collections.immutable.toPersistentList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCompletedTransfer
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncMediaType
@@ -12,6 +14,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferTran
  * Settles one input's transitions into the state's counters, one at a time in notification order,
  * and puts its finished rows, newest first, in front of the completed list, cut at the limit.
  * Every cut row is evicted with its own batch id, which never lowers the batch.
+ * Each finished row that has a sync is also counted for it, before the cut.
  */
 internal class SettleSyncTransferCompletionsUseCase @Inject constructor(
     private val applySyncTransferCountersUseCase: ApplySyncTransferCountersUseCase,
@@ -41,6 +44,8 @@ internal class SettleSyncTransferCompletionsUseCase @Inject constructor(
         }
         // A copy keeps the completed list instance, so an input that finishes nothing publishes the same list.
         if (finished.isEmpty()) return state.copy(counts = settledCounts)
+        // Counted before the cut, so a row the list drops at once is still counted.
+        val completions = state.completions.plusCompletionsOf(finished)
         val all = finished.sortedByDescending { it.entry.notificationNumber } + state.completed
         val evicted = all.drop(completedLimit)
         if (evicted.isNotEmpty()) {
@@ -56,7 +61,21 @@ internal class SettleSyncTransferCompletionsUseCase @Inject constructor(
                 },
             )
         }
-        return state.copy(completed = all.take(completedLimit).toPersistentList(), counts = settledCounts)
+        return state.copy(
+            completed = all.take(completedLimit).toPersistentList(),
+            counts = settledCounts,
+            completions = completions,
+        )
+    }
+
+    private fun ImmutableMap<Long, Long>.plusCompletionsOf(
+        finished: List<SyncCompletedTransfer>,
+    ): ImmutableMap<Long, Long> {
+        val perSync = finished.mapNotNull { it.entry.syncId }.groupingBy { it }.eachCount()
+        if (perSync.isEmpty()) return this
+        val builder = toPersistentHashMap().builder()
+        perSync.forEach { (syncId, count) -> builder[syncId] = (builder[syncId] ?: 0L) + count }
+        return builder.build()
     }
 
     /** The finished entry and media type a completed row is built from. */

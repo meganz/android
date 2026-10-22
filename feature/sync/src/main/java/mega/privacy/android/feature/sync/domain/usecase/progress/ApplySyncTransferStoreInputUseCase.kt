@@ -209,6 +209,7 @@ internal class ApplySyncTransferStoreInputUseCase @Inject constructor(
                 reseedRemoved = reseedRemoved.build(),
                 reseedKeptCompleting = reseedKeptCompleting.build(),
                 syncRoots = roots,
+                completions = state.completions,
             )
             return settleSyncTransferCompletionsUseCase(next, journal, nowMillis, completedLimit)
         }

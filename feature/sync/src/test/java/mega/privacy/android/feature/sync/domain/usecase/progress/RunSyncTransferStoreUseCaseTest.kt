@@ -333,6 +333,33 @@ internal class RunSyncTransferStoreUseCaseTest {
         assertThat(state.active.getValue(1).entry.syncId).isNull()
     }
 
+    @Test
+    fun `test that invoke publishes the completions of a sync when a transfer finishes`() = runTest {
+        stubCommands(*completionCommands())
+
+        underTest()
+
+        assertThat(published.last().state.completions).containsExactly(7L, 1L)
+    }
+
+    @Test
+    fun `test that invoke restarts the completions when the generation changes`() = runTest {
+        stubCommands(*completionCommands(), command(1L, seed(entry(4))))
+
+        underTest()
+
+        assertThat(published.last { it.generation == 0L }.state.completions).containsExactly(7L, 1L)
+        val last = published.last()
+        assertThat(last.generation).isEqualTo(1L)
+        assertThat(last.state.completions).isEmpty()
+    }
+
+    private fun completionCommands(): Array<SyncTransferStoreCommand> = arrayOf(
+        SyncTransferStoreCommand(0L, SyncTransferStoreInput.SetSyncRoots(listOf(SyncRoot(7L, "/sync")))),
+        command(0L, seed(entry(1), entry(2))),
+        command(0L, batch(finish(entry(1, TransferState.STATE_COMPLETED, n = 2L)))),
+    )
+
     private fun createUnderTest(applySyncTransferStoreInputUseCase: ApplySyncTransferStoreInputUseCase) =
         RunSyncTransferStoreUseCase(
             syncTransferStoreRepository = syncTransferStoreRepository,

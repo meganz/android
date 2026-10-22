@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import com.google.common.truth.Truth.assertThat
+import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.toPersistentList
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCompletedTransfer
@@ -119,6 +120,61 @@ internal class SettleSyncTransferCompletionsUseCaseTest {
         assertThat(settled.counts.batchProgress()).isEqualTo(SyncTransferBatchProgress(current = 3, total = 3))
     }
 
+    @Test
+    fun `test that invoke counts a finished row for the sync of its entry`() {
+        val state = stateOf(countsAfter(admitted(n = 1L)))
+
+        val settled = underTest(state, listOf(completion(1, n = 2L, syncId = 7L)), nowMillis = 0L, completedLimit = 2)
+
+        assertThat(settled.completions).containsExactly(7L, 1L)
+        assertThat(settled.completed.single().entry.syncId).isEqualTo(7L)
+    }
+
+    @Test
+    fun `test that invoke adds the finished rows of each sync to the count the state already holds`() {
+        val state = stateOf(countsAfter(admitted(n = 1L), admitted(n = 2L), admitted(n = 3L)))
+            .copy(completions = persistentHashMapOf(7L to 3L))
+
+        val settled = underTest(
+            state,
+            listOf(
+                completion(1, n = 4L, syncId = 7L),
+                completion(2, n = 5L, syncId = 8L),
+                completion(3, n = 6L, syncId = 7L),
+            ),
+            nowMillis = 0L,
+            completedLimit = 5,
+        )
+
+        assertThat(settled.completions).containsExactly(7L, 5L, 8L, 1L)
+    }
+
+    @Test
+    fun `test that invoke does not count a finished row whose entry has no sync`() {
+        val state = stateOf(countsAfter(admitted(n = 1L))).copy(completions = persistentHashMapOf(7L to 1L))
+
+        val settled = underTest(state, listOf(completion(1, n = 2L)), nowMillis = 0L, completedLimit = 2)
+
+        assertThat(settled.completed).hasSize(1)
+        assertThat(settled.completions).isSameInstanceAs(state.completions)
+        assertThat(settled.completions).containsExactly(7L, 1L)
+    }
+
+    @Test
+    fun `test that invoke counts a finished row that the completed list cuts`() {
+        val state = stateOf(countsAfter(admitted(n = 1L), admitted(n = 2L), admitted(n = 3L)))
+
+        val settled = underTest(
+            state,
+            listOf(completion(1, n = 4L, syncId = 7L), completion(2, n = 5L, syncId = 7L)),
+            nowMillis = 0L,
+            completedLimit = 1,
+        )
+
+        assertThat(settled.completed.map { it.entry.tag }).containsExactly(2)
+        assertThat(settled.completions).containsExactly(7L, 2L)
+    }
+
     private fun stateOf(counts: SyncTransferCounts, completed: List<SyncCompletedTransfer> = emptyList()) =
         SyncTransferStoreState.NotSeeded.copy(counts = counts, completed = completed.toPersistentList())
 
@@ -130,12 +186,12 @@ internal class SettleSyncTransferCompletionsUseCaseTest {
     private fun admitted(n: Long) =
         SyncTransferTransition.Admitted(SyncTransferDirection.Upload, SyncMediaType.Image, n)
 
-    private fun completion(tag: Int, n: Long) = Emission(
+    private fun completion(tag: Int, n: Long, syncId: Long? = null) = Emission(
         SyncTransferTransition.Completed(SyncTransferDirection.Upload, n),
-        Completion(entry(tag, n), SyncMediaType.Image),
+        Completion(entry(tag, n, syncId), SyncMediaType.Image),
     )
 
-    private fun entry(tag: Int, n: Long) = SyncTransferEntry(
+    private fun entry(tag: Int, n: Long, syncId: Long? = null) = SyncTransferEntry(
         tag = tag,
         direction = SyncTransferDirection.Upload,
         state = TransferState.STATE_COMPLETED,
@@ -149,5 +205,6 @@ internal class SettleSyncTransferCompletionsUseCaseTest {
         lastError = null,
         isForeignOverQuota = false,
         path = "/sync/f$tag.jpg",
+        syncId = syncId,
     )
 }

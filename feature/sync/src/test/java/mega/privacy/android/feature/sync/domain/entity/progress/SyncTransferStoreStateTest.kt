@@ -27,4 +27,9 @@ internal class SyncTransferStoreStateTest {
     fun `test that NotSeeded holds no sync roots`() {
         assertThat(SyncTransferStoreState.NotSeeded.syncRoots).isEmpty()
     }
+
+    @Test
+    fun `test that NotSeeded has no completions`() {
+        assertThat(SyncTransferStoreState.NotSeeded.completions).isEmpty()
+    }
 }
