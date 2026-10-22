@@ -214,6 +214,8 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
                 )
             },
             onQueueButtonPressed = viewModel::onQueueButtonPressed,
+            onSwipeToNext = viewModel::skipToNext,
+            onSwipeToPrevious = viewModel::skipToPreviousMediaItem,
         )
 
         if (showSleepTimerSheet) {

@@ -13,11 +13,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import mega.android.core.ui.theme.AndroidTheme
-import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
+import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 
 /**
  * Portrait layout for the audio player.
@@ -25,6 +26,10 @@ import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
  * Displays the artwork in a square section that fills the available vertical space,
  * followed by track metadata, seek bar, playback controls (podcast or music mode),
  * and primary actions pinned at the bottom. The gradient background spans the full screen.
+ *
+ * The artwork row is the only area that carries the swipe-to-change-track gesture. The seek bar
+ * reads horizontal drags of its own, and the controls below it sit close enough together that a
+ * swipe across them would be as likely to mean a mis-aimed tap.
  */
 @Composable
 fun AudioPlayerPortraitContent(
@@ -39,12 +44,15 @@ fun AudioPlayerPortraitContent(
     duration: Long,
     title: String,
     artist: String?,
-    artworkUri: String?,
-    thumbnailData: ThumbnailData?,
     repeatMode: Int,
     shuffleEnabled: Boolean,
     isPodcastMode: Boolean,
     currentPlaybackSpeed: Float,
+    swipeToChangeTrackEnabled: Boolean,
+    artwork: TrackArtwork?,
+    previousArtwork: TrackArtwork?,
+    nextArtwork: TrackArtwork?,
+    trackKey: String?,
     sleepTimerLabel: String?,
     sleepTimerActive: Boolean,
     sleepTimerContentDescription: String,
@@ -60,6 +68,8 @@ fun AudioPlayerPortraitContent(
     onSeekBackward15: () -> Unit,
     onSpeedClicked: () -> Unit,
     onSleepTimerClicked: () -> Unit,
+    onSwipeToNext: () -> Unit,
+    onSwipeToPrevious: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -76,15 +86,23 @@ fun AudioPlayerPortraitContent(
         ) {
             Spacer(modifier = Modifier.height(24.dp))
 
-            AudioArtworkSection(
-                artworkUri = artworkUri,
-                thumbnailData = thumbnailData,
-                isPlaying = isPlaying,
+            AudioArtworkCarousel(
+                artwork = artwork,
+                previousArtwork = previousArtwork,
+                nextArtwork = nextArtwork,
+                trackKey = trackKey,
+                // Buffering is not a pause: a track change buffers for a moment, and the artwork
+                // must not shrink and grow again across it.
+                isPlaybackActive = isPlaying || isLoading,
                 isPhaseTwoEnabled = isPhaseTwoEnabled,
                 onArtworkLoaded = onArtworkLoaded,
+                swipeEnabled = swipeToChangeTrackEnabled,
+                onSwipeToNext = onSwipeToNext,
+                onSwipeToPrevious = onSwipeToPrevious,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .testTag(AUDIO_PLAYER_ARTWORK_TAG),
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -143,12 +161,15 @@ private fun PreviewAudioPlayerPortraitContent() {
             duration = 240_000L,
             title = "Song Title",
             artist = "Artist Name",
-            artworkUri = null,
-            thumbnailData = null,
             repeatMode = Player.REPEAT_MODE_OFF,
             shuffleEnabled = false,
             isPodcastMode = false,
             currentPlaybackSpeed = 1f,
+            swipeToChangeTrackEnabled = true,
+            artwork = null,
+            previousArtwork = null,
+            nextArtwork = null,
+            trackKey = null,
             sleepTimerLabel = null,
             sleepTimerActive = false,
             sleepTimerContentDescription = "Sleep timer",
@@ -164,6 +185,8 @@ private fun PreviewAudioPlayerPortraitContent() {
             onSeekBackward15 = {},
             onSpeedClicked = {},
             onSleepTimerClicked = {},
+            onSwipeToNext = {},
+            onSwipeToPrevious = {},
             contentPadding = PaddingValues(),
         )
     }

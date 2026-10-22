@@ -1,0 +1,127 @@
+package mega.privacy.android.feature.mediaplayer.components
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import coil3.BitmapImage
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import mega.android.core.ui.theme.AndroidTheme
+import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
+import mega.privacy.android.icon.pack.R as iconPackR
+
+/**
+ * One square artwork card.
+ *
+ * Draws the embedded artwork when the track has it, otherwise the node thumbnail, over the audio
+ * placeholder icon. The placeholder shows through while an image is still loading, and alone when
+ * the track has no image at all.
+ *
+ * @param artwork What to draw, or `null` to draw the placeholder icon alone.
+ * @param isPhaseTwoEnabled Whether the second phase of the revamped player is on. The card
+ * reports no bitmap while it is off, so the background stays on the plain gradient.
+ * @param onArtworkLoaded Called with the bitmap this card drew, or `null` when it has none, for
+ * the background colour. `null` for a card whose artwork must not set that colour, which is every
+ * card but the playing track's.
+ * @param modifier Modifier.
+ */
+@Composable
+internal fun AudioArtworkCard(
+    artwork: TrackArtwork?,
+    isPhaseTwoEnabled: Boolean,
+    onArtworkLoaded: ((Bitmap?) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    var loadedArtwork by remember(artwork) { mutableStateOf<Bitmap?>(null) }
+
+    // A track with no artwork is settled before anything loads; one with artwork is settled only
+    // once the load succeeds or fails. Until then nothing is reported, so the colour of the
+    // previous track stays up rather than dropping to the plain gradient and coming back.
+    var artworkSettled by remember(artwork) {
+        mutableStateOf(artwork?.artworkUri == null && artwork?.thumbnailData == null)
+    }
+
+    if (onArtworkLoaded != null) {
+        // Reporting from an effect rather than from onSuccess covers the track whose artwork
+        // loads before the phase two flag has been read: the effect runs again once the flag
+        // arrives, and that track gets its colour instead of staying on the plain gradient
+        // until the next track.
+        LaunchedEffect(loadedArtwork, artworkSettled, isPhaseTwoEnabled) {
+            if (!artworkSettled) return@LaunchedEffect
+            onArtworkLoaded(loadedArtwork.takeIf { isPhaseTwoEnabled })
+        }
+    }
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        // The placeholder is always composed, underneath, rather than swapped in while no image
+        // is loaded. Swapping showed the icon for a frame on every track change, because the card
+        // that had already loaded the next artwork still had to re-report it once it became the
+        // card in the centre. The cost is that artwork with an alpha channel lets the icon show
+        // through, which is rare enough to be worth the steadier track change.
+        Image(
+            painter = painterResource(iconPackR.drawable.ic_audio_medium_solid),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+        )
+
+        val model = artwork?.artworkUri ?: artwork?.thumbnailData
+        if (model != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(model)
+                    // No crossfade: a card that changes track is almost always showing an image
+                    // the strip has already loaded, and fading it in from nothing shows the
+                    // placeholder underneath for the length of the fade.
+                    .crossfade(false)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onSuccess = { state ->
+                    // Anything the loader did not decode into a bitmap reads as "no artwork",
+                    // which falls back to the plain gradient rather than guessing a colour.
+                    loadedArtwork = (state.result.image as? BitmapImage)?.bitmap
+                    artworkSettled = true
+                },
+                onError = {
+                    loadedArtwork = null
+                    artworkSettled = true
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+        }
+    }
+}
+
+@Preview(name = "Card – placeholder only")
+@Composable
+private fun PreviewAudioArtworkCardPlaceholder() {
+    AndroidTheme(isDark = true) {
+        AudioArtworkCard(
+            artwork = null,
+            isPhaseTwoEnabled = true,
+            onArtworkLoaded = null,
+            modifier = Modifier.size(240.dp),
+        )
+    }
+}

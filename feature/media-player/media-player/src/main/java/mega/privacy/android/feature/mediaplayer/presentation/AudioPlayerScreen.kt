@@ -50,6 +50,7 @@ import mega.privacy.android.feature.mediaplayer.components.AudioPlayerPortraitCo
 import mega.privacy.android.feature.mediaplayer.components.AudioPlayerWindowEffect
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerState
+import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 import mega.privacy.android.shared.resources.R as sharedR
 
 internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
@@ -93,6 +94,11 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
  * is supplied to render the queue in place.
  * @param onQueueButtonPressed Called when the playlist button is tapped to open the queue (in
  * either mode); used for analytics only.
+ * @param onSwipeToNext Called when the artwork is swiped towards the start edge. Portrait only:
+ * the design specifies no swipe gestures in landscape.
+ * @param onSwipeToPrevious Called when the artwork is swiped towards the end edge. It must go
+ * straight to the previous track, unlike [onPreviousClicked], which restarts the current one
+ * when it has played for more than a few seconds.
  * @param onBackPressed Called when the back button in the top bar is tapped.
  * @param onMoreActionsClicked Called when the more actions button in the top bar is tapped.
  * @param onToggleMode Called when the user taps the mode button to switch between podcast/music.
@@ -133,6 +139,8 @@ fun AudioPlayerScreen(
     queueContent: (@Composable (Modifier) -> Unit)? = null,
     onPlaylistClicked: () -> Unit = {},
     onQueueButtonPressed: () -> Unit = {},
+    onSwipeToNext: () -> Unit = {},
+    onSwipeToPrevious: () -> Unit = {},
 ) {
     AndroidTheme(isDark = true, useLegacyStatusBarColor = false) {
         // Must be the first child — see AudioPlayerWindowEffect KDoc for ordering requirements.
@@ -214,6 +222,10 @@ fun AudioPlayerScreen(
                     val contentRepeatMode: Int
                     val contentShuffleEnabled: Boolean
                     val contentSpeed: Float
+                    val contentArtwork: TrackArtwork?
+                    val contentPreviousArtwork: TrackArtwork?
+                    val contentNextArtwork: TrackArtwork?
+                    val contentTrackKey: String?
 
                     when (uiState) {
                         is AudioPlayerUiState.Loading -> {
@@ -230,6 +242,10 @@ fun AudioPlayerScreen(
                             contentRepeatMode = Player.REPEAT_MODE_OFF
                             contentShuffleEnabled = false
                             contentSpeed = 1f
+                            contentArtwork = null
+                            contentPreviousArtwork = null
+                            contentNextArtwork = null
+                            contentTrackKey = null
                         }
 
                         is AudioPlayerUiState.Data -> {
@@ -246,6 +262,10 @@ fun AudioPlayerScreen(
                             contentRepeatMode = uiState.repeatMode
                             contentShuffleEnabled = uiState.shuffleEnabled
                             contentSpeed = uiState.currentPlaybackSpeed
+                            contentArtwork = uiState.artwork
+                            contentPreviousArtwork = uiState.previousArtwork
+                            contentNextArtwork = uiState.nextArtwork
+                            contentTrackKey = uiState.currentMediaItemId
                         }
                     }
 
@@ -292,6 +312,17 @@ fun AudioPlayerScreen(
                         onSeekBackward15 = onSeekBackward15,
                         onSpeedClicked = onSpeedClicked,
                         onSleepTimerClicked = onSleepTimerClicked,
+                        onSwipeToNext = onSwipeToNext,
+                        onSwipeToPrevious = onSwipeToPrevious,
+                        // The queue overlay covers the player, and no track can be named before
+                        // the screen has any player data at all.
+                        swipeToChangeTrackEnabled = isPhaseTwoEnabled &&
+                                contentControlsEnabled &&
+                                !overlayOnScreen,
+                        artwork = contentArtwork,
+                        previousArtwork = contentPreviousArtwork,
+                        nextArtwork = contentNextArtwork,
+                        trackKey = contentTrackKey,
                     )
                 }
             }
@@ -444,6 +475,11 @@ private fun AudioPlayerContent(
     isPodcastMode: Boolean,
     currentPlaybackSpeed: Float,
     sleepTimerState: SleepTimerState,
+    swipeToChangeTrackEnabled: Boolean,
+    artwork: TrackArtwork?,
+    previousArtwork: TrackArtwork?,
+    nextArtwork: TrackArtwork?,
+    trackKey: String?,
     onPlayPauseClicked: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onNextClicked: () -> Unit,
@@ -457,6 +493,8 @@ private fun AudioPlayerContent(
     onSeekBackward15: () -> Unit,
     onSpeedClicked: () -> Unit,
     onSleepTimerClicked: () -> Unit,
+    onSwipeToNext: () -> Unit,
+    onSwipeToPrevious: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sleepTimerLabel = when (sleepTimerState) {
@@ -516,8 +554,6 @@ private fun AudioPlayerContent(
             duration = duration,
             title = title,
             artist = artist,
-            artworkUri = artworkUri,
-            thumbnailData = thumbnailData,
             repeatMode = repeatMode,
             shuffleEnabled = shuffleEnabled,
             isPodcastMode = isPodcastMode,
@@ -538,6 +574,13 @@ private fun AudioPlayerContent(
             onSeekBackward15 = onSeekBackward15,
             onSpeedClicked = onSpeedClicked,
             onSleepTimerClicked = onSleepTimerClicked,
+            onSwipeToNext = onSwipeToNext,
+            onSwipeToPrevious = onSwipeToPrevious,
+            swipeToChangeTrackEnabled = swipeToChangeTrackEnabled,
+            artwork = artwork,
+            previousArtwork = previousArtwork,
+            nextArtwork = nextArtwork,
+            trackKey = trackKey,
             modifier = modifier.testTag(AUDIO_PLAYER_CONTENT_TAG),
         )
     }

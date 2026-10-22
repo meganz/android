@@ -1,20 +1,26 @@
 package mega.privacy.android.feature.mediaplayer.presentation
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,18 +28,25 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_ARTWORK_TAG
+import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_CURRENT_ARTWORK_TAG
+import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_NEIGHBOUR_ARTWORK_TAG
 import mega.privacy.android.feature.mediaplayer.components.AudioMetadataSection
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
+import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.annotation.Config
@@ -54,6 +67,8 @@ class AudioPlayerScreenTest {
         repeatMode: Int = Player.REPEAT_MODE_OFF,
         shuffleEnabled: Boolean = false,
         hasNext: Boolean = true,
+        previousArtwork: TrackArtwork? = null,
+        nextArtwork: TrackArtwork? = null,
     ) = AudioPlayerUiState.Data(
         isPlaying = isPlaying,
         isLoading = isLoading,
@@ -76,11 +91,18 @@ class AudioPlayerScreenTest {
         chatId = null,
         msgId = null,
         currentPlaybackSpeed = 1f,
-        currentMediaItemId = null,
+        currentMediaItemId = "media-item",
         artwork = null,
-        previousArtwork = null,
-        nextArtwork = null,
+        previousArtwork = previousArtwork,
+        nextArtwork = nextArtwork,
     )
+
+    /**
+     * A track that has an image to draw. The carousel only moves towards a neighbour it can
+     * show, so a swipe test needs one on the side it swipes towards.
+     */
+    private fun neighbourArtwork() =
+        TrackArtwork(artworkUri = "file:///neighbour.jpg", thumbnailData = null)
 
     private fun setContent(
         uiState: AudioPlayerUiState = defaultData(),
@@ -102,6 +124,9 @@ class AudioPlayerScreenTest {
         onSeekBackward15: () -> Unit = {},
         onSpeedClicked: () -> Unit = {},
         onSleepTimerClicked: () -> Unit = {},
+        onSwipeToNext: () -> Unit = {},
+        onSwipeToPrevious: () -> Unit = {},
+        onArtworkLoaded: (Bitmap?) -> Unit = {},
         queueContent: (@Composable (Modifier) -> Unit)? = null,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) {
@@ -110,7 +135,7 @@ class AudioPlayerScreenTest {
                 AudioPlayerScreen(
                     isPhaseTwoEnabled = isPhaseTwoEnabled,
                     artworkGlowColor = null,
-                    onArtworkLoaded = {},
+                    onArtworkLoaded = onArtworkLoaded,
                     uiState = uiState,
                     isPodcastMode = isPodcastMode,
                     onPlayPauseClicked = onPlayPauseClicked,
@@ -127,6 +152,8 @@ class AudioPlayerScreenTest {
                     onSeekBackward15 = onSeekBackward15,
                     onSpeedClicked = onSpeedClicked,
                     onSleepTimerClicked = onSleepTimerClicked,
+                    onSwipeToNext = onSwipeToNext,
+                    onSwipeToPrevious = onSwipeToPrevious,
                     queueContent = queueContent,
                 )
             }
@@ -788,6 +815,475 @@ class AudioPlayerScreenTest {
 
     // endregion
 
+    // region Swipe to change track
+
+    @Test
+    fun `test that onSwipeToPrevious is called when the artwork is swiped right 112dp`() {
+        val onSwipeToPrevious = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(previousArtwork = neighbourArtwork()),
+            isPhaseTwoEnabled = true,
+            onSwipeToPrevious = onSwipeToPrevious,
+        )
+
+        swipeArtwork(PAST_THRESHOLD)
+
+        verify(onSwipeToPrevious).invoke()
+    }
+
+    @Test
+    fun `test that no track change is called when the artwork is swiped short of the threshold`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        val onSwipeToPrevious = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(
+                previousArtwork = neighbourArtwork(),
+                nextArtwork = neighbourArtwork(),
+            ),
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+            onSwipeToPrevious = onSwipeToPrevious,
+        )
+
+        swipeArtwork(-SHORT_OF_THRESHOLD)
+
+        verifyNoInteractions(onSwipeToNext, onSwipeToPrevious)
+    }
+
+    @Test
+    fun `test that onSwipeToNext is not called when phase two is off`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(nextArtwork = neighbourArtwork()),
+            onSwipeToNext = onSwipeToNext,
+        )
+
+        swipeArtwork(-PAST_THRESHOLD)
+
+        verifyNoInteractions(onSwipeToNext)
+    }
+
+    @Test
+    fun `test that onSwipeToNext is not called when uiState is Loading`() {
+        // Loading carries no neighbour either, so a swipe has nowhere to go regardless of the
+        // gate. It is the screen being composed at all that this covers.
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(
+            uiState = AudioPlayerUiState.Loading,
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+        )
+
+        swipeArtwork(-PAST_THRESHOLD)
+
+        verifyNoInteractions(onSwipeToNext)
+    }
+
+    @Test
+    fun `test that onSwipeToNext is not called when the artwork is swiped while the queue is shown`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(nextArtwork = neighbourArtwork()),
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+            queueContent = { queueModifier -> Box(modifier = queueModifier.testTag(QUEUE_TAG)) },
+        )
+        composeTestRule.onNodeWithContentDescription("Playlist").performClick()
+        composeTestRule.waitForIdle()
+
+        swipeArtwork(-PAST_THRESHOLD)
+
+        verifyNoInteractions(onSwipeToNext)
+    }
+
+    @Test
+    fun `test that onSwipeToNext is not called when there is no next artwork`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(isPhaseTwoEnabled = true, onSwipeToNext = onSwipeToNext)
+
+        swipeArtwork(-PAST_THRESHOLD)
+
+        verifyNoInteractions(onSwipeToNext)
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE_QUALIFIERS)
+    fun `test that no track change is called when the content is swiped in landscape`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        val onSwipeToPrevious = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(
+                previousArtwork = neighbourArtwork(),
+                nextArtwork = neighbourArtwork(),
+            ),
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+            onSwipeToPrevious = onSwipeToPrevious,
+        )
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_CONTENT_TAG, useUnmergedTree = true)
+            .performTouchInput {
+                val distancePx = PAST_THRESHOLD.toPx()
+                val y = top + height * DRAG_START_FRACTION
+                swipe(
+                    start = Offset(center.x + distancePx / 2f, y),
+                    end = Offset(center.x - distancePx / 2f, y),
+                    durationMillis = SLOW_DRAG_DURATION_MS,
+                )
+            }
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_SETTLE_MS)
+        composeTestRule.waitForIdle()
+
+        verifyNoInteractions(onSwipeToNext, onSwipeToPrevious)
+    }
+
+    @Test
+    fun `test that onSwipeToNext is called when the artwork is swiped left 112dp`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(nextArtwork = neighbourArtwork()),
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+        )
+
+        swipeArtwork(-PAST_THRESHOLD)
+
+        verify(onSwipeToNext).invoke()
+    }
+
+    @Test
+    fun `test that onSwipeToNext is called when the artwork is flicked short of the threshold`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(nextArtwork = neighbourArtwork()),
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+        )
+
+        // Short of the distance, but fast enough that the release names the track anyway.
+        swipeArtwork(-SHORT_OF_THRESHOLD, FLICK_DURATION_MS)
+
+        verify(onSwipeToNext).invoke()
+    }
+
+    @Test
+    fun `test that no track change is called when a swipe is taken back before it settles`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(
+                previousArtwork = neighbourArtwork(),
+                nextArtwork = neighbourArtwork(),
+            ),
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+        )
+
+        // The clock is driven by hand so that the second gesture lands inside the first one's
+        // travel; a swipe injected over a duration would advance past it before the finger moved.
+        composeTestRule.mainClock.autoAdvance = false
+
+        // Past the threshold and released, so the card starts travelling towards the next track.
+        artworkNode().performTouchInput {
+            down(center)
+            moveBy(Offset(-PAST_THRESHOLD.toPx(), 0f))
+            up()
+        }
+
+        // Part way through that travel the finger comes down again and barely moves, which is
+        // how the gesture is taken back.
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_INTERRUPT_MS)
+        artworkNode().performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
+        artworkNode().performTouchInput { moveBy(Offset(-SHORT_OF_THRESHOLD.toPx(), 0f)) }
+        composeTestRule.mainClock.advanceTimeBy(SLOW_DRAG_DURATION_MS)
+        artworkNode().performTouchInput { up() }
+
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_SETTLE_MS)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        verifyNoInteractions(onSwipeToNext)
+    }
+
+    @Test
+    fun `test that onSwipeToNext is called once when the track does not change`() {
+        // The state here never changes track, which is what a refused change looks like to the
+        // strip: it asks once, waits, and puts the card back.
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(nextArtwork = neighbourArtwork()),
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+        )
+
+        swipeArtwork(-PAST_THRESHOLD)
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_SETTLE_MS)
+        composeTestRule.waitForIdle()
+
+        verify(onSwipeToNext, times(1)).invoke()
+        // The strip stays on the card it travelled to while the track has not changed, which is
+        // what a refused request looks like to it. The follow-up that turns the gesture off for
+        // the length of a call changes this assertion to a centred one.
+        assertCurrentArtworkOffCentre()
+    }
+
+    @Test
+    fun `test that a left swipe calls onSwipeToPrevious under a right to left layout`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        val onSwipeToPrevious = mock<() -> Unit>()
+        // Only the previous track has a card. Under a mirrored strip it is drawn on the right,
+        // so a drag to the left is the one that reaches it; a half-mirrored strip fails here.
+        setContent(
+            uiState = defaultData(previousArtwork = neighbourArtwork()),
+            isPhaseTwoEnabled = true,
+            onSwipeToNext = onSwipeToNext,
+            onSwipeToPrevious = onSwipeToPrevious,
+            layoutDirection = LayoutDirection.Rtl,
+        )
+
+        // The strip mirrors, so the card on the right is the previous track and a drag to the
+        // left brings it to the centre.
+        swipeArtwork(-PAST_THRESHOLD)
+
+        verify(onSwipeToPrevious).invoke()
+        verifyNoInteractions(onSwipeToNext)
+    }
+
+    @Test
+    fun `test that onSwipeToNext is not called when the track changes during the travel`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        val uiState = setChangingContent(
+            initial = defaultData(nextArtwork = neighbourArtwork()),
+            onSwipeToNext = onSwipeToNext,
+        )
+
+        composeTestRule.mainClock.autoAdvance = false
+        artworkNode().performTouchInput {
+            down(center)
+            moveBy(Offset(-PAST_THRESHOLD.toPx(), 0f))
+            up()
+        }
+
+        // The track the gesture named arrives on its own, as one ending does. The release has
+        // been overtaken and must not ask for a second change.
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_INTERRUPT_MS)
+        composeTestRule.runOnUiThread {
+            uiState.value = defaultData(nextArtwork = neighbourArtwork())
+                .copy(currentMediaItemId = "the-next-item")
+        }
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_SETTLE_MS)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        verifyNoInteractions(onSwipeToNext)
+    }
+
+    @Test
+    fun `test that a card is composed for both neighbours beside the current track`() {
+        setContent(
+            uiState = defaultData(
+                previousArtwork = neighbourArtwork(),
+                nextArtwork = neighbourArtwork(),
+            ),
+            isPhaseTwoEnabled = true,
+        )
+
+        composeTestRule.onAllNodesWithTag(AUDIO_PLAYER_NEIGHBOUR_ARTWORK_TAG, useUnmergedTree = true)
+            .assertCountEquals(2)
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_CURRENT_ARTWORK_TAG, useUnmergedTree = true)
+            .assertExists()
+    }
+
+    @Test
+    fun `test that no previous artwork is on screen at the head of the queue`() {
+        setContent(
+            uiState = defaultData(nextArtwork = neighbourArtwork()),
+            isPhaseTwoEnabled = true,
+        )
+
+        composeTestRule.onAllNodesWithTag(AUDIO_PLAYER_NEIGHBOUR_ARTWORK_TAG, useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun `test that the artwork returns to the centre when the gesture is switched off mid drag`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        // The screen folds the phase two flag into the swipe gate, so turning the flag off is how
+        // a test switches the gesture off. In the app the gate closes for other reasons too, the
+        // queue overlay being the one a user meets.
+        val phaseTwoEnabled = mutableStateOf(true)
+        setChangingContent(
+            initial = defaultData(nextArtwork = neighbourArtwork()),
+            onSwipeToNext = onSwipeToNext,
+            phaseTwoEnabled = phaseTwoEnabled,
+        )
+        composeTestRule.mainClock.autoAdvance = false
+        artworkNode().performTouchInput {
+            down(center)
+            moveBy(Offset(-PAST_THRESHOLD.toPx(), 0f))
+        }
+        // Something covers the player while the finger is still down, as the queue does. The drag
+        // is cancelled and still reports a release, with the neighbour still beside it.
+        composeTestRule.runOnUiThread { phaseTwoEnabled.value = false }
+        artworkNode().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_SETTLE_MS)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        verifyNoInteractions(onSwipeToNext)
+        assertCurrentArtworkCentred()
+    }
+
+    @Test
+    fun `test that both neighbours rest off screen beside the current artwork`() {
+        setContent(
+            uiState = defaultData(
+                previousArtwork = neighbourArtwork(),
+                nextArtwork = neighbourArtwork(),
+            ),
+            isPhaseTwoEnabled = true,
+        )
+
+        // Composed, so a drag brings them in without a load, but clear of the screen until then.
+        assertCurrentArtworkCentred()
+        val neighbours = composeTestRule
+            .onAllNodesWithTag(AUDIO_PLAYER_NEIGHBOUR_ARTWORK_TAG, useUnmergedTree = true)
+        neighbours[0].assertIsNotDisplayed()
+        neighbours[1].assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `test that the artwork keeps its size while the player is buffering`() {
+        val uiState = setChangingContent(
+            initial = defaultData(isPlaying = true, nextArtwork = neighbourArtwork()),
+        )
+        val playing = currentArtworkBounds()
+
+        composeTestRule.runOnUiThread {
+            uiState.value = defaultData(isPlaying = false, isLoading = true, nextArtwork = neighbourArtwork())
+        }
+        composeTestRule.waitForIdle()
+
+        // A track change buffers for a moment. Shrinking the artwork across it would read as a
+        // pause the user did not ask for.
+        val buffering = currentArtworkBounds()
+        assertThat(buffering.right.value - buffering.left.value)
+            .isWithin(1f)
+            .of(playing.right.value - playing.left.value)
+    }
+
+    @Test
+    fun `test that the playing track reports no artwork for the background colour when it has none`() {
+        val reported = mutableListOf<Bitmap?>()
+
+        setContent(
+            isPhaseTwoEnabled = true,
+            onArtworkLoaded = { reported += it },
+        )
+
+        // A track with no image settles without loading anything, so the strip reports straight
+        // away rather than leaving the previous track's colour up. Nothing here loads an image,
+        // so this is also what proves the carousel is wired to the callback at all.
+        assertThat(reported).containsExactly(null)
+    }
+
+    @Test
+    fun `test that no artwork is reported for the background colour when phase two is off`() {
+        val reported = mutableListOf<Bitmap?>()
+
+        setContent(
+            isPhaseTwoEnabled = false,
+            onArtworkLoaded = { reported += it },
+        )
+
+        assertThat(reported).containsExactly(null)
+    }
+
+    // endregion
+
+    /** Composes the screen over state the test can change part way through a gesture. */
+    private fun setChangingContent(
+        initial: AudioPlayerUiState,
+        onSwipeToNext: () -> Unit = {},
+        phaseTwoEnabled: MutableState<Boolean> = mutableStateOf(true),
+    ): MutableState<AudioPlayerUiState> {
+        val holder = mutableStateOf(initial)
+        composeTestRule.setContent {
+            AudioPlayerScreen(
+                uiState = holder.value,
+                isPhaseTwoEnabled = phaseTwoEnabled.value,
+                isPodcastMode = true,
+                onPlayPauseClicked = {},
+                onSeekTo = {},
+                onNextClicked = {},
+                onPreviousClicked = {},
+                onShuffleClicked = {},
+                onRepeatClicked = {},
+                onBackPressed = {},
+                onMoreActionsClicked = {},
+                onToggleMode = {},
+                onSeekForward15 = {},
+                onSeekBackward15 = {},
+                onSpeedClicked = {},
+                onSleepTimerClicked = {},
+                onSwipeToNext = onSwipeToNext,
+                artworkGlowColor = null,
+                onArtworkLoaded = {},
+            )
+        }
+        return holder
+    }
+
+    /**
+     * Asserts that the card for the playing track is the one in the centre of the screen.
+     *
+     * The card is named rather than counted, because a neighbour left stuck in the centre fills
+     * the screen just as convincingly as the right card does.
+     */
+    private fun currentArtworkBounds() = composeTestRule
+        .onNodeWithTag(AUDIO_PLAYER_CURRENT_ARTWORK_TAG, useUnmergedTree = true)
+        .getBoundsInRoot()
+
+    private fun assertCurrentArtworkOffCentre() {
+        val screen = composeTestRule.onRoot().getBoundsInRoot()
+        val card = currentArtworkBounds()
+        assertThat((card.left.value + card.right.value) / 2)
+            .isNotWithin(1f)
+            .of((screen.left.value + screen.right.value) / 2)
+    }
+
+    private fun assertCurrentArtworkCentred() {
+        val screen = composeTestRule.onRoot().getBoundsInRoot()
+        val card = currentArtworkBounds()
+        assertThat((card.left.value + card.right.value) / 2)
+            .isWithin(1f)
+            .of((screen.left.value + screen.right.value) / 2)
+    }
+
+    private fun artworkNode() =
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_ARTWORK_TAG, useUnmergedTree = true)
+
+    /**
+     * Swipes across the artwork by [distance], negative towards the physical left whatever the
+     * layout direction. The swipe is slow by default, so that the release speed stays below the
+     * velocity threshold and only the distance decides the outcome.
+     */
+    private fun swipeArtwork(distance: Dp, durationMillis: Long = SLOW_DRAG_DURATION_MS) {
+        artworkNode()
+            .performTouchInput {
+                val distancePx = distance.toPx()
+                swipe(
+                    start = Offset(center.x - distancePx / 2f, center.y),
+                    end = Offset(center.x + distancePx / 2f, center.y),
+                    durationMillis = durationMillis,
+                )
+            }
+        // The track changes only once the card has finished travelling, so the clock has to run
+        // past that animation before the callback can have been invoked.
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_SETTLE_MS)
+        composeTestRule.waitForIdle()
+    }
+
     private fun pressBack() {
         composeTestRule.runOnUiThread {
             composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
@@ -862,6 +1358,26 @@ class AudioPlayerScreenTest {
         const val DRAG_START_FRACTION = 0.2f
 
         const val SLOW_DRAG_DURATION_MS = 1_000L
+
+        /** Comfortably past the card's travel animation, so the release has fully resolved. */
+        const val CARD_TRAVEL_SETTLE_MS = 500L
+
+        /** Short enough that the release speed carries the gesture on its own. */
+        const val FLICK_DURATION_MS = 50L
+
+        /** Part way through the card's travel, so the next gesture interrupts it. */
+        const val CARD_TRAVEL_INTERRUPT_MS = 50L
+
+        const val FRAME_MS = 16L
+
+
+        /**
+         * Literal distances either side of the gesture's threshold, so that a change to the
+         * production constant fails here rather than moving the tests' threshold with it. Both
+         * clear the touch slop the swipe loses before the artwork starts to move.
+         */
+        val PAST_THRESHOLD = 112.dp
+        val SHORT_OF_THRESHOLD = 40.dp
 
         /** Horizontal position of the drag, clear of the playback controls. */
         const val DRAG_X_PX = 10f
