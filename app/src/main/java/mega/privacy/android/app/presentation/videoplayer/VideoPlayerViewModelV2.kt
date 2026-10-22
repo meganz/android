@@ -380,6 +380,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         loadPipFeatureFlag()
         loadPlaybackSourceFeatureFlag()
         loadGesturesFeatureFlag()
+        loadShuffleFeatureFlag()
         loadLinkAndLoginState()
     }
 
@@ -504,6 +505,21 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
                 uiState.update { it.copy(isGesturesEnabled = enabled) }
             }.onFailure {
                 Timber.e(it, "Failed to load VideoPlayerGestures feature flag")
+            }
+        }
+    }
+
+    /**
+     * Read once here rather than where shuffle is used, because a feature flag fetched on a
+     * synchronous path is an ANR source.
+     */
+    private fun loadShuffleFeatureFlag() {
+        viewModelScope.launch {
+            runCatching {
+                val enabled = getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)
+                uiState.update { it.copy(isShuffleFeatureEnabled = enabled) }
+            }.onFailure {
+                Timber.e(it, "Failed to load VideoPlayerShuffle feature flag")
             }
         }
     }

@@ -123,6 +123,18 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Shuffle in the Video Player.
+     * When enabled, a shuffle button appears in the playback controls and randomises the play
+     * queue. Turning shuffle off restores the order the queue had before it was shuffled, and the
+     * queue cannot be dragged into a new order while shuffle is on.
+     */
+    VideoPlayerShuffle(
+        experimentName = "vpshf",
+        description = "Enable shuffle in Video Player",
+        defaultValue = false,
+    ),
+
+    /**
      * Video playback positions read from the database.
      * When enabled, the video player resumes from the `media_playback_info` table instead of the
      * legacy DataStore record. Writes always go to both stores, so the DataStore copy stays

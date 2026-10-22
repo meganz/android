@@ -550,6 +550,42 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
+    fun `test that isShuffleFeatureEnabled is set to true when feature flag returns true`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+            initViewModel()
+            underTest.uiState.test {
+                assertThat(awaitItem().isShuffleFeatureEnabled).isTrue()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that isShuffleFeatureEnabled is set to false when feature flag returns false`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(false)
+            initViewModel()
+            underTest.uiState.test {
+                assertThat(awaitItem().isShuffleFeatureEnabled).isFalse()
+                cancelAndConsumeRemainingEvents()
+            }
+            verify(getFeatureFlagValueUseCase).invoke(ApiFeatures.VideoPlayerShuffle)
+        }
+
+    @Test
+    fun `test that isShuffleFeatureEnabled remains false when feature flag throws an exception`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenThrow(
+                RuntimeException("flag error")
+            )
+            initViewModel()
+            underTest.uiState.test {
+                assertThat(awaitItem().isShuffleFeatureEnabled).isFalse()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
     fun `test that isConnected is updated to true when monitorConnectivityUseCase emits true`() =
         runTest {
             initViewModel()
