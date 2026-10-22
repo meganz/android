@@ -1,18 +1,14 @@
 package mega.privacy.android.app.globalmanagement
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.listeners.GlobalChatListener
-import mega.privacy.android.app.meeting.CallSoundType
-import mega.privacy.android.app.meeting.CallSoundsController
 import mega.privacy.android.app.meeting.listeners.MeetingListener
 import mega.privacy.android.app.usecase.call.MonitorCallSoundsUseCase
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.call.PlayCallCueUseCase
 import nz.mega.sdk.MegaChatApiAndroid
 import timber.log.Timber
 import javax.inject.Inject
@@ -31,13 +27,12 @@ class ChatApiListenerCoordinator @Inject constructor(
     private val megaChatNotificationHandler: MegaChatNotificationHandler,
     private val globalChatListener: GlobalChatListener,
     private val monitorCallSoundsUseCase: MonitorCallSoundsUseCase,
+    private val playCallCueUseCase: PlayCallCueUseCase,
     private val logoutState: LogoutState,
     private val chatManagement: ChatManagement,
     @ApplicationScope private val applicationScope: CoroutineScope,
-    @ApplicationContext private val context: Context,
 ) {
     private val meetingListener = MeetingListener(logoutState, chatManagement)
-    private val soundsController = CallSoundsController(context)
     private var callSoundsJob: Job? = null
     private var registered = false
 
@@ -85,9 +80,7 @@ class ChatApiListenerCoordinator @Inject constructor(
         callSoundsJob?.cancel()
         callSoundsJob = applicationScope.launch {
             monitorCallSoundsUseCase()
-                .collectLatest { next: CallSoundType ->
-                    soundsController.playSound(next)
-                }
+                .collect { cue -> playCallCueUseCase(cue) }
         }
     }
 }

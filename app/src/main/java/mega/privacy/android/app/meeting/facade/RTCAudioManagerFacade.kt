@@ -10,6 +10,8 @@ import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.entity.call.CallAudioScenario
 import mega.privacy.android.domain.usecase.call.SilenceIncomingCallAlertUseCase
+import mega.privacy.android.domain.usecase.call.StartCallRingbackUseCase
+import mega.privacy.android.domain.usecase.call.StopCallRingbackUseCase
 import mega.privacy.android.domain.usecase.call.StopIncomingCallAlertUseCase
 import timber.log.Timber
 import javax.inject.Inject
@@ -26,6 +28,8 @@ class RTCAudioManagerFacade @Inject constructor(
     private val callAudioRoutingController: CallAudioRoutingController,
     private val silenceIncomingCallAlertUseCase: SilenceIncomingCallAlertUseCase,
     private val stopIncomingCallAlertUseCase: StopIncomingCallAlertUseCase,
+    private val startCallRingbackUseCase: StartCallRingbackUseCase,
+    private val stopCallRingbackUseCase: StopCallRingbackUseCase,
 ) : RTCAudioManagerGateway {
     private var rtcAudioManager: AppRTCAudioManager? = null
 
@@ -54,6 +58,9 @@ class RTCAudioManagerFacade @Inject constructor(
             type,
             ::onProximityChanged,
         )
+        if (type == Constants.AUDIO_MANAGER_CALL_OUTGOING) {
+            startCallRingbackUseCase()
+        }
         if (type != Constants.AUDIO_MANAGER_CREATING_JOINING_MEETING && type != Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP) {
             rtcAudioManagerController.get().startProximitySensor()
         }
@@ -74,6 +81,7 @@ class RTCAudioManagerFacade @Inject constructor(
         } catch (e: java.lang.Exception) {
             Timber.e(e, "Exception stopping speaker audio manager")
         }
+        stopCallRingbackUseCase()
         callAudioRoutingController.stop()
     }
 
@@ -105,7 +113,7 @@ class RTCAudioManagerFacade @Inject constructor(
     }
 
     override fun stopSounds() {
-        rtcAudioManager?.stopAudioSignals()
+        stopCallRingbackUseCase()
     }
 
     override fun updateRTCAudioMangerTypeStatus(callStatus: Int) {

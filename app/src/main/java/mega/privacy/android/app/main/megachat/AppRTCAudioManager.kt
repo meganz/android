@@ -11,14 +11,11 @@ package mega.privacy.android.app.main.megachat
 
 import android.content.Context
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.os.Looper
-import mega.privacy.android.app.R
 import mega.privacy.android.app.interfaces.OnProximitySensorListener
 import mega.privacy.android.app.utils.Constants
 import org.webrtc.ThreadUtils
 import timber.log.Timber
-import java.io.IOException
 
 /**
  * AppRTCAudioManager manages all audio related parts of the AppRTC demo.
@@ -42,7 +39,6 @@ class AppRTCAudioManager(
 
     private val audioManager: AudioManager?
     private var amState = AudioManagerState.UNINITIALIZED
-    private var mediaPlayer: MediaPlayer? = null
     private var savedIsMicrophoneMute = false
 
     // Proximity sensor object. It measures the proximity of an object in cm
@@ -106,56 +102,6 @@ class AppRTCAudioManager(
         proximitySensorListener?.needToUpdate(isNear)
     }
 
-    private fun outgoingCallSound() {
-        if (audioManager == null || mediaPlayer?.isPlaying == true) return
-        audioManager.setStreamVolume(
-            AudioManager.STREAM_VOICE_CALL, audioManager.getStreamVolume(
-                AudioManager.STREAM_VOICE_CALL
-            ), 0
-        )
-        val res = apprtcContext.resources
-        val afd = res.openRawResourceFd(R.raw.outgoing_voice_video_call)
-        if (mediaPlayer != null) {
-            stopSound()
-        }
-        mediaPlayer = MediaPlayer().apply {
-            setAudioStreamType(AudioManager.STREAM_VOICE_CALL)
-            isLooping = true
-        }
-        try {
-            mediaPlayer?.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-            Timber.d("Preparing mediaPlayer")
-            mediaPlayer?.prepare()
-        } catch (e: IOException) {
-            e.printStackTrace()
-            Timber.e(e, "Error preparing mediaPlayer")
-            return
-        }
-        Timber.d("Start outgoing call sound")
-        mediaPlayer?.start()
-    }
-
-    /**
-     * Method for stopping the outgoing call sound.
-     */
-    fun stopAudioSignals() {
-        stopSound()
-    }
-
-    private fun stopSound() {
-        try {
-            if (mediaPlayer != null) {
-                Timber.d("Stopping sound...")
-                mediaPlayer?.stop()
-                mediaPlayer?.reset()
-                mediaPlayer?.release()
-                mediaPlayer = null
-            }
-        } catch (e: Exception) {
-            Timber.w(e, "Exception stopping player")
-        }
-    }
-
     /**
      * Unregister proximity sensor
      *
@@ -181,10 +127,6 @@ class AppRTCAudioManager(
 
         // Always disable microphone mute during a WebRTC call.
         setMicrophoneMute(false)
-
-        if (typeAudioManager == Constants.AUDIO_MANAGER_CALL_OUTGOING) {
-            outgoingCallSound()
-        }
         Timber.d("AudioManager started")
     }
 
@@ -201,7 +143,6 @@ class AppRTCAudioManager(
         }
         typeAudioManager = Constants.INVALID_CALL_STATUS
         amState = AudioManagerState.UNINITIALIZED
-        stopAudioSignals()
 
         // Restore previously stored audio states.
         setMicrophoneMute(savedIsMicrophoneMute)

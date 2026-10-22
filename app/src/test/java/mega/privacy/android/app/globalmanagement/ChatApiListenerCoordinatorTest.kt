@@ -1,23 +1,25 @@
 package mega.privacy.android.app.globalmanagement
 
-import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.listeners.GlobalChatListener
-import mega.privacy.android.app.meeting.CallSoundType
 import mega.privacy.android.app.usecase.call.MonitorCallSoundsUseCase
+import mega.privacy.android.domain.entity.call.CallCue
+import mega.privacy.android.domain.usecase.call.PlayCallCueUseCase
 import nz.mega.sdk.MegaChatApiAndroid
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -34,9 +36,9 @@ class ChatApiListenerCoordinatorTest {
     private val megaChatNotificationHandler = mock<MegaChatNotificationHandler>()
     private val globalChatListener = mock<GlobalChatListener>()
     private val monitorCallSoundsUseCase = mock<MonitorCallSoundsUseCase>()
+    private val playCallCueUseCase = mock<PlayCallCueUseCase>()
     private val logoutState = LogoutState()
     private val chatManagement = mock<ChatManagement>()
-    private val context = mock<Context>()
 
     @BeforeEach
     fun resetMocks() {
@@ -46,6 +48,7 @@ class ChatApiListenerCoordinatorTest {
             megaChatNotificationHandler,
             globalChatListener,
             monitorCallSoundsUseCase,
+            playCallCueUseCase,
         )
         whenever(monitorCallSoundsUseCase()).thenReturn(emptyFlow())
     }
@@ -56,10 +59,10 @@ class ChatApiListenerCoordinatorTest {
         megaChatNotificationHandler = megaChatNotificationHandler,
         globalChatListener = globalChatListener,
         monitorCallSoundsUseCase = monitorCallSoundsUseCase,
+        playCallCueUseCase = playCallCueUseCase,
         logoutState = logoutState,
         chatManagement = chatManagement,
         applicationScope = applicationScope,
-        context = context,
     )
 
     @Test
@@ -76,6 +79,22 @@ class ChatApiListenerCoordinatorTest {
             verify(megaChatApi).addChatCallListener(any())
             verify(monitorCallSoundsUseCase).invoke()
         }
+
+    @Test
+    fun `test that register plays every cue that the call sounds collection emits`() = runTest {
+        whenever(monitorCallSoundsUseCase()).thenReturn(
+            flowOf(CallCue.ParticipantJoined, CallCue.ParticipantLeft)
+        )
+        val underTest = createUnderTest(backgroundScope)
+
+        underTest.register()
+        runCurrent()
+
+        inOrder(playCallCueUseCase) {
+            verify(playCallCueUseCase).invoke(CallCue.ParticipantJoined)
+            verify(playCallCueUseCase).invoke(CallCue.ParticipantLeft)
+        }
+    }
 
     @Test
     fun `test that register adds no listeners when called a second time`() = runTest {
@@ -97,7 +116,7 @@ class ChatApiListenerCoordinatorTest {
         runTest {
             var collecting = false
             whenever(monitorCallSoundsUseCase()).thenReturn(
-                flow<CallSoundType> {
+                flow<CallCue> {
                     collecting = true
                     try {
                         awaitCancellation()

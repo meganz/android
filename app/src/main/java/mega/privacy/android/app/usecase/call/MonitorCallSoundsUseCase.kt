@@ -11,12 +11,12 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mega.privacy.android.app.components.ChatManagement
-import mega.privacy.android.app.meeting.CallSoundType
 import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.utils.Constants.SECONDS_TO_WAIT_FOR_OTHERS_TO_JOIN_THE_CALL
 import mega.privacy.android.app.utils.Constants.TYPE_JOIN
 import mega.privacy.android.app.utils.Constants.TYPE_LEFT
 import mega.privacy.android.domain.entity.CallsSoundEnabledState
+import mega.privacy.android.domain.entity.call.CallCue
 import mega.privacy.android.domain.entity.call.ChatCallChanges
 import mega.privacy.android.domain.entity.call.ChatCallStatus
 import mega.privacy.android.domain.entity.call.ChatSessionStatus
@@ -82,16 +82,16 @@ class MonitorCallSoundsUseCase @Inject constructor(
     /**
      * Method to get the appropriate sound
      *
-     * @return CallSoundType
+     * @return CallCue
      */
-    operator fun invoke() = channelFlow<CallSoundType> {
+    operator fun invoke() = channelFlow<CallCue> {
         launch {
             monitorCallsReconnectingStatusUseCase().catch {
                 Timber.e(it)
             }.collectLatest { isReconnecting ->
                 if (isReconnecting) {
                     Timber.d("Call reconnecting")
-                    send(CallSoundType.CALL_RECONNECTING)
+                    send(CallCue.Reconnecting)
                 }
             }
         }
@@ -206,7 +206,7 @@ class MonitorCallSoundsUseCase @Inject constructor(
                                     chatManagement
                                         .stopCounterToFinishCall()
                                     rtcAudioManagerGateway.removeRTCAudioManager()
-                                    send(CallSoundType.CALL_ENDED)
+                                    send(CallCue.CallEnded)
                                 }
 
                                 else -> {}
@@ -243,8 +243,8 @@ class MonitorCallSoundsUseCase @Inject constructor(
 
                     if (isEnabled) {
                         when (result.typeChange) {
-                            TYPE_JOIN -> send(CallSoundType.PARTICIPANT_JOINED_CALL)
-                            TYPE_LEFT -> send(CallSoundType.PARTICIPANT_LEFT_CALL)
+                            TYPE_JOIN -> send(CallCue.ParticipantJoined)
+                            TYPE_LEFT -> send(CallCue.ParticipantLeft)
                         }
                     }
                 }
@@ -275,11 +275,11 @@ class MonitorCallSoundsUseCase @Inject constructor(
         }
     }
 
-    private fun ProducerScope<CallSoundType>.startWaitingRoomSound() {
+    private fun ProducerScope<CallCue>.startWaitingRoomSound() {
         this.launch {
             delay(1000)
             if (shouldPlaySoundWhenShowWaitingRoomDialog) {
-                send(CallSoundType.WAITING_ROOM_USERS_ENTERED)
+                send(CallCue.WaitingRoomUserEntered)
             }
         }
     }
