@@ -12,6 +12,7 @@ import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.repository.SearchRepository
 import mega.privacy.android.domain.usecase.GetFolderTypeDataUseCase
 import javax.inject.Inject
+import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 
 /**
  * One page of search results, typed and in the given order.
@@ -24,13 +25,13 @@ import javax.inject.Inject
  * folder type of their own.
  *
  * @property searchRepository
- * @property getSearchParentNodeIdUseCase
+ * @property getNodeSourceParentIdUseCase
  * @property getFolderTypeDataUseCase
  * @property mapIncomingShareNodesUseCase
  */
 class SearchNodesPageUseCase @Inject constructor(
     private val searchRepository: SearchRepository,
-    private val getSearchParentNodeIdUseCase: GetSearchParentNodeIdUseCase,
+    private val getNodeSourceParentIdUseCase: GetNodeSourceParentIdUseCase,
     private val getFolderTypeDataUseCase: GetFolderTypeDataUseCase,
     private val mapIncomingShareNodesUseCase: MapIncomingShareNodesUseCase,
 ) {
@@ -65,7 +66,7 @@ class SearchNodesPageUseCase @Inject constructor(
             )
         } else {
             searchRepository.searchPage(
-                nodeId = getSearchParentNodeIdUseCase(nodeSourceType, parentHandle),
+                nodeId = getNodeSourceParentIdUseCase(nodeSourceType, parentHandle),
                 order = sortOrder,
                 parameters = searchParameters,
                 page = page,

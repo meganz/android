@@ -1,4 +1,4 @@
-package mega.privacy.android.domain.usecase.search
+package mega.privacy.android.domain.usecase.node
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -12,13 +12,13 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-class GetSearchParentNodeIdUseCaseTest {
+class GetNodeSourceParentIdUseCaseTest {
 
     private val searchRepository: SearchRepository = mock {
         onBlocking { getInvalidHandle() } doReturn NodeId(-1L)
     }
 
-    private val underTest = GetSearchParentNodeIdUseCase(
+    private val underTest = GetNodeSourceParentIdUseCase(
         searchRepository = searchRepository,
         nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
             NodeSourcePolicyModule.provideBuiltInNodeSourcePolicies()

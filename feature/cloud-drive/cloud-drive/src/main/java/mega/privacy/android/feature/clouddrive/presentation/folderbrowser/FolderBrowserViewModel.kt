@@ -42,7 +42,6 @@ import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
-import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
@@ -53,6 +52,7 @@ import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUs
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 import mega.privacy.android.domain.usecase.node.HandleToBase64UseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
@@ -100,7 +100,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
     private val monitorNodeUpdatesByIdUseCase: MonitorNodeUpdatesByIdUseCase,
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val nodeViewItemMapper: NodeViewItemMapper,
-    private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
+    private val getNodeSourceParentIdUseCase: GetNodeSourceParentIdUseCase,
     private val setCloudSortOrderUseCase: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
@@ -132,17 +132,6 @@ class FolderBrowserViewModel @AssistedInject constructor(
         )
 
     private val pagerInputs = NodeListPagerInputs()
-
-    private val nodeUpdates: SharedFlow<NodeChanges> = monitorNodeUpdatesByIdUseCase(
-        nodeId = args.currentFolderId,
-        nodeSourceType = args.nodeSourceType,
-    )
-        .catch { Timber.e(it) }
-        .shareIn(viewModelScope, SharingStarted.Eagerly)
-
-    private val folderChanges: Flow<Unit> = nodeUpdates
-        .filterNot { it == NodeChanges.Remove }
-        .map { }
 
     private val isSharedSourceType: Boolean
         get() = args.nodeSourceType == NodeSourceType.INCOMING_SHARES ||
@@ -176,6 +165,15 @@ class FolderBrowserViewModel @AssistedInject constructor(
         val folderId = resolveFolderId()
         val isNodeInBackups = isNodeInBackups(folderId)
         uiState.update { it.copy(currentFolderId = folderId, isNodeInBackups = isNodeInBackups) }
+        val nodeUpdates: SharedFlow<NodeChanges> = monitorNodeUpdatesByIdUseCase(
+            nodeId = folderId,
+            nodeSourceType = args.nodeSourceType,
+        )
+            .catch { Timber.e(it) }
+            .shareIn(this, SharingStarted.Eagerly)
+        val folderChanges: Flow<Unit> = nodeUpdates
+            .filterNot { it == NodeChanges.Remove }
+            .map { }
         val folderKey = handleToBase64UseCase(folderId.longValue)
         // Only drives the verified badge of incoming shares, so Cloud Drive never asks the SDK
         val isContactVerificationOn = isSharedSourceType && runCatching {
@@ -222,12 +220,16 @@ class FolderBrowserViewModel @AssistedInject constructor(
         val restoredCount = savedStateHandle.get<Int>(LOADED_COUNT_KEY) ?: 0
         pagerKeys(sortOrders, hiddenNodes).withIndex().collectLatest { (index, key) ->
             val initialCount = if (index == 0) restoredCount else 0
-            runPagerSession(folderId, key, initialCount, isContactVerificationOn)
+            runPagerSession(folderId, key, initialCount, isContactVerificationOn, folderChanges)
         }
     }
 
+    /**
+     * The root of the source at the invalid handle, so the rubbish bin and the Cloud Drive both
+     * open their own root; the given folder otherwise
+     */
     private suspend fun resolveFolderId(): NodeId = if (args.isRootNode()) {
-        runCatching { getRootNodeIdUseCase() }
+        runCatching { getNodeSourceParentIdUseCase(args.nodeSourceType, args.currentFolderId) }
             .logAndSwallowExceptions()
             .getOrNull() ?: args.currentFolderId
     } else {
@@ -278,6 +280,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
         key: PagerKey,
         initialCount: Int,
         isContactVerificationOn: Boolean,
+        folderChanges: Flow<Unit>,
     ): Unit = coroutineScope {
         uiState.update {
             it.copy(

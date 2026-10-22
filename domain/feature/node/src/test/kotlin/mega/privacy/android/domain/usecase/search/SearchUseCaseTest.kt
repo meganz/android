@@ -20,6 +20,7 @@ import mega.privacy.android.domain.repository.SearchRepository
 import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.favourites.SortFavouritesUseCase
 import mega.privacy.android.domain.usecase.node.AddNodesTypeUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 import mega.privacy.android.domain.usecase.shares.MapNodeToShareUseCase
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -50,7 +51,7 @@ class SearchUseCaseTest {
         favouritesRepository = favouritesRepository,
         sortFavouritesUseCase = sortFavouritesUseCase,
         addNodesTypeUseCase = addNodesTypeUseCase,
-        getSearchParentNodeIdUseCase = GetSearchParentNodeIdUseCase(
+        getNodeSourceParentIdUseCase = GetNodeSourceParentIdUseCase(
             searchRepository = searchRepository,
             nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
                 NodeSourcePolicyModule.provideBuiltInNodeSourcePolicies()

@@ -33,7 +33,6 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
-import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
@@ -43,6 +42,7 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTyp
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 import mega.privacy.android.domain.usecase.node.HandleToBase64UseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
@@ -108,7 +108,7 @@ class FolderBrowserViewModelTest {
     private val monitorNodeUpdatesByIdUseCase = mock<MonitorNodeUpdatesByIdUseCase>()
     private val monitorHiddenNodesEnabledUseCase = mock<MonitorHiddenNodesEnabledUseCase>()
     private val nodeViewItemMapper = mock<NodeViewItemMapper>()
-    private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
+    private val getNodeSourceParentIdUseCase = mock<GetNodeSourceParentIdUseCase>()
     private val setCloudSortOrderUseCase = mock<SetCloudSortOrder>()
     private val nodeSortConfigurationUiMapper = mock<NodeSortConfigurationUiMapper>()
     private val getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>()
@@ -148,7 +148,7 @@ class FolderBrowserViewModelTest {
             getNodeInfoByIdUseCase, getNodeChildrenPageUseCase,
             getFolderChildInfoUseCase, setViewTypeUseCase, monitorViewTypeUseCase,
             monitorShowHiddenItemsUseCase, monitorNodeUpdatesByIdUseCase,
-            monitorHiddenNodesEnabledUseCase, nodeViewItemMapper, getRootNodeIdUseCase,
+            monitorHiddenNodesEnabledUseCase, nodeViewItemMapper, getNodeSourceParentIdUseCase,
             setCloudSortOrderUseCase, nodeSortConfigurationUiMapper,
             getContactVerificationWarningUseCase, areCredentialsVerifiedUseCase,
             getIncomingShareParentUserEmailUseCase, getNodeAccessPermission, isNodeInBackupsUseCase,
@@ -182,7 +182,7 @@ class FolderBrowserViewModelTest {
         whenever(monitorOfflineModeUseCase()).thenReturn(offlineMode)
         wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
             .thenReturn(true)
-        wheneverBlocking { getRootNodeIdUseCase() }.thenReturn(rootId)
+        wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.thenReturn(rootId)
         val folderInfo = nodeInfo("Test folder", decrypted = true)
         wheneverBlocking { getNodeInfoByIdUseCase(any()) }.thenReturn(folderInfo)
         wheneverBlocking { getNodeAccessPermission(any()) }.thenReturn(AccessPermission.OWNER)
@@ -274,7 +274,7 @@ class FolderBrowserViewModelTest {
         monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
         monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
         nodeViewItemMapper = nodeViewItemMapper,
-        getRootNodeIdUseCase = getRootNodeIdUseCase,
+        getNodeSourceParentIdUseCase = getNodeSourceParentIdUseCase,
         setCloudSortOrderUseCase = setCloudSortOrderUseCase,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
         getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
@@ -318,7 +318,7 @@ class FolderBrowserViewModelTest {
 
     @Test
     fun `test that initial state shows the title from the arguments while loading`() = runTest {
-        wheneverBlocking { getRootNodeIdUseCase() }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+        wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
         val underTest = createViewModel(currentFolderId = NodeId(-1L))
 
         val state = underTest.uiState.value
@@ -330,7 +330,7 @@ class FolderBrowserViewModelTest {
 
     @Test
     fun `test that the folder stops loading when offline`() = runTest {
-        wheneverBlocking { getRootNodeIdUseCase() }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+        wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
         offlineMode.value = true
         val underTest = createViewModel(currentFolderId = NodeId(-1L))
         advanceUntilIdle()
@@ -343,7 +343,7 @@ class FolderBrowserViewModelTest {
 
     @Test
     fun `test that the folder keeps loading when offline and offline mode is disabled`() = runTest {
-        wheneverBlocking { getRootNodeIdUseCase() }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+        wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
         offlineMode.value = true
         wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
             .thenReturn(false)
@@ -369,7 +369,7 @@ class FolderBrowserViewModelTest {
         }
 
     @Test
-    fun `test that the root folder is resolved with getRootNodeIdUseCase and paged under its id`() =
+    fun `test that the root folder is resolved through the source policy and paged under its id`() =
         runTest {
             val underTest = createViewModel(currentFolderId = NodeId(-1L))
             advanceUntilIdle()
@@ -380,13 +380,44 @@ class FolderBrowserViewModelTest {
         }
 
     @Test
-    fun `test that the root falls back to NodeId(-1) when getRootNodeIdUseCase returns null`() =
+    fun `test that the root falls back to NodeId(-1) when the source has no root`() =
         runTest {
-            wheneverBlocking { getRootNodeIdUseCase() }.thenReturn(null)
+            wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.thenReturn(null)
             val underTest = createViewModel(currentFolderId = NodeId(-1L))
             advanceUntilIdle()
 
             assertThat(underTest.uiState.value.currentFolderId).isEqualTo(NodeId(-1L))
+        }
+
+    @Test
+    fun `test that the rubbish bin root is resolved through the source policy and its updates are monitored under the resolved id`() =
+        runTest {
+            val rubbishRootId = NodeId(9L)
+            wheneverBlocking {
+                getNodeSourceParentIdUseCase(NodeSourceType.RUBBISH_BIN, NodeId(-1L))
+            }.thenReturn(rubbishRootId)
+            val underTest = createViewModel(
+                currentFolderId = NodeId(-1L),
+                nodeSourceType = NodeSourceType.RUBBISH_BIN,
+            )
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.currentFolderId).isEqualTo(rubbishRootId)
+            verify(getNodeChildrenPageUseCase).invoke(eq(rubbishRootId), any(), any(), any())
+            verify(monitorNodeUpdatesByIdUseCase).invoke(
+                eq(rubbishRootId), eq(NodeSourceType.RUBBISH_BIN), any()
+            )
+        }
+
+    @Test
+    fun `test that the node updates of the Cloud Drive root are monitored under the resolved id`() =
+        runTest {
+            createViewModel(currentFolderId = NodeId(-1L))
+            advanceUntilIdle()
+
+            verify(monitorNodeUpdatesByIdUseCase).invoke(
+                eq(rootId), eq(NodeSourceType.CLOUD_DRIVE), any()
+            )
         }
 
     @Test
@@ -395,7 +426,7 @@ class FolderBrowserViewModelTest {
         advanceUntilIdle()
 
         assertThat(underTest.uiState.value.isCloudDriveRoot).isFalse()
-        verify(getRootNodeIdUseCase, never()).invoke()
+        verify(getNodeSourceParentIdUseCase, never()).invoke(any(), any())
     }
 
     @Test

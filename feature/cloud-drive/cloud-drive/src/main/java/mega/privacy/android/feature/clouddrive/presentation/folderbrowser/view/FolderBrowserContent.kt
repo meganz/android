@@ -88,6 +88,9 @@ import mega.privacy.mobile.analytics.event.SortButtonPressedEvent
  * The paged folder content: banners, the node list fed by the pager, upload flows and sheets.
  * A copy of `CloudDriveContent` for the paged stack; a fix to either during the flag window must
  * be mirrored in the other.
+ *
+ * @param emptyContent what to show when the folder has no rows, in place of the Cloud Drive
+ * empty view; it receives the modifier that fills and scrolls the content area
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,6 +112,7 @@ internal fun FolderBrowserContent(
     listState: LazyListState = rememberLazyListState(),
     gridState: LazyGridState = rememberLazyGridState(),
     onPrepareScanDocument: () -> Unit = {},
+    emptyContent: (@Composable (Modifier) -> Unit)? = null,
     overQuotaStatusViewModel: OverQuotaStatusViewModel = hiltViewModel(),
 ) {
     val overQuotaUiState by overQuotaStatusViewModel.uiState.collectAsStateWithLifecycle()
@@ -172,18 +176,23 @@ internal fun FolderBrowserContent(
             onLearnMoreClicked = { url -> megaNavigator.launchUrl(context, url) },
         )
 
+        val emptyModifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 56.dp)
         if (uiState.isOfflineMode && folderId == null) {
             // The root cannot be resolved without a connection, so the folder settles on its empty
             // layout instead of a skeleton that never resolves.
-            CloudDriveEmptyView(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 56.dp),
-                isRootCloudDrive = uiState.isCloudDriveRoot,
-                onAddItemsClicked = {},
-                showAddItems = false,
-            )
+            if (emptyContent != null) {
+                emptyContent(emptyModifier)
+            } else {
+                CloudDriveEmptyView(
+                    modifier = emptyModifier,
+                    isRootCloudDrive = uiState.isCloudDriveRoot,
+                    onAddItemsClicked = {},
+                    showAddItems = false,
+                )
+            }
         } else if (uiState.isLoading || folderId == null) {
             NodesViewSkeleton(
                 isListView = isListView,
@@ -197,18 +206,19 @@ internal fun FolderBrowserContent(
                     onRetry = { onAction(FolderBrowserAction.RetryLoadClicked) },
                 )
             } else if (uiState.items.isEmpty()) {
-                CloudDriveEmptyView(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = 56.dp),
-                    isRootCloudDrive = uiState.isCloudDriveRoot,
-                    onAddItemsClicked = {
-                        Analytics.tracker.trackEvent(CloudDriveEmptyStateAddFilesPressedEvent)
-                        onToggleShowUploadOptionsBottomSheet(true)
-                    },
-                    showAddItems = uiState.isUploadAllowed && !uiState.isOfflineMode,
-                )
+                if (emptyContent != null) {
+                    emptyContent(emptyModifier)
+                } else {
+                    CloudDriveEmptyView(
+                        modifier = emptyModifier,
+                        isRootCloudDrive = uiState.isCloudDriveRoot,
+                        onAddItemsClicked = {
+                            Analytics.tracker.trackEvent(CloudDriveEmptyStateAddFilesPressedEvent)
+                            onToggleShowUploadOptionsBottomSheet(true)
+                        },
+                        showAddItems = uiState.isUploadAllowed && !uiState.isOfflineMode,
+                    )
+                }
             } else {
                 val folderName = uiState.title.text
                 var selectedFile: TypedFileNode? by remember { mutableStateOf(null) }

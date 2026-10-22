@@ -71,6 +71,16 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Paged rubbish bin: the rubbish bin opens in RubbishBinBrowserScreen, which loads it page by
+     * page instead of in chunks
+     */
+    RubbishBinPagination(
+        experimentName = "arbpg",
+        description = "Pagination in rubbish bin screen",
+        defaultValue = false,
+    ),
+
+    /**
      * Reflects the state of an offline download while it is still running: the node is shown as
      * already available offline, and removing it from offline cancels its download.
      */

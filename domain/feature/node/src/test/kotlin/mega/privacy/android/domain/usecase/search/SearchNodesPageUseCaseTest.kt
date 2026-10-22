@@ -15,6 +15,7 @@ import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.repository.SearchRepository
 import mega.privacy.android.domain.usecase.GetFolderTypeDataUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -30,13 +31,13 @@ class SearchNodesPageUseCaseTest {
     private val searchRepository: SearchRepository = mock {
         onBlocking { getInvalidHandle() } doReturn invalidHandle
     }
-    private val getSearchParentNodeIdUseCase: GetSearchParentNodeIdUseCase = mock()
+    private val getNodeSourceParentIdUseCase: GetNodeSourceParentIdUseCase = mock()
     private val getFolderTypeDataUseCase: GetFolderTypeDataUseCase = mock()
     private val mapIncomingShareNodesUseCase: MapIncomingShareNodesUseCase = mock()
 
     private val underTest = SearchNodesPageUseCase(
         searchRepository = searchRepository,
-        getSearchParentNodeIdUseCase = getSearchParentNodeIdUseCase,
+        getNodeSourceParentIdUseCase = getNodeSourceParentIdUseCase,
         getFolderTypeDataUseCase = getFolderTypeDataUseCase,
         mapIncomingShareNodesUseCase = mapIncomingShareNodesUseCase,
     )
@@ -45,7 +46,7 @@ class SearchNodesPageUseCaseTest {
     fun `test that invoke searches below the parent the source resolves to`() = runTest {
         val page = PageRequest(offset = 20, limit = 10)
         val parameters = SearchParameters(query = "doc")
-        whenever(getSearchParentNodeIdUseCase(NodeSourceType.CLOUD_DRIVE, invalidHandle))
+        whenever(getNodeSourceParentIdUseCase(NodeSourceType.CLOUD_DRIVE, invalidHandle))
             .thenReturn(rootNodeId)
         whenever(getFolderTypeDataUseCase()).thenReturn(folderTypeData)
         whenever(searchRepository.searchPage(anyOrNull(), any(), any(), any(), anyOrNull(), anyOrNull()))

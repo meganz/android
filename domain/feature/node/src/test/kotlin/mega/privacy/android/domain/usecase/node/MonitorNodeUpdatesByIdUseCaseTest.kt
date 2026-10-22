@@ -25,6 +25,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.wheneverBlocking
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class MonitorNodeUpdatesByIdUseCaseTest {
@@ -300,6 +301,53 @@ class MonitorNodeUpdatesByIdUseCaseTest {
                 cancelAndConsumeRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that invoke returns NodeChanges_Attributes when a rubbish bin folder changes while it stays in the rubbish bin`() =
+        runTest {
+            stubRubbishBinFolderUpdate(isInRubbishBin = true, exists = true)
+
+            underTest(NodeId(1L), NodeSourceType.RUBBISH_BIN).test {
+                assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke returns NodeChanges_Remove when a rubbish bin folder is restored`() =
+        runTest {
+            stubRubbishBinFolderUpdate(isInRubbishBin = false, exists = true)
+
+            underTest(NodeId(1L), NodeSourceType.RUBBISH_BIN).test {
+                assertThat(awaitItem()).isEqualTo(NodeChanges.Remove)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke returns NodeChanges_Remove when a rubbish bin folder is deleted`() =
+        runTest {
+            stubRubbishBinFolderUpdate(isInRubbishBin = true, exists = false)
+
+            underTest(NodeId(1L), NodeSourceType.RUBBISH_BIN).test {
+                assertThat(awaitItem()).isEqualTo(NodeChanges.Remove)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    private fun stubRubbishBinFolderUpdate(isInRubbishBin: Boolean, exists: Boolean) {
+        val nodeId = NodeId(1L)
+        val folderNode = mock<FolderNode> {
+            on { id } doReturn nodeId
+            on { parentId } doReturn NodeId(0L)
+            on { this.isInRubbishBin } doReturn isInRubbishBin
+        }
+        whenever(nodeRepository.monitorNodeUpdates()).thenReturn(
+            flowOf(NodeUpdate(mapOf(folderNode to listOf(NodeChanges.Attributes))))
+        )
+        wheneverBlocking { nodeRepository.doesNodeExist(nodeId) }.thenReturn(exists)
+        whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+    }
 
     @Test
     fun `test that invoke returns NodeChanges_Remove when folder is removed from incoming shares`() =

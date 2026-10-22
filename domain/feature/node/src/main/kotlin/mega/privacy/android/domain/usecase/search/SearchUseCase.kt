@@ -12,6 +12,7 @@ import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.favourites.SortFavouritesUseCase
 import mega.privacy.android.domain.usecase.node.AddNodesTypeUseCase
 import javax.inject.Inject
+import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 
 /**
  * Search Node Use Case
@@ -24,7 +25,7 @@ class SearchUseCase @Inject constructor(
     private val favouritesRepository: FavouritesRepository,
     private val sortFavouritesUseCase: SortFavouritesUseCase,
     private val addNodesTypeUseCase: AddNodesTypeUseCase,
-    private val getSearchParentNodeIdUseCase: GetSearchParentNodeIdUseCase,
+    private val getNodeSourceParentIdUseCase: GetNodeSourceParentIdUseCase,
     private val mapIncomingShareNodesUseCase: MapIncomingShareNodesUseCase,
 ) {
 
@@ -44,7 +45,7 @@ class SearchUseCase @Inject constructor(
     ): List<TypedNode> {
         val (query, searchTarget, searchCategory, modificationDate, creationDate, description, tag) = searchParameters
         val invalidNodeHandle = searchRepository.getInvalidHandle()
-        val parentNodeId = getSearchParentNodeIdUseCase(nodeSourceType, parentHandle)
+        val parentNodeId = getNodeSourceParentIdUseCase(nodeSourceType, parentHandle)
         val searchList = when {
             // Folder Link (browses and searches through the folder link api)
             nodeSourceType == NodeSourceType.FOLDER_LINK -> searchRepository.searchInFolderLink(
