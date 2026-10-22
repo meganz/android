@@ -2,15 +2,19 @@ package mega.privacy.android.app.presentation.settings.customisenavigation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +96,35 @@ internal fun CustomiseNavigationScreen(
     onSave: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val snackbarHostState = LocalSnackBarHostState.current ?: remember { SnackbarHostState() }
+    CompositionLocalProvider(LocalSnackBarHostState provides snackbarHostState) {
+        when (state) {
+            CustomiseNavigationUiState.Loading -> CustomiseNavigationScaffold(
+                onBackPressed = onBackPressed,
+                modifier = modifier,
+            ) {}
+
+            is CustomiseNavigationUiState.Data -> CustomiseNavigationContent(
+                data = state,
+                onBackPressed = onBackPressed,
+                onSave = onSave,
+                modifier = modifier,
+            )
+        }
+    }
+}
+
+/**
+ * Callers must put the save and reset buttons in [bottomBar] because [MegaScaffold] shows the
+ * snackbar above the bottom bar, so the snackbar does not cover the save button.
+ */
+@Composable
+private fun CustomiseNavigationScaffold(
+    onBackPressed: () -> Unit,
+    modifier: Modifier = Modifier,
+    bottomBar: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
+) {
     MegaScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -101,21 +134,15 @@ internal fun CustomiseNavigationScreen(
                 subtitle = stringResource(sharedR.string.settings_customise_navigation_subtitle),
             )
         },
-    ) { paddingValues ->
-        when (state) {
-            CustomiseNavigationUiState.Loading -> Unit
-            is CustomiseNavigationUiState.Data -> CustomiseNavigationContent(
-                data = state,
-                onSave = onSave,
-                modifier = Modifier.padding(paddingValues),
-            )
-        }
-    }
+        bottomBar = bottomBar,
+        content = content,
+    )
 }
 
 @Composable
 private fun CustomiseNavigationContent(
     data: CustomiseNavigationUiState.Data,
+    onBackPressed: () -> Unit,
     onSave: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -165,72 +192,89 @@ private fun CustomiseNavigationContent(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        NavigationPreviewBar(
-            items = pendingItems,
-            menuItem = data.menuItem,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+    CustomiseNavigationScaffold(
+        onBackPressed = onBackPressed,
+        modifier = modifier,
+        bottomBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+            ) {
+                PrimaryFilledButton(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .testTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON),
+                    text = stringResource(sharedR.string.general_action_save),
+                    enabled = pendingIds != baseIds,
+                    onClick = ::onSaveClicked,
+                )
+                TextOnlyButton(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(vertical = 8.dp)
+                        .testTag(CustomiseNavigationScreenTestTags.RESET_BUTTON),
+                    text = stringResource(sharedR.string.home_configuration_screen_menu_reset_to_default),
+                    onClick = {
+                        Analytics.tracker.trackEvent(CustomiseNavigationResetButtonPressedEvent)
+                        pendingIds = data.defaultArrangementIds
+                    },
+                )
+            }
+        },
+    ) { paddingValues ->
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .fillMaxSize()
+                .padding(paddingValues),
         ) {
-            var arrangementBeforeDrag by remember { mutableStateOf<List<String>?>(null) }
-            YourNavigationCard(
+            NavigationPreviewBar(
                 items = pendingItems,
                 menuItem = data.menuItem,
-                onMove = { from, to -> pendingIds = pendingIds.moveNavigationItem(from, to) },
-                onDragStarted = { arrangementBeforeDrag = pendingIds },
-                onDragStopped = {
-                    if (arrangementBeforeDrag != null && arrangementBeforeDrag != pendingIds) {
-                        Analytics.tracker.trackEvent(CustomiseNavigationItemsReorderedEvent)
-                    }
-                    arrangementBeforeDrag = null
-                },
-                onItemDisabled = { id ->
-                    pendingIds = pendingIds.removeNavigationItem(id)
-                    trackItemToggled(id = id, isAdded = false)
-                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            if (availableItems.isNotEmpty()) {
-                AvailableToAddCard(
-                    items = availableItems,
-                    onItemEnabled = { id ->
-                        pendingIds = pendingIds.addNavigationItem(id)
-                        trackItemToggled(id = id, isAdded = true)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                var arrangementBeforeDrag by remember { mutableStateOf<List<String>?>(null) }
+                YourNavigationCard(
+                    items = pendingItems,
+                    menuItem = data.menuItem,
+                    onMove = { from, to -> pendingIds = pendingIds.moveNavigationItem(from, to) },
+                    onDragStarted = { arrangementBeforeDrag = pendingIds },
+                    onDragStopped = {
+                        if (arrangementBeforeDrag != null && arrangementBeforeDrag != pendingIds) {
+                            Analytics.tracker.trackEvent(CustomiseNavigationItemsReorderedEvent)
+                        }
+                        arrangementBeforeDrag = null
+                    },
+                    onItemDisabled = { id ->
+                        pendingIds = pendingIds.removeNavigationItem(id)
+                        trackItemToggled(id = id, isAdded = false)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
+                if (availableItems.isNotEmpty()) {
+                    AvailableToAddCard(
+                        items = availableItems,
+                        onItemEnabled = { id ->
+                            pendingIds = pendingIds.addNavigationItem(id)
+                            trackItemToggled(id = id, isAdded = true)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
             }
         }
-        PrimaryFilledButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .testTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON),
-            text = stringResource(sharedR.string.general_action_save),
-            enabled = pendingIds != baseIds,
-            onClick = ::onSaveClicked,
-        )
-        TextOnlyButton(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(vertical = 8.dp)
-                .testTag(CustomiseNavigationScreenTestTags.RESET_BUTTON),
-            text = stringResource(sharedR.string.home_configuration_screen_menu_reset_to_default),
-            onClick = {
-                Analytics.tracker.trackEvent(CustomiseNavigationResetButtonPressedEvent)
-                pendingIds = data.defaultArrangementIds
-            },
-        )
     }
 }
 

@@ -208,6 +208,24 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
+    fun `test that snackbar is shown above the save button when saving an invalid selection`() {
+        setScreenContent()
+
+        toggleFor(mediaItem.id).performScrollTo().performClick()
+        val saveButton =
+            composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON)
+        saveButton.performClick()
+
+        val snackbarBottom = composeTestRule.onNodeWithText(
+            composeTestRule.activity.getString(
+                sharedR.string.settings_customise_navigation_min_items_snackbar,
+                3,
+            )
+        ).getUnclippedBoundsInRoot().bottom
+        assertThat(snackbarBottom).isAtMost(saveButton.getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
     fun `test that dragging a row down one position reorders the pending arrangement`() {
         setScreenContent()
 

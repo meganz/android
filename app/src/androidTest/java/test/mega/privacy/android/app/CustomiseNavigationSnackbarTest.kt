@@ -1,0 +1,47 @@
+package mega.privacy.android.app
+
+import androidx.test.uiautomator.By
+import com.google.common.truth.Truth.assertThat
+import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.runBlocking
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.shared.resources.R as sharedR
+import org.junit.Test
+
+/**
+ * Saving a selection with fewer than the minimum items shows a snackbar. The snackbar must be
+ * shown above the save button, so that the user can still see and tap the button.
+ */
+@HiltAndroidTest
+class CustomiseNavigationSnackbarTest : BottomNavigationTestBase() {
+
+    override fun seedFeatureState() {
+        flagSeeder.seed(ApiFeatures.CustomisableBottomNavigation, enabled = true)
+        runBlocking { setCustomiseNavigationTooltipShownUseCase() }
+    }
+
+    @Test
+    fun minItemsSnackbarIsShownAboveSaveButton() {
+        launchCustomiseNavigationScreen()
+
+        toggleNavigationItem(MEDIA_ID)
+        click(CUSTOMISE_SAVE_BUTTON_TAG, "save-button")
+
+        val snackbar = awaitObject(
+            By.text(
+                targetContext.getString(
+                    sharedR.string.settings_customise_navigation_min_items_snackbar,
+                    MIN_ITEMS,
+                )
+            ),
+            LOAD_TIMEOUT,
+            "min-items-snackbar",
+        )
+        val saveButton = awaitObject(By.res(CUSTOMISE_SAVE_BUTTON_TAG), LOAD_TIMEOUT, "save-button")
+        assertThat(snackbar.visibleBounds.bottom).isAtMost(saveButton.visibleBounds.top)
+    }
+
+    private companion object {
+        const val MIN_ITEMS = 3
+    }
+}
