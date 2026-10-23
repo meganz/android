@@ -39,6 +39,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepea
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
+import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.AudioResumeEvent
@@ -118,6 +119,7 @@ class AudioPlayerViewModelTest {
 
     // Real instance for the same reason as audioResumeEventQueue.
     private lateinit var audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue
+    private lateinit var audioPlaybackRetryState: AudioPlaybackRetryState
 
     // Real instance: a stateless formatter, so the tests assert the string the user actually sees.
     private val durationInSecondsTextMapper = DurationInSecondsTextMapper()
@@ -140,6 +142,7 @@ class AudioPlayerViewModelTest {
         whenever(monitorNodeUpdatesUseCase()).thenReturn(nodeUpdates)
         audioResumeEventQueue = AudioResumeEventQueue()
         audioPlayerErrorEventQueue = AudioPlayerErrorEventQueue()
+        audioPlaybackRetryState = AudioPlaybackRetryState()
         fakeClockOffsetMillis = 0L
         whenever(getCurrentTimeInMillisUseCase()).thenAnswer {
             mainDispatcherExtension.testDispatcher.scheduler.currentTime + fakeClockOffsetMillis
@@ -163,6 +166,7 @@ class AudioPlayerViewModelTest {
             repeatToggleModeByExoPlayerMapper = repeatToggleModeByExoPlayerMapper,
             audioResumeEventQueue = audioResumeEventQueue,
             audioPlayerErrorEventQueue = audioPlayerErrorEventQueue,
+            audioPlaybackRetryState = audioPlaybackRetryState,
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             getCurrentTimeInMillisUseCase = getCurrentTimeInMillisUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
@@ -274,6 +278,37 @@ class AudioPlayerViewModelTest {
     fun `test that skipToPrevious calls skipToPrevious on gateway`() = runTest {
         underTest.skipToPrevious()
         verify(gateway).skipToPrevious()
+    }
+
+    @Test
+    fun `test that isLoading is true while a failed track is retrying`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(isBuffering = false))
+            assertThat((awaitItem() as AudioPlayerUiState.Data).isLoading).isFalse()
+
+            // Between attempts the player is idle, not buffering. The indicator has to survive
+            // that window, because nothing in the controller state distinguishes it from a
+            // player that has stopped.
+            audioPlaybackRetryState.setRetrying(true)
+
+            assertThat((awaitItem() as AudioPlayerUiState.Data).isLoading).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that isLoading returns to false when the retry ends`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(isBuffering = false))
+            awaitItem()
+            audioPlaybackRetryState.setRetrying(true)
+            assertThat((awaitItem() as AudioPlayerUiState.Data).isLoading).isTrue()
+
+            audioPlaybackRetryState.setRetrying(false)
+
+            assertThat((awaitItem() as AudioPlayerUiState.Data).isLoading).isFalse()
+        }
     }
 
     @Test

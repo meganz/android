@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
 import timber.log.Timber
@@ -28,6 +29,7 @@ import javax.inject.Inject
 internal class AudioMiniPlayerViewModel @Inject constructor(
     private val gateway: AudioMediaControllerGateway,
     sessionSignals: AudioPlayerSessionSignals,
+    audioPlaybackRetryState: AudioPlaybackRetryState,
 ) : ViewModel() {
 
     /**
@@ -71,7 +73,8 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
         combine(
             gateway.playerState,
             sessionSignals.isDismissed,
-        ) { state, isNotificationDismissed ->
+            audioPlaybackRetryState.isRetrying,
+        ) { state, isNotificationDismissed, isRetrying ->
             if (state.mediaItemCount == 0 || state.isSessionEnded) {
                 AudioMiniPlayerUiState.Hidden
             } else {
@@ -79,9 +82,13 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
                     title = state.title.orEmpty(),
                     artist = state.artist,
                     isPlaying = state.isPlaying,
+                    // Between retry attempts the player is idle rather than buffering, so
+                    // the retry has to be counted here too or the button drops back to the
+                    // play icon once per attempt.
+                    //
                     // A dismissed notification parks playback, so the spinner would never
                     // resolve; the play button is shown instead.
-                    isLoading = state.isBuffering && !isNotificationDismissed,
+                    isLoading = (state.isBuffering || isRetrying) && !isNotificationDismissed,
                     progress = progressOf(state.currentPositionMs, state.durationMs),
                 )
             }

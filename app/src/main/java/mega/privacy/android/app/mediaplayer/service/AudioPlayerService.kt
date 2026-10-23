@@ -99,6 +99,7 @@ import mega.privacy.android.domain.usecase.passcode.MonitorPasscodeLockStateUseC
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.IsInTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorStreamOverQuotaEventUseCase
+import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.AudioResumeEvent
@@ -205,6 +206,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
 
     @Inject
     lateinit var audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue
+
+    @Inject
+    lateinit var audioPlaybackRetryState: AudioPlaybackRetryState
 
     @Inject
     lateinit var isInTransferOverQuotaUseCase: IsInTransferOverQuotaUseCase
@@ -623,7 +627,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     private fun enterOverQuotaPausedState() {
         // Kill any pending retry backoff: its delayed prepare() would re-request the stream
         // right after this stop and re-raise the over-quota warning.
-        retryJob?.cancel()
+        cancelRetry()
         player?.pause()
         player?.stop()
         MiniAudioPlayerController.notifyV2AudioPlayerPlaying(false)
@@ -736,7 +740,10 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_READY) resetRetryBudget()
+            if (state == Player.STATE_READY) {
+                resetRetryBudget()
+                audioPlaybackRetryState.setRetrying(false)
+            }
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -751,6 +758,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             // succeed, and pressing play re-checks the quota and re-raises the warning
             // (see handlePlayRequestedWhileOverQuota).
             retryJob = lifecycleScope.launch {
+                // Announced before the first suspension point: the player is already idle, and
+                // a screen that samples the state in that window would draw the play icon.
+                audioPlaybackRetryState.setRetrying(true)
                 // The code decides whether the user waits ten seconds or none, so it has to be
                 // readable from a log when a classification turns out wrong in the field.
                 Timber.w(
@@ -834,12 +844,23 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     }
 
     /**
+     * Abandon a pending retry. The flag goes with it: the attempt that would have cleared it is
+     * never going to run, and a screen left on the loading indicator would spin for good.
+     */
+    private fun cancelRetry() {
+        retryJob?.cancel()
+        retryJob = null
+        audioPlaybackRetryState.setRetrying(false)
+    }
+
+    /**
      * Terminal playback error: retries cannot help, so playback is stopped (like the over-quota
      * state, keeping the queue and position so a deliberate play press can retry with a fresh
      * budget — see onPlayWhenReadyChanged), the mini player is hidden, and the error is parked
      * for the player screen to announce.
      */
     private fun enterPlaybackErrorState(error: AudioPlayerError) {
+        audioPlaybackRetryState.setRetrying(false)
         player?.pause()
         player?.stop()
         MiniAudioPlayerController.notifyV2AudioPlayerPlaying(false)
@@ -1135,7 +1156,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         queueMoveRebuildJob?.cancel()
         // A new session gets a fresh retry budget, and an in-flight backoff from the previous
         // session must not fire a stray prepare() into it.
-        retryJob?.cancel()
+        cancelRetry()
         // A pending same-playlist absorb resolves a resume position then seeks; against the new
         // timeline that seek could target a stale index (IllegalSeekPositionException).
         absorbJob?.cancel()
@@ -1231,7 +1252,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         if (player?.mediaItemCount == 0) return
         playQueueBuildJob?.cancel()
         queueMoveRebuildJob?.cancel()
-        retryJob?.cancel()
+        cancelRetry()
         absorbJob?.cancel()
         resetRetryBudget()
         playQueueBuildJob = lifecycleScope.launch {
@@ -1462,7 +1483,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         startLaunchJob?.cancel()
         playQueueBuildJob?.cancel()
         queueMoveRebuildJob?.cancel()
-        retryJob?.cancel()
+        cancelRetry()
         absorbJob?.cancel()
         forceSaveCurrentPlaybackInfo()
         MiniAudioPlayerController.notifyV2AudioPlayerPlaying(false)
@@ -1537,6 +1558,10 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         playQueueBuildJob?.cancel()
         queueMoveRebuildJob?.cancel()
         trackPlaybackInfoJob?.cancel()
+        // The retry flag outlives this service — it is held for the whole process — so a service
+        // torn down mid-retry (low memory, the task swiped away) would leave the next player
+        // screen on the loading indicator with nothing left to clear it.
+        cancelRetry()
         if (needStopStreamingServer) {
             // applicationScope, not lifecycleScope: super.onDestroy() cancels the lifecycle
             // scope before the first suspending stop call can resume, so the second stop —

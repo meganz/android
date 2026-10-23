@@ -26,7 +26,9 @@ sealed interface AudioPlayerUiState {
      * landscape player, which has no artwork strip and still takes the two images separately.
      * @property repeatMode Current repeat mode.
      * @property shuffleEnabled Whether shuffle mode is enabled.
-     * @property isLoading Whether the player is buffering mid-playback.
+     * @property isLoading Whether the player is buffering mid-playback, or the service is
+     * retrying a track that failed to play. Both are the same thing to the user: the track
+     * is not playing yet and nothing is waiting on them.
      * @property currentPlayingHandle Handle of the currently playing node, or `null` if no item is loaded.
      * @property currentPlayingItemName Name of the currently playing item.
      * @property hasPlaylist Whether there is more than one item in the queue.

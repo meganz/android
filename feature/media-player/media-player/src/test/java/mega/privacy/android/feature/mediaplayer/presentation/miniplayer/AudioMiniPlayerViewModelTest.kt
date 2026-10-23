@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
@@ -29,6 +30,7 @@ class AudioMiniPlayerViewModelTest {
     private lateinit var underTest: AudioMiniPlayerViewModel
     private lateinit var playerStateFlow: MutableSharedFlow<AudioControllerState>
     private lateinit var sessionSignals: AudioPlayerSessionSignals
+    private lateinit var audioPlaybackRetryState: AudioPlaybackRetryState
 
     private val gateway = mock<AudioMediaControllerGateway>()
 
@@ -37,8 +39,9 @@ class AudioMiniPlayerViewModelTest {
         reset(gateway)
         playerStateFlow = MutableSharedFlow(replay = 1)
         sessionSignals = AudioPlayerSessionSignals()
+        audioPlaybackRetryState = AudioPlaybackRetryState()
         whenever(gateway.playerState).thenReturn(playerStateFlow)
-        underTest = AudioMiniPlayerViewModel(gateway, sessionSignals)
+        underTest = AudioMiniPlayerViewModel(gateway, sessionSignals, audioPlaybackRetryState)
     }
 
     @Test
@@ -136,7 +139,7 @@ class AudioMiniPlayerViewModelTest {
                 throw IllegalStateException("controller disconnected")
             }
         )
-        underTest = AudioMiniPlayerViewModel(gateway, sessionSignals)
+        underTest = AudioMiniPlayerViewModel(gateway, sessionSignals, audioPlaybackRetryState)
 
         underTest.uiState.test {
             var visible = awaitItem()
@@ -155,6 +158,35 @@ class AudioMiniPlayerViewModelTest {
             assertThat((awaitItem() as AudioMiniPlayerUiState.Data).isLoading).isTrue()
         }
     }
+
+    @Test
+    fun `test that uiState reports loading while a failed track is retrying`() = runTest {
+        underTest.uiState.test {
+            awaitItem()
+            // Between attempts the player is idle rather than buffering, and the bar has to stay
+            // on the indicator through that window.
+            playerStateFlow.emit(AudioControllerState(mediaItemCount = 1, isBuffering = false))
+            assertThat((awaitItem() as AudioMiniPlayerUiState.Data).isLoading).isFalse()
+
+            audioPlaybackRetryState.setRetrying(true)
+
+            assertThat((awaitItem() as AudioMiniPlayerUiState.Data).isLoading).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that uiState does not report loading while retrying with the notification dismissed`() =
+        runTest {
+            sessionSignals.setDismissed(true)
+            audioPlaybackRetryState.setRetrying(true)
+
+            underTest.uiState.test {
+                awaitItem()
+                playerStateFlow.emit(AudioControllerState(mediaItemCount = 1, isBuffering = false))
+                // A dismissed notification parks playback, so a retry cannot resolve either.
+                assertThat((awaitItem() as AudioMiniPlayerUiState.Data).isLoading).isFalse()
+            }
+        }
 
     @Test
     fun `test that uiState does not report loading while the notification is dismissed`() =
@@ -265,7 +297,7 @@ class AudioMiniPlayerViewModelTest {
             whenever(failingGateway.playerState).thenReturn(
                 flow { throw IllegalStateException("controller disconnected") }
             )
-            underTest = AudioMiniPlayerViewModel(failingGateway, sessionSignals)
+            underTest = AudioMiniPlayerViewModel(failingGateway, sessionSignals, audioPlaybackRetryState)
             advanceUntilIdle()
 
             sessionSignals.onSessionStarted()

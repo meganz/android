@@ -45,6 +45,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepea
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
+import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.AudioResumeEventQueue
@@ -114,6 +115,7 @@ class AudioPlayerViewModel @Inject constructor(
     private val repeatToggleModeByExoPlayerMapper: RepeatToggleModeByExoPlayerMapper,
     private val audioResumeEventQueue: AudioResumeEventQueue,
     private val audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue,
+    private val audioPlaybackRetryState: AudioPlaybackRetryState,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val getCurrentTimeInMillisUseCase: GetCurrentTimeInMillisUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
@@ -221,6 +223,14 @@ class AudioPlayerViewModel @Inject constructor(
     val controlBlockedByCall: StateFlow<StateEvent> = _controlBlockedByCall.asStateFlow()
 
     private var currentControllerState: AudioControllerState? = null
+
+    /**
+     * Whether the service is retrying a failed track. Held outside the controller state because
+     * the controller cannot see it: between attempts the player is idle, which looks the same as
+     * a player that has stopped.
+     */
+    private var isRetrying = false
+
     private var lastMediaItemId: String? = null
     private var userOverriddenMode: Boolean? = null
     private var prefetchJob: Job? = null
@@ -252,6 +262,7 @@ class AudioPlayerViewModel @Inject constructor(
     init {
         readPhaseTwoFlag()
         observePlayerState()
+        observeRetryState()
         observeResumeEvents()
         observePlaybackErrors()
         observeNodeUpdates()
@@ -457,6 +468,18 @@ class AudioPlayerViewModel @Inject constructor(
         }
     }
 
+    private fun observeRetryState() {
+        viewModelScope.launch {
+            audioPlaybackRetryState.isRetrying.collect { retrying ->
+                isRetrying = retrying
+                // The controller does not change when a retry starts or ends, so the state is
+                // mapped again from the last one rather than waiting for an emission that may
+                // not come until the attempt after this one.
+                currentControllerState?.let { mapToUiState(it) }
+            }
+        }
+    }
+
     private fun observePlayerState() {
         viewModelScope.launch {
             var prevState: AudioControllerState? = null
@@ -588,7 +611,7 @@ class AudioPlayerViewModel @Inject constructor(
             shuffleEnabled = state.shuffleEnabled,
             hasPlaylist = state.mediaItemCount > 1,
             hasNext = state.hasNext,
-            isLoading = state.isBuffering,
+            isLoading = state.isBuffering || isRetrying,
             title = state.title,
             artist = state.artist,
             artworkUri = state.artworkUri,
