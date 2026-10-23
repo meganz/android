@@ -701,6 +701,108 @@ class MainNavigationStateViewModelTest {
             }
         }
 
+    @Test
+    fun `test that offline capable destinations contain offline capable items that are not in the bar`() =
+        runTest {
+            stubConnectivity()
+            stubAllEnabledFlaggedItems()
+            stubEmptyStartScreenPreference()
+            stubNavigationItemsPreference(NavigationItemsPreference(listOf(SHARES_ID)))
+            stubCustomisableNavigationFlag(enabled = true)
+
+            initUnderTest(setOf(sharesSection(), offlineSection(), menuSection()))
+
+            underTest.state.filterIsInstance<MainNavState.Data>().test {
+                assertThat(awaitItem().offlineCapableDestinations)
+                    .containsExactly(OfflineSectionKey::class, MenuSectionKey::class)
+            }
+        }
+
+    @Test
+    fun `test that offline capable destinations contain an item when its offline feature is on`() =
+        runTest {
+            stubConnectivity()
+            stubAllEnabledFlaggedItems()
+            stubEmptyStartScreenPreference()
+            stubOfflineModeFlag(enabled = true)
+
+            initUnderTest(setOf(offlineFeatureItem()))
+
+            underTest.state.filterIsInstance<MainNavState.Data>().test {
+                assertThat(awaitItem().offlineCapableDestinations).containsExactly(TestNavKey::class)
+            }
+        }
+
+    @Test
+    fun `test that initial destination is the first offline capable bar item when offline and the start destination is not offline capable`() =
+        runTest {
+            stubConnectivity(connected = false)
+            stubAllEnabledFlaggedItems()
+            stubEmptyStartScreenPreference()
+            stubNavigationItemsPreference(NavigationItemsPreference(listOf(SHARES_ID, OFFLINE_ID)))
+            stubCustomisableNavigationFlag(enabled = true)
+
+            initUnderTest(setOf(sharesSection(), offlineSection(), menuSection()))
+
+            underTest.state.filterIsInstance<MainNavState.Data>().test {
+                assertThat(awaitItem().initialDestination).isEqualTo(OfflineSectionKey)
+            }
+        }
+
+    @Test
+    fun `test that initial destination is the start destination when offline and the start destination is offline capable`() =
+        runTest {
+            stubConnectivity(connected = false)
+            stubAllEnabledFlaggedItems()
+            stubEmptyStartScreenPreference()
+            stubNavigationItemsPreference(NavigationItemsPreference(listOf(OFFLINE_ID, SHARES_ID)))
+            stubCustomisableNavigationFlag(enabled = true)
+
+            initUnderTest(setOf(sharesSection(), offlineSection(), menuSection()))
+
+            underTest.state.filterIsInstance<MainNavState.Data>().test {
+                assertThat(awaitItem().initialDestination).isEqualTo(OfflineSectionKey)
+            }
+        }
+
+    @Test
+    fun `test that initial destination is the start destination when connected and the start destination is not offline capable`() =
+        runTest {
+            stubConnectivity(connected = true)
+            stubAllEnabledFlaggedItems()
+            stubEmptyStartScreenPreference()
+            stubNavigationItemsPreference(NavigationItemsPreference(listOf(SHARES_ID, OFFLINE_ID)))
+            stubCustomisableNavigationFlag(enabled = true)
+
+            initUnderTest(setOf(sharesSection(), offlineSection(), menuSection()))
+
+            underTest.state.filterIsInstance<MainNavState.Data>().test {
+                assertThat(awaitItem().initialDestination).isEqualTo(SharesSectionKey)
+            }
+        }
+
+    private fun sharesSection() = section(SHARES_ID, SharesSectionKey, availableOffline = false)
+
+    private fun offlineSection() = section(OFFLINE_ID, OfflineSectionKey, availableOffline = true)
+
+    private fun menuSection() = section(
+        id = "menu",
+        destination = MenuSectionKey,
+        availableOffline = true,
+        preferredSlot = PreferredSlot.Last,
+    )
+
+    /** An item with its own destination class, because offline capability is matched by class. */
+    private fun section(
+        id: String,
+        destination: MainNavItemNavKey,
+        availableOffline: Boolean,
+        preferredSlot: PreferredSlot = PreferredSlot.None,
+    ) = navItem(id = id, label = android.R.string.ok, preferredSlot = preferredSlot).stub {
+        on { this.destination }.thenReturn(destination)
+        on { this.availableOffline }.thenReturn(availableOffline)
+    }
+
     private fun initUnderTest(
         mainDestinations: Set<MainNavItem>,
     ) {
@@ -841,3 +943,15 @@ private data object TestMainNavItemNavKey : MainNavItemNavKey
 
 @Serializable
 private data class TestNavKey(val id: String) : MainNavItemNavKey
+
+@Serializable
+private data object SharesSectionKey : MainNavItemNavKey
+
+@Serializable
+private data object OfflineSectionKey : MainNavItemNavKey
+
+@Serializable
+private data object MenuSectionKey : MainNavItemNavKey
+
+private const val SHARES_ID = "shares"
+private const val OFFLINE_ID = "offline"

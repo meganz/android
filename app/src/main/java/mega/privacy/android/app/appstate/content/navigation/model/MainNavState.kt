@@ -10,6 +10,7 @@ import mega.privacy.android.navigation.contract.NavigationUiController
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.mobile.navigation.snowflake.model.NavigationItem
+import kotlin.reflect.KClass
 
 @Stable
 sealed interface MainNavState {
@@ -21,7 +22,7 @@ sealed interface MainNavState {
         val initialDestination: MainNavItemNavKey,
         val isConnected: Boolean,
         val isCustomisedArrangement: Boolean,
-        /** Whether Offline Mode Phase 1 is on; the app must behave as before when it is off. */
-        val isOfflineModeEnabled: Boolean,
+        /** The sections that work without a connection, including sections not in the bar. */
+        val offlineCapableDestinations: ImmutableSet<KClass<out MainNavItemNavKey>>,
     ) : MainNavState
 }

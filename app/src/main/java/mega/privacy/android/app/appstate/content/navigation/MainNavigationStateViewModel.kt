@@ -39,6 +39,7 @@ import mega.privacy.android.core.coroutine.logFlow
 import mega.privacy.mobile.navigation.snowflake.model.NavigationItem
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.reflect.KClass
 
 @HiltViewModel
 class MainNavigationStateViewModel @Inject constructor(
@@ -56,7 +57,7 @@ class MainNavigationStateViewModel @Inject constructor(
 
     val state: StateFlow<MainNavState> by lazy {
         combine(
-            connectivityAndOfflineMode,
+            isConnected,
             getNavigationItems()
                 .logFlow("Navigation Items") { items ->
                     items.map { it.destination.logTypeName() }.toString()
@@ -67,25 +68,16 @@ class MainNavigationStateViewModel @Inject constructor(
                 .logFlow("Main Nav Screens") { screens ->
                     screens.map { it.logTypeName() }.toString()
                 },
-            mainNavigationBarFlow
-                .filterNotNull()
-                .map { it.startDestination }
-                .logFlow("Navigation Bar Start Destination") { destination ->
-                    destination.logTypeName()
-                },
-            monitorStartScreenPreferenceDestinationUseCase()
-                .map {
-                    screenPreferenceDestinationMapper(it) ?: defaultStartScreen
-                }.take(1)
-                .logFlow("Start Screen Preference Destination") { it.logTypeName() },
-        ) { (isConnected, isOfflineModeEnabled), navigationItems, mainScreens, barStartDestination, startScreenPreferenceDestination ->
+            startDestinationFlow,
+            offlineCapableDestinationsFlow.filterNotNull(),
+        ) { isConnected, navigationItems, mainScreens, startDestination, offlineCapableDestinations ->
             MainNavState.Data(
                 mainNavItems = navigationItems,
                 mainNavScreens = mainScreens,
-                initialDestination = barStartDestination ?: startScreenPreferenceDestination,
+                initialDestination = startDestination.destination,
                 isConnected = isConnected,
-                isCustomisedArrangement = barStartDestination != null,
-                isOfflineModeEnabled = isOfflineModeEnabled,
+                isCustomisedArrangement = startDestination.isCustomisedArrangement,
+                offlineCapableDestinations = offlineCapableDestinations,
             )
         }.catch { Timber.e(it, "Error in NavigationItemStateViewModel") }
             .asUiStateFlow(
@@ -97,19 +89,6 @@ class MainNavigationStateViewModel @Inject constructor(
     private val isConnected: StateFlow<Boolean> =
         getConnectivityStateOrDefault()
             .stateIn(viewModelScope, SharingStarted.Lazily, true)
-
-    /**
-     * Connectivity paired with the Offline Mode flag. They travel together so the state keeps one
-     * combine source, and so that every offline decision reads the flag it must be gated on.
-     */
-    private val connectivityAndOfflineMode: Flow<Pair<Boolean, Boolean>> = combine(
-        isConnected,
-        flow { emit(getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1)) }
-            .catch {
-                Timber.e(it, "Error reading the Offline Mode flag")
-                emit(false)
-            },
-    ) { connected, isOfflineModeEnabled -> connected to isOfflineModeEnabled }
 
     private val filteredMainNavItemsFlow =
         getEnabledFlaggedItemsUseCase(mainDestinations)
@@ -127,6 +106,56 @@ class MainNavigationStateViewModel @Inject constructor(
                 isCustomisationEnabled = isCustomisationEnabled,
             )
         }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    /**
+     * The sections that work without a connection, including the sections that are not in the
+     * navigation bar, because the user can open those from the Menu.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val offlineCapableDestinationsFlow: StateFlow<ImmutableSet<KClass<out MainNavItemNavKey>>?> =
+        filteredMainNavItemsFlow
+            .filter { it.isNotEmpty() }
+            .flatMapLatest { items ->
+                combine(
+                    items.map { item ->
+                        isAvailableOffline(item).map { isAvailable ->
+                            item.destination::class.takeIf { isAvailable }
+                        }
+                    }
+                ) { destinations -> destinations.filterNotNull().toImmutableSet() }
+            }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    /**
+     * The start destination and whether it comes from a customised navigation bar. The flow reads
+     * the first value of [getConnectivityStateOrDefault], not [isConnected], because [isConnected]
+     * is true before the connectivity is known. Without a connection, a start destination that
+     * does not work offline is replaced by the first bar destination that works offline, so that
+     * the app opens a usable section directly.
+     */
+    private val startDestinationFlow: Flow<StartDestination> = combine(
+        mainNavigationBarFlow.filterNotNull(),
+        monitorStartScreenPreferenceDestinationUseCase()
+            .map {
+                screenPreferenceDestinationMapper(it) ?: defaultStartScreen
+            }.take(1)
+            .logFlow("Start Screen Preference Destination") { it.logTypeName() },
+        getConnectivityStateOrDefault().take(1),
+        offlineCapableDestinationsFlow.filterNotNull(),
+    ) { bar, startScreenPreferenceDestination, isConnected, offlineCapableDestinations ->
+        val preferredDestination = bar.startDestination ?: startScreenPreferenceDestination
+        val isUsable = isConnected || preferredDestination::class in offlineCapableDestinations
+        StartDestination(
+            destination = if (isUsable) {
+                preferredDestination
+            } else {
+                firstOfflineCapableDestination(
+                    barDestinations = bar.items.map { it.destination },
+                    offlineCapableDestinations = offlineCapableDestinations,
+                )
+            },
+            isCustomisedArrangement = bar.startDestination != null,
+        )
+    }.logFlow("Start Destination") { it.destination.logTypeName() }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun getNavigationItems(): Flow<ImmutableList<NavigationItem>> {
@@ -187,4 +216,9 @@ class MainNavigationStateViewModel @Inject constructor(
             )
             emit(true)
         }
+
+    private data class StartDestination(
+        val destination: MainNavItemNavKey,
+        val isCustomisedArrangement: Boolean,
+    )
 }

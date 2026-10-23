@@ -41,6 +41,8 @@ import mega.privacy.android.analytics.decorator.rememberAnalyticNavEntryDecorato
 import mega.privacy.android.app.appstate.content.navigation.MainNavigationStateViewModel
 import mega.privacy.android.app.appstate.content.navigation.TopLevelBackStackNavigationHandler
 import mega.privacy.android.app.appstate.content.navigation.model.MainNavState
+import mega.privacy.android.app.appstate.content.navigation.OfflineNavigation
+import mega.privacy.android.app.appstate.content.navigation.offlineNavigation
 import mega.privacy.android.app.appstate.content.navigation.rememberTopLevelBackStack
 import mega.privacy.android.app.appstate.content.navigation.rememberTopLevelNavEntries
 import mega.privacy.android.core.sharedcomponents.requeststatus.RequestStatusProgressContainer
@@ -55,7 +57,6 @@ import mega.privacy.android.navigation.destination.CustomiseNavigationNavKey
 import mega.privacy.android.navigation.destination.HomeScreensNavKey
 import mega.privacy.android.shared.ads.NewAdsContainer
 import mega.privacy.android.shared.original.core.ui.theme.extensions.conditional
-import mega.privacy.mobile.home.presentation.home.Home
 import mega.privacy.mobile.navigation.snowflake.MainNavigationScaffold
 import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
@@ -98,27 +99,28 @@ fun HomeScreens(
                 hasSetStackFromKey = true
             }
 
-            // While offline a navigation item stays enabled only when it works without a
-            // connection, so the enabled items are the ones the user can keep using.
-            val offlineCapableDestinations by rememberUpdatedState(
-                currentState.mainNavItems
-                    .filter { it.isEnabled }
-                    .map { it.destination::class }
-                    .toSet()
-            )
+            // The effect is keyed on `isConnected` only, so `currentState` in the effect can be
+            // stale after the delay. The effect must therefore read `latestState`.
+            val latestState by rememberUpdatedState(currentState)
 
             LaunchedEffect(currentState.isConnected) {
                 if (!currentState.isConnected) {
                     delay(1.seconds)
                     if (!isNetworkChangeHandled) {
-                        // With Offline Mode off, every section goes to Home, as before. With it
-                        // on, a section that cannot load anything without a connection still
-                        // goes to Home, which shows its own offline state, while a section that
-                        // works offline keeps the user where they are.
-                        val staysOnCurrentSection = currentState.isOfflineModeEnabled &&
-                                homeScreenStacks.topLevelKey::class in offlineCapableDestinations
-                        if (!staysOnCurrentSection) {
-                            homeScreenStacks.switchTopLevel(Home)
+                        val topLevelKey = homeScreenStacks.topLevelKey
+                        val navigation = offlineNavigation(
+                            topLevelKey = topLevelKey,
+                            currentStack = homeScreenStacks.topLevelBackStacks[topLevelKey].orEmpty(),
+                            barDestinations = latestState.mainNavItems.map { it.destination },
+                            offlineCapableDestinations = latestState.offlineCapableDestinations,
+                        )
+                        when (navigation) {
+                            OfflineNavigation.Stay -> Unit
+                            is OfflineNavigation.SwitchTopLevel ->
+                                homeScreenStacks.switchTopLevel(navigation.destination)
+
+                            is OfflineNavigation.TrimStack ->
+                                homeScreenStacks.replaceStack(*navigation.keys.toTypedArray())
                         }
                         isSelectionMode = false
                         isNetworkChangeHandled = true
