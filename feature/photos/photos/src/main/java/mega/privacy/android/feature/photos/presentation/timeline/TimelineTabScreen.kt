@@ -274,6 +274,7 @@ internal fun TimelineTabScreen(
                 enableCameraUploadButtonShowing = mediaCameraUploadUiState.status is CUStatusUiState.Disabled,
                 mediaSource = timelineFilterUiState.mediaSource,
                 setEnableCUPage = setEnableCUPage,
+                isOfflineMode = uiState.isOfflineMode,
             )
         }
 
@@ -356,8 +357,11 @@ private fun EmptyBody(
     enableCameraUploadButtonShowing: Boolean,
     setEnableCUPage: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    isOfflineMode: Boolean = false,
 ) {
-    if (enableCameraUploadButtonShowing && mediaSource != FilterMediaSource.CloudDrive) {
+    if (enableCameraUploadButtonShowing && mediaSource != FilterMediaSource.CloudDrive
+        && !isOfflineMode
+    ) {
         setEnableCUPage(true)
     } else {
         EmptyBodyContent(

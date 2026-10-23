@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -33,6 +35,9 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.FileNodeContent
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedVideoNode
 import mega.privacy.android.domain.usecase.GetFileTypeInfoByNameUseCase
@@ -48,6 +53,7 @@ import mega.privacy.android.domain.usecase.videosection.GetSyncUploadsFolderIdsU
 import mega.privacy.android.feature.photos.mapper.VideoUiEntityMapper
 import mega.privacy.android.feature.photos.presentation.videos.model.VideoUiEntity
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
@@ -72,6 +78,7 @@ class VideosTabViewModel @Inject constructor(
     private val getNodeContentUriByHandleUseCase: GetNodeContentUriByHandleUseCase,
     private val getFileTypeInfoByNameUseCase: GetFileTypeInfoByNameUseCase,
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
+    private val isOfflineModeEnabledUseCase: IsOfflineModeEnabledUseCase,
 ) : ViewModel() {
     private val queryFlow = MutableStateFlow<String?>(null)
     private val selectedVideoIdsFlow = MutableStateFlow<List<Long>>(emptyList())
@@ -174,11 +181,28 @@ class VideosTabViewModel @Inject constructor(
                 showHiddenItems = showHiddenItems,
                 selectedTypedNodes = videoNodes.filter { it.id.longValue in selectedItems }
             )
+        }.onStart {
+            // See TimelineTabViewModel: the list never arrives without a connection, and the
+            // guard keeps a loaded one across the restarts asUiStateFlow makes.
+            if (!hasLoadedVideos && isOfflineMode()) emit(emptyVideosState())
+        }.onEach {
+            if (it is VideosTabUiState.Data) hasLoadedVideos = true
         }.asUiStateFlow(
             viewModelScope,
             VideosTabUiState.Loading
         )
     }
+
+    private var hasLoadedVideos = false
+
+    private fun emptyVideosState() = VideosTabUiState.Data(
+        allVideoEntities = emptyList(),
+        // The sort order and the query are local, so they survive the loss of the connection.
+        query = queryFlow.value,
+        selectedSortConfiguration = nodeSortConfigurationUiMapper(sortOrder.value),
+        sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.VIDEOS].sortOptions,
+    )
+
 
     private fun List<TypedVideoNode>.filterNonSensitiveItems(showHiddenItems: Boolean) =
         if (showHiddenItems) {
@@ -299,4 +323,9 @@ class VideosTabViewModel @Inject constructor(
     private companion object {
         private const val REFRESH_DEBOUNCE_MS = 300L
     }
+
+    private suspend fun isOfflineMode(): Boolean = runCatching { isOfflineModeEnabledUseCase() }
+        .logAndSwallowExceptions()
+        .getOrDefault(false)
+
 }

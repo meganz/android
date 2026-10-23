@@ -292,10 +292,12 @@ fun MediaMainRoute(
         timelineRevampUiState,
         mediaCameraUploadUiState.status,
         timelineRevampFilterUiState.mediaSource,
+        mediaMainUiState.isOfflineMode,
     ) {
         val show = when (timelineRevampUiState) {
             is TimelineRevampUiState.Empty ->
                 mediaCameraUploadUiState.status is CUStatusUiState.Disabled
+                        && !mediaMainUiState.isOfflineMode
 
             is TimelineRevampUiState.Data -> false
             else -> return@LaunchedEffect

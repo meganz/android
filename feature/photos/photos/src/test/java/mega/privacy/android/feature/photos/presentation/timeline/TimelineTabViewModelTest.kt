@@ -21,6 +21,7 @@ import mega.privacy.android.domain.entity.photos.TimelinePreferencesJSON
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetDeviceCurrentTimeUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.photos.GetTimelineFilterPreferencesUseCase
 import mega.privacy.android.domain.usecase.photos.MonitorTimelineGridSizeUseCase
@@ -40,6 +41,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -72,6 +74,7 @@ class TimelineTabViewModelTest {
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper = mock()
     private val getDeviceCurrentTimeUseCase: GetDeviceCurrentTimeUseCase = mock()
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
+    private val isOfflineModeEnabledUseCase: IsOfflineModeEnabledUseCase = mock()
     private val analyticsTracker: AnalyticsTracker = mock()
 
     private val isHiddenNodesEnabledFlow = MutableStateFlow(false)
@@ -98,6 +101,7 @@ class TimelineTabViewModelTest {
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             getDeviceCurrentTimeUseCase = getDeviceCurrentTimeUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            isOfflineModeEnabledUseCase = isOfflineModeEnabledUseCase,
         )
     }
 
@@ -112,6 +116,7 @@ class TimelineTabViewModelTest {
             setTimelineGridSizeUseCase,
             timelineFilterUiStateMapper,
             monitorHiddenNodesEnabledUseCase,
+            isOfflineModeEnabledUseCase,
             durationInSecondsTextMapper,
             getDeviceCurrentTimeUseCase,
             getFeatureFlagValueUseCase,
@@ -180,6 +185,22 @@ class TimelineTabViewModelTest {
                 assertThat(awaitItem().displayedPhotos).isEmpty()
             }
             verifyNoInteractions(monitorTimelineMediaUseCase)
+        }
+
+    @ParameterizedTest(name = "offline mode: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that uiState stops loading only when offline mode is on`(isOfflineMode: Boolean) =
+        runTest {
+            // The media flow never emits while offline, which is what leaves the screen on the
+            // skeleton, so it is left unstubbed here.
+            whenever(isOfflineModeEnabledUseCase()) doReturn isOfflineMode
+
+            underTest.uiState.test {
+                val item = expectMostRecentItem()
+
+                assertThat(item.isLoading).isEqualTo(!isOfflineMode)
+                assertThat(item.displayedPhotos).isEmpty()
+            }
         }
 
     @Test

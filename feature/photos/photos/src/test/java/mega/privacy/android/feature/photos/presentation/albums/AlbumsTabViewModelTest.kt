@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
@@ -21,6 +22,11 @@ import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueu
 import mega.privacy.android.navigation.destination.AlbumGetLinkNavKey
 import mega.privacy.android.navigation.destination.AlbumGetMultipleLinksNavKey
 import org.junit.jupiter.api.BeforeEach
+import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import kotlinx.coroutines.awaitCancellation
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
@@ -42,6 +48,7 @@ internal class AlbumsTabViewModelTest {
     private val removeAlbumsUseCase: RemoveAlbumsUseCase = mock()
     private val snackbarEventQueue: SnackbarEventQueue = mock()
     private val monitorThemeModeUseCase: MonitorThemeModeUseCase = mock()
+    private val isOfflineModeEnabledUseCase = mock<IsOfflineModeEnabledUseCase>()
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
 
     @BeforeEach
@@ -52,7 +59,8 @@ internal class AlbumsTabViewModelTest {
             removeAlbumsUseCase,
             snackbarEventQueue,
             monitorThemeModeUseCase,
-            monitorShowHiddenItemsUseCase
+            monitorShowHiddenItemsUseCase,
+            isOfflineModeEnabledUseCase,
         )
     }
 
@@ -63,9 +71,30 @@ internal class AlbumsTabViewModelTest {
             removeAlbumsUseCase = removeAlbumsUseCase,
             snackbarEventQueue = snackbarEventQueue,
             monitorThemeModeUseCase = monitorThemeModeUseCase,
-            monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase
+            monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
+            isOfflineModeEnabledUseCase = isOfflineModeEnabledUseCase,
         )
         underTest.initialize()
+    }
+
+    @ParameterizedTest(name = "offline mode: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that the albums tab leaves loading only on an offline start`(
+        isOfflineMode: Boolean,
+    ) = runTest {
+        // The albums never arrive while offline, which is what leaves the tab on a skeleton, so
+        // the provider is left to hang.
+        whenever(mockAlbumsDataProvider.order).thenReturn(1)
+        whenever(mockAlbumsDataProvider.monitorAlbums()).thenReturn(flow { awaitCancellation() })
+        whenever(isOfflineModeEnabledUseCase()).thenReturn(isOfflineMode)
+        initViewModel()
+
+        underTest.uiState.test {
+            val state = awaitItem()
+
+            assertThat(state.isLoading).isEqualTo(!isOfflineMode)
+            assertThat(state.albums).isEmpty()
+        }
     }
 
     @Test
@@ -172,7 +201,8 @@ internal class AlbumsTabViewModelTest {
             removeAlbumsUseCase = removeAlbumsUseCase,
             snackbarEventQueue = snackbarEventQueue,
             monitorThemeModeUseCase = monitorThemeModeUseCase,
-            monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase
+            monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
+            isOfflineModeEnabledUseCase = isOfflineModeEnabledUseCase,
         )
         underTest.initialize()
 

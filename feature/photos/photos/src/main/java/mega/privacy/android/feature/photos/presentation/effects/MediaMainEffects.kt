@@ -32,8 +32,9 @@ internal fun MediaMainEffects(
     LaunchedEffect(
         timelineTabUiState.displayedPhotos,
         timelineTabUiState.isLoading,
+        timelineTabUiState.isOfflineMode,
     ) {
-        if (!timelineTabUiState.isLoading) {
+        if (!timelineTabUiState.isLoading && !timelineTabUiState.isOfflineMode) {
             updateCUPageEnablementBasedOnDisplayedPhotos(timelineTabUiState.displayedPhotos)
         }
     }

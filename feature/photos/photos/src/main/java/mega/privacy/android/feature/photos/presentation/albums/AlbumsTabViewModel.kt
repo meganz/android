@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -27,6 +28,10 @@ import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueu
 import mega.privacy.android.navigation.destination.AlbumGetLinkNavKey
 import mega.privacy.android.navigation.destination.AlbumGetMultipleLinksNavKey
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.collections.contains
@@ -42,6 +47,7 @@ class AlbumsTabViewModel @Inject constructor(
     private val snackbarEventQueue: SnackbarEventQueue,
     private val monitorThemeModeUseCase: MonitorThemeModeUseCase,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
+    private val isOfflineModeEnabledUseCase: IsOfflineModeEnabledUseCase,
 ) : ViewModel() {
     internal val uiState: StateFlow<AlbumsTabUiState>
         field = MutableStateFlow(AlbumsTabUiState())
@@ -51,9 +57,22 @@ class AlbumsTabViewModel @Inject constructor(
     internal fun initialize() {
         if (isInitialized) return
         isInitialized = true
+        endLoadingWhenOffline()
         monitorShowHiddenItems()
         monitorThemeMode()
         monitorAlbums()
+    }
+
+    /** Albums never arrive without a connection, which would leave the tab on a skeleton. */
+    private fun endLoadingWhenOffline() {
+        viewModelScope.launch {
+            val isOfflineMode = runCatching { isOfflineModeEnabledUseCase() }
+                .logAndSwallowExceptions()
+                .getOrDefault(false)
+            if (isOfflineMode) {
+                uiState.update { it.copy(isLoading = false) }
+            }
+        }
     }
 
     private fun monitorShowHiddenItems() {

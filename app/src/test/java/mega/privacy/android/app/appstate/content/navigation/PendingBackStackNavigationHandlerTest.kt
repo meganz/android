@@ -377,6 +377,19 @@ class PendingBackStackNavigationHandlerTest {
         }
 
     @Test
+    fun `test that MediaMainNavKey is kept if initialised without a root node`() = runTest {
+        // The marker is a static type check, so this holds in both states of OfflineModePhase1.
+        val tempBackStack = PendingBackStack(NavBackStack(MediaMainNavKey, Destination1))
+
+        initHandler(backStack = tempBackStack, hasRoot = false)
+
+        assertThat(tempBackStack).containsExactly(
+            MediaMainNavKey, FetchingContentNavKey(initialSession, false)
+        )
+        assertThat(tempBackStack.pending).containsExactly(Destination1)
+    }
+
+    @Test
     fun `test that existing destination is replaced if initialised without a root node`() =
         runTest {
             val tempBackStack = PendingBackStack<NavKey>(NavBackStack(Destination1))

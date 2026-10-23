@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.Flow
+import mega.privacy.android.domain.entity.Feature
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.MainNavItem
 import mega.privacy.android.navigation.contract.MainNavItemBadge
@@ -35,6 +37,7 @@ class MediaNavItem : MainNavItem {
     override val label: Int = sharedR.string.media_feature_title
     override val preferredSlot: PreferredSlot = PreferredSlot.Ordered(2)
     override val availableOffline: Boolean = false
+    override val offlineFeature: Feature = ApiFeatures.OfflineModePhase1
     override val analyticsEventIdentifier: NavigationEventIdentifier =
         PhotosBottomNavigationItemEvent
     override val drawerAnalyticsEventIdentifier: NavigationEventIdentifier =

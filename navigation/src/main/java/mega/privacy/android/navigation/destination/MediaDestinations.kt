@@ -6,10 +6,15 @@ import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 import mega.privacy.android.domain.entity.videosection.PlaylistType
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
+import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 
+/**
+ * [NoNodeNavKey] so Media stays reachable without a root node, which the SDK cannot fetch while
+ * offline. The marker is a static type check, so it applies in both states of the feature flag.
+ */
 @Serializable
-data object MediaMainNavKey : MainNavItemNavKey
+data object MediaMainNavKey : MainNavItemNavKey, NoNodeNavKey
 
 @Serializable
 data class AlbumContentNavKey(

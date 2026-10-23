@@ -43,6 +43,10 @@ import mega.privacy.android.feature.photos.presentation.videos.model.LocationFil
 import mega.privacy.android.feature.photos.presentation.videos.model.VideoUiEntity
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
+import org.junit.jupiter.params.provider.CsvSource
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import kotlinx.coroutines.flow.flowOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
@@ -78,6 +82,7 @@ class VideosTabViewModelTest {
     private val monitorSortCloudOrderUseCase = mock<MonitorSortCloudOrderUseCase>()
     private val getNodeContentUriByHandleUseCase = mock<GetNodeContentUriByHandleUseCase>()
     private val monitorShowHiddenItemsUseCase = mock<MonitorShowHiddenItemsUseCase>()
+    private val isOfflineModeEnabledUseCase = mock<IsOfflineModeEnabledUseCase>()
     private val monitorHiddenNodesEnabledUseCase = mock<MonitorHiddenNodesEnabledUseCase>()
     private val getFileTypeInfoByNameUseCase = mock<GetFileTypeInfoByNameUseCase>()
     private val nodeSortConfigurationUiMapper = NodeSortConfigurationUiMapper()
@@ -118,6 +123,7 @@ class VideosTabViewModelTest {
             getNodeContentUriByHandleUseCase = getNodeContentUriByHandleUseCase,
             getFileTypeInfoByNameUseCase = getFileTypeInfoByNameUseCase,
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+            isOfflineModeEnabledUseCase = isOfflineModeEnabledUseCase,
         )
     }
 
@@ -135,6 +141,7 @@ class VideosTabViewModelTest {
             monitorShowHiddenItemsUseCase,
             monitorHiddenNodesEnabledUseCase,
             getFileTypeInfoByNameUseCase,
+            isOfflineModeEnabledUseCase,
         )
 
     }
@@ -148,6 +155,37 @@ class VideosTabViewModelTest {
         advanceUntilIdle()
 
         verifyNoInteractions(getAllVideosUseCase)
+    }
+
+    @ParameterizedTest(name = "offline mode: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that the videos tab leaves loading only on an offline start`(
+        isOfflineMode: Boolean,
+    ) = runTest {
+        // The video list never arrives while offline, which is what leaves the tab on a skeleton,
+        // so the sources are stubbed to hang.
+        monitorNodeUpdatesUseCase.stub { on { invoke() } doReturn flow { awaitCancellation() } }
+        monitorOfflineNodeUpdatesUseCase.stub {
+            on { invoke() } doReturn flow { awaitCancellation() }
+        }
+        monitorSortCloudOrderUseCase.stub { on { invoke() } doReturn flow { awaitCancellation() } }
+        monitorHiddenNodesEnabledUseCase.stub {
+            on { invoke() } doReturn flow { awaitCancellation() }
+        }
+        monitorShowHiddenItemsUseCase.stub { on { invoke() } doReturn flow { awaitCancellation() } }
+        isOfflineModeEnabledUseCase.stub { onBlocking { invoke() } doReturn isOfflineMode }
+
+        underTest.uiState.test {
+            val actual = awaitItem()
+
+            if (isOfflineMode) {
+                assertThat(actual).isInstanceOf(VideosTabUiState.Data::class.java)
+                assertThat((actual as VideosTabUiState.Data).allVideoEntities).isEmpty()
+            } else {
+                assertThat(actual).isInstanceOf(VideosTabUiState.Loading::class.java)
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

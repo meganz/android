@@ -12,6 +12,8 @@ import mega.privacy.android.shared.resources.R as sharedR
 
 data class TimelineTabUiState(
     val isLoading: Boolean = true,
+    /** Withholds the camera uploads onboarding, which cannot be completed without a connection. */
+    val isOfflineMode: Boolean = false,
     val displayedPhotos: List<PhotosNodeContentItemV2> = emptyList(),
     val daysCardPhotos: List<PhotosNodeListCard> = emptyList(),
     val monthsCardPhotos: List<PhotosNodeListCard> = emptyList(),

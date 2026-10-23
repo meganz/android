@@ -50,10 +50,15 @@ import mega.privacy.android.feature.photos.mapper.VideoPlaylistUiEntityMapper
 import mega.privacy.android.feature.photos.presentation.playlists.model.VideoPlaylistUiEntity
 import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.mobile.analytics.event.MediaScreenVideoPlaylistDeletedEvent
 import mega.privacy.mobile.analytics.event.MediaScreenVideoPlaylistRenamedEvent
 import mega.privacy.mobile.analytics.event.MediaScreenVideoPlaylistsBulkDeletedEvent
 import mega.privacy.mobile.analytics.event.PlaylistCreatedSuccessfullyEvent
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -75,6 +80,7 @@ class VideoPlaylistsTabViewModel @Inject constructor(
     private val getNextDefaultAlbumNameUseCase: GetNextDefaultAlbumNameUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
+    private val isOfflineModeEnabledUseCase: IsOfflineModeEnabledUseCase,
 ) : ViewModel() {
     private val selectedVideoPlaylistsFlow =
         MutableStateFlow<Set<VideoPlaylistUiEntity>>(emptySet())
@@ -175,11 +181,27 @@ class VideoPlaylistsTabViewModel @Inject constructor(
             )
         }.catch {
             Timber.e(it)
+        }.onStart {
+            // See TimelineTabViewModel: the list never arrives without a connection, and the
+            // guard keeps a loaded one across the restarts asUiStateFlow makes.
+            if (!hasLoadedPlaylists && isOfflineMode()) emit(emptyPlaylistsState())
+        }.onEach {
+            if (it is VideoPlaylistsTabUiState.Data) hasLoadedPlaylists = true
         }.asUiStateFlow(
             viewModelScope,
             VideoPlaylistsTabUiState.Loading
         )
     }
+
+    private var hasLoadedPlaylists = false
+
+    private fun emptyPlaylistsState() = VideoPlaylistsTabUiState.Data(
+        videoPlaylistEntities = emptyList(),
+        // The query is local, so it survives the loss of the connection.
+        query = queryFlow.value,
+        sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.VIDEO_PLAYLISTS].sortOptions,
+    )
+
 
     private fun SortOrder.convertPlaylistSortOrder() =
         when (this) {
@@ -426,4 +448,9 @@ class VideoPlaylistsTabViewModel @Inject constructor(
     private companion object {
         private const val REFRESH_DEBOUNCE_MS = 300L
     }
+
+    private suspend fun isOfflineMode(): Boolean = runCatching { isOfflineModeEnabledUseCase() }
+        .logAndSwallowExceptions()
+        .getOrDefault(false)
+
 }

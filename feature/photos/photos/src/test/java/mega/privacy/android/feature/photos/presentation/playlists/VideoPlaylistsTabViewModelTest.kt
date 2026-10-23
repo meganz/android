@@ -50,6 +50,9 @@ import mega.privacy.android.feature.photos.presentation.playlists.model.VideoPla
 import mega.privacy.android.feature_flags.AppFeatures
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
+import org.junit.jupiter.params.provider.CsvSource
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
@@ -92,6 +95,7 @@ class VideoPlaylistsTabViewModelTest {
     private val createVideoPlaylistUseCase = mock<CreateVideoPlaylistUseCase>()
     private val getNextDefaultAlbumNameUseCase = mock<GetNextDefaultAlbumNameUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val isOfflineModeEnabledUseCase = mock<IsOfflineModeEnabledUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -131,6 +135,7 @@ class VideoPlaylistsTabViewModelTest {
         getNextDefaultAlbumNameUseCase = getNextDefaultAlbumNameUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+        isOfflineModeEnabledUseCase = isOfflineModeEnabledUseCase,
     )
 
     @ParameterizedTest(name = "when the cloud explorer flag is {0}")
@@ -181,8 +186,35 @@ class VideoPlaylistsTabViewModelTest {
             updateVideoPlaylistTitleUseCase,
             createVideoPlaylistUseCase,
             getNextDefaultAlbumNameUseCase,
-            getFeatureFlagValueUseCase
+            getFeatureFlagValueUseCase,
+            isOfflineModeEnabledUseCase,
         )
+    }
+
+    @ParameterizedTest(name = "offline mode: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that the playlists tab leaves loading only on an offline start`(
+        isOfflineMode: Boolean,
+    ) = runTest {
+        // The playlists never arrive while offline, which is what leaves the tab on a skeleton, so
+        // the sources are left to hang.
+        whenever(monitorNodeUpdatesUseCase()).thenReturn(flow { awaitCancellation() })
+        whenever(monitorVideoPlaylistSetsUpdateUseCase()).thenReturn(flow { awaitCancellation() })
+        whenever(monitorSortCloudOrderUseCase()).thenReturn(flow { awaitCancellation() })
+        whenever(isOfflineModeEnabledUseCase()).thenReturn(isOfflineMode)
+
+        underTest.uiState.test {
+            val actual = awaitItem()
+
+            if (isOfflineMode) {
+                assertThat(actual).isInstanceOf(VideoPlaylistsTabUiState.Data::class.java)
+                assertThat((actual as VideoPlaylistsTabUiState.Data).videoPlaylistEntities)
+                    .isEmpty()
+            } else {
+                assertThat(actual).isInstanceOf(VideoPlaylistsTabUiState.Loading::class.java)
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

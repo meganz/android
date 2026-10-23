@@ -16,11 +16,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
@@ -32,6 +34,7 @@ import mega.privacy.android.domain.entity.photos.TimelinePreferencesJSON
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetDeviceCurrentTimeUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.photos.GetTimelineFilterPreferencesUseCase
 import mega.privacy.android.domain.usecase.photos.MonitorTimelineGridSizeUseCase
@@ -71,9 +74,12 @@ class TimelineTabViewModel @Inject constructor(
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val getDeviceCurrentTimeUseCase: GetDeviceCurrentTimeUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val isOfflineModeEnabledUseCase: IsOfflineModeEnabledUseCase,
 ) : ViewModel() {
 
     private var allMediaInTypedFileNodes: List<TypedFileNode> = emptyList()
+
+    private var hasLoadedMedia = false
     private var lastDisplayedPhotos: List<PhotosNodeContentItemV2> = emptyList()
     private val gridSizeFlow: Flow<TimelineGridSize> = monitorTimelineGridSizeUseCase()
         .map { ordinal ->
@@ -123,6 +129,13 @@ class TimelineTabViewModel @Inject constructor(
 
     internal val uiState: StateFlow<TimelineTabUiState> by lazy {
         flow {
+            // Media never arrives without a connection, which would leave the screen on the
+            // skeleton. The guard keeps a loaded list, because asUiStateFlow restarts this flow
+            // when the user returns to the screen.
+            if (!hasLoadedMedia && isOfflineMode()) {
+                emit(TimelineTabUiState(isLoading = false, isOfflineMode = true))
+            }
+
             // When revamp flag is on, we prevent monitorPhotos() because this is a heavy operation
             val isRevampEnabled = runCatching {
                 getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)
@@ -135,6 +148,11 @@ class TimelineTabViewModel @Inject constructor(
             initialValue = TimelineTabUiState()
         )
     }
+
+
+    private suspend fun isOfflineMode(): Boolean = runCatching { isOfflineModeEnabledUseCase() }
+        .logAndSwallowExceptions()
+        .getOrDefault(false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun monitorPhotos() =
@@ -302,6 +320,7 @@ class TimelineTabViewModel @Inject constructor(
             newDisplayedPhotos
         }
         actionFlow.update { it.copy(isReady = true) }
+        hasLoadedMedia = true
         return TimelineTabUiState(
             isLoading = false,
             displayedPhotos = displayedPhotos,
