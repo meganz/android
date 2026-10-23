@@ -81,6 +81,15 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Paged folder link: a public folder loads page by page instead of in one call
+     */
+    FolderLinkPagination(
+        experimentName = "aflpg",
+        description = "Pagination in folder link screen",
+        defaultValue = false,
+    ),
+
+    /**
      * Reflects the state of an offline download while it is still running: the node is shown as
      * already available offline, and removing it from offline cancels its download.
      */

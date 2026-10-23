@@ -22,6 +22,7 @@ import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -83,6 +84,20 @@ class FetchFolderNodesUseCaseTest {
             verify(getFolderLinkChildrenNodesUseCase, times(1)).invoke(any(), anyOrNull())
             assertThat(folderNodesResult.currentNodeId).isEqualTo(NodeId(nodeHandle))
         }
+
+    @Test
+    fun `test that the children are not read when loadChildren is false`() = runTest {
+        val result = FetchNodeRequestResult(1234L, false)
+        whenever(repository.fetchNodes()).thenReturn(result)
+        whenever(repository.getRootNode()).thenReturn(unTypeNode)
+        whenever(addNodeType(unTypeNode)).thenReturn(typedFolderNode)
+
+        val folderNodesResult = underTest(folderSubHandle = null, loadChildren = false)
+
+        verify(getFolderLinkChildrenNodesUseCase, never()).invoke(any(), anyOrNull())
+        assertThat(folderNodesResult.childrenNodes).isEmpty()
+        assertThat(folderNodesResult.parentNode).isEqualTo(typedFolderNode)
+    }
 
     @Test
     fun `test that currentNodeId is set from the fetched node handle`() = runTest {

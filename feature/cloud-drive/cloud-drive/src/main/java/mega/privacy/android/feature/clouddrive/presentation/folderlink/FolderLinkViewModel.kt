@@ -9,13 +9,19 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
@@ -24,6 +30,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.folderlink.FolderLoginStatus
 import mega.privacy.android.domain.entity.node.NodeId
@@ -35,14 +42,18 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.ViewedLink
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.exception.FetchFolderNodesException
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.HasCredentialsUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.StopAudioService
 import mega.privacy.android.domain.usecase.advertisements.QueryAdsUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderlink.ContainsMediaItemUseCase
 import mega.privacy.android.domain.usecase.folderlink.FetchFolderNodesUseCase
+import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildInfoUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildrenNodesUseCase
+import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildrenPageUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderParentNodeUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetPublicChildNodeFromIdUseCase
 import mega.privacy.android.domain.usecase.folderlink.LoginToFolderUseCase
@@ -62,17 +73,32 @@ import mega.privacy.android.feature.clouddrive.presentation.folderlink.model.Fol
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.paging.NodeListPager
+import mega.privacy.android.shared.nodes.paging.NodeListPagerInputs
+import mega.privacy.android.shared.nodes.paging.PagedLoadState
+import mega.privacy.android.shared.nodes.paging.PagedNodes
 import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import mega.privacy.mobile.analytics.event.ViewModeGridMenuItemEvent
 import mega.privacy.mobile.analytics.event.ViewModeListMenuItemEvent
 import timber.log.Timber
 
+/**
+ * Browses a folder link: one session (login, decryption key, ads) and the folder the user is in.
+ *
+ * Behind [ApiFeatures.FolderLinkPagination] the folder loads page by page: one [NodeListPager]
+ * per (folder, sort order) key, cancelled and started again at page 0 when the folder or the
+ * order changes. With the flag off the folder is read in one call, as before.
+ */
 @HiltViewModel(assistedFactory = FolderLinkViewModel.Factory::class)
 internal class FolderLinkViewModel @AssistedInject constructor(
     private val loginToFolderUseCase: LoginToFolderUseCase,
     private val hasCredentialsUseCase: HasCredentialsUseCase,
     private val fetchFolderNodesUseCase: FetchFolderNodesUseCase,
     private val getFolderLinkChildrenNodesUseCase: GetFolderLinkChildrenNodesUseCase,
+    private val getFolderLinkChildrenPageUseCase: GetFolderLinkChildrenPageUseCase,
+    private val getFolderLinkChildInfoUseCase: GetFolderLinkChildInfoUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val getFolderParentNodeUseCase: GetFolderParentNodeUseCase,
     private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase,
     private val containsMediaItemUseCase: ContainsMediaItemUseCase,
@@ -105,6 +131,18 @@ internal class FolderLinkViewModel @AssistedInject constructor(
     )
     val uiState: StateFlow<FolderLinkUiState> = _uiState.asStateFlow()
     private var browseFolderJob: Job? = null
+    private val pagerInputs = NodeListPagerInputs()
+
+    /**
+     * Whether the folder loads page by page. Resolved beside the login rather than before it,
+     * because a guest opens a link from a cold start, where the API flags can still be loading;
+     * it is awaited only where the two load paths part, after the login has answered.
+     */
+    private val isPaged: Deferred<Boolean> = viewModelScope.async {
+        runCatching { getFeatureFlagValueUseCase(ApiFeatures.FolderLinkPagination) }
+            .logAndSwallowExceptions()
+            .getOrDefault(false)
+    }
 
     /**
      * The current folder's node handle, or null before a folder has loaded. Per-folder sort and
@@ -116,6 +154,12 @@ internal class FolderLinkViewModel @AssistedInject constructor(
     init {
         monitorViewType()
         monitorSortOrder()
+        viewModelScope.launch {
+            if (isPaged.await()) {
+                _uiState.update { it.copy(isPaged = true) }
+                observePages()
+            }
+        }
         viewModelScope.launch {
             checkCredentials()
             when {
@@ -164,8 +208,82 @@ internal class FolderLinkViewModel @AssistedInject constructor(
             is FolderLinkAction.SortOrderChanged -> setSortOrder(action.sortConfiguration)
             FolderLinkAction.ChangeViewTypeClicked -> onChangeViewTypeClicked()
             FolderLinkAction.GuestBannerDismissed -> onGuestBannerDismissed()
+            is FolderLinkAction.VisibleRangeChanged -> pagerInputs.onVisibleRangeChanged(action.range)
+            FolderLinkAction.RetryLoadClicked -> pagerInputs.retry()
         }
     }
+
+    /**
+     * The pager follows the folder and the sort order in the state, so a folder opened in place
+     * and a sort order change go through one path; the media flag follows the folder only
+     */
+    private suspend fun observePages(): Unit = coroutineScope {
+        launch {
+            currentFolderHandleFlow.filterNotNull().collectLatest { refreshChildInfo(NodeId(it)) }
+        }
+        _uiState
+            .map { state ->
+                state.currentFolderNode?.id?.let { PagerKey(it, state.selectedSortOrder) }
+            }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .collectLatest { key -> runPagerSession(key) }
+    }
+
+    /**
+     * One pager for one key: runs it, mirrors its state, and suspends until the session is
+     * cancelled by the next key
+     */
+    private suspend fun runPagerSession(key: PagerKey): Unit = coroutineScope {
+        val pager = NodeListPager(
+            pageSize = PAGE_SIZE,
+            load = { page ->
+                getFolderLinkChildrenPageUseCase(
+                    parentId = key.folderId,
+                    sortOrder = key.sortOrder,
+                    page = page,
+                )
+            },
+            map = { nodes -> mapItems(nodes) },
+        )
+        launch {
+            // A public folder gets no node updates, so nothing re-reads the loaded rows
+            pager.run(
+                changes = emptyFlow(),
+                inputs = pagerInputs,
+                observers = _uiState.subscriptionCount,
+            )
+        }
+        // A new pager starts empty; the rows shown stay until its first page lands
+        pager.state.filterNot { it.loadState == PagedLoadState.FirstPage }.collect { paged ->
+            _uiState.update {
+                it.copy(
+                    paged = paged,
+                    contentState = if (paged.loadState == PagedLoadState.FirstPageFailed) {
+                        FolderLinkContentState.Unavailable
+                    } else {
+                        FolderLinkContentState.Loaded
+                    },
+                )
+            }
+        }
+    }
+
+    private suspend fun refreshChildInfo(folderId: NodeId) {
+        val info = runCatching {
+            getFolderLinkChildInfoUseCase(nodeId = folderId, includeMediaCount = true)
+        }.logAndSwallowExceptions().getOrNull()
+        _uiState.update { it.copy(hasMediaItems = info?.hasMedia == true, total = info?.total) }
+    }
+
+    private suspend fun mapItems(nodes: List<TypedNode>) = nodeViewItemMapper(
+        nodeList = nodes,
+        highlightedNodeId = null,
+        isHiddenNodesEnabled = false,
+        highlightedNames = null,
+        isContactVerificationOn = false,
+        isPublicNodes = true,
+    )
 
     private fun onGuestBannerDismissed() {
         _uiState.update { it.copy(isGuestBannerDismissed = true) }
@@ -280,8 +398,12 @@ internal class FolderLinkViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Reads the whole folder; with paging the pager follows the folder and the sort order instead
+     */
     private suspend fun refreshCurrentFolder() {
         val currentFolder = _uiState.value.currentFolderNode ?: return
+        if (isPaged.await()) return
 
         runCatching {
             val children = getFolderLinkChildrenNodesUseCase(
@@ -289,18 +411,11 @@ internal class FolderLinkViewModel @AssistedInject constructor(
                 order = _uiState.value.selectedSortOrder,
             )
             val hasMediaItems = containsMediaItemUseCase(children)
-            val items = nodeViewItemMapper(
-                nodeList = children,
-                highlightedNodeId = null,
-                isHiddenNodesEnabled = false,
-                highlightedNames = null,
-                isContactVerificationOn = false,
-                isPublicNodes = true,
-            )
+            val items = mapItems(children)
             _uiState.update {
                 it.copy(
                     contentState = FolderLinkContentState.Loaded,
-                    items = items,
+                    paged = items.asSinglePage(),
                     hasMediaItems = hasMediaItems,
                 )
             }
@@ -408,25 +523,28 @@ internal class FolderLinkViewModel @AssistedInject constructor(
     private fun fetchNodes(folderSubHandle: String?) {
         viewModelScope.launch {
             runCatching {
-                val result =
-                    fetchFolderNodesUseCase(folderSubHandle, _uiState.value.selectedSortOrder)
-                val nodeItems = nodeViewItemMapper(
-                    nodeList = result.childrenNodes,
-                    highlightedNodeId = null,
-                    isHiddenNodesEnabled = false,
-                    highlightedNames = null,
-                    isContactVerificationOn = false,
-                    isPublicNodes = true,
+                val isPaged = isPaged.await()
+                val result = fetchFolderNodesUseCase(
+                    folderSubHandle = folderSubHandle,
+                    order = _uiState.value.selectedSortOrder,
+                    loadChildren = !isPaged,
                 )
-                val hasMediaItems = containsMediaItemUseCase(result.childrenNodes)
-                _uiState.update {
-                    it.copy(
-                        contentState = FolderLinkContentState.Loaded,
-                        items = nodeItems,
-                        rootNode = result.rootNode,
-                        currentFolderNode = result.parentNode,
-                        hasMediaItems = hasMediaItems,
-                    )
+                if (isPaged) {
+                    _uiState.update {
+                        it.copy(rootNode = result.rootNode, currentFolderNode = result.parentNode)
+                    }
+                } else {
+                    val nodeItems = mapItems(result.childrenNodes)
+                    val hasMediaItems = containsMediaItemUseCase(result.childrenNodes)
+                    _uiState.update {
+                        it.copy(
+                            contentState = FolderLinkContentState.Loaded,
+                            paged = nodeItems.asSinglePage(),
+                            rootNode = result.rootNode,
+                            currentFolderNode = result.parentNode,
+                            hasMediaItems = hasMediaItems,
+                        )
+                    }
                 }
                 _uiState.value.url?.let { url ->
                     result.rootNode?.let { rootNode ->
@@ -555,6 +673,14 @@ internal class FolderLinkViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Everything that changes the rows of the folder link: one pager runs per key
+     */
+    private data class PagerKey(
+        val folderId: NodeId,
+        val sortOrder: SortOrder,
+    )
+
     @AssistedFactory
     interface Factory {
         fun create(args: Args): FolderLinkViewModel
@@ -564,4 +690,14 @@ internal class FolderLinkViewModel @AssistedInject constructor(
         val uriString: String?,
         val entryFolderHandle: Long? = null,
     )
+
+    companion object {
+        internal const val PAGE_SIZE = 500
+    }
 }
+
+private fun List<NodeViewItem<TypedNode>>.asSinglePage() = PagedNodes(
+    items = this,
+    loadState = PagedLoadState.Idle,
+    hasMore = false,
+)

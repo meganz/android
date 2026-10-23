@@ -24,11 +24,14 @@ class FetchFolderNodesUseCase @Inject constructor(
      *
      * @param folderSubHandle   Base 64 handle of the folder node
      * @param order             Sort order
+     * @param loadChildren      false to leave [FetchFolderNodesResult.childrenNodes] empty, for a
+     * caller that reads the folder page by page
      * @return Folder nodes result
      */
     suspend operator fun invoke(
         folderSubHandle: String?,
         order: SortOrder? = null,
+        loadChildren: Boolean = true,
     ): FetchFolderNodesResult {
         val folderNodesResult = FetchFolderNodesResult()
         runCatching { folderLinkRepository.fetchNodes() }
@@ -72,14 +75,16 @@ class FetchFolderNodesUseCase @Inject constructor(
                                         .onFailure { throw FetchFolderNodesException.GenericError() }
                                 }
 
-                                runCatching {
-                                    getFolderLinkChildrenNodesUseCase(
-                                        parentHandle,
-                                        order
-                                    )
+                                if (loadChildren) {
+                                    runCatching {
+                                        getFolderLinkChildrenNodesUseCase(
+                                            parentHandle,
+                                            order
+                                        )
+                                    }
+                                        .onSuccess { folderNodesResult.childrenNodes = it }
+                                        .onFailure { throw FetchFolderNodesException.GenericError() }
                                 }
-                                    .onSuccess { folderNodesResult.childrenNodes = it }
-                                    .onFailure { throw FetchFolderNodesException.GenericError() }
                             }
                             .onFailure { throw FetchFolderNodesException.GenericError() }
                     }

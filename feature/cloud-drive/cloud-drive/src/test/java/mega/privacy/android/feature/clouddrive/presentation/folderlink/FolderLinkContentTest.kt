@@ -23,6 +23,8 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.feature.clouddrive.presentation.folderlink.model.FolderLinkAction
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.paging.PagedLoadState
+import mega.privacy.android.shared.nodes.paging.PagedNodes
 import mega.privacy.android.shared.nodes.selection.NodeSelection
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelectionState
@@ -164,7 +166,7 @@ class FolderLinkContentTest {
             uiState = FolderLinkUiState(
                 sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loaded,
-                items = emptyList(),
+                paged = PagedNodes(loadState = PagedLoadState.Idle, hasMore = false),
             )
         )
 
@@ -250,7 +252,7 @@ class FolderLinkContentTest {
     private fun loadedState(vararg items: NodeViewItem<TypedNode>) = FolderLinkUiState(
         sortOptions = emptyList(),
         contentState = FolderLinkContentState.Loaded,
-        items = items.toList(),
+        paged = PagedNodes(items = items.toList(), loadState = PagedLoadState.Idle, hasMore = false),
     )
 
     private fun createNodeViewItem(id: Long, name: String): NodeViewItem<TypedNode> {

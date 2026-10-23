@@ -13,4 +13,16 @@ sealed interface FolderLinkAction {
     data class SortOrderChanged(val sortConfiguration: NodeSortConfiguration) : FolderLinkAction
     data object ChangeViewTypeClicked : FolderLinkAction
     data object GuestBannerDismissed : FolderLinkAction
+
+    /**
+     * The item indices currently on screen, from the list
+     *
+     * @property range first..last visible item index
+     */
+    data class VisibleRangeChanged(val range: IntRange) : FolderLinkAction
+
+    /**
+     * The user asked for a failed page again
+     */
+    data object RetryLoadClicked : FolderLinkAction
 }

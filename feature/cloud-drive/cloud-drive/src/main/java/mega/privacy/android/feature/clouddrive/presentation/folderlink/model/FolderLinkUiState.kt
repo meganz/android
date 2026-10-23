@@ -11,14 +11,26 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
-import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.model.TypedNodeItem
+import mega.privacy.android.shared.nodes.paging.PagedLoadState
+import mega.privacy.android.shared.nodes.paging.PagedNodes
 import mega.privacy.android.shared.resources.R as sharedR
 
+/**
+ * @property paged the rows of the current folder loaded so far. A ViewModel that loads the folder
+ * in one call holds them as one page with no more rows.
+ * @property isPaged true when the rows load page by page, so that selection and the list follow
+ * the loaded rows
+ * @property total the current folder's child count for the selection app bar; null until it is
+ * known, and always null when the folder loads in one call
+ */
 @Immutable
 data class FolderLinkUiState(
     val url: String? = null,
     val contentState: FolderLinkContentState = FolderLinkContentState.Loading,
-    val items: List<NodeViewItem<TypedNode>> = emptyList(),
+    val paged: PagedNodes<TypedNode> = PagedNodes(),
+    val isPaged: Boolean = false,
+    val total: Int? = null,
     val isFolderLoggedIn: Boolean = false,
     val hasCredentials: Boolean = false,
     val currentViewType: ViewType = ViewType.LIST,
@@ -34,6 +46,30 @@ data class FolderLinkUiState(
     val shouldShowAdsForLink: Boolean = false,
     val isOpenedAtEntryFolder: Boolean = false,
 ) {
+    /**
+     * The rows of the current folder loaded so far
+     */
+    val items: List<TypedNodeItem<TypedNode>>
+        get() = paged.items
+
+    /**
+     * Bumped each time a re-read replaced the loaded rows
+     */
+    val reconcileVersion: Int
+        get() = paged.reconcileVersion
+
+    /**
+     * True while a page after the first is loading
+     */
+    val isNextPageLoading: Boolean
+        get() = paged.loadState == PagedLoadState.LoadingMore
+
+    /**
+     * True when a page after the first failed to load, so the loaded rows stay
+     */
+    val isNextPageFailed: Boolean
+        get() = paged.loadState == PagedLoadState.PageFailed
+
     /**
      * True when the guest banner should be shown: the user is not authenticated,
      * the folder content has loaded, and the banner has not been dismissed in this session.

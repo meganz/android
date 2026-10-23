@@ -19,8 +19,11 @@ import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.folderlink.FetchFolderNodesResult
 import mega.privacy.android.domain.entity.folderlink.FolderLoginStatus
+import mega.privacy.android.domain.entity.node.FolderChildInfo
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodePage
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.PageRequest
 import mega.privacy.android.domain.entity.node.RecentlyViewedLinkType
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedFileNode
@@ -34,9 +37,12 @@ import mega.privacy.android.domain.usecase.HasCredentialsUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.StopAudioService
 import mega.privacy.android.domain.usecase.advertisements.QueryAdsUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderlink.ContainsMediaItemUseCase
 import mega.privacy.android.domain.usecase.folderlink.FetchFolderNodesUseCase
+import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildInfoUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildrenNodesUseCase
+import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildrenPageUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderParentNodeUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetPublicChildNodeFromIdUseCase
 import mega.privacy.android.domain.usecase.folderlink.LoginToFolderUseCase
@@ -50,6 +56,7 @@ import mega.privacy.android.domain.usecase.viewedlinks.RemoveViewedLinkByUrlUseC
 import mega.privacy.android.domain.usecase.viewedlinks.SaveViewedLinkUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
+import mega.privacy.android.feature.clouddrive.presentation.folderlink.FolderLinkViewModel.Companion.PAGE_SIZE
 import mega.privacy.android.feature.clouddrive.presentation.folderlink.model.FolderLinkAction
 import mega.privacy.android.feature.clouddrive.presentation.folderlink.model.FolderLinkContentState
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
@@ -69,6 +76,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -85,6 +93,9 @@ internal class FolderLinkViewModelTest {
     private val hasCredentialsUseCase: HasCredentialsUseCase = mock()
     private val fetchFolderNodesUseCase: FetchFolderNodesUseCase = mock()
     private val getFolderLinkChildrenNodesUseCase: GetFolderLinkChildrenNodesUseCase = mock()
+    private val getFolderLinkChildrenPageUseCase: GetFolderLinkChildrenPageUseCase = mock()
+    private val getFolderLinkChildInfoUseCase: GetFolderLinkChildInfoUseCase = mock()
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val getFolderParentNodeUseCase: GetFolderParentNodeUseCase = mock()
     private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase = mock()
     private val containsMediaItemUseCase: ContainsMediaItemUseCase = mock()
@@ -119,6 +130,9 @@ internal class FolderLinkViewModelTest {
             hasCredentialsUseCase = hasCredentialsUseCase,
             fetchFolderNodesUseCase = fetchFolderNodesUseCase,
             getFolderLinkChildrenNodesUseCase = getFolderLinkChildrenNodesUseCase,
+            getFolderLinkChildrenPageUseCase = getFolderLinkChildrenPageUseCase,
+            getFolderLinkChildInfoUseCase = getFolderLinkChildInfoUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             getFolderParentNodeUseCase = getFolderParentNodeUseCase,
             getPublicChildNodeFromIdUseCase = getPublicChildNodeFromIdUseCase,
             containsMediaItemUseCase = containsMediaItemUseCase,
@@ -150,6 +164,9 @@ internal class FolderLinkViewModelTest {
             hasCredentialsUseCase,
             fetchFolderNodesUseCase,
             getFolderLinkChildrenNodesUseCase,
+            getFolderLinkChildrenPageUseCase,
+            getFolderLinkChildInfoUseCase,
+            getFeatureFlagValueUseCase,
             getFolderParentNodeUseCase,
             getPublicChildNodeFromIdUseCase,
             containsMediaItemUseCase,
@@ -175,7 +192,67 @@ internal class FolderLinkViewModelTest {
             .thenAnswer { it.getArgument<Flow<ViewType>>(1) }
         whenever(monitorFolderSortOrderUseCase(any(), any()))
             .thenAnswer { it.getArgument<Flow<SortOrder>>(1) }
+        getFeatureFlagValueUseCase.stub { onBlocking { invoke(any()) } doReturn false }
+        pageRequests.clear()
+        source = emptyList()
+        failNextPage = false
     }
+
+    private val pageRequests = mutableListOf<Pair<NodeId, PageRequest>>()
+    private var source: List<TypedNode> = emptyList()
+    private var failNextPage = false
+
+    /**
+     * Logs into [url] with pagination on; the pages come from [source] for every folder
+     */
+    private suspend fun initPagedViewModel(
+        url: String = "https://mega.nz/folder/abc",
+        rootFolder: TypedFolderNode = mockFolderNode(id = 5L, name = "Root"),
+        nodes: List<TypedNode> = emptyList(),
+        childInfo: FolderChildInfo? = null,
+    ) {
+        source = nodes
+        getFeatureFlagValueUseCase.stub { onBlocking { invoke(any()) } doReturn true }
+        whenever(hasCredentialsUseCase()).thenReturn(false)
+        whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any()))
+            .thenReturn(FetchFolderNodesResult(rootNode = rootFolder, parentNode = rootFolder))
+        whenever(getFolderLinkChildInfoUseCase(any(), any())).thenReturn(childInfo)
+        whenever(
+            nodeViewItemMapper(
+                any(),
+                any(),
+                anyOrNull(),
+                any(),
+                anyOrNull(),
+                any(),
+                any(),
+            )
+        ).thenAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            (invocation.arguments[0] as List<TypedNode>).map { NodeViewItem(node = it) }
+        }
+        whenever(getFolderLinkChildrenPageUseCase(any(), any(), any())).thenAnswer { invocation ->
+            val request = invocation.arguments[2] as PageRequest
+            if (failNextPage) {
+                failNextPage = false
+                throw IllegalStateException("page failed")
+            }
+            // The value class is passed as its Long
+            pageRequests += NodeId(invocation.arguments[0] as Long) to request
+            val rows = source.drop(request.offset).take(request.limit)
+            NodePage(
+                nodes = rows,
+                nextOffset = request.offset + rows.size,
+                hasMore = source.size > request.offset + request.limit,
+            )
+        }
+        initViewModel(FolderLinkViewModel.Args(uriString = url))
+    }
+
+    private fun nodes(ids: LongRange): List<TypedNode> = ids.map { mockFileNode(id = it) }
+
+    private fun itemIds() = underTest.uiState.value.items.map { it.id.longValue }
 
     private fun mockFolderNode(id: Long = 1L, name: String = "folder"): TypedFolderNode = mock {
         on { this.id } doReturn NodeId(id)
@@ -202,6 +279,131 @@ internal class FolderLinkViewModelTest {
     }
 
     @Test
+    fun `test that the root is paged after login when pagination is enabled`() = runTest {
+        initPagedViewModel(nodes = nodes(1L..PAGE_SIZE + 10L))
+        advanceUntilIdle()
+
+        verify(fetchFolderNodesUseCase).invoke(anyOrNull(), anyOrNull(), eq(false))
+        verify(getFolderLinkChildrenNodesUseCase, never()).invoke(any(), anyOrNull())
+        assertThat(pageRequests).containsExactly(NodeId(5L) to PageRequest(offset = 0, limit = PAGE_SIZE))
+        val state = underTest.uiState.value
+        assertThat(state.isPaged).isTrue()
+        assertThat(state.contentState).isEqualTo(FolderLinkContentState.Loaded)
+        assertThat(itemIds()).isEqualTo((1L..PAGE_SIZE).toList())
+        assertThat(state.paged.hasMore).isTrue()
+    }
+
+    @Test
+    fun `test that opening a folder starts a new pager under the folder`() = runTest {
+        initPagedViewModel(nodes = nodes(1L..3L))
+        advanceUntilIdle()
+        val folder = mockFolderNode(id = 42L, name = "SubFolder")
+        source = nodes(10L..12L)
+
+        underTest.processAction(FolderLinkAction.ItemClicked(folder))
+        advanceUntilIdle()
+
+        assertThat(pageRequests.last()).isEqualTo(NodeId(42L) to PageRequest(offset = 0, limit = PAGE_SIZE))
+        val state = underTest.uiState.value
+        assertThat(state.currentFolderNode).isEqualTo(folder)
+        assertThat(state.contentState).isEqualTo(FolderLinkContentState.Loaded)
+        assertThat(itemIds()).containsExactly(10L, 11L, 12L).inOrder()
+    }
+
+    @Test
+    fun `test that a sort order change starts paging again at offset 0 with the new order`() =
+        runTest {
+            val sortOrders = MutableStateFlow<SortOrder?>(SortOrder.ORDER_DEFAULT_ASC)
+            whenever(monitorSortCloudOrderUseCase()).thenReturn(sortOrders)
+            initPagedViewModel(nodes = nodes(1L..3L))
+            advanceUntilIdle()
+
+            sortOrders.value = SortOrder.ORDER_SIZE_DESC
+            advanceUntilIdle()
+
+            assertThat(pageRequests.last().second).isEqualTo(PageRequest(offset = 0, limit = PAGE_SIZE))
+            verify(getFolderLinkChildrenPageUseCase).invoke(
+                eq(NodeId(5L)), eq(SortOrder.ORDER_SIZE_DESC), any()
+            )
+            verify(getFolderLinkChildrenNodesUseCase, never()).invoke(any(), anyOrNull())
+        }
+
+    @Test
+    fun `test that a visible range near the end loads the next page`() = runTest {
+        initPagedViewModel(nodes = nodes(1L..PAGE_SIZE + 10L))
+        advanceUntilIdle()
+
+        underTest.processAction(FolderLinkAction.VisibleRangeChanged(PAGE_SIZE - 5..PAGE_SIZE - 1))
+        advanceUntilIdle()
+
+        assertThat(pageRequests.last().second.offset).isEqualTo(PAGE_SIZE)
+        assertThat(itemIds()).hasSize(PAGE_SIZE + 10)
+        assertThat(underTest.uiState.value.paged.hasMore).isFalse()
+    }
+
+    @Test
+    fun `test that a failed later page keeps the loaded rows and can be retried`() = runTest {
+        initPagedViewModel(nodes = nodes(1L..(PAGE_SIZE * 2L)))
+        advanceUntilIdle()
+        failNextPage = true
+
+        underTest.processAction(FolderLinkAction.VisibleRangeChanged(PAGE_SIZE - 5..PAGE_SIZE - 1))
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.isNextPageFailed).isTrue()
+        assertThat(itemIds()).hasSize(PAGE_SIZE)
+
+        underTest.processAction(FolderLinkAction.RetryLoadClicked)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.isNextPageFailed).isFalse()
+        assertThat(itemIds()).hasSize(PAGE_SIZE * 2)
+    }
+
+    @Test
+    fun `test that a failed first page shows the folder as unavailable`() = runTest {
+        failNextPage = true
+        initPagedViewModel(nodes = nodes(1L..3L))
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.contentState)
+            .isEqualTo(FolderLinkContentState.Unavailable)
+        assertThat(itemIds()).isEmpty()
+    }
+
+    @Test
+    fun `test that hasMediaItems and total follow the child info of the folder when pagination is enabled`() =
+        runTest {
+            initPagedViewModel(
+                nodes = nodes(1L..3L),
+                childInfo = FolderChildInfo(total = 3, files = 3, folders = 0, mediaFiles = 1),
+            )
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.hasMediaItems).isTrue()
+            assertThat(underTest.uiState.value.total).isEqualTo(3)
+            verify(getFolderLinkChildInfoUseCase).invoke(NodeId(5L), true)
+            verify(containsMediaItemUseCase, never()).invoke(any())
+        }
+
+    @Test
+    fun `test that back press pages the parent folder when pagination is enabled`() = runTest {
+        initPagedViewModel(nodes = nodes(1L..3L))
+        advanceUntilIdle()
+        val folder = mockFolderNode(id = 42L, name = "SubFolder")
+        val parent = mockFolderNode(id = 7L, name = "Parent")
+        whenever(getFolderParentNodeUseCase(NodeId(42L))).thenReturn(parent)
+        underTest.processAction(FolderLinkAction.ItemClicked(folder))
+        advanceUntilIdle()
+
+        underTest.processAction(FolderLinkAction.BackPressed)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.currentFolderNode).isEqualTo(parent)
+        assertThat(pageRequests.last().first).isEqualTo(NodeId(7L))
+        assertThat(underTest.uiState.value.contentState).isEqualTo(FolderLinkContentState.Loaded)
+    }
+
+    @Test
     fun `test that sortOptions is the sortOptions of the folder link policy`() = runTest {
         initViewModel()
 
@@ -217,7 +419,7 @@ internal class FolderLinkViewModelTest {
         val url = "https://mega.nz/folder/abc"
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
@@ -277,7 +479,7 @@ internal class FolderLinkViewModelTest {
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(getPublicChildNodeFromIdUseCase(any())).thenReturn(null)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -292,7 +494,7 @@ internal class FolderLinkViewModelTest {
         val url = "https://mega.nz/folder/abc"
         whenever(hasCredentialsUseCase()).thenReturn(true)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
@@ -314,7 +516,7 @@ internal class FolderLinkViewModelTest {
             val rootNode = mockFolderNode(id = 99L)
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult(currentNodeId = NodeId(publicHandle), rootNode = rootNode)
             )
             whenever(queryAdsUseCase(publicHandle)).thenReturn(true)
@@ -334,7 +536,7 @@ internal class FolderLinkViewModelTest {
         val rootNode = mockFolderNode(id = 99L)
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult(currentNodeId = NodeId(publicHandle), rootNode = rootNode)
         )
         whenever(queryAdsUseCase(publicHandle)).thenReturn(false)
@@ -363,7 +565,7 @@ internal class FolderLinkViewModelTest {
         val url = "https://mega.nz/folder/abc"
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
@@ -493,7 +695,7 @@ internal class FolderLinkViewModelTest {
             val url = "https://mega.nz/folder/abc"
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenThrow(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenThrow(
                 FetchFolderNodesException.GenericError()
             )
             initViewModel(FolderLinkViewModel.Args(uriString = url))
@@ -520,7 +722,7 @@ internal class FolderLinkViewModelTest {
             val url = "https://mega.nz/folder/abc"
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenThrow(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenThrow(
                 FetchFolderNodesException.Expired()
             )
             initViewModel(FolderLinkViewModel.Args(uriString = url))
@@ -536,7 +738,7 @@ internal class FolderLinkViewModelTest {
         val url = "https://mega.nz/folder/abc"
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenThrow(RuntimeException())
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenThrow(RuntimeException())
         initViewModel(FolderLinkViewModel.Args(uriString = url))
         advanceUntilIdle()
 
@@ -552,14 +754,14 @@ internal class FolderLinkViewModelTest {
             val url = "https://mega.nz/folder/abc#key!$subHandle"
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(eq(subHandle), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(eq(subHandle), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
             initViewModel(FolderLinkViewModel.Args(uriString = url))
             advanceUntilIdle()
 
-            verify(fetchFolderNodesUseCase).invoke(eq(subHandle), anyOrNull())
+            verify(fetchFolderNodesUseCase).invoke(eq(subHandle), anyOrNull(), any())
         }
 
     @Test
@@ -569,14 +771,14 @@ internal class FolderLinkViewModelTest {
             val url = "https://mega.nz/#F!handle!key!$subHandle"
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(eq(subHandle), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(eq(subHandle), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
             initViewModel(FolderLinkViewModel.Args(uriString = url))
             advanceUntilIdle()
 
-            verify(fetchFolderNodesUseCase).invoke(eq(subHandle), anyOrNull())
+            verify(fetchFolderNodesUseCase).invoke(eq(subHandle), anyOrNull(), any())
         }
 
     @Test
@@ -584,14 +786,14 @@ internal class FolderLinkViewModelTest {
         val url = "https://mega.nz/folder/abc#key"
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
         initViewModel(FolderLinkViewModel.Args(uriString = url))
         advanceUntilIdle()
 
-        verify(fetchFolderNodesUseCase).invoke(eq(null), anyOrNull())
+        verify(fetchFolderNodesUseCase).invoke(eq(null), anyOrNull(), any())
     }
 
     @Test
@@ -616,7 +818,7 @@ internal class FolderLinkViewModelTest {
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.API_INCOMPLETE)
             whenever(loginToFolderUseCase("$url#key")).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -639,7 +841,7 @@ internal class FolderLinkViewModelTest {
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.API_INCOMPLETE)
             whenever(loginToFolderUseCase("$url!key")).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -658,7 +860,7 @@ internal class FolderLinkViewModelTest {
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.API_INCOMPLETE)
         whenever(loginToFolderUseCase("$url#key")).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
@@ -679,7 +881,7 @@ internal class FolderLinkViewModelTest {
         val childUiItems = listOf<NodeViewItem<TypedNode>>(mock())
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         whenever(
@@ -716,7 +918,7 @@ internal class FolderLinkViewModelTest {
             val folder = mockFolderNode(id = 42L)
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -753,7 +955,7 @@ internal class FolderLinkViewModelTest {
         val url = "https://mega.nz/folder/abc"
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         ) // parentNode = null
         stubNodeViewItemMapper()
@@ -775,7 +977,7 @@ internal class FolderLinkViewModelTest {
         val parentFolder = mockFolderNode(id = 1L, name = "Root")
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult(rootNode = parentFolder)
         )
         stubNodeViewItemMapper()
@@ -877,7 +1079,7 @@ internal class FolderLinkViewModelTest {
             val subFolder = mockFolderNode(id = 10L)
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -909,7 +1111,7 @@ internal class FolderLinkViewModelTest {
             val parentFolder = mockFolderNode(id = 1L)
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -992,7 +1194,7 @@ internal class FolderLinkViewModelTest {
         val folder = mockFolderNode(id = 42L)
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
@@ -1030,14 +1232,14 @@ internal class FolderLinkViewModelTest {
         whenever(monitorSortCloudOrderUseCase()).thenReturn(flowOf(SortOrder.ORDER_SIZE_ASC))
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
         initViewModel(FolderLinkViewModel.Args(uriString = url))
         advanceUntilIdle()
 
-        verify(fetchFolderNodesUseCase).invoke(anyOrNull(), eq(SortOrder.ORDER_SIZE_ASC))
+        verify(fetchFolderNodesUseCase).invoke(anyOrNull(), eq(SortOrder.ORDER_SIZE_ASC), any())
     }
 
     @Test
@@ -1107,7 +1309,7 @@ internal class FolderLinkViewModelTest {
         val folder = mockFolderNode(id = folderId, name = "SubFolder")
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
@@ -1188,7 +1390,7 @@ internal class FolderLinkViewModelTest {
         val items = nodes.map { createNodeViewItem(it) }
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull()))
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any()))
             .thenReturn(FetchFolderNodesResult())
         whenever(
             nodeViewItemMapper(
@@ -1214,7 +1416,7 @@ internal class FolderLinkViewModelTest {
             whenever(monitorSortCloudOrderUseCase()).thenReturn(sortOrderFlow)
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull()))
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any()))
                 .thenReturn(FetchFolderNodesResult(parentNode = parentFolder))
             stubNodeViewItemMapper()
             whenever(getFolderLinkChildrenNodesUseCase(eq(5L), anyOrNull())).thenReturn(emptyList())
@@ -1237,7 +1439,7 @@ internal class FolderLinkViewModelTest {
             val url = "https://mega.nz/folder/abc"
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -1256,7 +1458,7 @@ internal class FolderLinkViewModelTest {
             val url = "https://mega.nz/folder/abc"
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -1302,7 +1504,7 @@ internal class FolderLinkViewModelTest {
 
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult().apply {
                     this.rootNode = rootNode
                     this.parentNode = rootNode
@@ -1331,7 +1533,7 @@ internal class FolderLinkViewModelTest {
 
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull()))
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any()))
                 .thenThrow(FetchFolderNodesException.GenericError())
 
             initViewModel(FolderLinkViewModel.Args(uriString = url))
@@ -1346,7 +1548,7 @@ internal class FolderLinkViewModelTest {
             val url = "https://mega.nz/folder/abc"
             whenever(hasCredentialsUseCase()).thenReturn(false)
             whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
                 FetchFolderNodesResult()
             )
             stubNodeViewItemMapper()
@@ -1363,7 +1565,7 @@ internal class FolderLinkViewModelTest {
         val url = "https://mega.nz/folder/abc"
         whenever(hasCredentialsUseCase()).thenReturn(true)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()
@@ -1391,7 +1593,7 @@ internal class FolderLinkViewModelTest {
         val url = "https://mega.nz/folder/abc"
         whenever(hasCredentialsUseCase()).thenReturn(false)
         whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
-        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
             FetchFolderNodesResult()
         )
         stubNodeViewItemMapper()

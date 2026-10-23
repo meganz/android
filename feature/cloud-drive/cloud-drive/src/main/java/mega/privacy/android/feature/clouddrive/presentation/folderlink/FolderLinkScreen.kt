@@ -88,6 +88,7 @@ import mega.privacy.android.shared.nodes.components.rememberDynamicSpanCount
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.selection.NodeSelection
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
+import mega.privacy.android.shared.nodes.selection.rememberPagedNodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,7 +116,15 @@ internal fun FolderLinkScreen(
     var showSortBottomSheet by rememberSaveable { mutableStateOf(false) }
     val isLoaded = uiState.contentState is FolderLinkContentState.Loaded
 
-    val selection = rememberNodeSelection(items = uiState.items)
+    // A paged folder link selects the loaded rows only
+    val selection = if (uiState.isPaged) {
+        rememberPagedNodeSelection(
+            items = uiState.items,
+            reconcileVersion = uiState.reconcileVersion,
+        )
+    } else {
+        rememberNodeSelection(items = uiState.items)
+    }
 
     NodeSelectionActionsEffect(
         selection = selection,
@@ -135,13 +144,7 @@ internal fun FolderLinkScreen(
         scrollToHideBehavior = scrollToHideBehavior,
         topBar = {
             if (selection.isInSelectionMode) {
-                NodeSelectionModeAppBar(
-                    count = selection.selectedCount,
-                    isAllSelected = selection.isAllSelected,
-                    isSelecting = false,
-                    onSelectAllClicked = selection::selectAll,
-                    onCancelSelectionClicked = selection::deselectAll,
-                )
+                NodeSelectionModeAppBar(selection = selection, total = uiState.total)
             } else {
                 MegaTopAppBar(
                     modifier = Modifier.testTag(FOLDER_LINK_APP_BAR_TAG),
@@ -439,7 +442,12 @@ internal fun FolderLinkContent(
                                 gridState = gridState,
                                 spanCount = spanCount,
                                 items = uiState.items,
-                                isNextPageLoading = false,
+                                isNextPageLoading = uiState.isNextPageLoading,
+                                onRetryLoadMore = if (uiState.isNextPageFailed) {
+                                    { onAction(FolderLinkAction.RetryLoadClicked) }
+                                } else {
+                                    null
+                                },
                                 onMenuClicked = {
                                     onNavigate(
                                         NodeOptionsBottomSheetNavKey(
@@ -462,6 +470,11 @@ internal fun FolderLinkContent(
                                 showSortOrder = false,
                                 showChangeViewType = false,
                                 nodeSelectionState = selection.state,
+                                onVisibleRangeChanged = if (uiState.isPaged) {
+                                    { onAction(FolderLinkAction.VisibleRangeChanged(it)) }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
