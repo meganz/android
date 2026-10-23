@@ -660,6 +660,7 @@ class InMeetingViewModel @Inject constructor(
                 .collectLatest { result ->
                     result.call?.let { call ->
                         _state.update { it.copy(call = call) }
+                        checkSubtitleToolbar()
                         result.session?.let { session ->
                             session.changes?.apply {
                                 Timber.d("Changes in session: $this")
@@ -1060,7 +1061,15 @@ class InMeetingViewModel @Inject constructor(
                 }
 
                 ChatCallStatus.InProgress -> {
-                    val isCalling = !_state.value.isMeeting && isRequestSent() && this.isOutgoing
+                    // The callee has joined when a remote session is in progress. The request-sent
+                    // flag alone is not sufficient because it is cleared in a separate collector of
+                    // the session updates, which can run after this check.
+                    val hasRemoteSessionInProgress = sessionByClientId.values.any { session ->
+                        session.status == ChatSessionStatus.Progress &&
+                                session.peerId != _state.value.myUserHandle
+                    }
+                    val isCalling = !_state.value.isMeeting && isRequestSent() &&
+                            this.isOutgoing && !hasRemoteSessionInProgress
                     _state.update { state ->
                         state.copy(
                             showCallDuration = !isCalling,
