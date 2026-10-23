@@ -45,9 +45,9 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
-import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
@@ -56,6 +56,7 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrd
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
@@ -87,12 +88,13 @@ import mega.privacy.mobile.analytics.event.ViewModeListMenuItemEvent
 import timber.log.Timber
 
 /**
- * Browses one folder page by page.
+ * Browses one folder of a node source page by page.
  *
  * One [NodeListPager] per (sort order, hidden nodes) key: a key change cancels the pager session
  * and starts a new pager at page 0. Settings that never change while the folder is open are read
  * once up front; title, permission, banner and view type are their own subscriptions writing their
- * own fields of [uiState].
+ * own fields of [uiState]. What differs between sources is read from their policies, so the class
+ * compares the source with no [NodeSourceType] value.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = FolderBrowserViewModel.Factory::class)
@@ -125,25 +127,26 @@ class FolderBrowserViewModel @AssistedInject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
-    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
+    nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     @Assisted private val args: Args,
 ) : ViewModel() {
+
+    private val uiPolicy = nodeSourceUiPolicyRegistry[args.nodeSourceType]
+    private val sourcePolicy = nodeSourcePolicyRegistry[args.nodeSourceType]
 
     val uiState: StateFlow<FolderBrowserUiState>
         field = MutableStateFlow(
             FolderBrowserUiState(
                 title = args.title,
                 nodeSourceType = args.nodeSourceType,
-                sortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].folderSortOptions,
-                isCloudDriveRoot = args.isRootNode(),
+                sortOptions = uiPolicy.folderSortOptions,
+                isRoot = args.isRootNode(),
+                allowsUpload = uiPolicy.allowsUpload,
             )
         )
 
     private val pagerInputs = NodeListPagerInputs()
-
-    private val isSharedSourceType: Boolean
-        get() = args.nodeSourceType == NodeSourceType.INCOMING_SHARES ||
-                args.nodeSourceType == NodeSourceType.OUTGOING_SHARES
 
     init {
         viewModelScope.launch { observeFolder() }
@@ -183,14 +186,13 @@ class FolderBrowserViewModel @AssistedInject constructor(
             .filterNot { it == NodeChanges.Remove }
             .map { }
         val folderKey = handleToBase64UseCase(folderId.longValue)
-        // Only drives the verified badge of incoming shares, so Cloud Drive never asks the SDK
-        val isContactVerificationOn = isSharedSourceType && runCatching {
+        // Only drives the verified badge of shared nodes, so other sources never ask the SDK
+        val isContactVerificationOn = sourcePolicy.showsContactVerification && runCatching {
             getContactVerificationWarningUseCase()
         }.logAndSwallowExceptions().getOrDefault(false)
         // Media counts cost extra in the SDK, so they are only asked for where the Media Discovery
         // entry can appear
-        val checksMedia = args.nodeSourceType == NodeSourceType.CLOUD_DRIVE &&
-                !args.isRootNode() && !isNodeInBackups
+        val checksMedia = uiPolicy.offersMediaDiscovery && !args.isRootNode() && !isNodeInBackups
         val sortOrders = monitorFolderSortOrderUseCase(
             folderKey = folderKey,
             orElse = monitorSortCloudOrderUseCase().filterNotNull(),
@@ -279,13 +281,14 @@ class FolderBrowserViewModel @AssistedInject constructor(
 
     /**
      * Whether hidden nodes are enabled for the account, and whether they must be left out of the
-     * folder queries. Hidden nodes are shown in the shares screens.
+     * folder queries.
      */
     private fun hiddenNodesSettings(): Flow<Pair<Boolean, Boolean>> = combine(
         monitorHiddenNodesEnabledUseCase().catch { Timber.e(it) },
         monitorShowHiddenItemsUseCase().catch { Timber.e(it) },
     ) { isHiddenNodesEnabled, showHiddenNodes ->
-        isHiddenNodesEnabled to (isHiddenNodesEnabled && !showHiddenNodes && !isSharedSourceType)
+        isHiddenNodesEnabled to
+                (isHiddenNodesEnabled && !showHiddenNodes && sourcePolicy.excludesHiddenNodes)
     }
 
     private fun pagerKeys(
@@ -438,7 +441,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
         folderId: NodeId,
         isContactVerificationOn: Boolean,
     ) = runCatching {
-        if (args.nodeSourceType == NodeSourceType.INCOMING_SHARES && isContactVerificationOn) {
+        if (uiPolicy.showsContactVerificationBanner && isContactVerificationOn) {
             getIncomingShareParentUserEmailUseCase(folderId)?.let { email ->
                 !areCredentialsVerifiedUseCase(email)
             } ?: false

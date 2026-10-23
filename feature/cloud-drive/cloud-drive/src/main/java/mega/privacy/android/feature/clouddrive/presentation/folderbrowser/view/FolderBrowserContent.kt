@@ -188,7 +188,7 @@ internal fun FolderBrowserContent(
             } else {
                 CloudDriveEmptyView(
                     modifier = emptyModifier,
-                    isRootCloudDrive = uiState.isCloudDriveRoot,
+                    isRootCloudDrive = uiState.isRoot,
                     onAddItemsClicked = {},
                     showAddItems = false,
                 )
@@ -211,7 +211,7 @@ internal fun FolderBrowserContent(
                 } else {
                     CloudDriveEmptyView(
                         modifier = emptyModifier,
-                        isRootCloudDrive = uiState.isCloudDriveRoot,
+                        isRootCloudDrive = uiState.isRoot,
                         onAddItemsClicked = {
                             Analytics.tracker.trackEvent(CloudDriveEmptyStateAddFilesPressedEvent)
                             onToggleShowUploadOptionsBottomSheet(true)

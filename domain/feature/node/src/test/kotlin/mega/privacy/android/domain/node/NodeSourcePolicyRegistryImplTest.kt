@@ -73,5 +73,7 @@ class NodeSourcePolicyRegistryImplTest {
         searchTarget = SearchTarget.ROOT_NODES,
         searchRoot = SearchRoot.None,
         isShared = false,
+        excludesHiddenNodes = true,
+        showsContactVerification = false,
     )
 }

@@ -40,6 +40,7 @@ object BuiltInNodeSourceUiPolicies {
             type = NodeSourceType.CLOUD_DRIVE,
             legacyViewType = NodeSourceTypeInt.FILE_BROWSER_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_cloud_drive,
+            offersMediaDiscovery = true,
         ),
         uiPolicy(
             type = NodeSourceType.LINKS,
@@ -52,6 +53,7 @@ object BuiltInNodeSourceUiPolicies {
             type = NodeSourceType.RUBBISH_BIN,
             legacyViewType = NodeSourceTypeInt.RUBBISH_BIN_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_rubbish_bin,
+            allowsUpload = false,
         ),
         uiPolicy(
             type = NodeSourceType.BACKUPS,
@@ -71,6 +73,7 @@ object BuiltInNodeSourceUiPolicies {
             folderSortOptions = defaultSortOptions,
             legacyViewType = NodeSourceTypeInt.INCOMING_SHARES_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_incoming_shares,
+            showsContactVerificationBanner = true,
         ),
         uiPolicy(
             type = NodeSourceType.FAVOURITES,
@@ -145,11 +148,17 @@ object BuiltInNodeSourceUiPolicies {
         folderSortOptions: List<NodeSortOption> = sortOptions,
         legacyViewType: Int? = null,
         @StringRes searchPlaceholder: Int? = sharedR.string.search_bar_placeholder_text,
+        allowsUpload: Boolean = true,
+        offersMediaDiscovery: Boolean = false,
+        showsContactVerificationBanner: Boolean = false,
     ) = NodeSourceUiPolicy(
         type = type,
         sortOptions = sortOptions,
         folderSortOptions = folderSortOptions,
         legacyViewType = legacyViewType,
         searchPlaceholder = searchPlaceholder,
+        allowsUpload = allowsUpload,
+        offersMediaDiscovery = offersMediaDiscovery,
+        showsContactVerificationBanner = showsContactVerificationBanner,
     )
 }

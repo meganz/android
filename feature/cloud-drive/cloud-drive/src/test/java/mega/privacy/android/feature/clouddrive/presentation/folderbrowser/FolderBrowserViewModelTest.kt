@@ -31,6 +31,8 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
@@ -132,6 +134,8 @@ class FolderBrowserViewModelTest {
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
+    private val nodeSourcePolicyRegistry =
+        NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies)
 
     private val folderId = NodeId(100L)
     private val rootId = NodeId(7L)
@@ -302,6 +306,7 @@ class FolderBrowserViewModelTest {
         monitorOfflineModeUseCase = monitorOfflineModeUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+        nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
         args = FolderBrowserViewModel.Args(
             currentFolderId = currentFolderId,
             title = LocalizedText.Literal("Initial"),
@@ -384,7 +389,7 @@ class FolderBrowserViewModelTest {
         val state = underTest.uiState.value
         assertThat(state.title).isEqualTo(LocalizedText.Literal("Initial"))
         assertThat(state.isLoading).isTrue()
-        assertThat(state.isCloudDriveRoot).isTrue()
+        assertThat(state.isRoot).isTrue()
         assertThat(state.currentFolderId).isNull()
     }
 
@@ -435,7 +440,7 @@ class FolderBrowserViewModelTest {
             advanceUntilIdle()
 
             assertThat(underTest.uiState.value.currentFolderId).isEqualTo(rootId)
-            assertThat(underTest.uiState.value.isCloudDriveRoot).isTrue()
+            assertThat(underTest.uiState.value.isRoot).isTrue()
             verify(getNodeChildrenPageUseCase).invoke(eq(rootId), any(), any(), any())
         }
 
@@ -481,11 +486,11 @@ class FolderBrowserViewModelTest {
         }
 
     @Test
-    fun `test that isCloudDriveRoot is false for a folder`() = runTest {
+    fun `test that isRoot is false for a folder`() = runTest {
         val underTest = createViewModel()
         advanceUntilIdle()
 
-        assertThat(underTest.uiState.value.isCloudDriveRoot).isFalse()
+        assertThat(underTest.uiState.value.isRoot).isFalse()
         verify(getNodeSourceParentIdUseCase, never()).invoke(any(), any())
     }
 
@@ -546,6 +551,15 @@ class FolderBrowserViewModelTest {
             wheneverBlocking { getNodeAccessPermission(any()) }.thenThrow(IllegalStateException())
             assertThat(createViewModel().also { advanceUntilIdle() }.uiState.value.hasWritePermission).isFalse()
         }
+
+    @Test
+    fun `test that a rubbish bin folder never allows upload`() = runTest {
+        val underTest = createViewModel(nodeSourceType = NodeSourceType.RUBBISH_BIN)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.hasWritePermission).isTrue()
+        assertThat(underTest.uiState.value.isUploadAllowed).isFalse()
+    }
 
     @Test
     fun `test that isNodeInBackups is read for the folder`() = runTest {
@@ -941,6 +955,26 @@ class FolderBrowserViewModelTest {
     }
 
     @Test
+    fun `test that hidden nodes are never excluded in a linked folder`() = runTest {
+        hiddenNodesEnabled.value = true
+        showHiddenItems.value = false
+        createViewModel(nodeSourceType = NodeSourceType.LINKS)
+        advanceUntilIdle()
+
+        verify(getNodeChildrenPageUseCase).invoke(eq(folderId), any(), eq(false), any())
+    }
+
+    @Test
+    fun `test that hidden nodes are never excluded in the rubbish bin`() = runTest {
+        hiddenNodesEnabled.value = true
+        showHiddenItems.value = false
+        createViewModel(nodeSourceType = NodeSourceType.RUBBISH_BIN)
+        advanceUntilIdle()
+
+        verify(getNodeChildrenPageUseCase).invoke(eq(folderId), any(), eq(false), any())
+    }
+
+    @Test
     fun `test that the contact banner is shown for an incoming share from an unverified contact`() =
         runTest {
             wheneverBlocking { getContactVerificationWarningUseCase() }.thenReturn(true)
@@ -973,6 +1007,15 @@ class FolderBrowserViewModelTest {
         assertThat(underTest.uiState.value.showContactNotVerifiedBanner).isFalse()
         verify(getContactVerificationWarningUseCase, never()).invoke()
         verify(getIncomingShareParentUserEmailUseCase, never()).invoke(any())
+    }
+
+    @Test
+    fun `test that contact verification is never checked for a linked folder`() = runTest {
+        wheneverBlocking { getContactVerificationWarningUseCase() }.thenReturn(true)
+        createViewModel(nodeSourceType = NodeSourceType.LINKS)
+        advanceUntilIdle()
+
+        verify(getContactVerificationWarningUseCase, never()).invoke()
     }
 
     @Test

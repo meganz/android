@@ -198,11 +198,9 @@ class SearchViewModel @AssistedInject constructor(
     }
 
     private suspend fun observeSearch(): Unit = coroutineScope {
-        // A folder link has no policy of its own, and its nodes are never shares of this account
-        val isSharedSource = args.nodeSourceType != NodeSourceType.FOLDER_LINK &&
-                nodeSourcePolicyRegistry[args.nodeSourceType].isShared
+        val sourcePolicy = nodeSourcePolicyRegistry[args.nodeSourceType]
         // Only drives the verified badge of shared nodes, so other sources never ask the SDK
-        val isContactVerificationOn = isSharedSource && runCatching {
+        val isContactVerificationOn = sourcePolicy.showsContactVerification && runCatching {
             getContactVerificationWarningUseCase()
         }.logAndSwallowExceptions().getOrDefault(false)
 
@@ -230,7 +228,7 @@ class SearchViewModel @AssistedInject constructor(
         }
 
         var previous: SearchKey? = null
-        searchKeys(isSharedSource).collectLatest { key ->
+        searchKeys(sourcePolicy.excludesHiddenNodes).collectLatest { key ->
             // A new order or new hidden node settings answer the same search, so the rows already
             // shown stay until the new first page lands; that page costs the same however many rows
             // were loaded
@@ -244,10 +242,10 @@ class SearchViewModel @AssistedInject constructor(
         }
     }
 
-    private fun searchKeys(isSharedSource: Boolean): Flow<SearchKey> = combine(
+    private fun searchKeys(excludesHiddenNodes: Boolean): Flow<SearchKey> = combine(
         searchCriteria(),
         sortOrders(),
-        hiddenNodesSettings(isSharedSource),
+        hiddenNodesSettings(excludesHiddenNodes),
     ) { criteria, sortOrder, hiddenNodes ->
         SearchKey(
             criteria = criteria,
@@ -288,10 +286,9 @@ class SearchViewModel @AssistedInject constructor(
 
     /**
      * Whether hidden nodes are enabled for the account, and whether the SDK must leave them out of
-     * the search. Shares and links show hidden nodes, and a folder link has no hidden nodes
-     * settings, so they never leave them out.
+     * the search. A folder link has no hidden nodes settings, so it never reads them.
      */
-    private fun hiddenNodesSettings(isSharedSource: Boolean): Flow<HiddenNodes> =
+    private fun hiddenNodesSettings(excludesHiddenNodes: Boolean): Flow<HiddenNodes> =
         if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
             flowOf(HiddenNodes(isEnabled = false, excludeSensitives = false))
         } else {
@@ -301,7 +298,7 @@ class SearchViewModel @AssistedInject constructor(
             ) { isEnabled, showHidden ->
                 HiddenNodes(
                     isEnabled = isEnabled,
-                    excludeSensitives = isEnabled && !showHidden && !isSharedSource,
+                    excludeSensitives = isEnabled && !showHidden && excludesHiddenNodes,
                 )
             }
         }

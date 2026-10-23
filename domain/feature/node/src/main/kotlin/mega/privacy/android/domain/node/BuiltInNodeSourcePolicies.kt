@@ -27,19 +27,28 @@ object BuiltInNodeSourcePolicies {
             sortOrderPreference = SortOrderPreference.Links,
             searchTarget = SearchTarget.LINKS_SHARE,
             isShared = true,
+            excludesHiddenNodes = false,
         ),
-        policy(NodeSourceType.RUBBISH_BIN, searchRoot = SearchRoot.RubbishRoot),
+        policy(
+            type = NodeSourceType.RUBBISH_BIN,
+            searchRoot = SearchRoot.RubbishRoot,
+            excludesHiddenNodes = false,
+        ),
         policy(NodeSourceType.BACKUPS, searchRoot = SearchRoot.BackupsRoot),
         policy(
             type = NodeSourceType.OUTGOING_SHARES,
             searchTarget = SearchTarget.OUTGOING_SHARE,
             isShared = true,
+            excludesHiddenNodes = false,
+            showsContactVerification = true,
         ),
         policy(
             type = NodeSourceType.INCOMING_SHARES,
             sortOrderPreference = SortOrderPreference.Others,
             searchTarget = SearchTarget.INCOMING_SHARE,
             isShared = true,
+            excludesHiddenNodes = false,
+            showsContactVerification = true,
         ),
         policy(NodeSourceType.FAVOURITES),
         policy(NodeSourceType.DOCUMENTS),
@@ -63,6 +72,7 @@ object BuiltInNodeSourcePolicies {
             type = NodeSourceType.FOLDER_LINK,
             tracksOfflineAvailability = false,
             downloadsAsPublicNodes = true,
+            excludesHiddenNodes = false,
         ),
         policy(
             type = NodeSourceType.FILE_LINK,
@@ -88,6 +98,8 @@ object BuiltInNodeSourcePolicies {
         searchTarget: SearchTarget = SearchTarget.ROOT_NODES,
         searchRoot: SearchRoot = SearchRoot.None,
         isShared: Boolean = false,
+        excludesHiddenNodes: Boolean = true,
+        showsContactVerification: Boolean = false,
     ) = NodeSourcePolicy(
         type = type,
         tracksOfflineAvailability = tracksOfflineAvailability,
@@ -97,5 +109,7 @@ object BuiltInNodeSourcePolicies {
         searchTarget = searchTarget,
         searchRoot = searchRoot,
         isShared = isShared,
+        excludesHiddenNodes = excludesHiddenNodes,
+        showsContactVerification = showsContactVerification,
     )
 }

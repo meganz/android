@@ -21,7 +21,8 @@ import mega.privacy.android.shared.nodes.paging.PagedNodes
  * @property title
  * @property nodeSourceType
  * @property sortOptions the sort options offered inside the folder
- * @property isCloudDriveRoot whether the folder is the Cloud Drive root
+ * @property isRoot whether the source is opened at its root, whatever the source
+ * @property allowsUpload whether the source lets the user add content to a folder they can write to
  * @property currentFolderId the resolved folder; null until the root has been resolved
  * @property currentViewType
  * @property paged what the pager has loaded so far
@@ -40,7 +41,8 @@ data class FolderBrowserUiState(
     val title: LocalizedText,
     val nodeSourceType: NodeSourceType,
     val sortOptions: List<NodeSortOption>,
-    val isCloudDriveRoot: Boolean,
+    val isRoot: Boolean,
+    val allowsUpload: Boolean = true,
     val currentFolderId: NodeId? = null,
     val currentViewType: ViewType = ViewType.LIST,
     val paged: PagedNodes<TypedNode> = PagedNodes(),
@@ -90,8 +92,12 @@ data class FolderBrowserUiState(
         get() = paged.loadState == PagedLoadState.PageFailed
 
     val isUploadAllowed: Boolean
-        get() = hasWritePermission && nodeSourceType != NodeSourceType.RUBBISH_BIN && !isNodeInBackups
+        get() = hasWritePermission && allowsUpload && !isNodeInBackups
 
+    /**
+     * [hasMediaItems] is only ever true where the source offers Media Discovery, so no source
+     * check is needed here
+     */
     val isMediaDiscoveryAllowed: Boolean
-        get() = nodeSourceType == NodeSourceType.CLOUD_DRIVE && hasMediaItems && !isCloudDriveRoot && !isNodeInBackups
+        get() = hasMediaItems && !isRoot && !isNodeInBackups
 }

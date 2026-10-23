@@ -14,6 +14,12 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
  * null if the source has no legacy adapter
  * @property searchPlaceholder The placeholder of the search bar when the search starts at the root
  * of the source, or null if the source has no placeholder
+ * @property allowsUpload True if the user can add content to a folder of the source that they can
+ * write to; false where the product forbids it, such as the rubbish bin
+ * @property offersMediaDiscovery True if a folder of the source can open in Media Discovery, so its
+ * media count is worth asking for
+ * @property showsContactVerificationBanner True if a folder of the source shows the banner that
+ * asks to verify the contact who shares it
  */
 data class NodeSourceUiPolicy(
     val type: NodeSourceType,
@@ -21,4 +27,7 @@ data class NodeSourceUiPolicy(
     val folderSortOptions: List<NodeSortOption>,
     val legacyViewType: Int?,
     @StringRes val searchPlaceholder: Int?,
+    val allowsUpload: Boolean = true,
+    val offersMediaDiscovery: Boolean = false,
+    val showsContactVerificationBanner: Boolean = false,
 )

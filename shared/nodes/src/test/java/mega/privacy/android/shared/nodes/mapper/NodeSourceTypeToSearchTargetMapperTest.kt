@@ -76,5 +76,7 @@ internal class NodeSourceTypeToSearchTargetMapperTest {
         searchTarget = searchTarget,
         searchRoot = SearchRoot.None,
         isShared = false,
+        excludesHiddenNodes = true,
+        showsContactVerification = false,
     )
 }

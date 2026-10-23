@@ -662,6 +662,16 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `test that contact verification is never checked for the links source`() = runTest {
+        wheneverBlocking { getContactVerificationWarningUseCase() }.thenReturn(true)
+        val underTest = createViewModel(NodeSourceType.LINKS)
+        underTest.search("report")
+        advanceUntilIdle()
+
+        verify(getContactVerificationWarningUseCase, never()).invoke()
+    }
+
+    @Test
     fun `test that contact verification is passed to the mapper for a shared source`() = runTest {
         wheneverBlocking { getContactVerificationWarningUseCase() }.thenReturn(true)
         val underTest = createViewModel(NodeSourceType.INCOMING_SHARES)

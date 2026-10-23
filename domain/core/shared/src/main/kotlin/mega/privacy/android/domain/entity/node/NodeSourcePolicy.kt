@@ -18,6 +18,10 @@ import mega.privacy.android.domain.entity.search.SearchTarget
  * @property searchTarget The [SearchTarget] that a search from this source uses
  * @property searchRoot The root node that a search starts from when no parent node is given
  * @property isShared True if the nodes are incoming shares, outgoing shares or links
+ * @property excludesHiddenNodes True if the node queries leave hidden nodes out when the account
+ * hides them. Shares, links and the rubbish bin show every node.
+ * @property showsContactVerification True if the nodes show the contact verification state of
+ * their share, so the verification setting is read for them
  */
 data class NodeSourcePolicy(
     val type: NodeSourceType,
@@ -28,4 +32,6 @@ data class NodeSourcePolicy(
     val searchTarget: SearchTarget,
     val searchRoot: SearchRoot,
     val isShared: Boolean,
+    val excludesHiddenNodes: Boolean,
+    val showsContactVerification: Boolean,
 )

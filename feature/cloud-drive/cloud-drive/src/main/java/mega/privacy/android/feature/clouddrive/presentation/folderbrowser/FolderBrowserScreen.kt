@@ -148,7 +148,7 @@ fun FolderBrowserScreen(
                                     )
                                 }
 
-                                if (!uiState.isCloudDriveRoot) {
+                                if (!uiState.isRoot) {
                                     add(
                                         MenuActionWithClick(CommonMenuAction.More) {
                                             Analytics.tracker.trackEvent(
