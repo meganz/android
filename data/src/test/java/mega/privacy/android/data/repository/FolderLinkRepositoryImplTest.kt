@@ -17,21 +17,28 @@ import mega.privacy.android.data.mapper.FileTypeInfoMapper
 import mega.privacy.android.data.mapper.FolderInfoMapper
 import mega.privacy.android.data.mapper.FolderLoginStatusMapper
 import mega.privacy.android.data.mapper.SortOrderIntMapper
+import mega.privacy.android.data.mapper.node.FolderChildInfoMapper
 import mega.privacy.android.data.mapper.node.ImageNodeMapper
 import mega.privacy.android.data.mapper.node.NodeMapper
+import mega.privacy.android.data.mapper.node.TypedNodeMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
+import mega.privacy.android.data.mapper.search.MegaSearchPageMapper
 import mega.privacy.android.domain.entity.FolderInfo
 import mega.privacy.android.domain.entity.RawFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.folderlink.FolderLoginStatus
+import mega.privacy.android.domain.entity.node.FolderChildInfo
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.PageRequest
 import mega.privacy.android.domain.entity.node.TypedImageNode
+import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.SynchronisationException
 import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaCancelToken
 import nz.mega.sdk.MegaError
+import nz.mega.sdk.MegaFolderChildInfo
 import nz.mega.sdk.MegaFolderInfo
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaRequest
@@ -43,7 +50,10 @@ import org.junit.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -67,6 +77,11 @@ class FolderLinkRepositoryImplTest {
     private val megaSearchFilterMapper = mock<MegaSearchFilterMapper>()
     private val sortOrderIntMapper = SortOrderIntMapper()
     private val cancelTokenProvider = mock<CancelTokenProvider>()
+    private val typedNodeMapper = mock<TypedNodeMapper>()
+    private val megaSearchPageMapper = mock<MegaSearchPageMapper> {
+        on { invoke(any(), any()) } doReturn mock()
+    }
+    private val folderChildInfoMapper = FolderChildInfoMapper()
 
     @Before
     fun setup() {
@@ -78,6 +93,9 @@ class FolderLinkRepositoryImplTest {
                 folderLoginStatusMapper = folderLoginStatusMapper,
                 megaLocalStorageGateway = megaLocalStorageGateway,
                 nodeMapper = nodeMapper,
+                typedNodeMapper = typedNodeMapper,
+                megaNodePaging = MegaNodePaging(megaSearchPageMapper),
+                folderChildInfoMapper = folderChildInfoMapper,
                 folderInfoMapper = folderInfoMapper,
                 fileTypeInfoMapper = fileTypeInfoMapper,
                 imageNodeMapper = imageNodeMapper,
@@ -294,6 +312,134 @@ class FolderLinkRepositoryImplTest {
             val actual = underTest.getNodeChildren(id, order)
             assertThat(actual).containsExactly(untypedNode)
         }
+
+    @Test
+    fun `test that getTypedChildrenPage asks the folder link api for one row more than the page limit`() =
+        runTest {
+            stubChildrenPage(sdkNodes = emptyList())
+
+            underTest.getTypedChildrenPage(
+                parentId = NodeId(1L),
+                order = SortOrder.ORDER_NONE,
+                page = PageRequest(offset = 80, limit = 40),
+            )
+
+            verify(megaSearchPageMapper).invoke(offset = 80L, limit = 41L)
+        }
+
+    @Test
+    fun `test that getTypedChildrenPage reports more rows when the folder link api returns more than the page limit`() =
+        runTest {
+            val typedNode = mock<TypedNode>()
+            stubChildrenPage(sdkNodes = listOf(mock(), mock()), typedNode = typedNode)
+
+            val actual = underTest.getTypedChildrenPage(
+                parentId = NodeId(1L),
+                order = SortOrder.ORDER_NONE,
+                page = PageRequest(offset = 5, limit = 1),
+            )
+
+            assertThat(actual.nodes).containsExactly(typedNode)
+            assertThat(actual.hasMore).isTrue()
+            assertThat(actual.nextOffset).isEqualTo(6)
+        }
+
+    @Test
+    fun `test that getTypedChildrenPage maps the rows as folder link nodes`() = runTest {
+        stubChildrenPage(sdkNodes = listOf(mock()))
+
+        underTest.getTypedChildrenPage(
+            parentId = NodeId(1L),
+            order = SortOrder.ORDER_NONE,
+            page = PageRequest(offset = 0, limit = 20),
+        )
+
+        verify(typedNodeMapper).invoke(
+            megaNodes = any(),
+            folderTypeData = anyOrNull(),
+            offlineItems = anyOrNull(),
+            fromFolderLink = eq(true),
+        )
+    }
+
+    @Test
+    fun `test that getTypedChildrenPage passes a cancel token of its own to the sdk`() = runTest {
+        val callToken = mock<MegaCancelToken>()
+        stubChildrenPage(sdkNodes = emptyList(), callToken = callToken)
+
+        underTest.getTypedChildrenPage(
+            parentId = NodeId(1L),
+            order = SortOrder.ORDER_NONE,
+            page = PageRequest(offset = 0, limit = 20),
+        )
+
+        verify(megaApiFolderGateway).getChildren(
+            filter = anyOrNull(),
+            order = any(),
+            megaCancelToken = eq(callToken),
+            megaSearchPage = any(),
+        )
+    }
+
+    @Test
+    fun `test that getFolderChildInfo returns the counts of the folder with the media count when asked`() =
+        runTest {
+            val node = mock<MegaNode>()
+            val info = mock<MegaFolderChildInfo> {
+                on { error } doReturn MegaError.API_OK
+                on { totalNum } doReturn 10
+                on { numFiles } doReturn 7
+                on { numFolders } doReturn 3
+                on { getNumByMimeType(MegaApiJava.FILE_TYPE_ALL_VISUAL_MEDIA) } doReturn 2
+            }
+            whenever(megaApiFolderGateway.getMegaNodeByHandle(1L)).thenReturn(node)
+            whenever(megaApiFolderGateway.getFolderDirectChildInfo(node, true)).thenReturn(info)
+
+            val actual = underTest.getFolderChildInfo(NodeId(1L), includeMediaCount = true)
+
+            assertThat(actual).isEqualTo(
+                FolderChildInfo(total = 10, files = 7, folders = 3, mediaFiles = 2)
+            )
+        }
+
+    @Test
+    fun `test that getFolderChildInfo returns null when the folder is not in the folder link`() =
+        runTest {
+            whenever(megaApiFolderGateway.getMegaNodeByHandle(1L)).thenReturn(null)
+
+            val actual = underTest.getFolderChildInfo(NodeId(1L), includeMediaCount = false)
+
+            assertThat(actual).isNull()
+            verify(megaApiFolderGateway, never()).getFolderDirectChildInfo(any(), any())
+        }
+
+    private suspend fun stubChildrenPage(
+        sdkNodes: List<MegaNode>,
+        typedNode: TypedNode = mock(),
+        callToken: MegaCancelToken = mock(),
+    ) {
+        cancelTokenProvider.stubCallToken(callToken)
+        whenever(megaSearchFilterMapper(parentHandle = NodeId(1L))).thenReturn(mock())
+        whenever(
+            megaApiFolderGateway.getChildren(
+                filter = anyOrNull(),
+                order = any(),
+                megaCancelToken = any(),
+                megaSearchPage = any(),
+            )
+        ).thenReturn(sdkNodes)
+        whenever(
+            typedNodeMapper(
+                megaNodes = any(),
+                folderTypeData = anyOrNull(),
+                offlineItems = anyOrNull(),
+                fromFolderLink = any(),
+            )
+        ).thenAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            (invocation.arguments.first() as List<MegaNode>).map { typedNode }
+        }
+    }
 
     @Test
     fun `test that image nodes are returned when getFolderLinkImageNodes is invoked`() =

@@ -12,16 +12,22 @@ import mega.privacy.android.data.mapper.FileTypeInfoMapper
 import mega.privacy.android.data.mapper.FolderInfoMapper
 import mega.privacy.android.data.mapper.FolderLoginStatusMapper
 import mega.privacy.android.data.mapper.SortOrderIntMapper
+import mega.privacy.android.data.mapper.node.FolderChildInfoMapper
 import mega.privacy.android.data.mapper.node.ImageNodeMapper
 import mega.privacy.android.data.mapper.node.NodeMapper
+import mega.privacy.android.data.mapper.node.TypedNodeMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
 import mega.privacy.android.domain.entity.FolderInfo
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.folderlink.FetchNodeRequestResult
+import mega.privacy.android.domain.entity.node.FolderChildInfo
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodePage
+import mega.privacy.android.domain.entity.node.PageRequest
+import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.UnTypedNode
 import mega.privacy.android.domain.exception.FetchFolderNodesException
 import mega.privacy.android.domain.exception.SynchronisationException
@@ -42,6 +48,9 @@ internal class FolderLinkRepositoryImpl @Inject constructor(
     private val folderLoginStatusMapper: FolderLoginStatusMapper,
     private val megaLocalStorageGateway: MegaLocalStorageGateway,
     private val nodeMapper: NodeMapper,
+    private val typedNodeMapper: TypedNodeMapper,
+    private val megaNodePaging: MegaNodePaging,
+    private val folderChildInfoMapper: FolderChildInfoMapper,
     private val folderInfoMapper: FolderInfoMapper,
     private val fileTypeInfoMapper: FileTypeInfoMapper,
     private val imageNodeMapper: ImageNodeMapper,
@@ -141,6 +150,43 @@ internal class FolderLinkRepositoryImpl @Inject constructor(
             megaApiFolderGateway.getChildren(filter, orderInt, token)
                 .mapNotNull { convertToUntypedNode(it) }
         }
+
+    override suspend fun getTypedChildrenPage(
+        parentId: NodeId,
+        order: SortOrder,
+        page: PageRequest,
+    ): NodePage<TypedNode> = withContext(ioDispatcher) {
+        val fetched = cancelTokenProvider.withCallToken { token ->
+            megaApiFolderGateway.getChildren(
+                filter = megaSearchFilterMapper(parentHandle = parentId),
+                order = sortOrderIntMapper(order),
+                megaCancelToken = token,
+                megaSearchPage = megaNodePaging.requestFor(page),
+            )
+        }
+        megaNodePaging.pageOf(page, fetched).mapNodes { rows ->
+            typedNodeMapper(
+                megaNodes = rows,
+                folderTypeData = null,
+                fromFolderLink = true,
+            )
+        }
+    }
+
+    override suspend fun getFolderChildInfo(
+        nodeId: NodeId,
+        includeMediaCount: Boolean,
+    ): FolderChildInfo? = withContext(ioDispatcher) {
+        val node = megaApiFolderGateway.getMegaNodeByHandle(nodeId.longValue)
+            ?: return@withContext null
+        folderChildInfoMapper(
+            info = megaApiFolderGateway.getFolderDirectChildInfo(
+                node = node,
+                queryMimeTypeNum = includeMediaCount,
+            ),
+            hasMediaCounts = includeMediaCount,
+        )
+    }
 
     private suspend fun convertToUntypedNode(node: MegaNode): UnTypedNode? =
         nodeMapper(node, fromFolderLink = true)

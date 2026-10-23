@@ -5,6 +5,7 @@ import mega.privacy.android.domain.entity.SortOrder
 import nz.mega.sdk.MegaCancelToken
 import nz.mega.sdk.MegaEvent
 import nz.mega.sdk.MegaFileServiceReclaimOptions
+import nz.mega.sdk.MegaFolderChildInfo
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaRequestListenerInterface
 import nz.mega.sdk.MegaSearchFilter
@@ -230,6 +231,20 @@ interface MegaApiFolderGateway {
         megaCancelToken: MegaCancelToken,
         megaSearchPage: MegaSearchPage? = null
     ): List<MegaNode>
+
+    /**
+     * Get the counts of a folder's direct children in one query, answered from the folder link's
+     * own node tree
+     *
+     * @param node the parent folder
+     * @param queryMimeTypeNum true to also count the children per mime type, which costs more
+     * because the type of every child file must be resolved
+     * @return the counts, or null when the SDK cannot answer, for example when [node] is a file
+     */
+    suspend fun getFolderDirectChildInfo(
+        node: MegaNode,
+        queryMimeTypeNum: Boolean,
+    ): MegaFolderChildInfo?
 
     /**
      * Reconnect.

@@ -12,6 +12,7 @@ import nz.mega.sdk.MegaCancelToken
 import nz.mega.sdk.MegaContactRequest
 import nz.mega.sdk.MegaEvent
 import nz.mega.sdk.MegaFileServiceReclaimOptions
+import nz.mega.sdk.MegaFolderChildInfo
 import nz.mega.sdk.MegaGlobalListenerInterface
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaRequestListenerInterface
@@ -150,6 +151,15 @@ internal class MegaApiFolderFacade @Inject constructor(
         megaCancelToken: MegaCancelToken,
         megaSearchPage: MegaSearchPage?,
     ): List<MegaNode> = megaApiFolder.getChildren(filter, order, megaCancelToken, megaSearchPage)
+
+    override suspend fun getFolderDirectChildInfo(
+        node: MegaNode,
+        queryMimeTypeNum: Boolean,
+    ): MegaFolderChildInfo? = megaApiFolder.getFolderDirectChildInfo(
+        node,
+        false,
+        queryMimeTypeNum,
+    )
 
     override suspend fun search(
         filter: MegaSearchFilter,

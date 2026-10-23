@@ -4,8 +4,12 @@ import mega.privacy.android.domain.entity.FolderInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.folderlink.FetchNodeRequestResult
 import mega.privacy.android.domain.entity.folderlink.FolderLoginStatus
+import mega.privacy.android.domain.entity.node.FolderChildInfo
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodePage
+import mega.privacy.android.domain.entity.node.PageRequest
+import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.UnTypedNode
 
 /**
@@ -61,6 +65,30 @@ interface FolderLinkRepository {
      * @param order sorting order
      */
     suspend fun getNodeChildren(handle: Long, order: SortOrder? = null): List<UnTypedNode>
+
+    /**
+     * One page of a folder's children, typed and in the given order
+     *
+     * @param parentId the folder
+     * @param order the order the SDK applies before slicing the page
+     * @param page the offset and size of the page
+     */
+    suspend fun getTypedChildrenPage(
+        parentId: NodeId,
+        order: SortOrder,
+        page: PageRequest,
+    ): NodePage<TypedNode>
+
+    /**
+     * Counts of a folder's direct children, answered by one SDK query over the folder link's
+     * node tree. A folder link never hides sensitive nodes, so every child is counted.
+     *
+     * @param nodeId the folder
+     * @param includeMediaCount true to also count the images and videos, which costs more because
+     * the type of every child file must be resolved
+     * @return the counts, or null when the SDK cannot answer, for example for a missing node
+     */
+    suspend fun getFolderChildInfo(nodeId: NodeId, includeMediaCount: Boolean): FolderChildInfo?
 
     /**
      * Get [FolderInfo] of a public link
