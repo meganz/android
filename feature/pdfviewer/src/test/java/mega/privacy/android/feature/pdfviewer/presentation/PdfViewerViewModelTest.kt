@@ -43,6 +43,7 @@ import mega.privacy.android.domain.usecase.file.GetBoundedDataBytesFromUrlUseCas
 import mega.privacy.android.domain.usecase.filelink.GetPublicNodeUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.GetPublicNodeByIdUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.chat.GetChatFileUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflineFileInformationByIdUseCase
@@ -102,6 +103,7 @@ class PdfViewerViewModelTest {
         mock<SaveRecentlyUsedItemIfQualifiesUseCase>()
     private val monitorOfflineNodeUpdatesUseCase = mock<MonitorOfflineNodeUpdatesUseCase>()
     private val monitorNodeUpdatesUseCase = mock<MonitorNodeUpdatesUseCase>()
+    private val isNodeInRubbishOrDeletedUseCase = mock<IsNodeInRubbishOrDeletedUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
     private val getPublicNodeUseCase = mock<GetPublicNodeUseCase>()
@@ -135,6 +137,7 @@ class PdfViewerViewModelTest {
             saveRecentlyUsedItemIfQualifiesUseCase,
             monitorOfflineNodeUpdatesUseCase,
             monitorNodeUpdatesUseCase,
+            isNodeInRubbishOrDeletedUseCase,
             getFeatureFlagValueUseCase,
             getNodeByIdUseCase,
             getPublicNodeUseCase,
@@ -156,6 +159,7 @@ class PdfViewerViewModelTest {
         whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
         whenever(monitorOfflineNodeUpdatesUseCase()).thenReturn(flowOf(emptyList()))
         whenever(monitorNodeUpdatesUseCase()).thenReturn(emptyFlow())
+        wheneverBlocking { isNodeInRubbishOrDeletedUseCase(any()) }.thenReturn(false)
         wheneverBlocking { getFeatureFlagValueUseCase(AppFeatures.CloudExplorer) }.thenReturn(false)
     }
 
@@ -175,6 +179,7 @@ class PdfViewerViewModelTest {
             monitorConnectivityUseCase = monitorConnectivityUseCase,
             monitorOfflineNodeUpdatesUseCase = monitorOfflineNodeUpdatesUseCase,
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
+            isNodeInRubbishOrDeletedUseCase = isNodeInRubbishOrDeletedUseCase,
             saveRecentlyUsedItemIfQualifiesUseCase = saveRecentlyUsedItemIfQualifiesUseCase,
             ioDispatcher = testDispatcher,
             applicationScope = CoroutineScope(testDispatcher),
@@ -1607,6 +1612,7 @@ class PdfViewerViewModelTest {
         underTest = initViewModel()
         advanceUntilIdle()
 
+        verifyNoInteractions(isNodeInRubbishOrDeletedUseCase)
         underTest.state.test {
             val state = awaitItem()
             assertThat(state.title).isEqualTo("Renamed Document.pdf")
@@ -1643,6 +1649,119 @@ class PdfViewerViewModelTest {
         advanceUntilIdle()
 
         verifyNoInteractions(monitorNodeUpdatesUseCase)
+    }
+
+    @Test
+    fun `test that init triggers dismissEvent when the open node is moved to the Rubbish Bin`() =
+        runTest {
+            stubOpenNodeUpdate(NodeChanges.Parent)
+            wheneverBlocking { isNodeInRubbishOrDeletedUseCase(12345L) }.thenReturn(true)
+
+            underTest = initViewModel()
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().dismissEvent).isNotEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that init does not trigger dismissEvent when the open node is moved to another folder`() =
+        runTest {
+            stubOpenNodeUpdate(NodeChanges.Parent)
+
+            underTest = initViewModel()
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().dismissEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that init does not trigger dismissEvent when the Rubbish Bin check fails`() =
+        runTest {
+            stubOpenNodeUpdate(NodeChanges.Parent)
+            wheneverBlocking { isNodeInRubbishOrDeletedUseCase(12345L) }
+                .thenThrow(RuntimeException("Check failed"))
+
+            underTest = initViewModel()
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().dismissEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that init triggers dismissEvent when the open node is deleted from the Rubbish Bin`() =
+        runTest {
+            stubOpenNodeUpdate(NodeChanges.Remove)
+
+            underTest = initViewModel(
+                args = defaultArgs.copy(nodeSourceType = NodeSourceType.RUBBISH_BIN)
+            )
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().dismissEvent).isNotEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that init does not trigger dismissEvent when a Rubbish Bin node changes parent`() =
+        runTest {
+            stubOpenNodeUpdate(NodeChanges.Parent)
+
+            underTest = initViewModel(
+                args = defaultArgs.copy(nodeSourceType = NodeSourceType.RUBBISH_BIN)
+            )
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().dismissEvent).isEqualTo(consumed)
+            }
+            verifyNoInteractions(isNodeInRubbishOrDeletedUseCase)
+        }
+
+    @Test
+    fun `test that init does not trigger dismissEvent when the cloud node of an offline file is moved to the Rubbish Bin`() =
+        runTest {
+            stubOpenNodeUpdate(NodeChanges.Parent)
+            wheneverBlocking { isNodeInRubbishOrDeletedUseCase(12345L) }.thenReturn(true)
+            whenever(monitorOfflineNodeUpdatesUseCase()).thenReturn(emptyFlow())
+
+            underTest = initViewModel(
+                args = defaultArgs.copy(nodeSourceType = NodeSourceType.OFFLINE)
+            )
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().dismissEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that init does not trigger dismissEvent when the cloud node of a chat file is moved to the Rubbish Bin`() =
+        runTest {
+            stubOpenNodeUpdate(NodeChanges.Parent)
+            wheneverBlocking { isNodeInRubbishOrDeletedUseCase(12345L) }.thenReturn(true)
+
+            underTest = initViewModel(args = defaultArgs.copy(nodeSourceType = NodeSourceType.CHAT))
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().dismissEvent).isEqualTo(consumed)
+            }
+        }
+
+    private fun stubOpenNodeUpdate(change: NodeChanges) {
+        val openNode = mock<Node> {
+            on { id }.thenReturn(NodeId(12345L))
+        }
+        whenever(monitorNodeUpdatesUseCase()).thenReturn(
+            flowOf(NodeUpdate(mapOf(openNode to listOf(change))))
+        )
     }
 
     @Test

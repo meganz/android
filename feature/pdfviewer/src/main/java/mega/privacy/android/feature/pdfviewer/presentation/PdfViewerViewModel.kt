@@ -25,11 +25,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.mapper.OfflineTypedNodeMapper
 import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
+import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
@@ -53,6 +54,7 @@ import mega.privacy.android.domain.usecase.file.GetBoundedDataBytesFromUrlUseCas
 import mega.privacy.android.domain.usecase.filelink.GetPublicNodeUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.GetPublicNodeByIdUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.chat.GetChatFileUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflineFileInformationByIdUseCase
@@ -89,6 +91,7 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
     private val monitorOfflineNodeUpdatesUseCase: MonitorOfflineNodeUpdatesUseCase,
     private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase,
+    private val isNodeInRubbishOrDeletedUseCase: IsNodeInRubbishOrDeletedUseCase,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val saveRecentlyUsedItemIfQualifiesUseCase: SaveRecentlyUsedItemIfQualifiesUseCase,
@@ -796,15 +799,40 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     /**
      * Refreshes the title and current node when the open node changes elsewhere (rename, or a
      * permission change on another device / web), keeping the toolbar and action list in sync.
+     * Closes the viewer when the open node is moved to the Rubbish Bin or deleted, from this
+     * device or elsewhere.
      */
     private fun monitorNodeUpdates() {
         if (hasNoMegaNode || args.nodeHandle == INVALID_NODE_HANDLE) return
         monitorNodeUpdatesUseCase()
-            .filter { update -> update.changes.keys.any { it.id.longValue == args.nodeHandle } }
-            .onEach { loadCurrentNode() }
+            .mapNotNull { update ->
+                update.changes.entries.firstOrNull { it.key.id.longValue == args.nodeHandle }?.value
+            }
+            .onEach { changes ->
+                if (isOpenNodeRemoved(changes)) {
+                    _state.update { it.copy(dismissEvent = triggered) }
+                } else {
+                    loadCurrentNode()
+                }
+            }
             .catch { Timber.e(it, "PDF viewer: node updates flow failed") }
             .launchIn(viewModelScope)
     }
+
+    /**
+     * An offline or chat source shows its own copy, so a removed cloud node does not affect it.
+     * A Rubbish Bin source is already in the Rubbish Bin, so only a delete removes it.
+     * Any other source is removed when the open node moves to the Rubbish Bin or is deleted.
+     */
+    private suspend fun isOpenNodeRemoved(changes: List<NodeChanges>): Boolean =
+        when (args.nodeSourceType) {
+            NodeSourceType.OFFLINE, NodeSourceType.CHAT -> false
+            NodeSourceType.RUBBISH_BIN -> NodeChanges.Remove in changes
+            else -> (NodeChanges.Parent in changes || NodeChanges.Remove in changes) &&
+                    runCatching { isNodeInRubbishOrDeletedUseCase(args.nodeHandle) }
+                        .onFailure { Timber.e(it, "PDF viewer: Rubbish Bin check failed") }
+                        .getOrDefault(false)
+        }
 
     private suspend fun loadPublicLinkNode(): TypedNode? {
         val url = args.publicLinkUrl ?: return null
