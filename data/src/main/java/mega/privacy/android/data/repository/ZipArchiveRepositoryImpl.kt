@@ -1,0 +1,496 @@
+package mega.privacy.android.data.repository
+
+import android.system.ErrnoException
+import android.system.OsConstants
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
+import mega.privacy.android.data.gateway.FileGateway
+import mega.privacy.android.data.gateway.ZipArchiveGateway
+import mega.privacy.android.data.gateway.zipremote.DiskFullException
+import mega.privacy.android.data.gateway.zipremote.RemoteZipArchiveStore
+import mega.privacy.android.data.mapper.zipbrowser.ZipArchiveIndexMapper
+import mega.privacy.android.data.mapper.zipbrowser.ZipEntryNameDecoder
+import mega.privacy.android.data.repository.zipbrowser.ZipDestinationWriter
+import mega.privacy.android.data.repository.zipbrowser.ZipExtractionCache
+import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.entity.zipbrowser.RemoteZipArchiveSource
+import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
+import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
+import mega.privacy.android.domain.entity.zipbrowser.ZipExtractionState
+import mega.privacy.android.domain.qualifier.IoDispatcher
+import mega.privacy.android.domain.repository.ZipArchiveRepository
+import net.lingala.zip4j.exception.ZipException
+import net.lingala.zip4j.model.FileHeader
+import timber.log.Timber
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.nio.CharBuffer
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+internal class ZipArchiveRepositoryImpl @Inject constructor(
+    private val zipArchiveGateway: ZipArchiveGateway,
+    private val zipEntryNameDecoder: ZipEntryNameDecoder,
+    private val zipArchiveIndexMapper: ZipArchiveIndexMapper,
+    private val fileGateway: FileGateway,
+    private val zipExtractionCache: ZipExtractionCache,
+    private val remoteZipArchiveStore: RemoteZipArchiveStore,
+    private val zipDestinationWriter: ZipDestinationWriter,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+) : ZipArchiveRepository {
+
+    private data class CachedIndex(
+        val lastModified: Long,
+        val length: Long,
+        val index: ZipArchiveIndex,
+    )
+
+    private val indexes = ConcurrentHashMap<String, CachedIndex>()
+
+    /**
+     * A digest of the password each archive was last unlocked with in this process, so reopening a
+     * decrypted entry does not have to read the archive again. Held in memory only, and keyed by
+     * [unlockKey] so a different archive later downloaded to the same path is not taken as unlocked.
+     */
+    private val unlockedWith = ConcurrentHashMap<String, String>()
+
+    private val localHeaderOffsets = ConcurrentHashMap<String, LongArray>()
+
+    override suspend fun getArchiveIndex(archivePath: String): ZipArchiveIndex =
+        withContext(ioDispatcher) {
+            val (length, lastModified) = identityOf(archivePath)
+            indexes[archivePath]
+                ?.takeIf { it.lastModified == lastModified && it.length == length }
+                ?.index
+                ?: readIndex(archivePath).also { index ->
+                    indexes[archivePath] = CachedIndex(lastModified, length, index)
+                }
+        }
+
+    override fun extractEntry(
+        archivePath: String,
+        entryPath: String,
+        password: CharArray?,
+    ): Flow<ZipExtractionState> = flow {
+        val isProtected = isEntryEncrypted(archivePath, entryPath)
+        zipExtractionCache.existing(archivePath, entryPath, isProtected)?.let { cached ->
+            // A decrypted copy on disk must not stand in for the password: the caller has to
+            // hold the right one before it is handed out again.
+            val refusal = if (isProtected) checkPassword(archivePath, password) else null
+            if (refusal != null) {
+                emit(ZipExtractionState.Failed(refusal))
+            } else {
+                zipExtractionCache.touch(cached)
+                emit(ZipExtractionState.Completed(cached.absolutePath))
+            }
+            return@flow
+        }
+
+        var completed: ZipExtractionState.Completed? = null
+        extract(
+            archivePath = archivePath,
+            entryPath = entryPath,
+            destinationRoot = zipExtractionCache.archiveFolderFor(archivePath, isProtected),
+            password = password,
+        ).collect { state ->
+            if (state is ZipExtractionState.Completed) completed = state
+            emit(state)
+        }
+
+        completed?.let { state ->
+            if (isProtected && password != null) {
+                unlockedWith[unlockKey(archivePath)] = password.digest()
+            }
+            val file = File(state.absolutePath)
+            zipExtractionCache.touch(file)
+            // The entry just extracted is what the user is waiting for, so it survives this pass
+            // even if it alone puts the cache over its cap.
+            zipExtractionCache.prune(exclude = setOf(file.absolutePath))
+        }
+    }.endingInFailed(entryPath).flowOn(ioDispatcher)
+
+    override fun extractEntryToFolder(
+        archivePath: String,
+        entryPath: String,
+        destinationFolderPath: String,
+        password: CharArray?,
+    ): Flow<ZipExtractionState> = extract(
+        archivePath = archivePath,
+        entryPath = entryPath,
+        destinationRoot = File(destinationFolderPath),
+        password = password,
+    ).endingInFailed(entryPath).flowOn(ioDispatcher)
+
+    /**
+     * Turns a failure that escapes the extraction, for example a cache folder that was removed
+     * while the entry was read, into a Failed state, because callers expect the flow to end in
+     * one rather than throw.
+     */
+    private fun Flow<ZipExtractionState>.endingInFailed(entryPath: String) = catch { cause ->
+        if (cause is CancellationException) throw cause
+        emit(
+            ZipExtractionState.Failed(
+                cause as? ZipArchiveException
+                    ?: ZipArchiveException.EntryExtractionFailed(entryPath, cause)
+            )
+        )
+    }
+
+    override suspend fun newStagingFolderPath(): String =
+        zipExtractionCache.newStagingFolder().absolutePath
+
+    override suspend fun copyExtractedFile(
+        sourcePath: String,
+        destination: UriPath,
+        relativePath: String,
+    ): String = zipDestinationWriter.copyFile(File(sourcePath), destination.value, relativePath)
+
+    override suspend fun getUniqueChildName(destination: UriPath, name: String): String =
+        zipDestinationWriter.freeChildName(destination.value, name)
+
+    override suspend fun getCachedEntryPath(archivePath: String, entryPath: String): String? =
+        zipExtractionCache.existing(archivePath, entryPath)?.absolutePath
+
+    override suspend fun isPasswordValid(archivePath: String, password: CharArray): Boolean =
+        withContext(ioDispatcher) {
+            val remote = remoteZipArchiveStore.isRemote(archivePath)
+            if (remote) remoteZipArchiveStore.ensureDirectory(archivePath)
+            val headers = runCatching { decodedHeaders(archivePath) }
+                .getOrElse { throw ZipArchiveException.Corrupted(it) }
+            // The ZipCrypto header check compares one byte, which a wrong password passes about
+            // once in 128 tries. Only the CRC or the AES MAC at the end of an entry is a reliable
+            // check, so the smallest encrypted entry is read to its end.
+            val probe = headers.filter { it.isEncrypted && !it.isDirectory }
+                .minByOrNull { it.compressedSize }
+                ?: return@withContext true
+            if (remote) {
+                val (start, end) = entryRange(archivePath, headers, probe)
+                remoteZipArchiveStore.ensure(archivePath, start, end)
+            }
+
+            runCatching {
+                zipArchiveGateway.getInputStream(archivePath, probe, password).use { input ->
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    while (input.read(buffer) != -1) currentCoroutineContext().ensureActive()
+                }
+                true
+            }.getOrElse {
+                if (it is CancellationException) throw it
+                false
+            }
+        }
+
+    override suspend fun clearExtractionCache() = zipExtractionCache.clear()
+
+    override suspend fun clearProtectedExtractions() = zipExtractionCache.clearProtected()
+
+    override suspend fun getExtractionFreeBytes(): Long = zipExtractionCache.freeBytes()
+
+    /**
+     * A failure to read the index ends the extraction rather than counting the entry as not
+     * encrypted, which would put decrypted bytes where [clearProtectedExtractions] does not reach.
+     */
+    private suspend fun isEntryEncrypted(archivePath: String, entryPath: String): Boolean =
+        getArchiveIndex(archivePath).entries[entryPath]?.isEncrypted == true
+
+    override suspend fun prepareRemoteArchive(source: RemoteZipArchiveSource): String =
+        withContext(ioDispatcher) { remoteZipArchiveStore.prepare(source) }
+
+    override suspend fun clearRemoteArchives() =
+        withContext(ioDispatcher) { remoteZipArchiveStore.clear() }
+
+    private suspend fun checkPassword(archivePath: String, password: CharArray?) = when {
+        password == null -> ZipArchiveException.PasswordRequired
+        unlockedWith[unlockKey(archivePath)] == password.digest() -> null
+        isPasswordValid(archivePath, password) -> {
+            unlockedWith[unlockKey(archivePath)] = password.digest()
+            null
+        }
+
+        else -> ZipArchiveException.WrongPassword
+    }
+
+    private fun unlockKey(archivePath: String): String {
+        val (length, lastModified) = identityOf(archivePath)
+        return "$archivePath\u0000$length\u0000$lastModified"
+    }
+
+    /**
+     * A cloud archive's stand-in changes its modification time while it fills, so its identity
+     * comes from the cloud version; any other archive is told apart by the file itself.
+     */
+    private fun identityOf(archivePath: String): Pair<Long, Long> =
+        remoteZipArchiveStore.identityOf(archivePath)
+            ?: File(archivePath).let { it.length() to it.lastModified() }
+
+    private fun CharArray.digest(): String {
+        val bytes = Charsets.UTF_8.encode(CharBuffer.wrap(this))
+        return MessageDigest.getInstance("SHA-256")
+            .apply { update(bytes) }
+            .digest()
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    private suspend fun readIndex(archivePath: String): ZipArchiveIndex {
+        if (isOrphanedStandIn(archivePath)) throw ZipArchiveException.RemoteReadFailed()
+        if (remoteZipArchiveStore.isRemote(archivePath)) {
+            remoteZipArchiveStore.ensureDirectory(archivePath)
+        }
+        val headers = runCatching { decodedHeaders(archivePath, redetect = true) }
+            .getOrElse { throw ZipArchiveException.Corrupted(it) }
+        return zipArchiveIndexMapper(archivePath, headers)
+    }
+
+    private fun extract(
+        archivePath: String,
+        entryPath: String,
+        destinationRoot: File,
+        password: CharArray?,
+    ): Flow<ZipExtractionState> = flow {
+        if (isOrphanedStandIn(archivePath)) {
+            emit(ZipExtractionState.Failed(ZipArchiveException.RemoteReadFailed()))
+            return@flow
+        }
+        if (remoteZipArchiveStore.isRemote(archivePath)) {
+            try {
+                remoteZipArchiveStore.ensureDirectory(archivePath)
+            } catch (cause: ZipArchiveException) {
+                emit(ZipExtractionState.Failed(cause))
+                return@flow
+            }
+        }
+        val headers = runCatching { decodedHeaders(archivePath) }
+            .getOrElse {
+                emit(ZipExtractionState.Failed(ZipArchiveException.Corrupted(it)))
+                return@flow
+            }
+        val header = headers.headerFor(entryPath)
+        if (header == null || header.isDirectory) {
+            emit(ZipExtractionState.Failed(ZipArchiveException.EntryExtractionFailed(entryPath)))
+            return@flow
+        }
+        if (header.isEncrypted && password == null) {
+            emit(ZipExtractionState.Failed(ZipArchiveException.PasswordRequired))
+            return@flow
+        }
+
+        val target = resolveWithinDestination(destinationRoot, entryPath)
+        if (target == null) {
+            Timber.w("Refused an entry escaping the extraction destination")
+            emit(ZipExtractionState.Failed(ZipArchiveException.UnsafeEntryPath(entryPath)))
+            return@flow
+        }
+
+        val available = allocateBytesFor(destinationRoot, header.uncompressedSize)
+        if (available in 0 until header.uncompressedSize) {
+            emit(
+                ZipExtractionState.Failed(
+                    ZipArchiveException.InsufficientStorage(header.uncompressedSize, available)
+                )
+            )
+            return@flow
+        }
+
+        val remote = remoteZipArchiveStore.isRemote(archivePath)
+        if (remote) {
+            val (start, end) = entryRange(archivePath, headers, header)
+            try {
+                remoteZipArchiveStore.ensureWithProgress(archivePath, start, end)
+                    .collect { fraction ->
+                        emit(
+                            ZipExtractionState.InProgress(
+                                (fraction * REMOTE_READ_SHARE * header.uncompressedSize).toLong(),
+                                header.uncompressedSize,
+                            )
+                        )
+                    }
+            } catch (cause: ZipArchiveException) {
+                emit(ZipExtractionState.Failed(cause))
+                return@flow
+            }
+        }
+
+        target.parentFile?.mkdirs()
+        val failure = try {
+            val input = readingEntry { zipArchiveGateway.getInputStream(archivePath, header, password) }
+            try {
+                copyWithProgress(
+                    input = input,
+                    target = target,
+                    header = header,
+                    progressFrom = if (remote) REMOTE_READ_SHARE else 0f,
+                )
+            } finally {
+                runCatching { input.close() }
+            }
+            null
+        } catch (failure: EntryIoFailure) {
+            // A half-written file would otherwise be mistaken for a cached extraction.
+            target.delete()
+            if (failure.cause is DiskFullException) {
+                ZipArchiveException.InsufficientStorage(
+                    requiredBytes = header.uncompressedSize,
+                    availableBytes = allocateBytesFor(destinationRoot, header.uncompressedSize),
+                )
+            } else {
+                failure.cause.toArchiveFailure(entryPath, header)
+            }
+        } catch (throwable: Throwable) {
+            // Cancellation, or a failure thrown by the collector of a progress state. The file is
+            // incomplete either way, and the failure is not this flow's to report.
+            target.delete()
+            throw throwable
+        }
+        // Emitted after the copy so that a collector that stops at Completed keeps the file.
+        emit(
+            failure?.let { ZipExtractionState.Failed(it) }
+                ?: ZipExtractionState.Completed(target.absolutePath)
+        )
+    }
+
+    /**
+     * Marks a failure of reading the archive or writing the extracted file, so it can be told apart
+     * from a failure that the collector throws back into the flow from an emit.
+     */
+    private class EntryIoFailure(override val cause: Throwable) : Exception(cause)
+
+    private inline fun <T> readingEntry(block: () -> T): T = try {
+        block()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (throwable: Throwable) {
+        throw EntryIoFailure(throwable)
+    }
+
+    private fun decodedHeaders(archivePath: String, redetect: Boolean = false): List<FileHeader> =
+        zipArchiveGateway.getFileHeaders(archivePath).also { headers ->
+            zipEntryNameDecoder.decode(archivePath, headers, redetect)
+        }
+
+    /**
+     * Matches the lookup zip4j makes, which also accepts the other path separator.
+     */
+    private fun List<FileHeader>.headerFor(entryPath: String): FileHeader? =
+        firstOrNull { it.fileName == entryPath }
+            ?: entryPath.replace('\\', '/').let { path -> firstOrNull { it.fileName == path } }
+            ?: entryPath.replace('/', '\\').let { path -> firstOrNull { it.fileName == path } }
+
+    /**
+     * A stand-in outlives the store's registry when the process dies with the browser on screen:
+     * the path comes back with the restored screen, but nothing is left to fill the file, so zip4j
+     * would read zeros and call the archive corrupt. Reporting a failed read instead keeps the
+     * message about loading, which opening the archive again from the cloud fixes.
+     */
+    private suspend fun isOrphanedStandIn(archivePath: String): Boolean =
+        !remoteZipArchiveStore.isRemote(archivePath) &&
+            remoteZipArchiveStore.isUnderRemoteRoot(archivePath)
+
+    private suspend fun FlowCollector<ZipExtractionState>.copyWithProgress(
+        input: InputStream,
+        target: File,
+        header: FileHeader,
+        progressFrom: Float = 0f,
+    ) {
+        val buffer = ByteArray(BUFFER_BYTES)
+        var written = 0L
+        val output = readingEntry { FileOutputStream(target) }
+        try {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val read = readingEntry { input.read(buffer) }
+                if (read == -1) break
+                readingEntry { reportingDiskFull { output.write(buffer, 0, read) } }
+                written += read
+                val reported = if (progressFrom == 0f) {
+                    written
+                } else {
+                    val fraction = written.toFloat() / header.uncompressedSize
+                    ((progressFrom + (1 - progressFrom) * fraction) * header.uncompressedSize)
+                        .toLong()
+                }
+                emit(ZipExtractionState.InProgress(reported, header.uncompressedSize))
+            }
+        } finally {
+            runCatching { output.close() }
+        }
+    }
+
+    /**
+     * Where an entry's bytes sit: from its local header to the next entry's, or to the central
+     * directory for the last one, which also covers a data descriptor after the data.
+     */
+    private fun entryRange(
+        archivePath: String,
+        headers: List<FileHeader>,
+        header: FileHeader,
+    ): Pair<Long, Long> {
+        // Kept only for stand-ins still in the store, so the archives it evicts do not pile up
+        // here for the life of the process.
+        localHeaderOffsets.keys.removeAll { !remoteZipArchiveStore.isRemote(it) }
+        val offsets = localHeaderOffsets.getOrPut(archivePath) {
+            headers.map { it.offsetLocalHeader }.sorted().toLongArray()
+        }
+        val start = header.offsetLocalHeader
+        val end = offsets.firstOrNull { it > start }
+            ?: remoteZipArchiveStore.centralDirectoryOffset(archivePath)
+            ?: File(archivePath).length()
+        return start to end
+    }
+
+    private fun Throwable.toArchiveFailure(entryPath: String, header: FileHeader) = when {
+        this is ZipException && type == ZipException.Type.WRONG_PASSWORD ->
+            ZipArchiveException.WrongPassword
+
+        // zip4j reports an AES mismatch as a generic failure once the MAC is checked, so an
+        // encrypted entry that fails to read is treated as a password problem rather than a
+        // corrupt archive.
+        header.isEncrypted -> ZipArchiveException.WrongPassword
+
+        else -> ZipArchiveException.EntryExtractionFailed(entryPath, this)
+    }
+
+    /**
+     * Guards against an entry path that climbs out of the destination, which would otherwise let an
+     * archive write anywhere the app can write.
+     */
+    private fun resolveWithinDestination(destinationRoot: File, entryPath: String): File? {
+        val root = destinationRoot.canonicalFile
+        val target = File(root, entryPath).canonicalFile
+        return target.takeIf {
+            it.path.startsWith(root.path + File.separator)
+        }
+    }
+
+    private fun allocateBytesFor(destinationRoot: File, bytes: Long): Long {
+        var directory = destinationRoot
+        while (!directory.exists()) {
+            directory = directory.parentFile ?: return -1L
+        }
+        return fileGateway.allocateBytes(directory, bytes)
+    }
+
+    private inline fun reportingDiskFull(write: () -> Unit) = try {
+        write()
+    } catch (e: IOException) {
+        if ((e.cause as? ErrnoException)?.errno == OsConstants.ENOSPC) throw DiskFullException(e)
+        throw e
+    }
+
+    private companion object {
+        const val BUFFER_BYTES = 64 * 1024
+        const val REMOTE_READ_SHARE = 0.9f
+    }
+}

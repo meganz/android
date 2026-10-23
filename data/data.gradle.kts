@@ -103,6 +103,9 @@ dependencies {
     testImplementation(testlib.junit.test.ktx)
     testRuntimeOnly(testlib.junit.jupiter.engine)
 
+    androidTestImplementation(testlib.truth.ext)
+    androidTestImplementation(lib.coroutines.test)
+
     androidTestImplementation(testlib.bundles.unit.test)
     androidTestImplementation(lib.bundles.unit.test)
     androidTestImplementation(testlib.junit.test.ktx)

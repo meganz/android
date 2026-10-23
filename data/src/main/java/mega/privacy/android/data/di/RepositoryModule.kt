@@ -70,6 +70,7 @@ import mega.privacy.android.data.repository.VideoRepositoryImpl
 import mega.privacy.android.data.repository.VideoSectionRepositoryImpl
 import mega.privacy.android.data.repository.ViewTypeRepositoryImpl
 import mega.privacy.android.data.repository.ViewedLinksRepositoryImpl
+import mega.privacy.android.data.repository.ZipArchiveRepositoryImpl
 import mega.privacy.android.data.repository.ZipBrowserRepositoryImpl
 import mega.privacy.android.data.repository.account.BusinessRepositoryImpl
 import mega.privacy.android.data.repository.account.DefaultAccountRepository
@@ -151,6 +152,7 @@ import mega.privacy.android.domain.repository.VideoRepository
 import mega.privacy.android.domain.repository.VideoSectionRepository
 import mega.privacy.android.domain.repository.ViewTypeRepository
 import mega.privacy.android.domain.repository.ViewedLinksRepository
+import mega.privacy.android.domain.repository.ZipArchiveRepository
 import mega.privacy.android.domain.repository.ZipBrowserRepository
 import mega.privacy.android.domain.repository.agesignal.AgeSignalRepository
 import mega.privacy.android.domain.repository.apiserver.ApiServerRepository
@@ -430,6 +432,9 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindZipBrowserRepository(implementation: ZipBrowserRepositoryImpl): ZipBrowserRepository
+
+    @Binds
+    abstract fun bindZipArchiveRepository(implementation: ZipArchiveRepositoryImpl): ZipArchiveRepository
 
     @Binds
     abstract fun bindFingerprintRepository(implementation: FingerprintRepositoryImpl): FingerprintRepository

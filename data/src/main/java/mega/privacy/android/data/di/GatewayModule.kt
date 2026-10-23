@@ -38,6 +38,8 @@ import mega.privacy.android.data.facade.VerifyPurchaseFacade
 import mega.privacy.android.data.facade.VideoCompressionFacade
 import mega.privacy.android.data.facade.WorkManagerGatewayImpl
 import mega.privacy.android.data.facade.WorkerClassGatewayImpl
+import mega.privacy.android.data.facade.ZipArchiveFacade
+import mega.privacy.android.data.facade.ZipDestinationFacade
 import mega.privacy.android.data.facade.chat.ChatStorageFacade
 import mega.privacy.android.data.gateway.AdsGateway
 import mega.privacy.android.data.gateway.AgeSignalsGateway
@@ -73,6 +75,8 @@ import mega.privacy.android.data.gateway.VerifyPurchaseGateway
 import mega.privacy.android.data.gateway.VideoCompressorGateway
 import mega.privacy.android.data.gateway.WorkManagerGateway
 import mega.privacy.android.data.gateway.WorkerClassGateway
+import mega.privacy.android.data.gateway.ZipArchiveGateway
+import mega.privacy.android.data.gateway.ZipDestinationGateway
 import mega.privacy.android.data.gateway.ZipFileCompressionGateway
 import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.StreamingGateway
@@ -101,6 +105,8 @@ import mega.privacy.android.data.gateway.preferences.UIPreferencesGateway
 import mega.privacy.android.data.gateway.security.PasscodeStoreGateway
 import mega.privacy.android.data.gateway.zipremote.RangeReaderGateway
 import mega.privacy.android.data.gateway.zipremote.RangeReaderGatewayImpl
+import mega.privacy.android.data.gateway.zipremote.RemoteArchiveUrlGateway
+import mega.privacy.android.data.gateway.zipremote.RemoteArchiveUrlGatewayImpl
 import mega.privacy.android.data.preferences.AccountPreferencesDataStore
 import mega.privacy.android.data.preferences.AdPreferencesDataStore
 import mega.privacy.android.data.preferences.AppPreferencesDatastore
@@ -167,6 +173,12 @@ internal abstract class GatewayModule {
     @Binds
     @Singleton
     abstract fun bindFileCompressionGateway(implementation: ZipFileCompressionGateway): FileCompressionGateway
+
+    @Binds
+    abstract fun bindZipArchiveGateway(implementation: ZipArchiveFacade): ZipArchiveGateway
+
+    @Binds
+    abstract fun bindZipDestinationGateway(implementation: ZipDestinationFacade): ZipDestinationGateway
 
     /**
      * Provides CacheGateway implementation
@@ -384,6 +396,10 @@ internal abstract class GatewayModule {
     @Binds
     @Singleton
     abstract fun bindRangeReaderGateway(implementation: RangeReaderGatewayImpl): RangeReaderGateway
+
+    @Binds
+    @Singleton
+    abstract fun bindRemoteArchiveUrlGateway(implementation: RemoteArchiveUrlGatewayImpl): RemoteArchiveUrlGateway
 
     companion object {
         @Provides
