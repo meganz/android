@@ -1,7 +1,6 @@
 package mega.privacy.android.feature.mediaplayer.data.gateway
 
 import android.view.TextureView
-import androidx.media3.common.MediaItem
 import kotlinx.coroutines.flow.Flow
 import mega.privacy.android.feature.mediaplayer.data.model.VideoControllerState
 
@@ -34,18 +33,17 @@ interface VideoMediaControllerGateway {
     val playerState: Flow<VideoControllerState>
 
     /**
-     * Hands the player [mediaItems], to start on the one at [startIndex], and prepares it. Does not
-     * start playback — the caller decides that with [play].
+     * Asks the player's service to build and play the queue for [launchId].
      *
-     * Meant to be called more than once for a single launch: the queue is built in two passes, the
-     * tapped video first so playback can start, then the whole queue around it. The second call
-     * extends what is already playing rather than restarting it, as long as the item at
-     * [startIndex] carries the media id the player is already on.
+     * The queue is built where it is owned rather than by the caller: it outlives the screen, as
+     * does the streaming server building it may start. The caller only names the launch; what is
+     * made of it, and when it is torn down, belongs to the service.
      *
-     * An empty list is ignored. A queue that filtered down to nothing says only that the sibling
-     * search came back empty, not that the video the user opened should stop.
+     * Asking again for a launch the service has already prepared does nothing, so a reconnect
+     * does not restart the video. Asking again after a build failed rebuilds it — the caller is
+     * free to ask on every surface it gets, and does not have to retry failures itself.
      */
-    fun setPlaySources(mediaItems: List<MediaItem>, startIndex: Int)
+    fun prepareLaunch(launchId: String)
 
     /** Starts playback. */
     fun play()

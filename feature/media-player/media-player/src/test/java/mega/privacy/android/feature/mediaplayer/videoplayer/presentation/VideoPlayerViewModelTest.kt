@@ -2,14 +2,12 @@ package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
 
 import android.net.Uri
 import android.view.TextureView
-import androidx.media3.common.MediaItem
 import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -19,8 +17,6 @@ import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterruptionGateway
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.model.VideoControllerState
-import mega.privacy.android.feature.mediaplayer.videoplayer.data.VideoPlayQueueBuilder
-import mega.privacy.android.feature.mediaplayer.videoplayer.data.model.VideoPlayQueue
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
@@ -45,9 +41,8 @@ internal class VideoPlayerViewModelTest {
 
     private val launchSourceHolder = mock<VideoPlayerLaunchSourceHolder>()
     private val gateway = mock<VideoMediaControllerGateway>()
-    private val textureView = mock<TextureView>()
     private val httpServerStopUseCase = mock<HttpServerStopUseCase>()
-    private val playQueueBuilder = mock<VideoPlayQueueBuilder>()
+    private val textureView = mock<TextureView>()
     private val audioPlayerInterruption = mock<AudioPlayerInterruptionGateway>()
 
     private lateinit var playerState: MutableStateFlow<VideoControllerState>
@@ -59,22 +54,12 @@ internal class VideoPlayerViewModelTest {
             launchSourceHolder,
             gateway,
             textureView,
-            httpServerStopUseCase,
-            playQueueBuilder,
             audioPlayerInterruption,
+            httpServerStopUseCase,
         )
         playerState = MutableStateFlow(VideoControllerState())
         whenever(gateway.playerState).thenReturn(playerState)
-        whenever(playQueueBuilder(any())).thenReturn(flowOf(queueOf(TEST_HANDLE)))
     }
-
-    private fun mediaItem(handle: Long) =
-        MediaItem.Builder().setMediaId(handle.toString()).build()
-
-    private fun queueOf(vararg handles: Long, currentIndex: Int = 0) = VideoPlayQueue(
-        mediaItems = handles.map(::mediaItem),
-        currentIndex = currentIndex,
-    )
 
     private fun TestScope.initViewModel() {
         underTest = VideoPlayerViewModel(
@@ -82,7 +67,6 @@ internal class VideoPlayerViewModelTest {
             launchSourceHolder = launchSourceHolder,
             gateway = gateway,
             audioPlayerInterruption = audioPlayerInterruption,
-            playQueueBuilder = playQueueBuilder,
             httpServerStopUseCase = httpServerStopUseCase,
             applicationScope = this,
         )
@@ -136,7 +120,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState emits Data when the holder returns a launch source`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -152,7 +136,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState emits InvalidLaunchSource when the holder returns nothing`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(null)
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(null)
         initViewModel()
 
         underTest.uiState.test {
@@ -163,7 +147,7 @@ internal class VideoPlayerViewModelTest {
     @Test
     fun `test that uiState emits InvalidLaunchSource when the launch source type is Invalid`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID))
+            whenever(launchSourceHolder.peek(LAUNCH_ID))
                 .thenReturn(launchSource(sourceType = VideoPlayerLaunchSourceType.Invalid))
             initViewModel()
 
@@ -172,7 +156,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState emits InvalidLaunchSource when the content URI is missing`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource(contentUri = null))
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource(contentUri = null))
         initViewModel()
 
         assertRejected()
@@ -180,7 +164,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState emits InvalidLaunchSource when the node handle is invalid`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID))
+        whenever(launchSourceHolder.peek(LAUNCH_ID))
             .thenReturn(launchSource(handle = INVALID_HANDLE))
         initViewModel()
 
@@ -189,7 +173,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState emits InvalidLaunchSource when the file name is missing`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource(fileName = null))
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource(fileName = null))
         initViewModel()
 
         assertRejected()
@@ -197,7 +181,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState emits Data when the launch source type is Unknown`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID))
+        whenever(launchSourceHolder.peek(LAUNCH_ID))
             .thenReturn(launchSource(sourceType = VideoPlayerLaunchSourceType.Unknown))
         initViewModel()
 
@@ -207,20 +191,20 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
-    fun `test that the launch source is consumed with the id the ViewModel was created with`() =
+    fun `test that the launch source is read with the id the ViewModel was created with`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
 
             underTest.uiState.test { awaitItem() }
 
-            verify(launchSourceHolder).consume(LAUNCH_ID)
+            verify(launchSourceHolder).peek(LAUNCH_ID)
         }
 
     @Test
-    fun `test that the launch source is consumed once however often the state is collected`() =
+    fun `test that the launch source is read once however often the state is collected`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
 
             underTest.uiState.test { awaitItem() }
@@ -228,12 +212,12 @@ internal class VideoPlayerViewModelTest {
 
             // The holder hands a source out once, so a second read would come back empty and the
             // player would close itself mid-session.
-            verify(launchSourceHolder).consume(LAUNCH_ID)
+            verify(launchSourceHolder).peek(LAUNCH_ID)
         }
 
     @Test
     fun `test that onSurfaceReady attaches the surface`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.onSurfaceReady(textureView)
@@ -242,147 +226,113 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
-    fun `test that onSurfaceReady plays the queue the builder emits`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
-        val queue = queueOf(TEST_HANDLE)
-        whenever(playQueueBuilder(any())).thenReturn(flowOf(queue))
-        initViewModel()
-
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-
-        verify(gateway).setPlaySources(queue.mediaItems, 0)
-        verify(gateway).play()
-    }
-
-    @Test
-    fun `test that onSurfaceReady builds the queue from the launch source`() = runTest {
-        val source = launchSource()
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(source)
-        initViewModel()
-
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-
-        verify(playQueueBuilder).invoke(source)
-    }
-
-    @Test
-    fun `test that each queue the builder emits is handed to the player`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
-        val single = queueOf(TEST_HANDLE)
-        val full = queueOf(11L, TEST_HANDLE, 13L, currentIndex = 1)
-        whenever(playQueueBuilder(any())).thenReturn(flowOf(single, full))
-        initViewModel()
-
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-
-        verify(gateway).setPlaySources(single.mediaItems, 0)
-        verify(gateway).setPlaySources(full.mediaItems, 1)
-    }
-
-    @Test
-    fun `test that play is requested only for the first queue the builder emits`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
-        whenever(playQueueBuilder(any()))
-            .thenReturn(flowOf(queueOf(TEST_HANDLE), queueOf(11L, TEST_HANDLE, currentIndex = 1)))
-        initViewModel()
-
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-
-        // Asking again on the full queue would override a pause the user made while the siblings
-        // were still being gathered.
-        verify(gateway, times(1)).play()
-    }
-
-    @Test
-    fun `test that onSurfaceReady does not build the queue again when the surface is recreated`() =
+    fun `test that onSurfaceReady asks again when the surface is recreated`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
 
             underTest.onSurfaceReady(textureView)
             underTest.onSurfaceReady(textureView)
             advanceUntilIdle()
 
-            // A configuration change recreates the surface. Building again would restart the
-            // video from the beginning.
-            verify(playQueueBuilder, times(1)).invoke(any())
-            verify(gateway, times(1)).play()
+            // Asking twice is deliberate: the service answers the second ask with nothing when it
+            // has already prepared this launch, and with a rebuild when the first attempt failed.
+            // Latching it here instead would leave a failed build with nothing to retry it.
+            verify(gateway, times(2)).prepareLaunch(LAUNCH_ID)
             verify(gateway, times(2)).attachSurface(textureView)
         }
-
-    @Test
-    fun `test that a failing queue build leaves the player alone`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
-        whenever(playQueueBuilder(any()))
-            .thenReturn(flow { throw IllegalStateException("the queue could not be built") })
-        initViewModel()
-
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-
-        verify(gateway, never()).setPlaySources(any(), any())
-    }
-
-    @Test
-    fun `test that a failing queue build leaves the next surface free to try again`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
-        whenever(playQueueBuilder(any()))
-            .thenReturn(flow { throw IllegalStateException("the queue could not be built") })
-            .thenReturn(flowOf(queueOf(TEST_HANDLE)))
-        initViewModel()
-
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-
-        // Nothing else retries, so latching on the failed attempt would strand the screen on
-        // black for good.
-        verify(gateway).setPlaySources(any(), any())
-        verify(gateway).play()
-    }
-
-    @Test
-    fun `test that playback is still requested when the first queue was rejected`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
-        whenever(playQueueBuilder(any()))
-            .thenReturn(flowOf(queueOf(TEST_HANDLE), queueOf(TEST_HANDLE, NEXT_HANDLE)))
-        whenever(gateway.setPlaySources(any(), any()))
-            .thenThrow(IllegalStateException("player rejected the queue"))
-            .thenAnswer { }
-        initViewModel()
-
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-
-        // The first queue never reached the player, so the second one is still the first it
-        // accepted — asking it to play is what actually starts playback.
-        verify(gateway).play()
-    }
 
     @Test
     fun `test that onSurfaceReady does not play when the launch source is unusable`() = runTest {
         // A rejected launch can still carry a content URI, so the decision has to come from the
         // resolved state rather than from the URI being present.
-        whenever(launchSourceHolder.consume(LAUNCH_ID))
+        whenever(launchSourceHolder.peek(LAUNCH_ID))
             .thenReturn(launchSource(handle = INVALID_HANDLE))
         initViewModel()
 
         underTest.onSurfaceReady(textureView)
         advanceUntilIdle()
 
-        verify(playQueueBuilder, never()).invoke(any())
-        verify(gateway, never()).setPlaySources(any(), any())
-        verify(gateway, never()).play()
+        verify(gateway, never()).prepareLaunch(any())
+    }
+
+    @Test
+    fun `test that the launch source is reclaimed from the holder on clear`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        clearViewModel()
+        advanceUntilIdle()
+
+        // The service takes the entry when it prepares the launch, but a rejected launch, or one
+        // whose prepare never reached a connected player, is never taken. The holder is a
+        // process-wide singleton, so an entry nothing removes stays for the life of the process.
+        verify(launchSourceHolder).consume(LAUNCH_ID)
+    }
+
+    @Test
+    fun `test that the launch source is reclaimed even when the launch was rejected`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID))
+            .thenReturn(launchSource(handle = INVALID_HANDLE))
+        initViewModel()
+
+        clearViewModel()
+        advanceUntilIdle()
+
+        // A rejected launch never reaches the service at all, so this is the only thing that
+        // takes its entry away.
+        verify(launchSourceHolder).consume(LAUNCH_ID)
+    }
+
+    @Test
+    fun `test that a launch the service never took stops the streaming server`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID))
+            .thenReturn(launchSource(needStopHttpServer = true))
+        whenever(launchSourceHolder.consume(LAUNCH_ID))
+            .thenReturn(launchSource(needStopHttpServer = true))
+        initViewModel()
+
+        clearViewModel()
+        advanceUntilIdle()
+
+        // Getting a source back means the service never took it, so nothing moved and this route
+        // is still the owner of what the launch handed over.
+        verify(httpServerStopUseCase).invoke()
+    }
+
+    @Test
+    fun `test that a launch the service took leaves the streaming server to it`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID))
+            .thenReturn(launchSource(needStopHttpServer = true))
+        // Null is what the holder returns once the service has taken the entry.
+        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(null)
+        initViewModel()
+
+        clearViewModel()
+        advanceUntilIdle()
+
+        verify(httpServerStopUseCase, never()).invoke()
+    }
+
+    @Test
+    fun `test that a reclaimed launch with no server to stop leaves it alone`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID))
+            .thenReturn(launchSource(needStopHttpServer = false))
+        whenever(launchSourceHolder.consume(LAUNCH_ID))
+            .thenReturn(launchSource(needStopHttpServer = false))
+        initViewModel()
+
+        clearViewModel()
+        advanceUntilIdle()
+
+        // Something else started it and is still using it — a local file needs no server at all,
+        // and stopping one we were not given would break whoever did start it.
+        verify(httpServerStopUseCase, never()).invoke()
     }
 
     @Test
     fun `test that onSurfaceReleased clears the surface`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.onSurfaceReleased()
@@ -392,7 +342,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onPlayPauseClick pauses when playback is running`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
         playerState.value = VideoControllerState(playWhenReady = true)
 
@@ -409,7 +359,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onPlayPauseClick plays when playback is paused`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
         playerState.value = VideoControllerState(playWhenReady = false)
 
@@ -424,7 +374,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onPlayPauseClick does nothing when the launch source is unusable`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(null)
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(null)
         initViewModel()
 
         underTest.uiState.test {
@@ -438,7 +388,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onSeekTo moves the player to the position`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
         playerState.value = VideoControllerState(durationMs = TEST_DURATION_MS)
 
@@ -452,7 +402,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onSeekTo clamps a position past the end of the item`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
         playerState.value = VideoControllerState(durationMs = TEST_DURATION_MS)
 
@@ -466,7 +416,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onSeekTo does nothing before the player reports a duration`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         // Seeking within an item of unknown length would land somewhere arbitrary; the bar has
@@ -481,7 +431,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onSeekTo does nothing when the launch source is unusable`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(null)
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(null)
         initViewModel()
 
         underTest.uiState.test {
@@ -494,7 +444,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the transport controls reach the player once the launch resolves`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -516,7 +466,7 @@ internal class VideoPlayerViewModelTest {
     @Test
     fun `test that the transport controls do nothing when the launch source is unusable`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(null)
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(null)
             initViewModel()
 
             underTest.uiState.test {
@@ -535,7 +485,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState carries the position and duration the player reports`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -552,7 +502,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState carries whether the user has playback running`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -566,7 +516,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState keeps playWhenReady set while the player rebuffers`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -582,7 +532,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState carries the video size the player reports`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -599,7 +549,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState is loading until the player is ready`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -617,7 +567,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState is not loading once the item has ended`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -633,7 +583,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the player is released when the ViewModel is cleared`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         clearViewModel()
@@ -642,55 +592,8 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
-    fun `test that the streaming server is stopped when the launch handed its ownership over`() =
-        runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID))
-                .thenReturn(launchSource(needStopHttpServer = true))
-            initViewModel()
-
-            clearViewModel()
-            advanceUntilIdle()
-
-            verify(httpServerStopUseCase).invoke()
-        }
-
-    @Test
-    fun `test that the streaming server is left running when the launch did not own it`() =
-        runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID))
-                .thenReturn(launchSource(needStopHttpServer = false))
-            initViewModel()
-
-            clearViewModel()
-            advanceUntilIdle()
-
-            // Something else started it and is still using it — a local file needs no server at
-            // all, and stopping one we were not given would break whoever did start it.
-            verify(httpServerStopUseCase, never()).invoke()
-        }
-
-    @Test
-    fun `test that the streaming server is stopped when building the queue started it`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID))
-            .thenReturn(launchSource(needStopHttpServer = false))
-        whenever(playQueueBuilder(any())).thenReturn(
-            flowOf(queueOf(TEST_HANDLE).copy(startedStreamingServer = true))
-        )
-        initViewModel()
-
-        underTest.onSurfaceReady(textureView)
-        advanceUntilIdle()
-        clearViewModel()
-        advanceUntilIdle()
-
-        // The launch did not own the server, but resolving the siblings' streams needed one and
-        // this player is what started it.
-        verify(httpServerStopUseCase).invoke()
-    }
-
-    @Test
     fun `test that uiState follows the player onto the next item in the queue`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -706,7 +609,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that uiState shows the launched video until the player reports an item`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -718,7 +621,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the audio player is paused while the video player exists`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
 
         initViewModel()
 
@@ -727,7 +630,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the audio player is resumed when the video player goes away`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         clearViewModel()
@@ -740,9 +643,7 @@ internal class VideoPlayerViewModelTest {
         // The order is what makes the resume work. Playback takes audio focus, which pauses the
         // audio player as well, and a command that arrives after that finds it already paused,
         // records nothing, and leaves it silent for good.
-        val queue = queueOf(TEST_HANDLE)
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
-        whenever(playQueueBuilder(any())).thenReturn(flowOf(queue))
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.onSurfaceReady(textureView)
@@ -750,8 +651,7 @@ internal class VideoPlayerViewModelTest {
 
         inOrder(audioPlayerInterruption, gateway) {
             verify(audioPlayerInterruption).pause()
-            verify(gateway).setPlaySources(queue.mediaItems, 0)
-            verify(gateway).play()
+            verify(gateway).prepareLaunch(LAUNCH_ID)
         }
     }
 
@@ -760,7 +660,7 @@ internal class VideoPlayerViewModelTest {
         // The live player pauses in onCreate, before it knows whether there is anything to play,
         // and resumes in onDestroy. Leaving the audio playing here would be a difference the user
         // can hear.
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource(fileName = null))
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource(fileName = null))
 
         initViewModel()
 
@@ -782,7 +682,7 @@ internal class VideoPlayerViewModelTest {
     @Test
     fun `test that onScreenBackgrounded pauses without user intent when playback is running`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
 
             backgroundWith(playWhenReady = true)
@@ -796,7 +696,7 @@ internal class VideoPlayerViewModelTest {
     @Test
     fun `test that onScreenBackgrounded does not pause when playback is already paused`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
 
             backgroundWith(playWhenReady = false)
@@ -808,7 +708,7 @@ internal class VideoPlayerViewModelTest {
     @Test
     fun `test that onScreenForegrounded resumes playback that was running when the screen went away`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
             backgroundWith(playWhenReady = true)
 
@@ -820,7 +720,7 @@ internal class VideoPlayerViewModelTest {
     @Test
     fun `test that onScreenForegrounded does not resume playback the user had paused before leaving`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
             backgroundWith(playWhenReady = false)
 
@@ -832,7 +732,7 @@ internal class VideoPlayerViewModelTest {
     @Test
     fun `test that onScreenForegrounded resumes only the return that followed a backgrounded playback`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
             backgroundWith(playWhenReady = true)
 
@@ -846,7 +746,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onScreenBackgrounded does nothing when the launch was rejected`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource(fileName = null))
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource(fileName = null))
         initViewModel()
 
         underTest.onScreenBackgrounded()
@@ -859,7 +759,7 @@ internal class VideoPlayerViewModelTest {
     @Test
     fun `test that the title falls back to the file name when the item carries no title tag`() =
         runTest {
-            whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
             initViewModel()
 
             underTest.uiState.test {
@@ -875,7 +775,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the title tag is shown when the item carries one`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -893,7 +793,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the controls are on screen when the player opens`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -904,7 +804,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the controls hide once the picture has been moving for the delay`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -918,7 +818,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the controls stay on screen while playback is paused`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -933,7 +833,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that the controls stay on screen while the player buffers`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -949,7 +849,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onPlayerTap hides the controls when they are on screen`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -962,7 +862,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onPlayerTap does not schedule a hide while playback is paused`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -987,7 +887,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onPlayerTap does not schedule a hide once playback has ended`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -1013,7 +913,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that seeking by a step gives the controls the full delay again`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -1042,7 +942,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that scrubbing gives the controls the full delay again`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -1067,7 +967,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that seeking by a step does not show the controls when they are hidden`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {
@@ -1089,7 +989,7 @@ internal class VideoPlayerViewModelTest {
 
     @Test
     fun `test that onPlayerTap restarts the delay when it brings the controls back`() = runTest {
-        whenever(launchSourceHolder.consume(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
 
         underTest.uiState.test {

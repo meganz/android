@@ -2,6 +2,7 @@ package mega.privacy.android.app.mediaplayer.gateway
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import android.view.TextureView
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
@@ -14,6 +15,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
@@ -80,8 +83,13 @@ internal class VideoMediaControllerFacade @Inject constructor(
      */
     private var isReleased = false
 
-    private var pendingSources: PlaySources? = null
     private var pendingPlay = false
+
+    /**
+     * A launch asked for before the controller connected. Held rather than dropped: the owner asks
+     * to prepare as soon as it resolves its launch, which is normally before the connection is up.
+     */
+    private var pendingLaunchId: String? = null
 
     /**
      * Set for the one `onPlayWhenReadyChanged` that [pauseWithoutUserIntent] is about to cause, so
@@ -90,8 +98,6 @@ internal class VideoMediaControllerFacade @Inject constructor(
      */
     private var suppressUserPauseAttribution = false
     private var pendingSurface: TextureView? = null
-
-    private data class PlaySources(val mediaItems: List<MediaItem>, val startIndex: Int)
 
     /** The view this instance handed to the player, so only that one is ever detached. */
     private var attachedSurface: TextureView? = null
@@ -256,9 +262,9 @@ internal class VideoMediaControllerFacade @Inject constructor(
      */
     private fun onConnectionLost() {
         if (isReleased) return
-        pendingSources = null
         pendingPlay = false
         pendingSurface = null
+        pendingLaunchId = null
         suppressUserPauseAttribution = false
         updateState { copy(isPlayerUnavailable = true) }
     }
@@ -266,10 +272,37 @@ internal class VideoMediaControllerFacade @Inject constructor(
     private fun applyPending(ctrl: MediaController) {
         pendingSurface?.let { ctrl.setVideoTextureView(it) }
         pendingSurface = null
-        pendingSources?.let { applySources(ctrl, it.mediaItems, it.startIndex) }
-        pendingSources = null
+        // Before the play request: the service answers this by building the queue and starting
+        // playback itself, so a play applied first would be replaced by it.
+        pendingLaunchId?.let { sendPrepareLaunch(ctrl, it) }
+        pendingLaunchId = null
         if (pendingPlay) ctrl.play()
         pendingPlay = false
+    }
+
+    private fun sendPrepareLaunch(ctrl: MediaController, launchId: String) {
+        val command = SessionCommand(VideoPlayerService.COMMAND_PREPARE_LAUNCH, Bundle.EMPTY)
+        val args = Bundle().apply { putString(VideoPlayerService.KEY_LAUNCH_ID, launchId) }
+        val future = runCatching { ctrl.sendCustomCommand(command, args) }
+            .onFailure { Timber.e(it, "Failed to ask the service to prepare launch $launchId") }
+            .getOrNull() ?: return
+        // The service answers a launch it cannot resolve with an error code rather than an
+        // exception. Reading it is the only way that answer is visible at all; the screen is left
+        // on its loading state either way, which is the error handling this player still owes.
+        Futures.addCallback(
+            future,
+            object : FutureCallback<SessionResult> {
+                override fun onSuccess(result: SessionResult) {
+                    if (result.resultCode != SessionResult.RESULT_SUCCESS) {
+                        Timber.w("Service rejected prepare for launch $launchId: ${result.resultCode}")
+                    }
+                }
+
+                override fun onFailure(t: Throwable) =
+                    Timber.e(t, "Prepare command for launch $launchId failed")
+            },
+            ContextCompat.getMainExecutor(context),
+        )
     }
 
     private fun updateState(transform: VideoControllerState.() -> VideoControllerState) {
@@ -313,52 +346,14 @@ internal class VideoMediaControllerFacade @Inject constructor(
     }
 
     @MainThread
-    override fun setPlaySources(mediaItems: List<MediaItem>, startIndex: Int) {
+    override fun prepareLaunch(launchId: String) {
         if (isReleased) return
-        if (mediaItems.isEmpty()) return
         val ctrl = controller
         if (ctrl == null) {
-            pendingSources = PlaySources(mediaItems, startIndex)
+            pendingLaunchId = launchId
             return
         }
-        applySources(ctrl, mediaItems, startIndex)
-    }
-
-    /**
-     * Grows the timeline around the item already playing when it can, and replaces it otherwise.
-     *
-     * `setMediaItems` resets the player to idle even when the item it lands on is the one already
-     * on screen, which costs a re-buffer and a visible stall. The full queue normally arrives while
-     * the tapped video is playing alone, so the siblings go in around it with `addMediaItems`
-     * instead and nothing on screen changes. The replacement path is still needed for the first
-     * call, and for a rebuild that moves the player onto a different item.
-     */
-    private fun applySources(
-        ctrl: MediaController,
-        mediaItems: List<MediaItem>,
-        startIndex: Int,
-    ) {
-        if (mediaItems.isEmpty()) return
-        val index = startIndex.coerceIn(0, mediaItems.lastIndex)
-        // Clamping keeps the player alive, but an index this far off is a caller bug — a stale
-        // one from a queue that has since been rebuilt, say — and silently starting the wrong
-        // video would hide it.
-        if (index != startIndex) {
-            Timber.w("Start index $startIndex is outside a queue of ${mediaItems.size}; using $index")
-        }
-        if (ctrl.mediaItemCount == 1 &&
-            ctrl.currentMediaItem?.mediaId == mediaItems[index].mediaId &&
-            ctrl.playbackState != Player.STATE_IDLE
-        ) {
-            if (index > 0) ctrl.addMediaItems(0, mediaItems.subList(0, index))
-            val afterCurrent = index + 1
-            if (afterCurrent < mediaItems.size) {
-                ctrl.addMediaItems(afterCurrent, mediaItems.subList(afterCurrent, mediaItems.size))
-            }
-            return
-        }
-        ctrl.setMediaItems(mediaItems, index, 0L)
-        ctrl.prepare()
+        sendPrepareLaunch(ctrl, launchId)
     }
 
     @MainThread
@@ -469,9 +464,9 @@ internal class VideoMediaControllerFacade @Inject constructor(
         if (isReleased) return
         isReleased = true
         stopPositionPolling()
-        pendingSources = null
         pendingPlay = false
         pendingSurface = null
+        pendingLaunchId = null
         // Each step is guarded on its own: a throw in any one of them would otherwise skip the
         // rest of the teardown, including the scope cancellation at the end.
         runCatching { controller?.removeListener(playerListener) }

@@ -29,7 +29,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doThrow
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -64,8 +63,6 @@ internal class VideoMediaControllerFacadeTest {
             mainDispatcher = StandardTestDispatcher(playerScheduler),
         )
     }
-
-    private fun mediaItem(mediaId: String) = MediaItem.Builder().setMediaId(mediaId).build()
 
     @AfterEach
     fun tearDown() {
@@ -311,97 +308,6 @@ internal class VideoMediaControllerFacadeTest {
     }
 
     @Test
-    fun `test that setPlaySources prepares the controller with the queue`() {
-        connected()
-        val items = listOf(mediaItem("1"), mediaItem("2"))
-
-        underTest.setPlaySources(items, 1)
-
-        // Preparing before the items are set would prepare the previous one, or nothing at all.
-        val inOrder = inOrder(controller)
-        inOrder.verify(controller).setMediaItems(items, 1, 0L)
-        inOrder.verify(controller).prepare()
-    }
-
-    @Test
-    fun `test that setPlaySources ignores an empty queue`() {
-        connected()
-
-        underTest.setPlaySources(emptyList(), 0)
-
-        // An empty queue says the sibling search came back with nothing, not that the video the
-        // user opened should stop.
-        verify(controller, never()).setMediaItems(any<List<MediaItem>>(), any(), any())
-        verify(controller, never()).prepare()
-    }
-
-    @Test
-    fun `test that setPlaySources clamps a start index outside the queue`() {
-        connected()
-        val items = listOf(mediaItem("1"), mediaItem("2"))
-
-        underTest.setPlaySources(items, 7)
-
-        verify(controller).setMediaItems(items, 1, 0L)
-    }
-
-    @Test
-    fun `test that setPlaySources clamps a negative start index to the first item`() {
-        connected()
-        val items = listOf(mediaItem("1"), mediaItem("2"))
-
-        underTest.setPlaySources(items, -1)
-
-        // The clamp has two sides; only testing the upper one lets the lower regress unseen.
-        verify(controller).setMediaItems(items, 0, 0L)
-    }
-
-    @Test
-    fun `test that setPlaySources grows the queue around the item already playing`() {
-        connected()
-        whenever(controller.mediaItemCount).thenReturn(1)
-        whenever(controller.currentMediaItem).thenReturn(mediaItem("2"))
-        whenever(controller.playbackState).thenReturn(Player.STATE_READY)
-        val items = listOf(mediaItem("1"), mediaItem("2"), mediaItem("3"))
-
-        underTest.setPlaySources(items, 1)
-
-        // setMediaItems resets the player to idle even when it lands on the item already on
-        // screen, which costs a visible re-buffer.
-        verify(controller, never()).setMediaItems(any<List<MediaItem>>(), any(), any())
-        verify(controller).addMediaItems(0, items.subList(0, 1))
-        verify(controller).addMediaItems(2, items.subList(2, 3))
-    }
-
-    @Test
-    fun `test that setPlaySources replaces the queue when the player is on a different item`() {
-        connected()
-        whenever(controller.mediaItemCount).thenReturn(1)
-        whenever(controller.currentMediaItem).thenReturn(mediaItem("9"))
-        whenever(controller.playbackState).thenReturn(Player.STATE_READY)
-        val items = listOf(mediaItem("1"), mediaItem("2"))
-
-        underTest.setPlaySources(items, 0)
-
-        verify(controller).setMediaItems(items, 0, 0L)
-        verify(controller, never()).addMediaItems(any<Int>(), any<List<MediaItem>>())
-    }
-
-    @Test
-    fun `test that setPlaySources replaces the queue when the player has not prepared the item`() {
-        connected()
-        whenever(controller.mediaItemCount).thenReturn(1)
-        whenever(controller.currentMediaItem).thenReturn(mediaItem("1"))
-        whenever(controller.playbackState).thenReturn(Player.STATE_IDLE)
-        val items = listOf(mediaItem("1"), mediaItem("2"))
-
-        underTest.setPlaySources(items, 0)
-
-        // Growing an idle timeline leaves the player idle: nothing would ever prepare it.
-        verify(controller).setMediaItems(items, 0, 0L)
-    }
-
-    @Test
     fun `test that play starts playback on the controller`() {
         connected()
 
@@ -631,8 +537,6 @@ internal class VideoMediaControllerFacadeTest {
         val future = mock<ListenableFuture<MediaController>>()
         underTest.controllerFuture = future
 
-        val items = listOf(mediaItem("123"))
-        underTest.setPlaySources(items, 0)
         underTest.play()
         underTest.attachSurface(textureView)
         underTest.onControllerConnected(future, controller)
@@ -640,8 +544,6 @@ internal class VideoMediaControllerFacadeTest {
         // Nothing retries these, so losing one leaves a player that never starts or never shows a
         // picture.
         verify(controller).setVideoTextureView(textureView)
-        verify(controller).setMediaItems(items, 0, 0L)
-        verify(controller).prepare()
         verify(controller).play()
     }
 
@@ -663,7 +565,6 @@ internal class VideoMediaControllerFacadeTest {
     fun `test that a failed connection reports the player as unavailable`() = runTest {
         val future = mock<ListenableFuture<MediaController>>()
         underTest.controllerFuture = future
-        underTest.setPlaySources(listOf(mediaItem("123")), 0)
         underTest.play()
         underTest.attachSurface(mock<TextureView>())
 
@@ -675,7 +576,6 @@ internal class VideoMediaControllerFacadeTest {
             assertThat(awaitItem().isPlayerUnavailable).isTrue()
         }
         underTest.onControllerConnected(future, controller)
-        verify(controller, never()).setMediaItems(any<List<MediaItem>>(), any(), any())
         verify(controller, never()).play()
         verify(controller, never()).setVideoTextureView(any())
     }

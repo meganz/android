@@ -26,8 +26,6 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterruptionGateway
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
-import mega.privacy.android.feature.mediaplayer.videoplayer.data.VideoPlayQueueBuilder
-import mega.privacy.android.feature.mediaplayer.videoplayer.data.model.VideoPlayQueue
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
@@ -48,7 +46,6 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     private val launchSourceHolder: VideoPlayerLaunchSourceHolder,
     private val gateway: VideoMediaControllerGateway,
     private val audioPlayerInterruption: AudioPlayerInterruptionGateway,
-    private val playQueueBuilder: VideoPlayQueueBuilder,
     private val httpServerStopUseCase: HttpServerStopUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
@@ -58,18 +55,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         fun create(launchId: String): VideoPlayerViewModel
     }
 
-    private var hasStartedPlayback = false
-    private var hasSetPlaySources = false
-
     /** Whether playback was running when the screen went away, and so should start again on return. */
     private var resumePlaybackOnReturn = false
-
-    /**
-     * Whether building the queue started the streaming server, which makes this player responsible
-     * for stopping it — on top of the launch's own `needStopHttpServer`, which covers the server
-     * whoever resolved the content URI started.
-     */
-    private var queueStartedStreamingServer = false
 
     /**
      * What the player was asked to play, read from the holder exactly once.
@@ -84,7 +71,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
      * the way of a ViewModel created before the route is ready to show anything.
      */
     private val launchSource: VideoPlayerLaunchSource? by lazy(LazyThreadSafetyMode.NONE) {
-        launchSourceHolder.consume(launchId)
+        launchSourceHolder.peek(launchId)
     }
 
     /**
@@ -274,58 +261,23 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     }
 
     /**
-     * Renders into [textureView], and starts playback the first time one exists.
+     * Renders into [textureView], and asks the player's service to prepare the launch.
      *
-     * Playback starts from here rather than from construction because there is nothing to watch
-     * until the picture has somewhere to go, and because the launch source is read on first use.
-     * A surface arriving again — a configuration change recreates it — re-attaches to the player
-     * that is already running instead of building the queue a second time.
+     * The ask is made from here rather than from construction because there is nothing to watch
+     * until the picture has somewhere to go. A surface arriving again — a configuration change
+     * recreates it — asks again, which the service answers with nothing when it has already
+     * prepared this launch, and with a rebuild when an earlier attempt failed.
      */
     fun onSurfaceReady(textureView: TextureView) {
         gateway.attachSurface(textureView)
-        if (hasStartedPlayback) return
 
         // Gated on the resolved decision rather than on the launch source, so that whether a
         // launch is playable is decided in exactly one place. Re-deriving it here would start
         // playback for a launch already rejected — an invalid handle, say, still carries a
         // content URI.
         if (resolvedState !is VideoPlayerUiState.Data) return
-        val source = launchSource ?: return
 
-        hasStartedPlayback = true
-        viewModelScope.launch {
-            playQueueBuilder(source)
-                .catch {
-                    Timber.e(it, "Failed to build the video play queue")
-                    // Released again so a surface arriving later can try once more. Nothing else
-                    // retries, and leaving it latched strands the screen on black for good.
-                    hasStartedPlayback = false
-                }
-                .collect(::applyQueue)
-        }
-    }
-
-    /**
-     * Hands a queue to the player, and starts playback on the first one to arrive.
-     *
-     * Called twice for one launch — the tapped video, then the queue around it — so play is only
-     * requested the first time. Asking again on the second would override a pause the user made in
-     * between, while the siblings were still being gathered.
-     */
-    private fun applyQueue(queue: VideoPlayQueue) {
-        // Recorded before anything else can fail: the server is already running by this point, and
-        // losing the fact that this player started it leaves it up for the rest of the process.
-        if (queue.startedStreamingServer) queueStartedStreamingServer = true
-
-        // Latched only once the player has taken a queue, so a failure on the first one leaves
-        // the next emission still counting as the first and still asking for playback.
-        val isFirst = !hasSetPlaySources
-        runCatching {
-            gateway.setPlaySources(queue.mediaItems, queue.currentIndex)
-            if (isFirst) gateway.play()
-        }
-            .onSuccess { hasSetPlaySources = true }
-            .onFailure { Timber.e(it, "Failed to hand the play queue to the player") }
+        gateway.prepareLaunch(launchId)
     }
 
     /** Stops rendering into the surface that is going away; playback itself continues. */
@@ -430,10 +382,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
      * The gateway is bound without a scope, so this ViewModel owns one player of its own and is
      * the only thing that can release it.
      *
-     * The streaming server goes down here too when this player owns it. Two things can have
-     * started it: whoever resolved the content URI, which the launch reports with
-     * `needStopHttpServer`, and building the queue, which needs the server to resolve the
-     * siblings' streams. Either way nothing else is left to stop it once the player closes.
+     * The streaming server goes down here only for a launch the service never took, which
+     * [reclaimLaunchSource] explains. The server a queue build starts belongs to the service,
+     * which stops it when it goes away.
      */
     override fun onCleared() {
         // Guarded separately so that a failure to release the player cannot also leave the
@@ -442,16 +393,32 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
             .onFailure { Timber.e(it, "Failed to release the video player") }
         runCatching { audioPlayerInterruption.resume() }
             .onFailure { Timber.e(it, "Failed to resume the audio player") }
-        stopStreamingServerIfOwned()
+        reclaimLaunchSource()
         super.onCleared()
     }
 
     /**
-     * Runs on the application scope rather than [viewModelScope], which is already cancelled by
-     * the time [onCleared] is called, so the suspending stop would never run.
+     * Takes back whatever the service never took, and releases what came with it.
+     *
+     * The service takes the holder's entry when it prepares the launch, and owns the streaming
+     * server from that moment. A launch the screen rejected, or one whose prepare never reached a
+     * connected player, is never taken — so nothing has moved, and this route is still the owner.
+     * Getting a source back here is exactly how we know that.
+     *
+     * Without this the entry would stay for the life of the process (the holder is a singleton
+     * keyed by a fresh id per launch, holding the content URI and node handles it exists to
+     * carry), and a server the launch handed over would never be stopped.
+     *
+     * A null is the ordinary case: the service took it, and owns the teardown.
      */
-    private fun stopStreamingServerIfOwned() {
-        if (launchSource?.needStopHttpServer != true && !queueStartedStreamingServer) return
+    private fun reclaimLaunchSource() {
+        val reclaimed = runCatching { launchSourceHolder.consume(launchId) }
+            .onFailure { Timber.e(it, "Failed to reclaim the launch source") }
+            .getOrNull()
+            ?: return
+        if (!reclaimed.needStopHttpServer) return
+        // On the application scope rather than [viewModelScope], which is already cancelled by the
+        // time [onCleared] runs, so the suspending stop would never get to execute.
         applicationScope.launch {
             runCatching { httpServerStopUseCase() }
                 .onFailure { Timber.e(it, "Failed to stop the streaming server") }

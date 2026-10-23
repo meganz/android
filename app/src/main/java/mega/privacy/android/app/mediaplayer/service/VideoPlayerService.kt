@@ -1,37 +1,112 @@
 package mega.privacy.android.app.mediaplayer.service
 
+import android.os.Bundle
+import androidx.annotation.MainThread
 import androidx.annotation.OptIn
+import androidx.annotation.VisibleForTesting
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import timber.log.Timber
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.feature.mediaplayer.videoplayer.data.VideoPlayQueueBuilder
+import mega.privacy.android.feature.mediaplayer.videoplayer.data.model.VideoPlayQueue
+import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
+import timber.log.Timber
 
 /**
- * Hosts the revamped video player's [ExoPlayer], so the player's lifetime stops being the
- * ViewModel's and background playback can be added later without moving it again.
+ * Hosts the revamped video player's [ExoPlayer] and everything that outlives the screen: the play
+ * queue built for a launch, and the streaming server that building it may start.
  *
  * **Bind-only, and silent.** Nothing sends this service a start Intent: callers reach it through a
- * `MediaController` built from its `SessionToken`. Notifications are suppressed by
- * [onUpdateNotification] alone, which is Media3's only route to its notification manager. The audio
- * player is a started foreground service and needs its placeholder-notification machinery for the
+ * `MediaController` built from its `SessionToken`, and ask it to prepare a launch with the
+ * [COMMAND_PREPARE_LAUNCH] session command. Notifications are suppressed by [onUpdateNotification]
+ * alone, which is Media3's only route to its notification manager. The audio player is a started
+ * foreground service and needs its placeholder-notification machinery for the
  * `startForegroundService` contract; none of that belongs here.
  *
  * The manifest entry still declares the `MediaSessionService` intent filter even though nothing
  * dispatches that action to it: `SessionToken` resolves a `ComponentName` by querying the manifest
  * for that action, and without it the token cannot be constructed at all.
  *
- * Playback therefore behaves exactly as it did when the ViewModel owned the player: Media3 destroys
- * a bound service once no controller is attached and its sessions are released, so leaving the
- * player stops playback. No notification, no foreground, no background playback — yet.
+ * Playback still stops when the player screen goes away, because Media3 destroys a bound service
+ * once no controller is attached and its sessions are released. No notification, no foreground,
+ * no background playback — yet. What has changed is ownership: the queue and the streaming server
+ * belong here rather than to a ViewModel, so adding background playback later is a change to this
+ * service's lifecycle alone.
  */
 @OptIn(UnstableApi::class)
+@AndroidEntryPoint
 class VideoPlayerService : MediaSessionService() {
+
+    @Inject
+    lateinit var launchSourceHolder: VideoPlayerLaunchSourceHolder
+
+    @Inject
+    lateinit var playQueueBuilder: VideoPlayQueueBuilder
+
+    @Inject
+    lateinit var httpServerStopUseCase: HttpServerStopUseCase
+
+    /**
+     * Stopping the streaming server has to finish after this service is gone, so it cannot run on
+     * [lifecycleScope], which is cancelled before `onDestroy` returns.
+     */
+    @Inject
+    @ApplicationScope
+    lateinit var applicationScope: CoroutineScope
 
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+
+    /** The queue being built. Held so a second prepare replaces the first rather than racing it. */
+    private var queueJob: Job? = null
+
+    /** Which launch this service has already prepared, so a reconnect does not rebuild the queue. */
+    private var preparedLaunchId: String? = null
+
+    /**
+     * The controller that asked for [preparedLaunchId], so that its disconnect can be told apart
+     * from any other controller leaving. Media3 connects controllers of its own for the
+     * notification and the system UI, so counting what is left attached would not say whether the
+     * screen is gone.
+     */
+    private var preparingController: MediaSession.ControllerInfo? = null
+
+    /**
+     * The launch last taken from the holder, with the id it was taken for.
+     *
+     * The holder gives a source out once, so without keeping it a build that fails has nothing
+     * left to retry from: the entry is gone and the screen stays black for good. Held as one
+     * value because the id is only meaningful as the one this source belongs to.
+     */
+    private var takenLaunch: Pair<String, VideoPlayerLaunchSource>? = null
+
+    /**
+     * Whether this service is responsible for stopping the streaming server when it goes away.
+     *
+     * Two things can have started it: whoever resolved the content URI, which the launch reports
+     * with `needStopHttpServer`, and building the queue, which needs the server to resolve the
+     * siblings' streams.
+     */
+    private var ownsStreamingServer = false
 
     override fun onCreate() {
         super.onCreate()
@@ -49,17 +124,7 @@ class VideoPlayerService : MediaSessionService() {
         player = exoPlayer
         mediaSession = MediaSession.Builder(this, exoPlayer)
             .setId(SESSION_ID)
-            .setCallback(object : MediaSession.Callback {
-                override fun onConnect(
-                    session: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                ): MediaSession.ConnectionResult =
-                    if (controller.packageName == packageName) {
-                        super.onConnect(session, controller)
-                    } else {
-                        MediaSession.ConnectionResult.reject()
-                    }
-            })
+            .setCallback(SessionCallback())
             .build()
     }
 
@@ -74,6 +139,9 @@ class VideoPlayerService : MediaSessionService() {
     override fun onUpdateNotification(session: MediaSession, startInForeground: Boolean) = Unit
 
     override fun onDestroy() {
+        queueJob?.cancel()
+        queueJob = null
+        preparingController = null
         // Released separately so a failure to release one cannot leave the other held.
         runCatching { mediaSession?.release() }
             .onFailure { Timber.e(it, "Failed to release the video player's MediaSession") }
@@ -81,10 +149,178 @@ class VideoPlayerService : MediaSessionService() {
         runCatching { player?.release() }
             .onFailure { Timber.e(it, "Failed to release the video player") }
         player = null
+        stopStreamingServerIfOwned()
         super.onDestroy()
     }
 
-    private companion object {
+    /**
+     * Builds the queue for [launchId] and hands it to the player.
+     *
+     * The builder emits twice — the tapped video on its own so playback can start, then the whole
+     * queue around it — and both emissions come through here. Playback is requested on the first
+     * one the player actually takes: asking again on a later one would override a pause the user
+     * made while the siblings were still being gathered.
+     *
+     * Asking for a launch already prepared does nothing, so the owner may ask as often as it
+     * likes. A build that failed leaves nothing prepared, which is what makes the next ask retry.
+     */
+    @MainThread
+    private fun prepareLaunch(launchId: String): Boolean {
+        if (preparedLaunchId == launchId) return true
+        val source = sourceFor(launchId) ?: run {
+            Timber.w("No launch source stored for $launchId")
+            return false
+        }
+        preparedLaunchId = launchId
+        if (source.needStopHttpServer) ownsStreamingServer = true
+
+        queueJob?.cancel()
+        var hasPlayed = false
+        var hasApplied = false
+        queueJob = lifecycleScope.launch {
+            playQueueBuilder(source)
+                .catch { Timber.e(it, "Failed to build the video play queue") }
+                .collect { queue ->
+                    // Playback is requested on the first queue the player actually takes, so a
+                    // failure on the first emission leaves the next one still asking for it.
+                    val startPlayback = !hasPlayed
+                    if (applyQueue(queue, startPlayback)) {
+                        hasApplied = true
+                        if (startPlayback) hasPlayed = true
+                    }
+                }
+            // Released again so the next ask rebuilds, whether the builder failed or every queue
+            // it produced failed to reach the player. Nothing else retries, and leaving it
+            // latched strands the screen on black for good. Only this job's own launch is
+            // released: the builder completes on the IO dispatcher, so this line runs a dispatch
+            // later and a newer launch may already be latched by then.
+            if (!hasApplied && preparedLaunchId == launchId) preparedLaunchId = null
+        }
+        return true
+    }
+
+    /**
+     * The launch for [launchId], taken from the holder the first time and kept after that so a
+     * rebuild has something to work from.
+     */
+    @MainThread
+    private fun sourceFor(launchId: String): VideoPlayerLaunchSource? {
+        takenLaunch?.let { (takenId, source) -> if (takenId == launchId) return source }
+        return launchSourceHolder.consume(launchId)?.also { takenLaunch = launchId to it }
+    }
+
+    /** @return whether the player took the queue. */
+    @MainThread
+    private fun applyQueue(queue: VideoPlayQueue, startPlayback: Boolean): Boolean {
+        // Recorded before anything else can fail: the server is already running by this point, and
+        // losing the fact that this player started it leaves it up for the rest of the process.
+        if (queue.startedStreamingServer) ownsStreamingServer = true
+        val currentPlayer = player ?: return false
+        return runCatching {
+            applyVideoSources(currentPlayer, queue.mediaItems, queue.currentIndex)
+            if (startPlayback) currentPlayer.play()
+        }
+            .onFailure { Timber.e(it, "Failed to hand the play queue to the player") }
+            .isSuccess
+    }
+
+    /**
+     * Drops the launch once the screen that asked for it is gone.
+     *
+     * Media3 destroys this service when no controller is left attached, but it does so
+     * asynchronously after the unbind, and the queue is built on [lifecycleScope] rather than on
+     * the screen's scope. Left to run, a build still in flight would reach [applyQueue] inside
+     * that window and start playing to nobody. Before the queue moved here it was cancelled with
+     * the screen, so nothing had to close this window.
+     *
+     * The streaming server is deliberately not released here: whoever started it still needs it
+     * stopped, which [onDestroy] does.
+     */
+    @MainThread
+    private fun abandonLaunch() {
+        preparingController = null
+        queueJob?.cancel()
+        queueJob = null
+        // Cleared so a controller that connects later rebuilds from the launch still held in
+        // takenLaunch rather than finding this one latched and showing black.
+        preparedLaunchId = null
+        // Emptied as well as paused. The session stays active until the service is destroyed, and
+        // it is this process's most recent one, so a headset or bluetooth play button still routes
+        // here — with no notification to stop it, because this service publishes none. Nothing
+        // plays from an empty timeline.
+        runCatching {
+            player?.pause()
+            player?.clearMediaItems()
+        }.onFailure { Timber.e(it, "Failed to stop the video player after the screen left") }
+    }
+
+    @MainThread
+    private fun stopStreamingServerIfOwned() {
+        if (!ownsStreamingServer) return
+        ownsStreamingServer = false
+        applicationScope.launch {
+            runCatching { httpServerStopUseCase() }
+                .onFailure { Timber.e(it, "Failed to stop the streaming server") }
+        }
+    }
+
+    private inner class SessionCallback : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult =
+            if (controller.packageName == packageName) {
+                // The default result does not carry custom commands, so prepare would be rejected
+                // before it reached onCustomCommand.
+                MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(
+                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                            .add(SessionCommand(COMMAND_PREPARE_LAUNCH, Bundle.EMPTY))
+                            .build()
+                    )
+                    .build()
+            } else {
+                MediaSession.ConnectionResult.reject()
+            }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != COMMAND_PREPARE_LAUNCH) {
+                return super.onCustomCommand(session, controller, customCommand, args)
+            }
+            val launchId = args.getString(KEY_LAUNCH_ID)
+            if (launchId.isNullOrEmpty()) {
+                Timber.w("Prepare command carried no launch id")
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+            }
+            preparingController = controller
+            val result = if (prepareLaunch(launchId)) {
+                SessionResult.RESULT_SUCCESS
+            } else {
+                SessionResult.RESULT_ERROR_BAD_VALUE
+            }
+            return Futures.immediateFuture(SessionResult(result))
+        }
+
+        override fun onDisconnected(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ) {
+            if (controller == preparingController) abandonLaunch()
+        }
+    }
+
+    internal companion object {
+        /** Custom session command asking this service to build and play the queue for a launch. */
+        const val COMMAND_PREPARE_LAUNCH = "mega.video_player.PREPARE_LAUNCH"
+
+        /** Bundle key carrying the launch id of [COMMAND_PREPARE_LAUNCH]. */
+        const val KEY_LAUNCH_ID = "launch_id"
+
         /**
          * Distinguishes this session from the audio player's.
          *
@@ -104,4 +340,42 @@ class VideoPlayerService : MediaSessionService() {
          */
         private val SEEK_INCREMENT = 15.seconds
     }
+}
+
+/**
+ * Grows the timeline around the item already playing when it can, and replaces it otherwise.
+ *
+ * `setMediaItems` resets the player to idle even when the item it lands on is the one already on
+ * screen, which costs a re-buffer and a visible stall. The full queue normally arrives while the
+ * tapped video is playing alone, so the siblings go in around it with `addMediaItems` instead and
+ * nothing on screen changes. The replacement path is still needed for the first call, and for a
+ * rebuild that moves the player onto a different item.
+ *
+ * Top-level rather than a member so the branch it picks can be tested against a mock [Player],
+ * the way [buildAudioMediaSourceFactory] is for the audio player. It reads nothing but its
+ * arguments. [VideoPlayerService] calls it on the main thread.
+ */
+@VisibleForTesting
+internal fun applyVideoSources(target: Player, mediaItems: List<MediaItem>, startIndex: Int) {
+    if (mediaItems.isEmpty()) return
+    val index = startIndex.coerceIn(0, mediaItems.lastIndex)
+    // Clamping keeps the player alive, but an index this far off is a caller bug — a stale one
+    // from a queue that has since been rebuilt, say — and silently starting the wrong video would
+    // hide it.
+    if (index != startIndex) {
+        Timber.w("Start index $startIndex is outside a queue of ${mediaItems.size}; using $index")
+    }
+    if (target.mediaItemCount == 1 &&
+        target.currentMediaItem?.mediaId == mediaItems[index].mediaId &&
+        target.playbackState != Player.STATE_IDLE
+    ) {
+        if (index > 0) target.addMediaItems(0, mediaItems.subList(0, index))
+        val afterCurrent = index + 1
+        if (afterCurrent < mediaItems.size) {
+            target.addMediaItems(afterCurrent, mediaItems.subList(afterCurrent, mediaItems.size))
+        }
+        return
+    }
+    target.setMediaItems(mediaItems, index, 0L)
+    target.prepare()
 }
