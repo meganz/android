@@ -20,19 +20,22 @@ internal class IncomingCallAlertModeFacade @Inject constructor(
                 audioManager.mode == AudioManager.MODE_IN_COMMUNICATION
         return when (audioManager.ringerMode) {
             AudioManager.RINGER_MODE_NORMAL -> IncomingCallAlertMode(
-                playRingtone = true,
+                playRingtone = !isInCall,
+                playCallWaitingTone = isInCall,
                 vibrate = !isInCall,
                 requestAudioFocus = !isInCall,
             )
 
             AudioManager.RINGER_MODE_VIBRATE -> IncomingCallAlertMode(
                 playRingtone = false,
+                playCallWaitingTone = false,
                 vibrate = !isInCall,
                 requestAudioFocus = false,
             )
 
             else -> IncomingCallAlertMode(
                 playRingtone = false,
+                playCallWaitingTone = false,
                 vibrate = false,
                 requestAudioFocus = false,
             )

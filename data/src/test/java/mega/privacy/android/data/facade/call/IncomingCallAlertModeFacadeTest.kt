@@ -31,6 +31,7 @@ class IncomingCallAlertModeFacadeTest {
         ringerMode: Int,
         audioMode: Int,
         playRingtone: Boolean,
+        playCallWaitingTone: Boolean,
         vibrate: Boolean,
         requestAudioFocus: Boolean,
     ) {
@@ -40,6 +41,7 @@ class IncomingCallAlertModeFacadeTest {
         assertThat(underTest.getAlertMode()).isEqualTo(
             IncomingCallAlertMode(
                 playRingtone = playRingtone,
+                playCallWaitingTone = playCallWaitingTone,
                 vibrate = vibrate,
                 requestAudioFocus = requestAudioFocus,
             )
@@ -51,12 +53,14 @@ class IncomingCallAlertModeFacadeTest {
             AudioManager.RINGER_MODE_NORMAL,
             AudioManager.MODE_NORMAL,
             true,
+            false,
             true,
             true,
         ),
         Arguments.of(
             AudioManager.RINGER_MODE_NORMAL,
             AudioManager.MODE_IN_COMMUNICATION,
+            false,
             true,
             false,
             false,
@@ -64,6 +68,7 @@ class IncomingCallAlertModeFacadeTest {
         Arguments.of(
             AudioManager.RINGER_MODE_NORMAL,
             AudioManager.MODE_IN_CALL,
+            false,
             true,
             false,
             false,
@@ -71,6 +76,7 @@ class IncomingCallAlertModeFacadeTest {
         Arguments.of(
             AudioManager.RINGER_MODE_VIBRATE,
             AudioManager.MODE_NORMAL,
+            false,
             false,
             true,
             false,
@@ -81,10 +87,20 @@ class IncomingCallAlertModeFacadeTest {
             false,
             false,
             false,
+            false,
         ),
         Arguments.of(
             AudioManager.RINGER_MODE_SILENT,
             AudioManager.MODE_NORMAL,
+            false,
+            false,
+            false,
+            false,
+        ),
+        Arguments.of(
+            AudioManager.RINGER_MODE_SILENT,
+            AudioManager.MODE_IN_COMMUNICATION,
+            false,
             false,
             false,
             false,

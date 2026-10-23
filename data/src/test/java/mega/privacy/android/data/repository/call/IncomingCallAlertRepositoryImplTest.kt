@@ -10,6 +10,8 @@ import mega.privacy.android.data.gateway.call.IncomingCallAlertModeGateway
 import mega.privacy.android.data.gateway.call.IncomingCallRingtoneGateway
 import mega.privacy.android.data.gateway.call.IncomingCallSilenceTriggerGateway
 import mega.privacy.android.data.gateway.call.IncomingCallVibrationGateway
+import mega.privacy.android.domain.entity.call.CallTone
+import mega.privacy.android.domain.repository.CallSoundRepository
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -33,12 +35,24 @@ class IncomingCallAlertRepositoryImplTest {
     private val incomingCallRingtoneGateway = mock<IncomingCallRingtoneGateway>()
     private val incomingCallVibrationGateway = mock<IncomingCallVibrationGateway>()
     private val incomingCallSilenceTriggerGateway = mock<IncomingCallSilenceTriggerGateway>()
+    private val callSoundRepository = mock<CallSoundRepository>()
 
     private lateinit var applicationScope: CoroutineScope
     private lateinit var silenceTriggers: MutableSharedFlow<Unit>
 
-    private val ringAndVibrate =
-        IncomingCallAlertMode(playRingtone = true, vibrate = true, requestAudioFocus = true)
+    private val ringAndVibrate = IncomingCallAlertMode(
+        playRingtone = true,
+        playCallWaitingTone = false,
+        vibrate = true,
+        requestAudioFocus = true,
+    )
+
+    private val callWaiting = IncomingCallAlertMode(
+        playRingtone = false,
+        playCallWaitingTone = true,
+        vibrate = false,
+        requestAudioFocus = false,
+    )
 
     @BeforeEach
     fun setUp() {
@@ -47,6 +61,7 @@ class IncomingCallAlertRepositoryImplTest {
             incomingCallRingtoneGateway,
             incomingCallVibrationGateway,
             incomingCallSilenceTriggerGateway,
+            callSoundRepository,
         )
         silenceTriggers = MutableSharedFlow()
         whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(ringAndVibrate)
@@ -57,6 +72,7 @@ class IncomingCallAlertRepositoryImplTest {
             incomingCallRingtoneGateway = incomingCallRingtoneGateway,
             incomingCallVibrationGateway = incomingCallVibrationGateway,
             incomingCallSilenceTriggerGateway = incomingCallSilenceTriggerGateway,
+            callSoundRepository = callSoundRepository,
             applicationScope = applicationScope,
             ioDispatcher = UnconfinedTestDispatcher(),
         )
@@ -76,38 +92,109 @@ class IncomingCallAlertRepositoryImplTest {
     }
 
     @Test
-    fun `test that startAlert plays the ringtone without audio focus and does not vibrate when the mode is in call`() {
-        whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(
-            IncomingCallAlertMode(playRingtone = true, vibrate = false, requestAudioFocus = false)
-        )
+    fun `test that startAlert does not start the call-waiting tone when the ringtone plays`() {
+        underTest.startAlert(CHAT_ID)
+
+        verify(callSoundRepository, never()).startTone(any())
+    }
+
+    @Test
+    fun `test that startAlert starts the call-waiting tone instead of the ringtone when the mode is call waiting`() {
+        whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(callWaiting)
 
         underTest.startAlert(CHAT_ID)
 
-        verify(incomingCallRingtoneGateway).play(requestAudioFocus = false)
+        verify(callSoundRepository).startTone(CallTone.CallWaiting)
+        verify(incomingCallRingtoneGateway, never()).play(any())
         verify(incomingCallVibrationGateway, never()).vibrate()
+    }
+
+    @Test
+    fun `test that silenceAlert stops the call-waiting tone when the mode is call waiting`() {
+        whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(callWaiting)
+        underTest.startAlert(CHAT_ID)
+
+        underTest.silenceAlert()
+
+        verify(callSoundRepository).stopTone(CallTone.CallWaiting)
+    }
+
+    @Test
+    fun `test that ignoreAlert stops the call-waiting tone when the mode is call waiting`() {
+        whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(callWaiting)
+        underTest.startAlert(CHAT_ID)
+
+        underTest.ignoreAlert(CHAT_ID)
+
+        verify(callSoundRepository).stopTone(CallTone.CallWaiting)
+    }
+
+    @Test
+    fun `test that stopAlert stops the call-waiting tone when the mode is call waiting`() {
+        whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(callWaiting)
+        underTest.startAlert(CHAT_ID)
+
+        underTest.stopAlert(CHAT_ID)
+
+        verify(callSoundRepository).stopTone(CallTone.CallWaiting)
+    }
+
+    @Test
+    fun `test that startAlert stops the call-waiting tone before it starts the alert of another chat`() {
+        whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(callWaiting)
+        underTest.startAlert(CHAT_ID)
+
+        underTest.startAlert(OTHER_CHAT_ID)
+
+        inOrder(callSoundRepository) {
+            verify(callSoundRepository).startTone(CallTone.CallWaiting)
+            verify(callSoundRepository).stopTone(CallTone.CallWaiting)
+            verify(callSoundRepository).startTone(CallTone.CallWaiting)
+        }
+    }
+
+    @Test
+    fun `test that startAlert does not stop the call-waiting tone when the alert continues`() {
+        whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(callWaiting)
+
+        underTest.startAlert(CHAT_ID)
+
+        verify(callSoundRepository, never()).stopTone(any())
     }
 
     @Test
     fun `test that startAlert only vibrates when the mode is vibrate`() {
         whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(
-            IncomingCallAlertMode(playRingtone = false, vibrate = true, requestAudioFocus = false)
+            IncomingCallAlertMode(
+                playRingtone = false,
+                playCallWaitingTone = false,
+                vibrate = true,
+                requestAudioFocus = false,
+            )
         )
 
         underTest.startAlert(CHAT_ID)
 
         verify(incomingCallRingtoneGateway, never()).play(any())
+        verify(callSoundRepository, never()).startTone(any())
         verify(incomingCallVibrationGateway).vibrate()
     }
 
     @Test
     fun `test that startAlert does nothing when the mode is silent`() {
         whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(
-            IncomingCallAlertMode(playRingtone = false, vibrate = false, requestAudioFocus = false)
+            IncomingCallAlertMode(
+                playRingtone = false,
+                playCallWaitingTone = false,
+                vibrate = false,
+                requestAudioFocus = false,
+            )
         )
 
         underTest.startAlert(CHAT_ID)
 
         verify(incomingCallRingtoneGateway, never()).play(any())
+        verify(callSoundRepository, never()).startTone(any())
         verify(incomingCallVibrationGateway, never()).vibrate()
         verifyNoInteractions(incomingCallSilenceTriggerGateway)
     }

@@ -14,25 +14,29 @@ import mega.privacy.android.data.gateway.call.IncomingCallAlertModeGateway
 import mega.privacy.android.data.gateway.call.IncomingCallRingtoneGateway
 import mega.privacy.android.data.gateway.call.IncomingCallSilenceTriggerGateway
 import mega.privacy.android.data.gateway.call.IncomingCallVibrationGateway
+import mega.privacy.android.domain.entity.call.CallTone
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
+import mega.privacy.android.domain.repository.CallSoundRepository
 import mega.privacy.android.domain.repository.IncomingCallAlertRepository
 import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * [IncomingCallAlertRepository] implementation that plays the ringtone and vibrates.
+ * [IncomingCallAlertRepository] implementation that plays the ringtone and vibrates. While the
+ * device is in a call, it plays the [CallTone.CallWaiting] tone with [CallSoundRepository] instead.
  *
  * The public functions only change [alertState]. One coroutine applies each new alerting chat to
  * the platform, so the platform calls run in the order of the requests and never overlap. When the
  * alerting chat changes, the coroutine cancels the work for the previous chat and stops its
- * ringtone and vibration before it applies the new chat.
+ * ringtone, call-waiting tone and vibration before it applies the new chat.
  */
 internal class IncomingCallAlertRepositoryImpl @Inject constructor(
     private val incomingCallAlertModeGateway: IncomingCallAlertModeGateway,
     private val incomingCallRingtoneGateway: IncomingCallRingtoneGateway,
     private val incomingCallVibrationGateway: IncomingCallVibrationGateway,
     private val incomingCallSilenceTriggerGateway: IncomingCallSilenceTriggerGateway,
+    private val callSoundRepository: CallSoundRepository,
     @ApplicationScope applicationScope: CoroutineScope,
     @IoDispatcher ioDispatcher: CoroutineDispatcher,
 ) : IncomingCallAlertRepository {
@@ -83,6 +87,7 @@ internal class IncomingCallAlertRepositoryImpl @Inject constructor(
             if (mode.playRingtone) {
                 incomingCallRingtoneGateway.play(requestAudioFocus = mode.requestAudioFocus)
             }
+            if (mode.playCallWaitingTone) callSoundRepository.startTone(CallTone.CallWaiting)
             if (mode.vibrate) incomingCallVibrationGateway.vibrate()
             incomingCallSilenceTriggerGateway.monitorSilenceTriggers().first()
             alertState.update { state ->
@@ -94,6 +99,7 @@ internal class IncomingCallAlertRepositoryImpl @Inject constructor(
             Timber.e(e, "Incoming call alert failed")
         } finally {
             incomingCallRingtoneGateway.stop()
+            callSoundRepository.stopTone(CallTone.CallWaiting)
             incomingCallVibrationGateway.cancel()
         }
     }
