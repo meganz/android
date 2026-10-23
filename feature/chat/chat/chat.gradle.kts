@@ -52,6 +52,7 @@ dependencies {
     implementation(androidx.navigation3.runtime)
     implementation(androidx.navigation3.ui)
     implementation(androidx.paging.core)
+    implementation(androidx.paging.compose)
     implementation(lib.logging.timber)
 
     //test
@@ -62,6 +63,7 @@ dependencies {
     testImplementation(testlib.bundles.unit.test)
     testImplementation(testlib.bundles.junit5.api)
     testImplementation(google.hilt.android.test)
+    testImplementation(androidx.paging.testing)
     testRuntimeOnly(testlib.junit.jupiter.engine)
 
     // screenshot tests
