@@ -4667,4 +4667,20 @@
     <string name="general_speaker_on">Your speaker is turned on</string>
     <!-- Snackbar shown before or during a meeting when the call audio moves to the earpiece without a tap of the user, for example when the user disconnects a headset -->
     <string name="general_speaker_off">Your speaker is turned off</string>
+    <!-- Folder options menu item that pins a shortcut to the folder on the device Home screen -->
+    <string name="node_options_add_to_home_screen">Add to Home screen</string>
+    <!-- Error shown when the launcher refuses to add a folder shortcut to the Home screen -->
+    <string name="add_to_home_screen_error">Couldn’t add shortcut to Home screen</string>
+    <!-- Confirmation shown after the launcher has added a folder shortcut to the Home screen -->
+    <string name="add_to_home_screen_success">Added to your Home screen</string>
+    <!-- Message shown when a Home screen shortcut points to a folder that was permanently deleted or is no longer accessible -->
+    <string name="folder_shortcut_unavailable">This folder is no longer available</string>
+    <!-- Message shown when a Home screen shortcut points to a folder that belongs to a different MEGA account than the one currently logged in -->
+    <string name="folder_shortcut_other_account">This folder belongs to another MEGA account. Log out and log in to that account to open it.</string>
+    <!-- Title of the dialog shown on Xiaomi devices when the system blocks the app from adding Home screen shortcuts -->
+    <string name="home_screen_shortcut_permission_dialog_title">Allow Home screen shortcuts</string>
+    <!-- Body of the dialog shown on Xiaomi devices when the system blocks the app from adding Home screen shortcuts -->
+    <string name="home_screen_shortcut_permission_dialog_message">Your device doesn’t allow MEGA to add shortcuts to the Home screen. Allow this permission for MEGA in Settings, then try again.</string>
+    <!-- Button on the Home screen shortcut permission dialog that opens the system permission page for the app -->
+    <string name="home_screen_shortcut_permission_dialog_open_settings">Open Settings</string>
 </resources>

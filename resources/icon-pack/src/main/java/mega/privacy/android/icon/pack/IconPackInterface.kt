@@ -262,6 +262,7 @@ interface IconPackInterface {
                 val SlashCircle: ImageVector
                 val SlidersHorizontal01: ImageVector
                 val SlidersVertical02: ImageVector
+                val SmartphoneIncoming: ImageVector
                 val Speedometer: ImageVector
                 val Square: ImageVector
                 val Star: ImageVector

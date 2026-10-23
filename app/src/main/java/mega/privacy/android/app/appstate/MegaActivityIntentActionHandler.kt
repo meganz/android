@@ -18,15 +18,25 @@ import mega.privacy.android.app.appstate.incoming.RejectReason
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOption
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOptionsBottomSheetNavKey
+import mega.privacy.android.core.nodecomponents.shortcut.FolderShortcutManager
+import mega.privacy.android.core.nodecomponents.shortcut.FolderShortcutManager.Companion.accountHandle
 import mega.privacy.android.core.sharedcomponents.parcelable
 import mega.privacy.android.core.sharedcomponents.parcelableArrayList
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.root.RefreshEvent
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
+import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.network.GetCurrentConnectivityStateUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeLocationUseCase
 import mega.privacy.android.navigation.ACTION_PENDING_DEEP_LINK
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.navigation.destination.ChatListNavKey
+import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.DeepLinksDialogNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.ShareTextToMegaNavKey
@@ -45,9 +55,15 @@ class MegaActivityIntentActionHandler @Inject constructor(
     private val snackbarEventQueue: SnackbarEventQueue,
     private val getCurrentConnectivityStateUseCase: GetCurrentConnectivityStateUseCase,
     private val incomingRequestRouter: IncomingRequestRouter,
+    private val rootNodeExistsUseCase: RootNodeExistsUseCase,
+    private val getNodeByIdUseCase: GetNodeByIdUseCase,
+    private val getMyUserHandleUseCase: GetMyUserHandleUseCase,
+    private val getNodeLocationUseCase: GetNodeLocationUseCase,
+    private val folderShortcutManager: FolderShortcutManager,
 ) {
 
     private var pendingRequest: IncomingRequest? = null
+    private var pendingFolderShortcut: PendingFolderShortcut? = null
 
     /**
      * Save the pending request from the current intent before it gets overwritten by a new intent.
@@ -63,6 +79,12 @@ class MegaActivityIntentActionHandler @Inject constructor(
      */
     fun savePendingDeepLinkToBundle(outState: Bundle) {
         pendingRequest?.let { outState.putParcelable(EXTRA_PENDING_REQUEST, it) }
+        pendingFolderShortcut?.let {
+            outState.putLong(EXTRA_PENDING_FOLDER_SHORTCUT_HANDLE, it.folderHandle)
+            it.accountHandle?.let { accountHandle ->
+                outState.putLong(EXTRA_PENDING_FOLDER_SHORTCUT_ACCOUNT, accountHandle)
+            }
+        }
     }
 
     /**
@@ -70,6 +92,15 @@ class MegaActivityIntentActionHandler @Inject constructor(
      */
     fun restorePendingDeepLinkFromBundle(savedInstanceState: Bundle?) {
         pendingRequest = savedInstanceState?.parcelable(EXTRA_PENDING_REQUEST)
+        pendingFolderShortcut = savedInstanceState
+            ?.takeIf { it.containsKey(EXTRA_PENDING_FOLDER_SHORTCUT_HANDLE) }
+            ?.let {
+                PendingFolderShortcut(
+                    folderHandle = it.getLong(EXTRA_PENDING_FOLDER_SHORTCUT_HANDLE),
+                    accountHandle = it.takeIf { it.containsKey(EXTRA_PENDING_FOLDER_SHORTCUT_ACCOUNT) }
+                        ?.getLong(EXTRA_PENDING_FOLDER_SHORTCUT_ACCOUNT),
+                )
+            }
     }
 
     /**
@@ -78,6 +109,10 @@ class MegaActivityIntentActionHandler @Inject constructor(
      */
     suspend fun handlePendingDeepLinks(intent: Intent, rootNodeExists: Boolean) {
         if (!rootNodeExists) return
+        pendingFolderShortcut?.let {
+            pendingFolderShortcut = null
+            openFolderShortcut(it)
+        }
         val currentRequest = if (isPendingDeepLinkAction(intent)) {
             incomingRequestRouter.fromIntent(intent).also {
                 intent.action = null
@@ -134,6 +169,25 @@ class MegaActivityIntentActionHandler @Inject constructor(
                 }
                 intent.action = null
                 intent.removeExtra(Intent.EXTRA_STREAM)
+            }
+
+            FolderShortcutManager.ACTION_OPEN_FOLDER -> {
+                Timber.d("Shortcut open folder action received")
+                val handle = intent.getLongExtra(FolderShortcutManager.EXTRA_FOLDER_HANDLE, -1L)
+                val shortcut = PendingFolderShortcut(
+                    folderHandle = handle,
+                    accountHandle = intent.accountHandle(),
+                )
+                intent.action = null
+                intent.removeExtra(FolderShortcutManager.EXTRA_FOLDER_HANDLE)
+                intent.removeExtra(FolderShortcutManager.EXTRA_ACCOUNT_HANDLE)
+                if (handle != -1L) {
+                    if (rootNodeExistsUseCase()) {
+                        openFolderShortcut(shortcut)
+                    } else {
+                        pendingFolderShortcut = shortcut
+                    }
+                }
             }
 
             Constants.ACTION_SHORTCUT_UPLOAD -> {
@@ -271,6 +325,50 @@ class MegaActivityIntentActionHandler @Inject constructor(
         }
     }
 
+    /**
+     * Opens the folder that [shortcut] points to. A shortcut from another account stays enabled,
+     * because its folder still exists once the user logs in to that account again. A folder in the
+     * Rubbish Bin opens like any other folder; only a folder that no longer exists disables the
+     * shortcut.
+     */
+    private suspend fun openFolderShortcut(shortcut: PendingFolderShortcut) {
+        if (shortcut.belongsToAnotherAccount()) {
+            snackbarEventQueue.queueMessage(sharedR.string.folder_shortcut_other_account)
+            return
+        }
+        val nodeId = NodeId(shortcut.folderHandle)
+        val folder = runCatching { getNodeByIdUseCase(nodeId) }.getOrNull() as? TypedFolderNode
+        if (folder == null) {
+            snackbarEventQueue.queueMessage(sharedR.string.folder_shortcut_unavailable)
+            runCatching { folderShortcutManager.disable(nodeId) }
+                .onFailure { Timber.e(it, "Could not disable the folder shortcut") }
+            return
+        }
+        runCatching { folderShortcutManager.syncLabel(folder) }
+            .onFailure { Timber.e(it, "Could not refresh the folder shortcut label") }
+        val nodeSourceType = runCatching { getNodeLocationUseCase(folder).nodeSourceType }
+            .getOrDefault(NodeSourceType.CLOUD_DRIVE)
+        navigationEventQueue.emit(
+            CloudDriveNavKey(
+                nodeHandle = shortcut.folderHandle,
+                nodeName = folder.name,
+                nodeSourceType = nodeSourceType,
+            )
+        )
+    }
+
+    private suspend fun PendingFolderShortcut.belongsToAnotherAccount(): Boolean {
+        val pinnedFrom = accountHandle ?: return false
+        return runCatching { getMyUserHandleUseCase() }
+            .map { it != pinnedFrom }
+            .getOrDefault(false)
+    }
+
+    private data class PendingFolderShortcut(
+        val folderHandle: Long,
+        val accountHandle: Long?,
+    )
+
     private suspend fun handleIfConnected(action: suspend () -> Unit) {
         if (getCurrentConnectivityStateUseCase().connected) {
             action()
@@ -281,5 +379,7 @@ class MegaActivityIntentActionHandler @Inject constructor(
 
     companion object {
         private const val EXTRA_PENDING_REQUEST = "pendingRequest"
+        private const val EXTRA_PENDING_FOLDER_SHORTCUT_HANDLE = "pendingFolderShortcutHandle"
+        private const val EXTRA_PENDING_FOLDER_SHORTCUT_ACCOUNT = "pendingFolderShortcutAccount"
     }
 }

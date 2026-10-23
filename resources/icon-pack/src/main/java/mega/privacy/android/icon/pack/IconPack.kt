@@ -161,6 +161,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineShieldLiteI
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSlashCircleImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSlidersHorizontal01ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSlidersVertical02ImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSmartphoneIncomingImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSpeedometerImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSquareImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineStarImageVector
@@ -696,6 +697,9 @@ public object IconPack : IconPackInterface {
 
                 override val SlidersVertical02: ImageVector by
                         lazy { createMediumThinOutlineSlidersVertical02ImageVector() }
+
+                override val SmartphoneIncoming: ImageVector by
+                        lazy { createMediumThinOutlineSmartphoneIncomingImageVector() }
 
                 override val Speedometer: ImageVector by
                         lazy { createMediumThinOutlineSpeedometerImageVector() }

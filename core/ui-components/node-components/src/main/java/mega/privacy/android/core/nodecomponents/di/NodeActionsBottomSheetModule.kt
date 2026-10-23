@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
 import mega.android.core.ui.model.menu.MenuActionWithIcon
 import mega.privacy.android.core.nodecomponents.menu.menuitem.AddToAlbumBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.AddToHomeScreenBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.AddToBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.AddToPlaylistBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.AvailableOfflineBottomSheetMenuItem
@@ -111,6 +112,7 @@ abstract class NodeActionsBottomSheetModule {
             verifyMenuAction: VerifyBottomSheetMenuItem,
             versionsMenuAction: VersionsBottomSheetMenuItem,
             viewInFolderMenuAction: ViewInFolderBottomSheetMenuItem,
+            addToHomeScreenMenuAction: AddToHomeScreenBottomSheetMenuItem,
         ): Set<NodeBottomSheetMenuItem<MenuActionWithIcon>> = setOf(
             availableOfflineMenuAction,
             removeOfflineMenuAction,
@@ -138,6 +140,7 @@ abstract class NodeActionsBottomSheetModule {
             verifyMenuAction,
             versionsMenuAction,
             viewInFolderMenuAction,
+            addToHomeScreenMenuAction,
         )
 
         /**

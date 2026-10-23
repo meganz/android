@@ -19,13 +19,23 @@ import mega.privacy.android.app.appstate.incoming.RejectReason
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOption
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOptionsBottomSheetNavKey
+import mega.privacy.android.core.nodecomponents.shortcut.FolderShortcutManager
 import mega.privacy.android.domain.entity.ConnectivityState
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeLocation
+import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.root.RefreshEvent
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
+import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.network.GetCurrentConnectivityStateUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeLocationUseCase
 import mega.privacy.android.navigation.ACTION_PENDING_DEEP_LINK
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.DeepLinksDialogNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
@@ -37,6 +47,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -56,6 +67,11 @@ class MegaActivityIntentActionHandlerTest {
     private val snackbarEventQueue = mock<SnackbarEventQueue>()
     private val getCurrentConnectivityStateUseCase = mock<GetCurrentConnectivityStateUseCase>()
     private val incomingRequestRouter = mock<IncomingRequestRouter>()
+    private val rootNodeExistsUseCase = mock<RootNodeExistsUseCase>()
+    private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
+    private val getMyUserHandleUseCase = mock<GetMyUserHandleUseCase>()
+    private val getNodeLocationUseCase = mock<GetNodeLocationUseCase>()
+    private val folderShortcutManager = mock<FolderShortcutManager>()
 
     private val pdfNavKey = PdfViewerNavKey(
         contentUri = "content://x/1",
@@ -70,6 +86,11 @@ class MegaActivityIntentActionHandlerTest {
         val analyticsExtension = AnalyticsTestExtension()
 
         private const val PACKAGE_NAME = "mega.privacy.android.app"
+
+        private const val FOLDER_HANDLE = 1234L
+        private const val FOLDER_NAME = "Documents"
+        private const val MY_ACCOUNT = 42L
+        private const val OTHER_ACCOUNT = 43L
     }
 
     @BeforeEach
@@ -81,6 +102,11 @@ class MegaActivityIntentActionHandlerTest {
             snackbarEventQueue,
             getCurrentConnectivityStateUseCase,
             incomingRequestRouter,
+            rootNodeExistsUseCase,
+            getNodeByIdUseCase,
+            getMyUserHandleUseCase,
+            getNodeLocationUseCase,
+            folderShortcutManager,
         )
         underTest = MegaActivityIntentActionHandler(
             activity = activity,
@@ -89,6 +115,11 @@ class MegaActivityIntentActionHandlerTest {
             snackbarEventQueue = snackbarEventQueue,
             getCurrentConnectivityStateUseCase = getCurrentConnectivityStateUseCase,
             incomingRequestRouter = incomingRequestRouter,
+            rootNodeExistsUseCase = rootNodeExistsUseCase,
+            getNodeByIdUseCase = getNodeByIdUseCase,
+            getMyUserHandleUseCase = getMyUserHandleUseCase,
+            getNodeLocationUseCase = getNodeLocationUseCase,
+            folderShortcutManager = folderShortcutManager,
         )
     }
 
@@ -638,4 +669,211 @@ class MegaActivityIntentActionHandlerTest {
 
             verify(activity, never()).finish()
         }
+
+    @Test
+    fun `test that handleAction navigates to folder when open folder shortcut and root node exists`() =
+        runTest {
+            val intent = openFolderShortcutIntent()
+            val folder = folderNode()
+            whenever(rootNodeExistsUseCase()).thenReturn(true)
+            whenever(getMyUserHandleUseCase()).thenReturn(MY_ACCOUNT)
+            whenever(getNodeByIdUseCase(NodeId(FOLDER_HANDLE))).thenReturn(folder)
+            whenever(getNodeLocationUseCase(folder)).thenReturn(
+                NodeLocation(
+                    node = folder,
+                    nodeSourceType = NodeSourceType.INCOMING_SHARES,
+                    ancestorIds = emptyList(),
+                )
+            )
+
+            underTest.handleAction(intent, {})
+
+            verify(folderShortcutManager).syncLabel(folder)
+            verify(navigationEventQueue).emit(
+                navKey = eq(
+                    CloudDriveNavKey(
+                        nodeHandle = FOLDER_HANDLE,
+                        nodeName = FOLDER_NAME,
+                        nodeSourceType = NodeSourceType.INCOMING_SHARES,
+                    )
+                ),
+                priority = any(),
+                navOptions = anyOrNull(),
+            )
+        }
+
+    @Test
+    fun `test that handleAction opens folder shortcut in rubbish bin when folder is in rubbish bin`() =
+        runTest {
+            val intent = openFolderShortcutIntent()
+            val folder = folderNode()
+            whenever(rootNodeExistsUseCase()).thenReturn(true)
+            whenever(getMyUserHandleUseCase()).thenReturn(MY_ACCOUNT)
+            whenever(getNodeByIdUseCase(NodeId(FOLDER_HANDLE))).thenReturn(folder)
+            whenever(getNodeLocationUseCase(folder)).thenReturn(
+                NodeLocation(
+                    node = folder,
+                    nodeSourceType = NodeSourceType.RUBBISH_BIN,
+                    ancestorIds = emptyList(),
+                )
+            )
+
+            underTest.handleAction(intent, {})
+
+            verify(folderShortcutManager, never()).disable(any())
+            verify(snackbarEventQueue, never()).queueMessage(sharedR.string.folder_shortcut_unavailable)
+            verify(snackbarEventQueue, never()).queueMessage(sharedR.string.folder_shortcut_other_account)
+            verify(navigationEventQueue).emit(
+                navKey = eq(
+                    CloudDriveNavKey(
+                        nodeHandle = FOLDER_HANDLE,
+                        nodeName = FOLDER_NAME,
+                        nodeSourceType = NodeSourceType.RUBBISH_BIN,
+                    )
+                ),
+                priority = any(),
+                navOptions = anyOrNull(),
+            )
+        }
+
+    @Test
+    fun `test that handleAction disables shortcut and shows snackbar when folder does not exist`() =
+        runTest {
+            val intent = openFolderShortcutIntent()
+            whenever(rootNodeExistsUseCase()).thenReturn(true)
+            whenever(getMyUserHandleUseCase()).thenReturn(MY_ACCOUNT)
+            whenever(getNodeByIdUseCase(NodeId(FOLDER_HANDLE))).thenReturn(null)
+
+            underTest.handleAction(intent, {})
+
+            verify(snackbarEventQueue).queueMessage(sharedR.string.folder_shortcut_unavailable)
+            verify(folderShortcutManager).disable(NodeId(FOLDER_HANDLE))
+            verify(navigationEventQueue, never()).emit(
+                navKey = any(),
+                priority = any(),
+                navOptions = anyOrNull(),
+            )
+        }
+
+    @Test
+    fun `test that handleAction shows snackbar and keeps shortcut when folder belongs to another account`() =
+        runTest {
+            val intent = openFolderShortcutIntent()
+            whenever(rootNodeExistsUseCase()).thenReturn(true)
+            whenever(getMyUserHandleUseCase()).thenReturn(OTHER_ACCOUNT)
+
+            underTest.handleAction(intent, {})
+
+            verify(snackbarEventQueue).queueMessage(sharedR.string.folder_shortcut_other_account)
+            verify(folderShortcutManager, never()).disable(any())
+            verifyNoInteractions(getNodeByIdUseCase)
+            verify(navigationEventQueue, never()).emit(
+                navKey = any(),
+                priority = any(),
+                navOptions = anyOrNull(),
+            )
+        }
+
+    @Test
+    fun `test that handleAction opens folder shortcut pinned before accounts were recorded`() =
+        runTest {
+            val intent = openFolderShortcutIntent(
+                accountHandle = FolderShortcutManager.UNKNOWN_ACCOUNT_HANDLE,
+            )
+            val folder = folderNode()
+            whenever(rootNodeExistsUseCase()).thenReturn(true)
+            whenever(getMyUserHandleUseCase()).thenReturn(OTHER_ACCOUNT)
+            whenever(getNodeByIdUseCase(NodeId(FOLDER_HANDLE))).thenReturn(folder)
+            whenever(getNodeLocationUseCase(folder)).thenReturn(
+                NodeLocation(
+                    node = folder,
+                    nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+                    ancestorIds = emptyList(),
+                )
+            )
+
+            underTest.handleAction(intent, {})
+
+            verify(navigationEventQueue).emit(
+                navKey = eq(
+                    CloudDriveNavKey(
+                        nodeHandle = FOLDER_HANDLE,
+                        nodeName = FOLDER_NAME,
+                        nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+                    )
+                ),
+                priority = any(),
+                navOptions = anyOrNull(),
+            )
+        }
+
+    @Test
+    fun `test that handleAction defers opening folder shortcut until root node exists`() =
+        runTest {
+            val intent = openFolderShortcutIntent()
+            val folder = folderNode()
+            whenever(rootNodeExistsUseCase()).thenReturn(false)
+            whenever(getMyUserHandleUseCase()).thenReturn(MY_ACCOUNT)
+            whenever(getNodeByIdUseCase(NodeId(FOLDER_HANDLE))).thenReturn(folder)
+            whenever(getNodeLocationUseCase(folder)).thenReturn(
+                NodeLocation(
+                    node = folder,
+                    nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+                    ancestorIds = emptyList(),
+                )
+            )
+
+            underTest.handleAction(intent, {})
+
+            verify(navigationEventQueue, never()).emit(
+                navKey = any(),
+                priority = any(),
+                navOptions = anyOrNull(),
+            )
+
+            underTest.handlePendingDeepLinks(intent, rootNodeExists = true)
+
+            verify(navigationEventQueue).emit(
+                navKey = eq(
+                    CloudDriveNavKey(
+                        nodeHandle = FOLDER_HANDLE,
+                        nodeName = FOLDER_NAME,
+                        nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+                    )
+                ),
+                priority = any(),
+                navOptions = anyOrNull(),
+            )
+        }
+
+    @Test
+    fun `test that handleAction shows other account snackbar after login when deferred shortcut belongs to another account`() =
+        runTest {
+            val intent = openFolderShortcutIntent()
+            whenever(rootNodeExistsUseCase()).thenReturn(false)
+            whenever(getMyUserHandleUseCase()).thenReturn(OTHER_ACCOUNT)
+
+            underTest.handleAction(intent, {})
+            underTest.handlePendingDeepLinks(intent, rootNodeExists = true)
+
+            verify(snackbarEventQueue).queueMessage(sharedR.string.folder_shortcut_other_account)
+            verify(folderShortcutManager, never()).disable(any())
+        }
+
+    private fun openFolderShortcutIntent(accountHandle: Long = MY_ACCOUNT) = mock<Intent> {
+        on { action } doReturn FolderShortcutManager.ACTION_OPEN_FOLDER
+        on { getLongExtra(FolderShortcutManager.EXTRA_FOLDER_HANDLE, -1L) } doReturn FOLDER_HANDLE
+        on {
+            getLongExtra(
+                FolderShortcutManager.EXTRA_ACCOUNT_HANDLE,
+                FolderShortcutManager.UNKNOWN_ACCOUNT_HANDLE,
+            )
+        } doReturn accountHandle
+    }
+
+    private fun folderNode() = mock<TypedFolderNode> {
+        on { id } doReturn NodeId(FOLDER_HANDLE)
+        on { name } doReturn FOLDER_NAME
+    }
+
 }

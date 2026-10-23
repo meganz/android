@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
 import mega.privacy.android.core.nodecomponents.action.clickhandler.AddToActionClickHandler
+import mega.privacy.android.core.nodecomponents.action.clickhandler.AddToHomeScreenActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.AddToAlbumActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.AddToPlaylistActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.AvailableOfflineActionClickHandler
@@ -97,6 +98,7 @@ object NodeActionHandlerModule {
         viewInFolderAction: ViewInFolderActionClickHandler,
         removeRecentlyWatchedVideoActionClickHandler: RemoveRecentlyWatchedVideoActionClickHandler,
         saveToCloudDriveActionClickHandler: SaveToMegaActionClickHandler,
+        addToHomeScreenAction: AddToHomeScreenActionClickHandler,
     ): Set<SingleNodeAction> {
         return setOf(
             versionsAction,
@@ -134,7 +136,8 @@ object NodeActionHandlerModule {
             addToPlaylistAction,
             viewInFolderAction,
             removeRecentlyWatchedVideoActionClickHandler,
-            saveToCloudDriveActionClickHandler
+            saveToCloudDriveActionClickHandler,
+            addToHomeScreenAction,
         )
     }
 

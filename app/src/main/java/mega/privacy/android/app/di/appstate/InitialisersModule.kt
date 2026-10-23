@@ -14,6 +14,7 @@ import mega.privacy.android.app.appstate.global.initialisation.postlogin.Busines
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.CameraUploadsSyncHandlesUpdaterInitializer
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.CheckBusinessStatusInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.ClearCompletedTransfersCacheInitializer
+import mega.privacy.android.app.appstate.global.initialisation.postlogin.FolderShortcutsInitializer
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.EnsureCleanTransfersEnvironmentInitializer
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.DeleteOldestCompletedTransfersInitializer
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.Enable2FAInitialiser
@@ -230,6 +231,11 @@ class InitialisersModule {
     @Provides
     @IntoSet
     fun provideClearCompletedTransfersCacheInitializer(initialiser: ClearCompletedTransfersCacheInitializer): PostLoginInitialiser =
+        initialiser
+
+    @Provides
+    @IntoSet
+    fun provideFolderShortcutsInitializer(initialiser: FolderShortcutsInitializer): PostLoginInitialiser =
         initialiser
 
     @Provides

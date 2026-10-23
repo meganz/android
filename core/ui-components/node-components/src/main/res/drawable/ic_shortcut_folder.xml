@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Deliberately not an <adaptive-icon>: launchers mask those with the device
+     shape and rasterize them onto an opaque bitmap, which turns a transparent
+     background black. An opaque full-bleed layer-list fills whatever mask the
+     launcher applies and keeps its rounded shape where legacy icons are shown as-is.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/white" />
+            <corners android:radius="12dp" />
+            <size
+                android:width="48dp"
+                android:height="48dp" />
+        </shape>
+    </item>
+    <item>
+        <inset
+            android:drawable="@drawable/ic_folder_medium_solid"
+            android:inset="16%" />
+    </item>
+</layer-list>
