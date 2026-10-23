@@ -30,6 +30,7 @@ import mega.privacy.android.app.appstate.global.initialisation.appcreate.StaticC
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.SyncMonitorInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.SyncProgressMonitoringInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.ThemeInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.appcreate.ZipCacheCleanupInitialiser
 import mega.privacy.android.app.appstate.global.lifecycle.AppLifecycleInitialiser
 import mega.privacy.android.navigation.contract.initialisation.AsyncAppCreateInitialiser
 import mega.privacy.android.navigation.contract.initialisation.CriticalAsyncAppCreateInitialiser
@@ -79,6 +80,7 @@ internal class AppCreateInitialisersModule {
         syncProgressMonitoringInitialiser: SyncProgressMonitoringInitialiser,
         cloudDriveDocumentProviderInitialiser: CloudDriveDocumentProviderInitialiser,
         sessionCheckStateInitialiser: SessionCheckStateInitialiser,
+        zipCacheCleanupInitialiser: ZipCacheCleanupInitialiser,
     ): Set<@JvmSuppressWildcards AsyncAppCreateInitialiser> = setOf(
         miscFlagsInitialiser,
         apiServerInitialiser,
@@ -92,6 +94,7 @@ internal class AppCreateInitialisersModule {
         syncProgressMonitoringInitialiser,
         cloudDriveDocumentProviderInitialiser,
         sessionCheckStateInitialiser,
+        zipCacheCleanupInitialiser,
     )
 
     @Provides
