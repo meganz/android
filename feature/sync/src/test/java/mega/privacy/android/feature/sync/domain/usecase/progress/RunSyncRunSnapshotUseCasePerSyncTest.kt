@@ -2,6 +2,7 @@ package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEpisodeProgress
@@ -35,6 +36,8 @@ internal class RunSyncRunSnapshotUseCasePerSyncTest {
     private val syncProgressRepository = mock<SyncProgressRepository>()
     private val advanceSyncProgressEpisodeUseCase = spy(AdvanceSyncProgressEpisodeUseCase())
 
+    private val monitorSyncTransferStoreUseCase = mock<MonitorSyncTransferStoreUseCase>()
+
     private val published = mutableListOf<Published>()
     private var now = 0L
     private var clock: () -> Long = { now }
@@ -47,6 +50,9 @@ internal class RunSyncRunSnapshotUseCasePerSyncTest {
         underTest = RunSyncRunSnapshotUseCase(
             syncProgressRepository = syncProgressRepository,
             advanceSyncProgressEpisodeUseCase = advanceSyncProgressEpisodeUseCase,
+            monitorSyncTransferStoreUseCase = monitorSyncTransferStoreUseCase,
+            getSyncTransferStoreProgressUseCase = GetSyncTransferStoreProgressUseCase(),
+            applySyncTransferCompletionsUseCase = ApplySyncTransferCompletionsUseCase(),
             currentTimeProvider = { clock() },
         )
     }
@@ -54,6 +60,8 @@ internal class RunSyncRunSnapshotUseCasePerSyncTest {
     @BeforeEach
     fun resetMocks() {
         reset(syncProgressRepository, advanceSyncProgressEpisodeUseCase)
+        reset(monitorSyncTransferStoreUseCase)
+        whenever(monitorSyncTransferStoreUseCase()).thenReturn(emptyFlow())
         published.clear()
         now = 0L
         clock = { now }

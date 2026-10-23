@@ -3,6 +3,7 @@ package mega.privacy.android.feature.sync.data.repository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -23,9 +24,13 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunSnapshot
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStoreState
 import mega.privacy.android.feature.sync.domain.usecase.progress.AdvanceSyncProgressEpisodeUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.ApplySyncTransferCompletionsUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.GetSyncProgressPhaseUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.GetSyncTransferStoreProgressUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncRunSnapshotUseCase
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncTransferStoreUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.RunSyncRunSnapshotUseCase
 import nz.mega.sdk.MegaEvent
 import nz.mega.sdk.MegaSync
@@ -49,6 +54,7 @@ internal class SyncProgressColdStartTest {
     private val syncGateway = mock<SyncGateway>()
     private val megaApiGateway = mock<MegaApiGateway>()
     private val syncStatsCacheGateway = mock<SyncStatsCacheGateway>()
+    private val monitorSyncTransferStoreUseCase = mock<MonitorSyncTransferStoreUseCase>()
 
     private lateinit var syncUpdates: MutableSharedFlow<MegaSyncListenerEvent>
     private lateinit var globalUpdates: MutableSharedFlow<GlobalUpdate>
@@ -59,6 +65,9 @@ internal class SyncProgressColdStartTest {
     @BeforeEach
     fun resetMocks() {
         reset(syncGateway, megaApiGateway, syncStatsCacheGateway)
+        reset(monitorSyncTransferStoreUseCase)
+        whenever(monitorSyncTransferStoreUseCase())
+            .thenReturn(MutableStateFlow(SyncTransferStoreState.NotSeeded))
         syncUpdates = MutableSharedFlow(extraBufferCapacity = 64)
         globalUpdates = MutableSharedFlow(extraBufferCapacity = 64)
         now = 0L
@@ -87,6 +96,9 @@ internal class SyncProgressColdStartTest {
             val runSyncRunSnapshot = RunSyncRunSnapshotUseCase(
                 syncProgressRepository = repository,
                 advanceSyncProgressEpisodeUseCase = AdvanceSyncProgressEpisodeUseCase(),
+                monitorSyncTransferStoreUseCase = monitorSyncTransferStoreUseCase,
+                getSyncTransferStoreProgressUseCase = GetSyncTransferStoreProgressUseCase(),
+                applySyncTransferCompletionsUseCase = ApplySyncTransferCompletionsUseCase(),
                 currentTimeProvider = { now },
             )
             val published = mutableListOf<SyncRunSnapshot>()
