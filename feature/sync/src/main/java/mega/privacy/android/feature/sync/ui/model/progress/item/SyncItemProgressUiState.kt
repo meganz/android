@@ -1,6 +1,9 @@
 package mega.privacy.android.feature.sync.ui.model.progress.item
 
 import androidx.compose.runtime.Immutable
+import de.palm.composestateevents.StateEvent
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
@@ -23,6 +26,10 @@ internal data class SyncItemProgressUiState(
     val issuesCount: Int = 0,
     val banner: SyncProgressBanner? = null,
     val pauseAction: SyncPauseAction = SyncPauseAction.Pause,
+    val openIssueEvent: StateEventWithContent<SyncItemIssueTarget> = consumed(),
+    val openSettingsEvent: StateEventWithContent<Long> = consumed(),
+    val openUpgradeEvent: StateEvent = consumed,
+    val closedEvent: StateEvent = consumed,
 )
 
 /** The header of the screen: the name and the type of the sync. */
