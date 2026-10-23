@@ -56,6 +56,10 @@ internal fun NodePickerScreen(
             onNavigateBack = onNavigateBack,
             onNavigate = onNavigate,
             isProcessingAction = syncFolderPicker?.isProcessingAction ?: isProcessingAction,
+            // The root is disabled for the same reason that IsNewFolderNodeValidUseCase rejects it.
+            disabledTargetId = uiState.rootNodeId.takeIf {
+                explorerMode == ExplorerMode.SelectCUFolder
+            },
             disabledNodeIds = disabledNodeIds,
             pickerRestrictions = syncFolderPicker?.restrictions,
             onFolderPicked = { nodeId ->
