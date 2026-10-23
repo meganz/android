@@ -30,7 +30,7 @@ import mega.privacy.android.app.mediaplayer.Nav3AudioPlayerRouteLauncher
 import mega.privacy.android.app.presentation.videoplayer.Nav3VideoPlayerRouteLauncher
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerFeatureDestination
-import mega.privacy.android.app.presentation.zipbrowser.ZipBrowserFeatureDestination
+import mega.privacy.android.app.presentation.zipbrowser.LegacyZipBrowserFeatureDestination
 import mega.privacy.android.core.nodecomponents.mapper.ViewTypeToNodeSourceTypeMapper
 import mega.privacy.android.feature.documentscanner.navigation.ContinuousScanDestination
 import mega.privacy.android.feature.mediaplayer.navigation.AudioPlayerFeatureDestination
@@ -105,7 +105,8 @@ class FeatureDestinationModule {
 
     @Provides
     @IntoSet
-    fun provideZipBrowserFeatureDestination(): FeatureDestination = ZipBrowserFeatureDestination()
+    fun provideLegacyZipBrowserFeatureDestination(): FeatureDestination =
+        LegacyZipBrowserFeatureDestination()
 
     @Provides
     @IntoSet

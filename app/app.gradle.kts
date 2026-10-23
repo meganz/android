@@ -285,6 +285,7 @@ dependencies {
     implementation(project(":core:qr"))
     implementation(project(":feature:myaccount:myaccount"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:zipbrowser"))
     implementation(project(":third-party-lib:twemoji"))
 
     //Test Modules

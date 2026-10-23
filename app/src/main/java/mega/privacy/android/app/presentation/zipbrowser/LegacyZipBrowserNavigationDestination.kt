@@ -29,7 +29,7 @@ fun EntryProviderScope<NavKey>.legacyZipBrowserScreen(removeDestination: () -> U
     }
 }
 
-class ZipBrowserFeatureDestination : FeatureDestination {
+class LegacyZipBrowserFeatureDestination : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit =
         { navigationHandler, _ ->
             legacyZipBrowserScreen(navigationHandler::back)

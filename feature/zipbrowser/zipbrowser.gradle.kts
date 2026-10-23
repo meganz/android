@@ -1,0 +1,41 @@
+plugins {
+    alias(convention.plugins.mega.android.library)
+    alias(convention.plugins.mega.android.library.compose)
+    alias(convention.plugins.mega.android.hilt)
+    alias(plugin.plugins.kotlin.serialisation)
+    alias(plugin.plugins.compose.screenshot)
+}
+
+android {
+    lint {
+        abortOnError = true
+    }
+    namespace = "mega.privacy.android.feature.zipbrowser"
+
+    experimentalProperties["android.experimental.enableScreenshotTest"] = true
+}
+
+dependencies {
+    lintChecks(project(":lint"))
+
+    implementation(project(":core:navigation-contract"))
+    implementation(project(":navigation"))
+    implementation(project(":domain:core:shared"))
+    implementation(project(":resources:icon-pack"))
+    implementation(project(":resources:string-resources"))
+    implementation(androidx.navigation3.runtime)
+
+    testImplementation(project(":core-test"))
+    testImplementation(project(":core-ui-test"))
+    testImplementation(platform(testlib.junit5.bom))
+    testImplementation(testlib.bundles.ui.test)
+    testImplementation(testlib.bundles.unit.test)
+    testImplementation(testlib.bundles.junit5.api)
+    testRuntimeOnly(testlib.junit.jupiter.engine)
+
+    // screenshot tests
+    screenshotTestImplementation(project(":core-test"))
+    screenshotTestImplementation(platform(androidx.compose.bom))
+    screenshotTestImplementation(androidx.compose.ui.tooling)
+    screenshotTestImplementation(testlib.compose.screenshot)
+}
