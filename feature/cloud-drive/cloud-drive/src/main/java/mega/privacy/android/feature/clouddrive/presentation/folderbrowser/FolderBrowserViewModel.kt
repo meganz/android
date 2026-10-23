@@ -9,6 +9,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -17,12 +18,15 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -42,6 +46,8 @@ import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
@@ -101,6 +107,8 @@ class FolderBrowserViewModel @AssistedInject constructor(
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val nodeViewItemMapper: NodeViewItemMapper,
     private val getNodeSourceParentIdUseCase: GetNodeSourceParentIdUseCase,
+    private val rootNodeExistsUseCase: RootNodeExistsUseCase,
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase,
     private val setCloudSortOrderUseCase: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
@@ -229,11 +237,30 @@ class FolderBrowserViewModel @AssistedInject constructor(
      * open their own root; the given folder otherwise
      */
     private suspend fun resolveFolderId(): NodeId = if (args.isRootNode()) {
+        awaitNodesFetched()
         runCatching { getNodeSourceParentIdUseCase(args.nodeSourceType, args.currentFolderId) }
             .logAndSwallowExceptions()
             .getOrNull() ?: args.currentFolderId
     } else {
         args.currentFolderId
+    }
+
+    // The nodes do not exist while the app is offline, so the folder resolves only after they
+    // are fetched. The screen leaves its folder id unresolved until then, which is the state
+    // the offline layout of both stacks renders.
+    private suspend fun awaitNodesFetched() {
+        channelFlow {
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                monitorFetchNodesFinishUseCase().collect { send(Unit) }
+            }
+            send(Unit)
+        }.conflate()
+            .map {
+                runCatching { rootNodeExistsUseCase() }
+                    .logAndSwallowExceptions()
+                    .getOrDefault(false)
+            }
+            .first { it }
     }
 
     private suspend fun refreshFolderDetails(folderId: NodeId, isContactVerificationOn: Boolean) {

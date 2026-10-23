@@ -12,6 +12,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -39,6 +40,8 @@ import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
+import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
@@ -90,7 +93,9 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.wheneverBlocking
 import org.robolectric.annotation.Config
 
@@ -108,6 +113,8 @@ class CloudDriveViewModelTest {
     private val monitorNodeUpdatesByIdUseCase: MonitorNodeUpdatesByIdUseCase = mock()
     private val nodeViewItemMapper: NodeViewItemMapper = mock()
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase = mock()
+    private val rootNodeExistsUseCase: RootNodeExistsUseCase = mock()
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase = mock()
     private val setCloudSortOrderUseCase: SetCloudSortOrder = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase = mock()
@@ -144,6 +151,8 @@ class CloudDriveViewModelTest {
         Analytics.initialise(mockTracker)
         whenever(monitorAccountInactivityUseCase()).thenReturn(MutableStateFlow(null))
         whenever(monitorViewTypeUseCase()).thenReturn(flowOf(ViewType.LIST))
+        wheneverBlocking { rootNodeExistsUseCase() }.thenReturn(true)
+        whenever(monitorFetchNodesFinishUseCase()).thenReturn(MutableSharedFlow())
         whenever(monitorSortCloudOrderUseCase()).thenReturn(flowOf(SortOrder.ORDER_DEFAULT_ASC))
         whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_DEFAULT_ASC))
             .thenReturn(NodeSortConfiguration.default)
@@ -172,6 +181,8 @@ class CloudDriveViewModelTest {
             monitorNodeUpdatesByIdUseCase,
             nodeViewItemMapper,
             getRootNodeIdUseCase,
+            rootNodeExistsUseCase,
+            monitorFetchNodesFinishUseCase,
             setCloudSortOrderUseCase,
             nodeSortConfigurationUiMapper,
             getContactVerificationWarningUseCase,
@@ -218,6 +229,8 @@ class CloudDriveViewModelTest {
             monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
             nodeViewItemMapper = nodeViewItemMapper,
             getRootNodeIdUseCase = getRootNodeIdUseCase,
+            rootNodeExistsUseCase = rootNodeExistsUseCase,
+            monitorFetchNodesFinishUseCase = monitorFetchNodesFinishUseCase,
             fetchNodesByIdInChunkUseCase = fetchNodesByIdInChunkUseCase,
             setCloudSortOrderUseCase = setCloudSortOrderUseCase,
             nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
@@ -970,6 +983,77 @@ class CloudDriveViewModelTest {
             val state = awaitDataState() // State after loadNodes
             assertThat(state.isCloudDriveRoot).isTrue()
         }
+    }
+
+    @Test
+    fun `test that nothing is fetched while the nodes are not fetched`() = runTest {
+        setupTestData(emptyList())
+        wheneverBlocking { rootNodeExistsUseCase() }.thenReturn(false)
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
+        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
+        whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
+
+        val underTest = createViewModel(-1L)
+        underTest.uiState.test {
+            assertThat(awaitItem()).isInstanceOf(CloudDriveUiState.Loading::class.java)
+            cancelAndConsumeRemainingEvents()
+        }
+
+        verifyNoInteractions(fetchNodesByIdInChunkUseCase)
+    }
+
+    @Test
+    fun `test that a fetch that finishes during the first read is not lost`() = runTest {
+        setupTestData(emptyList())
+        val fetchNodesFinish = MutableSharedFlow<Boolean>()
+        whenever(monitorFetchNodesFinishUseCase()).thenReturn(fetchNodesFinish)
+        val rootNodeId = NodeId(9_002L)
+        var reads = 0
+        wheneverBlocking { rootNodeExistsUseCase() }.doSuspendableAnswer {
+            if (reads++ == 0) {
+                // The window a collector that subscribed after this read would miss.
+                fetchNodesFinish.emit(true)
+                false
+            } else {
+                true
+            }
+        }
+        whenever(getRootNodeIdUseCase()).thenReturn(rootNodeId)
+        whenever(getFileBrowserNodeChildrenUseCase(any(), any(), anyOrNull()))
+            .thenReturn(emptyList())
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
+        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
+        whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
+        whenever(
+            fetchNodesByIdInChunkUseCase(
+                nodeId = any(),
+                initialBatchSize = any(),
+                excludeSensitives = any(),
+                sortOrder = anyOrNull(),
+            )
+        ).thenReturn(
+            flowOf(
+                NodeFetchResult(
+                    loadingState = NodesLoadingState.FullyLoaded,
+                    hasMediaItems = false,
+                    typedNodes = emptyList()
+                )
+            )
+        )
+
+        val underTest = createViewModel(-1L)
+        underTest.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            cancelAndConsumeRemainingEvents()
+        }
+
+        verify(fetchNodesByIdInChunkUseCase, atLeastOnce()).invoke(
+            nodeId = eq(rootNodeId),
+            initialBatchSize = any(),
+            excludeSensitives = any(),
+            sortOrder = anyOrNull(),
+        )
     }
 
     @Test

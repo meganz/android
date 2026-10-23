@@ -33,6 +33,8 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
+import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
@@ -83,6 +85,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 
@@ -109,6 +112,8 @@ class FolderBrowserViewModelTest {
     private val monitorHiddenNodesEnabledUseCase = mock<MonitorHiddenNodesEnabledUseCase>()
     private val nodeViewItemMapper = mock<NodeViewItemMapper>()
     private val getNodeSourceParentIdUseCase = mock<GetNodeSourceParentIdUseCase>()
+    private val rootNodeExistsUseCase = mock<RootNodeExistsUseCase>()
+    private val monitorFetchNodesFinishUseCase = mock<MonitorFetchNodesFinishUseCase>()
     private val setCloudSortOrderUseCase = mock<SetCloudSortOrder>()
     private val nodeSortConfigurationUiMapper = mock<NodeSortConfigurationUiMapper>()
     private val getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>()
@@ -149,6 +154,7 @@ class FolderBrowserViewModelTest {
             getFolderChildInfoUseCase, setViewTypeUseCase, monitorViewTypeUseCase,
             monitorShowHiddenItemsUseCase, monitorNodeUpdatesByIdUseCase,
             monitorHiddenNodesEnabledUseCase, nodeViewItemMapper, getNodeSourceParentIdUseCase,
+            rootNodeExistsUseCase, monitorFetchNodesFinishUseCase,
             setCloudSortOrderUseCase, nodeSortConfigurationUiMapper,
             getContactVerificationWarningUseCase, areCredentialsVerifiedUseCase,
             getIncomingShareParentUserEmailUseCase, getNodeAccessPermission, isNodeInBackupsUseCase,
@@ -182,6 +188,8 @@ class FolderBrowserViewModelTest {
         whenever(monitorOfflineModeUseCase()).thenReturn(offlineMode)
         wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
             .thenReturn(true)
+        wheneverBlocking { rootNodeExistsUseCase() }.thenReturn(true)
+        whenever(monitorFetchNodesFinishUseCase()).thenReturn(MutableSharedFlow())
         wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.thenReturn(rootId)
         val folderInfo = nodeInfo("Test folder", decrypted = true)
         wheneverBlocking { getNodeInfoByIdUseCase(any()) }.thenReturn(folderInfo)
@@ -275,6 +283,8 @@ class FolderBrowserViewModelTest {
         monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
         nodeViewItemMapper = nodeViewItemMapper,
         getNodeSourceParentIdUseCase = getNodeSourceParentIdUseCase,
+        rootNodeExistsUseCase = rootNodeExistsUseCase,
+        monitorFetchNodesFinishUseCase = monitorFetchNodesFinishUseCase,
         setCloudSortOrderUseCase = setCloudSortOrderUseCase,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
         getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
@@ -315,6 +325,56 @@ class FolderBrowserViewModelTest {
         folders = 0,
         mediaFiles = mediaFiles,
     )
+
+    @Test
+    fun `test that the folder stays unresolved while the nodes are not fetched`() = runTest {
+        wheneverBlocking { rootNodeExistsUseCase() }.thenReturn(false)
+
+        val underTest = createViewModel(currentFolderId = NodeId(-1L))
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.currentFolderId).isNull()
+        verifyNoInteractions(getNodeSourceParentIdUseCase)
+    }
+
+    @Test
+    fun `test that the folder resolves once the nodes are fetched`() = runTest {
+        val fetchNodesFinish = MutableSharedFlow<Boolean>()
+        whenever(monitorFetchNodesFinishUseCase()) doReturn fetchNodesFinish
+        var nodesFetched = false
+        wheneverBlocking { rootNodeExistsUseCase() }.doSuspendableAnswer { nodesFetched }
+
+        val underTest = createViewModel(currentFolderId = NodeId(-1L))
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.currentFolderId).isNull()
+
+        nodesFetched = true
+        fetchNodesFinish.emit(true)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.currentFolderId).isEqualTo(rootId)
+    }
+
+    @Test
+    fun `test that a fetch that finishes during the first read is not lost`() = runTest {
+        val fetchNodesFinish = MutableSharedFlow<Boolean>()
+        whenever(monitorFetchNodesFinishUseCase()) doReturn fetchNodesFinish
+        var reads = 0
+        wheneverBlocking { rootNodeExistsUseCase() }.doSuspendableAnswer {
+            if (reads++ == 0) {
+                // The window a collector that subscribed after this read would miss.
+                fetchNodesFinish.emit(true)
+                false
+            } else {
+                true
+            }
+        }
+
+        val underTest = createViewModel(currentFolderId = NodeId(-1L))
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.currentFolderId).isEqualTo(rootId)
+    }
 
     @Test
     fun `test that initial state shows the title from the arguments while loading`() = runTest {

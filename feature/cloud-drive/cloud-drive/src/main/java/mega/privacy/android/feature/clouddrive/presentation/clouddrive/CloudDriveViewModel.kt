@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -17,12 +18,15 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -39,6 +43,7 @@ import kotlinx.coroutines.launch
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.core.coroutine.takeWhileInclusive
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.account.AccountInactivity
@@ -53,6 +58,8 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
+import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.account.AcknowledgeLastPurgeUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountInactivityUseCase
@@ -104,6 +111,8 @@ import timber.log.Timber
  * @property monitorHiddenNodesEnabledUseCase
  * @property nodeViewItemMapper
  * @property getRootNodeIdUseCase
+ * @property rootNodeExistsUseCase
+ * @property monitorFetchNodesFinishUseCase
  * @property fetchNodesByIdInChunkUseCase
  * @property setCloudSortOrderUseCase
  * @property nodeSortConfigurationUiMapper
@@ -128,6 +137,8 @@ class CloudDriveViewModel @AssistedInject constructor(
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val nodeViewItemMapper: NodeViewItemMapper,
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
+    private val rootNodeExistsUseCase: RootNodeExistsUseCase,
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase,
     private val fetchNodesByIdInChunkUseCase: FetchNodesByIdInChunkUseCase,
     private val setCloudSortOrderUseCase: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
@@ -268,8 +279,27 @@ class CloudDriveViewModel @AssistedInject constructor(
             .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
     }
 
-    private suspend fun currentFolderId(): NodeId =
-        if (args.isRootNode()) getRootNodeIdUseCase() ?: args.currentFolderId else args.currentFolderId
+    private suspend fun currentFolderId(): NodeId = if (args.isRootNode()) {
+        awaitNodesFetched()
+        getRootNodeIdUseCase() ?: args.currentFolderId
+    } else {
+        args.currentFolderId
+    }
+
+    private suspend fun awaitNodesFetched() {
+        channelFlow {
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                monitorFetchNodesFinishUseCase().collect { send(Unit) }
+            }
+            send(Unit)
+        }.conflate()
+            .map {
+                runCatching { rootNodeExistsUseCase() }
+                    .logAndSwallowExceptions()
+                    .getOrDefault(false)
+            }
+            .first { it }
+    }
 
     /**
      * The view type to apply to the current folder: the per-folder value when the feature is on,
