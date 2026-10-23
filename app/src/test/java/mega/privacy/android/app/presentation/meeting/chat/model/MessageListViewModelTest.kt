@@ -15,12 +15,16 @@ import mega.privacy.android.app.presentation.meeting.chat.mapper.UiChatMessageMa
 import mega.privacy.android.app.presentation.meeting.chat.model.messages.normal.TextUiMessage
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.chat.ChatMessage
 import mega.privacy.android.domain.entity.chat.ChatMessageStatus
 import mega.privacy.android.domain.entity.chat.messages.normal.TextMessage
+import mega.privacy.android.domain.entity.chat.room.update.ChatRoomMessageUpdate
+import mega.privacy.android.domain.entity.chat.room.update.MessageReceived
 import mega.privacy.android.domain.entity.user.UserChanges
 import mega.privacy.android.domain.entity.user.UserId
 import mega.privacy.android.domain.entity.user.UserUpdate
 import mega.privacy.android.domain.usecase.MonitorContactCacheUpdates
+import mega.privacy.android.domain.usecase.chat.message.MonitorChatRoomMessageUpdatesUseCase
 import mega.privacy.android.domain.usecase.chat.message.SetMessageSeenUseCase
 import mega.privacy.android.domain.usecase.chat.message.paging.GetChatPagingSourceUseCase
 import mega.privacy.android.feature.chat.room.paging.PagedChatMessageRemoteMediatorFactory
@@ -29,8 +33,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -56,6 +63,8 @@ internal class MessageListViewModelTest {
         on { invoke() } doReturn emptyFlow()
     }
     private val chatMessageTimeSeparatorMapper: ChatMessageTimeSeparatorMapper = mock()
+    private val monitorChatRoomMessageUpdatesUseCase: MonitorChatRoomMessageUpdatesUseCase = mock()
+    private var onMessageUpdate: (ChatRoomMessageUpdate) -> Unit = {}
 
     @BeforeAll
     fun setup() {
@@ -69,7 +78,8 @@ internal class MessageListViewModelTest {
             getChatPagingSourceUseCase,
             chatMessageDateSeparatorMapper,
             remoteMediatorFactory,
-            setMessageSeenUseCase
+            setMessageSeenUseCase,
+            monitorChatRoomMessageUpdatesUseCase,
         )
     }
 
@@ -81,7 +91,7 @@ internal class MessageListViewModelTest {
             remoteMediatorFactory = remoteMediatorFactory,
             savedStateHandle = savedStateHandle,
             setMessageSeenUseCase = setMessageSeenUseCase,
-            monitorChatRoomMessageUpdatesUseCase = mock(),
+            monitorChatRoomMessageUpdatesUseCase = monitorChatRoomMessageUpdatesUseCase,
             monitorReactionUpdatesUseCase = mock(),
             monitorContactCacheUpdates = monitorContactCacheUpdates,
             monitorPendingMessagesUseCase = mock(),
@@ -108,6 +118,70 @@ internal class MessageListViewModelTest {
         underTest.setMessageSeen(lastMessageId)
         verify(setMessageSeenUseCase).invoke(chatId, lastMessageId)
     }
+
+    @Test
+    fun `test that received message is set as seen when the chat is shown`() = runTest {
+        val messageId = 456L
+        initWithMessageUpdates()
+        underTest.onChatShown()
+
+        onMessageUpdate(messageReceived(messageId))
+        advanceUntilIdle()
+
+        verify(setMessageSeenUseCase).invoke(chatId, messageId)
+    }
+
+    @Test
+    fun `test that received message is not set as seen when the chat is hidden`() = runTest {
+        val messageId = 456L
+        initWithMessageUpdates()
+        underTest.onChatShown()
+        underTest.onChatHidden()
+
+        onMessageUpdate(messageReceived(messageId))
+        advanceUntilIdle()
+
+        verify(setMessageSeenUseCase, never()).invoke(any(), any())
+    }
+
+    @Test
+    fun `test that onChatShown sets the latest message received while hidden as seen`() = runTest {
+        val firstMessageId = 456L
+        val latestMessageId = 789L
+        initWithMessageUpdates()
+
+        onMessageUpdate(messageReceived(firstMessageId))
+        onMessageUpdate(messageReceived(latestMessageId))
+        underTest.onChatShown()
+        advanceUntilIdle()
+
+        verify(setMessageSeenUseCase).invoke(chatId, latestMessageId)
+        verify(setMessageSeenUseCase, never()).invoke(chatId, firstMessageId)
+    }
+
+    @Test
+    fun `test that onChatShown does not set a message as seen when none was received while hidden`() =
+        runTest {
+            initWithMessageUpdates()
+
+            underTest.onChatShown()
+            advanceUntilIdle()
+
+            verify(setMessageSeenUseCase, never()).invoke(any(), any())
+        }
+
+    private suspend fun initWithMessageUpdates() {
+        whenever(monitorChatRoomMessageUpdatesUseCase(eq(chatId), any())).thenAnswer {
+            @Suppress("UNCHECKED_CAST")
+            onMessageUpdate = it.arguments[1] as (ChatRoomMessageUpdate) -> Unit
+            Unit
+        }
+        initTestClass()
+    }
+
+    private fun messageReceived(messageId: Long) = MessageReceived(
+        mock<ChatMessage> { on { this.messageId } doReturn messageId }
+    )
 
     @Test
     fun `test that userUpdates is updated when user updates`() = runTest {

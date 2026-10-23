@@ -100,6 +100,11 @@ class MessageListViewModel @Inject constructor(
     private var lastNotSeenMessage: TypedMessage? = null
     private var hideUnreadCount: Boolean = false
 
+    // This view model stays alive while the chat is hidden, for example below the call screen.
+    // A message received then must stay unseen, so that the user gets a notification for it.
+    private var isChatShown = false
+    private var hiddenReceivedMessageId: Long? = null
+
     /**
      * State
      */
@@ -144,7 +149,11 @@ class MessageListViewModel @Inject constructor(
                                 extraUnreadCount = state.extraUnreadCount + 1
                             )
                         }
-                        setMessageSeen(it.message.messageId)
+                        if (isChatShown) {
+                            setMessageSeen(it.message.messageId)
+                        } else {
+                            hiddenReceivedMessageId = it.message.messageId
+                        }
                     } else if (it is MessageUpdate) {
                         if (it.message.isDeleted
                             && it.message.timestamp >= (lastNotSeenMessage?.time ?: Long.MAX_VALUE)
@@ -290,6 +299,24 @@ class MessageListViewModel @Inject constructor(
      */
     fun onScrolledToLastSeenMessage() {
         _state.update { it.copy(isJumpingToLastSeenMessage = true) }
+    }
+
+    /**
+     * On chat shown. Marks the messages received while the chat was hidden as seen.
+     */
+    fun onChatShown() {
+        isChatShown = true
+        hiddenReceivedMessageId?.let {
+            hiddenReceivedMessageId = null
+            setMessageSeen(it)
+        }
+    }
+
+    /**
+     * On chat hidden
+     */
+    fun onChatHidden() {
+        isChatShown = false
     }
 
     /**
