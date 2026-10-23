@@ -8,6 +8,8 @@ import mega.privacy.android.domain.entity.transfer.TransferState
  * @property path The file path; a tracked entry drops it once [syncId] is set, a completed entry keeps it
  * @property location The name of the folder that holds the file, resolved once when the path is read
  * @property syncId The sync whose root holds the path; null until the path resolves to a root
+ * @property nodeHandle The cloud node of the file; [NO_HANDLE] while unknown
+ * @property parentHandle The cloud folder that holds the file; [NO_HANDLE] while unknown
  */
 internal data class SyncTransferEntry(
     val tag: Int,
@@ -25,4 +27,11 @@ internal data class SyncTransferEntry(
     val path: String?,
     val location: String? = null,
     val syncId: Long? = null,
-)
+    val nodeHandle: Long = NO_HANDLE,
+    val parentHandle: Long = NO_HANDLE,
+) {
+    companion object {
+        /** The SDK's invalid handle as the Java binding reports it: the handle is unknown. */
+        const val NO_HANDLE = -1L
+    }
+}

@@ -65,4 +65,42 @@ class SyncCompletedTransferUiModelMapperTest {
         assertThat(result.direction).isEqualTo(SyncTransferDirection.Download)
         assertThat(result.fileName).isEqualTo("clip.mp4")
     }
+
+    @Test
+    fun `test that invoke copies the path from the entry`() {
+        val path = "content://com.android.externalstorage.documents/tree/primary%3ASync/Trip/a#b?c%zz.jpg"
+
+        val result = underTest(finished(entry(tag = 1, path = path)).transfer)
+
+        assertThat(result.path).isEqualTo(path)
+    }
+
+    @Test
+    fun `test that invoke maps a missing path to empty`() {
+        val result = underTest(finished(entry(tag = 1, path = null)).transfer)
+
+        assertThat(result.path).isEmpty()
+    }
+
+    @Test
+    fun `test that invoke copies the node handle and the parent handle from the entry`() {
+        val item = finished(
+            entry(tag = 1, direction = SyncTransferDirection.Download, path = "/storage/emulated/0/MEGA Sync/a.jpg")
+                .copy(nodeHandle = 11L, parentHandle = 22L),
+        )
+
+        val result = underTest(item.transfer)
+
+        assertThat(result.nodeHandle).isEqualTo(11L)
+        assertThat(result.parentHandle).isEqualTo(22L)
+        assertThat(result.direction).isEqualTo(SyncTransferDirection.Download)
+    }
+
+    @Test
+    fun `test that invoke maps an entry without handles to minus one`() {
+        val result = underTest(finished(entry(tag = 1)).transfer)
+
+        assertThat(result.nodeHandle).isEqualTo(-1L)
+        assertThat(result.parentHandle).isEqualTo(-1L)
+    }
 }

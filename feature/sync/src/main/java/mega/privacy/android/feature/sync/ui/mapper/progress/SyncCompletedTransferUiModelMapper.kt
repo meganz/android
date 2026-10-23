@@ -19,6 +19,9 @@ internal class SyncCompletedTransferUiModelMapper @Inject constructor() {
                 sizeBytes = totalBytes,
                 finishedAtMillis = transfer.finishedAtMillis,
                 averageSpeed = transfer.averageSpeed,
+                path = path.orEmpty(),
+                nodeHandle = nodeHandle,
+                parentHandle = parentHandle,
             )
         }
 }

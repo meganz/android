@@ -3,6 +3,7 @@ package mega.privacy.android.feature.sync.data.mapper.progress
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.data.mapper.transfer.TransferStateMapper
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferEntry
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferError
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaTransfer
@@ -229,11 +230,87 @@ internal class SyncTransferMapperTest {
     }
 
     @Test
-    fun `test that invoke never reads the node handle`() {
+    fun `test that invoke reads the node handle and the parent handle when asked`() {
+        val transfer = mockSyncMegaTransfer(
+            state = MegaTransfer.STATE_ACTIVE,
+            nodeHandle = NODE,
+            parentHandle = PARENT,
+        )
+
+        val entry = underTest(transfer, readPath = true)
+
+        assertThat(entry.nodeHandle).isEqualTo(NODE)
+        assertThat(entry.parentHandle).isEqualTo(PARENT)
+    }
+
+    @ParameterizedTest(name = "state {0}")
+    @ValueSource(
+        ints = [
+            MegaTransfer.STATE_COMPLETED,
+            MegaTransfer.STATE_CANCELLED,
+            MegaTransfer.STATE_FAILED,
+        ]
+    )
+    fun `test that invoke reads the handles of a terminal state without being asked`(state: Int) {
+        val transfer = mockSyncMegaTransfer(state = state, nodeHandle = NODE, parentHandle = PARENT)
+
+        val entry = underTest(transfer, readPath = false)
+
+        assertThat(entry.nodeHandle).isEqualTo(NODE)
+        assertThat(entry.parentHandle).isEqualTo(PARENT)
+    }
+
+    @Test
+    fun `test that invoke does not read the handles of an unfinished transfer`() {
+        val transfer = mockSyncMegaTransfer(
+            state = MegaTransfer.STATE_ACTIVE,
+            nodeHandle = NODE,
+            parentHandle = PARENT,
+        )
+
+        val entry = underTest(transfer, readPath = false)
+
+        assertThat(entry.nodeHandle).isEqualTo(SyncTransferEntry.NO_HANDLE)
+        assertThat(entry.parentHandle).isEqualTo(SyncTransferEntry.NO_HANDLE)
+        verify(transfer, never()).nodeHandle
+        verify(transfer, never()).parentHandle
+    }
+
+    @Test
+    fun `test that invoke reads the handles of an upload and of a download`() {
+        val upload = mockSyncMegaTransfer(
+            type = MegaTransfer.TYPE_UPLOAD,
+            state = MegaTransfer.STATE_COMPLETED,
+            nodeHandle = 7L,
+            parentHandle = 8L,
+        )
+        val download = mockSyncMegaTransfer(
+            type = MegaTransfer.TYPE_DOWNLOAD,
+            state = MegaTransfer.STATE_COMPLETED,
+            nodeHandle = 7L,
+            parentHandle = 8L,
+        )
+
+        listOf(underTest(upload, readPath = false), underTest(download, readPath = false)).forEach {
+            assertThat(it.nodeHandle).isEqualTo(7L)
+            assertThat(it.parentHandle).isEqualTo(8L)
+        }
+    }
+
+    @Test
+    fun `test that invoke keeps an unset sdk handle as minus one`() {
         val transfer = mockSyncMegaTransfer(state = MegaTransfer.STATE_COMPLETED)
 
-        underTest(transfer, readPath = true)
+        val entry = underTest(transfer, readPath = false)
 
-        verify(transfer, never()).nodeHandle
+        assertThat(entry.nodeHandle).isEqualTo(-1L)
+        assertThat(entry.parentHandle).isEqualTo(-1L)
+        assertThat(entry.nodeHandle).isEqualTo(SyncTransferEntry.NO_HANDLE)
+        assertThat(entry.parentHandle).isEqualTo(SyncTransferEntry.NO_HANDLE)
+    }
+
+    private companion object {
+        const val NODE = 1_001L
+        const val PARENT = 2_002L
     }
 }

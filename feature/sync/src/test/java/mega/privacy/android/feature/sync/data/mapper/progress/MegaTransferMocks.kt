@@ -22,6 +22,8 @@ internal fun mockSyncMegaTransfer(
     isSyncTransfer: Boolean = true,
     isFolderTransfer: Boolean = false,
     isForeignOverquota: Boolean = false,
+    nodeHandle: Long = -1L,
+    parentHandle: Long = -1L,
 ): MegaTransfer = mock {
     on { this.tag } doReturn tag
     on { this.type } doReturn type
@@ -38,6 +40,8 @@ internal fun mockSyncMegaTransfer(
     on { this.isSyncTransfer } doReturn isSyncTransfer
     on { this.isFolderTransfer } doReturn isFolderTransfer
     on { this.isForeignOverquota } doReturn isForeignOverquota
+    on { this.nodeHandle } doReturn nodeHandle
+    on { this.parentHandle } doReturn parentHandle
 }
 
 internal fun mockMegaError(errorCode: Int, value: Long = 0L): MegaError = mock {

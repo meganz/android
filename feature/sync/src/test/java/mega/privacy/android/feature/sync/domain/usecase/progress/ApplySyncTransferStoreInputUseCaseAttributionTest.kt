@@ -403,6 +403,76 @@ internal class ApplySyncTransferStoreInputUseCaseAttributionTest {
         assertThat(after.active).isSameInstanceAs(before.active)
     }
 
+    @Test
+    fun `test that invoke keeps the handles of the finish entry on a completed row`() {
+        val state = SyncTransferStoreState.NotSeeded.applyAll(
+            setRoots(*AB),
+            seed(entry(1, path = PATH_A)),
+            batch(finish(finishEntry(1, n = 2L, path = PATH_A))),
+        )
+
+        val completed = state.completed.single().entry
+        assertThat(completed.nodeHandle).isEqualTo(NODE)
+        assertThat(completed.parentHandle).isEqualTo(PARENT)
+        assertThat(completed.path).isEqualTo(PATH_A)
+        assertThat(completed.syncId).isEqualTo(11L)
+    }
+
+    @Test
+    fun `test that invoke keeps the handles of a row that starts and finishes in one batch`() {
+        val state = SyncTransferStoreState.NotSeeded.applyAll(
+            setRoots(*AB),
+            batch(finish(finishEntry(1, n = 3L, path = PATH_B), startN = 1L)),
+        )
+
+        val completed = state.completed.single().entry
+        assertThat(completed.nodeHandle).isEqualTo(NODE)
+        assertThat(completed.parentHandle).isEqualTo(PARENT)
+        assertThat(completed.path).isEqualTo(PATH_B)
+        assertThat(completed.syncId).isEqualTo(22L)
+    }
+
+    @Test
+    fun `test that invoke keeps the handles of the completion of an overflow row`() {
+        val seeded = SyncTransferStoreState.NotSeeded.applyAll(
+            setRoots(*AB),
+            seed(entry(1), entry(2)),
+            trackedLimit = 1,
+        )
+        assertThat(seeded.overflow).containsKey(2)
+        assertThat(seeded.active).doesNotContainKey(2)
+
+        val state = seeded.applyAll(
+            batch(finish(finishEntry(2, n = 2L, path = PATH_A))),
+            trackedLimit = 1,
+        )
+
+        val completed = state.completed.single().entry
+        assertThat(completed.tag).isEqualTo(2)
+        assertThat(completed.nodeHandle).isEqualTo(NODE)
+        assertThat(completed.parentHandle).isEqualTo(PARENT)
+        assertThat(completed.path).isEqualTo(PATH_A)
+        assertThat(completed.syncId).isEqualTo(11L)
+    }
+
+    @Test
+    fun `test that invoke keeps the handles and the path of a completed row when the roots arrive later`() {
+        val before = seeded(entry(1)).applyAll(
+            batch(finish(finishEntry(1, n = 2L, path = PATH_A))),
+        )
+
+        val after = before.applyAll(setRoots(*AB))
+
+        val waiting = before.completed.single().entry
+        assertThat(waiting.syncId).isNull()
+        assertThat(waiting.path).isEqualTo(PATH_A)
+        val completed = after.completed.single().entry
+        assertThat(completed.syncId).isEqualTo(11L)
+        assertThat(completed.path).isEqualTo(PATH_A)
+        assertThat(completed.nodeHandle).isEqualTo(NODE)
+        assertThat(completed.parentHandle).isEqualTo(PARENT)
+    }
+
     private fun SyncTransferStoreState.applyAll(
         vararg inputs: SyncTransferStoreInput,
         now: Long = 0L,
@@ -458,7 +528,13 @@ internal class ApplySyncTransferStoreInputUseCaseAttributionTest {
         path = path,
     )
 
+    private fun finishEntry(tag: Int, n: Long, path: String): SyncTransferEntry =
+        entry(tag, TransferState.STATE_COMPLETED, n = n, path = path)
+            .copy(nodeHandle = NODE, parentHandle = PARENT)
+
     private companion object {
+        const val NODE = 1_001L
+        const val PARENT = 2_002L
         const val ROOT_A = "/storage/emulated/0/SyncA"
         const val ROOT_B = "/storage/emulated/0/SyncB"
         const val PATH_A = "$ROOT_A/photos/a.jpg"
