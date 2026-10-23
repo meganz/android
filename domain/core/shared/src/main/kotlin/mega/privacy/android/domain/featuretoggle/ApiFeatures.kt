@@ -22,6 +22,16 @@ enum class ApiFeatures(
 ) : ApiFeature {
 
     /**
+     * Migration tool: entry points that open the mobile-web import from another cloud service
+     * (Add menu, empty Cloud Drive, onboarding).
+     */
+    MigrationTool(
+        experimentName = "amgt",
+        description = "Show the entry points to import files from another cloud service",
+        defaultValue = false,
+    ),
+
+    /**
      * Single-activity chat room: chats open as a Compose destination in MegaActivity instead of
      * the legacy ChatActivity.
      */
