@@ -3,6 +3,7 @@ package mega.privacy.android.core.nodecomponents.action.eventhandler.mapper
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.model.menu.MenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.AddToAlbumMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuaction.AddToHomeScreenMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.AvailableOfflineMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.CopyMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.FavouriteMenuAction
@@ -16,6 +17,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.ShareFolderMenuA
 import mega.privacy.android.core.nodecomponents.menu.menuaction.SyncMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.TrashMenuAction
 import mega.privacy.mobile.analytics.event.AddToAlbumMenuItemEvent
+import mega.privacy.mobile.analytics.event.CloudDriveAddToHomeScreenMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveCopyMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveDownloadMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveFavouriteMenuItemEvent
@@ -70,6 +72,13 @@ class CloudDriveActionEventMapperTest {
         val action = mock<AvailableOfflineMenuAction>()
         val result = underTest(action)
         assertThat(result).isEqualTo(CloudDriveDownloadMenuItemEvent)
+    }
+
+    @Test
+    fun `test that AddToHomeScreenMenuAction maps to CloudDriveAddToHomeScreenMenuItemEvent`() {
+        val action = mock<AddToHomeScreenMenuAction>()
+        val result = underTest(action)
+        assertThat(result).isEqualTo(CloudDriveAddToHomeScreenMenuItemEvent)
     }
 
     @Test

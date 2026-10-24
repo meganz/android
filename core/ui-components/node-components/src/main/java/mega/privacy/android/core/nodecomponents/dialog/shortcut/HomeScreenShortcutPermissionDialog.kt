@@ -6,10 +6,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import mega.android.core.ui.components.dialogs.BasicDialog
+import mega.android.core.ui.extensions.LaunchedOnceEffect
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.shortcut.HomeScreenShortcutPermission
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.HomeScreenShortcutPermissionDialogDisplayedEvent
+import mega.privacy.mobile.analytics.event.HomeScreenShortcutPermissionDialogOpenSettingsButtonPressedEvent
 import timber.log.Timber
 
 /**
@@ -21,9 +25,13 @@ fun HomeScreenShortcutPermissionDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    LaunchedOnceEffect(Unit) {
+        Analytics.tracker.trackEvent(HomeScreenShortcutPermissionDialogDisplayedEvent)
+    }
     HomeScreenShortcutPermissionDialogBody(
         modifier = Modifier.testTag(HOME_SCREEN_SHORTCUT_PERMISSION_DIALOG_TAG),
         onOpenSettings = {
+            Analytics.tracker.trackEvent(HomeScreenShortcutPermissionDialogOpenSettingsButtonPressedEvent)
             runCatching {
                 context.startActivity(HomeScreenShortcutPermission(context).settingsIntent())
             }.onFailure { Timber.e(it, "Could not open the shortcut permission settings") }

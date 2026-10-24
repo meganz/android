@@ -41,6 +41,7 @@ import mega.privacy.android.navigation.destination.DeepLinksDialogNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.ShareTextToMegaNavKey
 import mega.privacy.mobile.analytics.event.ShortcutActionChatButtonPressedEvent
+import mega.privacy.mobile.analytics.event.ShortcutActionFolderButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ShortcutActionScanDocumentButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ShortcutActionUploadButtonPressedEvent
 import mega.privacy.android.shared.resources.R as sharedR
@@ -173,6 +174,7 @@ class MegaActivityIntentActionHandler @Inject constructor(
 
             FolderShortcutManager.ACTION_OPEN_FOLDER -> {
                 Timber.d("Shortcut open folder action received")
+                Analytics.tracker.trackEvent(ShortcutActionFolderButtonPressedEvent)
                 val handle = intent.getLongExtra(FolderShortcutManager.EXTRA_FOLDER_HANDLE, -1L)
                 val shortcut = PendingFolderShortcut(
                     folderHandle = handle,
