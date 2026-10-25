@@ -31,9 +31,11 @@ import mega.privacy.android.icon.pack.R as iconPackR
 /**
  * One square artwork card.
  *
- * Draws the embedded artwork when the track has it, otherwise the node thumbnail, over the audio
- * placeholder icon. The placeholder shows through while an image is still loading, and alone when
- * the track has no image at all.
+ * Draws the embedded artwork when the track has it, otherwise the node preview, over the node
+ * thumbnail and the audio placeholder icon. The thumbnail is already in the image cache from the
+ * screen the player was opened from, so it fills the card while the preview is still being
+ * fetched; the preview then covers it at the resolution the card is actually drawn at. The
+ * placeholder shows through while neither image has loaded, and alone when the track has none.
  *
  * @param artwork What to draw, or `null` to draw the placeholder icon alone.
  * @param isPhaseTwoEnabled Whether the second phase of the revamped player is on. The card
@@ -50,14 +52,24 @@ internal fun AudioArtworkCard(
     onArtworkLoaded: ((Bitmap?) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    var loadedArtwork by remember(artwork) { mutableStateOf<Bitmap?>(null) }
+    var topBitmap by remember(artwork) { mutableStateOf<Bitmap?>(null) }
+    var thumbnailBitmap by remember(artwork) { mutableStateOf<Bitmap?>(null) }
 
-    // A track with no artwork is settled before anything loads; one with artwork is settled only
-    // once the load succeeds or fails. Until then nothing is reported, so the colour of the
+    val topModel = artwork?.artworkUri ?: artwork?.previewData
+    val thumbnailModel = artwork?.thumbnailData
+
+    var topSettled by remember(artwork) { mutableStateOf(topModel == null) }
+    var thumbnailSettled by remember(artwork) { mutableStateOf(thumbnailModel == null) }
+
+    // The sharper image wins once it arrives. A preview and a thumbnail are the same picture at
+    // different sizes, so the colour taken from the thumbnail holds when the preview replaces it;
+    // embedded artwork is a different image, and the colour can change with it.
+    val loadedArtwork = topBitmap ?: thumbnailBitmap
+
+    // A track reports as soon as either image lands, so the colour does not wait for the preview
+    // fetch. A track that reports no bitmap waits for both to finish, so the colour of the
     // previous track stays up rather than dropping to the plain gradient and coming back.
-    var artworkSettled by remember(artwork) {
-        mutableStateOf(artwork?.artworkUri == null && artwork?.thumbnailData == null)
-    }
+    val artworkSettled = loadedArtwork != null || (topSettled && thumbnailSettled)
 
     if (onArtworkLoaded != null) {
         // Reporting from an effect rather than from onSuccess covers the track whose artwork
@@ -83,11 +95,10 @@ internal fun AudioArtworkCard(
             contentScale = ContentScale.Fit,
         )
 
-        val model = artwork?.artworkUri ?: artwork?.thumbnailData
-        if (model != null) {
+        if (thumbnailModel != null) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
-                    .data(model)
+                    .data(thumbnailModel)
                     // No crossfade: a card that changes track is almost always showing an image
                     // the strip has already loaded, and fading it in from nothing shows the
                     // placeholder underneath for the length of the fade.
@@ -98,12 +109,34 @@ internal fun AudioArtworkCard(
                 onSuccess = { state ->
                     // Anything the loader did not decode into a bitmap reads as "no artwork",
                     // which falls back to the plain gradient rather than guessing a colour.
-                    loadedArtwork = (state.result.image as? BitmapImage)?.bitmap
-                    artworkSettled = true
+                    thumbnailBitmap = (state.result.image as? BitmapImage)?.bitmap
+                    thumbnailSettled = true
                 },
                 onError = {
-                    loadedArtwork = null
-                    artworkSettled = true
+                    thumbnailBitmap = null
+                    thumbnailSettled = true
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+        }
+
+        if (topModel != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(topModel)
+                    .crossfade(false)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onSuccess = { state ->
+                    topBitmap = (state.result.image as? BitmapImage)?.bitmap
+                    topSettled = true
+                },
+                onError = {
+                    topBitmap = null
+                    topSettled = true
                 },
                 modifier = Modifier
                     .fillMaxSize()

@@ -400,9 +400,9 @@ private fun ArtworkCard(
 private fun PreviewAudioArtworkCarousel() {
     AndroidTheme(isDark = true) {
         AudioArtworkCarousel(
-            artwork = TrackArtwork(artworkUri = null, thumbnailData = null),
-            previousArtwork = TrackArtwork(artworkUri = null, thumbnailData = null),
-            nextArtwork = TrackArtwork(artworkUri = null, thumbnailData = null),
+            artwork = TrackArtwork(artworkUri = null, thumbnailData = null, previewData = null),
+            previousArtwork = TrackArtwork(artworkUri = null, thumbnailData = null, previewData = null),
+            nextArtwork = TrackArtwork(artworkUri = null, thumbnailData = null, previewData = null),
             trackKey = "preview",
             isPlaybackActive = true,
             isPhaseTwoEnabled = true,

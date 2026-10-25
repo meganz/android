@@ -246,6 +246,7 @@ class AudioPlayerScreenshotTest {
         hasNext = true,
         currentAdapterType = -1,
         thumbnailData = null,
+        previewData = null,
         currentPlaybackSpeed = 1f,
         currentMediaItemId = null,
         artwork = null,

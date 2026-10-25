@@ -33,6 +33,7 @@ import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedAudioNode
+import mega.privacy.android.domain.entity.node.thumbnail.PreviewRequest
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
@@ -438,10 +439,11 @@ class AudioPlayerViewModel @Inject constructor(
             queueItems.getOrNull(target)
         } ?: return null
         return TrackArtwork(
-            // Only the node thumbnail: the playlist items carry no artwork of their own, and the
+            // Only the node images: the playlist items carry no artwork of their own, and the
             // artwork Media3 extracts from tags belongs to the playing track alone.
             artworkUri = null,
             thumbnailData = item.handle?.let { ThumbnailRequest.fromHandle(it) },
+            previewData = item.handle?.let { PreviewRequest.fromHandle(it) },
         )
     }
 
@@ -456,6 +458,7 @@ class AudioPlayerViewModel @Inject constructor(
         TrackArtwork(
             artworkUri = artworkUri,
             thumbnailData = currentMediaItemHandle?.let { ThumbnailRequest.fromHandle(it) },
+            previewData = currentMediaItemHandle?.let { PreviewRequest.fromHandle(it) },
         )
 
     private fun readPhaseTwoFlag() {
@@ -617,6 +620,7 @@ class AudioPlayerViewModel @Inject constructor(
             artworkUri = state.artworkUri,
             currentPlayingHandle = state.currentMediaItemHandle,
             thumbnailData = currentArtwork.thumbnailData,
+            previewData = currentArtwork.previewData,
             currentPlayingItemName = existing?.currentPlayingItemName,
             currentAdapterType = data?.adapterType ?: INVALID_VALUE,
             nodeSourceType = data?.nodeSourceType ?: NodeSourceType.MEDIA_PLAYER_DEFAULT,

@@ -29,6 +29,7 @@ import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
+import mega.privacy.android.domain.entity.node.thumbnail.PreviewRequest
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
@@ -442,6 +443,7 @@ class AudioPlayerViewModelTest {
                 assertThat(state.nextArtwork?.artworkUri).isNull()
                 assertThat(state.nextArtwork?.thumbnailData)
                     .isEqualTo(ThumbnailRequest.fromHandle(7L))
+                assertThat(state.nextArtwork?.previewData).isEqualTo(PreviewRequest(NodeId(7L)))
             }
         }
 
@@ -465,6 +467,7 @@ class AudioPlayerViewModelTest {
                 assertThat(state.nextArtwork).isNotNull()
                 assertThat(state.nextArtwork?.artworkUri).isNull()
                 assertThat(state.nextArtwork?.thumbnailData).isNull()
+                assertThat(state.nextArtwork?.previewData).isNull()
             }
         }
 
@@ -485,6 +488,7 @@ class AudioPlayerViewModelTest {
                 assertThat(state.artwork?.artworkUri).isEqualTo("uri-from-tags")
                 assertThat(state.artwork?.thumbnailData)
                     .isEqualTo(ThumbnailRequest.fromHandle(2L))
+                assertThat(state.artwork?.previewData).isEqualTo(PreviewRequest(NodeId(2L)))
             }
         }
 
@@ -982,7 +986,7 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that onMediaItemTransition updates handle and thumbnail in uiState`() = runTest {
+    fun `test that onMediaItemTransition updates handle, thumbnail and preview in uiState`() = runTest {
         underTest.uiState.test {
             awaitItem() // Loading
             gatewayPlayerState.emit(audioControllerState())
@@ -998,6 +1002,9 @@ class AudioPlayerViewModelTest {
             val state = awaitItem() as AudioPlayerUiState.Data
             assertThat(state.currentPlayingHandle).isEqualTo(123456L)
             assertThat(state.thumbnailData).isNotNull()
+            // The landscape backdrop reads the preview from the state rather than from the
+            // artwork, so the state carries it separately.
+            assertThat(state.previewData).isEqualTo(PreviewRequest(NodeId(123456L)))
         }
     }
 

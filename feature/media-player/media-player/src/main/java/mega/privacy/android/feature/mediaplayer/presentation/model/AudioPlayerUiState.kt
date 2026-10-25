@@ -35,6 +35,8 @@ sealed interface AudioPlayerUiState {
      * @property hasNext Whether skip-next can advance to another item; drives the next button's enabled state.
      * @property currentAdapterType The adapter type from the launch intent.
      * @property thumbnailData Thumbnail of the playing node, on the same terms as [artworkUri].
+     * @property previewData Preview of the playing node. It holds more pixels than
+     * [thumbnailData], and the player draws it in the thumbnail's place once it loads.
      * @property nodeSourceType The node source type derived from the adapter type.
      * @property fileLinkUrl Public file-link URL; non-null only for file-link launches.
      * @property localFilePath Local file path; non-null only for zip-file launches.
@@ -66,6 +68,7 @@ sealed interface AudioPlayerUiState {
         val hasNext: Boolean,
         val currentAdapterType: Int,
         val thumbnailData: ThumbnailData?,
+        val previewData: ThumbnailData?,
         val nodeSourceType: NodeSourceType,
         val fileLinkUrl: String?,
         val localFilePath: String?,

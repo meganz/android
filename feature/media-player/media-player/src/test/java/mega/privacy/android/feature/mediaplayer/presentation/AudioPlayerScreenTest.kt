@@ -85,6 +85,7 @@ class AudioPlayerScreenTest {
         hasNext = hasNext,
         currentAdapterType = -1,
         thumbnailData = null,
+        previewData = null,
         nodeSourceType = NodeSourceType.MEDIA_PLAYER_DEFAULT,
         fileLinkUrl = null,
         localFilePath = null,
@@ -102,7 +103,7 @@ class AudioPlayerScreenTest {
      * show, so a swipe test needs one on the side it swipes towards.
      */
     private fun neighbourArtwork() =
-        TrackArtwork(artworkUri = "file:///neighbour.jpg", thumbnailData = null)
+        TrackArtwork(artworkUri = "file:///neighbour.jpg", thumbnailData = null, previewData = null)
 
     private fun setContent(
         uiState: AudioPlayerUiState = defaultData(),
