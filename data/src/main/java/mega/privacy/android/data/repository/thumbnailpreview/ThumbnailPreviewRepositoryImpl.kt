@@ -115,7 +115,7 @@ internal class ThumbnailPreviewRepositoryImpl @Inject constructor(
     override suspend fun getPreviewFromServer(typedNode: TypedNode): File? =
         withContext(ioDispatcher) {
             runCatching {
-                megaNodeMapper(typedNode)?.let { node ->
+                megaNodeMapper(typedNode)?.takeIf { it.hasPreview() }?.let { node ->
                     getPreviewFile(node)?.let { preview ->
                         suspendCancellableCoroutine { continuation ->
                             val listener = continuation.getRequestListener("getPreviewFromServer") {

@@ -12,6 +12,7 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.node.MegaNodeMapper
 import mega.privacy.android.data.wrapper.StringWrapper
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.repository.thumbnailpreview.ThumbnailPreviewRepository
 import nz.mega.sdk.MegaApiJava
@@ -56,6 +57,9 @@ class ThumbnailPreviewRepositoryImplTest {
     private val thumbnailPath =
         "${cacheDir.path}/${CacheFolderConstant.THUMBNAIL_FOLDER}/$thumbnailName"
     private val thumbnailFile = File(thumbnailPath)
+    private val previewName = "previewName"
+    private val previewPath =
+        "${cacheDir.path}/${CacheFolderConstant.PREVIEW_FOLDER}/$previewName"
     private val nodeHandle = 123L
     private val megaNode = mock<MegaNode>()
 
@@ -223,6 +227,69 @@ class ThumbnailPreviewRepositoryImplTest {
 
             val actual = underTest.getPublicNodeThumbnailFromLocal(nodeHandle)
             assertThat(actual?.path).isEqualTo(expectedPath)
+        }
+    }
+
+    @Test
+    fun `test that get preview from server returns successfully if no error is thrown`() {
+        runTest {
+            val typedNode = mock<TypedFileNode>()
+            val previewFile = File(previewPath)
+
+            whenever(megaNode.base64Handle).thenReturn(previewName)
+            whenever(megaNode.hasPreview()).thenReturn(true)
+            whenever(megaNodeMapper(typedNode)).thenReturn(megaNode)
+            whenever(cacheGateway.getCacheFile(any(), anyOrNull())).thenReturn(previewFile)
+
+            val api = mock<MegaApiJava>()
+            val request = mock<MegaRequest>()
+            val error = mock<MegaError> {
+                on { errorCode }.thenReturn(MegaError.API_OK)
+            }
+
+            whenever(megaApi.getPreview(any(), any(), any())).thenAnswer {
+                (it.arguments[2] as MegaRequestListenerInterface).onRequestFinish(
+                    api,
+                    request,
+                    error
+                )
+            }
+
+            val actual = underTest.getPreviewFromServer(typedNode)
+            assertThat(actual?.path).isEqualTo(previewPath)
+        }
+    }
+
+    @Test
+    fun `test that get preview from server returns null and does not call the sdk when the node has no preview`() {
+        runTest {
+            val typedNode = mock<TypedFileNode>()
+
+            // The cache file and the SDK call are both stubbed to succeed, so that the only
+            // reason this can return null is the hasPreview check.
+            whenever(megaNode.base64Handle).thenReturn(previewName)
+            whenever(megaNode.hasPreview()).thenReturn(false)
+            whenever(megaNodeMapper(typedNode)).thenReturn(megaNode)
+            whenever(cacheGateway.getCacheFile(any(), anyOrNull())).thenReturn(File(previewPath))
+
+            val api = mock<MegaApiJava>()
+            val request = mock<MegaRequest>()
+            val error = mock<MegaError> {
+                on { errorCode }.thenReturn(MegaError.API_OK)
+            }
+
+            whenever(megaApi.getPreview(any(), any(), any())).thenAnswer {
+                (it.arguments[2] as MegaRequestListenerInterface).onRequestFinish(
+                    api,
+                    request,
+                    error
+                )
+            }
+
+            val actual = underTest.getPreviewFromServer(typedNode)
+
+            assertThat(actual).isNull()
+            verify(megaApi, never()).getPreview(any(), any(), any())
         }
     }
 

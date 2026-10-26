@@ -11,7 +11,6 @@ import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import mega.privacy.android.data.extensions.isFile
 import mega.privacy.android.data.extensions.toUri
-import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.thumbnail.ChatThumbnailRequest
 import mega.privacy.android.domain.entity.node.thumbnail.PreviewRequest
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
@@ -50,12 +49,7 @@ internal class MegaThumbnailFetcher(
                 getThumbnailUseCase.get()(request.id.longValue, true)
             }
 
-            // hasPreview is checked here because the repository checks it for thumbnails but not
-            // for previews, so a node without one would cost a failed SDK call on every load.
-            // This skips the cached preview too, which nothing writes for a node the SDK says
-            // has none, and which would be stale for a node whose preview was removed.
             is PreviewRequest -> getNodeByIdUseCase.get()(request.id)
-                ?.takeIf { (it as? FileNode)?.hasPreview == true }
                 ?.let { getPreviewUseCase.get()(it) }
 
             is ThumbnailUriRequest -> request.uri.toUri().toFile()

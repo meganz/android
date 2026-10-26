@@ -2,7 +2,6 @@ package mega.privacy.android.app.fetcher
 
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.thumbnail.ChatThumbnailRequest
 import mega.privacy.android.domain.entity.node.thumbnail.PreviewRequest
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
@@ -103,19 +102,6 @@ class MegaThumbnailFetcherTest {
             assertThrows<NullPointerException> { underTest.fetch() }
             verifyNoInteractions(getPreviewUseCase)
         }
-
-    @Test
-    fun `test that preview is not requested when the node has none`() = runTest {
-        val node = mock<TypedFileNode>()
-        whenever(node.hasPreview).thenReturn(false)
-        underTest = previewFetcher()
-        whenever(getNodeByIdUseCase(NodeId(1L))).thenReturn(node)
-
-        // The repository does not short-circuit previews the way it does thumbnails, so without
-        // this check every track without a preview would cost a failed SDK call.
-        assertThrows<NullPointerException> { underTest.fetch() }
-        verifyNoInteractions(getPreviewUseCase)
-    }
 
     private fun previewFetcher() = MegaThumbnailFetcher(
         PreviewRequest(NodeId(1L)),
