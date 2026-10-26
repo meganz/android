@@ -473,7 +473,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
      * preference on
      */
     private suspend fun folderKey(folderId: NodeId): String? =
-        folderId.takeIf { it.longValue != -1L }?.let { handleToBase64UseCase(it.longValue) }
+        folderId.takeIf { !it.isInvalid() }?.let { handleToBase64UseCase(it.longValue) }
 
     /**
      * @param action the UI action to handle
@@ -544,7 +544,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
         val highlightedNodeId: NodeId?,
         val highlightedNodeNames: List<String>?,
     ) {
-        fun isRootNode() = currentFolderId.longValue == -1L
+        fun isRootNode() = currentFolderId.isInvalid()
     }
 
     companion object {

@@ -102,14 +102,17 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
                     // A folder of the rubbish bin is gone once it was restored or deleted; any other
                     // folder is gone once it was moved to the rubbish bin
                     val isRemovedFromRubbishBin = nodeSourceType == NodeSourceType.RUBBISH_BIN
-                            && (!node.isInRubbishBin || !nodeRepository.doesNodeExist(effectiveNodeId))
+                            && (!node.isInRubbishBin || !nodeRepository.doesNodeExist(
+                        effectiveNodeId
+                    ))
                     val isMovedToRubbishBin = nodeSourceType != NodeSourceType.RUBBISH_BIN
                             && node.isInRubbishBin
                     // isIncomingShare is only true for the share root, so for subfolders
                     // confirm the node is actually gone before treating it as removed.
-                    val isRemovedFromIncomingShares = nodeSourceType == NodeSourceType.INCOMING_SHARES
-                            && !node.isIncomingShare
-                            && !nodeRepository.doesNodeExist(effectiveNodeId)
+                    val isRemovedFromIncomingShares =
+                        nodeSourceType == NodeSourceType.INCOMING_SHARES
+                                && !node.isIncomingShare
+                                && !nodeRepository.doesNodeExist(effectiveNodeId)
 
                     isRemovedFromRubbishBin || isMovedToRubbishBin || isRemovedFromIncomingShares
                 }
@@ -132,7 +135,7 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
      */
     private fun isChangesInLinks(
         nodeSourceType: NodeSourceType,
-        effectiveNodeId: NodeId
+        effectiveNodeId: NodeId,
     ) = nodeSourceType == NodeSourceType.LINKS && effectiveNodeId.longValue == -1L
 
     private fun monitorOfflineNodeUpdates() =

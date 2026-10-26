@@ -81,7 +81,7 @@ class GetNodeListPageUseCaseTest {
 
         val actual = underTest(
             nodeSourceType = NodeSourceType.FAVOURITES,
-            parentId = NodeId(-1L),
+            parentId = NodeId.Invalid,
             sortOrder = SortOrder.ORDER_SIZE_DESC,
             excludeSensitives = true,
             page = page,
@@ -89,7 +89,7 @@ class GetNodeListPageUseCaseTest {
 
         assertThat(actual).isEqualTo(expected)
         verify(searchNodesPageUseCase).invoke(
-            parentHandle = NodeId(-1L),
+            parentHandle = NodeId.Invalid,
             nodeSourceType = NodeSourceType.FAVOURITES,
             searchParameters = SearchParameters(query = "", searchCategory = SearchCategory.FAVOURITES),
             sortOrder = SortOrder.ORDER_SIZE_DESC,
@@ -100,20 +100,43 @@ class GetNodeListPageUseCaseTest {
     }
 
     @Test
+    fun `test that invoke returns the children page when a category source opens a folder`() =
+        runTest {
+            whenever(getNodeChildrenPageUseCase(any(), any(), any(), any())).thenReturn(expected)
+
+            val actual = underTest(
+                nodeSourceType = NodeSourceType.FAVOURITES,
+                parentId = folderId,
+                sortOrder = SortOrder.ORDER_DEFAULT_ASC,
+                excludeSensitives = false,
+                page = page,
+            )
+
+            assertThat(actual).isEqualTo(expected)
+            verify(getNodeChildrenPageUseCase).invoke(
+                nodeId = folderId,
+                sortOrder = SortOrder.ORDER_DEFAULT_ASC,
+                excludeSensitives = false,
+                page = page,
+            )
+            verifyNoInteractions(searchNodesPageUseCase)
+        }
+
+    @Test
     fun `test that invoke searches the audio category for the audio source`() = runTest {
         whenever(searchNodesPageUseCase(any(), any(), any(), any(), any(), any()))
             .thenReturn(expected)
 
         underTest(
             nodeSourceType = NodeSourceType.AUDIO,
-            parentId = NodeId(-1L),
+            parentId = NodeId.Invalid,
             sortOrder = SortOrder.ORDER_DEFAULT_ASC,
             excludeSensitives = false,
             page = page,
         )
 
         verify(searchNodesPageUseCase).invoke(
-            parentHandle = NodeId(-1L),
+            parentHandle = NodeId.Invalid,
             nodeSourceType = NodeSourceType.AUDIO,
             searchParameters = SearchParameters(query = "", searchCategory = SearchCategory.AUDIO),
             sortOrder = SortOrder.ORDER_DEFAULT_ASC,
