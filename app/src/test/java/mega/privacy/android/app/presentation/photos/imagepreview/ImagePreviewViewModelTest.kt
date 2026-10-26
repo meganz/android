@@ -1521,6 +1521,101 @@ class ImagePreviewViewModelTest {
         }
 
     @Test
+    fun `test that moveToRubbishBin shows the next timeline node when the node is moved`() =
+        runTest {
+            val nextNode = mock<ImageNode>()
+            stubTimelineRemovalSession(total = 10)
+            whenever(timelineImagePreviewManager.removeImageNode(NodeId(3L))).thenReturn(3)
+            initViewModel()
+            advanceUntilIdle()
+            whenever(timelineImagePreviewManager.getImageNodeAtIndex(3)).thenReturn(nextNode)
+
+            underTest.moveToRubbishBin(NodeId(3L))
+            advanceUntilIdle()
+
+            val state = underTest.state.value
+            assertThat(state.totalImageCount).isEqualTo(9)
+            assertThat(state.removedImageCount).isEqualTo(1)
+            assertThat(state.currentImageNodeIndex).isEqualTo(3)
+            assertThat(state.currentImageNode).isEqualTo(nextNode)
+            assertThat(underTest.resolveImageNode(3)).isEqualTo(nextNode)
+        }
+
+    @Test
+    fun `test that moveToRubbishBin shows the previous timeline node when the last node is moved`() =
+        runTest {
+            val previousNode = mock<ImageNode>()
+            stubTimelineRemovalSession(total = 4)
+            whenever(timelineImagePreviewManager.removeImageNode(NodeId(3L))).thenReturn(3)
+            whenever(timelineImagePreviewManager.getImageNodeAtIndex(2)).thenReturn(previousNode)
+            initViewModel()
+            advanceUntilIdle()
+
+            underTest.moveToRubbishBin(NodeId(3L))
+            advanceUntilIdle()
+
+            val state = underTest.state.value
+            assertThat(state.totalImageCount).isEqualTo(3)
+            assertThat(state.currentImageNodeIndex).isEqualTo(2)
+            assertThat(state.currentImageNode).isEqualTo(previousNode)
+        }
+
+    @Test
+    fun `test that moveToRubbishBin leaves no timeline content when the only node is moved`() =
+        runTest {
+            stubTimelineRemovalSession(total = 1, index = 0)
+            whenever(timelineImagePreviewManager.removeImageNode(NodeId(3L))).thenReturn(0)
+            initViewModel()
+            advanceUntilIdle()
+
+            underTest.moveToRubbishBin(NodeId(3L))
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.hasNoContent).isTrue()
+        }
+
+    @Test
+    fun `test that moveToRubbishBin keeps the timeline node when the move has errors`() =
+        runTest {
+            stubTimelineRemovalSession(total = 10, errorCount = 1)
+            initViewModel()
+            advanceUntilIdle()
+
+            underTest.moveToRubbishBin(NodeId(3L))
+            advanceUntilIdle()
+
+            verify(timelineImagePreviewManager, never()).removeImageNode(any())
+            assertThat(underTest.state.value.totalImageCount).isEqualTo(10)
+        }
+
+    /**
+     * Puts the ViewModel on the paginated timeline path at [index] of [total] nodes, with the anchor
+     * node id 3, and stubs the Rubbish Bin move result with [errorCount].
+     */
+    private suspend fun stubTimelineRemovalSession(total: Int, index: Int = 3, errorCount: Int = 0) {
+        whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
+            .thenReturn(ImagePreviewFetcherSource.TIMELINE)
+        whenever(savedStateHandle.get<Int>(PARAMS_CURRENT_IMAGE_NODE_INDEX)).thenReturn(index)
+        whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE)).thenReturn(3L)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(true)
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
+        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
+        whenever(timelineImagePreviewManager.initialize(any(), any(), any(), any(), any()))
+            .thenReturn(total)
+        whenever(timelineImagePreviewManager.indexOfImageNode(index, NodeId(3L))).thenReturn(index)
+        whenever(timelineImagePreviewManager.getImageNodeAtIndex(index)).thenReturn(mock())
+        whenever(moveNodesToRubbishUseCase(listOf(3L))).thenReturn(
+            MoveRequestResult.RubbishMovement(
+                count = 1,
+                errorCount = errorCount,
+                oldParentHandle = null,
+                nodes = listOf(3L),
+            )
+        )
+        whenever(nodeMoveRequestMessageMapper(any())).thenReturn("Moved")
+    }
+
+    @Test
     fun `test that timeline pagination is not used when the feature flag is off`() = runTest {
         whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
             .thenReturn(ImagePreviewFetcherSource.TIMELINE)

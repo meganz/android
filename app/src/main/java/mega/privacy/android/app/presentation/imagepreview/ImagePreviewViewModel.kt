@@ -1039,10 +1039,37 @@ class ImagePreviewViewModel @Inject constructor(
                 moveNodesToRubbishUseCase(listOf(nodeId.longValue))
             }.onSuccess { data ->
                 setResultMessage(nodeMoveRequestMessageMapper(data))
+                if (_state.value.isPaginated && data.isSuccess) {
+                    removeTimelineImageNode(nodeId)
+                }
             }.onFailure {
                 Timber.e(it)
                 setCopyMoveException(it)
             }
+        }
+    }
+
+    /**
+     * The paginated timeline does not monitor node updates, so a moved node must be removed here.
+     */
+    private suspend fun removeTimelineImageNode(nodeId: NodeId) {
+        val removedIndex = timelineImagePreviewManager.removeImageNode(nodeId) ?: return
+        anchorImageNode = null
+        anchorPageIndex = -1
+        val total = (_state.value.totalImageCount ?: 0) - 1
+        val currentIndex = _state.value.currentImageNodeIndex
+        val index = (if (removedIndex < currentIndex) currentIndex - 1 else currentIndex)
+            .coerceIn(0, (total - 1).coerceAtLeast(0))
+        val node = timelineImagePreviewManager.getImageNodeAtIndex(index)
+        _state.update { state ->
+            state.copy(
+                totalImageCount = total,
+                removedImageCount = state.removedImageCount + 1,
+                currentImageNodeIndex = index,
+                currentImageNode = node ?: state.currentImageNode,
+                isCurrentImageNodeAvailableOffline = node?.isAvailableOffline
+                    ?: state.isCurrentImageNodeAvailableOffline,
+            )
         }
     }
 

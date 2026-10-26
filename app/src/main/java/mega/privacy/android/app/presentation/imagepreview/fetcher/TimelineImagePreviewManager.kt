@@ -118,6 +118,31 @@ class TimelineImagePreviewManager @Inject constructor(
     }
 
     /**
+     * Removes [nodeId] and shifts the loaded entries after it down by one index.
+     *
+     * @return the removed index, or null when [nodeId] is not loaded.
+     */
+    suspend fun removeImageNode(nodeId: NodeId): Int? {
+        ready.await()
+        return mutex.withLock {
+            val removedIndex = loadedInfos.entries.firstOrNull { it.value.id == nodeId }?.key
+                ?: return@withLock null
+            val shiftedInfos = buildMap(loadedInfos.size) {
+                loadedInfos.forEach { (index, info) ->
+                    when {
+                        index < removedIndex -> put(index, info)
+                        index > removedIndex -> put(index - 1, info)
+                    }
+                }
+            }
+            loadedInfos.clear()
+            loadedInfos.putAll(shiftedInfos)
+            total -= 1
+            removedIndex
+        }
+    }
+
+    /**
      * All video handles of the current timeline in timeline order, restricting the session's
      * filter to videos — the play queue for a video opened from this viewer. Empty when the
      * ordering failed to load.

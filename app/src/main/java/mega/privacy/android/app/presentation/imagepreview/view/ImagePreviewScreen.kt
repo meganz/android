@@ -277,6 +277,9 @@ internal fun ImagePreviewScreen(
                         )
                         .padding(innerPadding),
                     pagerState = pagerState,
+                    isPaginated = viewState.isPaginated,
+                    imageNodes = viewState.imageNodes,
+                    removedImageCount = viewState.removedImageCount,
                     resolveImageNode = viewModel::resolveImageNode,
                     currentImageNodeIndex = currentImageNodeIndex,
                     currentImageNode = currentImageNode,
@@ -495,6 +498,9 @@ internal fun ImagePreviewScreen(
 @Composable
 private fun ImagePreviewContent(
     pagerState: PagerState,
+    isPaginated: Boolean,
+    imageNodes: List<ImageNode>,
+    removedImageCount: Int,
     resolveImageNode: suspend (Int) -> ImageNode?,
     currentImageNodeIndex: Int,
     currentImageNode: ImageNode,
@@ -519,14 +525,24 @@ private fun ImagePreviewContent(
             modifier = Modifier.fillMaxSize(),
             state = pagerState,
             beyondViewportPageCount = 1,
+            key = if (isPaginated) {
+                null
+            } else {
+                { index -> imageNodes.getOrNull(index)?.id?.longValue ?: "empty_$index" }
+            },
         ) { index ->
-            val imageNode by produceState<ImageNode?>(
-                initialValue = currentImageNode.takeIf { index == currentImageNodeIndex },
-                key1 = index,
-            ) {
-                value = resolveImageNode(index)
+            val node = if (isPaginated) {
+                val resolvedNode by produceState<ImageNode?>(
+                    initialValue = currentImageNode.takeIf { index == currentImageNodeIndex },
+                    key1 = index,
+                    key2 = removedImageCount,
+                ) {
+                    value = resolveImageNode(index)
+                }
+                resolvedNode
+            } else {
+                imageNodes.getOrNull(index)
             }
-            val node = imageNode
             if (node == null) {
                 Box(
                     modifier = Modifier.fillMaxSize(),

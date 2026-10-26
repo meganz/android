@@ -277,6 +277,62 @@ class TimelineImagePreviewManagerTest {
         verify(getImageNodeByIdUseCase).invoke(NodeId(7L))
     }
 
+    @Test
+    fun `test that removeImageNode shifts the following nodes down by one index`() = runTest {
+        val nextNode = mock<ImageNode>()
+        stubSections(total = 100)
+        stubRefPages()
+        whenever(getImageNodeByIdUseCase(NodeId(6L))).thenReturn(nextNode)
+        underTest.initialize(
+            SortOrder.ORDER_MODIFICATION_DESC,
+            FilterMediaType.ALL_MEDIA,
+            TimelinePhotosSource.ALL_PHOTOS,
+            false,
+        )
+        underTest.getImageNodeAtIndex(5)
+
+        val removedIndex = underTest.removeImageNode(NodeId(5L))
+
+        assertThat(removedIndex).isEqualTo(5)
+        assertThat(underTest.getImageNodeAtIndex(5)).isEqualTo(nextNode)
+    }
+
+    @Test
+    fun `test that removeImageNode reduces the total media count`() = runTest {
+        stubSections(total = 10)
+        stubRefPages()
+        whenever(getImageNodeByIdUseCase(any())).thenReturn(mock())
+        underTest.initialize(
+            SortOrder.ORDER_MODIFICATION_DESC,
+            FilterMediaType.ALL_MEDIA,
+            TimelinePhotosSource.ALL_PHOTOS,
+            false,
+        )
+        underTest.getImageNodeAtIndex(0)
+
+        underTest.removeImageNode(NodeId(0L))
+
+        assertThat(underTest.getImageNodeAtIndex(9)).isNull()
+    }
+
+    @Test
+    fun `test that removeImageNode returns null when the node is not in the loaded ordering`() =
+        runTest {
+            stubSections(total = 10)
+            stubRefPages()
+            underTest.initialize(
+                SortOrder.ORDER_MODIFICATION_DESC,
+                FilterMediaType.ALL_MEDIA,
+                TimelinePhotosSource.ALL_PHOTOS,
+                false,
+            )
+            underTest.getImageNodeAtIndex(0)
+
+            val removedIndex = underTest.removeImageNode(NodeId(42L))
+
+            assertThat(removedIndex).isNull()
+        }
+
     private suspend fun stubSections(total: Int) {
         whenever(getMediaTimelineSectionsUseCase(any(), any()))
             .thenReturn(listOf(section("A", total)))

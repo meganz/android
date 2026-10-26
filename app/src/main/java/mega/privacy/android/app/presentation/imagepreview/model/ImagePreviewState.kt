@@ -30,6 +30,7 @@ internal data class ImagePreviewState(
     val isFromOffline: Boolean = false,
     val showVideoEditorTooltip: Boolean = false,
     val totalImageCount: Int? = null,
+    val removedImageCount: Int = 0,
     val anchorImageNodeId: Long? = null,
     val anchorImagePath: String? = null,
 ) {
