@@ -570,6 +570,12 @@ internal class DefaultMediaPlayerRepository @Inject constructor(
     override suspend fun setVideoRepeatMode(value: Int) =
         mediaPlayerPreferencesGateway.setVideoRepeatMode(value)
 
+    override fun monitorVideoShuffleEnabled() =
+        mediaPlayerPreferencesGateway.monitorVideoShuffleEnabled()
+
+    override suspend fun setVideoShuffleEnabled(value: Boolean) =
+        mediaPlayerPreferencesGateway.setVideoShuffleEnabled(value)
+
     private fun filterByNodeName(isAudio: Boolean, name: String): Boolean =
         MimeTypeList.typeForName(name).let { mimeType ->
             if (isAudio) {

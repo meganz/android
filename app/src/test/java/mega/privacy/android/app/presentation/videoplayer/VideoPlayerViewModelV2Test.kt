@@ -129,9 +129,11 @@ import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodes
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideosByParentHandleFromMegaApiFolderUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideosBySearchTypeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoRepeatModeUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SavePlaybackTimesUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SaveVideoPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SetVideoRepeatModeUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SetVideoShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.TrackPlaybackPositionUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.CheckNodeAccessibilityUseCase
@@ -190,6 +192,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -256,10 +259,12 @@ class VideoPlayerViewModelV2Test {
     private var fakeMonitorTransferEventsFlow = MutableSharedFlow<TransferEvent>()
     private val getFileByPathUseCase = mock<GetFileByPathUseCase>()
     private val monitorVideoRepeatModeUseCase = mock<MonitorVideoRepeatModeUseCase>()
+    private val monitorVideoShuffleEnabledUseCase = mock<MonitorVideoShuffleEnabledUseCase>()
     private val saveVideoRecentlyWatchedUseCase = mock<SaveVideoRecentlyWatchedUseCase>()
     private val saveRecentlyUsedItemUseCase = mock<SaveRecentlyUsedItemUseCase>()
     private val removeRecentlyUsedItemUseCase = mock<RemoveRecentlyUsedItemUseCase>()
     private val setVideoRepeatModeUseCase = mock<SetVideoRepeatModeUseCase>()
+    private val setVideoShuffleEnabledUseCase = mock<SetVideoShuffleEnabledUseCase>()
     private val fakeMonitorAccountDetailFlow = MutableSharedFlow<AccountDetail>()
     private val monitorAccountDetailUseCase = mock<MonitorAccountDetailUseCase>()
     private val isHiddenNodesOnboardedUseCase = mock<IsHiddenNodesOnboardedUseCase>()
@@ -345,10 +350,12 @@ class VideoPlayerViewModelV2Test {
             monitorTransferEventsUseCase = monitorTransferEventsUseCase,
             getFileByPathUseCase = getFileByPathUseCase,
             monitorVideoRepeatModeUseCase = monitorVideoRepeatModeUseCase,
+            monitorVideoShuffleEnabledUseCase = monitorVideoShuffleEnabledUseCase,
             saveVideoRecentlyWatchedUseCase = saveVideoRecentlyWatchedUseCase,
             saveRecentlyUsedItemUseCase = saveRecentlyUsedItemUseCase,
             removeRecentlyUsedItemUseCase = removeRecentlyUsedItemUseCase,
             setVideoRepeatModeUseCase = setVideoRepeatModeUseCase,
+            setVideoShuffleEnabledUseCase = setVideoShuffleEnabledUseCase,
             monitorAccountDetailUseCase = monitorAccountDetailUseCase,
             isHiddenNodesOnboardedUseCase = isHiddenNodesOnboardedUseCase,
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
@@ -403,6 +410,7 @@ class VideoPlayerViewModelV2Test {
             whenever(isUserLoggedInUseCase()).thenReturn(false)
         }
         whenever(monitorVideoRepeatModeUseCase()).thenReturn(flowOf(RepeatToggleMode.REPEAT_NONE))
+        whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(false))
         whenever(monitorPlaybackTimesUseCase()).thenReturn(flowOf(null))
         fakeMonitorConnectivityFlow = MutableSharedFlow()
         whenever(monitorConnectivityUseCase()).thenReturn(fakeMonitorConnectivityFlow)
@@ -449,10 +457,12 @@ class VideoPlayerViewModelV2Test {
             monitorTransferEventsUseCase,
             getFileByPathUseCase,
             monitorVideoRepeatModeUseCase,
+            monitorVideoShuffleEnabledUseCase,
             saveVideoRecentlyWatchedUseCase,
             saveRecentlyUsedItemUseCase,
             removeRecentlyUsedItemUseCase,
             setVideoRepeatModeUseCase,
+            setVideoShuffleEnabledUseCase,
             monitorAccountDetailUseCase,
             isHiddenNodesOnboardedUseCase,
             monitorShowHiddenItemsUseCase,
@@ -610,6 +620,107 @@ class VideoPlayerViewModelV2Test {
             assertThat(awaitItem().isShuffleEnabled).isFalse()
             cancelAndConsumeRemainingEvents()
         }
+    }
+
+    @Test
+    fun `test that toggleShuffleEnabled saves the new value`() = runTest {
+        initViewModel()
+
+        underTest.toggleShuffleEnabled()
+        testScheduler.advanceUntilIdle()
+
+        verify(setVideoShuffleEnabledUseCase).invoke(true)
+    }
+
+    @Test
+    fun `test that toggleShuffleEnabled saves false when shuffle is turned off again`() = runTest {
+        initViewModel()
+
+        underTest.toggleShuffleEnabled()
+        underTest.toggleShuffleEnabled()
+        testScheduler.advanceUntilIdle()
+
+        verify(setVideoShuffleEnabledUseCase).invoke(false)
+    }
+
+    @Test
+    fun `test that toggleShuffleEnabled saves the second value only after the first is written`() =
+        runTest {
+            val firstSave = CompletableDeferred<Unit>()
+            whenever(setVideoShuffleEnabledUseCase(true)).doSuspendableAnswer { firstSave.await() }
+            initViewModel()
+
+            underTest.toggleShuffleEnabled()
+            underTest.toggleShuffleEnabled()
+            testScheduler.advanceUntilIdle()
+
+            verify(setVideoShuffleEnabledUseCase, never()).invoke(false)
+
+            firstSave.complete(Unit)
+            testScheduler.advanceUntilIdle()
+
+            inOrder(setVideoShuffleEnabledUseCase) {
+                verify(setVideoShuffleEnabledUseCase).invoke(true)
+                verify(setVideoShuffleEnabledUseCase).invoke(false)
+            }
+        }
+
+    @Test
+    fun `test that the saved shuffle state is applied when the feature flag is on`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+        whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
+
+        initViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().isShuffleEnabled).isTrue()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that toggleShuffleEnabled keeps shuffle on when saving fails`() = runTest {
+        whenever(setVideoShuffleEnabledUseCase(any())).thenThrow(RuntimeException("save error"))
+        initViewModel()
+
+        underTest.toggleShuffleEnabled()
+        testScheduler.advanceUntilIdle()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().isShuffleEnabled).isTrue()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that isShuffleFeatureEnabled is still true when reading the saved state fails`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+            whenever(monitorVideoShuffleEnabledUseCase()).thenThrow(RuntimeException("read error"))
+
+            initViewModel()
+
+            // The restore keeps its own runCatching so a failed read cannot take the flag down
+            // with it. Without that, the button would never appear for a player whose flag is on.
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.isShuffleFeatureEnabled).isTrue()
+                assertThat(state.isShuffleEnabled).isFalse()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the saved shuffle state is not read when the feature flag is off`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(false)
+
+        initViewModel()
+        testScheduler.advanceUntilIdle()
+
+        // The player must not even look at the preference while the flag is off. Asserting the
+        // resulting state would not catch a read, because the saved value and the default are
+        // both false; only the absence of the call does.
+        verify(monitorVideoShuffleEnabledUseCase, never()).invoke()
     }
 
     @Test

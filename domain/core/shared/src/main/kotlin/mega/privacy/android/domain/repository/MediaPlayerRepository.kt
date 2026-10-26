@@ -352,6 +352,20 @@ interface MediaPlayerRepository {
     suspend fun setVideoRepeatMode(value: Int)
 
     /**
+     * Monitor the value of VideoShuffleEnabled
+     *
+     * @return Flow of Boolean, null while the user has never set the value.
+     */
+    fun monitorVideoShuffleEnabled(): Flow<Boolean?>
+
+    /**
+     * Set the value of VideoShuffleEnabled
+     *
+     * @param value true is shuffled, otherwise is false.
+     */
+    suspend fun setVideoShuffleEnabled(value: Boolean)
+
+    /**
      * Get videos by searchType api
      *
      * @param handle handle

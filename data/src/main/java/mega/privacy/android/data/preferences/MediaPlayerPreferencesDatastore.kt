@@ -24,6 +24,7 @@ private const val KEY_AUDIO_CONTINUOUS_PLAYBACK_AUTO_ENABLED =
     "settings_audio_continuous_playback_auto_enabled"
 private const val KEY_AUDIO_REPEAT_MODE = "settings_audio_repeat_mode"
 private const val KEY_VIDEO_REPEAT_MODE = "settings_video_repeat_mode"
+private const val KEY_VIDEO_SHUFFLE_ENABLED = "settings_video_shuffle_enabled"
 private const val mediaPlayerPreferenceFileName = MEDIA_PLAYER_PREFERENCES
 private val Context.mediaPlayerPreferenceDataStore: DataStore<Preferences> by preferencesDataStore(
     name = mediaPlayerPreferenceFileName,
@@ -56,6 +57,7 @@ internal class MediaPlayerPreferencesDatastore @Inject constructor(
         booleanPreferencesKey(KEY_AUDIO_CONTINUOUS_PLAYBACK_AUTO_ENABLED)
     private val audioRepeatModeKey = intPreferencesKey(KEY_AUDIO_REPEAT_MODE)
     private val videoRepeatModeKey = intPreferencesKey(KEY_VIDEO_REPEAT_MODE)
+    private val videoShuffleEnabledKey = booleanPreferencesKey(KEY_VIDEO_SHUFFLE_ENABLED)
 
     override fun monitorAudioBackgroundPlayEnabled() =
         context.mediaPlayerPreferenceDataStore.monitor(audioBackgroundPlayEnabledKey)
@@ -108,6 +110,15 @@ internal class MediaPlayerPreferencesDatastore @Inject constructor(
     override suspend fun setVideoRepeatMode(value: Int) {
         context.mediaPlayerPreferenceDataStore.edit {
             it[videoRepeatModeKey] = value
+        }
+    }
+
+    override fun monitorVideoShuffleEnabled() =
+        context.mediaPlayerPreferenceDataStore.monitor(videoShuffleEnabledKey)
+
+    override suspend fun setVideoShuffleEnabled(value: Boolean) {
+        context.mediaPlayerPreferenceDataStore.edit {
+            it[videoShuffleEnabledKey] = value
         }
     }
 }

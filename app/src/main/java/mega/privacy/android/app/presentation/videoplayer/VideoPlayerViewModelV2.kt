@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -162,9 +163,11 @@ import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodes
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideosByParentHandleFromMegaApiFolderUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideosBySearchTypeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoRepeatModeUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SavePlaybackTimesUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SaveVideoPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SetVideoRepeatModeUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SetVideoShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.TrackPlaybackPositionUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.CheckNodeAccessibilityUseCase
@@ -258,10 +261,12 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private val monitorTransferEventsUseCase: MonitorTransferEventsUseCase,
     private val getFileByPathUseCase: GetFileByPathUseCase,
     private val monitorVideoRepeatModeUseCase: MonitorVideoRepeatModeUseCase,
+    private val monitorVideoShuffleEnabledUseCase: MonitorVideoShuffleEnabledUseCase,
     private val saveVideoRecentlyWatchedUseCase: SaveVideoRecentlyWatchedUseCase,
     private val saveRecentlyUsedItemUseCase: SaveRecentlyUsedItemUseCase,
     private val removeRecentlyUsedItemUseCase: RemoveRecentlyUsedItemUseCase,
     private val setVideoRepeatModeUseCase: SetVideoRepeatModeUseCase,
+    private val setVideoShuffleEnabledUseCase: SetVideoShuffleEnabledUseCase,
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
     private val isHiddenNodesOnboardedUseCase: IsHiddenNodesOnboardedUseCase,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
@@ -341,6 +346,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private var playbackPositionJob: Job? = null
     private var posterLoadJob: Job? = null
     private var playbackSourcesJob: Job? = null
+    private var saveShuffleJob: Job? = null
 
     // Resolving a node's local path goes through MediaStore, and each query leaves an observer
     // registered inside MediaProvider until its cursor is released. The system kills a provider
@@ -512,15 +518,30 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     /**
      * Flips shuffle on or off.
      *
-     * The current value is read inside the update so the flip cannot race another writer. The
-     * caller is a Compose click handler, whose view of the state lags the flow by a frame, and
-     * restoring the saved setting will add a second writer.
+     * The current value is read inside the update so the flip cannot race the restore in
+     * [restoreShuffleEnabled], which writes the same field. The caller is a Compose click handler,
+     * whose view of the state lags the flow by a frame, so its own copy must not be used here.
+     *
+     * Saves on [applicationScope], not on the view model scope, because leaving the player right
+     * after the tap would cancel the write and lose the setting this ticket exists to keep.
+     * That scope runs on the default dispatcher, so each save waits for the previous one to
+     * finish; otherwise two quick taps could reach the preference in the opposite order and
+     * leave it disagreeing with the state.
      *
      * Only the shuffle button calls this, and that button exists only while the feature flag is
      * on, so this cannot run for a player that has no shuffle.
      */
-    internal fun toggleShuffleEnabled() =
-        uiState.update { it.copy(isShuffleEnabled = !it.isShuffleEnabled) }
+    internal fun toggleShuffleEnabled() {
+        val enabled = uiState.updateAndGet {
+            it.copy(isShuffleEnabled = !it.isShuffleEnabled)
+        }.isShuffleEnabled
+        val previousSave = saveShuffleJob
+        saveShuffleJob = applicationScope.launch {
+            previousSave?.join()
+            runCatching { setVideoShuffleEnabledUseCase(enabled) }
+                .onFailure { Timber.e(it, "Failed to save the video shuffle state") }
+        }
+    }
 
     /**
      * Read once here rather than where shuffle is used, because a feature flag fetched on a
@@ -530,11 +551,28 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         viewModelScope.launch {
             runCatching {
                 val enabled = getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)
+                if (enabled) restoreShuffleEnabled()
                 uiState.update { it.copy(isShuffleFeatureEnabled = enabled) }
             }.onFailure {
                 Timber.e(it, "Failed to load VideoPlayerShuffle feature flag")
             }
         }
+    }
+
+    /**
+     * Applies the shuffle setting the user last chose.
+     *
+     * Called only while the shuffle feature flag is on, so a player without shuffle never reads
+     * the preference.
+     *
+     * Runs before the flag reaches the state, so the button appears already carrying the saved
+     * setting. Reading the preference afterwards would expose the button while this read is still
+     * suspended, and a tap in that window would be overwritten by the value read before it.
+     */
+    private suspend fun restoreShuffleEnabled() {
+        runCatching { monitorVideoShuffleEnabledUseCase().first() }
+            .onSuccess { enabled -> uiState.update { it.copy(isShuffleEnabled = enabled) } }
+            .onFailure { Timber.e(it, "Failed to read the saved video shuffle state") }
     }
 
     private fun monitorConnectivity() {
