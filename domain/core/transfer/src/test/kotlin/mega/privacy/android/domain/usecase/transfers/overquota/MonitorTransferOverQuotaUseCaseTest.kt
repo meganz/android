@@ -44,7 +44,31 @@ class MonitorTransferOverQuotaUseCaseTest {
         underTest().test {
             assertThat(awaitItem()).isFalse()
             flow.emit(true)
-            assertThat(awaitItem()).isTrue()
+            assertThat(expectMostRecentItem()).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that invoke emits true at start when the SDK is over quota and the flag is false`() = runTest {
+        val flow = MutableStateFlow(false)
+
+        whenever(transferRepository.monitorTransferOverQuota()).thenReturn(flow)
+        whenever(isInTransferOverQuotaUseCase()).thenReturn(true)
+
+        underTest().test {
+            assertThat(expectMostRecentItem()).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that invoke emits true at start when the flag is over quota and the SDK is not`() = runTest {
+        val flow = MutableStateFlow(true)
+
+        whenever(transferRepository.monitorTransferOverQuota()).thenReturn(flow)
+        whenever(isInTransferOverQuotaUseCase()).thenReturn(false)
+
+        underTest().test {
+            assertThat(expectMostRecentItem()).isTrue()
         }
     }
 }

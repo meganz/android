@@ -31,7 +31,7 @@ class MonitorOngoingActiveTransfersUseCase @Inject constructor(
         val transfersFlow = monitorActiveTransferTotalsUseCase(transferType)
             .onStart { emit(getActiveTransferTotalsUseCase(transferType)) }
         val pausedFlow = monitorAllTransfersPausedByTypeUseCase(transferType)
-        val transferOverQuotaFlow = monitorTransferOverQuotaUseCase().onStart { emit(false) }
+        val transferOverQuotaFlow = monitorTransferOverQuotaUseCase()
         val storageOverQuotaFlow = monitorStorageOverQuotaUseCase().onStart { emit(false) }
 
         return combine(
