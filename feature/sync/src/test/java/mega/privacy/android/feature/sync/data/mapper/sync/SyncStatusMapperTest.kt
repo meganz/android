@@ -193,26 +193,26 @@ internal class SyncStatusMapperTest {
 
         Arguments.of(BackupState.PAUSE_UPLOADS, BackupInfoType.TWO_WAY_SYNC, SyncStatus.PAUSED),
         Arguments.of(BackupState.PAUSE_UPLOADS, BackupInfoType.UP_SYNC, SyncStatus.PAUSED),
-        Arguments.of(BackupState.PAUSE_UPLOADS, BackupInfoType.CAMERA_UPLOADS, SyncStatus.DISABLED),
-        Arguments.of(BackupState.PAUSE_UPLOADS, BackupInfoType.MEDIA_UPLOADS, SyncStatus.DISABLED),
+        Arguments.of(BackupState.PAUSE_UPLOADS, BackupInfoType.CAMERA_UPLOADS, SyncStatus.PAUSED),
+        Arguments.of(BackupState.PAUSE_UPLOADS, BackupInfoType.MEDIA_UPLOADS, SyncStatus.PAUSED),
 
         Arguments.of(BackupState.PAUSE_DOWNLOADS, BackupInfoType.TWO_WAY_SYNC, SyncStatus.PAUSED),
         Arguments.of(BackupState.PAUSE_DOWNLOADS, BackupInfoType.UP_SYNC, SyncStatus.PAUSED),
         Arguments.of(
             BackupState.PAUSE_DOWNLOADS,
             BackupInfoType.CAMERA_UPLOADS,
-            SyncStatus.DISABLED
+            SyncStatus.PAUSED
         ),
         Arguments.of(
             BackupState.PAUSE_DOWNLOADS,
             BackupInfoType.MEDIA_UPLOADS,
-            SyncStatus.DISABLED
+            SyncStatus.PAUSED
         ),
 
         Arguments.of(BackupState.PAUSE_ALL, BackupInfoType.TWO_WAY_SYNC, SyncStatus.PAUSED),
         Arguments.of(BackupState.PAUSE_ALL, BackupInfoType.UP_SYNC, SyncStatus.PAUSED),
-        Arguments.of(BackupState.PAUSE_ALL, BackupInfoType.CAMERA_UPLOADS, SyncStatus.DISABLED),
-        Arguments.of(BackupState.PAUSE_ALL, BackupInfoType.MEDIA_UPLOADS, SyncStatus.DISABLED),
+        Arguments.of(BackupState.PAUSE_ALL, BackupInfoType.CAMERA_UPLOADS, SyncStatus.PAUSED),
+        Arguments.of(BackupState.PAUSE_ALL, BackupInfoType.MEDIA_UPLOADS, SyncStatus.PAUSED),
 
         Arguments.of(BackupState.DELETED, BackupInfoType.TWO_WAY_SYNC, SyncStatus.ERROR),
         Arguments.of(BackupState.DELETED, BackupInfoType.UP_SYNC, SyncStatus.ERROR),

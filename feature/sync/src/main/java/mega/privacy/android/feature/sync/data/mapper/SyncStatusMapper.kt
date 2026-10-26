@@ -82,12 +82,8 @@ internal class SyncStatusMapper @Inject constructor() {
             } ?: SyncStatus.SYNCED
         }
 
-        BackupState.PAUSE_UPLOADS, BackupState.PAUSE_DOWNLOADS, BackupState.PAUSE_ALL -> {
-            when (backupType) {
-                BackupInfoType.CAMERA_UPLOADS, BackupInfoType.MEDIA_UPLOADS -> SyncStatus.DISABLED
-                else -> SyncStatus.PAUSED
-            }
-        }
+        BackupState.PAUSE_UPLOADS, BackupState.PAUSE_DOWNLOADS, BackupState.PAUSE_ALL ->
+            SyncStatus.PAUSED
 
         BackupState.NOT_INITIALIZED, BackupState.TEMPORARILY_DISABLED, BackupState.DISABLED -> {
             when (backupType) {
