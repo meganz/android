@@ -21,7 +21,7 @@ extra["targetSdkVersion"] = 37
 extra["buildTools"] = "37.0.0"
 
 // Prebuilt MEGA SDK version
-extra["megaSdkVersion"] = "20261015.205737-dev"
+extra["megaSdkVersion"] = "20261026.232832-dev"
 
 //JDK and Java Version
 extra["jdk"] = "25"
