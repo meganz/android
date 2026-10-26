@@ -16,6 +16,13 @@ import mega.privacy.android.core.nodecomponents.menu.menuitem.InfoBottomSheetMen
 import mega.privacy.android.core.nodecomponents.menu.registry.NodeMenuProviderRegistry
 import mega.privacy.android.core.nodecomponents.model.NodeActionModeMenuItem
 import mega.privacy.android.core.nodecomponents.model.ZipFileTypedNode
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.ChatNodeOptionsNodeLoader
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.CloudNodeOptionsNodeLoader
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.FileLinkNodeOptionsNodeLoader
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.FolderLinkNodeOptionsNodeLoader
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.OfflineNodeOptionsNodeLoader
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.ZipFileNodeOptionsNodeLoader
+import mega.privacy.android.core.nodecomponents.di.NodeOptionsNodeLoaderModule
 import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourcePolicyRegistry
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.NodeChanges
@@ -137,14 +144,7 @@ class NodeOptionsBottomSheetViewModelTest {
             isNodeInRubbishBinUseCase = isNodeInRubbishBinUseCase,
             isNodeInBackupsUseCase = isNodeInBackupsUseCase,
             monitorConnectivityUseCase = monitorConnectivityUseCase,
-            getNodeByIdUseCase = getNodeByIdUseCase,
-            getPublicNodeByIdUseCase = getPublicNodeByIdUseCase,
-            getPublicNodeUseCase = getPublicNodeUseCase,
-            mapTypedNodeToPublicLinkUseCase = mapTypedNodeToPublicLinkUseCase,
             nodeViewItemMapper = nodeViewItemMapper,
-            offlineTypedNodeMapper = offlineTypedNodeMapper,
-            zipFileTypedNodeMapper = zipFileTypedNodeMapper,
-            getOfflineFileInformationByIdUseCase = getOfflineFileInformationByIdUseCase,
             monitorOfflineNodeUpdatesUseCase = monitorOfflineNodeUpdatesUseCase,
             monitorNodeUpdatesById = monitorNodeUpdatesById,
             monitorOfflineDownloadInProgressUseCase = monitorOfflineDownloadInProgressUseCase,
@@ -153,10 +153,8 @@ class NodeOptionsBottomSheetViewModelTest {
             snackbarEventQueue = snackbarEventQueue,
             nodeMenuProviderRegistry = nodeMenuProviderRegistry,
             isNodeDeletedFromBackupsUseCase = isNodeDeletedFromBackupsUseCase,
-            getFileByPathUseCase = getFileByPathUseCase,
-            getPublicNodeFromSerializedDataUseCase = getPublicNodeFromSerializedDataUseCase,
-            getChatFileUseCase = getChatFileUseCase,
             nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
+            nodeOptionsNodeLoaders = builtInNodeOptionsNodeLoaders(),
             nodeId = nodeId,
             nodeSourceType = nodeSourceType,
             partiallyExpand = partiallyExpand,
@@ -1148,6 +1146,38 @@ class NodeOptionsBottomSheetViewModelTest {
             verify(nodeBottomSheetActionMapper)
                 .invoke(any(), any(), any(), anyOrNull(), any(), eq(false), any())
         }
+
+    private fun builtInNodeOptionsNodeLoaders() = CloudNodeOptionsNodeLoader(
+        supportedSourceTypes = NodeOptionsNodeLoaderModule.provideCloudNodeOptionsNodeLoaderSources(),
+        getNodeByIdUseCase = getNodeByIdUseCase,
+    ).let { cloud ->
+        NodeOptionsNodeLoaderModule.provideNodeOptionsNodeLoaders(
+            cloud = cloud,
+            fileLink = FileLinkNodeOptionsNodeLoader(
+                getPublicNodeUseCase = getPublicNodeUseCase,
+                mapTypedNodeToPublicLinkUseCase = mapTypedNodeToPublicLinkUseCase,
+                getNodeByIdUseCase = getNodeByIdUseCase,
+            ),
+            folderLink = FolderLinkNodeOptionsNodeLoader(
+                getPublicNodeByIdUseCase = getPublicNodeByIdUseCase,
+                getPublicNodeFromSerializedDataUseCase = getPublicNodeFromSerializedDataUseCase,
+            ),
+            chat = ChatNodeOptionsNodeLoader(
+                getNodeByIdUseCase = getNodeByIdUseCase,
+                getChatFileUseCase = getChatFileUseCase,
+            ),
+            offline = OfflineNodeOptionsNodeLoader(
+                cloudNodeOptionsNodeLoader = cloud,
+                getOfflineFileInformationByIdUseCase = getOfflineFileInformationByIdUseCase,
+                offlineTypedNodeMapper = offlineTypedNodeMapper,
+            ),
+            zipFile = ZipFileNodeOptionsNodeLoader(
+                cloudNodeOptionsNodeLoader = cloud,
+                getFileByPathUseCase = getFileByPathUseCase,
+                zipFileTypedNodeMapper = zipFileTypedNodeMapper,
+            ),
+        )
+    }
 
     private suspend fun stubLoadedFileNode(
         nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,

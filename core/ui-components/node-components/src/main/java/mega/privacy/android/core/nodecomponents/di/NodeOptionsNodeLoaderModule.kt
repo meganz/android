@@ -6,20 +6,21 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
 import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeOptionsNodeLoaderSources
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.ChatNodeOptionsNodeLoader
 import mega.privacy.android.core.nodecomponents.sheet.options.loader.CloudNodeOptionsNodeLoader
 import mega.privacy.android.core.nodecomponents.sheet.options.loader.FileLinkNodeOptionsNodeLoader
 import mega.privacy.android.core.nodecomponents.sheet.options.loader.FolderLinkNodeOptionsNodeLoader
 import mega.privacy.android.core.nodecomponents.sheet.options.loader.NodeOptionsNodeLoader
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.OfflineNodeOptionsNodeLoader
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.ZipFileNodeOptionsNodeLoader
 import mega.privacy.android.domain.entity.node.NodeSourceType
 
 /**
  * Provides the built-in [NodeOptionsNodeLoader] implementations and the built-in sources that
  * [CloudNodeOptionsNodeLoader] claims.
  *
- * [NodeSourceType.CHAT], [NodeSourceType.OFFLINE] and [NodeSourceType.MEDIA_PLAYER_ZIP_FILE] do
- * not have a loader yet. This is safe because no caller resolves a [NodeOptionsNodeLoader] yet.
- * The loaders for these sources, and a test that each built-in source has exactly one loader,
- * must be added before the node options sheet uses the loaders.
+ * Each built-in [NodeSourceType] must be claimed by exactly one loader, because the node options
+ * sheet resolves its loader with a lookup that has no default.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -34,7 +35,10 @@ object NodeOptionsNodeLoaderModule {
         cloud: CloudNodeOptionsNodeLoader,
         fileLink: FileLinkNodeOptionsNodeLoader,
         folderLink: FolderLinkNodeOptionsNodeLoader,
-    ): Set<NodeOptionsNodeLoader> = setOf(cloud, fileLink, folderLink)
+        chat: ChatNodeOptionsNodeLoader,
+        offline: OfflineNodeOptionsNodeLoader,
+        zipFile: ZipFileNodeOptionsNodeLoader,
+    ): Set<NodeOptionsNodeLoader> = setOf(cloud, fileLink, folderLink, chat, offline, zipFile)
 
     /**
      * Provides the built-in sources that load the node options node from the cloud.
