@@ -79,6 +79,7 @@ object BuiltInNodeSourceUiPolicies {
             type = NodeSourceType.FAVOURITES,
             legacyViewType = NodeSourceTypeInt.FAVOURITES_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_favourites,
+            allowsUpload = false,
         ),
         uiPolicy(
             type = NodeSourceType.DOCUMENTS,

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
@@ -31,6 +32,7 @@ import mega.privacy.android.navigation.destination.TransfersNavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
+import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.BackButtonPressedEvent
 import mega.privacy.mobile.analytics.event.FavouritesScreenEvent
 
@@ -83,7 +85,7 @@ fun FavouritesScreen(
                 NodeSelectionModeAppBar(selection = selection)
             } else {
                 MegaTopAppBar(
-                    title = "Favourites",
+                    title = stringResource(sharedR.string.video_section_title_favourite_playlist),
                     navigationType = if (isMainNavBarRoot(FavouritesNavKey::class)) {
                         AppBarNavigationType.None
                     } else {

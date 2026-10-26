@@ -90,6 +90,16 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Paged category browsing: Favourites and Audio open in the folder browser, which lists the
+     * category page by page instead of in one call
+     */
+    CategoryBrowsePagination(
+        experimentName = "acbpg",
+        description = "Pagination in favourites and audio screens",
+        defaultValue = false,
+    ),
+
+    /**
      * Reflects the state of an offline download while it is still running: the node is shown as
      * already available offline, and removing it from offline cancels its download.
      */
