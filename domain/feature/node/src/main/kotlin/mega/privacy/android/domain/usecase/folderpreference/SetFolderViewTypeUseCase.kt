@@ -20,13 +20,14 @@ class SetFolderViewTypeUseCase @Inject constructor(
     private val setFolderPreferenceUseCase: SetFolderPreferenceUseCase,
 ) {
     /**
-     * @param folderKey base64 node handle for cloud/shares, file path for offline
+     * @param folderKey base64 node handle for cloud/shares, file path for offline; null when the
+     * list is not a folder, so there is no value to store and [orElse] applies
      * @param viewType the view type to store
      * @param currentSortOrder the folder's current sort order, kept alongside the view type
      * @param orElse the current global view type setter, used when per-folder view mode is off
      */
     suspend operator fun invoke(
-        folderKey: String,
+        folderKey: String?,
         viewType: ViewType,
         currentSortOrder: SortOrder,
         orElse: suspend (ViewType) -> Unit,
@@ -35,7 +36,7 @@ class SetFolderViewTypeUseCase @Inject constructor(
         val perFolder = enabled &&
                 monitorViewModePreferenceUseCase().first() == ViewModePreference.PerFolder
 
-        if (perFolder) {
+        if (perFolder && folderKey != null) {
             setFolderPreferenceUseCase(
                 FolderPreference(
                     folderKey = folderKey,

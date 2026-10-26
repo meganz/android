@@ -81,6 +81,16 @@ class MonitorFolderSortOrderUseCaseTest {
     }
 
     @Test
+    fun `test that orElse is used when there is no folder key`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
+        whenever(monitorSortingPreferenceUseCase())
+            .thenReturn(flowOf(SortingPreference.PerFolder))
+
+        assertThat(underTest(null, orElse = flowOf(SortOrder.ORDER_SIZE_ASC)).first())
+            .isEqualTo(SortOrder.ORDER_SIZE_ASC)
+    }
+
+    @Test
     fun `test that orElse is used when the flag is disabled`() = runTest {
         whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(false)
         whenever(monitorSortingPreferenceUseCase())

@@ -78,6 +78,19 @@ class SetFolderViewTypeUseCaseTest {
         verify(setFolderPreferenceUseCase, never()).invoke(org.mockito.kotlin.any())
     }
 
+    @Test
+    fun `test that orElse is applied when there is no folder key`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
+        whenever(monitorViewModePreferenceUseCase())
+            .thenReturn(flowOf(ViewModePreference.PerFolder))
+        var orElseArg: ViewType? = null
+
+        underTest(null, ViewType.GRID, SortOrder.ORDER_SIZE_ASC) { orElseArg = it }
+
+        assertThat(orElseArg).isEqualTo(ViewType.GRID)
+        verify(setFolderPreferenceUseCase, never()).invoke(org.mockito.kotlin.any())
+    }
+
     companion object {
         private const val KEY = "AbCdEf123"
     }

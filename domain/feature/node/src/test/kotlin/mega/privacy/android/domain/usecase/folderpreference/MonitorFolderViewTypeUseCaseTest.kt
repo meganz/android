@@ -91,6 +91,15 @@ class MonitorFolderViewTypeUseCaseTest {
         assertThat(underTest(KEY, orElse = flowOf(ViewType.GRID)).first()).isEqualTo(ViewType.GRID)
     }
 
+    @Test
+    fun `test that orElse is used when there is no folder key`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
+        whenever(monitorViewModePreferenceUseCase())
+            .thenReturn(flowOf(ViewModePreference.PerFolder))
+
+        assertThat(underTest(null, orElse = flowOf(ViewType.GRID)).first()).isEqualTo(ViewType.GRID)
+    }
+
     private fun preference(viewType: ViewType) = FolderPreference(
         folderKey = KEY,
         sortOrder = SortOrder.ORDER_DEFAULT_ASC,

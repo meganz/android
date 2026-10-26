@@ -20,13 +20,14 @@ class SetFolderSortOrderUseCase @Inject constructor(
     private val setFolderPreferenceUseCase: SetFolderPreferenceUseCase,
 ) {
     /**
-     * @param folderKey base64 node handle for cloud/shares, file path for offline
+     * @param folderKey base64 node handle for cloud/shares, file path for offline; null when the
+     * list is not a folder, so there is no value to store and [orElse] applies
      * @param sortOrder the sort order to store
      * @param currentViewType the folder's current view type, kept alongside the sort order
      * @param orElse the current global sort order setter, used when per-folder sorting is off
      */
     suspend operator fun invoke(
-        folderKey: String,
+        folderKey: String?,
         sortOrder: SortOrder,
         currentViewType: ViewType,
         orElse: suspend (SortOrder) -> Unit,
@@ -35,7 +36,7 @@ class SetFolderSortOrderUseCase @Inject constructor(
         val perFolder = enabled &&
                 monitorSortingPreferenceUseCase().first() == SortingPreference.PerFolder
 
-        if (perFolder) {
+        if (perFolder && folderKey != null) {
             setFolderPreferenceUseCase(
                 FolderPreference(
                     folderKey = folderKey,

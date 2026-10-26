@@ -79,6 +79,19 @@ class SetFolderSortOrderUseCaseTest {
         verify(setFolderPreferenceUseCase, never()).invoke(any())
     }
 
+    @Test
+    fun `test that orElse is applied when there is no folder key`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
+        whenever(monitorSortingPreferenceUseCase())
+            .thenReturn(flowOf(SortingPreference.PerFolder))
+        var orElseArg: SortOrder? = null
+
+        underTest(null, SortOrder.ORDER_SIZE_ASC, ViewType.GRID) { orElseArg = it }
+
+        assertThat(orElseArg).isEqualTo(SortOrder.ORDER_SIZE_ASC)
+        verify(setFolderPreferenceUseCase, never()).invoke(any())
+    }
+
     companion object {
         private const val KEY = "AbCdEf123"
     }

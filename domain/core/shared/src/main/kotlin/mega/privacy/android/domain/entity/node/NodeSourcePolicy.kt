@@ -1,5 +1,6 @@
 package mega.privacy.android.domain.entity.node
 
+import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchTarget
 
 /**
@@ -17,6 +18,8 @@ import mega.privacy.android.domain.entity.search.SearchTarget
  * @property sortOrderPreference Which stored sort order applies to the nodes
  * @property searchTarget The [SearchTarget] that a search from this source uses
  * @property searchRoot The root node that a search starts from when no parent node is given
+ * @property listCategory The [SearchCategory] the source lists across the whole account, such as
+ * the favourites; null when the source lists the children of a folder
  * @property isShared True if the nodes are incoming shares, outgoing shares or links
  * @property excludesHiddenNodes True if the node queries leave hidden nodes out when the account
  * hides them. Shares, links and the rubbish bin show every node.
@@ -34,4 +37,5 @@ data class NodeSourcePolicy(
     val isShared: Boolean,
     val excludesHiddenNodes: Boolean,
     val showsContactVerification: Boolean,
+    val listCategory: SearchCategory? = null,
 )

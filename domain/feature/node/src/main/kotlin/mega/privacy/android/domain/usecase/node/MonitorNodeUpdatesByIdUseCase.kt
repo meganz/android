@@ -1,6 +1,7 @@
 package mega.privacy.android.domain.usecase.node
 
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -17,6 +18,7 @@ import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.account.MonitorRefreshSessionUseCase
@@ -31,6 +33,7 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
     private val getRootNodeUseCase: GetRootNodeUseCase,
     private val monitorRefreshSessionUseCase: MonitorRefreshSessionUseCase,
     private val monitorContactNameUpdatesUseCase: MonitorContactNameUpdatesUseCase,
+    private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
 ) {
     /**
      * Invoke
@@ -80,35 +83,39 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
         effectiveNodeId: NodeId,
         nodeSourceType: NodeSourceType,
         acceptAllUpdates: Boolean,
-    ) = nodeRepository.monitorNodeUpdates()
-        .filter { update ->
-            acceptAllUpdates || update.changes.keys.any { node ->
-                node.parentId == effectiveNodeId
-                        || node.id == effectiveNodeId
-                        || update.isChangesInOutgoingShares(node, nodeSourceType)
-                        || isChangesInLinks(nodeSourceType, effectiveNodeId)
+    ): Flow<NodeChanges> {
+        // A category lists nodes from the whole account, so any node can enter or leave it
+        val listsCategory = nodeSourcePolicyRegistry[nodeSourceType].listCategory != null
+        return nodeRepository.monitorNodeUpdates()
+            .filter { update ->
+                acceptAllUpdates || listsCategory || update.changes.keys.any { node ->
+                    node.parentId == effectiveNodeId
+                            || node.id == effectiveNodeId
+                            || update.isChangesInOutgoingShares(node, nodeSourceType)
+                            || isChangesInLinks(nodeSourceType, effectiveNodeId)
+                }
             }
-        }
-        .map {
-            val isNodeRemoved = it.changes.keys.any { node ->
-                if (node !is FolderNode || node.id != effectiveNodeId) return@any false
+            .map {
+                val isNodeRemoved = it.changes.keys.any { node ->
+                    if (node !is FolderNode || node.id != effectiveNodeId) return@any false
 
-                // A folder of the rubbish bin is gone once it was restored or deleted; any other
-                // folder is gone once it was moved to the rubbish bin
-                val isRemovedFromRubbishBin = nodeSourceType == NodeSourceType.RUBBISH_BIN
-                        && (!node.isInRubbishBin || !nodeRepository.doesNodeExist(effectiveNodeId))
-                val isMovedToRubbishBin = nodeSourceType != NodeSourceType.RUBBISH_BIN
-                        && node.isInRubbishBin
-                // isIncomingShare is only true for the share root, so for subfolders
-                // confirm the node is actually gone before treating it as removed.
-                val isRemovedFromIncomingShares = nodeSourceType == NodeSourceType.INCOMING_SHARES
-                        && !node.isIncomingShare
-                        && !nodeRepository.doesNodeExist(effectiveNodeId)
+                    // A folder of the rubbish bin is gone once it was restored or deleted; any other
+                    // folder is gone once it was moved to the rubbish bin
+                    val isRemovedFromRubbishBin = nodeSourceType == NodeSourceType.RUBBISH_BIN
+                            && (!node.isInRubbishBin || !nodeRepository.doesNodeExist(effectiveNodeId))
+                    val isMovedToRubbishBin = nodeSourceType != NodeSourceType.RUBBISH_BIN
+                            && node.isInRubbishBin
+                    // isIncomingShare is only true for the share root, so for subfolders
+                    // confirm the node is actually gone before treating it as removed.
+                    val isRemovedFromIncomingShares = nodeSourceType == NodeSourceType.INCOMING_SHARES
+                            && !node.isIncomingShare
+                            && !nodeRepository.doesNodeExist(effectiveNodeId)
 
-                isRemovedFromRubbishBin || isMovedToRubbishBin || isRemovedFromIncomingShares
+                    isRemovedFromRubbishBin || isMovedToRubbishBin || isRemovedFromIncomingShares
+                }
+                if (isNodeRemoved) NodeChanges.Remove else NodeChanges.Attributes
             }
-            if (isNodeRemoved) NodeChanges.Remove else NodeChanges.Attributes
-        }
+    }
 
     /**
      * Check if there are changes in root directory of outgoing shares

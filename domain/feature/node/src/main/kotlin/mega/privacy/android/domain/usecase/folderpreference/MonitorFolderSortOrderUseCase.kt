@@ -23,16 +23,17 @@ class MonitorFolderSortOrderUseCase @Inject constructor(
     private val monitorFolderPreferenceUseCase: MonitorFolderPreferenceUseCase,
 ) {
     /**
-     * @param folderKey base64 node handle for cloud/shares, file path for offline
+     * @param folderKey base64 node handle for cloud/shares, file path for offline; null when the
+     * list is not a folder, so there is no value to store and [orElse] applies
      * @param orElse the current global sort order flow, used when per-folder sorting is off
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(folderKey: String, orElse: Flow<SortOrder>): Flow<SortOrder> = flow {
+    operator fun invoke(folderKey: String?, orElse: Flow<SortOrder>): Flow<SortOrder> = flow {
         val enabled = getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)
 
         emitAll(
             monitorSortingPreferenceUseCase().flatMapLatest { preference ->
-                if (enabled && preference == SortingPreference.PerFolder) {
+                if (enabled && preference == SortingPreference.PerFolder && folderKey != null) {
                     monitorFolderPreferenceUseCase(folderKey)
                         .map { it?.sortOrder ?: SortOrder.ORDER_DEFAULT_ASC }
                 } else {

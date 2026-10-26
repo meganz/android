@@ -12,6 +12,8 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.user.UserUpdate
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.account.MonitorRefreshSessionUseCase
@@ -43,7 +45,8 @@ class MonitorNodeUpdatesByIdUseCaseTest {
             nodeRepository = nodeRepository,
             getRootNodeUseCase = getRootNodeUseCase,
             monitorRefreshSessionUseCase = monitorRefreshSessionUseCase,
-            monitorContactNameUpdatesUseCase = monitorContactNameUpdatesUseCase
+            monitorContactNameUpdatesUseCase = monitorContactNameUpdatesUseCase,
+            nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
         )
     }
 
@@ -147,6 +150,26 @@ class MonitorNodeUpdatesByIdUseCaseTest {
 
             underTest(nodeId).test {
                 awaitComplete()
+            }
+        }
+
+    @Test
+    fun `test that invoke emits updates from unrelated nodes when the source lists a category`() =
+        runTest {
+            val unrelatedNode = mock<FolderNode> {
+                on { id } doReturn NodeId(99L)
+                on { parentId } doReturn NodeId(50L)
+                on { isInRubbishBin } doReturn false
+            }
+            val nodeUpdateFlow = flow {
+                emit(NodeUpdate(mapOf(unrelatedNode to listOf(NodeChanges.Attributes))))
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(nodeUpdateFlow)
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+
+            underTest(NodeId(-1L), NodeSourceType.FAVOURITES).test {
+                assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)
+                cancelAndConsumeRemainingEvents()
             }
         }
 

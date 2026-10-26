@@ -59,11 +59,11 @@ import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUse
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeListPageUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 import mega.privacy.android.domain.usecase.node.HandleToBase64UseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
-import mega.privacy.android.domain.usecase.node.clouddrive.GetNodeChildrenPageUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -100,7 +100,7 @@ import timber.log.Timber
 @HiltViewModel(assistedFactory = FolderBrowserViewModel.Factory::class)
 class FolderBrowserViewModel @AssistedInject constructor(
     private val getNodeInfoByIdUseCase: GetNodeInfoByIdUseCase,
-    private val getNodeChildrenPageUseCase: GetNodeChildrenPageUseCase,
+    private val getNodeListPageUseCase: GetNodeListPageUseCase,
     private val getFolderChildInfoUseCase: GetFolderChildInfoUseCase,
     private val setViewTypeUseCase: SetViewType,
     private val monitorViewTypeUseCase: MonitorViewType,
@@ -185,7 +185,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
         val folderChanges: Flow<Unit> = nodeUpdates
             .filterNot { it == NodeChanges.Remove }
             .map { }
-        val folderKey = handleToBase64UseCase(folderId.longValue)
+        val folderKey = folderKey(folderId)
         // Only drives the verified badge of shared nodes, so other sources never ask the SDK
         val isContactVerificationOn = sourcePolicy.showsContactVerification && runCatching {
             getContactVerificationWarningUseCase()
@@ -356,8 +356,9 @@ class FolderBrowserViewModel @AssistedInject constructor(
         pageSize = PAGE_SIZE,
         initialCount = initialCount,
         load = { page ->
-            getNodeChildrenPageUseCase(
-                nodeId = folderId,
+            getNodeListPageUseCase(
+                nodeSourceType = args.nodeSourceType,
+                parentId = folderId,
                 sortOrder = key.sortOrder,
                 excludeSensitives = key.excludeSensitives,
                 page = page,
@@ -454,7 +455,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
         viewModelScope.launch {
             runCatching {
                 setFolderSortOrderUseCase(
-                    folderKey = handleToBase64UseCase(currentFolderId().longValue),
+                    folderKey = folderKey(currentFolderId()),
                     sortOrder = nodeSortConfigurationUiMapper(sortConfiguration),
                     currentViewType = uiState.value.currentViewType,
                     orElse = { setCloudSortOrderUseCase(it) },
@@ -466,6 +467,13 @@ class FolderBrowserViewModel @AssistedInject constructor(
     }
 
     private fun currentFolderId(): NodeId = uiState.value.currentFolderId ?: args.currentFolderId
+
+    /**
+     * A category lists the whole account at the invalid handle, so there is no folder to key a
+     * preference on
+     */
+    private suspend fun folderKey(folderId: NodeId): String? =
+        folderId.takeIf { it.longValue != -1L }?.let { handleToBase64UseCase(it.longValue) }
 
     /**
      * @param action the UI action to handle
@@ -487,7 +495,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
         viewModelScope.launch {
             runCatching {
                 setFolderViewTypeUseCase(
-                    folderKey = handleToBase64UseCase(currentFolderId().longValue),
+                    folderKey = folderKey(currentFolderId()),
                     viewType = newViewType,
                     currentSortOrder = uiState.value.selectedSortOrder,
                     orElse = { setViewTypeUseCase(it) },

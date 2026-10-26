@@ -23,16 +23,17 @@ class MonitorFolderViewTypeUseCase @Inject constructor(
     private val monitorFolderPreferenceUseCase: MonitorFolderPreferenceUseCase,
 ) {
     /**
-     * @param folderKey base64 node handle for cloud/shares, file path for offline
+     * @param folderKey base64 node handle for cloud/shares, file path for offline; null when the
+     * list is not a folder, so there is no value to store and [orElse] applies
      * @param orElse the current global view type flow, used when per-folder view mode is off
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(folderKey: String, orElse: Flow<ViewType>): Flow<ViewType> = flow {
+    operator fun invoke(folderKey: String?, orElse: Flow<ViewType>): Flow<ViewType> = flow {
         val enabled = getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)
 
         emitAll(
             monitorViewModePreferenceUseCase().flatMapLatest { preference ->
-                if (enabled && preference == ViewModePreference.PerFolder) {
+                if (enabled && preference == ViewModePreference.PerFolder && folderKey != null) {
                     monitorFolderPreferenceUseCase(folderKey).map { it?.viewType ?: ViewType.LIST }
                 } else {
                     orElse

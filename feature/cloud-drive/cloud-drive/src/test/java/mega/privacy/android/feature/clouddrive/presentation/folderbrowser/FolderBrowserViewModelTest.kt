@@ -46,11 +46,11 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTyp
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeListPageUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 import mega.privacy.android.domain.usecase.node.HandleToBase64UseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
-import mega.privacy.android.domain.usecase.node.clouddrive.GetNodeChildrenPageUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -82,6 +82,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -105,7 +106,7 @@ class FolderBrowserViewModelTest {
     val analyticsExtension = AnalyticsTestExtension()
 
     private val getNodeInfoByIdUseCase = mock<GetNodeInfoByIdUseCase>()
-    private val getNodeChildrenPageUseCase = mock<GetNodeChildrenPageUseCase>()
+    private val getNodeListPageUseCase = mock<GetNodeListPageUseCase>()
     private val getFolderChildInfoUseCase = mock<GetFolderChildInfoUseCase>()
     private val setViewTypeUseCase = mock<SetViewType>()
     private val monitorViewTypeUseCase = mock<MonitorViewType>()
@@ -154,7 +155,7 @@ class FolderBrowserViewModelTest {
     @BeforeEach
     fun setUp() {
         reset(
-            getNodeInfoByIdUseCase, getNodeChildrenPageUseCase,
+            getNodeInfoByIdUseCase, getNodeListPageUseCase,
             getFolderChildInfoUseCase, setViewTypeUseCase, monitorViewTypeUseCase,
             monitorShowHiddenItemsUseCase, monitorNodeUpdatesByIdUseCase,
             monitorHiddenNodesEnabledUseCase, nodeViewItemMapper, getNodeSourceParentIdUseCase,
@@ -200,7 +201,7 @@ class FolderBrowserViewModelTest {
         wheneverBlocking { getNodeAccessPermission(any()) }.thenReturn(AccessPermission.OWNER)
         wheneverBlocking { isNodeInBackupsUseCase(any()) }.thenReturn(false)
         whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(nodeUpdates)
-        whenever(monitorFolderSortOrderUseCase(folderKey = any(), orElse = any())).thenReturn(
+        whenever(monitorFolderSortOrderUseCase(folderKey = anyOrNull(), orElse = any())).thenReturn(
             sortOrders
         )
         whenever(monitorSortCloudOrderUseCase()).thenReturn(sortOrders)
@@ -208,7 +209,7 @@ class FolderBrowserViewModelTest {
             NodeSortConfiguration.default
         )
         whenever(nodeSortConfigurationUiMapper(any<NodeSortConfiguration>())).thenReturn(SortOrder.ORDER_SIZE_DESC)
-        whenever(monitorFolderViewTypeUseCase(folderKey = any(), orElse = any())).thenReturn(
+        whenever(monitorFolderViewTypeUseCase(folderKey = anyOrNull(), orElse = any())).thenReturn(
             viewTypes
         )
         whenever(monitorViewTypeUseCase()).thenReturn(viewTypes)
@@ -241,14 +242,15 @@ class FolderBrowserViewModelTest {
             }
         }
         wheneverBlocking {
-            getNodeChildrenPageUseCase(
+            getNodeListPageUseCase(
+                any(),
                 any(),
                 any(),
                 any(),
                 any()
             )
         }.thenAnswer { invocation ->
-            val request = invocation.arguments[3] as PageRequest
+            val request = invocation.arguments[4] as PageRequest
             if (failNextPage) {
                 failNextPage = false
                 throw IllegalStateException("page failed")
@@ -278,7 +280,7 @@ class FolderBrowserViewModelTest {
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
     ) = FolderBrowserViewModel(
         getNodeInfoByIdUseCase = getNodeInfoByIdUseCase,
-        getNodeChildrenPageUseCase = getNodeChildrenPageUseCase,
+        getNodeListPageUseCase = getNodeListPageUseCase,
         getFolderChildInfoUseCase = getFolderChildInfoUseCase,
         setViewTypeUseCase = setViewTypeUseCase,
         monitorViewTypeUseCase = monitorViewTypeUseCase,
@@ -441,7 +443,7 @@ class FolderBrowserViewModelTest {
 
             assertThat(underTest.uiState.value.currentFolderId).isEqualTo(rootId)
             assertThat(underTest.uiState.value.isRoot).isTrue()
-            verify(getNodeChildrenPageUseCase).invoke(eq(rootId), any(), any(), any())
+            verify(getNodeListPageUseCase).invoke(any(), eq(rootId), any(), any(), any())
         }
 
     @Test
@@ -468,7 +470,7 @@ class FolderBrowserViewModelTest {
             advanceUntilIdle()
 
             assertThat(underTest.uiState.value.currentFolderId).isEqualTo(rubbishRootId)
-            verify(getNodeChildrenPageUseCase).invoke(eq(rubbishRootId), any(), any(), any())
+            verify(getNodeListPageUseCase).invoke(any(), eq(rubbishRootId), any(), any(), any())
             verify(monitorNodeUpdatesByIdUseCase).invoke(
                 eq(rubbishRootId), eq(NodeSourceType.RUBBISH_BIN), any()
             )
@@ -484,6 +486,35 @@ class FolderBrowserViewModelTest {
                 eq(rootId), eq(NodeSourceType.CLOUD_DRIVE), any()
             )
         }
+
+    @Test
+    fun `test that a category source pages through its source type at the invalid handle`() =
+        runTest {
+            wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.thenReturn(null)
+            createViewModel(
+                currentFolderId = NodeId(-1L),
+                nodeSourceType = NodeSourceType.FAVOURITES,
+            )
+            advanceUntilIdle()
+
+            verify(getNodeListPageUseCase).invoke(
+                eq(NodeSourceType.FAVOURITES), eq(NodeId(-1L)), any(), any(), any()
+            )
+        }
+
+    @Test
+    fun `test that no folder preference key is computed at the invalid handle`() = runTest {
+        wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.thenReturn(null)
+        createViewModel(
+            currentFolderId = NodeId(-1L),
+            nodeSourceType = NodeSourceType.FAVOURITES,
+        )
+        advanceUntilIdle()
+
+        verify(handleToBase64UseCase, never()).invoke(any())
+        verify(monitorFolderSortOrderUseCase).invoke(folderKey = isNull(), orElse = any())
+        verify(monitorFolderViewTypeUseCase).invoke(folderKey = isNull(), orElse = any())
+    }
 
     @Test
     fun `test that isRoot is false for a folder`() = runTest {
@@ -656,7 +687,7 @@ class FolderBrowserViewModelTest {
     @Test
     fun `test that the child info is read without waiting for the first page`() = runTest {
         val page = CompletableDeferred<NodePage<TypedNode>>()
-        wheneverBlocking { getNodeChildrenPageUseCase(any(), any(), any(), any()) }
+        wheneverBlocking { getNodeListPageUseCase(any(), any(), any(), any(), any()) }
             .doSuspendableAnswer { page.await() }
         wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }
             .thenReturn(folderChildInfo(total = 9, mediaFiles = 3))
@@ -858,7 +889,8 @@ class FolderBrowserViewModelTest {
             sortOrders.value = SortOrder.ORDER_SIZE_DESC
             advanceUntilIdle()
 
-            verify(getNodeChildrenPageUseCase).invoke(
+            verify(getNodeListPageUseCase).invoke(
+                any(),
                 eq(folderId),
                 eq(SortOrder.ORDER_SIZE_DESC),
                 any(),
@@ -873,7 +905,8 @@ class FolderBrowserViewModelTest {
         advanceUntilIdle()
         val hold = CompletableDeferred<Unit>()
         wheneverBlocking {
-            getNodeChildrenPageUseCase(
+            getNodeListPageUseCase(
+                any(),
                 any(),
                 eq(SortOrder.ORDER_SIZE_DESC),
                 any(),
@@ -882,7 +915,7 @@ class FolderBrowserViewModelTest {
         }
             .doSuspendableAnswer { invocation ->
                 hold.await()
-                val request = invocation.getArgument<PageRequest>(3)
+                val request = invocation.getArgument<PageRequest>(4)
                 NodePage(
                     nodes = source.take(request.limit).reversed(),
                     nextOffset = request.limit,
@@ -926,7 +959,7 @@ class FolderBrowserViewModelTest {
             val underTest = createViewModel()
             advanceUntilIdle()
 
-            verify(getNodeChildrenPageUseCase).invoke(eq(folderId), any(), eq(true), any())
+            verify(getNodeListPageUseCase).invoke(any(), eq(folderId), any(), eq(true), any())
             verify(getFolderChildInfoUseCase).invoke(
                 nodeId = folderId,
                 excludeSensitives = true,
@@ -940,7 +973,7 @@ class FolderBrowserViewModelTest {
             val underTest = createViewModel()
             advanceUntilIdle()
 
-            verify(getNodeChildrenPageUseCase).invoke(eq(folderId), any(), eq(false), any())
+            verify(getNodeListPageUseCase).invoke(any(), eq(folderId), any(), eq(false), any())
             assertThat(underTest.uiState.value.total).isEqualTo(source.size)
         }
 
@@ -951,7 +984,7 @@ class FolderBrowserViewModelTest {
         createViewModel(nodeSourceType = NodeSourceType.INCOMING_SHARES)
         advanceUntilIdle()
 
-        verify(getNodeChildrenPageUseCase).invoke(eq(folderId), any(), eq(false), any())
+        verify(getNodeListPageUseCase).invoke(any(), eq(folderId), any(), eq(false), any())
     }
 
     @Test
@@ -961,7 +994,7 @@ class FolderBrowserViewModelTest {
         createViewModel(nodeSourceType = NodeSourceType.LINKS)
         advanceUntilIdle()
 
-        verify(getNodeChildrenPageUseCase).invoke(eq(folderId), any(), eq(false), any())
+        verify(getNodeListPageUseCase).invoke(any(), eq(folderId), any(), eq(false), any())
     }
 
     @Test
@@ -971,7 +1004,7 @@ class FolderBrowserViewModelTest {
         createViewModel(nodeSourceType = NodeSourceType.RUBBISH_BIN)
         advanceUntilIdle()
 
-        verify(getNodeChildrenPageUseCase).invoke(eq(folderId), any(), eq(false), any())
+        verify(getNodeListPageUseCase).invoke(any(), eq(folderId), any(), eq(false), any())
     }
 
     @Test

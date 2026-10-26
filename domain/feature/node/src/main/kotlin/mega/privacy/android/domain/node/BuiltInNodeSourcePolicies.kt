@@ -5,6 +5,7 @@ import mega.privacy.android.domain.entity.node.NodeSourcePolicy
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.SearchRoot
 import mega.privacy.android.domain.entity.node.SortOrderPreference
+import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchTarget
 
 /**
@@ -50,9 +51,9 @@ object BuiltInNodeSourcePolicies {
             excludesHiddenNodes = false,
             showsContactVerification = true,
         ),
-        policy(NodeSourceType.FAVOURITES),
+        policy(NodeSourceType.FAVOURITES, listCategory = SearchCategory.FAVOURITES),
         policy(NodeSourceType.DOCUMENTS),
-        policy(NodeSourceType.AUDIO),
+        policy(NodeSourceType.AUDIO, listCategory = SearchCategory.AUDIO),
         policy(NodeSourceType.OTHER),
         policy(
             type = NodeSourceType.OFFLINE,
@@ -100,6 +101,7 @@ object BuiltInNodeSourcePolicies {
         isShared: Boolean = false,
         excludesHiddenNodes: Boolean = true,
         showsContactVerification: Boolean = false,
+        listCategory: SearchCategory? = null,
     ) = NodeSourcePolicy(
         type = type,
         tracksOfflineAvailability = tracksOfflineAvailability,
@@ -111,5 +113,6 @@ object BuiltInNodeSourcePolicies {
         isShared = isShared,
         excludesHiddenNodes = excludesHiddenNodes,
         showsContactVerification = showsContactVerification,
+        listCategory = listCategory,
     )
 }
