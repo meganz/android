@@ -9,9 +9,11 @@ import androidx.core.os.bundleOf
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
 import mega.privacy.android.app.activities.PasscodeActivity
+import mega.privacy.android.app.arch.extensions.collectFlow
 import mega.privacy.android.app.databinding.GetLinkActivityLayoutBinding
 import mega.privacy.android.app.extensions.consumeInsetsWithToolbar
 import mega.privacy.android.app.interfaces.SnackbarShower
@@ -120,7 +122,10 @@ class GetLinkActivity : PasscodeActivity(), SnackbarShower {
     }
 
     private fun setupObservers() {
-        viewModelNode.checkElevation().observe(this, ::changeElevation)
+        collectFlow(
+            viewModelNode.checkElevation().filterNotNull(),
+            collectBlock = ::changeElevation
+        )
     }
 
     private fun setupNavController() {

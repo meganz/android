@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import mega.privacy.android.app.InstantExecutorExtension
 import mega.privacy.android.app.getLink.GetLinkActivity.Companion.HIDDEN_NODE_NONE_SENSITIVE
 import mega.privacy.android.app.getLink.GetLinkActivity.Companion.HIDDEN_NODE_WARNING_TYPE_FOLDER
 import mega.privacy.android.app.getLink.GetLinkActivity.Companion.HIDDEN_NODE_WARNING_TYPE_LINKS
@@ -42,7 +41,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
-@ExtendWith(CoroutineMainDispatcherExtension::class, InstantExecutorExtension::class)
+@ExtendWith(CoroutineMainDispatcherExtension::class)
 class GetLinkViewModelTest {
     private lateinit var underTest: GetLinkViewModel
 
@@ -268,5 +267,20 @@ class GetLinkViewModelTest {
         initUnderTest()
 
         assertThat(underTest.isPro()).isEqualTo(accountType.isPaid)
+    }
+
+    @Test
+    fun `test that initNode keeps getLink null and sets an empty getExpiryDate when the node is not exported`() {
+        val handle = 12345L
+        val node = mock<MegaNode> {
+            on { isExported } doReturn false
+            on { expirationTime } doReturn 0L
+        }
+        whenever(megaApi.getNodeByHandle(handle)).thenReturn(node)
+
+        underTest.initNode(handle)
+
+        assertThat(underTest.getLink().value).isNull()
+        assertThat(underTest.getExpiryDate().value).isEmpty()
     }
 }

@@ -1,12 +1,11 @@
 package mega.privacy.android.app.getLink
 
 import android.content.Context
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.getLink.GetLinkActivity.Companion.HIDDEN_NODE_NONE_SENSITIVE
@@ -51,11 +50,20 @@ class GetSeveralLinksViewModel @Inject constructor(
     sendTextMessageUseCase: SendTextMessageUseCase,
 ) : BaseLinkViewModel(get1On1ChatIdUseCase, sendTextMessageUseCase) {
 
-    private val linkItemsList: MutableLiveData<List<LinkItem>> = MutableLiveData()
-    fun getLinkItems(): LiveData<List<LinkItem>> = linkItemsList
+    private val linkItemsList: MutableStateFlow<List<LinkItem>?> = MutableStateFlow(null)
 
-    private val exportingNodes: MutableLiveData<Boolean> = MutableLiveData()
-    fun getExportingNodes(): LiveData<Boolean> = exportingNodes
+    /**
+     * List of [LinkItem]s to show, or null until [initNodes] runs.
+     */
+    fun getLinkItems(): StateFlow<List<LinkItem>?> = linkItemsList.asStateFlow()
+
+    private val exportingNodes: MutableStateFlow<Boolean?> = MutableStateFlow(null)
+
+    /**
+     * True while the export of the nodes is in progress, false when it is complete, or null until
+     * [initNodes] runs.
+     */
+    fun getExportingNodes(): StateFlow<Boolean?> = exportingNodes.asStateFlow()
     fun isExportingNodes(): Boolean = exportingNodes.value ?: true
 
     private var linksNumber = 0
@@ -106,8 +114,8 @@ class GetSeveralLinksViewModel @Inject constructor(
             }
         }
 
-        exportNodes(pendingExports)
         linkItemsList.value = links
+        exportNodes(pendingExports)
         isInitialized = true
     }
 

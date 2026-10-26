@@ -2,12 +2,11 @@ package mega.privacy.android.app.getLink
 
 import android.content.Context
 import android.content.Intent
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
@@ -92,9 +91,9 @@ class GetLinkViewModel @Inject constructor(
     sendTextMessageUseCase: SendTextMessageUseCase,
 ) : BaseLinkViewModel(get1On1ChatIdUseCase, sendTextMessageUseCase) {
 
-    private val linkText: MutableLiveData<String?> = MutableLiveData()
-    private val expiryDate: MutableLiveData<String> = MutableLiveData()
-    private val withElevation: MutableLiveData<Boolean> = MutableLiveData()
+    private val linkText: MutableStateFlow<String?> = MutableStateFlow(null)
+    private val expiryDate: MutableStateFlow<String?> = MutableStateFlow(null)
+    private val withElevation: MutableStateFlow<Boolean?> = MutableStateFlow(null)
     private val _linkCopied: MutableStateFlow<Pair<String, String>?> = MutableStateFlow(null)
     private val _copyrightAgreed: MutableStateFlow<Boolean> = MutableStateFlow(false)
     private val _hasSensitiveItems: MutableStateFlow<Int?> = MutableStateFlow(null)
@@ -114,13 +113,23 @@ class GetLinkViewModel @Inject constructor(
     private var isSendDecryptedKeySeparatelyEnabled = false
     private var isInitialized = false
 
-    fun getLink(): LiveData<String?> = linkText
+    /**
+     * Returns the text to show as the link value, or null until the node is exported.
+     */
+    fun getLink(): StateFlow<String?> = linkText.asStateFlow()
 
     fun getPasswordText(): String? = state.value.password
 
-    fun getExpiryDate(): LiveData<String> = expiryDate
+    /**
+     * Returns the formatted expiry date, an empty string if the link has no expiry date, or null
+     * until [initNode] runs.
+     */
+    fun getExpiryDate(): StateFlow<String?> = expiryDate.asStateFlow()
 
-    fun checkElevation(): LiveData<Boolean> = withElevation
+    /**
+     * True if the toolbar must show elevation, or null until a fragment calls [setElevation].
+     */
+    fun checkElevation(): StateFlow<Boolean?> = withElevation.asStateFlow()
 
     fun setElevation(withElevation: Boolean) {
         this.withElevation.value = withElevation
@@ -339,7 +348,7 @@ class GetLinkViewModel @Inject constructor(
             node?.isExported == false -> context.getString(R.string.link_request_status)
             isSendDecryptedKeySeparatelyEnabled -> state.value.linkWithoutKey
             !getLinkWithPassword().isNullOrEmpty() -> getLinkWithPassword().orEmpty()
-            else -> node?.publicLink
+            else -> node?.publicLink.orEmpty()
         }
     }
 

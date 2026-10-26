@@ -247,8 +247,20 @@ class GetSeveralLinksFragment : Fragment() {
     }
 
     private fun setupObservers() {
-        viewModel.getLinkItems().observe(viewLifecycleOwner, ::showLinks)
-        viewModel.getExportingNodes().observe(viewLifecycleOwner, ::updateUI)
+        var shownLinks: List<LinkItem>? = null
+        viewLifecycleOwner.collectFlow(viewModel.getLinkItems().filterNotNull()) { links ->
+            // `collectFlow` collects again each time the view lifecycle reaches STARTED, and the
+            // StateFlow then emits its current list again. The identity check calls `showLinks()`
+            // only once for each list, so that the links are not copied to the clipboard again.
+            if (links !== shownLinks) {
+                shownLinks = links
+                showLinks(links)
+            }
+        }
+        viewLifecycleOwner.collectFlow(
+            viewModel.getExportingNodes().filterNotNull(),
+            collectBlock = ::updateUI
+        )
     }
 
     /**

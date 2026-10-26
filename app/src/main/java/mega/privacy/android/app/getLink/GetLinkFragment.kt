@@ -247,8 +247,14 @@ class GetLinkFragment : Fragment(), DatePickerDialog.OnDateSetListener, Scrollab
 
     private fun setupObservers() {
         if (isVisible) {
-            viewModel.getLink().observe(viewLifecycleOwner, ::updateLink)
-            viewModel.getExpiryDate().observe(viewLifecycleOwner, ::updateExpiryDate)
+            viewLifecycleOwner.collectFlow(
+                viewModel.getLink().filterNotNull(),
+                collectBlock = ::updateLink
+            )
+            viewLifecycleOwner.collectFlow(
+                viewModel.getExpiryDate().filterNotNull(),
+                collectBlock = ::updateExpiryDate
+            )
 
             viewLifecycleOwner.collectFlow(viewModel.linkCopied) {
                 it?.let { pair ->
