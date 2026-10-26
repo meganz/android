@@ -167,9 +167,28 @@ class MonitorNodeUpdatesByIdUseCaseTest {
             whenever(nodeRepository.monitorNodeUpdates()).thenReturn(nodeUpdateFlow)
             whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
 
-            underTest(NodeId(-1L), NodeSourceType.FAVOURITES).test {
+            underTest(NodeId.Invalid, NodeSourceType.FAVOURITES).test {
                 assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)
                 cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke does not emit updates from unrelated nodes when a category source opens a folder`() =
+        runTest {
+            val unrelatedNode = mock<FolderNode> {
+                on { id } doReturn NodeId(99L)
+                on { parentId } doReturn NodeId(50L)
+                on { isInRubbishBin } doReturn false
+            }
+            val nodeUpdateFlow = flow {
+                emit(NodeUpdate(mapOf(unrelatedNode to listOf(NodeChanges.Attributes))))
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(nodeUpdateFlow)
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+
+            underTest(NodeId(1L), NodeSourceType.FAVOURITES).test {
+                awaitComplete()
             }
         }
 

@@ -84,11 +84,13 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
         nodeSourceType: NodeSourceType,
         acceptAllUpdates: Boolean,
     ): Flow<NodeChanges> {
-        // A category lists nodes from the whole account, so any node can enter or leave it
-        val listsCategory = nodeSourcePolicyRegistry[nodeSourceType].listCategory != null
+        // At its root a category lists nodes from the whole account, so any node can enter or
+        // leave it; below the root it lists a folder like any other source
+        val isCategoryRoot = nodeSourcePolicyRegistry[nodeSourceType].listCategory != null
+                && effectiveNodeId.isInvalid()
         return nodeRepository.monitorNodeUpdates()
             .filter { update ->
-                acceptAllUpdates || listsCategory || update.changes.keys.any { node ->
+                acceptAllUpdates || isCategoryRoot || update.changes.keys.any { node ->
                     node.parentId == effectiveNodeId
                             || node.id == effectiveNodeId
                             || update.isChangesInOutgoingShares(node, nodeSourceType)

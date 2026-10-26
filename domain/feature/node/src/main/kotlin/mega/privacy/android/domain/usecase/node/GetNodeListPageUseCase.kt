@@ -48,19 +48,18 @@ class GetNodeListPageUseCase @Inject constructor(
         page: PageRequest,
     ): NodePage<TypedNode> {
         val category = nodeSourcePolicyRegistry[nodeSourceType].listCategory
-            ?.takeIf { parentId.isInvalid() }
-        return if (category == null) {
-            getNodeChildrenPageUseCase(
-                nodeId = parentId,
+        return if (category != null && parentId.isInvalid()) {
+            searchNodesPageUseCase(
+                parentHandle = parentId,
+                nodeSourceType = nodeSourceType,
+                searchParameters = SearchParameters(query = "", searchCategory = category),
                 sortOrder = sortOrder,
                 excludeSensitives = excludeSensitives,
                 page = page,
             )
         } else {
-            searchNodesPageUseCase(
-                parentHandle = parentId,
-                nodeSourceType = nodeSourceType,
-                searchParameters = SearchParameters(query = "", searchCategory = category),
+            getNodeChildrenPageUseCase(
+                nodeId = parentId,
                 sortOrder = sortOrder,
                 excludeSensitives = excludeSensitives,
                 page = page,
