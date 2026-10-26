@@ -90,6 +90,7 @@ object BuiltInNodeSourceUiPolicies {
             type = NodeSourceType.AUDIO,
             legacyViewType = NodeSourceTypeInt.AUDIO_BROWSE_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_audios,
+            allowsUpload = false,
         ),
         uiPolicy(NodeSourceType.OTHER),
         uiPolicy(
