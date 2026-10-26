@@ -8,6 +8,9 @@ import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.extension.isMarkdownFileName
 
+/** Same value as [nz.mega.sdk.MegaApiJava.INVALID_HANDLE]; avoids SDK dependency in the feature module. */
+internal const val INVALID_NODE_HANDLE = -1L
+
 /**
  * UI state for the Compose text editor screen.
  *
@@ -75,6 +78,8 @@ data class TextEditorComposeUiState(
      * from Edit or resuming via Continue-Where-Left-Off. Null when nothing to restore.
      */
     val restorePreviewLine: Int? = null,
+    /** Handle of the open node, or [INVALID_NODE_HANDLE] until the editor resolves it. */
+    val nodeHandle: Long = INVALID_NODE_HANDLE,
 ) {
     /**
      * True when the current file should be treated as Markdown: the flag is on AND the

@@ -73,6 +73,7 @@ import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocu
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanStyle
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichTextBlockEditState
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichTextBlockState
+import mega.privacy.android.feature.texteditor.presentation.model.INVALID_NODE_HANDLE
 import mega.privacy.android.feature.texteditor.presentation.model.MarkdownEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.MarkdownLinkDialogUiState
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorBottomBarAction
@@ -95,9 +96,6 @@ internal const val CHUNK_MAX_CHARS = 50_000
  * @param charOffset Character offset within that line (0 = start of line).
  */
 internal data class ChunkBoundary(val lineIndex: Int, val charOffset: Int = 0)
-
-/** Same value as [nz.mega.sdk.MegaApiJava.INVALID_HANDLE]; avoids SDK dependency in the feature module. */
-private const val INVALID_NODE_HANDLE = -1L
 
 /** Chunk size for gradual file read; balances responsiveness and I/O overhead. */
 private const val CHUNK_SIZE_LINES = 500
@@ -190,6 +188,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
             mode = args.mode,
             isLoading = args.mode != TextEditorMode.Create,
             bottomBarActions = emptyList(),
+            nodeHandle = args.nodeHandle,
         )
     )
     val uiState = _uiState.asStateFlow()
@@ -226,6 +225,10 @@ class TextEditorComposeViewModel @AssistedInject constructor(
 
     /** Resolved node handle; updated from chat file resolution when opening from chat. */
     private var resolvedNodeHandle: Long = args.nodeHandle
+        set(value) {
+            field = value
+            _uiState.update { it.copy(nodeHandle = value) }
+        }
 
     /** Resolved public node for file link; used for download. */
     private var resolvedPublicNode: TypedFileNode? = null

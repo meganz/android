@@ -201,4 +201,33 @@ internal class TextEditorNodeOptionsResultHandlerTest {
             )
         ).isFalse()
     }
+
+    @Test
+    fun `test that shouldShowNodeOptions returns true when the file is opened from chat`() {
+        assertThat(
+            shouldShowNodeOptions(LegacyTextEditorNavKey(chatId = 1L, messageId = 2L))
+        ).isTrue()
+    }
+
+    @Test
+    fun `test that shouldShowNodeOptions returns false when the file is a local file`() {
+        assertThat(
+            shouldShowNodeOptions(
+                LegacyTextEditorNavKey(
+                    localPath = "/storage/offline/file.txt",
+                    fileName = "file.txt",
+                    nodeSourceType = NodeSourceTypeInt.OFFLINE_ADAPTER,
+                )
+            )
+        ).isFalse()
+    }
+
+    @Test
+    fun `test that shouldShowNodeOptions returns false when the editor creates a new file`() {
+        assertThat(
+            shouldShowNodeOptions(
+                LegacyTextEditorNavKey(nodeHandle = 123L, mode = TextEditorMode.Create.value)
+            )
+        ).isFalse()
+    }
 }

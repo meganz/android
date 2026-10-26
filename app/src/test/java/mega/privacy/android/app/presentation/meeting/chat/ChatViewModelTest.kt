@@ -158,6 +158,7 @@ import mega.privacy.android.domain.usecase.setting.MonitorUpdatePushNotification
 import mega.privacy.android.domain.usecase.transfers.paused.AreTransfersPausedUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature_flags.AppFeatures
+import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import mega.privacy.android.shared.original.core.ui.controls.chat.VoiceClipRecordEvent
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.reaction.model.UIReaction
@@ -1547,7 +1548,7 @@ internal class ChatViewModelTest {
         }
     }
 
-    private fun stubPdfMessage(
+    private fun stubNodeAttachmentMessage(
         handle: Long = 123L,
         name: String = "document.pdf",
         chatId: Long = 10L,
@@ -1565,9 +1566,41 @@ internal class ChatViewModelTest {
     }
 
     @Test
+    fun `test that onOpenTextEditorMessage triggers navigation to the text editor`() =
+        runTest {
+            val message = stubNodeAttachmentMessage(name = "notes.txt")
+            initTestClass()
+
+            underTest.onOpenTextEditorMessage(message)
+
+            underTest.state.test {
+                val navKey =
+                    (awaitItem().navigationEvent as StateEventWithContentTriggered).content
+                assertThat(navKey).isEqualTo(
+                    LegacyTextEditorNavKey(chatId = 10L, messageId = 20L)
+                )
+            }
+        }
+
+    @Test
+    fun `test that onNavigationEventConsumed consumes the event`() =
+        runTest {
+            val message = stubNodeAttachmentMessage(name = "notes.txt")
+            initTestClass()
+            underTest.onOpenTextEditorMessage(message)
+
+            underTest.onNavigationEventConsumed()
+
+            underTest.state.test {
+                assertThat(awaitItem().navigationEvent)
+                    .isInstanceOf(StateEventWithContentConsumed::class.java)
+            }
+        }
+
+    @Test
     fun `test that onOpenPdfMessage triggers PdfViewerNavKey with local content`() =
         runTest {
-            val message = stubPdfMessage()
+            val message = stubNodeAttachmentMessage()
             val content = NodeContentUri.LocalContentUri(File("/local/path/document.pdf"))
             initTestClass()
 
@@ -1575,7 +1608,7 @@ internal class ChatViewModelTest {
 
             underTest.state.test {
                 val navKey =
-                    (awaitItem().openPdfEvent as StateEventWithContentTriggered).content
+                    (awaitItem().navigationEvent as StateEventWithContentTriggered).content
                 assertThat(navKey).isEqualTo(
                     PdfViewerNavKey(
                         nodeHandle = 123L,
@@ -1595,7 +1628,7 @@ internal class ChatViewModelTest {
     @Test
     fun `test that onOpenPdfMessage triggers PdfViewerNavKey with remote content`() =
         runTest {
-            val message = stubPdfMessage()
+            val message = stubNodeAttachmentMessage()
             val content = NodeContentUri.RemoteContentUri(
                 url = "https://mega.nz/document.pdf",
                 shouldStopHttpSever = true,
@@ -1605,8 +1638,8 @@ internal class ChatViewModelTest {
             underTest.onOpenPdfMessage(message, content)
 
             underTest.state.test {
-                val navKey =
-                    (awaitItem().openPdfEvent as StateEventWithContentTriggered).content
+                val navKey = (awaitItem().navigationEvent as StateEventWithContentTriggered)
+                    .content as PdfViewerNavKey
                 assertThat(navKey.contentUri).isEqualTo("https://mega.nz/document.pdf")
                 assertThat(navKey.isLocalContent).isFalse()
                 assertThat(navKey.shouldStopHttpServer).isTrue()

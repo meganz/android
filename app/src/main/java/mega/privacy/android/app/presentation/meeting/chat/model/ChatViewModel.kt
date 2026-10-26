@@ -152,6 +152,7 @@ import mega.privacy.android.domain.usecase.transfers.paused.AreTransfersPausedUs
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.meeting.call.isJoined
 import mega.privacy.android.feature_flags.AppFeatures
+import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import mega.privacy.android.shared.original.core.ui.controls.chat.VoiceClipRecordEvent
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.reaction.model.UIReaction
@@ -1714,11 +1715,30 @@ class ChatViewModel @Inject constructor(
             messageId = message.msgId,
             title = message.fileNode.name,
         )
-        _state.update { state -> state.copy(openPdfEvent = triggered(navKey)) }
+        _state.update { state -> state.copy(navigationEvent = triggered(navKey)) }
     }
 
-    fun onOpenPdfEventConsumed() {
-        _state.update { state -> state.copy(openPdfEvent = consumed()) }
+    /**
+     * Opens the text editor for a text attachment.
+     *
+     * @param message the text [NodeAttachmentMessage] to open.
+     */
+    fun onOpenTextEditorMessage(message: NodeAttachmentMessage) {
+        _state.update { state ->
+            state.copy(
+                navigationEvent = triggered(
+                    LegacyTextEditorNavKey(
+                        chatId = message.chatId,
+                        messageId = message.msgId,
+                    )
+                )
+            )
+        }
+    }
+
+    /** Marks [ChatUiState.navigationEvent] as consumed. */
+    fun onNavigationEventConsumed() {
+        _state.update { state -> state.copy(navigationEvent = consumed()) }
     }
 
     private fun messageCannotBeEdited() {

@@ -144,7 +144,7 @@ internal fun NavGraphBuilder.chatScreen(
             onForwardMessages = viewModel::onForwardMessages,
             consumeDownloadEvent = viewModel::consumeDownloadEvent,
             onActionToManageEventConsumed = viewModel::onActionToManageEventConsumed,
-            onOpenPdfEventConsumed = viewModel::onOpenPdfEventConsumed,
+            onNavigationEventConsumed = viewModel::onNavigationEventConsumed,
             onVoiceClipRecordEvent = viewModel::onVoiceClipRecordEvent,
             onConsumeShouldUpgradeToProPlan = viewModel::onConsumeShouldUpgradeToProPlan,
         )

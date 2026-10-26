@@ -27,7 +27,6 @@ import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.chat.ChatFile
-import mega.privacy.android.navigation.OpenTextEditorParams
 import mega.privacy.android.navigation.megaNavigator
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.reaction.model.UIReaction
 import mega.privacy.android.shared.original.core.ui.controls.layouts.LocalSnackBarHostStateOriginal
@@ -101,11 +100,8 @@ data class NodeAttachmentUiMessage(
                             content = content.uri,
                         )
 
-                        FileNodeContent.TextContent -> handleTextEditor(
-                            context,
-                            message.msgId,
-                            message.chatId
-                        )
+                        FileNodeContent.TextContent ->
+                            chatViewModel.onOpenTextEditorMessage(message)
 
                         FileNodeContent.ImageForNode -> {
                             Timber.i("FileNodeContent.ImageForNode is not handled in NodeAttachmentUiMessage")
@@ -166,13 +162,6 @@ data class NodeAttachmentUiMessage(
             ),
         )
         context.startActivity(intent)
-    }
-
-    private fun handleTextEditor(context: Context, msgId: Long, chatId: Long) {
-        context.megaNavigator.openTextEditor(
-            context = context,
-            params = OpenTextEditorParams.Chat(chatId = chatId, messageId = msgId),
-        )
     }
 
     private suspend fun openOtherFiles(

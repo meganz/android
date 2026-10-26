@@ -211,7 +211,7 @@ internal fun ChatView(
     onForwardMessages: (Set<TypedMessage>, List<Long>?, List<Long>?) -> Unit = { _, _, _ -> },
     consumeDownloadEvent: () -> Unit = {},
     onActionToManageEventConsumed: () -> Unit = {},
-    onOpenPdfEventConsumed: () -> Unit = {},
+    onNavigationEventConsumed: () -> Unit = {},
     onNavigate: (NavKey) -> Unit = {},
     onVoiceClipRecordEvent: (VoiceClipRecordEvent) -> Unit = {},
     onConsumeShouldUpgradeToProPlan: () -> Unit = {},
@@ -574,8 +574,8 @@ internal fun ChatView(
             }
 
             EventEffect(
-                event = uiState.openPdfEvent,
-                onConsumed = onOpenPdfEventConsumed,
+                event = uiState.navigationEvent,
+                onConsumed = onNavigationEventConsumed,
             ) { navKey ->
                 onNavigate(navKey)
             }

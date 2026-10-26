@@ -1,6 +1,7 @@
 package mega.privacy.android.app.presentation.meeting.chat.model
 
 import androidx.compose.runtime.Composable
+import androidx.navigation3.runtime.NavKey
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanner
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
@@ -18,7 +19,6 @@ import mega.privacy.android.domain.entity.chat.messages.TypedMessage
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
 import mega.privacy.android.domain.entity.meeting.UsersCallLimitReminders
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
-import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.reaction.model.UIReaction
 
 /**
@@ -52,6 +52,8 @@ import mega.privacy.android.shared.original.core.ui.controls.chat.messages.react
  * @property myUserHandle User handle of current logged in user.
  * @property downloadEvent Event to start a download.
  * @property actionToManageEvent [ActionToManage].
+ * @property navigationEvent Event to open a destination in place, such as the PDF viewer or the
+ * text editor for an attachment.
  * @property callEndedDueToFreePlanLimits  State event to show the force free plan limit participants dialog.
  * @property shouldUpgradeToProPlan State event to show the upgrade to Pro plan dialog.
  * @property isCallUnlimitedProPlanFeatureFlagEnabled   True, if Call Unlimited Pro Plan feature flag enabled. False, otherwise.
@@ -98,7 +100,7 @@ data class ChatUiState(
     val myUserHandle: Long? = null,
     val downloadEvent: StateEventWithContent<TransferTriggerEvent> = consumed(),
     val actionToManageEvent: StateEventWithContent<ActionToManage> = consumed(),
-    val openPdfEvent: StateEventWithContent<PdfViewerNavKey> = consumed(),
+    val navigationEvent: StateEventWithContent<NavKey> = consumed(),
     val callEndedDueToFreePlanLimits: Boolean = false,
     val shouldUpgradeToProPlan: Boolean = false,
     val isCallUnlimitedProPlanFeatureFlagEnabled: Boolean = false,

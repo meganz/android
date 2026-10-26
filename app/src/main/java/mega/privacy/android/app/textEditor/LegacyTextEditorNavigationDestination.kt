@@ -40,6 +40,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.RemoveShareMenuA
 import mega.privacy.android.core.nodecomponents.sheet.options.HandleNodeOptionsActionResult
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetResult
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.entity.texteditor.textEditorModeFromValue
 import mega.privacy.android.feature.texteditor.presentation.TextEditorComposeViewModel
@@ -126,6 +127,13 @@ internal fun shouldShowSendToChat(nodeSourceType: Int?): Boolean {
         OFFLINE_ADAPTER,
     )
 }
+
+/**
+ * True when the editor offers the node options sheet. Chat attachments and public links are
+ * included, because the sheet resolves them from the chat message or the link.
+ */
+internal fun shouldShowNodeOptions(navKey: LegacyTextEditorNavKey): Boolean =
+    navKey.localPath == null && textEditorModeFromValue(navKey.mode) != TextEditorMode.Create
 
 /** True when the open node lives behind a public link, so the sheet must resolve it publicly. */
 internal fun isPublicLinkEditor(navKey: LegacyTextEditorNavKey): Boolean =
@@ -263,17 +271,21 @@ private fun TextEditorComposeContent(
             factory.create(args)
         }
 
-    // Public links included: their sheet resolves the node publicly, so it works while logged out.
-    val showNodeOptions = navKey.chatId == null && navKey.localPath == null
-        && textEditorModeFromValue(navKey.mode) != TextEditorMode.Create
+    val isFromChat = navKey.chatId != null && navKey.messageId != null
+    val nodeSourceType = if (isFromChat) {
+        NodeSourceType.CHAT
+    } else {
+        viewTypeToNodeSourceTypeMapper(navKey.nodeSourceType)
+    }
+    val showNodeOptions = shouldShowNodeOptions(navKey)
     val isPublicLink = isPublicLinkEditor(navKey)
+
+    val uiState = viewModel.uiState.collectAsStateWithLifecycle()
 
     if (showNodeOptions) {
         val nodeOptionsActionViewModel =
             hiltViewModel<NodeOptionsActionViewModel, NodeOptionsActionViewModel.Factory>(
-                creationCallback = {
-                    it.create(viewTypeToNodeSourceTypeMapper(navKey.nodeSourceType))
-                }
+                creationCallback = { it.create(nodeSourceType) }
             )
         val nodeActionHandler = rememberSingleNodeActionHandler(
             viewModel = nodeOptionsActionViewModel,
@@ -334,19 +346,27 @@ private fun TextEditorComposeContent(
             removeDestination()
         }
     }
+    // LegacyTextEditorNavKey has no nodeHandle for a chat file; use the one the editor resolved.
+    val nodeHandle = if (isFromChat) {
+        uiState.value.nodeHandle
+    } else {
+        navKey.nodeHandle ?: MegaApiJava.INVALID_HANDLE
+    }
     val onOpenNodeOptions: (() -> Unit)? = if (showNodeOptions) {
         remember(
             navKey,
+            nodeHandle,
+            nodeSourceType,
             navigationHandler,
-            viewTypeToNodeSourceTypeMapper,
+            isPublicLink,
         ) {
-            val nodeHandle = navKey.nodeHandle ?: MegaApiJava.INVALID_HANDLE
-            val sourceType = navKey.nodeSourceType
             {
                 navigationHandler.navigate(
                     NodeOptionsBottomSheetNavKey(
                         nodeHandle = nodeHandle,
-                        nodeSourceType = viewTypeToNodeSourceTypeMapper(sourceType),
+                        nodeSourceType = nodeSourceType,
+                        chatId = navKey.chatId,
+                        msgId = navKey.messageId,
                         // A link node is not in the account; the sheet resolves it from these.
                         publicLinkUrl = navKey.publicUrl,
                         serializedData = navKey.serializedNode,
@@ -396,7 +416,6 @@ private fun TextEditorComposeContent(
         }
     }
 
-    val uiState = viewModel.uiState.collectAsStateWithLifecycle()
     TextEditorScreen(
         viewModel = viewModel,
         onBack = removeDestination,

@@ -2555,6 +2555,7 @@ internal class TextEditorComposeViewModelTest {
             val state = underTest.uiState.value
             assertThat(state.fileName).isEqualTo("chat_file.txt")
             assertThat(state.isLoading).isFalse()
+            assertThat(state.nodeHandle).isEqualTo(resolvedHandle)
         }
 
     @Test
