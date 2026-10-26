@@ -17,9 +17,11 @@ class UpdateCameraUploadsBackupStatesUseCase @Inject constructor(
      * Invocation function
      *
      * @param backupState The new [BackupState] of both Folders
+     * @param force true to send [backupState] to the server even when the locally stored state is
+     * the same, because the locally stored state can differ from the server state
      */
-    suspend operator fun invoke(backupState: BackupState) {
-        updatePrimaryFolderBackupStateUseCase.invoke(backupState)
-        updateSecondaryFolderBackupStateUseCase.invoke(backupState)
+    suspend operator fun invoke(backupState: BackupState, force: Boolean = false) {
+        updatePrimaryFolderBackupStateUseCase.invoke(backupState, force)
+        updateSecondaryFolderBackupStateUseCase.invoke(backupState, force)
     }
 }

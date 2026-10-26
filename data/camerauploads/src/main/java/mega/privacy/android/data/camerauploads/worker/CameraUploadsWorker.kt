@@ -372,7 +372,6 @@ class CameraUploadsWorker @AssistedInject constructor(
                         primaryUploadNodeId,
                         secondaryUploadNodeId,
                     )?.let {
-                        monitorUploadPauseStatusJob = workerScope.monitorUploadPauseStatus()
                         sendBackupHeartbeatJob = workerScope.sendPeriodicBackupHeartBeat()
                         uploadFiles(it, primaryUploadNodeId, secondaryUploadNodeId, tempRoot)
                     }
@@ -386,6 +385,7 @@ class CameraUploadsWorker @AssistedInject constructor(
                 monitorParentNodesDeletedJob = monitorParentNodesDeleted()
                 monitorCrossDeviceFolderConflictsJob = monitorCrossDeviceFolderConflicts()
                 monitorCameraUploadsTransfers = monitorCameraUploadsTransfers()
+                monitorUploadPauseStatusJob = monitorUploadPauseStatus()
 
                 handleLocalIpChangeUseCase(shouldRetryChatConnections = false)
                 Timber.d("Starting upload process")
@@ -1525,6 +1525,10 @@ class CameraUploadsWorker @AssistedInject constructor(
     private suspend fun sendTransfersUpToDateInfoToBackupCenter() {
         if (!isConnectedToInternetUseCase()) return
 
+        // monitorUploadPauseStatus also sends this state, but cancelJobs can cancel it before the
+        // update is sent, because a run with nothing to upload ends quickly
+        updateBackupState(if (areTransfersPaused()) BackupState.PAUSE_UPLOADS else BackupState.ACTIVE)
+
         // Update both Primary and Secondary Heartbeat Statuses to UP_TO_DATE
         updateBackupHeartbeatStatus(HeartbeatStatus.UP_TO_DATE)
     }
@@ -2002,11 +2006,16 @@ class CameraUploadsWorker @AssistedInject constructor(
     /**
      *  Update backup state
      *
+     *  The state is always sent to the server, because the locally stored state is written only
+     *  after the server response. When the worker stops or the process ends before that response,
+     *  the locally stored state differs from the server state, and a write skipped because the
+     *  locally stored state is the same would leave the server state wrong.
+     *
      *  @param backupState
      */
     private suspend fun updateBackupState(backupState: BackupState) {
         runCatching {
-            updateCameraUploadsBackupStatesUseCase(backupState)
+            updateCameraUploadsBackupStatesUseCase(backupState = backupState, force = true)
         }.onFailure {
             Timber.e(it)
         }

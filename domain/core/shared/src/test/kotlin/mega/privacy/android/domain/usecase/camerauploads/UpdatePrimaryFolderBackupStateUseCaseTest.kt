@@ -111,6 +111,19 @@ internal class UpdatePrimaryFolderBackupStateUseCaseTest {
         }
 
     @Test
+    fun `test that the primary folder backup state is updated when force is true and the local state is not changed`() =
+        runTest {
+            whenever(cameraUploadsRepository.isCameraUploadsEnabled()).thenReturn(true)
+            whenever(cameraUploadsRepository.getCuBackUp()).thenReturn(fakeBackup)
+
+            underTest(backupState = BackupState.INVALID, force = true)
+            verify(updateBackupStateUseCase).invoke(
+                backupId = fakeBackup.backupId,
+                backupState = BackupState.INVALID,
+            )
+        }
+
+    @Test
     fun `test that the primary folder backup state is not updated when sync is enabled and backup is null`() =
         runTest {
             whenever(cameraUploadsRepository.isCameraUploadsEnabled()).thenReturn(true)

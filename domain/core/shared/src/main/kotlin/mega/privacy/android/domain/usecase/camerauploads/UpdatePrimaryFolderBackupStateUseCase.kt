@@ -18,11 +18,13 @@ class UpdatePrimaryFolderBackupStateUseCase @Inject constructor(
      * Invocation function
      *
      * @param backupState The new [BackupState] of the Primary Folder
+     * @param force true to send [backupState] to the server even when the locally stored
+     * state is the same, because the locally stored state can differ from the server state
      */
-    suspend operator fun invoke(backupState: BackupState) {
+    suspend operator fun invoke(backupState: BackupState, force: Boolean = false) {
         if (cameraUploadsRepository.isCameraUploadsEnabled() == true) {
             cameraUploadsRepository.getCuBackUp()?.let { backup ->
-                if (backupState != backup.state && backup.backupId != cameraUploadsRepository.getInvalidHandle()) {
+                if ((force || backupState != backup.state) && backup.backupId != cameraUploadsRepository.getInvalidHandle()) {
                     updateBackupStateUseCase(
                         backupId = backup.backupId,
                         backupState = backupState,

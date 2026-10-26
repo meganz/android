@@ -48,4 +48,13 @@ internal class UpdateCameraUploadsBackupStatesUseCaseTest {
         verify(updatePrimaryFolderBackupStateUseCase).invoke(backupState)
         verify(updateSecondaryFolderBackupStateUseCase).invoke(backupState)
     }
+
+    @Test
+    fun `test that the primary and secondary backup states are updated with force`() = runTest {
+        val backupState = BackupState.ACTIVE
+
+        underTest.invoke(backupState = backupState, force = true)
+        verify(updatePrimaryFolderBackupStateUseCase).invoke(backupState, true)
+        verify(updateSecondaryFolderBackupStateUseCase).invoke(backupState, true)
+    }
 }

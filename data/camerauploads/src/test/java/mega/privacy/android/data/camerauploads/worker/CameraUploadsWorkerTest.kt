@@ -560,13 +560,15 @@ internal class CameraUploadsWorkerTest {
         runTest {
             setupDefaultCheckConditionMocks()
             whenever(monitorPausedTransfersUseCase()).thenReturn(flowOf(false))
+            whenever(isConnectedToInternetUseCase()).thenReturn(false)
             val list = listOf<CameraUploadsRecord>(mock())
             setupDefaultProcessingFilesConditionMocks(list)
 
             underTest.doWork()
 
             verify(monitorPausedTransfersUseCase, atLeastOnce()).invoke()
-            verify(updateCameraUploadsBackupStatesUseCase).invoke(BackupState.ACTIVE)
+            verify(updateCameraUploadsBackupStatesUseCase)
+                .invoke(backupState = BackupState.ACTIVE, force = true)
         }
 
     @Test
@@ -574,13 +576,68 @@ internal class CameraUploadsWorkerTest {
         runTest {
             setupDefaultCheckConditionMocks()
             whenever(monitorPausedTransfersUseCase()).thenReturn(flowOf(true))
+            whenever(isConnectedToInternetUseCase()).thenReturn(false)
             val list = listOf<CameraUploadsRecord>(mock())
             setupDefaultProcessingFilesConditionMocks(list)
 
             underTest.doWork()
 
             verify(monitorPausedTransfersUseCase, atLeastOnce()).invoke()
-            verify(updateCameraUploadsBackupStatesUseCase).invoke(BackupState.PAUSE_UPLOADS)
+            verify(updateCameraUploadsBackupStatesUseCase)
+                .invoke(backupState = BackupState.PAUSE_UPLOADS, force = true)
+        }
+
+    @Test
+    fun `test that the backup state is sent with value ACTIVE when there is nothing to upload`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+            whenever(monitorPausedTransfersUseCase()).thenReturn(flowOf(false))
+            whenever(isConnectedToInternetUseCase()).thenReturn(false)
+            whenever(getPendingCameraUploadsRecordsUseCase()).thenReturn(emptyList())
+
+            underTest.doWork()
+
+            verify(updateCameraUploadsBackupStatesUseCase)
+                .invoke(backupState = BackupState.ACTIVE, force = true)
+        }
+
+    @Test
+    fun `test that the backup state is sent with value PAUSE_UPLOADS when there is nothing to upload and the transfers are paused`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+            whenever(monitorPausedTransfersUseCase()).thenReturn(flowOf(true))
+            whenever(isConnectedToInternetUseCase()).thenReturn(false)
+            whenever(getPendingCameraUploadsRecordsUseCase()).thenReturn(emptyList())
+
+            underTest.doWork()
+
+            verify(updateCameraUploadsBackupStatesUseCase)
+                .invoke(backupState = BackupState.PAUSE_UPLOADS, force = true)
+        }
+
+    @Test
+    fun `test that the backup state is sent with value ACTIVE when the worker completes with success`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+            whenever(getPendingCameraUploadsRecordsUseCase()).thenReturn(emptyList())
+
+            underTest.doWork()
+
+            verify(updateCameraUploadsBackupStatesUseCase)
+                .invoke(backupState = BackupState.ACTIVE, force = true)
+        }
+
+    @Test
+    fun `test that the backup state is sent with value PAUSE_UPLOADS when the worker completes with success and the transfers are paused`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+            whenever(monitorPausedTransfersUseCase()).thenReturn(emptyFlow(), flowOf(true))
+            whenever(getPendingCameraUploadsRecordsUseCase()).thenReturn(emptyList())
+
+            underTest.doWork()
+
+            verify(updateCameraUploadsBackupStatesUseCase)
+                .invoke(backupState = BackupState.PAUSE_UPLOADS, force = true)
         }
 
     @Test
@@ -1193,7 +1250,6 @@ internal class CameraUploadsWorkerTest {
 
             underTest.doWork()
 
-            verify(updateCameraUploadsBackupStatesUseCase, never()).invoke(any())
             verify(sendBackupHeartBeatSyncUseCase, never()).invoke(any())
             verify(uploadCameraUploadsRecordsUseCase, never()).invoke(
                 any(),
@@ -1868,7 +1924,8 @@ internal class CameraUploadsWorkerTest {
 
             val result = underTest.doWork()
 
-            verify(updateCameraUploadsBackupStatesUseCase).invoke(BackupState.TEMPORARILY_DISABLED)
+            verify(updateCameraUploadsBackupStatesUseCase)
+                .invoke(backupState = BackupState.TEMPORARILY_DISABLED, force = true)
             verify(updateCameraUploadsBackupHeartbeatStatusUseCase)
                 .invoke(eq(HeartbeatStatus.INACTIVE), any())
             assertThat(result).isEqualTo(ListenableWorker.Result.failure())
@@ -1897,7 +1954,7 @@ internal class CameraUploadsWorkerTest {
             val result = underTest.doWork()
 
             verify(updateCameraUploadsBackupStatesUseCase, never())
-                .invoke(BackupState.TEMPORARILY_DISABLED)
+                .invoke(eq(BackupState.TEMPORARILY_DISABLED), any())
             verify(updateCameraUploadsBackupHeartbeatStatusUseCase, never())
                 .invoke(eq(HeartbeatStatus.INACTIVE), any())
             assertThat(result).isEqualTo(ListenableWorker.Result.failure())
@@ -1911,6 +1968,7 @@ internal class CameraUploadsWorkerTest {
 
             val result = underTest.doWork()
 
+            verify(updateCameraUploadsBackupStatesUseCase, never()).invoke(any(), any())
             verify(updateCameraUploadsBackupHeartbeatStatusUseCase, never())
                 .invoke(eq(HeartbeatStatus.UP_TO_DATE), any())
             assertThat(result).isEqualTo(ListenableWorker.Result.success())
