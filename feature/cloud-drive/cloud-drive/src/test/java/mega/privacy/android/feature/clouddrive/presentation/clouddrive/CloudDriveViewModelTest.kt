@@ -35,10 +35,8 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.clouddrive.NodeFetchResult
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
@@ -139,8 +137,7 @@ class CloudDriveViewModelTest {
     private val suppressPurgeTimestampUseCase = mock<SuppressPurgeTimestampUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
-    private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
-    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val monitorOfflineModeEnabledUseCase = mock<MonitorOfflineModeEnabledUseCase>()
     private val offlineMode = MutableStateFlow(false)
     private lateinit var testScheduler: TestCoroutineScheduler
 
@@ -162,9 +159,7 @@ class CloudDriveViewModelTest {
         whenever(monitorFolderSortOrderUseCase(any(), any()))
             .thenAnswer { it.getArgument<Flow<SortOrder>>(1) }
         offlineMode.value = false
-        whenever(monitorOfflineModeUseCase()).thenReturn(offlineMode)
-        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
-            .thenReturn(true)
+        whenever(monitorOfflineModeEnabledUseCase()).thenReturn(offlineMode)
     }
 
     @After
@@ -201,8 +196,7 @@ class CloudDriveViewModelTest {
             monitorFolderSortOrderUseCase,
             setFolderViewTypeUseCase,
             setFolderSortOrderUseCase,
-            monitorOfflineModeUseCase,
-            getFeatureFlagValueUseCase,
+            monitorOfflineModeEnabledUseCase,
         )
         Analytics.initialise(null)
     }
@@ -250,8 +244,7 @@ class CloudDriveViewModelTest {
             setFolderViewTypeUseCase = setFolderViewTypeUseCase,
             setFolderSortOrderUseCase = setFolderSortOrderUseCase,
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
-            monitorOfflineModeUseCase = monitorOfflineModeUseCase,
-            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
             args = args,
         )
     }
@@ -383,19 +376,16 @@ class CloudDriveViewModelTest {
     }
 
     @Test
-    fun `test that the state is not offline when the device is offline and offline mode is disabled`() =
-        runTest {
-            setupTestData(emptyList())
-            offlineMode.value = true
-            wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
-                .thenReturn(false)
-            val underTest = createViewModel()
-            advanceUntilIdle()
+    fun `test that the state is not offline when it is not in offline mode`() = runTest {
+        setupTestData(emptyList())
+        offlineMode.value = false
+        val underTest = createViewModel()
+        advanceUntilIdle()
 
-            underTest.uiState.test {
-                assertThat(awaitDataState().isOfflineMode).isFalse()
-            }
+        underTest.uiState.test {
+            assertThat(awaitDataState().isOfflineMode).isFalse()
         }
+    }
 
     @Test
     fun `test that the state is not offline when the device is connected`() = runTest {
