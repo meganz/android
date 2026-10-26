@@ -72,6 +72,7 @@ class VideoPlayerController(
     private val uiState: VideoPlayerUiState,
     container: ViewGroup,
     private val updateRepeatToggleMode: () -> Unit,
+    private val updateShuffleEnabled: () -> Unit,
     private val updateIsVideoOptionPopupShown: (Boolean) -> Unit,
     private val updateIsSpeedOptionsShown: (Boolean) -> Unit,
     private val updateLockStatus: (Boolean) -> Unit,
@@ -86,6 +87,7 @@ class VideoPlayerController(
     private val onVolumeChange: (Float) -> Unit,
 ) {
     private val repeatToggleButton = container.findViewById<ImageButton>(R.id.repeat_toggle)
+    private val shuffleToggleButton = container.findViewById<ImageButton>(R.id.shuffle_toggle)
     private val playerComposeView = container.findViewById<PlayerView>(R.id.player_compose_view)
     private val moreOptionButton = container.findViewById<ImageButton>(R.id.more_option)
     private val fullscreenButton = container.findViewById<ImageButton>(R.id.full_screen)
@@ -160,6 +162,7 @@ class VideoPlayerController(
     private var isFullscreen = mutableStateOf(uiState.isFullscreen)
     private var isLocked = mutableStateOf(uiState.isLocked)
     private var isGesturesEnabled = uiState.isGesturesEnabled
+    private var isShuffleFeatureEnabled = uiState.isShuffleFeatureEnabled
     private var playQueueInOverflowMenu = mutableStateOf(uiState.items.size > SINGLE_PLAYLIST_SIZE)
 
     private enum class ScrollGestureType { None, Pan, Brightness, Volume }
@@ -196,6 +199,7 @@ class VideoPlayerController(
         initChipOverlays()
         playerComposeView.setControllerAnimationEnabled(false)
         setupRepeatToggleButton(uiState.repeatToggleMode)
+        if (isShuffleFeatureEnabled) setupShuffleToggleButton(uiState.isShuffleEnabled)
         setupMoreOptionButton()
         updatePlayQueueOverflowMenuItems(uiState.items.size)
         setupFullscreen(uiState.isFullscreen)
@@ -328,6 +332,60 @@ class VideoPlayerController(
             updateRepeatToggleMode()
             resetAutoHideTimer()
         }
+    }
+
+    /**
+     * Shows the shuffle button and starts listening to it.
+     *
+     * Called only while the shuffle feature flag is on. With the flag off the button keeps the
+     * `gone` the layout gives it and no listener is attached, so nothing here can run.
+     *
+     * @param shuffleEnabled whether shuffle is currently on, which decides the button's tint
+     */
+    private fun setupShuffleToggleButton(shuffleEnabled: Boolean) {
+        shuffleToggleButton.isVisible = true
+        updateShuffleToggleButtonUI(context, shuffleEnabled)
+        shuffleToggleButton.setOnClickListener {
+            updateShuffleEnabled()
+            resetAutoHideTimer()
+        }
+    }
+
+    /**
+     * Shows the shuffle button once the feature flag arrives.
+     *
+     * The flag is read asynchronously, so it is almost always still false when this controller is
+     * built and [setupShuffleToggleButton] is skipped. Without this the button would stay gone for
+     * a player whose flag is on.
+     *
+     * @param enabled the flag's current value
+     * @param shuffleEnabled whether shuffle is on, which decides the button's tint
+     */
+    internal fun updateShuffleFeatureEnabled(enabled: Boolean, shuffleEnabled: Boolean) {
+        if (isShuffleFeatureEnabled == enabled) return
+        isShuffleFeatureEnabled = enabled
+        if (enabled) {
+            setupShuffleToggleButton(shuffleEnabled)
+        } else {
+            shuffleToggleButton.isVisible = false
+            shuffleToggleButton.setOnClickListener(null)
+        }
+    }
+
+    /**
+     * Update shuffle toggle button UI
+     *
+     * @param context Context
+     * @param shuffleEnabled whether shuffle is currently on
+     */
+    internal fun updateShuffleToggleButtonUI(context: Context, shuffleEnabled: Boolean) {
+        shuffleToggleButton.setColorFilter(
+            if (shuffleEnabled) {
+                context.getColor(R.color.color_button_brand)
+            } else {
+                context.getColor(R.color.white)
+            }
+        )
     }
 
     /**
@@ -977,6 +1035,7 @@ class VideoPlayerController(
 
     internal fun release() {
         repeatToggleButton?.setOnClickListener(null)
+        shuffleToggleButton?.setOnClickListener(null)
         moreOptionButton?.setOnClickListener(null)
         fullscreenButton?.setOnClickListener(null)
         unlockButton?.setOnClickListener(null)

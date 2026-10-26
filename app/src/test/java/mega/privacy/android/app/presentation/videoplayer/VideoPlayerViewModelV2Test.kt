@@ -586,6 +586,33 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
+    fun `test that toggleShuffleEnabled turns shuffle on`() = runTest {
+        initViewModel()
+
+        underTest.toggleShuffleEnabled()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().isShuffleEnabled).isTrue()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that toggleShuffleEnabled turns shuffle off again`() = runTest {
+        initViewModel()
+
+        underTest.toggleShuffleEnabled()
+        underTest.toggleShuffleEnabled()
+
+        // Reads the value it flips from the state itself, so two taps land back where they
+        // started even though the caller never passes a value in.
+        underTest.uiState.test {
+            assertThat(awaitItem().isShuffleEnabled).isFalse()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
     fun `test that isConnected is updated to true when monitorConnectivityUseCase emits true`() =
         runTest {
             initViewModel()

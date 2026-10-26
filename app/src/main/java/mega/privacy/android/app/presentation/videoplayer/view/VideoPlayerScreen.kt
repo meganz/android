@@ -434,6 +434,19 @@ internal fun VideoPlayerScreen(
         videoPlayerController?.updateRepeatToggleButtonUI(context, uiState.repeatToggleMode)
     }
 
+    LaunchedEffect(uiState.isShuffleFeatureEnabled) {
+        videoPlayerController?.updateShuffleFeatureEnabled(
+            enabled = uiState.isShuffleFeatureEnabled,
+            shuffleEnabled = uiState.isShuffleEnabled,
+        )
+    }
+
+    LaunchedEffect(uiState.isShuffleEnabled) {
+        if (uiState.isShuffleFeatureEnabled) {
+            videoPlayerController?.updateShuffleToggleButtonUI(context, uiState.isShuffleEnabled)
+        }
+    }
+
     LaunchedEffect(uiState.isGesturesEnabled) {
         videoPlayerController?.updateGesturesEnabled(uiState.isGesturesEnabled)
     }
@@ -544,6 +557,7 @@ internal fun VideoPlayerScreen(
                                             }
                                         viewModel.setRepeatToggleModeForPlayer(repeatToggleMode)
                                     },
+                                    updateShuffleEnabled = { viewModel.toggleShuffleEnabled() },
                                     updateIsVideoOptionPopupShown = { value ->
                                         viewModel.updateIsMoreOptionShown(value)
                                     },

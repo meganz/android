@@ -63,6 +63,7 @@ class VideoPlayerControllerTest {
     private val mockPlayer = mock<Player>()
     private val mockAnalyticsTracker = mock<AnalyticsTracker>()
     private val mockRepeatToggle = mock<ImageButton>()
+    private val mockShuffleToggle = mock<ImageButton>()
     private val mockMoreOption = mock<ImageButton>()
     private val mockFullscreen = mock<ImageButton>()
     private val mockControllerView = mock<View>()
@@ -90,6 +91,9 @@ class VideoPlayerControllerTest {
         mockContainer = mock()
         whenever(mockContainer.findViewById<ImageButton>(R.id.repeat_toggle)).thenReturn(
             mockRepeatToggle
+        )
+        whenever(mockContainer.findViewById<ImageButton>(R.id.shuffle_toggle)).thenReturn(
+            mockShuffleToggle
         )
         whenever(mockContainer.findViewById<PlayerView>(R.id.player_compose_view)).thenReturn(
             mockPlayerView
@@ -130,18 +134,23 @@ class VideoPlayerControllerTest {
     private fun createController(
         currentSpeedPlayback: SpeedPlaybackItem = VideoSpeedPlaybackItem.PlaybackSpeed_1X,
         isGesturesEnabled: Boolean = true,
+        isShuffleFeatureEnabled: Boolean = false,
         isFullscreen: Boolean = false,
         isLocked: Boolean = false,
+        updateShuffleEnabled: () -> Unit = {},
+        resetAutoHideTimer: () -> Unit = {},
     ) = VideoPlayerController(
         context = activity,
         uiState = VideoPlayerUiState(
             currentSpeedPlayback = currentSpeedPlayback,
             isGesturesEnabled = isGesturesEnabled,
+            isShuffleFeatureEnabled = isShuffleFeatureEnabled,
             isFullscreen = isFullscreen,
             isLocked = isLocked,
         ),
         container = mockContainer,
         updateRepeatToggleMode = {},
+        updateShuffleEnabled = updateShuffleEnabled,
         updateIsVideoOptionPopupShown = {},
         updateIsSpeedOptionsShown = {},
         updateLockStatus = {},
@@ -149,7 +158,7 @@ class VideoPlayerControllerTest {
         lockStateChanged = {},
         playerViewClicked = playerViewClicked,
         onSnapshotSelected = {},
-        resetAutoHideTimer = {},
+        resetAutoHideTimer = resetAutoHideTimer,
         onLongPressSpeedChange = onLongPressSpeedChange,
         onLongPressActivated = onLongPressActivated,
         onBrightnessChange = onBrightnessChange,
@@ -383,6 +392,16 @@ class VideoPlayerControllerTest {
         controller.runStartLongPressRunnable()
         controller.release()
         verify(onLongPressSpeedChange).invoke(VideoSpeedPlaybackItem.PlaybackSpeed_1X)
+    }
+
+    @Test
+    fun `test that release clears the shuffle button click listener`() {
+        val controller = createController(isShuffleFeatureEnabled = true)
+        verify(mockShuffleToggle).setOnClickListener(any())
+
+        controller.release()
+
+        verify(mockShuffleToggle).setOnClickListener(null)
     }
 
     @Test
@@ -832,6 +851,57 @@ class VideoPlayerControllerTest {
         val controller = createController(isGesturesEnabled = false, isFullscreen = true)
         controller.resetZoom()
         assertThat(controller.getZoomLevel()).isEqualTo(1f)
+    }
+
+    @Test
+    fun `test that the shuffle button stays hidden while the feature flag is off`() {
+        createController(isShuffleFeatureEnabled = false)
+
+        // No listener either: with the flag off the button must behave as if it did not exist.
+        verify(mockShuffleToggle, never()).visibility = View.VISIBLE
+        verify(mockShuffleToggle, never()).setOnClickListener(any())
+    }
+
+    @Test
+    fun `test that the shuffle button appears when the flag arrives after construction`() {
+        val controller = createController(isShuffleFeatureEnabled = false)
+
+        controller.updateShuffleFeatureEnabled(enabled = true, shuffleEnabled = false)
+
+        // The flag is read asynchronously and is still false when the controller is built, so
+        // without this path the button would never appear for a player whose flag is on.
+        verify(mockShuffleToggle).visibility = View.VISIBLE
+        verify(mockShuffleToggle).setOnClickListener(any())
+    }
+
+    @Test
+    fun `test that tapping shuffle reports the toggle and keeps the controls on screen`() {
+        var toggled = 0
+        var timerReset = 0
+        createController(
+            isShuffleFeatureEnabled = true,
+            updateShuffleEnabled = { toggled++ },
+            resetAutoHideTimer = { timerReset++ },
+        )
+        val listener = argumentCaptor<View.OnClickListener>()
+        verify(mockShuffleToggle).setOnClickListener(listener.capture())
+
+        listener.firstValue.onClick(mockShuffleToggle)
+
+        // Without this the button would be wired up and tinted but do nothing when tapped, and
+        // the controls would hide mid-interaction.
+        assertThat(toggled).isEqualTo(1)
+        assertThat(timerReset).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that a repeated flag value does not set the shuffle button up twice`() {
+        val controller = createController(isShuffleFeatureEnabled = true)
+
+        controller.updateShuffleFeatureEnabled(enabled = true, shuffleEnabled = false)
+
+        // Setting up twice would stack a second listener on the same button.
+        verify(mockShuffleToggle, times(1)).setOnClickListener(any())
     }
 
     @Test

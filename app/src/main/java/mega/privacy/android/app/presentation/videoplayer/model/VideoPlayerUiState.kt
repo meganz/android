@@ -78,6 +78,8 @@ import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
  * @property isShuffleFeatureEnabled whether the shuffle feature is enabled via feature flag. It
  *   gates the shuffle button and everything behind it; while it is false the player behaves as it
  *   did before shuffle was added.
+ * @property isShuffleEnabled whether the user has turned shuffle on. Only meaningful while
+ *   [isShuffleFeatureEnabled] is true, because the button that sets it is hidden otherwise.
  * @property isFromLink whether the video was opened from a public link (file link, folder link, or album sharing)
  * @property isLoggedIn whether the user is currently logged in; used together with [isFromLink] to determine if session validation is required
  * @property isFromOffline whether the video was opened from offline storage; when true the player reads a local file and needs no SDK session
@@ -149,6 +151,7 @@ data class VideoPlayerUiState(
     val isInPipMode: Boolean = false,
     val isGesturesEnabled: Boolean = false,
     val isShuffleFeatureEnabled: Boolean = false,
+    val isShuffleEnabled: Boolean = false,
     val isFromLink: Boolean = false,
     val isLoggedIn: Boolean = false,
     val isFromOffline: Boolean = false,

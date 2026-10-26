@@ -172,11 +172,31 @@
                 android:textSize="16sp"
                 android:textStyle="bold"
                 app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toStartOf="@id/repeat_toggle"
+                app:layout_constraintEnd_toStartOf="@id/shuffle_toggle"
                 app:layout_constraintHorizontal_chainStyle="spread"
                 app:layout_constraintHorizontal_weight="1"
                 app:layout_constraintStart_toStartOf="parent"
                 tools:text="1.75x" />
+
+            <!-- Gone until the shuffle feature flag is on. A gone view in a weighted chain takes
+                 no width and no share of the weight, so the other buttons keep the widths they
+                 have today. -->
+            <ImageButton
+                android:id="@+id/shuffle_toggle"
+                style="@style/VideoPlayerButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:padding="16dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_player_shuffle"
+                android:visibility="gone"
+                app:layout_constraintBottom_toBottomOf="@id/speed_playback"
+                app:layout_constraintEnd_toStartOf="@id/repeat_toggle"
+                app:layout_constraintHorizontal_weight="1"
+                app:layout_constraintStart_toEndOf="@id/speed_playback"
+                app:layout_constraintTop_toTopOf="@id/speed_playback"
+                app:tint="@color/white"
+                tools:visibility="visible" />
 
             <ImageButton
                 android:id="@+id/repeat_toggle"
@@ -189,7 +209,7 @@
                 app:layout_constraintBottom_toBottomOf="@id/speed_playback"
                 app:layout_constraintEnd_toStartOf="@id/device_rotated"
                 app:layout_constraintHorizontal_weight="1"
-                app:layout_constraintStart_toEndOf="@id/speed_playback"
+                app:layout_constraintStart_toEndOf="@id/shuffle_toggle"
                 app:layout_constraintTop_toTopOf="@id/speed_playback"
                 app:tint="@color/white" />
 

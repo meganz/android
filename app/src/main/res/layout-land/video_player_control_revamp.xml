@@ -171,8 +171,21 @@
                 android:textSize="16sp"
                 android:textStyle="bold"
                 app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toStartOf="@id/repeat_toggle"
+                app:layout_constraintEnd_toStartOf="@id/shuffle_toggle"
                 tools:text="1.25x" />
+
+            <!-- Gone until the shuffle feature flag is on. A gone target keeps the 5dp gap this
+                 row already had, so speed_playback stays where it is. -->
+            <ImageButton
+                android:id="@+id/shuffle_toggle"
+                style="@style/VideoPlayerButton"
+                android:layout_marginEnd="5dp"
+                android:src="@drawable/ic_player_shuffle"
+                android:visibility="gone"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/repeat_toggle"
+                app:tint="@color/white"
+                tools:visibility="visible" />
 
             <ImageButton
                 android:id="@+id/repeat_toggle"

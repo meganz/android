@@ -510,6 +510,19 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     }
 
     /**
+     * Flips shuffle on or off.
+     *
+     * The current value is read inside the update so the flip cannot race another writer. The
+     * caller is a Compose click handler, whose view of the state lags the flow by a frame, and
+     * restoring the saved setting will add a second writer.
+     *
+     * Only the shuffle button calls this, and that button exists only while the feature flag is
+     * on, so this cannot run for a player that has no shuffle.
+     */
+    internal fun toggleShuffleEnabled() =
+        uiState.update { it.copy(isShuffleEnabled = !it.isShuffleEnabled) }
+
+    /**
      * Read once here rather than where shuffle is used, because a feature flag fetched on a
      * synchronous path is an ANR source.
      */
