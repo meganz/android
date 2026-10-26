@@ -456,7 +456,7 @@ private fun NavigationItemRow(
         modifier = Modifier
             .height(NavigationItemRowHeight)
             .testTag(CustomiseNavigationScreenTestTags.navigationItemRow(item.id)),
-        title = stringResource(item.label),
+        title = stringResource(item.title),
         subtitle = subtitle,
         leadingElement = if (showDragHandle) {
             {
@@ -546,31 +546,37 @@ private fun CustomiseNavigationScreenLoadingPreview() {
 private val previewHome = NavigationItemUiModel(
     id = "home",
     label = sharedR.string.general_section_home,
+    title = sharedR.string.general_section_home,
     icon = IconPack.Medium.Thin.Outline.Home,
 )
 private val previewDrive = NavigationItemUiModel(
     id = "drive",
     label = sharedR.string.general_drive,
+    title = sharedR.string.general_drive,
     icon = IconPack.Medium.Thin.Outline.Folder,
 )
 private val previewMedia = NavigationItemUiModel(
     id = "media",
     label = sharedR.string.media_feature_title,
+    title = sharedR.string.media_feature_title,
     icon = IconPack.Medium.Thin.Outline.Image01,
 )
 private val previewChat = NavigationItemUiModel(
     id = "chat",
     label = sharedR.string.general_chat,
+    title = sharedR.string.general_chat,
     icon = IconPack.Medium.Thin.Outline.MessageChatCircle,
 )
 private val previewShares = NavigationItemUiModel(
     id = "shares",
-    label = sharedR.string.video_section_videos_location_option_shared_items,
+    label = sharedR.string.navigation_label_shared,
+    title = sharedR.string.video_section_videos_location_option_shared_items,
     icon = IconPack.Medium.Thin.Outline.FolderUsers,
 )
 private val previewMenu = NavigationItemUiModel(
     id = "menu",
     label = sharedR.string.general_menu,
+    title = sharedR.string.general_menu,
     icon = IconPack.Medium.Thin.Outline.Menu01,
 )
 

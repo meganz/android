@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -33,9 +34,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirst
 import androidx.navigation3.runtime.NavKey
@@ -208,20 +213,37 @@ private fun MegaNavigationSuite(
                     )
                 },
                 label = {
-                    Text(
-                        text = stringResource(navItem.label),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .let { modifier ->
-                                if (isPortrait && navSuiteType == NavigationSuiteType.NavigationBar) {
-                                    modifier.widthIn(max = 80.dp)
-                                } else {
-                                    modifier
+                    val isPortraitBar =
+                        isPortrait && navSuiteType == NavigationSuiteType.NavigationBar
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(
+                            density = density.density,
+                            fontScale = density.fontScale.coerceAtMost(MAX_LABEL_FONT_SCALE),
+                        )
+                    ) {
+                        Text(
+                            text = stringResource(navItem.label),
+                            // In the portrait navigation bar, every label reserves two lines so that the icons stay
+                            // aligned when one label wraps.
+                            minLines = if (isPortraitBar) 2 else 1,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            style = LocalTextStyle.current.copy(hyphens = Hyphens.Auto),
+                            modifier = Modifier
+                                .let { modifier ->
+                                    if (isPortraitBar) {
+                                        modifier
+                                            .widthIn(max = 80.dp)
+                                            .padding(horizontal = 4.dp)
+                                    } else {
+                                        modifier
+                                    }
                                 }
-                            }
-                            .testTag("${navItem.testTag}:label")
-                    )
+                                .testTag("${navItem.testTag}:label")
+                        )
+                    }
                 },
                 selected = selected,
                 onClick = {
@@ -346,6 +368,11 @@ private const val ContentLayoutIdTag = "content"
 
 internal val WindowAdaptiveInfoDefault
     @Composable get() = currentWindowAdaptiveInfo()
+
+/**
+ * The maximum font scale of the navigation labels. A larger scale does not fit five labels in the bar.
+ */
+private const val MAX_LABEL_FONT_SCALE = 1.5f
 
 internal const val MAIN_NAVIGATION_BAR_TEST_TAG = "main_navigation:navigation_bar"
 internal const val MAIN_NAVIGATION_RAIL_TEST_TAG = "main_navigation:navigation_rail"

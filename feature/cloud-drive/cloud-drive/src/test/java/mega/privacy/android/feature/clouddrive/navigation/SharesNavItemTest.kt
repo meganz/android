@@ -43,8 +43,8 @@ class SharesNavItemTest {
     }
 
     @Test
-    fun `test that label is the shared items string`() {
+    fun `test that label is the shared navigation label string`() {
         assertThat(underTest.label)
-            .isEqualTo(sharedR.string.video_section_videos_location_option_shared_items)
+            .isEqualTo(sharedR.string.navigation_label_shared)
     }
 }

@@ -130,6 +130,7 @@ internal class CustomiseNavigationViewModel @Inject constructor(
     private fun MainNavItem.toUiModel() = NavigationItemUiModel(
         id = id,
         label = label,
+        title = title,
         icon = icon,
     )
 }

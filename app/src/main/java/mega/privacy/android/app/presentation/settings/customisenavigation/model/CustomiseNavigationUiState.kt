@@ -41,11 +41,13 @@ sealed interface CustomiseNavigationUiState {
  * Display data of a main navigation item.
  *
  * @property id the stable id of the item, used to persist the selection
- * @property label the label string resource
+ * @property label the short label string resource, shown in the navigation bar
+ * @property title the full name string resource, shown in the list of items
  * @property icon the item icon
  */
 data class NavigationItemUiModel(
     val id: String,
     @StringRes val label: Int,
+    @StringRes val title: Int,
     val icon: ImageVector,
 )

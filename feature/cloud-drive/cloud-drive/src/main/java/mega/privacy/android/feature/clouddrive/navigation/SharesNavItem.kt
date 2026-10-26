@@ -42,7 +42,10 @@ class SharesNavItem : MainNavItem, Flagged {
     override val badge: Flow<MainNavItemBadge?>? = null
 
     @StringRes
-    override val label: Int = sharedR.string.video_section_videos_location_option_shared_items
+    override val label: Int = sharedR.string.navigation_label_shared
+
+    @StringRes
+    override val title: Int = sharedR.string.video_section_videos_location_option_shared_items
     override val preferredSlot: PreferredSlot = PreferredSlot.None
     override val availableOffline: Boolean = false
     override val analyticsEventIdentifier: NavigationEventIdentifier =

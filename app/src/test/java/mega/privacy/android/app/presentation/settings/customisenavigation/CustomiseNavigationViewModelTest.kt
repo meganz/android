@@ -78,6 +78,16 @@ class CustomiseNavigationViewModelTest {
         }
 
     @Test
+    fun `test that items use the label and the title of the navigation item`() = runTest {
+        underTest.uiState.test {
+            val actual = awaitDataState().baseArrangement.first()
+
+            assertThat(actual.label).isEqualTo(android.R.string.ok)
+            assertThat(actual.title).isEqualTo(android.R.string.cancel)
+        }
+    }
+
+    @Test
     fun `test that base arrangement follows the preference order when a preference is saved`() =
         runTest {
             stubPreference(NavigationItemsPreference(listOf("media", "home", "drive")))
@@ -241,6 +251,7 @@ class CustomiseNavigationViewModelTest {
         on { this.id }.thenReturn(id)
         on { this.preferredSlot }.thenReturn(preferredSlot)
         on { this.label }.thenReturn(android.R.string.ok)
+        on { this.title }.thenReturn(android.R.string.cancel)
         on { this.icon }.thenReturn(Icons.Default.Home)
     }
 

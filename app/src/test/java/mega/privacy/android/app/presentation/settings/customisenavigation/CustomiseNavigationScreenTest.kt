@@ -60,31 +60,37 @@ class CustomiseNavigationScreenTest {
     private val homeItem = NavigationItemUiModel(
         id = "home",
         label = sharedR.string.general_section_home,
+        title = sharedR.string.general_section_home,
         icon = IconPack.Medium.Thin.Outline.Home,
     )
     private val driveItem = NavigationItemUiModel(
         id = "drive",
         label = sharedR.string.general_drive,
+        title = sharedR.string.general_drive,
         icon = IconPack.Medium.Thin.Outline.Folder,
     )
     private val mediaItem = NavigationItemUiModel(
         id = "media",
         label = sharedR.string.media_feature_title,
+        title = sharedR.string.media_feature_title,
         icon = IconPack.Medium.Thin.Outline.Image01,
     )
     private val chatItem = NavigationItemUiModel(
         id = "chat",
         label = sharedR.string.general_chat,
+        title = sharedR.string.general_chat,
         icon = IconPack.Medium.Thin.Outline.MessageChatCircle,
     )
     private val sharesItem = NavigationItemUiModel(
         id = "shares",
-        label = sharedR.string.video_section_videos_location_option_shared_items,
+        label = sharedR.string.navigation_label_shared,
+        title = sharedR.string.video_section_videos_location_option_shared_items,
         icon = IconPack.Medium.Thin.Outline.FolderUsers,
     )
     private val menuItem = NavigationItemUiModel(
         id = "menu",
         label = sharedR.string.general_menu,
+        title = sharedR.string.general_menu,
         icon = IconPack.Medium.Thin.Outline.Menu01,
     )
 
@@ -296,6 +302,19 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
+    fun `test that rows show the title and the preview bar shows the label`() {
+        setScreenContent(
+            selected = listOf(homeItem, driveItem, sharesItem),
+            available = listOf(chatItem, mediaItem),
+        )
+        val title = composeTestRule.activity.getString(sharesItem.title)
+        val label = composeTestRule.activity.getString(sharesItem.label)
+
+        rowFor(sharesItem.id).assert(hasAnyDescendant(hasText(title)))
+        previewBarItemFor(sharesItem.id).assert(hasAnyDescendant(hasText(label)))
+    }
+
+    @Test
     fun `test that preview bar reflects the pending selection when an item is added`() {
         setScreenContent()
 
@@ -420,6 +439,7 @@ class CustomiseNavigationScreenTest {
         val unknownItem = NavigationItemUiModel(
             id = "unknown",
             label = sharedR.string.general_menu,
+            title = sharedR.string.general_menu,
             icon = IconPack.Medium.Thin.Outline.Menu01,
         )
         setScreenContent(available = listOf(chatItem, unknownItem))

@@ -4647,6 +4647,10 @@
     <string name="node_list_load_more_error_message">Couldn’t load more items</string>
     <!-- Snackbar shown when the user taps a file while the device is offline and the file has not been saved for offline use -->
     <string name="file_not_available_offline_message">File not available offline</string>
+    <!-- Short label of the Shared items destination in the bottom navigation bar. The label has little space, so the translation must be short. The full name, shown in lists, is "Shared items" -->
+    <string name="navigation_label_shared">Shared</string>
+    <!-- Short label of the Offline files destination in the bottom navigation bar. The label has little space, so the translation must be short. The full name, shown in lists, is "Offline files" -->
+    <string name="navigation_label_offline">Offline</string>
     <!-- Label under the button that turns the microphone on or off before the user starts or joins a meeting -->
     <string name="general_mic">Mic</string>
     <!-- Label for camera. Used only in meetings/calls to label the button to turn the video call on/off. -->

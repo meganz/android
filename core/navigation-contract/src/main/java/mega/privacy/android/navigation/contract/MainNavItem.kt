@@ -40,6 +40,14 @@ interface MainNavItem {
      */
     val drawerAnalyticsEventIdentifier: NavigationEventIdentifier
         get() = analyticsEventIdentifier
+
+    /**
+     * The full name of the destination, shown where a list has space for it, such as the
+     * Customise navigation screen. Defaults to [label] for items whose label is already the full
+     * name.
+     */
+    val title: Int
+        get() = label
 }
 
 sealed interface MainNavItemBadge {

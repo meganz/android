@@ -43,8 +43,8 @@ class OfflineNavItemTest {
     }
 
     @Test
-    fun `test that label is the offline files section string`() {
-        assertThat(underTest.label).isEqualTo(sharedR.string.general_section_offline_files)
+    fun `test that label is the offline navigation label string`() {
+        assertThat(underTest.label).isEqualTo(sharedR.string.navigation_label_offline)
     }
 
     @Test

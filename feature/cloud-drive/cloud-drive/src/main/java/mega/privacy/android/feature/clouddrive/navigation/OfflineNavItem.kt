@@ -62,7 +62,10 @@ class OfflineNavItem : MainNavItem, Flagged {
     override val badge: Flow<MainNavItemBadge?>? = null
 
     @StringRes
-    override val label: Int = sharedR.string.general_section_offline_files
+    override val label: Int = sharedR.string.navigation_label_offline
+
+    @StringRes
+    override val title: Int = sharedR.string.general_section_offline_files
     override val preferredSlot: PreferredSlot = PreferredSlot.None
     override val availableOffline: Boolean = true
     override val analyticsEventIdentifier: NavigationEventIdentifier =
