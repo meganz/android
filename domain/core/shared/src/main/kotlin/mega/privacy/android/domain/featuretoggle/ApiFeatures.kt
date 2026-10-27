@@ -494,6 +494,17 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Android Offline Mode Menus Phase 1 (server flag `ff_aomm1`; the SDK strips the `ff_`
+     * prefix). When enabled, the navigation bar and the Menu keep the sections that work
+     * without a connection reachable, instead of disabling their rows.
+     */
+    OfflineModeMenusPhase1(
+        experimentName = "aomm1",
+        description = "Enable Offline Mode Menus Phase 1",
+        defaultValue = false,
+    ),
+
+    /**
      * Zero-tap sign-in with the Android Restore Credentials API: the app stores a restore key
      * after login and uses it to sign the user in again silently after a device restore.
      */

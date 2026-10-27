@@ -22,8 +22,9 @@ import javax.inject.Inject
  * 3. When a section that does not work offline is pushed on the Menu stack, the Menu stack goes
  *    back to the Menu.
  *
- * The customised bar does not contain Home: Shared items, Chat, Favourites and Offline files. With
- * Offline Mode Phase 1 off, Offline files is the first item that is enabled without a connection.
+ * The customised bar does not contain Home: Shared items, Chat, Favourites and Offline files.
+ * With the Offline Mode Menus flag off, Offline files is the first item that is enabled without
+ * a connection.
  *
  * The first journey is one continuous take for the MR clip: Shared items online, the connection
  * dropping, Offline files selected with its content, and the connection returning.
@@ -42,6 +43,7 @@ class OfflineNavigationFallbackTest : BottomNavigationTestBase() {
     override fun seedFeatureState() {
         flagSeeder.seed(ApiFeatures.CustomisableBottomNavigation, enabled = true)
         flagSeeder.seed(ApiFeatures.OfflineModePhase1, enabled = false)
+        flagSeeder.seed(ApiFeatures.OfflineModeMenusPhase1, enabled = false)
         runBlocking {
             setCustomiseNavigationTooltipShownUseCase()
             setNavigationItemsPreferenceUseCase(

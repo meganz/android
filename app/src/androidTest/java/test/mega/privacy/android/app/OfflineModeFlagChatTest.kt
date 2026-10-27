@@ -39,10 +39,11 @@ import java.io.FileInputStream
 import javax.inject.Inject
 
 /**
- * Full-app instrumented test for AND-25627 — with [ApiFeatures.OfflineModePhase1] enabled, the Chat
- * section stays usable when the device goes offline: the Menu row stays enabled, the chat list
- * keeps showing the cached rooms, and a room still opens, while every action that needs the server
- * is shown disabled and the composer is hidden.
+ * Full-app instrumented test for AND-25627 — with [ApiFeatures.OfflineModePhase1] and
+ * [ApiFeatures.OfflineModeMenusPhase1] enabled, the Chat section stays usable when the device
+ * goes offline: the Menu row stays enabled, the chat list keeps showing the cached rooms, and a
+ * room still opens, while every action that needs the server is shown disabled and the composer
+ * is hidden.
  *
  * Connectivity is read from the platform `ConnectivityManager` rather than an SDK gateway, so the
  * `:data-test` fakes cannot simulate it: the test takes the device offline with airplane mode and
@@ -124,6 +125,7 @@ class OfflineModeFlagChatTest {
     @Test
     fun chatStaysUsableOfflineWhenOfflineModeFlagIsOn() {
         fakeFlags.set(ApiFeatures.OfflineModePhase1, enabled = true)
+        fakeFlags.set(ApiFeatures.OfflineModeMenusPhase1, enabled = true)
         goOnline()
 
         openMenu()
@@ -174,6 +176,7 @@ class OfflineModeFlagChatTest {
     @Test
     fun chatIsUnavailableOfflineWhenOfflineModeFlagIsOff() {
         fakeFlags.set(ApiFeatures.OfflineModePhase1, enabled = false)
+        fakeFlags.set(ApiFeatures.OfflineModeMenusPhase1, enabled = false)
         goOnline()
 
         openMenu()

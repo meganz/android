@@ -39,6 +39,8 @@ class CloudDriveOfflineModeTest : BottomNavigationTestBase() {
 
     override fun seedFeatureState() {
         flagSeeder.seed(ApiFeatures.OfflineModePhase1, enabled = true)
+        // The Drive row is kept enabled without a connection by its own flag.
+        flagSeeder.seed(ApiFeatures.OfflineModeMenusPhase1, enabled = true)
         // Pin the chunk-loading Cloud Drive stack, so the journey covers one known stack.
         flagSeeder.seed(ApiFeatures.NodeListPagination, enabled = false)
         runBlocking { setCustomiseNavigationTooltipShownUseCase() }

@@ -37,7 +37,7 @@ class MediaNavItem : MainNavItem {
     override val label: Int = sharedR.string.media_feature_title
     override val preferredSlot: PreferredSlot = PreferredSlot.Ordered(2)
     override val availableOffline: Boolean = false
-    override val offlineFeature: Feature = ApiFeatures.OfflineModePhase1
+    override val offlineFeature: Feature = ApiFeatures.OfflineModeMenusPhase1
     override val analyticsEventIdentifier: NavigationEventIdentifier =
         PhotosBottomNavigationItemEvent
     override val drawerAnalyticsEventIdentifier: NavigationEventIdentifier =

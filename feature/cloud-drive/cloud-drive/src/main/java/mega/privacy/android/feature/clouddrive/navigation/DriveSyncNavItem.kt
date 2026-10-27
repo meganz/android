@@ -50,7 +50,7 @@ class DriveSyncNavItem : MainNavItem {
     override val label: Int = sharedR.string.general_drive
     override val preferredSlot: PreferredSlot = PreferredSlot.Ordered(1)
     override val availableOffline: Boolean = false
-    override val offlineFeature: Feature = ApiFeatures.OfflineModePhase1
+    override val offlineFeature: Feature = ApiFeatures.OfflineModeMenusPhase1
     override val analyticsEventIdentifier: NavigationEventIdentifier =
         CloudDriveBottomNavigationItemEvent
     override val drawerAnalyticsEventIdentifier: NavigationEventIdentifier =

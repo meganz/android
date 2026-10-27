@@ -57,7 +57,7 @@ class ChatNavItem(
     override val label: Int = sharedR.string.general_chat
     override val preferredSlot: PreferredSlot = PreferredSlot.None
     override val availableOffline: Boolean = false
-    override val offlineFeature: Feature = ApiFeatures.OfflineModePhase1
+    override val offlineFeature: Feature = ApiFeatures.OfflineModeMenusPhase1
     override val analyticsEventIdentifier: NavigationEventIdentifier =
         ChatRoomsBottomNavigationItemEvent
 }
