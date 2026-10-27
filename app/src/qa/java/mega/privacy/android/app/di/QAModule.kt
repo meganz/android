@@ -37,7 +37,6 @@ import mega.privacy.android.app.domain.usecase.SetFeatureFlag
 import mega.privacy.android.app.domain.usecase.UpdateApp
 import mega.privacy.android.app.domain.usecase.VibrateDevice
 import mega.privacy.android.app.featuretoggle.QAFeatures
-import mega.privacy.android.app.navigation.QaFeatureSettings
 import mega.privacy.android.app.navigation.qaSettingsEntryPoint
 import mega.privacy.android.app.presentation.featureflag.ShakeDetectorViewModel
 import mega.privacy.android.app.presentation.featureflag.model.FeatureFlagMapper
@@ -50,7 +49,6 @@ import mega.privacy.android.domain.featuretoggle.qualifier.DefaultFeatureFlagPro
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.navigation.contract.settings.FeatureSettingEntryPoint
-import mega.privacy.android.navigation.contract.settings.FeatureSettings
 import javax.inject.Singleton
 
 /**
@@ -242,11 +240,6 @@ internal class QAModule {
 
     @Provides
     fun provideFeatureFlagMapper(): FeatureFlagMapper = ::toFeatureFlag
-
-    @Provides
-    @IntoSet
-    fun provideQaSettings(): @JvmSuppressWildcards FeatureSettings =
-        QaFeatureSettings()
 
     @Provides
     @IntoSet

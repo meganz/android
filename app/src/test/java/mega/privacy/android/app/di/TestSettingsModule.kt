@@ -26,7 +26,6 @@ import mega.privacy.android.domain.usecase.SetMediaDiscoveryView
 import mega.privacy.android.domain.usecase.call.MonitorCallSoundEnabledUseCase
 import mega.privacy.android.domain.usecase.call.SetCallsSoundEnabledStateUseCase
 import mega.privacy.android.navigation.contract.settings.FeatureSettingEntryPoint
-import mega.privacy.android.navigation.contract.settings.FeatureSettings
 import mega.privacy.android.navigation.contract.settings.MoreSettingEntryPoint
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -145,10 +144,6 @@ object TestSettingsModule {
     @Provides
     @ElementsIntoSet
     fun providePreferenceResourceSet(): Set<@JvmSuppressWildcards PreferenceResource> = setOf()
-
-    @Provides
-    @ElementsIntoSet
-    fun provideFeatureSettingsSet(): Set<@JvmSuppressWildcards FeatureSettings> = setOf()
 
     @Provides
     @ElementsIntoSet

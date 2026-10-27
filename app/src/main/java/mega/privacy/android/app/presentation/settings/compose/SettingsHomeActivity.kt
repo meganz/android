@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
 import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.app.components.session.SessionContainer
@@ -33,7 +32,6 @@ class SettingsHomeActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val initialRoot = intent.getStringExtra(INITIAL_PREFERENCE_ROOT_KEY)
         setContent {
             val themeMode by monitorThemeModeUseCase().collectAsStateWithLifecycle(initialValue = ThemeMode.System)
 
@@ -50,15 +48,10 @@ class SettingsHomeActivity : FragmentActivity() {
             AppContainer(
                 containers = containers,
             ) {
-                val navController = rememberNavController()
-
-                BackHandler {
-                    if (navController.popBackStack().not()) finishAfterTransition()
-                }
+                BackHandler(onBack = ::finishAfterTransition)
 
                 SettingsHomeDestinationWrapper(
                     onBackPressed = ::finishAfterTransition,
-                    initialSetting = initialRoot?.let { Pair(it, null) }
                 )
             }
         }

@@ -43,7 +43,6 @@ class SettingsHomeViewKtTest {
                     moreEntryPoints = persistentListOf(),
                 ),
                 onBackPressed = {},
-                initialScreen = null,
             )
         }
 
@@ -70,7 +69,6 @@ class SettingsHomeViewKtTest {
                     moreEntryPoints = persistentListOf()
                 ),
                 onBackPressed = {},
-                initialScreen = null,
             )
         }
 
