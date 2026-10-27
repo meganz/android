@@ -63,8 +63,18 @@ data class DarkNodeOptionsBottomSheetNavKey(
             "hasLocalFilePath=${localFilePath != null}, hasSerializedData=${serializedData != null})"
 
     companion object {
-        /** Result key used by [NodeOptionsBottomSheetNavigation]; identical to [NodeOptionsBottomSheetNavKey.RESULT]. */
-        const val RESULT = NodeOptionsBottomSheetNavKey.RESULT
+        /**
+         * Result key of its own, separate from [NodeOptionsBottomSheetNavKey.RESULT].
+         *
+         * A result is delivered to every screen collecting its key, and the audio player is drawn
+         * over the screen it was opened from, so both are composed and both would see a result on
+         * a shared key. The one that acts would then be whichever composed first, which is the
+         * screen below rather than the player that opened the sheet. A key of its own keeps the
+         * player's results to the player.
+         *
+         * A screen drawn over another needs a key of its own for the same reason.
+         */
+        const val RESULT = "DarkNodeOptionsBottomSheetNavKey:extra_result"
     }
 }
 
@@ -90,6 +100,7 @@ internal fun EntryProviderScope<NavKey>.nodeOptionsBottomSheet(
             serializedData = navKey.serializedData,
             onDismiss = { navigationHandler.remove(navKey) },
             navigationHandler = navigationHandler,
+            resultKey = NodeOptionsBottomSheetNavKey.RESULT,
             returnResult = returnResult,
         )
     }
@@ -107,6 +118,7 @@ internal fun EntryProviderScope<NavKey>.nodeOptionsBottomSheet(
             serializedData = navKey.serializedData,
             onDismiss = { navigationHandler.remove(navKey) },
             navigationHandler = navigationHandler,
+            resultKey = DarkNodeOptionsBottomSheetNavKey.RESULT,
             returnResult = returnResult,
         )
     }
@@ -124,6 +136,7 @@ private fun NodeOptionsBottomSheetContent(
     serializedData: String?,
     onDismiss: () -> Unit,
     navigationHandler: NavigationHandler,
+    resultKey: String,
     returnResult: (String, NodeOptionsBottomSheetResult) -> Unit,
 ) {
     if (nodeHandle == -1L) {
@@ -151,10 +164,7 @@ private fun NodeOptionsBottomSheetContent(
         navigationHandler = navigationHandler,
         onDismiss = onDismiss,
         onActionClicked = { action, node ->
-            returnResult(
-                NodeOptionsBottomSheetNavKey.RESULT,
-                NodeOptionsBottomSheetResult(action, node)
-            )
+            returnResult(resultKey, NodeOptionsBottomSheetResult(action, node))
             onDismiss()
         },
         uiState = uiState,

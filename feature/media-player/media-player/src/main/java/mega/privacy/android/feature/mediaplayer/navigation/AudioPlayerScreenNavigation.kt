@@ -323,6 +323,9 @@ private fun HandleAudioPlayerNodeOptions(
         navigationHandler = navigationHandler,
         nodeActionHandler = nodeActionHandler,
         onTransfer = onTransfer,
+        // The player opens the dark sheet and is drawn over the screen it was opened from, which
+        // collects the ordinary key. Collecting that key here too would hand each result to both.
+        resultKey = DarkNodeOptionsBottomSheetNavKey.RESULT,
     )
 }
 

@@ -38,6 +38,9 @@ import mega.privacy.android.shared.resources.R as sharedResR
  * @param nodeActionHandler Handler for single node actions. To gate [mega.privacy.android.core.nodecomponents.menu.menuaction.DeferrableMenuAction]
  *  actions (e.g. for rewarded ads), pass `onDeferredAction` to [mega.privacy.android.core.nodecomponents.action.rememberSingleNodeActionHandler].
  * @param onTransfer Callback for transfer events
+ * @param resultKey The key the sheet this screen opens returns its result under. A screen drawn
+ * over another needs a key of its own, because a result reaches every screen collecting its key
+ * and both screens are composed; see [DarkNodeOptionsBottomSheetNavKey.RESULT].
  * @param onNavResultConsumed Optional callback invoked after the navigation result is consumed
  */
 @Composable
@@ -49,6 +52,7 @@ fun HandleNodeOptionsActionResult(
         navigationHandler = navigationHandler,
     ),
     onTransfer: (TransferTriggerEvent) -> Unit,
+    resultKey: String = NodeOptionsBottomSheetNavKey.RESULT,
     onNavResultConsumed: ((NodeOptionsBottomSheetResult) -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -183,21 +187,20 @@ fun HandleNodeOptionsActionResult(
         consumeRestoreSuccess = nodeOptionsActionViewModel::resetRestoreSuccessEvent,
     )
 
-    // Screens stay composed under one that is drawn over them, and each holds its own copy of the
-    // collected result, so acting on that copy runs the action once per screen. Claiming is
-    // atomic, which keeps it to once.
+    // Claimed rather than read from the collected copy, so that the action runs once even if two
+    // screens were to share a key.
     //
     // The result is collected here rather than used as the effect key, because claiming clears
     // the flow: keyed on the result, the effect would restart on that clear and cancel the action
     // it had just started. Keyed on the handler, the collector outlives the clear and the action
     // may suspend.
-    LaunchedEffect(nodeActionHandler, onNavResultConsumed) {
+    LaunchedEffect(nodeActionHandler, onNavResultConsumed, resultKey) {
         navigationHandler
-            .monitorResult<NodeOptionsBottomSheetResult?>(NodeOptionsBottomSheetNavKey.RESULT)
+            .monitorResult<NodeOptionsBottomSheetResult?>(resultKey)
             .filterNotNull()
             .collect {
                 val result = navigationHandler
-                    .takeResult<NodeOptionsBottomSheetResult>(NodeOptionsBottomSheetNavKey.RESULT)
+                    .takeResult<NodeOptionsBottomSheetResult>(resultKey)
                     ?: return@collect
                 nodeActionHandler(result.action, result.node)
                 onNavResultConsumed?.invoke(result)
