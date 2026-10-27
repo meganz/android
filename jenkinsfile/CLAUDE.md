@@ -18,6 +18,7 @@ This directory contains Jenkins CI/CD pipeline scripts (Groovy) for the MEGA And
 | `android_release_internal.groovy` | Scheduled daily CD — builds and uploads to Google Play Internal + Firebase |
 | `android_release_internal_app_sharing.groovy` | CD pipeline — triggered by `deliver_internalAppSharing` MR comment |
 | `android_promote.groovy` | Manual promotion pipeline — promotes builds between Play Store tracks (Alpha→Beta→Production) |
+| `android_abort_merged_mr.groovy` | Webhook job without an agent — when a merge request is merged, stops the queued and running builds of its `MR-<iid>` branch job. Test: `abort_merged_mr_test/filter_test.groovy` |
 | `android_lint_and_warning.groovy` | Weekly lint + build warnings report pipeline, posts to Slack |
 | `default_release_notes.json` | Default release notes for internal builds |
 
