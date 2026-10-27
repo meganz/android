@@ -103,6 +103,7 @@ internal fun ChatTabsScreen(
     createNewChat: Boolean,
     onNavigateToChat: (chatId: Long) -> Unit,
     onOpenPasswordLink: (String) -> Unit,
+    onCreateMeeting: () -> Unit,
     onFinish: () -> Unit,
 ) {
     val viewModel: ChatTabsViewModel = hiltViewModel()
@@ -140,7 +141,7 @@ internal fun ChatTabsScreen(
         ActivityResultContracts.RequestPermission()
     ) { isGrant ->
         if (isGrant) {
-            openMeetingToCreate(context)
+            onCreateMeeting()
         } else {
             viewModel.updateSnackBar(
                 SnackBarItem(
@@ -405,7 +406,7 @@ internal fun ChatTabsScreen(
                 )
             } else {
                 if (hasBluetoothPermission(context)) {
-                    openMeetingToCreate(context)
+                    onCreateMeeting()
                 } else {
                     bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
                 }
@@ -704,14 +705,6 @@ private fun onJoinMeetingClick(
     } else {
         viewModel.triggerOpenLink(isJoinMeeting = true)
     }
-}
-
-private fun openMeetingToCreate(context: Context) {
-    context.startActivity(
-        Intent(context, MeetingActivity::class.java).apply {
-            action = MeetingActivity.MEETING_ACTION_CREATE
-        }
-    )
 }
 
 private fun hasBluetoothPermission(context: Context): Boolean =

@@ -37,6 +37,7 @@ import mega.privacy.android.app.meeting.CallNotificationIntentService
 import mega.privacy.android.app.meeting.CallServiceStarter
 import mega.privacy.android.app.meeting.fragments.CreateMeetingFragment
 import mega.privacy.android.app.meeting.fragments.InMeetingFragment
+import mega.privacy.android.app.meeting.fragments.InMeetingFragmentArgs
 import mega.privacy.android.app.meeting.fragments.JoinMeetingAsGuestFragment
 import mega.privacy.android.app.meeting.fragments.JoinMeetingFragment
 import mega.privacy.android.app.meeting.fragments.MakeModeratorFragment
@@ -613,9 +614,22 @@ class MeetingActivity : PasscodeActivity() {
             )
         }
 
+        // A create launch that brings the call settings comes from the Compose create meeting
+        // screen, which already ran the onboarding. The in-call screen creates the meeting.
+        val startsCreatedMeeting =
+            meetingAction == MEETING_ACTION_CREATE && intent.hasExtra(MEETING_AUDIO_ENABLE)
+        if (startsCreatedMeeting) {
+            bundle.putAll(InMeetingFragmentArgs(action = MEETING_ACTION_CREATE).toBundle())
+        }
+
         navGraph?.apply {
             val startDestination = when (meetingAction) {
-                MEETING_ACTION_CREATE -> R.id.createMeetingFragment
+                MEETING_ACTION_CREATE -> if (startsCreatedMeeting) {
+                    R.id.inMeetingFragment
+                } else {
+                    R.id.createMeetingFragment
+                }
+
                 MEETING_ACTION_JOIN, MEETING_ACTION_REJOIN -> R.id.joinMeetingFragment
                 MEETING_ACTION_GUEST -> R.id.joinMeetingAsGuestFragment
                 MEETING_ACTION_START, MEETING_ACTION_IN -> R.id.inMeetingFragment

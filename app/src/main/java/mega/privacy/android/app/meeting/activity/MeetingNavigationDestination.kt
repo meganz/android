@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -19,7 +20,12 @@ import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.presentation.meeting.CreateScheduledMeetingActivity
 import mega.privacy.android.app.presentation.meeting.WaitingRoomActivity
 import mega.privacy.android.app.utils.CallUtil
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
+import mega.privacy.android.feature.chat.navigation.CreateMeetingEntry
+import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
+import mega.privacy.android.navigation.contract.navOptions
 import mega.privacy.android.navigation.contract.transparent.transparentMetadata
 import mega.privacy.android.navigation.destination.CallStartSettings
 import mega.privacy.android.navigation.destination.CreateMeetingNavKey
@@ -28,6 +34,7 @@ import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
 import mega.privacy.android.navigation.destination.WaitingRoomNavKeyInfo
+import nz.mega.sdk.MegaChatApiJava.MEGACHAT_INVALID_HANDLE
 
 
 fun EntryProviderScope<NavKey>.legacyMeetingScreen(
@@ -214,26 +221,61 @@ fun EntryProviderScope<NavKey>.createScheduledMeetingScreen(
 }
 
 /**
- * Registers the destination that starts an unscheduled meeting immediately, launching
- * [MeetingActivity] with [MeetingActivity.MEETING_ACTION_CREATE] and popping itself.
+ * Registers the [CreateMeetingNavKey] destination. Behind [ApiFeatures.MeetingComposeFeature]
+ * either renders the Compose [CreateMeetingEntry] screen (flag on) or launches the legacy
+ * [MeetingActivity] create meeting screen and pops the entry (flag off).
  *
- * @param removeDestination Pops this transparent entry once the meeting has been launched.
+ * When the user starts the meeting on the Compose screen, the entry is replaced by a
+ * [LegacyMeetingNavKey] with [MeetingNavKeyInfo.CreateMeeting], which opens the in-call screen of
+ * [MeetingActivity]. The in-call screen creates the meeting and starts the call.
+ *
+ * @param navigationHandler Navigation handler of the host.
  */
 fun EntryProviderScope<NavKey>.createMeetingScreen(
-    removeDestination: () -> Unit,
+    navigationHandler: NavigationHandler,
 ) {
-    entry<CreateMeetingNavKey>(
-        metadata = transparentMetadata()
-    ) {
-        val context = LocalContext.current
-        LaunchedEffect(Unit) {
-            context.startActivity(
-                Intent(context, MeetingActivity::class.java).apply {
-                    action = MeetingActivity.MEETING_ACTION_CREATE
-                }
-            )
-            removeDestination()
-        }
+    entry<CreateMeetingNavKey> {
+        FeatureFlagGate(
+            feature = ApiFeatures.MeetingComposeFeature,
+            disabled = {
+                LegacyCreateMeetingEntry(removeDestination = navigationHandler::back)
+            },
+            enabled = {
+                CreateMeetingEntry(
+                    onBack = navigationHandler::back,
+                    onStartMeeting = { meetingName, callStartSettings ->
+                        navigationHandler.navigate(
+                            destination = LegacyMeetingNavKey(
+                                chatId = MEGACHAT_INVALID_HANDLE,
+                                meetingInfo = MeetingNavKeyInfo.CreateMeeting(
+                                    meetingName = meetingName,
+                                    callStartSettings = callStartSettings,
+                                ),
+                            ),
+                            navOptions = navOptions {
+                                popUpTo<CreateMeetingNavKey> { inclusive = true }
+                            },
+                        )
+                    },
+                )
+            },
+        )
+    }
+}
+
+/**
+ * Launches the legacy [MeetingActivity] create meeting screen and pops the entry.
+ */
+@Composable
+private fun LegacyCreateMeetingEntry(removeDestination: () -> Unit) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        context.startActivity(
+            Intent(context, MeetingActivity::class.java).apply {
+                action = MeetingActivity.MEETING_ACTION_CREATE
+            }
+        )
+        removeDestination()
     }
 }
 

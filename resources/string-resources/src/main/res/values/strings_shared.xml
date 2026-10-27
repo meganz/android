@@ -4705,4 +4705,10 @@
     <string name="sync_card_panel_upgrade">Upgrade to keep syncing</string>
     <!-- Accessibility label of the progress panel of a sync card in the Syncs list. Screen readers say it as the action of a tap on the panel, which opens the progress screen of the sync -->
     <string name="sync_card_panel_open_description">Open sync progress</string>
+    <!-- Title of the screen where the user names a new meeting and starts it -->
+    <string name="new_meeting">New meeting</string>
+    <!-- Button that creates a meeting and starts the call -->
+    <string name="btn_start_meeting">Start meeting</string>
+    <!-- Default name of a new meeting, shown as a hint in the meeting name field. The placeholder is the full name of the user who creates the meeting. -->
+    <string name="type_meeting_name">%s’s meeting</string>
 </resources>

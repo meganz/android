@@ -139,7 +139,7 @@ class LegacyCoreActivityFeatureGraph(
                 rtcAudioManagerGateway
             )
             legacyWaitingRoomScreen(navigationHandler::back, megaChatRequestHandler, chatManagement)
-            createMeetingScreen(removeDestination = navigationHandler::back)
+            createMeetingScreen(navigationHandler = navigationHandler)
             createScheduledMeetingScreen(
                 removeDestination = navigationHandler::back,
                 navigateToMeetingsTab = {

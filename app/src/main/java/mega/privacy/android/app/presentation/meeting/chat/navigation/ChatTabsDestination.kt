@@ -7,6 +7,7 @@ import mega.privacy.android.app.presentation.chat.list.ChatTabsScreen
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.feature.clouddrive.presentation.shares.links.OpenPasswordLinkDialogNavKey
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.destination.CreateMeetingNavKey
 
 /**
  * Registers the chat tabs (Chats / Meetings) entry inside the
@@ -37,6 +38,7 @@ internal fun EntryProviderScope<NavKey>.chatTabsDestination(
             onOpenPasswordLink = { link ->
                 navigationHandler.navigate(OpenPasswordLinkDialogNavKey(link))
             },
+            onCreateMeeting = { navigationHandler.navigate(CreateMeetingNavKey) },
             onFinish = { activity?.finish() },
         )
     }
