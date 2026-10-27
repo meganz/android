@@ -139,6 +139,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
                 sortOptions = uiPolicy.folderSortOptions,
                 isRoot = args.isRootNode(),
                 allowsUpload = uiPolicy.allowsUpload,
+                offersMediaDiscovery = uiPolicy.offersMediaDiscovery,
             )
         )
 

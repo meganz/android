@@ -71,5 +71,8 @@ class NodeSourceUiPolicyRegistryImplTest {
         folderSortOptions = listOf(NodeSortOption.Name),
         legacyViewType = legacyViewType,
         searchPlaceholder = null,
+        allowsUpload = true,
+        offersMediaDiscovery = false,
+        showsContactVerificationBanner = false,
     )
 }

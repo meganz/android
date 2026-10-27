@@ -177,4 +177,34 @@ class NodeSourceUiPolicyModuleTest {
 
         assertThat(registry[type].searchPlaceholder).isEqualTo(expected)
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInTypes")
+    fun `test that allowsUpload is false only for the rubbish bin, favourites and audio`(
+        type: NodeSourceType,
+    ) {
+        val expected = type !in setOf(
+            NodeSourceType.RUBBISH_BIN,
+            NodeSourceType.FAVOURITES,
+            NodeSourceType.AUDIO,
+        )
+
+        assertThat(registry[type].allowsUpload).isEqualTo(expected)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInTypes")
+    fun `test that offersMediaDiscovery is true only for the Cloud Drive`(type: NodeSourceType) {
+        assertThat(registry[type].offersMediaDiscovery)
+            .isEqualTo(type == NodeSourceType.CLOUD_DRIVE)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInTypes")
+    fun `test that showsContactVerificationBanner is true only for incoming shares`(
+        type: NodeSourceType,
+    ) {
+        assertThat(registry[type].showsContactVerificationBanner)
+            .isEqualTo(type == NodeSourceType.INCOMING_SHARES)
+    }
 }

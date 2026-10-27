@@ -122,5 +122,8 @@ internal class SearchPlaceholderMapperTest {
         folderSortOptions = listOf(NodeSortOption.Name),
         legacyViewType = null,
         searchPlaceholder = searchPlaceholder,
+        allowsUpload = true,
+        offersMediaDiscovery = false,
+        showsContactVerificationBanner = false,
     )
 }

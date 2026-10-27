@@ -745,6 +745,18 @@ class FolderBrowserViewModelTest {
     }
 
     @Test
+    fun `test that media discovery is not allowed when the source does not offer it and the folder has media`() =
+        runTest {
+            wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }
+                .thenReturn(folderChildInfo(total = 10, mediaFiles = 7))
+            val underTest = createViewModel(nodeSourceType = NodeSourceType.INCOMING_SHARES)
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.hasMediaItems).isTrue()
+            assertThat(underTest.uiState.value.isMediaDiscoveryAllowed).isFalse()
+        }
+
+    @Test
     fun `test that an unanswered child info query leaves the total unknown`() = runTest {
         wheneverBlocking { getFolderChildInfoUseCase(any(), any(), any()) }.thenReturn(null)
         val underTest = createViewModel()

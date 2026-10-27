@@ -37,6 +37,9 @@ class NodeSourceTypeToViewTypeMapperTest {
             folderSortOptions = emptyList(),
             legacyViewType = NodeSourceTypeInt.FILE_BROWSER_ADAPTER,
             searchPlaceholder = null,
+            allowsUpload = true,
+            offersMediaDiscovery = false,
+            showsContactVerificationBanner = false,
         )
         val registry = NodeSourceUiPolicyRegistryImpl(
             BuiltInNodeSourceUiPolicies.policies + featurePolicy

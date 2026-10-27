@@ -134,4 +134,31 @@ class NodeSourcePolicyModuleTest {
     fun `test that searchesPublicNodes is true only for folder link`(type: NodeSourceType) {
         assertThat(registry[type].searchesPublicNodes).isEqualTo(type == NodeSourceType.FOLDER_LINK)
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInTypes")
+    fun `test that excludesHiddenNodes is false only for shares, links, the rubbish bin and folder links`(
+        type: NodeSourceType,
+    ) {
+        val expected = type !in setOf(
+            NodeSourceType.INCOMING_SHARES,
+            NodeSourceType.OUTGOING_SHARES,
+            NodeSourceType.LINKS,
+            NodeSourceType.RUBBISH_BIN,
+            NodeSourceType.FOLDER_LINK,
+        )
+
+        assertThat(registry[type].excludesHiddenNodes).isEqualTo(expected)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInTypes")
+    fun `test that showsContactVerification is true only for incoming and outgoing shares`(
+        type: NodeSourceType,
+    ) {
+        val expected = type == NodeSourceType.INCOMING_SHARES ||
+                type == NodeSourceType.OUTGOING_SHARES
+
+        assertThat(registry[type].showsContactVerification).isEqualTo(expected)
+    }
 }

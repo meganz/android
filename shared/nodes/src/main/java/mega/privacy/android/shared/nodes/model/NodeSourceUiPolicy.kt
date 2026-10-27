@@ -27,7 +27,7 @@ data class NodeSourceUiPolicy(
     val folderSortOptions: List<NodeSortOption>,
     val legacyViewType: Int?,
     @StringRes val searchPlaceholder: Int?,
-    val allowsUpload: Boolean = true,
-    val offersMediaDiscovery: Boolean = false,
-    val showsContactVerificationBanner: Boolean = false,
+    val allowsUpload: Boolean,
+    val offersMediaDiscovery: Boolean,
+    val showsContactVerificationBanner: Boolean,
 )

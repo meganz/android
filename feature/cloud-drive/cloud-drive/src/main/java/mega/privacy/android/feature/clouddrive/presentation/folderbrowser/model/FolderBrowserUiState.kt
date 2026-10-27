@@ -23,6 +23,7 @@ import mega.privacy.android.shared.nodes.paging.PagedNodes
  * @property sortOptions the sort options offered inside the folder
  * @property isRoot whether the source is opened at its root, whatever the source
  * @property allowsUpload whether the source lets the user add content to a folder they can write to
+ * @property offersMediaDiscovery whether a folder of the source can open in Media Discovery
  * @property currentFolderId the resolved folder; null until the root has been resolved
  * @property currentViewType
  * @property paged what the pager has loaded so far
@@ -42,7 +43,8 @@ data class FolderBrowserUiState(
     val nodeSourceType: NodeSourceType,
     val sortOptions: List<NodeSortOption>,
     val isRoot: Boolean,
-    val allowsUpload: Boolean = true,
+    val allowsUpload: Boolean,
+    val offersMediaDiscovery: Boolean,
     val currentFolderId: NodeId? = null,
     val currentViewType: ViewType = ViewType.LIST,
     val paged: PagedNodes<TypedNode> = PagedNodes(),
@@ -94,10 +96,6 @@ data class FolderBrowserUiState(
     val isUploadAllowed: Boolean
         get() = hasWritePermission && allowsUpload && !isNodeInBackups
 
-    /**
-     * [hasMediaItems] is only ever true where the source offers Media Discovery, so no source
-     * check is needed here
-     */
     val isMediaDiscoveryAllowed: Boolean
-        get() = hasMediaItems && !isRoot && !isNodeInBackups
+        get() = offersMediaDiscovery && hasMediaItems && !isRoot && !isNodeInBackups
 }
