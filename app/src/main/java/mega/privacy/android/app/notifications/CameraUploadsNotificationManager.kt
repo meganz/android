@@ -25,10 +25,10 @@ import mega.privacy.android.app.utils.Constants.INTENT_EXTRA_KEY_SHOW_HOW_TO_UPL
 import mega.privacy.android.data.wrapper.StringWrapper
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsStatusInfo
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.camerauploads.GetVideoCompressionSizeLimitUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.feature.sync.ui.formatter.FolderConflictMessageFormatter
-import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.destination.CameraUploadsProgressNavKey
@@ -232,7 +232,7 @@ class CameraUploadsNotificationManager @Inject constructor(
                 totalToUpload
             )
             val subText = stringWrapper.getProgressSize(totalUploadedBytes, totalUploadBytes)
-            val actionIntent = (if (getFeatureFlagValueUseCase(AppFeatures.SettingsComposeUI)) {
+            val actionIntent = (if (getFeatureFlagValueUseCase(ApiFeatures.SettingsComposeUI)) {
                 SettingsHomeActivity.getIntent(context, cameraUploadsTargetPreference).also {
                     it.putExtra(INTENT_EXTRA_KEY_SHOW_DISABLE_CU, true)
                 }

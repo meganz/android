@@ -8,9 +8,9 @@ import mega.privacy.android.app.presentation.settings.SettingsActivity
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.INITIAL_PREFERENCE
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.NAVIGATE_TO_INITIAL_PREFERENCE
 import mega.privacy.android.app.presentation.settings.compose.SettingsHomeActivity
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.settings.SettingsNavigator
 import mega.privacy.android.navigation.settings.arguments.TargetPreference
 import javax.inject.Inject
@@ -31,7 +31,7 @@ class SettingsNavigatorImpl @Inject constructor(
         targetPreference: TargetPreference?,
     ) {
         coroutineScope.launch {
-            if (getFeatureFlagValueUseCase(AppFeatures.SettingsComposeUI)) {
+            if (getFeatureFlagValueUseCase(ApiFeatures.SettingsComposeUI)) {
                 context.startActivity(SettingsHomeActivity.getIntent(context, targetPreference))
             } else {
                 Intent(context, SettingsActivity::class.java).apply {

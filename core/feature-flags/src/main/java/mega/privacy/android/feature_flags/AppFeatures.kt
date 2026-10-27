@@ -60,14 +60,6 @@ enum class AppFeatures(override val description: String, private val defaultValu
     ),
 
     /**
-     * Enable compose implementation of the main settings screen
-     */
-    SettingsComposeUI(
-        "Enable compose implementation of the main settings screen",
-        false,
-    ),
-
-    /**
      * Enables prefetch timeline photos as soon initialization screen completed
      */
     PrefetchTimeline(

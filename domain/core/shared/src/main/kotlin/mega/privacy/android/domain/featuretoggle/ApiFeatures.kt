@@ -531,6 +531,15 @@ enum class ApiFeatures(
         experimentName = "nmeet",
         description = "Enable the Compose meeting pre-call screens in the single activity",
         defaultValue = false,
+    ),
+
+    /**
+     * Opens the settings screens built with Compose instead of the legacy settings Activity.
+     */
+    SettingsComposeUI(
+        experimentName = "anset",
+        description = "Enable the Compose implementation of the settings screens",
+        defaultValue = false,
     );
 
     companion object : FeatureFlagValueProvider {
