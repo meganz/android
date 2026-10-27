@@ -1,14 +1,13 @@
 package mega.privacy.android.app.components
 
 import android.os.CountDownTimer
-import androidx.lifecycle.MutableLiveData
 
 /**
  * Class responsible for executing a countdown, reporting each interval and when the countdown has ended
  *
- * @param mutableLiveData MutableLiveData<Boolean> which shall be False while the countdown is in progress and True when the countdown is finished.
+ * @param onFinish Called when the countdown is finished. It is not called when the countdown is stopped.
  */
-class CustomCountDownTimer(var mutableLiveData: MutableLiveData<Boolean>) {
+class CustomCountDownTimer(private val onFinish: () -> Unit) {
     /**
      * Count down timer
      */
@@ -20,7 +19,6 @@ class CustomCountDownTimer(var mutableLiveData: MutableLiveData<Boolean>) {
     fun stop() {
         if (this::timer.isInitialized) {
             timer.cancel()
-            mutableLiveData.postValue(false)
         }
     }
 
@@ -35,7 +33,7 @@ class CustomCountDownTimer(var mutableLiveData: MutableLiveData<Boolean>) {
             override fun onTick(millisUntilFinished: Long) {}
 
             override fun onFinish() {
-                mutableLiveData.postValue(true)
+                this@CustomCountDownTimer.onFinish()
             }
         }.start()
     }

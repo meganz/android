@@ -2,6 +2,9 @@ package mega.privacy.android.app.utils.permission
 
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
+import kotlinx.coroutines.launch
 
 /**
  * Implement of PermissionsRequester
@@ -141,24 +144,14 @@ class PermissionsRequesterImpl private constructor(
                     if (showEducation) {
                         permissionEducation?.let { it() }
                     } else {
-                        ViewModelProvider(activity).get(PermissionViewModel::class.java)
-                            .removeObservers(activity)
-                        ViewModelProvider(activity).get(PermissionViewModel::class.java).permissionRequestResult.observe(
-                            activity
-                        ) { map ->
-                            map.forEach {
-                                when (it.value) {
-                                    PermissionResult.GRANTED -> requiresPermission.invoke(
-                                        arrayListOf(it.key)
-                                    )
-                                    PermissionResult.DENIED -> onPermissionDenied?.invoke(
-                                        arrayListOf(it.key)
-                                    )
-                                    PermissionResult.DENIED_AND_DISABLED -> onNeverAskAgain?.invoke(
-                                        arrayListOf(it.key)
-                                    )
-                                }
-                            }
+                        val permissionViewModel =
+                            ViewModelProvider(activity).get(PermissionViewModel::class.java)
+                        val requestId = permissionViewModel.startPermissionRequest()
+                        activity.lifecycleScope.launch {
+                            val results =
+                                permissionViewModel.awaitPermissionRequestResult(requestId)
+                                    ?: return@launch
+                            activity.lifecycle.withStarted { onPermissionRequestResult(results) }
                         }
 
                         val requestFun: () -> Unit = {
@@ -186,6 +179,16 @@ class PermissionsRequesterImpl private constructor(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private fun onPermissionRequestResult(results: Map<String, PermissionResult>) {
+        results.forEach {
+            when (it.value) {
+                PermissionResult.GRANTED -> requiresPermission.invoke(arrayListOf(it.key))
+                PermissionResult.DENIED -> onPermissionDenied?.invoke(arrayListOf(it.key))
+                PermissionResult.DENIED_AND_DISABLED -> onNeverAskAgain?.invoke(arrayListOf(it.key))
             }
         }
     }

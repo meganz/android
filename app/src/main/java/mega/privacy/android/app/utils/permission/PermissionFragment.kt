@@ -59,7 +59,7 @@ sealed class PermissionFragment : Fragment() {
                             }
                         }
                     }
-                    viewModel.postPermissionRequestResult(permissionResults.toMutableMap())
+                    viewModel.postPermissionRequestResult(permissionResults)
                     dismiss()
                 }
 

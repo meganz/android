@@ -1,11 +1,8 @@
 package mega.privacy.android.app.meeting.listeners
 
-import androidx.lifecycle.MutableLiveData
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.components.CustomCountDownTimer
 import mega.privacy.android.app.globalmanagement.LogoutState
-
-import mega.privacy.android.app.data.extensions.observeOnce
 import mega.privacy.android.app.utils.CallUtil.callStatusToString
 import mega.privacy.android.app.utils.Constants.SECONDS_IN_MINUTE
 import nz.mega.sdk.MegaChatApiJava
@@ -81,17 +78,10 @@ class MeetingListener(
                 ) {
                     stopCountDown()
                     if (customCountDownTimer == null) {
-                        val timerLiveData: MutableLiveData<Boolean> = MutableLiveData()
-                        customCountDownTimer = CustomCountDownTimer(timerLiveData)
-
-                        timerLiveData.observeOnce { counterState ->
-                            counterState?.let { isFinished ->
-                                if (isFinished) {
-                                    Timber.d("Nobody has joined the group call/meeting, muted micro")
-                                    customCountDownTimer = null
-                                    api.disableAudio(call.chatid, null)
-                                }
-                            }
+                        customCountDownTimer = CustomCountDownTimer {
+                            Timber.d("Nobody has joined the group call/meeting, muted micro")
+                            customCountDownTimer = null
+                            api.disableAudio(call.chatid, null)
                         }
                     }
 
