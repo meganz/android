@@ -29,6 +29,8 @@ import mega.privacy.android.domain.entity.search.DateFilterOption
 import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.entity.search.TypeFilterOption
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
@@ -105,8 +107,17 @@ class LegacySearchViewModelTest {
     private val getAllNodeTagsUseCase: GetAllNodeTagsUseCase = mock()
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase = mock()
     private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase = mock()
-    private val nodeSourceUiPolicyRegistry =
-        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
+    private val publicNodeSourceType = NodeSourceType("TEST_PUBLIC")
+    private val nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
+        BuiltInNodeSourcePolicies.policies + BuiltInNodeSourcePolicies.policies
+            .single { it.type == NodeSourceType.FOLDER_LINK }
+            .copy(type = publicNodeSourceType)
+    )
+    private val nodeSourceUiPolicyRegistry = NodeSourceUiPolicyRegistryImpl(
+        BuiltInNodeSourceUiPolicies.policies + BuiltInNodeSourceUiPolicies.policies
+            .single { it.type == NodeSourceType.FOLDER_LINK }
+            .copy(type = publicNodeSourceType)
+    )
     private val nodeSourceType = NodeSourceType.CLOUD_DRIVE
     private val parentHandle = 123L
     private val args = SearchViewModel.Args(
@@ -159,6 +170,7 @@ class LegacySearchViewModelTest {
         getAllNodeTagsUseCase = getAllNodeTagsUseCase,
         getRootNodeIdUseCase = getRootNodeIdUseCase,
         getPublicChildNodeFromIdUseCase = getPublicChildNodeFromIdUseCase,
+        nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
@@ -934,6 +946,45 @@ class LegacySearchViewModelTest {
                 assertThat(state.isHiddenNodesEnabled).isFalse()
                 assertThat(state.showHiddenNodes).isTrue()
             }
+        }
+
+    @Test
+    fun `test that search reads public nodes when the source policy searches public nodes`() =
+        runTest {
+            val typedFileNode = mock<TypedFileNode> {
+                on { id }.thenReturn(NodeId(123L))
+                on { name }.thenReturn("file.txt")
+            }
+            setupTestData(listOf(typedFileNode))
+            whenever(typeFilterToSearchMapper(anyOrNull(), any())).thenReturn(SearchCategory.ALL)
+            reset(monitorHiddenNodesEnabledUseCase, monitorShowHiddenItemsUseCase)
+            val underTest = createViewModel(
+                args = SearchViewModel.Args(
+                    parentHandle = parentHandle,
+                    nodeSourceType = publicNodeSourceType,
+                    folderLinkUrl = "https://mega.nz/folder/abc#key",
+                )
+            )
+
+            underTest.processAction(SearchUiAction.UpdateSearchText("test"))
+            advanceTimeBy(LegacySearchViewModel.SEARCH_DEBOUNCE_MS + 100)
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.searchesPublicNodes).isTrue()
+            verify(nodeViewItemMapper)(
+                nodeList = any(),
+                nodeSourceType = eq(publicNodeSourceType),
+                highlightedNodeId = anyOrNull(),
+                isHiddenNodesEnabled = any(),
+                highlightedNames = anyOrNull(),
+                isContactVerificationOn = any(),
+                isPublicNodes = eq(true),
+            )
+            verify(getPublicChildNodeFromIdUseCase)(NodeId(parentHandle))
+            verify(getNodeInfoByIdUseCase, never())(any())
+            verifyNoInteractions(monitorHiddenNodesEnabledUseCase)
+            verifyNoInteractions(monitorShowHiddenItemsUseCase)
+            verify(monitorNodeUpdatesByIdUseCase, never()).invoke(any(), any(), any())
         }
 
     @Test

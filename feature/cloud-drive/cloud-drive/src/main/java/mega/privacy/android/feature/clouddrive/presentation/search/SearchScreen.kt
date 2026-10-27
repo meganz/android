@@ -30,7 +30,6 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSel
 import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionModeBottomBar
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
-import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -205,7 +204,7 @@ fun SearchScreen(
                 } else if (node is TypedFileNode) {
                     openedFileNode = node
                 } else if (node is TypedFolderNode) {
-                    if (uiState.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+                    if (uiState.searchesPublicNodes) {
                         navigationHandler.navigate(
                             FolderLinkNavKey(
                                 uriString = uiState.folderLinkUrl,
@@ -250,7 +249,7 @@ fun SearchScreen(
             snackBarHostState = snackbarHostState,
             coroutineScope = coroutineScope,
             onActionHandled = { openedFileNode = null },
-            nodeSourceData = if (uiState.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+            nodeSourceData = if (uiState.searchesPublicNodes) {
                 NodeSourceData.FolderLink(url = uiState.folderLinkUrl)
             } else {
                 NodeSourceData.Default(uiState.nodeSourceType)

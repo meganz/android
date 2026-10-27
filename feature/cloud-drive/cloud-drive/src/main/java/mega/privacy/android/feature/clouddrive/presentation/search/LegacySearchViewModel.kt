@@ -37,6 +37,7 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.search.SearchParameters
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
@@ -100,14 +101,19 @@ class LegacySearchViewModel @AssistedInject constructor(
     private val getAllNodeTagsUseCase: GetAllNodeTagsUseCase,
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
     private val getPublicChildNodeFromIdUseCase: GetPublicChildNodeFromIdUseCase,
+    nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
+
+    private val searchesPublicNodes =
+        nodeSourcePolicyRegistry[args.nodeSourceType].searchesPublicNodes
 
     private val _uiState = MutableStateFlow(
         SearchUiState(
             nodeSourceType = args.nodeSourceType,
             folderLinkUrl = args.folderLinkUrl,
             sortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].sortOptions,
+            searchesPublicNodes = searchesPublicNodes,
         )
     )
     val uiState = _uiState.asStateFlow()
@@ -221,7 +227,7 @@ class LegacySearchViewModel @AssistedInject constructor(
                 isHiddenNodesEnabled = current.isHiddenNodesEnabled,
                 highlightedNames = null,
                 isContactVerificationOn = current.isContactVerificationOn,
-                isPublicNodes = args.nodeSourceType == NodeSourceType.FOLDER_LINK,
+                isPublicNodes = searchesPublicNodes,
             ).filter { current.showHiddenNodes || !it.isSensitive }
             _uiState.update { state ->
                 state.copy(
@@ -258,8 +264,9 @@ class LegacySearchViewModel @AssistedInject constructor(
     }
 
     private fun monitorNodeUpdates() {
-        // Folder link nodes belong to another account, so account node updates don't apply
-        if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) return
+        // Public nodes, such as the nodes of a folder link, belong to another account, so account
+        // node updates do not apply to them
+        if (searchesPublicNodes) return
         viewModelScope.launch {
             monitorNodeUpdatesByIdUseCase(
                 nodeId = NodeId(args.parentHandle),
@@ -365,8 +372,10 @@ class LegacySearchViewModel @AssistedInject constructor(
     }
 
     private fun monitorHiddenNodeSettings() {
-        // Folder link doesn't need hidden nodes check, instead it will cause infinite loading
-        if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+        // A source that searches public nodes, such as a folder link, has no hidden nodes settings.
+        // The check is skipped because it never completes for such a source, and the screen would
+        // stay in the loading state
+        if (searchesPublicNodes) {
             _uiState.update { state ->
                 state.copy(
                     isHiddenNodeSettingsLoading = false,
@@ -418,7 +427,7 @@ class LegacySearchViewModel @AssistedInject constructor(
                 val nodeName = args.parentHandle
                     .takeIf { it != -1L }
                     ?.let {
-                        if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+                        if (searchesPublicNodes) {
                             getPublicChildNodeFromIdUseCase(nodeId)?.name
                         } else {
                             getNodeInfoByIdUseCase(nodeId)?.name

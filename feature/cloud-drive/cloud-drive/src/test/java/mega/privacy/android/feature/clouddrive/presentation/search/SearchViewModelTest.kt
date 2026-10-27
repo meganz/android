@@ -69,6 +69,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -104,8 +105,17 @@ class SearchViewModelTest {
     private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
     private val getPublicChildNodeFromIdUseCase = mock<GetPublicChildNodeFromIdUseCase>()
     private val getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>()
-    private val nodeSourceUiPolicyRegistry =
-        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
+    private val publicNodeSourceType = NodeSourceType("TEST_PUBLIC")
+    private val nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(
+        BuiltInNodeSourcePolicies.policies + BuiltInNodeSourcePolicies.policies
+            .single { it.type == NodeSourceType.FOLDER_LINK }
+            .copy(type = publicNodeSourceType)
+    )
+    private val nodeSourceUiPolicyRegistry = NodeSourceUiPolicyRegistryImpl(
+        BuiltInNodeSourceUiPolicies.policies + BuiltInNodeSourceUiPolicies.policies
+            .single { it.type == NodeSourceType.FOLDER_LINK }
+            .copy(type = publicNodeSourceType)
+    )
 
     private val placeholder = LocalizedText.StringRes(sharedR.string.search_bar_placeholder_text)
     private val nodeUpdates = MutableSharedFlow<NodeChanges>(extraBufferCapacity = 8)
@@ -232,7 +242,7 @@ class SearchViewModelTest {
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
         ),
         nodeViewItemMapper = nodeViewItemMapper,
-        nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
+        nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
         setViewTypeUseCase = setViewTypeUseCase,
         monitorViewTypeUseCase = monitorViewTypeUseCase,
         monitorSortCloudOrderUseCase = monitorSortCloudOrderUseCase,
@@ -460,6 +470,28 @@ class SearchViewModelTest {
         assertThat(requests.single().excludeSensitives).isFalse()
         verify(monitorHiddenNodesEnabledUseCase, never()).invoke()
     }
+
+    @Test
+    fun `test that a search reads public nodes when the source policy searches public nodes`() =
+        runTest {
+            val underTest = createViewModel(publicNodeSourceType)
+            underTest.search("report")
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.searchesPublicNodes).isTrue()
+            assertThat(requests.single().excludeSensitives).isFalse()
+            verify(monitorHiddenNodesEnabledUseCase, never()).invoke()
+            verify(monitorNodeUpdatesByIdUseCase, never()).invoke(any(), any(), any())
+            verify(nodeViewItemMapper, atLeastOnce()).invoke(
+                nodeList = any(),
+                nodeSourceType = any(),
+                highlightedNodeId = anyOrNull(),
+                isHiddenNodesEnabled = any(),
+                highlightedNames = anyOrNull(),
+                isContactVerificationOn = any(),
+                isPublicNodes = eq(true),
+            )
+        }
 
     @Test
     fun `test that the first page waits for the hidden node settings`() = runTest {

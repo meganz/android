@@ -114,12 +114,16 @@ class SearchViewModel @AssistedInject constructor(
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
+    private val searchesPublicNodes =
+        nodeSourcePolicyRegistry[args.nodeSourceType].searchesPublicNodes
+
     val uiState: StateFlow<SearchUiState>
         field = MutableStateFlow(
             SearchUiState(
                 nodeSourceType = args.nodeSourceType,
                 folderLinkUrl = args.folderLinkUrl,
                 sortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].sortOptions,
+                searchesPublicNodes = searchesPublicNodes,
                 isPaged = true,
                 // The settings are part of the search key, so no row is shown before they are
                 // known, and the landing state has nothing to wait for
@@ -140,9 +144,10 @@ class SearchViewModel @AssistedInject constructor(
 
     private val pagerInputs = NodeListPagerInputs()
 
-    // Folder link nodes belong to another account, so account node updates don't apply
+    // Public nodes, such as the nodes of a folder link, belong to another account, so account
+    // node updates do not apply to them
     private val nodeUpdates: SharedFlow<NodeChanges> =
-        if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+        if (searchesPublicNodes) {
             emptyFlow()
         } else {
             monitorNodeUpdatesByIdUseCase(
@@ -286,10 +291,11 @@ class SearchViewModel @AssistedInject constructor(
 
     /**
      * Whether hidden nodes are enabled for the account, and whether the SDK must leave them out of
-     * the search. A folder link has no hidden nodes settings, so it never reads them.
+     * the search. A source that searches public nodes, such as a folder link, has no hidden nodes
+     * settings, so it never reads them.
      */
     private fun hiddenNodesSettings(excludesHiddenNodes: Boolean): Flow<HiddenNodes> =
-        if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+        if (searchesPublicNodes) {
             flowOf(HiddenNodes(isEnabled = false, excludeSensitives = false))
         } else {
             combine(
@@ -374,7 +380,7 @@ class SearchViewModel @AssistedInject constructor(
                     isHiddenNodesEnabled = key.isHiddenNodesEnabled,
                     highlightedNames = null,
                     isContactVerificationOn = isContactVerificationOn,
-                    isPublicNodes = args.nodeSourceType == NodeSourceType.FOLDER_LINK,
+                    isPublicNodes = searchesPublicNodes,
                 )
             },
         )
@@ -424,7 +430,7 @@ class SearchViewModel @AssistedInject constructor(
         val nodeName = args.parentHandle
             .takeIf { it != -1L }
             ?.let {
-                if (args.nodeSourceType == NodeSourceType.FOLDER_LINK) {
+                if (searchesPublicNodes) {
                     getPublicChildNodeFromIdUseCase(nodeId)?.name
                 } else {
                     getNodeInfoByIdUseCase(nodeId)?.name
