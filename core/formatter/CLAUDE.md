@@ -17,6 +17,7 @@ Source root: `src/main/java/mega/privacy/android/core/formatter/`
 ## Key Components
 - `formatModifiedDate(locale, modificationTime)` (`DateFormatter.kt`) — formats a Unix-seconds timestamp into a locale-aware "d MMM yyyy HH:mm" string.
 - `formatFileSize(size, context)` (`FileSizeFormatter.kt`) — formats a byte count (B/KB/MB/GB/TB/PB/EB) mimicking iOS `ByteCountFormatter` `.memory` style; KB rounded to whole, MB 1 decimal, GB+ 2 decimals. Uses 1024-based units and `SharedR.string.label_file_size_*`.
+- `formatSpeed(bytesPerSecond, context)` (`SpeedFormatter.kt`) — formats a transfer speed (B/s up to TB/s), 1024-based, at most two decimals, using `SharedR.string.label_file_upload_speed_*`.
 - `LinkFormatter` (object) — `extractLinkWithoutKey()` / `extractDecryptionKey()` split a MEGA link from its decryption key, handling both old (`#!`, `#F!`) and new (`#`) link formats.
 - `String.stripLinkAnnotations()` (`StringAnnotationFormatter.kt`) — strips MEGA `[A]/[B]/[C]` markup tags to yield plain text.
 - `DurationInSecondsTextMapper` (`mapper/`) — maps a `kotlin.time.Duration` to "H:MM:SS" or "M:SS" text.

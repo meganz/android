@@ -4687,4 +4687,22 @@
     <string name="home_screen_shortcut_permission_dialog_message">Your device doesn’t allow MEGA to add shortcuts to the Home screen. Allow this permission for MEGA in Settings, then try again.</string>
     <!-- Button on the Home screen shortcut permission dialog that opens the system permission page for the app -->
     <string name="home_screen_shortcut_permission_dialog_open_settings">Open Settings</string>
+    <!-- Text of the progress panel of a sync card in the Syncs list, shown while the sync looks for changes in its folders -->
+    <string name="sync_card_panel_checking">Checking for changes&#8230;</string>
+    <!-- Text of the progress panel of a sync card in the Syncs list, above a progress bar. %1$s is the number of files and folders that the sync still has to transfer, already formatted for the language, for example 1,204 -->
+    <plurals name="sync_card_panel_items_left">
+        <item quantity="one">%1$s item left</item>
+        <item quantity="other">%1$s items left</item>
+    </plurals>
+    <!-- Text of the progress panel of a sync card in the Syncs list, above a progress bar. %1$s is the number of files and folders that the sync still has to transfer, already formatted for the language, for example 172. %2$s is the transfer speed with its unit, for example 4.2 MB/s. The middle dot separates the two parts; keep the spaces around it -->
+    <plurals name="sync_card_panel_items_left_with_speed">
+        <item quantity="one">%1$s item left · %2$s</item>
+        <item quantity="other">%1$s items left · %2$s</item>
+    </plurals>
+    <!-- Text of the panel of a sync card in the Syncs list, shown when some items of the sync have issues. Tapping the panel opens the list of issues -->
+    <string name="sync_card_panel_review_issues">Review issues</string>
+    <!-- Text of the panel of a sync card in the Syncs list, shown when the sync is paused because the MEGA account storage is full. It asks the user to upgrade the account -->
+    <string name="sync_card_panel_upgrade">Upgrade to keep syncing</string>
+    <!-- Accessibility label of the progress panel of a sync card in the Syncs list. Screen readers say it as the action of a tap on the panel, which opens the progress screen of the sync -->
+    <string name="sync_card_panel_open_description">Open sync progress</string>
 </resources>
