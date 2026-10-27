@@ -10,10 +10,12 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.data.gateway.CacheGateway
 import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.domain.entity.zipbrowser.RemoteZipArchiveSource
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
+import mega.privacy.android.domain.repository.NetworkRepository
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import timber.log.Timber
 import java.io.File
@@ -24,6 +26,7 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Keeps a sparse local copy of each cloud archive. The local copy has the same length as the cloud
@@ -41,6 +44,7 @@ internal class RemoteZipArchiveStore @Inject constructor(
     private val rangeReaderGateway: RangeReaderGateway,
     private val remoteArchiveUrlGateway: RemoteArchiveUrlGateway,
     private val fileGateway: FileGateway,
+    private val networkRepository: NetworkRepository,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
     private class RemoteArchive(
@@ -61,7 +65,10 @@ internal class RemoteZipArchiveStore @Inject constructor(
      * that was already downloaded.
      *
      * The central directory is read here so that an archive that cannot be read fails before the
-     * browser shows anything. If this fails, the store deletes the local copy.
+     * browser shows anything. If this fails, the store deletes the local copy. Offline is the
+     * exception: the archive stays registered so the browser can say so and read the directory
+     * again once the device is back online, instead of the tap falling through to a download that
+     * cannot start either.
      *
      * @throws ZipArchiveException.RemoteReadFailed when the archive cannot be read
      * @throws ZipArchiveException.InsufficientStorage when there is not sufficient space for the
@@ -73,6 +80,9 @@ internal class RemoteZipArchiveStore @Inject constructor(
         try {
             ensureDirectory(path)
         } catch (e: Throwable) {
+            if (e is ZipArchiveException.RemoteReadFailed && !networkRepository.isConnectedToInternet()) {
+                return@onIo path
+            }
             archives.remove(path)
             File(path).parentFile?.deleteRecursively()
             throw e
@@ -299,7 +309,15 @@ internal class RemoteZipArchiveStore @Inject constructor(
     ) {
         val url = remoteArchiveUrlGateway.urlFor(archive.source)
             ?: throw IOException("No streaming link for the archive")
-        rangeReaderGateway.copyRange(url, start, length, archive.file, onBytes)
+        if (networkRepository.isConnectedToInternet()) {
+            rangeReaderGateway.copyRange(url, start, length, archive.file, onBytes)
+            return
+        }
+        // Offline, the server answers at once from what the SDK already holds, and for anything
+        // else it keeps the request open waiting for a network that is not there.
+        withTimeoutOrNull(OFFLINE_READ_DEADLINE) {
+            rangeReaderGateway.copyRange(url, start, length, archive.file, onBytes)
+        } ?: throw SocketTimeoutException("Range not available offline")
     }
 
     /**
@@ -393,5 +411,8 @@ internal class RemoteZipArchiveStore @Inject constructor(
         const val STAND_IN_NAME = "archive.zip"
         const val CHUNK_BYTES = 64L * 1024
         const val MAX_ARCHIVES = 2
+        // Offline, data that the SDK holds arrives in milliseconds, so a read that takes
+        // 2 s is waiting for the network.
+        val OFFLINE_READ_DEADLINE = 2.seconds
     }
 }

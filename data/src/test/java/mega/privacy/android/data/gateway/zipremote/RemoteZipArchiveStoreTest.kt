@@ -2,6 +2,7 @@ package mega.privacy.android.data.gateway.zipremote
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -14,6 +15,7 @@ import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.zipbrowser.RemoteZipArchiveSource
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
+import mega.privacy.android.domain.repository.NetworkRepository
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -45,6 +47,8 @@ class RemoteZipArchiveStoreTest {
     private var urlFailure: Throwable? = null
     private var gateAtStart: CompletableDeferred<Unit>? = null
     private var writableBytes: Long? = null
+    private var connected = true
+    private var stall = false
     private lateinit var cacheGateway: CacheGateway
 
     @BeforeEach
@@ -57,6 +61,8 @@ class RemoteZipArchiveStoreTest {
         urlFailure = null
         gateAtStart = null
         writableBytes = null
+        connected = true
+        stall = false
     }
 
     @Test
@@ -210,6 +216,46 @@ class RemoteZipArchiveStoreTest {
         val root = File(dir, "zip_browser_remote")
         assertThat(root.listFiles().orEmpty()).isEmpty()
     }
+
+    @Test
+    fun `test that prepare keeps the archive registered when its directory cannot be read offline`(
+        @TempDir dir: File,
+    ) = runTest {
+        val (underTest, source) = store(dir, archive())
+        connected = false
+        failuresLeft = 2
+
+        val path = underTest.prepare(source)
+
+        assertThat(underTest.isRemote(path)).isTrue()
+        assertThat(File(path).length()).isEqualTo(source.size)
+    }
+
+    @Test
+    fun `test that ensureDirectory reads the directory on retry once back online`(
+        @TempDir dir: File,
+    ) = runTest {
+        val (underTest, source) = store(dir, archive())
+        connected = false
+        failuresLeft = 2
+        val path = underTest.prepare(source)
+        connected = true
+
+        underTest.ensureDirectory(path)
+
+        assertThat(underTest.centralDirectoryOffset(path)).isGreaterThan(0L)
+    }
+
+    @Test
+    fun `test that ensure gives up on a read that stalls while offline`(@TempDir dir: File) =
+        runTest {
+            val (underTest, source) = store(dir, archive(fileCount = 200, fileBytes = 20_000))
+            val path = underTest.prepare(source)
+            connected = false
+            stall = true
+
+            assertThrows<ZipArchiveException.RemoteReadFailed> { underTest.ensure(path, 0, 1_000) }
+        }
 
     @Test
     fun `test that prepare keeps at most two archives`(@TempDir dir: File) = runTest {
@@ -463,6 +509,7 @@ class RemoteZipArchiveStoreTest {
             ) {
                 attempts++
                 if (start == 0L) gateAtStart?.await()
+                if (stall) awaitCancellation()
                 if (failuresLeft-- > 0) throw failure
                 requests += start until start + length
                 RandomAccessFile(destination, "rw").use { file ->
@@ -494,11 +541,15 @@ class RemoteZipArchiveStoreTest {
                 writableBytes ?: maxOf(it.getArgument<Long>(1), it.getArgument<File>(0).usableSpace)
             }
         }
+        val network = mock<NetworkRepository> {
+            on { isConnectedToInternet() }.thenAnswer { connected }
+        }
         return RemoteZipArchiveStore(
             cacheGateway = cacheGateway,
             rangeReaderGateway = reader,
             remoteArchiveUrlGateway = urls,
             fileGateway = fileGateway,
+            networkRepository = network,
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
         ) to source
     }

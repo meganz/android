@@ -15,6 +15,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.zipbrowser.RemoteZipArchiveSource
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
 import mega.privacy.android.domain.entity.zipbrowser.ZipExtractionState
+import mega.privacy.android.domain.repository.NetworkRepository
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.CompressionMethod
@@ -175,11 +176,13 @@ class ZipArchiveRepositoryImplRemoteTest {
         val fileGateway = mock<FileGateway> {
             on { allocateBytes(any(), any()) } doAnswer { it.getArgument<File>(0).usableSpace }
         }
+        val network = mock<NetworkRepository> { on { isConnectedToInternet() } doReturn true }
         val store = RemoteZipArchiveStore(
             cacheGateway,
             reader,
             urls,
             fileGateway,
+            network,
             UnconfinedTestDispatcher(),
         )
         val path = store.prepare(

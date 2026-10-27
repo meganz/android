@@ -274,6 +274,7 @@ class ZipArchiveOnDeviceTest {
         rangeReaderGateway = fake { method, _ -> error("Unexpected call to $method") },
         remoteArchiveUrlGateway = fake { method, _ -> error("Unexpected call to $method") },
         fileGateway = fake { method, _ -> error("Unexpected call to $method") },
+        networkRepository = fake { method, _ -> error("Unexpected call to $method") },
         ioDispatcher = Dispatchers.IO,
     )
 
