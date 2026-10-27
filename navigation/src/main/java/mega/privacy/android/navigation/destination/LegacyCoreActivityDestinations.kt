@@ -278,9 +278,13 @@ data object SyncMegaPickerNavKey : NavKey
  *
  * @param issueId id of the stalled issue. The issue itself is resolved from the shared
  * stalled issues state rather than carried whole, so the key stays serializable.
+ * @param syncId id of the sync whose issues the sheet and the dialog read; null for every sync.
  */
 @Serializable
-data class SyncStalledIssueResolutionNavKey(val issueId: String) : NavKey
+data class SyncStalledIssueResolutionNavKey(
+    val issueId: String,
+    val syncId: Long? = null,
+) : NavKey
 
 /**
  * Dialog asking whether a chosen resolution applies to one issue or to all of them.
@@ -288,11 +292,13 @@ data class SyncStalledIssueResolutionNavKey(val issueId: String) : NavKey
  * @param issueId id of the stalled issue being resolved
  * @param actionType name of the selected resolution action. The type is internal to the sync
  * feature, so it travels as its enum name and is resolved at the destination.
+ * @param syncId id of the sync whose issues the sheet and the dialog read; null for every sync.
  */
 @Serializable
 data class SyncApplyToAllNavKey(
     val issueId: String,
     val actionType: String,
+    val syncId: Long? = null,
 ) : NavKey
 
 @Serializable

@@ -2,10 +2,14 @@ package mega.privacy.android.feature.sync.ui.synclist.stalledissues
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,21 +20,36 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.extension.mapAsync
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
+import mega.privacy.android.feature.sync.domain.entity.StalledIssue
 import mega.privacy.android.feature.sync.domain.usecase.stalledIssue.resolution.ResolveStalledIssueUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesBySyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
 import mega.privacy.android.feature.sync.ui.mapper.stalledissue.StalledIssueItemMapper
 import mega.privacy.android.feature.sync.ui.synclist.SyncListAction
 import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
-import javax.inject.Inject
 
-@HiltViewModel
-internal class SyncStalledIssuesViewModel @Inject constructor(
+/**
+ * Lists and resolves stalled issues.
+ *
+ * With a [syncId] it lists only the issues of that sync, so "apply to all" resolves only those.
+ * Without one it lists the issues of every sync, as the Syncs tab does.
+ */
+@HiltViewModel(assistedFactory = SyncStalledIssuesViewModel.Factory::class)
+internal class SyncStalledIssuesViewModel @AssistedInject constructor(
+    @Assisted private val syncId: Long?,
     private val monitorSyncStalledIssuesUseCase: MonitorSyncStalledIssuesUseCase,
+    private val monitorSyncStalledIssuesBySyncUseCase: MonitorSyncStalledIssuesBySyncUseCase,
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase,
     private val resolveStalledIssueUseCase: ResolveStalledIssueUseCase,
     private val stalledIssueItemMapper: StalledIssueItemMapper,
 ) : ViewModel() {
+
+    /** Creates the instance for [syncId]; null lists the issues of every sync. */
+    @AssistedFactory
+    interface Factory {
+        fun create(syncId: Long?): SyncStalledIssuesViewModel
+    }
 
     private val _state = MutableStateFlow(SyncStalledIssuesState(emptyList()))
     val state: StateFlow<SyncStalledIssuesState> = _state.asStateFlow()
@@ -39,7 +58,7 @@ internal class SyncStalledIssuesViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            monitorSyncStalledIssuesUseCase()
+            monitorStalledIssues()
                 .catch { Timber.e("Error monitoring stalled issues: $it") }
                 .distinctUntilChanged()
                 .map { stalledIssuesList ->
@@ -62,6 +81,10 @@ internal class SyncStalledIssuesViewModel @Inject constructor(
                 }
         }
     }
+
+    private fun monitorStalledIssues(): Flow<List<StalledIssue>> =
+        syncId?.let { monitorSyncStalledIssuesBySyncUseCase(it) }
+            ?: monitorSyncStalledIssuesUseCase()
 
     fun handleAction(action: SyncListAction) {
         when (action) {

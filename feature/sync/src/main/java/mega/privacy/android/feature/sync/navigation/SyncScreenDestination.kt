@@ -24,7 +24,7 @@ import mega.privacy.android.feature.sync.ui.settings.SettingsSyncRoute
 import mega.privacy.android.feature.sync.ui.synclist.SyncChip
 import mega.privacy.android.feature.sync.ui.synclist.SyncListAction
 import mega.privacy.android.feature.sync.ui.synclist.SyncListRoute
-import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIssuesViewModel
+import mega.privacy.android.feature.sync.ui.synclist.stalledissues.hiltSyncStalledIssuesViewModel
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.trackResolutionConfirmed
 import mega.privacy.android.feature.sync.ui.views.ApplyToAllDialog
 import mega.privacy.android.feature.sync.ui.views.IssuesResolutionDialog
@@ -223,8 +223,10 @@ fun EntryProviderScope<NavKey>.syncScreens(
     }
 
     entry<SyncStalledIssueResolutionNavKey>(metadata = bottomSheetMetadata()) { key ->
-        val viewModel: SyncStalledIssuesViewModel =
-            hiltViewModel(viewModelStoreOwner = sharedViewModelStoreOwner())
+        val viewModel = hiltSyncStalledIssuesViewModel(
+            viewModelStoreOwner = sharedViewModelStoreOwner(),
+            syncId = key.syncId,
+        )
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         state.stalledIssues.firstOrNull { it.id == key.issueId }?.let { issue ->
@@ -238,6 +240,7 @@ fun EntryProviderScope<NavKey>.syncScreens(
                         SyncApplyToAllNavKey(
                             issueId = issue.id,
                             actionType = action.resolutionActionType.name,
+                            syncId = key.syncId,
                         ),
                         navOptions {
                             popUpTo<SyncStalledIssueResolutionNavKey> { inclusive = true }
@@ -249,8 +252,10 @@ fun EntryProviderScope<NavKey>.syncScreens(
     }
 
     entry<SyncApplyToAllNavKey>(metadata = DialogSceneStrategy.dialog()) { key ->
-        val viewModel: SyncStalledIssuesViewModel =
-            hiltViewModel(viewModelStoreOwner = sharedViewModelStoreOwner())
+        val viewModel = hiltSyncStalledIssuesViewModel(
+            viewModelStoreOwner = sharedViewModelStoreOwner(),
+            syncId = key.syncId,
+        )
         val state by viewModel.state.collectAsStateWithLifecycle()
         val issue = state.stalledIssues.firstOrNull { it.id == key.issueId }
         val action = issue?.actions?.firstOrNull { it.resolutionActionType.name == key.actionType }

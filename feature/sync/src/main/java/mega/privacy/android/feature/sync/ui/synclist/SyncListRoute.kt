@@ -28,6 +28,7 @@ import mega.privacy.android.feature.sync.ui.synclist.stalledissues.StalledIssues
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersViewModel
 import mega.privacy.android.feature.sync.ui.synclist.solvedissues.SyncSolvedIssuesViewModel
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIssuesViewModel
+import mega.privacy.android.feature.sync.ui.synclist.stalledissues.hiltSyncStalledIssuesViewModel
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.original.core.ui.utils.findFragmentActivity
 import mega.privacy.android.feature.sync.ui.extension.showAutoDurationSnackbar
@@ -78,7 +79,7 @@ fun SyncListRoute(
         onSelectStopBackupDestinationClicked = onSelectStopBackupDestinationClicked,
         onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
         syncFoldersViewModel = hiltViewModel(viewModelStoreOwner = viewModelStoreOwner),
-        syncStalledIssuesViewModel = hiltViewModel(viewModelStoreOwner = viewModelStoreOwner),
+        syncStalledIssuesViewModel = hiltSyncStalledIssuesViewModel(viewModelStoreOwner = viewModelStoreOwner),
         syncSolvedIssuesViewModel = hiltViewModel(viewModelStoreOwner = viewModelStoreOwner),
         syncIssueNotificationViewModel = hiltViewModel(viewModelStoreOwner = viewModelStoreOwner),
         onSyncSettingsClicked = onSyncSettingsClicked,

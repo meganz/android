@@ -18,6 +18,7 @@ import mega.privacy.android.feature.sync.domain.entity.StalledIssue
 import mega.privacy.android.feature.sync.domain.entity.StalledIssueResolutionAction
 import mega.privacy.android.feature.sync.domain.entity.StalledIssueResolutionActionType
 import mega.privacy.android.feature.sync.domain.usecase.stalledIssue.resolution.ResolveStalledIssueUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesBySyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
 import mega.privacy.android.feature.sync.ui.mapper.stalledissue.StalledIssueItemMapper
 import mega.privacy.android.feature.sync.ui.model.StalledIssueDetailedInfo
@@ -30,9 +31,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
@@ -44,6 +47,8 @@ import org.mockito.kotlin.whenever
 internal class SyncStalledIssuesViewModelTest {
 
     private val monitorSyncStalledIssuesUseCase: MonitorSyncStalledIssuesUseCase = mock()
+    private val monitorSyncStalledIssuesBySyncUseCase: MonitorSyncStalledIssuesBySyncUseCase =
+        mock()
     private val stalledIssueItemMapper: StalledIssueItemMapper = mock()
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase = mock()
     private val resolveStalledIssueUseCase: ResolveStalledIssueUseCase = mock()
@@ -84,10 +89,17 @@ internal class SyncStalledIssuesViewModelTest {
         )
     )
 
+    private val givenSyncId = 1L
+
+    private val otherSyncIssue = stalledIssues.first().copy(id = "2_3_0", syncId = 2L)
+
+    private val otherSyncUiItem = stalledIssuesUiItems.first().copy(id = "2_3_0", syncId = 2L)
+
     @AfterEach
     fun resetAndTearDown() {
         reset(
             monitorSyncStalledIssuesUseCase,
+            monitorSyncStalledIssuesBySyncUseCase,
             stalledIssueItemMapper,
             getNodeByHandleUseCase,
             resolveStalledIssueUseCase
@@ -302,6 +314,91 @@ internal class SyncStalledIssuesViewModelTest {
             }
         }
 
+    @Test
+    fun `test that view model lists only the issues of the given sync`() = runTest {
+        whenever(monitorSyncStalledIssuesBySyncUseCase(givenSyncId)).thenReturn(flow {
+            emit(stalledIssues)
+            awaitCancellation()
+        })
+        whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flow {
+            emit(stalledIssues + otherSyncIssue)
+            awaitCancellation()
+        })
+        whenever(stalledIssueItemMapper(stalledIssues.first(), emptyList()))
+            .thenReturn(stalledIssuesUiItems.first())
+        whenever(stalledIssueItemMapper(otherSyncIssue, emptyList()))
+            .thenReturn(otherSyncUiItem)
+
+        initViewModel(syncId = givenSyncId)
+
+        underTest.state.test {
+            assertThat(awaitItem()).isEqualTo(SyncStalledIssuesState(stalledIssuesUiItems))
+        }
+        verify(monitorSyncStalledIssuesBySyncUseCase).invoke(givenSyncId)
+        verify(monitorSyncStalledIssuesUseCase, never()).invoke()
+    }
+
+    @Test
+    fun `test that view model lists every issue when no sync is given`() = runTest {
+        whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flow {
+            emit(stalledIssues + otherSyncIssue)
+            awaitCancellation()
+        })
+        whenever(stalledIssueItemMapper(stalledIssues.first(), emptyList()))
+            .thenReturn(stalledIssuesUiItems.first())
+        whenever(stalledIssueItemMapper(otherSyncIssue, emptyList()))
+            .thenReturn(otherSyncUiItem)
+
+        initViewModel()
+
+        underTest.state.test {
+            assertThat(awaitItem().stalledIssues)
+                .isEqualTo(stalledIssuesUiItems + otherSyncUiItem)
+        }
+        verify(monitorSyncStalledIssuesBySyncUseCase, never()).invoke(any())
+    }
+
+    @Test
+    fun `test that apply to all resolves only the issues of the given sync`() = runTest {
+        val issueA = stalledIssues.first()
+        val issueB = issueA.copy(id = "1_4_0")
+        val issueC = issueA.copy(id = "1_5_0", issueType = StallIssueType.UploadIssue)
+        val itemA = stalledIssuesUiItems.first()
+        val itemB = itemA.copy(id = "1_4_0")
+        val itemC = itemA.copy(id = "1_5_0", issueType = StallIssueType.UploadIssue)
+        whenever(monitorSyncStalledIssuesBySyncUseCase(givenSyncId)).thenReturn(flow {
+            emit(listOf(issueA, issueB, issueC))
+            awaitCancellation()
+        })
+        whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flow {
+            emit(listOf(otherSyncIssue))
+            awaitCancellation()
+        })
+        listOf(
+            issueA to itemA,
+            issueB to itemB,
+            issueC to itemC,
+            otherSyncIssue to otherSyncUiItem,
+        ).forEach { (issue, item) ->
+            whenever(stalledIssueItemMapper(issue, emptyList())).thenReturn(item)
+            whenever(stalledIssueItemMapper(item)).thenReturn(issue)
+        }
+        initViewModel(syncId = givenSyncId)
+
+        underTest.handleAction(
+            SyncListAction.ResolveStalledIssue(
+                uiItem = itemA,
+                selectedResolution = resolutionAction,
+                isApplyToAll = true,
+            )
+        )
+
+        verify(resolveStalledIssueUseCase).invoke(resolutionAction, issueA)
+        verify(resolveStalledIssueUseCase).invoke(resolutionAction, issueB)
+        verify(resolveStalledIssueUseCase, never()).invoke(resolutionAction, issueC)
+        verify(resolveStalledIssueUseCase, never()).invoke(resolutionAction, otherSyncIssue)
+    }
+
     private suspend fun stubEmptyStalledIssues() {
         whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flow {
             emit(emptyList())
@@ -309,9 +406,11 @@ internal class SyncStalledIssuesViewModelTest {
         })
     }
 
-    private fun initViewModel() {
+    private fun initViewModel(syncId: Long? = null) {
         underTest = SyncStalledIssuesViewModel(
+            syncId = syncId,
             monitorSyncStalledIssuesUseCase = monitorSyncStalledIssuesUseCase,
+            monitorSyncStalledIssuesBySyncUseCase = monitorSyncStalledIssuesBySyncUseCase,
             stalledIssueItemMapper = stalledIssueItemMapper,
             getNodeByHandleUseCase = getNodeByHandleUseCase,
             resolveStalledIssueUseCase = resolveStalledIssueUseCase
