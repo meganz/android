@@ -177,6 +177,7 @@ class ChatRoomInfoViewModelTest {
         whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn null
         whenever { getFeatureFlagValueUseCase(ApiFeatures.CallUnlimitedProPlan) } doReturn
                 true
+        whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn false
         whenever { isEphemeralPlusPlusUseCase() } doReturn false
     }
 
@@ -735,6 +736,115 @@ class ChatRoomInfoViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `test that isOfflineMode is false when the chat room is not connected and the offline mode flag is off`() =
+        runTest {
+            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            stubChatRoom(chatRoom(isGroup = true))
+
+            createViewModel().uiState.test {
+                val actual = awaitData()
+                assertThat(actual.isOfflineMode).isFalse()
+                assertThat(actual.menuOptions).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that isOfflineMode is false when the chat room is connected and the offline mode flag is off`() =
+        runTest {
+            stubChatRoom(chatRoom(isGroup = true))
+
+            createViewModel().uiState.test {
+                val actual = awaitData { it.isConnected }
+                assertThat(actual.isOfflineMode).isFalse()
+                assertThat(actual.menuOptions).isNotEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that isOfflineMode is false when the chat room is connected and the offline mode flag is on`() =
+        runTest {
+            whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
+            stubChatRoom(chatRoom(isGroup = true))
+
+            createViewModel().uiState.test {
+                val actual = awaitData { it.isConnected }
+                assertThat(actual.isOfflineMode).isFalse()
+                assertThat(actual.menuOptions).isNotEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that menuOptions keeps the options listed when the chat room is not connected and the offline mode flag is on`() =
+        runTest {
+            whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
+            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            stubChatRoom(
+                chatRoom(
+                    isGroup = true,
+                    isActive = true,
+                    ownPrivilege = ChatRoomPermission.Moderator,
+                )
+            )
+
+            createViewModel().uiState.test {
+                val actual = awaitData { it.isOfflineMode }
+                assertThat(actual.menuOptions).containsExactly(
+                    ChatRoomMenuOption.AudioCall(enabled = true),
+                    ChatRoomMenuOption.AddParticipants,
+                    ChatRoomMenuOption.Info,
+                    ChatRoomMenuOption.ClearHistory,
+                    ChatRoomMenuOption.Archive,
+                    ChatRoomMenuOption.Mute,
+                ).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that menuOptions is empty when the chat room is a preview and the app is in offline mode`() =
+        runTest {
+            whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
+            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            stubChatRoom(chatRoom(isGroup = true, isPreview = true))
+
+            createViewModel().uiState.test {
+                assertThat(awaitData { it.isOfflineMode }.menuOptions).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that menuOptions is empty when the user leaves the chat room and the app is in offline mode`() =
+        runTest {
+            whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
+            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            monitorLeavingChatUseCase.stub { on { invoke(CHAT_ID) } doReturn flowOf(true) }
+            stubChatRoom(chatRoom(isGroup = true))
+
+            createViewModel().uiState.test {
+                assertThat(awaitData { it.isOfflineMode }.menuOptions).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that menuOptions is empty when the user joins the chat room and the app is in offline mode`() =
+        runTest {
+            whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
+            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            monitorJoiningChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(true) }
+            stubChatRoom(chatRoom(isGroup = true))
+
+            createViewModel().uiState.test {
+                assertThat(awaitData { it.isOfflineMode && it.isJoining }.menuOptions).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 
     @Test
     fun `test that onJoinChat joins the chat room`() = runTest {

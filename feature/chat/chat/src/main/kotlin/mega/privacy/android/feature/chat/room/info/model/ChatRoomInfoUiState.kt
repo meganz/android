@@ -36,6 +36,9 @@ sealed interface ChatRoomInfoUiState {
      * @property isAnonymousMode True when the user previews the chat room without a session,
      * so that joining requires a log in first.
      * @property isConnected True when the chat room is connected and can be used.
+     * @property isOfflineMode True while the chat room is not connected and Offline Mode is
+     * enabled. The chat room stays readable, but the toolbar options need the server, so the
+     * screen shows [menuOptions] disabled while Back keeps working.
      * @property isNotificationMuted True when the notifications of the chat room are muted.
      * @property participantsCount Number of participants, including the user, for a group.
      * Null for a 1:1 chat room.
@@ -47,7 +50,8 @@ sealed interface ChatRoomInfoUiState {
      * @property hasAnyContact True when the user has at least one contact to invite.
      * @property allContactsParticipateInChat True when all the contacts of the user already
      * participate in the group.
-     * @property menuOptions Toolbar options the user can select now.
+     * @property menuOptions Toolbar options of the chat room. While [isOfflineMode] is true,
+     * the user cannot select them.
      * @property callInThisChat The call of the chat room. Null when the chat room has no call.
      * @property callsInOtherChats Calls of other chat rooms that are not finished.
      * @property isScheduledMeetingPending True when the scheduled meeting of the chat room has
@@ -72,6 +76,7 @@ sealed interface ChatRoomInfoUiState {
         val isLeaving: Boolean,
         val isAnonymousMode: Boolean,
         val isConnected: Boolean,
+        val isOfflineMode: Boolean,
         val isNotificationMuted: Boolean,
         val participantsCount: Long?,
         val customSubtitleList: ImmutableList<String>?,

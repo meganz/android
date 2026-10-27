@@ -271,12 +271,14 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         val isGroup = chatRoom.isGroup
         val call = callDetails.callInThisChat
         val myUserHandle = callDetails.myUserHandle
+        val isOfflineMode = details.isOfflineModeEnabled && !details.isConnected
         return ChatRoomInfoUiState.Data(
             chatRoom = chatRoom,
             isJoining = roomState.isJoining,
             isLeaving = details.isLeaving,
             isAnonymousMode = details.isAnonymousMode,
             isConnected = details.isConnected,
+            isOfflineMode = isOfflineMode,
             isNotificationMuted = details.isNotificationMuted,
             participantsCount = chatRoom.participantsCount(),
             customSubtitleList = details.customSubtitleList.takeIf { isGroup },
@@ -286,7 +288,8 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             allContactsParticipateInChat = details.allContactsParticipateInChat,
             menuOptions = menuOptions(
                 chatRoom = chatRoom,
-                isAvailable = !roomState.isJoining && !details.isLeaving && details.isConnected,
+                isAvailable = !roomState.isJoining && !details.isLeaving
+                        && (details.isConnected || isOfflineMode),
                 isNotificationMuted = details.isNotificationMuted,
                 hasCall = call != null,
             ),
@@ -391,6 +394,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             isAnonymousMode(),
             monitorIsConnected(),
             monitorNotificationMute(),
+            isOfflineModeEnabled(),
             ::RoomFlags,
         ),
         monitorCustomSubtitleList(),
@@ -403,6 +407,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             isAnonymousMode = flags.isAnonymousMode,
             isConnected = flags.isConnected,
             isNotificationMuted = flags.isNotificationMuted,
+            isOfflineModeEnabled = flags.isOfflineModeEnabled,
             customSubtitleList = customSubtitleList,
             presence = presence,
             hasAnyContact = hasAnyContact,
@@ -414,6 +419,14 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         emit(
             runCatchingCancellable { isAnonymousModeUseCase() }
                 .onFailure { Timber.e(it, "Failed to check the anonymous mode") }
+                .getOrDefault(false)
+        )
+    }
+
+    private fun isOfflineModeEnabled(): Flow<Boolean> = flow {
+        emit(
+            runCatchingCancellable { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
+                .onFailure { Timber.e(it, "Failed to get the offline mode flag") }
                 .getOrDefault(false)
         )
     }
@@ -965,6 +978,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         val isAnonymousMode: Boolean,
         val isConnected: Boolean,
         val isNotificationMuted: Boolean,
+        val isOfflineModeEnabled: Boolean,
     )
 
     private data class RoomDetails(
@@ -972,6 +986,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         val isAnonymousMode: Boolean,
         val isConnected: Boolean,
         val isNotificationMuted: Boolean,
+        val isOfflineModeEnabled: Boolean,
         val customSubtitleList: ImmutableList<String>?,
         val presence: Presence?,
         val hasAnyContact: Boolean,
