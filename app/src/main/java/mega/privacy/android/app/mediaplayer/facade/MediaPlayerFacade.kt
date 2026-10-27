@@ -516,17 +516,15 @@ class MediaPlayerFacade @Inject constructor(
                     val oldItemsCount = exoPlayer.mediaItemCount
 
                     if (oldIndexForCurrentItem >= -1 && oldItemsCount >= 0) {
+                        // Ranges, not one call per item: the player rebuilds its timeline on
+                        // every call, and a few thousand items exhaust the heap that way.
                         // Remove items after the current item
                         if (oldItemsCount > oldIndexForCurrentItem + 1) {
-                            for (i in oldItemsCount - 1 downTo oldIndexForCurrentItem + 1) {
-                                exoPlayer.removeMediaItem(i)
-                            }
+                            exoPlayer.removeMediaItems(oldIndexForCurrentItem + 1, oldItemsCount)
                         }
                         // Remove items before the current item
                         if (oldIndexForCurrentItem > 0) {
-                            for (i in oldIndexForCurrentItem - 1 downTo 0) {
-                                exoPlayer.removeMediaItem(i)
-                            }
+                            exoPlayer.removeMediaItems(0, oldIndexForCurrentItem)
                         }
                     }
 
