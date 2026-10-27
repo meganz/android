@@ -63,7 +63,6 @@ import mega.privacy.android.domain.entity.chat.messages.reactions.ReactionUpdate
 import mega.privacy.android.domain.entity.contacts.InviteContactRequest
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.exception.MegaException
-import mega.privacy.android.domain.repository.ChatRepository
 import nz.mega.sdk.MegaChatApi
 import nz.mega.sdk.MegaChatCall
 import nz.mega.sdk.MegaChatContainsMeta
@@ -114,7 +113,7 @@ import kotlin.random.Random
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ChatRepositoryImplTest {
 
-    private lateinit var underTest: ChatRepository
+    private lateinit var underTest: ChatRepositoryImpl
 
     private val megaChatApiGateway = mock<MegaChatApiGateway>()
     private val megaApiGateway = mock<MegaApiGateway>()
@@ -1421,6 +1420,85 @@ class ChatRepositoryImplTest {
             assertThat(expected?.longValue).isEqualTo(handle)
         }
 
+        @Test
+        fun `test that changes made on this device are monitored after my chats files folder id is set`() =
+            runTest {
+                val globalUpdatesFlow = MutableSharedFlow<GlobalUpdate>()
+                whenever(megaApiGateway.globalUpdates).thenReturn(globalUpdatesFlow)
+                initUnderTest(TestScope(testDispatcher))
+                val handle = 11L
+                stubGetMyChatFilesFolder(errorCode = MegaError.API_ENOENT)
+                assertThat(underTest.getMyChatsFilesFolderId()).isNull()
+
+                stubGetMyChatFilesFolder(handle)
+                globalUpdatesFlow.emit(stubGlobalMyChatsFilesFolderUpdate(isOwnChange = 1))
+                yield() // listening to global updates is in another scope, we need to yield to get the update
+
+                assertThat(underTest.getMyChatsFilesFolderId()?.longValue).isEqualTo(handle)
+            }
+
+        @Test
+        fun `test that getMyChatsFilesFolderId does not call the gateway again when the folder is not set`() =
+            runTest {
+                stubGetMyChatFilesFolder(errorCode = MegaError.API_ENOENT)
+                assertThat(underTest.getMyChatsFilesFolderId()).isNull()
+                clearInvocations(megaApiGateway)
+
+                assertThat(underTest.getMyChatsFilesFolderId()).isNull()
+                verify(megaApiGateway, never()).getMyChatFilesFolder(any())
+            }
+
+        @Test
+        fun `test that getChatFilesFolderId returns the folder id from the gateway`() = runTest {
+            val handle = 11L
+            stubGetMyChatFilesFolder(handle)
+
+            assertThat(underTest.getChatFilesFolderId()).isEqualTo(NodeId(handle))
+        }
+
+        @Test
+        fun `test that getChatFilesFolderId returns null when the folder is not set`() = runTest {
+            stubGetMyChatFilesFolder(errorCode = MegaError.API_ENOENT)
+
+            assertThat(underTest.getChatFilesFolderId()).isNull()
+        }
+
+        @Test
+        fun `test that getChatFilesFolderId returns null when the gateway fails`() = runTest {
+            stubGetMyChatFilesFolder(errorCode = MegaError.API_EACCESS)
+
+            assertThat(underTest.getChatFilesFolderId()).isNull()
+        }
+
+        @Test
+        fun `test that getCachedChatFilesFolderId returns null before the folder id is fetched`() =
+            runTest {
+                assertThat(underTest.getCachedChatFilesFolderId()).isNull()
+                verify(megaApiGateway, never()).getMyChatFilesFolder(any())
+            }
+
+        @Test
+        fun `test that getCachedChatFilesFolderId returns the fetched folder id`() = runTest {
+            val handle = 11L
+            stubGetMyChatFilesFolder(handle)
+            underTest.getChatFilesFolderId()
+
+            assertThat(underTest.getCachedChatFilesFolderId()).isEqualTo(NodeId(handle))
+        }
+
+        @Test
+        fun `test that onLogoutSuccess clears the cached folder id`() = runTest {
+            stubGetMyChatFilesFolder(11L)
+            underTest.getMyChatsFilesFolderId()
+
+            underTest.onLogoutSuccess()
+
+            assertThat(underTest.getCachedChatFilesFolderId()).isNull()
+            clearInvocations(megaApiGateway)
+            underTest.getMyChatsFilesFolderId()
+            verify(megaApiGateway).getMyChatFilesFolder(any())
+        }
+
         @ParameterizedTest
         @ValueSource(booleans = [true, false])
         @NullSource
@@ -1480,9 +1558,12 @@ class ChatRepositoryImplTest {
             verify(megaChatApiGateway).setBackgroundStatus(inBackground)
         }
 
-        private fun stubGetMyChatFilesFolder(folderHandle: Long = 1L) {
+        private fun stubGetMyChatFilesFolder(
+            folderHandle: Long = 1L,
+            errorCode: Int = MegaError.API_OK,
+        ) {
             val megaError = mock<MegaError> {
-                on { errorCode } doReturn MegaError.API_OK
+                on { this.errorCode } doReturn errorCode
                 on { errorString } doReturn ""
             }
             val megaRequest = mock<MegaRequest> {
@@ -1497,11 +1578,13 @@ class ChatRepositoryImplTest {
             }
         }
 
-        private fun stubGlobalMyChatsFilesFolderUpdate(): GlobalUpdate.OnUsersUpdate {
+        private fun stubGlobalMyChatsFilesFolderUpdate(
+            isOwnChange: Int = 0,
+        ): GlobalUpdate.OnUsersUpdate {
             val userHandle = 77L
             val megaUser = mock<MegaUser> {
                 on { this.handle } doReturn userHandle
-                on { isOwnChange } doReturn 0
+                on { this.isOwnChange } doReturn isOwnChange
                 on { this.hasChanged(MegaUser.CHANGE_TYPE_MY_CHAT_FILES_FOLDER.toLong()) } doReturn true
             }
             whenever(megaApiGateway.myUser).thenReturn(megaUser)

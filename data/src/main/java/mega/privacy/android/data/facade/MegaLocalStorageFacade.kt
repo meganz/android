@@ -147,10 +147,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
         dbHandler.get().attributes
     }
 
-    override suspend fun getChatFilesFolderHandle() = withContext(databaseDispatcher) {
-        dbHandler.get().myChatFilesFolderHandle
-    }
-
     override suspend fun setLastPublicHandle(handle: Long) = withContext(databaseDispatcher) {
         dbHandler.get().setLastPublicHandle(handle)
     }

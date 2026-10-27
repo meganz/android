@@ -19,6 +19,7 @@ import dagger.hilt.android.EntryPointAccessors
 import mega.privacy.android.app.MimeTypeList
 import mega.privacy.android.app.R
 import mega.privacy.android.app.di.DatabaseHandlerEntryPoint
+import mega.privacy.android.app.di.chat.ChatFilesFolderEntryPoint
 import mega.privacy.android.app.extensions.launchUrl
 import mega.privacy.android.app.interfaces.ActivityLauncher
 import mega.privacy.android.app.interfaces.SnackbarShower
@@ -257,9 +258,9 @@ object MegaNodeUtil {
         if (node == null || node.handle == INVALID_HANDLE) return false
         val storedHandle = EntryPointAccessors.fromApplication(
             context,
-            DatabaseHandlerEntryPoint::class.java
-        ).dbH.myChatFilesFolderHandle
-        if (storedHandle == INVALID_HANDLE || node.handle != storedHandle) return false
+            ChatFilesFolderEntryPoint::class.java
+        ).getCachedChatFilesFolderIdUseCase()?.longValue ?: return false
+        if (node.handle != storedHandle) return false
         val storedNode = megaApi.getNodeByHandle(storedHandle) ?: return false
         return !megaApi.isInRubbish(storedNode)
     }

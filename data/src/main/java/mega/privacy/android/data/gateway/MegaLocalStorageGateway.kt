@@ -167,11 +167,6 @@ interface MegaLocalStorageGateway {
     suspend fun getAttributes(): MegaAttributes?
 
     /**
-     * Get chat files folder handle
-     */
-    suspend fun getChatFilesFolderHandle(): Long?
-
-    /**
      * Set last public handle
      *
      * @param handle

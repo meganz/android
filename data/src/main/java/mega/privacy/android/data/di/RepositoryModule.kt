@@ -243,6 +243,10 @@ internal abstract class RepositoryModule {
     abstract fun bindChatRepository(repository: ChatRepositoryImpl): ChatRepository
 
     @Binds
+    @IntoSet
+    abstract fun bindChatRepositoryLogoutTask(repository: ChatRepositoryImpl): LogoutTask
+
+    @Binds
     abstract fun bindPushesRepository(repository: DefaultPushesRepository): PushesRepository
 
     /**

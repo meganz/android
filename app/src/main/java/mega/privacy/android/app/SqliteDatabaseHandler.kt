@@ -550,37 +550,6 @@ class SqliteDatabaseHandler @Inject constructor(
             ?: defaultValue
 
     /**
-     * Set a long value into the database.
-     *
-     * @param tableName  Name of the database's table.
-     * @param columnName Name of the table's column.
-     * @param value      Value to set.
-     */
-    private fun setLongValue(tableName: String, columnName: String, value: Long) {
-        setStringValue(tableName, columnName, value.toString())
-    }
-
-    /**
-     * Get a long value from the database.
-     *
-     * @param tableName    Name of the database's table.
-     * @param columnName   Name of the table's column.
-     * @param defaultValue Default value to return if no result found.
-     * @return Long value selected from the database.
-     */
-    private fun getLongValue(tableName: String, columnName: String, defaultValue: Long): Long {
-        try {
-            val value = getStringValue(tableName, columnName, defaultValue.toString())
-            if (!value.isNullOrBlank()) {
-                return value.toLong()
-            }
-        } catch (e: Exception) {
-            Timber.w(e, "EXCEPTION - Return default value: %s", defaultValue)
-        }
-        return defaultValue
-    }
-
-    /**
      * Set a String value into the database.
      *
      * @param tableName  Name of the database's table.
@@ -792,29 +761,6 @@ class SqliteDatabaseHandler @Inject constructor(
             setIntValue(TABLE_ATTRIBUTES, KEY_LAST_PUBLIC_HANDLE_TYPE, lastPublicHandleType)
         }
 
-    /**
-     * Get the handle of "My chat files" folder from the database.
-     *
-     * @return Handle value.
-     */
-    /**
-     * Set the handle of "My chat files" folder into the database.
-     *
-     * @param myChatFilesFolderHandle Handle value.
-     */
-    override var myChatFilesFolderHandle: Long
-        get() {
-            Timber.i("Getting the storage state from DB")
-            return getLongValue(
-                TABLE_ATTRIBUTES,
-                KEY_MY_CHAT_FILES_FOLDER_HANDLE,
-                MegaApiJava.INVALID_HANDLE
-            )
-        }
-        set(myChatFilesFolderHandle) {
-            Timber.i("Setting the storage state in the DB")
-            setLongValue(TABLE_ATTRIBUTES, KEY_MY_CHAT_FILES_FOLDER_HANDLE, myChatFilesFolderHandle)
-        }
     /**
      * Get the status of the transfer queue.
      *

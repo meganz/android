@@ -1,14 +1,12 @@
 package mega.privacy.android.data.gateway.global
 
 import android.content.Context
-import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import mega.privacy.android.data.database.DatabaseHandler
 import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaError
@@ -57,7 +55,6 @@ class UserAttributeDatabaseUpdaterTest {
             applicationScope = testScope,
             context = mockContext,
             localRoomGateway = mockLocalRoomGateway,
-            databaseHandler = mock<Lazy<DatabaseHandler>>()
         )
 
         whenever(mockRequest.type).thenReturn(MegaRequest.TYPE_GET_ATTR_USER)
@@ -81,7 +78,6 @@ class UserAttributeDatabaseUpdaterTest {
             applicationScope = testScope,
             context = mockContext,
             localRoomGateway = mockLocalRoomGateway,
-            databaseHandler = mock<Lazy<DatabaseHandler>>()
         )
 
         whenever(mockRequest.type).thenReturn(MegaRequest.TYPE_GET_ATTR_USER)
@@ -99,7 +95,6 @@ class UserAttributeDatabaseUpdaterTest {
             applicationScope = testScope,
             context = mockContext,
             localRoomGateway = mockLocalRoomGateway,
-            databaseHandler = mock<Lazy<DatabaseHandler>>()
         )
 
         whenever(mockRequest.type).thenReturn(MegaRequest.TYPE_GET_ATTR_USER)
@@ -118,7 +113,6 @@ class UserAttributeDatabaseUpdaterTest {
             applicationScope = testScope,
             context = mockContext,
             localRoomGateway = mockLocalRoomGateway,
-            databaseHandler = mock<Lazy<DatabaseHandler>>()
         )
 
         whenever(mockRequest.type).thenReturn(MegaRequest.TYPE_GET_ATTR_USER)
@@ -137,7 +131,6 @@ class UserAttributeDatabaseUpdaterTest {
             applicationScope = testScope,
             context = mockContext,
             localRoomGateway = mockLocalRoomGateway,
-            databaseHandler = mock<Lazy<DatabaseHandler>>()
         )
 
         whenever(mockRequest.type).thenReturn(MegaRequest.TYPE_GET_ATTR_USER)

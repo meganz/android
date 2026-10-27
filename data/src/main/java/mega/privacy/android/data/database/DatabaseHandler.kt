@@ -50,13 +50,6 @@ interface DatabaseHandler {
     var lastPublicHandleType: Int
 
     /**
-     * Set the handle of "My chat files" folder into the database.
-     *
-     * @param myChatFilesFolderHandle Handle value.
-     */
-    var myChatFilesFolderHandle: Long
-
-    /**
      * Get the status of the transfer queue.
      *
      * @return True if the queue is paused, false otherwise.

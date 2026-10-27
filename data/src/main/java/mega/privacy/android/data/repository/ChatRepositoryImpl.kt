@@ -2,6 +2,7 @@ package mega.privacy.android.data.repository
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -88,6 +89,7 @@ import mega.privacy.android.domain.exception.chat.ResourceDoesNotExistChatExcept
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.ChatRepository
+import mega.privacy.android.domain.usecase.logout.LogoutTask
 import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaChatApi
 import nz.mega.sdk.MegaChatContainsMeta
@@ -174,7 +176,7 @@ internal class ChatRepositoryImpl @Inject constructor(
     private val chatFilesFolderUserAttributeMapper: ChatFilesFolderUserAttributeMapper,
     private val inviteContactRequestMapper: InviteContactRequestMapper,
     private val chatSettingsPreferenceGateway: ChatSettingsPreferenceGateway,
-) : ChatRepository {
+) : ChatRepository, LogoutTask {
     private val richLinkConfig = MutableStateFlow(RichLinkConfig())
     private var chatRoomUpdates: HashMap<Long, Flow<ChatRoomUpdate>> = hashMapOf()
     private val joiningIds = mutableSetOf<Long>()
@@ -185,6 +187,13 @@ internal class ChatRepositoryImpl @Inject constructor(
     private val openChatId = MutableStateFlow<Long?>(null)
 
     private var myChatsFilesFolderIdFlow: MutableStateFlow<NodeId?> = MutableStateFlow(null)
+
+    /**
+     * True after the "My chat files" folder attribute is fetched, also when the folder is not set,
+     * so that a not-set folder does not cause an SDK request each time a folder type is checked.
+     */
+    @Volatile
+    private var isMyChatsFilesFolderIdFetched = false
 
     init {
         monitorChatsFilesFolderIdChanges()
@@ -344,10 +353,24 @@ internal class ChatRepositoryImpl @Inject constructor(
             }
         }
 
-    override suspend fun getChatFilesFolderId(): NodeId? = withContext(ioDispatcher) {
-        // Avoid NodeId(INVALID_HANDLE); treat as not set and return null.
-        localStorageGateway.getChatFilesFolderHandle()?.takeIf { it != MegaApiJava.INVALID_HANDLE }
-            ?.let { NodeId(it) }
+    override suspend fun getChatFilesFolderId(): NodeId? =
+        runCatching { getMyChatsFilesFolderId() }
+            .onFailure {
+                if (it is CancellationException) throw it
+                Timber.w(it, "Failed to get the chat files folder id")
+            }
+            .getOrNull()
+            // Avoid NodeId(INVALID_HANDLE); treat as not set and return null.
+            ?.takeIf { it.longValue != MegaApiJava.INVALID_HANDLE }
+
+    override fun getCachedChatFilesFolderId(): NodeId? =
+        myChatsFilesFolderIdFlow.value?.takeIf { it.longValue != MegaApiJava.INVALID_HANDLE }
+
+    override suspend fun onLogoutSuccess() {
+        // Clear the value before the flag, so that a concurrent read cannot return the folder id
+        // of the previous account.
+        myChatsFilesFolderIdFlow.value = null
+        isMyChatsFilesFolderIdFetched = false
     }
 
     override suspend fun getChatRooms(): List<ChatRoom> =
@@ -1377,8 +1400,10 @@ internal class ChatRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getMyChatsFilesFolderId(): NodeId? =
-        myChatsFilesFolderIdFlow.value ?: run {
-            getMyChatsFilesFolderIdFromGateway()
+        if (isMyChatsFilesFolderIdFetched) {
+            myChatsFilesFolderIdFlow.value
+        } else {
+            myChatsFilesFolderIdFlow.value ?: getMyChatsFilesFolderIdFromGateway()
         }
 
     override suspend fun isGroupChat(chatId: Long): Boolean? = withContext(ioDispatcher) {
@@ -1418,8 +1443,9 @@ internal class ChatRepositoryImpl @Inject constructor(
             } else {
                 null
             }
-        }?.also {
+        }.also {
             myChatsFilesFolderIdFlow.value = it
+            isMyChatsFilesFolderIdFetched = true
         }
     }
 
@@ -1430,8 +1456,7 @@ internal class ChatRepositoryImpl @Inject constructor(
                 .filter {
                     val currentUserHandle = megaApiGateway.myUser?.handle
                     it.users?.any { user ->
-                        user.isOwnChange == 0
-                                && user.hasChanged(MegaUser.CHANGE_TYPE_MY_CHAT_FILES_FOLDER.toLong())
+                        user.hasChanged(MegaUser.CHANGE_TYPE_MY_CHAT_FILES_FOLDER.toLong())
                                 && user.handle == currentUserHandle
                     } == true
                 }

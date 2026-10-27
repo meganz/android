@@ -141,6 +141,13 @@ interface ChatRepository {
     suspend fun getChatFilesFolderId(): NodeId?
 
     /**
+     * Get the chat files folder id that is already in memory, without an SDK request
+     *
+     * @return the folder id, or null if it is not set or has not been fetched yet
+     */
+    fun getCachedChatFilesFolderId(): NodeId?
+
+    /**
      * Get chat rooms
      *
      * @return  List of [ChatRoom]

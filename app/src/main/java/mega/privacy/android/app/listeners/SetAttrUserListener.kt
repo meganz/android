@@ -5,15 +5,12 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
 import mega.privacy.android.app.di.DatabaseEntryPoint
-import mega.privacy.android.app.di.DatabaseHandlerEntryPoint
 import mega.privacy.android.app.utils.ContactUtil
 import mega.privacy.android.app.utils.Util
-import mega.privacy.android.data.database.DatabaseHandler
 import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaRequest
 import nz.mega.sdk.MegaRequestListenerInterface
-import nz.mega.sdk.MegaStringMap
 import timber.log.Timber
 
 /**
@@ -25,13 +22,6 @@ class SetAttrUserListener(private val context: Context) : MegaRequestListenerInt
 
     private val databaseEntryPoint: DatabaseEntryPoint by lazy {
         EntryPointAccessors.fromApplication(context.applicationContext)
-    }
-
-    private val dbHandler: DatabaseHandler by lazy {
-        EntryPointAccessors.fromApplication(
-            context,
-            DatabaseHandlerEntryPoint::class.java
-        ).dbH
     }
 
     /**
@@ -65,9 +55,7 @@ class SetAttrUserListener(private val context: Context) : MegaRequestListenerInt
         with(request) {
             if (type == MegaRequest.TYPE_SET_ATTR_USER) {
                 when (paramType) {
-                    MegaApiJava.USER_ATTR_MY_CHAT_FILES_FOLDER -> if (e.errorCode == MegaError.API_OK) {
-                        updateMyChatFilesFolderHandle(megaStringMap)
-                    } else {
+                    MegaApiJava.USER_ATTR_MY_CHAT_FILES_FOLDER -> if (e.errorCode != MegaError.API_OK) {
                         Timber.w("Error setting \"My chat files\" folder as user's attribute")
                     }
 
@@ -133,24 +121,5 @@ class SetAttrUserListener(private val context: Context) : MegaRequestListenerInt
      */
     override fun onRequestTemporaryError(api: MegaApiJava, request: MegaRequest, e: MegaError) {
         // DO nothing
-    }
-
-    /**
-     * Updates in DB the handle of "My chat files" folder node if the request
-     * for set a node as USER_ATTR_MY_CHAT_FILES_FOLDER finished without errors.
-     *
-     *
-     * Before update the DB, it has to obtain the handle contained in a MegaStringMap,
-     * where one of the entries will contain a key "h" and its value, the handle in base64.
-     *
-     * @param map MegaStringMap which contains the handle of the node set as USER_ATTR_MY_CHAT_FILES_FOLDER.
-     */
-    private fun updateMyChatFilesFolderHandle(map: MegaStringMap?) {
-        if (map != null && map.size() > 0 && !map["h"].isNullOrBlank()) {
-            val handle = MegaApiJava.base64ToHandle(map["h"])
-            if (handle != MegaApiJava.INVALID_HANDLE) {
-                dbHandler.myChatFilesFolderHandle = handle
-            }
-        }
     }
 }
