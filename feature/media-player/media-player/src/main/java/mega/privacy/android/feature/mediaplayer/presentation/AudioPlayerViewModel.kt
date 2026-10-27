@@ -47,6 +47,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuff
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
+import mega.privacy.android.feature.mediaplayer.data.AudioPlayerCurrentLaunch
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.AudioResumeEventQueue
@@ -117,6 +118,7 @@ class AudioPlayerViewModel @Inject constructor(
     private val audioResumeEventQueue: AudioResumeEventQueue,
     private val audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue,
     private val audioPlaybackRetryState: AudioPlaybackRetryState,
+    private val audioPlayerCurrentLaunch: AudioPlayerCurrentLaunch,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val getCurrentTimeInMillisUseCase: GetCurrentTimeInMillisUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
@@ -215,6 +217,12 @@ class AudioPlayerViewModel @Inject constructor(
 
     private var hadActiveSession = false
 
+    /**
+     * The launch already applied to this screen's state, compared by identity so the one this
+     * screen started is not applied a second time when it is recorded.
+     */
+    private var lastAdoptedLaunch: Intent? = null
+
     private val _controlBlockedByCall = MutableStateFlow<StateEvent>(consumed)
 
     /**
@@ -267,6 +275,7 @@ class AudioPlayerViewModel @Inject constructor(
         observeResumeEvents()
         observePlaybackErrors()
         observeNodeUpdates()
+        observeCurrentLaunch()
     }
 
     /**
@@ -676,6 +685,23 @@ class AudioPlayerViewModel @Inject constructor(
     }
 
     fun startPlayback(intent: Intent) {
+        // Recorded before it is adopted, so the collector below recognises it as the one this
+        // screen is already adopting, and so a ViewModel created later adopts this launch
+        // rather than the one before it.
+        lastAdoptedLaunch = intent
+        audioPlayerCurrentLaunch.record(intent)
+        if (adoptLaunch(intent)) gateway.startService(intent)
+    }
+
+    /**
+     * Takes [intent] as the launch this screen describes, and reports whether it rebuilds the
+     * queue.
+     *
+     * Everything here is screen state. The service is started separately, because a launch the
+     * mini player already handed to it arrives here with playback underway and must not be
+     * started twice.
+     */
+    private fun adoptLaunch(intent: Intent): Boolean {
         hasStartedPlayback = true
         hadActiveSession = false
         _sessionEnded.value = false
@@ -701,7 +727,28 @@ class AudioPlayerViewModel @Inject constructor(
             // announced, with a stale position, the next time that track plays.
             _resumedFromPosition.value = null
             audioResumeEventQueue.consume()
-            gateway.startService(intent)
+        }
+        return rebuildPlaylist
+    }
+
+    /**
+     * Adopts the launch of the running session whenever this screen did not start it itself.
+     *
+     * The service is already playing it, so only the screen state is taken: without this the
+     * screen would go on describing the launch before it, and offer that one's actions for a
+     * track it no longer plays.
+     *
+     * The launch is read, not claimed, so a ViewModel created after the hand-over still finds
+     * it. Each one is adopted once: re-adopting the launch this screen started would repeat the
+     * resets it performs.
+     */
+    private fun observeCurrentLaunch() {
+        viewModelScope.launch {
+            audioPlayerCurrentLaunch.intent.collect { intent ->
+                if (intent == null || intent === lastAdoptedLaunch) return@collect
+                lastAdoptedLaunch = intent
+                adoptLaunch(intent)
+            }
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.navigation3.runtime.NavKey
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.appstate.MegaActivity
@@ -117,6 +118,13 @@ class MegaNavigatorImplTest {
             activityLifecycleHandler,
             snackbarEventQueue,
         )
+        // A suspend function returning a non-null Boolean has no usable Mockito default: an
+        // unstubbed call returns null and throws on unboxing. Every launch goes through this
+        // one, so the default belongs here rather than in each test.
+        runBlocking {
+            whenever(nav3AudioPlayerRouteLauncher.playInVisibleMiniPlayer(any(), any()))
+                .thenReturn(false)
+        }
     }
 
     @Test
@@ -277,6 +285,35 @@ class MegaNavigatorImplTest {
                 name = "song.mp3",
             )
 
+            verify(context, never()).startActivity(any())
+        }
+
+    @Test
+    fun `test that launchMediaPlayer leaves the launch to the mini player when a bar is on screen`() =
+        runTest {
+            val audioFileType = AudioFileTypeInfo(
+                mimeType = "audio/mpeg",
+                extension = "mp3",
+                duration = Duration.ZERO,
+            )
+            whenever(activityLifecycleHandler.getCurrentActivity()).thenReturn(mock<MegaActivity>())
+            whenever(getFileTypeInfoByNameUseCase(any(), any())).thenReturn(audioFileType)
+            whenever(nav3VideoPlayerRouteLauncher.routeOrNull(any())).thenReturn(null)
+            whenever(nav3AudioPlayerRouteLauncher.playInVisibleMiniPlayer(any(), any()))
+                .thenReturn(true)
+
+            underTest.openMediaPlayerActivityFromChat(
+                context = context,
+                contentUri = NodeContentUri.RemoteContentUri(url = "https://mega.nz/file/test", shouldStopHttpSever = false),
+                handle = 1L,
+                messageId = 2L,
+                chatId = 3L,
+                name = "song.mp3",
+            )
+
+            // Neither route is taken: the running session answers the launch and the user stays
+            // on the screen they tapped from.
+            verify(nav3AudioPlayerRouteLauncher, never()).routeOrNull(any())
             verify(context, never()).startActivity(any())
         }
 

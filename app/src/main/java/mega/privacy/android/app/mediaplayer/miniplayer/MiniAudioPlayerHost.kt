@@ -1,12 +1,17 @@
 package mega.privacy.android.app.mediaplayer.miniplayer
 
+import android.app.Activity
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -22,6 +27,15 @@ import mega.privacy.android.feature.mediaplayer.navigation.AudioPlayerScreenNavK
 import mega.privacy.android.feature.mediaplayer.presentation.miniplayer.AudioMiniPlayerRoute
 import mega.privacy.android.navigation.contract.state.LocalNavigationRailVisible
 import mega.privacy.android.shared.original.core.ui.theme.extensions.conditional
+import java.util.UUID
+
+/**
+ * The key a mini player host records its bar under, and that a launch started from [activity]
+ * is matched against. The instance, not the class: two instances of one activity class can be
+ * alive at once, and a launch must be answered by the bar of the screen it came from.
+ */
+internal fun hostKeyOf(activity: Activity): String =
+    "${activity.javaClass.name}@${System.identityHashCode(activity)}"
 
 /**
  * The mini player a host should place: the Compose bar for the revamped player, the Media3
@@ -50,6 +64,8 @@ fun MiniAudioPlayerHost(
         // The Compose bar has to be scoped to an activity to keep one MediaController per host.
         // The Media3 bar needs no activity, so falling back to it keeps the mini player working
         // instead of dropping it silently.
+        // It records no visibility, so a launch started from such a screen matches no record
+        // and opens the full-screen player.
         MiniAudioPlayerView(
             modifier = modifier,
             lifecycleOwner = lifecycleOwner,
@@ -62,20 +78,36 @@ fun MiniAudioPlayerHost(
     val viewModel = hiltViewModel<MiniAudioPlayerHostViewModel>(activity)
     val isComposeBarEnabled by viewModel.isComposeMiniPlayerEnabled.collectAsStateWithLifecycle()
 
+    var isBarOnScreen by remember { mutableStateOf(false) }
+    val reportVisibility: (Boolean) -> Unit = remember(onVisibilityChanged) {
+        { visible ->
+            isBarOnScreen = visible
+            onVisibilityChanged?.invoke(visible)
+        }
+    }
+    val hostKey = remember(activity) { hostKeyOf(activity) }
+    val instanceId = remember { UUID.randomUUID().toString() }
+    // Keyed on the composition, not on the lifecycle: opening a file pushes a destination
+    // before the launch is routed, and that pauses this host, while the bar is still there.
+    DisposableEffect(hostKey, instanceId, isBarOnScreen) {
+        viewModel.onBarVisibilityChanged(hostKey, instanceId, isBarOnScreen)
+        onDispose { viewModel.onBarVisibilityChanged(hostKey, instanceId, visible = false) }
+    }
+
     when (isComposeBarEnabled) {
         null -> Unit
 
         true -> ComposeMiniAudioPlayer(
             activity = activity,
             modifier = modifier,
-            onVisibilityChanged = onVisibilityChanged,
+            onVisibilityChanged = reportVisibility,
             applyNavigationBarsPadding = applyNavigationBarsPadding,
         )
 
         false -> MiniAudioPlayerView(
             modifier = modifier,
             lifecycleOwner = lifecycleOwner,
-            onVisibilityChanged = onVisibilityChanged,
+            onVisibilityChanged = reportVisibility,
             applyNavigationBarsPadding = applyNavigationBarsPadding,
         )
     }

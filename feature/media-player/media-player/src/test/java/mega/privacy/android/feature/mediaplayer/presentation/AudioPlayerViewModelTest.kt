@@ -41,6 +41,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuff
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
+import mega.privacy.android.feature.mediaplayer.data.AudioPlayerCurrentLaunch
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.AudioResumeEvent
@@ -54,6 +55,8 @@ import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUi
 import mega.privacy.android.feature.mediaplayer.presentation.model.PlaybackSpeedSource
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerOption
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerState
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.AUDIO_BROWSE_ADAPTER
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FILE_BROWSER_ADAPTER
 import mega.privacy.mobile.analytics.event.AudioPlayerBack15SecondsEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerForward15SecondsEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerMusicModeEnabledEvent
@@ -76,6 +79,7 @@ import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -121,6 +125,7 @@ class AudioPlayerViewModelTest {
     // Real instance for the same reason as audioResumeEventQueue.
     private lateinit var audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue
     private lateinit var audioPlaybackRetryState: AudioPlaybackRetryState
+    private lateinit var audioPlayerCurrentLaunch: AudioPlayerCurrentLaunch
 
     // Real instance: a stateless formatter, so the tests assert the string the user actually sees.
     private val durationInSecondsTextMapper = DurationInSecondsTextMapper()
@@ -144,6 +149,7 @@ class AudioPlayerViewModelTest {
         audioResumeEventQueue = AudioResumeEventQueue()
         audioPlayerErrorEventQueue = AudioPlayerErrorEventQueue()
         audioPlaybackRetryState = AudioPlaybackRetryState()
+        audioPlayerCurrentLaunch = AudioPlayerCurrentLaunch()
         fakeClockOffsetMillis = 0L
         whenever(getCurrentTimeInMillisUseCase()).thenAnswer {
             mainDispatcherExtension.testDispatcher.scheduler.currentTime + fakeClockOffsetMillis
@@ -168,6 +174,7 @@ class AudioPlayerViewModelTest {
             audioResumeEventQueue = audioResumeEventQueue,
             audioPlayerErrorEventQueue = audioPlayerErrorEventQueue,
             audioPlaybackRetryState = audioPlaybackRetryState,
+            audioPlayerCurrentLaunch = audioPlayerCurrentLaunch,
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             getCurrentTimeInMillisUseCase = getCurrentTimeInMillisUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
@@ -175,6 +182,11 @@ class AudioPlayerViewModelTest {
             defaultDispatcher = UnconfinedTestDispatcher(),
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
+    }
+
+    private fun launchIntent(adapterType: Int): Intent = mock<Intent>().apply {
+        whenever(getBooleanExtra(INTENT_EXTRA_KEY_REBUILD_PLAYLIST, true)).thenReturn(true)
+        whenever(getIntExtra(INTENT_EXTRA_KEY_ADAPTER_TYPE, -1)).thenReturn(adapterType)
     }
 
     /**
@@ -1799,6 +1811,81 @@ class AudioPlayerViewModelTest {
             gatewayPlayerState.emit(audioControllerState(mediaItemCount = 0, isIdle = true))
 
             expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `test that the launch of a session this screen did not start is adopted`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+
+            audioPlayerCurrentLaunch.record(launchIntent(adapterType = AUDIO_BROWSE_ADAPTER))
+            gatewayPlayerState.emit(audioControllerState())
+
+            // The source the track came from is what the player's per-source actions read.
+            val state = awaitItem() as AudioPlayerUiState.Data
+            assertThat(state.currentAdapterType).isEqualTo(AUDIO_BROWSE_ADAPTER)
+        }
+    }
+
+    @Test
+    fun `test that adopting a launch does not start the service again`() = runTest {
+        audioPlayerCurrentLaunch.record(launchIntent(adapterType = AUDIO_BROWSE_ADAPTER))
+        advanceUntilIdle()
+
+        // The service is already playing it; starting it again would rebuild the queue the user
+        // is listening to.
+        verify(gateway, never()).startService(any())
+    }
+
+    @Test
+    fun `test that the launch this screen started is not adopted a second time`() = runTest {
+        underTest.startPlayback(launchIntent(adapterType = FILE_BROWSER_ADAPTER))
+        advanceUntilIdle()
+
+        // Recording the launch must not make the collector apply it again: adopting resolves
+        // the node to pick the player mode, and the second pass would resolve it over.
+        verify(getNodeByHandleUseCase, times(1)).invoke(any(), any())
+    }
+
+    @Test
+    fun `test that the launch this screen starts wins over one recorded before it opened`() =
+        runTest {
+            // A session started from another screen is already recorded when this ViewModel is
+            // built, so the collector has one to adopt before the screen hands over its own.
+            audioPlayerCurrentLaunch.record(launchIntent(adapterType = AUDIO_BROWSE_ADAPTER))
+            createUnderTest()
+
+            underTest.uiState.test {
+                awaitItem() // Loading
+
+                underTest.startPlayback(launchIntent(adapterType = FILE_BROWSER_ADAPTER))
+                gatewayPlayerState.emit(audioControllerState())
+
+                // The screen describes the file the user opened, not the one already playing.
+                assertThat((awaitItem() as AudioPlayerUiState.Data).currentAdapterType)
+                    .isEqualTo(FILE_BROWSER_ADAPTER)
+            }
+            // Adopting the recorded launch must not start the service: that session is running.
+            verify(gateway, times(1)).startService(any())
+        }
+
+    @Test
+    fun `test that a launch recorded later replaces the one this screen started`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            underTest.startPlayback(launchIntent(adapterType = FILE_BROWSER_ADAPTER))
+            gatewayPlayerState.emit(audioControllerState())
+            // The screen describes its own launch first, so the assertion below shows a change
+            // rather than the only value this state ever held.
+            assertThat((awaitItem() as AudioPlayerUiState.Data).currentAdapterType)
+                .isEqualTo(FILE_BROWSER_ADAPTER)
+
+            // Adopting re-maps the state on its own; no further controller emission is needed.
+            audioPlayerCurrentLaunch.record(launchIntent(adapterType = AUDIO_BROWSE_ADAPTER))
+
+            assertThat((awaitItem() as AudioPlayerUiState.Data).currentAdapterType)
+                .isEqualTo(AUDIO_BROWSE_ADAPTER)
         }
     }
 

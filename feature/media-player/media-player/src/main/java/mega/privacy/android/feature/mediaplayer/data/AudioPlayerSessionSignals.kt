@@ -7,20 +7,27 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Session-wide signals the playback service publishes for screens that outlive a session.
+ * Session-wide signals published for screens that outlive a session.
  *
- * `AudioPlayerService` is the only writer. The mini player is the reader: it is composed for as
- * long as its host activity lives, so it sees sessions start and end beneath it and cannot learn
- * either from a MediaController of its own.
+ * `AudioPlayerService` writes the session signals and the mini player reads them: the bar is
+ * composed for as long as its host activity lives, so it sees sessions start and end beneath it
+ * and cannot learn either from a MediaController of its own.
+ *
+ * [isMiniPlayerVisibleIn] runs the other way: each mini player bar records whether it is on
+ * screen, for callers that need to know whether the screen a launch came from can show a change
+ * they are about to make.
  */
 @Singleton
 class AudioPlayerSessionSignals @Inject constructor() {
 
     private val _isDismissed = MutableStateFlow(false)
+
+    private val _visibleMiniPlayerBars = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
 
     private val _sessionStarts = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,
@@ -50,10 +57,35 @@ class AudioPlayerSessionSignals @Inject constructor() {
     val sessionStarts: SharedFlow<Unit> = _sessionStarts.asSharedFlow()
 
     /**
+     * Whether the host identified by [hostKey] currently shows a mini player bar.
+     *
+     * A launch can be handed to the running session instead of the full-screen player, but only
+     * when a bar is there to show it happened. Asked per host because several are alive at
+     * once, in different activities: one shared answer would describe whichever wrote last
+     * rather than the screen the launch came from.
+     */
+    fun isMiniPlayerVisibleIn(hostKey: String): Boolean =
+        _visibleMiniPlayerBars.value[hostKey].isNullOrEmpty().not()
+
+    /**
      * Records that the notification has been swiped away, or that it is showing again.
      */
     fun setDismissed(dismissed: Boolean) {
         _isDismissed.value = dismissed
+    }
+
+    /**
+     * Records whether the bar [instanceId] of the host identified by [hostKey] is on screen.
+     *
+     * Per bar rather than per screen: a screen can place more than one host, and each records
+     * and withdraws only its own id.
+     */
+    fun setMiniPlayerVisible(hostKey: String, instanceId: String, visible: Boolean) {
+        _visibleMiniPlayerBars.update { bars ->
+            val instances = bars[hostKey].orEmpty()
+            val updated = if (visible) instances + instanceId else instances - instanceId
+            if (updated.isEmpty()) bars - hostKey else bars + (hostKey to updated)
+        }
     }
 
     /**

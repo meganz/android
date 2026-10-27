@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -19,6 +20,7 @@ import javax.inject.Inject
 @HiltViewModel
 class MiniAudioPlayerHostViewModel @Inject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val sessionSignals: AudioPlayerSessionSignals,
 ) : ViewModel() {
 
     /**
@@ -43,5 +45,29 @@ class MiniAudioPlayerHostViewModel @Inject constructor(
                 emit(false)
             }
             .stateIn(viewModelScope, SharingStarted.Lazily, null)
+    }
+
+    private val visibleBars = mutableSetOf<Pair<String, String>>()
+
+    /**
+     * Records whether a host's bar is on screen, for callers that hand a launch to the running
+     * session instead of opening the full-screen player.
+     *
+     * One ViewModel serves every host of its activity, so the caller identifies itself: a host
+     * leaving must not withdraw the record of a bar another one still shows.
+     */
+    fun onBarVisibilityChanged(hostKey: String, instanceId: String, visible: Boolean) {
+        val bar = hostKey to instanceId
+        if (visible) visibleBars.add(bar) else visibleBars.remove(bar)
+        sessionSignals.setMiniPlayerVisible(hostKey, instanceId, visible)
+    }
+
+    override fun onCleared() {
+        // Backstop for a composition torn down without disposing. Only this activity's bars.
+        visibleBars.toList().forEach { (hostKey, instanceId) ->
+            sessionSignals.setMiniPlayerVisible(hostKey, instanceId, visible = false)
+        }
+        visibleBars.clear()
+        super.onCleared()
     }
 }

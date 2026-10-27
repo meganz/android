@@ -56,6 +56,15 @@ fun EntryProviderScope<NavKey>.legacyMediaPlayerScreen(
                 return@LaunchedEffect
             }
 
+            // A mini player already on screen takes the launch itself: the track changes and
+            // the user stays where they are. Nothing navigates here, so this transparent
+            // destination has to pop itself; the routes below are replaced by the navigation
+            // they start.
+            if (nav3AudioPlayerRouteLauncher.playInVisibleMiniPlayer(context, intent)) {
+                removeDestination()
+                return@LaunchedEffect
+            }
+
             // Route to the Compose audio player when the revamp flag is on.
             val composeAudioRouteKey = nav3AudioPlayerRouteLauncher.routeOrNull(intent)
             if (composeAudioRouteKey != null) {

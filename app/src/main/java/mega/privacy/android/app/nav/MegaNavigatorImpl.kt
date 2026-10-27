@@ -525,6 +525,9 @@ internal class MegaNavigatorImpl @Inject constructor(
             navigateForSingleActivity(context, videoRouteKey)
             return
         }
+        // Asked before the route is built: tapping another audio file while the bar is on
+        // screen changes the track without taking the user off the screen they are on.
+        if (nav3AudioPlayerRouteLauncher.playInVisibleMiniPlayer(context, intent)) return
         val audioRouteKey = nav3AudioPlayerRouteLauncher.routeOrNull(intent)
         if (audioRouteKey != null) {
             navigateForSingleActivity(context, audioRouteKey)

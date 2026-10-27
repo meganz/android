@@ -100,12 +100,13 @@ import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.IsInTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorStreamOverQuotaEventUseCase
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
+import mega.privacy.android.feature.mediaplayer.data.AudioPlayerCurrentLaunch
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.AudioResumeEvent
 import mega.privacy.android.feature.mediaplayer.data.AudioResumeEventQueue
-import mega.privacy.android.feature.mediaplayer.data.MediaHandleStore
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
+import mega.privacy.android.feature.mediaplayer.data.MediaHandleStore
 import mega.privacy.android.feature.mediaplayer.data.mapper.ExoPlayerRepeatModeMapper
 import mega.privacy.android.feature.mediaplayer.navigation.AudioPlayerScreenNavKey
 import mega.privacy.mobile.analytics.event.AudioPlayerIsActivatedEvent
@@ -209,6 +210,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
 
     @Inject
     lateinit var audioPlaybackRetryState: AudioPlaybackRetryState
+
+    @Inject
+    lateinit var audioPlayerCurrentLaunch: AudioPlayerCurrentLaunch
 
     @Inject
     lateinit var isInTransferOverQuotaUseCase: IsInTransferOverQuotaUseCase
@@ -1552,6 +1556,10 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
 
     override fun onDestroy() {
         isRunning = false
+        // Beside isRunning, because the two say the same thing: this session is over, and the
+        // launch it came from describes nothing. Every way the service ends arrives here, which
+        // the stop paths that reach it through stopSelf() do not.
+        audioPlayerCurrentLaunch.clear()
         forceSaveCurrentPlaybackInfo()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
         startLaunchJob?.cancel()
