@@ -227,8 +227,23 @@ class MegaDatabaseMigrationTest {
         }
     }
 
+    @Test
+    @Throws(IOException::class)
+    fun migrate128To129() {
+        helper.createDatabase(testDatabaseName, 128).close()
+
+        val db =
+            helper.runMigrationsAndValidate(testDatabaseName, 129, true, *MegaDatabase.MIGRATIONS)
+
+        val exception = assertThrows(SQLiteException::class.java) {
+            db.query("SELECT * FROM $TABLE_HOME_PINNED_ITEM").close()
+        }
+        assertThat(exception).hasMessageThat().contains("no such table: $TABLE_HOME_PINNED_ITEM")
+    }
+
     companion object {
         const val TABLE_SYNC_SOLVED_ISSUES = "syncsolvedissues"
+        const val TABLE_HOME_PINNED_ITEM = "home_pinned_item"
         const val TABLE_NON_CONTACTS = "non_contacts"
         const val TABLE_OFFLINE = "offline"
         const val TABLE_NON_CONTACTS_LEGACY = "noncontacts"

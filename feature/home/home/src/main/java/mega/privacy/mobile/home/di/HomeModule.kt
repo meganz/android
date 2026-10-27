@@ -23,6 +23,7 @@ import mega.privacy.mobile.home.presentation.home.widget.domore.item.CameraUploa
 import mega.privacy.mobile.home.presentation.home.widget.domore.item.CreateAlbumDoMoreItem
 import mega.privacy.mobile.home.presentation.home.widget.domore.item.ScanDocumentDoMoreItem
 import mega.privacy.mobile.home.presentation.home.widget.domore.item.ScheduleMeetingDoMoreItem
+import mega.privacy.mobile.home.presentation.home.widget.pinned.PinnedItemsWidget
 import mega.privacy.mobile.home.presentation.home.widget.recents.RecentsWidget
 import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.ViewedLinksWidget
 
@@ -66,6 +67,10 @@ class HomeModule {
     @Provides
     @IntoSet
     fun provideDoMoreWithMegaWidget(widget: DoMoreWithMegaWidget): HomeWidget = widget
+
+    @Provides
+    @IntoSet
+    fun providePinnedItemsWidget(widget: PinnedItemsWidget): HomeWidget = widget
 
     @Provides
     @IntoSet

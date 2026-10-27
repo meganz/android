@@ -7,7 +7,6 @@ import dagger.multibindings.IntoSet
 import mega.privacy.android.domain.usecase.logout.ClearContinueWhereLeftOffDataLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearPasscodeDataLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearPersistedFeatureFlagsLogoutTask
-import mega.privacy.android.domain.usecase.logout.ClearPinnedHomeItemsLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearPlaybackDataLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearRestoreDataLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearViewedLinksLogoutTask
@@ -41,11 +40,6 @@ internal abstract class InternalLogoutModule {
         @Provides
         @IntoSet
         fun provideClearViewedLinksLogoutTask(task: ClearViewedLinksLogoutTask): LogoutTask =
-            task
-
-        @Provides
-        @IntoSet
-        fun provideClearPinnedHomeItemsLogoutTask(task: ClearPinnedHomeItemsLogoutTask): LogoutTask =
             task
 
         @Provides

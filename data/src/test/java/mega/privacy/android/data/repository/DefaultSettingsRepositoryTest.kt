@@ -28,9 +28,7 @@ import mega.privacy.android.domain.entity.media.MediaTimelineSortField
 import mega.privacy.android.domain.entity.media.MediaTimelineSort
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.home.HomeWidgetConfiguration
-import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.home.PinnedHomeItemsSortField
-import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.preference.NavigationItemsPreference
 import mega.privacy.android.domain.entity.preference.SortingPreference
@@ -782,54 +780,6 @@ internal class DefaultSettingsRepositoryTest {
                 assertThat(awaitItem()).isEqualTo(expected)
             }
         }
-
-    @Test
-    fun `test that monitorPinnedHomeItems returns the values from the gateway`() =
-        runTest {
-            val expected = listOf(mock<PinnedHomeItem>())
-            megaLocalRoomGateway.stub {
-                on { monitorPinnedHomeItems() }.thenReturn(flow {
-                    emit(expected)
-                    awaitCancellation()
-                }
-                )
-            }
-
-            underTest.monitorPinnedHomeItems().test {
-                assertThat(awaitItem()).isEqualTo(expected)
-            }
-        }
-
-    @Test
-    fun `test that addPinnedHomeItems delegates to the gateway`() = runTest {
-        val items = listOf(mock<PinnedHomeItem>())
-
-        underTest.addPinnedHomeItems(items)
-
-        verify(megaLocalRoomGateway).insertPinnedHomeItems(items)
-    }
-
-    @Test
-    fun `test that removePinnedHomeItem delegates to the gateway with the node handle`() = runTest {
-        underTest.removePinnedHomeItem(NodeId(123L))
-
-        verify(megaLocalRoomGateway).deletePinnedHomeItem(123L)
-    }
-
-    @Test
-    fun `test that updatePinnedHomeItemName delegates to the gateway with the node handle`() =
-        runTest {
-            underTest.updatePinnedHomeItemName(NodeId(123L), "Renamed")
-
-            verify(megaLocalRoomGateway).updatePinnedHomeItemName(123L, "Renamed")
-        }
-
-    @Test
-    fun `test that clearPinnedHomeItems delegates to the gateway`() = runTest {
-        underTest.clearPinnedHomeItems()
-
-        verify(megaLocalRoomGateway).deleteAllPinnedHomeItems()
-    }
 
     @Test
     fun `test that monitorPinnedItemsSortPreference returns the values from the data store`() =

@@ -22,6 +22,8 @@ import nz.mega.sdk.MegaListAllNodesFilter
 import nz.mega.sdk.MegaLoggerInterface
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaNodeList
+import nz.mega.sdk.MegaPinnedItem
+import nz.mega.sdk.MegaPinnedItemList
 import nz.mega.sdk.MegaPushNotificationSettings
 import nz.mega.sdk.MegaRecentActionBucket
 import nz.mega.sdk.MegaRecentActionBucketList
@@ -4300,4 +4302,46 @@ interface MegaApiGateway {
         maxElements: Int,
         offset: Long,
     ): MegaNodeList?
+
+    /**
+     * Read the items pinned to the Home screen, in the order the user chose.
+     *
+     * The list is on [nz.mega.sdk.MegaRequest.getMegaPinnedItemList] and is owned by the request;
+     * use [pinnedItemListToArray] to keep it past the callback.
+     *
+     * @param listener [MegaRequestListenerInterface]
+     */
+    fun getPinnedItems(listener: MegaRequestListenerInterface)
+
+    /**
+     * Copy the items of a pinned item list so they stay valid after the request is released.
+     *
+     * @param pinnedItemList list read from a [getPinnedItems] request
+     * @return owned copies of the items
+     */
+    fun pinnedItemListToArray(pinnedItemList: MegaPinnedItemList): List<MegaPinnedItem>
+
+    /**
+     * Pin a node to the Home screen.
+     *
+     * @param nodeHandle handle of the node to pin
+     * @param listener [MegaRequestListenerInterface]
+     */
+    fun pinNode(nodeHandle: Long, listener: MegaRequestListenerInterface)
+
+    /**
+     * Unpin a node from the Home screen.
+     *
+     * @param nodeHandle handle of the node to unpin
+     * @param listener [MegaRequestListenerInterface]
+     */
+    fun unpinNode(nodeHandle: Long, listener: MegaRequestListenerInterface)
+
+    /**
+     * Replace the whole set of pinned items. Handles left out are unpinned.
+     *
+     * @param orderedHandles handles to pin, in the order they should be shown
+     * @param listener [MegaRequestListenerInterface]
+     */
+    fun resetPinnedItems(orderedHandles: MegaHandleList, listener: MegaRequestListenerInterface)
 }

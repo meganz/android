@@ -8,12 +8,10 @@ import mega.privacy.android.domain.entity.CallsSoundEnabledState
 import mega.privacy.android.domain.entity.ChatImageQuality
 import mega.privacy.android.domain.entity.VideoQuality
 import mega.privacy.android.domain.entity.home.HomeWidgetConfiguration
-import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.home.PinnedHomeItemsSortField
 import mega.privacy.android.domain.entity.media.MediaTimelineSort
 import mega.privacy.android.domain.entity.meeting.UsersCallLimitReminders
 import mega.privacy.android.domain.entity.meeting.WaitingRoomReminders
-import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.preference.NavigationItemsPreference
 import mega.privacy.android.domain.entity.preference.SortingPreference
@@ -707,40 +705,6 @@ interface SettingsRepository {
      * Typically used on logout to restore the default home layout for the next session.
      */
     suspend fun resetHomeScreenWidgetConfigurations()
-
-    /**
-     * Monitor the pinned home items, ordered oldest-pinned first.
-     *
-     * @return a flow of the list of [PinnedHomeItem]
-     */
-    fun monitorPinnedHomeItems(): Flow<List<PinnedHomeItem>>
-
-    /**
-     * Add pinned home items.
-     *
-     * @param items the [PinnedHomeItem]s to persist
-     */
-    suspend fun addPinnedHomeItems(items: List<PinnedHomeItem>)
-
-    /**
-     * Remove a pinned home item.
-     *
-     * @param nodeId the [NodeId] of the item to remove
-     */
-    suspend fun removePinnedHomeItem(nodeId: NodeId)
-
-    /**
-     * Update the stored name of a pinned home item, preserving its order.
-     *
-     * @param nodeId the [NodeId] of the item
-     * @param name the new name
-     */
-    suspend fun updatePinnedHomeItemName(nodeId: NodeId, name: String)
-
-    /**
-     * Remove all pinned home items.
-     */
-    suspend fun clearPinnedHomeItems()
 
     /**
      * Monitor the persisted sort preference for the pinned home items View-all list.

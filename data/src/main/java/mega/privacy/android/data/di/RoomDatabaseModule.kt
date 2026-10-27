@@ -24,7 +24,6 @@ import mega.privacy.android.data.database.dao.ChatPendingChangesDao
 import mega.privacy.android.data.database.dao.CompletedTransferDao
 import mega.privacy.android.data.database.dao.ContactDao
 import mega.privacy.android.data.database.dao.FolderPreferenceDao
-import mega.privacy.android.data.database.dao.HomePinnedItemDao
 import mega.privacy.android.data.database.dao.HomeWidgetConfigurationDao
 import mega.privacy.android.data.database.dao.LastPageViewedInPdfDao
 import mega.privacy.android.data.database.dao.MediaPlaybackInfoDao
@@ -221,10 +220,6 @@ internal object RoomDatabaseModule {
     @Provides
     fun provideHomeWidgetConfigurationDao(database: MegaDatabase): HomeWidgetConfigurationDao =
         database.homeWidgetConfigurationDao()
-
-    @Provides
-    fun provideHomePinnedItemDao(database: MegaDatabase): HomePinnedItemDao =
-        database.homePinnedItemDao()
 
     @Provides
     @Singleton

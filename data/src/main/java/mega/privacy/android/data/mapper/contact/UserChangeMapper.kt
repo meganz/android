@@ -20,7 +20,7 @@ class UserChangeMapper @Inject constructor() {
         else userChangesMap.filter { (it.key.toLong() and changeFlags) != 0L }.values.toList()
 
     companion object {
-        private val userChangesMap = mapOf(
+        private val userChangesMap: Map<Number, UserChanges> = mapOf(
             MegaUser.CHANGE_TYPE_AUTHRING to UserChanges.AuthenticationInformation,
             MegaUser.CHANGE_TYPE_LSTINT to UserChanges.LastInteractionTimestamp,
             MegaUser.CHANGE_TYPE_AVATAR to UserChanges.Avatar,
@@ -51,6 +51,7 @@ class UserChangeMapper @Inject constructor() {
             MegaUser.CHANGE_TYPE_MY_BACKUPS_FOLDER to UserChanges.MyBackupsFolder,
             MegaUser.CHANGE_TYPE_COOKIE_SETTINGS to UserChanges.CookieSettings,
             MegaUser.CHANGE_TYPE_NO_CALLKIT to UserChanges.NoCallkit,
+            MegaUser.CHANGE_TYPE_PINNED_ITEMS to UserChanges.PinnedItems,
         )
     }
 

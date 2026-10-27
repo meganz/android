@@ -22,6 +22,15 @@ enum class ApiFeatures(
 ) : ApiFeature {
 
     /**
+     * Pinned items widget on the Home screen (server flag `ff_apini`)
+     */
+    PinnedHomeItems(
+        experimentName = "apini",
+        description = "Enable the Pinned items widget on the Home screen",
+        defaultValue = false,
+    ),
+
+    /**
      * Migration tool: entry points that open the mobile-web import from another cloud service
      * (Add menu, empty Cloud Drive, onboarding).
      */

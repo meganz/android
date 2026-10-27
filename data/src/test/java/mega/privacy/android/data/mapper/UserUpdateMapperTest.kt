@@ -121,7 +121,8 @@ class UserUpdateMapperTest {
                 UserChanges.DeviceNames,
                 UserChanges.MyBackupsFolder,
                 UserChanges.CookieSettings,
-                UserChanges.NoCallkit
+                UserChanges.NoCallkit,
+                UserChanges.PinnedItems,
             )
         )
     }
@@ -236,7 +237,7 @@ class UserUpdateMapperTest {
         )
     }
 
-    private val allFlags: Long = listOf(
+    private val allFlags: Long = listOf<Number>(
         MegaUser.CHANGE_TYPE_AUTHRING,
         MegaUser.CHANGE_TYPE_LSTINT,
         MegaUser.CHANGE_TYPE_AVATAR,
@@ -267,6 +268,7 @@ class UserUpdateMapperTest {
         MegaUser.CHANGE_TYPE_MY_BACKUPS_FOLDER,
         MegaUser.CHANGE_TYPE_COOKIE_SETTINGS,
         MegaUser.CHANGE_TYPE_NO_CALLKIT,
+        MegaUser.CHANGE_TYPE_PINNED_ITEMS,
     ).map { it.toLong() }
         .fold(0L) { acc, value -> acc or value }
 }

@@ -42,6 +42,8 @@ import nz.mega.sdk.MegaListAllNodesFilter
 import nz.mega.sdk.MegaLoggerInterface
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaNodeList
+import nz.mega.sdk.MegaPinnedItem
+import nz.mega.sdk.MegaPinnedItemList
 import nz.mega.sdk.MegaPushNotificationSettings
 import nz.mega.sdk.MegaPushNotificationSettingsAndroid
 import nz.mega.sdk.MegaRecentActionBucket
@@ -1774,4 +1776,21 @@ internal class MegaApiFacade @Inject constructor(
         maxElements: Int,
         offset: Long,
     ) = megaApi.listAllNodesByPageAtOffset(filter, order, maxElements, cancelToken, offset)
+
+    override fun getPinnedItems(listener: MegaRequestListenerInterface) =
+        megaApi.getPinnedItems(listener)
+
+    override fun pinnedItemListToArray(pinnedItemList: MegaPinnedItemList): List<MegaPinnedItem> =
+        MegaApiJava.pinnedItemListToArray(pinnedItemList)
+
+    override fun pinNode(nodeHandle: Long, listener: MegaRequestListenerInterface) =
+        megaApi.pinNode(nodeHandle, listener)
+
+    override fun unpinNode(nodeHandle: Long, listener: MegaRequestListenerInterface) =
+        megaApi.unpinNode(nodeHandle, listener)
+
+    override fun resetPinnedItems(
+        orderedHandles: MegaHandleList,
+        listener: MegaRequestListenerInterface,
+    ) = megaApi.resetPinnedItems(orderedHandles, listener)
 }

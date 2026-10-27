@@ -8,7 +8,7 @@ object MegaDatabaseConstant {
     /**
      * Database Version
      */
-    const val DATABASE_VERSION = 128
+    const val DATABASE_VERSION = 129
 
     /**
      * Database Name
@@ -116,7 +116,7 @@ object MegaDatabaseConstant {
     const val TABLE_HOME_WIDGET_CONFIGURATION = "home_widget_configuration"
 
     /**
-     * Table for home pinned items
+     * Table for home pinned items, dropped in version 129
      */
     const val TABLE_HOME_PINNED_ITEM = "home_pinned_item"
 

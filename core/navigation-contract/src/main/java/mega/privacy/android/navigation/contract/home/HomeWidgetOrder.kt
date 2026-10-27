@@ -12,4 +12,5 @@ enum class HomeWidgetOrder {
     ContinueWhereLeftOff,
     DoMoreWithMega,
     ViewedLinks,
+    Pinned,
 }

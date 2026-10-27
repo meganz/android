@@ -12,7 +12,6 @@ import mega.privacy.android.data.database.dao.CameraUploadsRecordDao
 import mega.privacy.android.data.database.dao.ChatPendingChangesDao
 import mega.privacy.android.data.database.dao.CompletedTransferDao
 import mega.privacy.android.data.database.dao.ContactDao
-import mega.privacy.android.data.database.dao.HomePinnedItemDao
 import mega.privacy.android.data.database.dao.HomeWidgetConfigurationDao
 import mega.privacy.android.data.database.dao.LastPageViewedInPdfDao
 import mega.privacy.android.data.database.dao.MediaPlaybackInfoDao
@@ -47,7 +46,6 @@ import mega.privacy.android.data.mapper.chat.ChatRoomPendingChangesModelMapper
 import mega.privacy.android.data.mapper.contact.ContactEntityMapper
 import mega.privacy.android.data.mapper.contact.ContactModelMapper
 import mega.privacy.android.data.mapper.contact.NonContactModelMapper
-import mega.privacy.android.data.mapper.home.HomePinnedItemMapper
 import mega.privacy.android.data.mapper.home.HomeWidgetConfigurationMapper
 import mega.privacy.android.data.mapper.offline.OfflineEntityMapper
 import mega.privacy.android.data.mapper.offline.OfflineModelMapper
@@ -148,8 +146,6 @@ internal class MegaLocalRoomFacadeTest {
     private val transferStateIntMapper = mock<TransferStateIntMapper>()
     private val homeWidgetConfigurationDao = mock<HomeWidgetConfigurationDao>()
     private val homeWidgetConfigurationMapper = mock<HomeWidgetConfigurationMapper>()
-    private val homePinnedItemDao = mock<HomePinnedItemDao>()
-    private val homePinnedItemMapper = mock<HomePinnedItemMapper>()
     private val deviceGateway = mock<DeviceGateway>()
 
     private val testUpdatedAt = 1735689600000L
@@ -198,8 +194,6 @@ internal class MegaLocalRoomFacadeTest {
             transferStateIntMapper = transferStateIntMapper,
             homeWidgetConfigurationDao = { homeWidgetConfigurationDao },
             homeWidgetConfigurationMapper = homeWidgetConfigurationMapper,
-            homePinnedItemDao = { homePinnedItemDao },
-            homePinnedItemMapper = homePinnedItemMapper,
             deviceGateway = deviceGateway,
         )
     }
@@ -240,8 +234,6 @@ internal class MegaLocalRoomFacadeTest {
             transferStateIntMapper,
             homeWidgetConfigurationDao,
             homeWidgetConfigurationMapper,
-            homePinnedItemDao,
-            homePinnedItemMapper,
             deviceGateway,
             offlineDao,
             offlineModelMapper,

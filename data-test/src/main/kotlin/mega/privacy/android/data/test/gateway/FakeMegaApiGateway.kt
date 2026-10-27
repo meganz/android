@@ -43,6 +43,8 @@ import nz.mega.sdk.MegaListAllNodesFilter
 import nz.mega.sdk.MegaLoggerInterface
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaNodeList
+import nz.mega.sdk.MegaPinnedItem
+import nz.mega.sdk.MegaPinnedItemList
 import nz.mega.sdk.MegaPushNotificationSettings
 import nz.mega.sdk.MegaRecentActionBucket
 import nz.mega.sdk.MegaRecentActionBucketList
@@ -3004,4 +3006,51 @@ class FakeMegaApiGateway(
         ) {
             null
         }
+
+    override fun getPinnedItems(listener: MegaRequestListenerInterface) {
+        completeRequest(
+            MegaApiGateway::getPinnedItems,
+            listOf(listener),
+            listener,
+            MegaRequest.TYPE_GET_ATTR_USER,
+            defaultRequest = userAttributeRequest(MegaApiJava.USER_ATTR_PINNED_ITEMS),
+        )
+    }
+
+    /** The native list cannot be read without the SDK, so nothing is copied unless stubbed. */
+    override fun pinnedItemListToArray(pinnedItemList: MegaPinnedItemList): List<MegaPinnedItem> =
+        engine.dispatchBlocking(
+            MegaApiGateway::pinnedItemListToArray,
+            listOf(pinnedItemList),
+        ) { emptyList() }
+
+    override fun pinNode(nodeHandle: Long, listener: MegaRequestListenerInterface) {
+        completeRequest(
+            MegaApiGateway::pinNode,
+            listOf(nodeHandle, listener),
+            listener,
+            MegaRequest.TYPE_SET_ATTR_USER,
+        )
+    }
+
+    override fun unpinNode(nodeHandle: Long, listener: MegaRequestListenerInterface) {
+        completeRequest(
+            MegaApiGateway::unpinNode,
+            listOf(nodeHandle, listener),
+            listener,
+            MegaRequest.TYPE_SET_ATTR_USER,
+        )
+    }
+
+    override fun resetPinnedItems(
+        orderedHandles: MegaHandleList,
+        listener: MegaRequestListenerInterface,
+    ) {
+        completeRequest(
+            MegaApiGateway::resetPinnedItems,
+            listOf(orderedHandles, listener),
+            listener,
+            MegaRequest.TYPE_SET_ATTR_USER,
+        )
+    }
 }

@@ -35,4 +35,12 @@ class UserChangeMapperTest {
         val expectedUserChanges = listOf(UserChanges.AuthenticationInformation, UserChanges.Avatar)
         assertEquals(expectedUserChanges, underTest(changeFlags))
     }
+
+    @Test
+    fun `test that invoke returns PinnedItems when changeFlags has the pinned items bit above 32 bits`() {
+        assertEquals(
+            listOf(UserChanges.PinnedItems),
+            underTest(MegaUser.CHANGE_TYPE_PINNED_ITEMS),
+        )
+    }
 }

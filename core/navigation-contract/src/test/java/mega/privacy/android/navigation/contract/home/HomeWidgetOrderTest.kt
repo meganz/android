@@ -15,6 +15,7 @@ class HomeWidgetOrderTest {
             HomeWidgetOrder.ContinueWhereLeftOff,
             HomeWidgetOrder.DoMoreWithMega,
             HomeWidgetOrder.ViewedLinks,
+            HomeWidgetOrder.Pinned,
         ).inOrder()
     }
 }

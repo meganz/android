@@ -4,7 +4,7 @@ package mega.privacy.android.domain.entity.home
  * Sort fields available for the pinned home items View-all list.
  */
 enum class PinnedHomeItemsSortField {
-    /** User-defined order; backed by insertion order until AND-24149 adds position-based ordering. */
+    /** User-defined order, as stored with the pinned items. */
     Custom,
 
     /** Sort by node name. */

@@ -29,6 +29,7 @@ import mega.privacy.android.data.repository.DefaultLoginRepository
 import mega.privacy.android.data.repository.DefaultMediaPlayerRepository
 import mega.privacy.android.data.repository.DefaultNetworkRepository
 import mega.privacy.android.data.repository.DefaultNotificationsRepository
+import mega.privacy.android.data.repository.DefaultPinnedItemsRepository
 import mega.privacy.android.data.repository.DefaultPushesRepository
 import mega.privacy.android.data.repository.DefaultQRCodeRepository
 import mega.privacy.android.data.repository.DefaultRecentActionsRepository
@@ -132,6 +133,7 @@ import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.repository.NotificationsRepository
 import mega.privacy.android.domain.repository.PermissionRepository
 import mega.privacy.android.domain.repository.PhotosRepository
+import mega.privacy.android.domain.repository.PinnedItemsRepository
 import mega.privacy.android.domain.repository.PushesRepository
 import mega.privacy.android.domain.repository.QRCodeRepository
 import mega.privacy.android.domain.repository.RecentActionsRepository
@@ -191,6 +193,9 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSlideshowRepository(implementation: SlideshowRepositoryImpl): SlideshowRepository
+
+    @Binds
+    abstract fun bindPinnedItemsRepository(implementation: DefaultPinnedItemsRepository): PinnedItemsRepository
 
     @Binds
     abstract fun bindAlbumRepository(repository: DefaultAlbumRepository): AlbumRepository

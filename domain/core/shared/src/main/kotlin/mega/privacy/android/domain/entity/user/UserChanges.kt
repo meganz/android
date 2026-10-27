@@ -187,6 +187,12 @@ sealed class UserChanges {
     data object NoCallkit : UserChanges()
 
     /**
+     * User has new or modified pinned items
+     *
+     */
+    data object PinnedItems : UserChanges()
+
+    /**
      * User has new or modified visibility
      *  @param userVisibility
      */

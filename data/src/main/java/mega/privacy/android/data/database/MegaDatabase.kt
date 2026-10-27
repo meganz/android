@@ -15,7 +15,6 @@ import mega.privacy.android.data.database.dao.ChatPendingChangesDao
 import mega.privacy.android.data.database.dao.CompletedTransferDao
 import mega.privacy.android.data.database.dao.ContactDao
 import mega.privacy.android.data.database.dao.FolderPreferenceDao
-import mega.privacy.android.data.database.dao.HomePinnedItemDao
 import mega.privacy.android.data.database.dao.HomeWidgetConfigurationDao
 import mega.privacy.android.data.database.dao.LastPageViewedInPdfDao
 import mega.privacy.android.data.database.dao.MediaPlaybackInfoDao
@@ -39,7 +38,6 @@ import mega.privacy.android.data.database.entity.CompletedTransferEntity
 import mega.privacy.android.data.database.entity.CompletedTransferEntityLegacy
 import mega.privacy.android.data.database.entity.ContactEntity
 import mega.privacy.android.data.database.entity.FolderPreferenceEntity
-import mega.privacy.android.data.database.entity.HomePinnedItemEntity
 import mega.privacy.android.data.database.entity.HomeWidgetConfigurationEntity
 import mega.privacy.android.data.database.entity.LastPageViewedInPdfEntity
 import mega.privacy.android.data.database.entity.MediaPlaybackInfoEntity
@@ -60,6 +58,7 @@ import mega.privacy.android.data.database.spec.AutoMigrationSpec100to101
 import mega.privacy.android.data.database.spec.AutoMigrationSpec102to103
 import mega.privacy.android.data.database.spec.AutoMigrationSpec118to119
 import mega.privacy.android.data.database.spec.AutoMigrationSpec126to127
+import mega.privacy.android.data.database.spec.AutoMigrationSpec128to129
 import mega.privacy.android.data.database.spec.AutoMigrationSpec73to74
 import mega.privacy.android.data.database.spec.AutoMigrationSpec81to82
 import mega.privacy.android.data.database.spec.AutoMigrationSpec95to96
@@ -84,7 +83,6 @@ import timber.log.Timber
         LastPageViewedInPdfEntity::class,
         MediaPlaybackInfoEntity::class,
         HomeWidgetConfigurationEntity::class,
-        HomePinnedItemEntity::class,
         RecentSearchEntity::class,
         RecentlyUsedTypeEntity::class,
         RecentlyUsedEntity::class,
@@ -140,6 +138,7 @@ import timber.log.Timber
         AutoMigration(123, 124),
         AutoMigration(126, 127, spec = AutoMigrationSpec126to127::class),
         AutoMigration(127, 128),
+        AutoMigration(128, 129, spec = AutoMigrationSpec128to129::class),
     ],
 )
 internal abstract class MegaDatabase : RoomDatabase() {
@@ -175,8 +174,6 @@ internal abstract class MegaDatabase : RoomDatabase() {
     abstract fun mediaPlaybackInfoDao(): MediaPlaybackInfoDao
 
     abstract fun homeWidgetConfigurationDao(): HomeWidgetConfigurationDao
-
-    abstract fun homePinnedItemDao(): HomePinnedItemDao
 
     abstract fun recentSearchDao(): RecentSearchDao
 
