@@ -25,8 +25,9 @@ sealed interface ChatComposerUiState {
     /**
      * The composer of the resolved chat room.
      *
-     * @property canWrite True when the user has the permission to send messages to the chat
-     * room. The composer shows only when this is true.
+     * @property canWrite True when the user can send messages to the chat room now: the
+     * permission of the user allows writing and the app is not in Offline Mode. A message cannot
+     * be sent without a connection, so the composer shows only when this is true.
      * @property title Title of the chat room, for the placeholder of the text field.
      * @property isNoteToSelf True when the chat room is the note to self chat, which has a
      * different placeholder.

@@ -26,6 +26,7 @@ import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.chat.ChatRoomChange
 import mega.privacy.android.domain.entity.chat.Giphy
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.chat.EnableGeolocationUseCase
 import mega.privacy.android.domain.usecase.chat.GetChatMessageUseCase
@@ -43,7 +44,9 @@ import mega.privacy.android.domain.usecase.chat.message.edit.EditLocationMessage
 import mega.privacy.android.domain.usecase.chat.message.edit.EditMessageUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFirstNameUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.DeleteFileUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.composer.recorder.VoiceClipRecordEvent
@@ -54,6 +57,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -78,6 +82,7 @@ class ChatComposerViewModelTest {
     private lateinit var chatRoomUpdates: MutableSharedFlow<ChatRoom>
     private lateinit var pendingChanges: MutableSharedFlow<ChatPendingChanges>
     private lateinit var pausedTransfers: MutableStateFlow<Boolean>
+    private lateinit var isOffline: MutableStateFlow<Boolean>
 
     private val getChatRoomUseCase = mock<GetChatRoomUseCase>()
     private val monitorChatRoomUpdatesUseCase = mock<MonitorChatRoomUpdatesUseCase>()
@@ -99,6 +104,8 @@ class ChatComposerViewModelTest {
     private val deleteFileUseCase = mock<DeleteFileUseCase>()
     private val monitorPausedTransfersUseCase = mock<MonitorPausedTransfersUseCase>()
     private val pauseTransfersQueueUseCase = mock<PauseTransfersQueueUseCase>()
+    private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
 
     @BeforeEach
     fun setUp() {
@@ -106,12 +113,17 @@ class ChatComposerViewModelTest {
         chatRoomUpdates = MutableSharedFlow()
         pendingChanges = MutableSharedFlow(replay = 1)
         pausedTransfers = MutableStateFlow(false)
+        isOffline = MutableStateFlow(false)
         stubChatRoom(chatRoom())
         monitorChatRoomUpdatesUseCase.stub { on { invoke(CHAT_ID) } doReturn chatRoomUpdates }
         getMyUserHandleUseCase.stub { onBlocking { invoke() } doReturn MY_HANDLE }
         monitorChatPendingChangesUseCase.stub { on { invoke(CHAT_ID) } doReturn pendingChanges }
         isGeolocationEnabledUseCase.stub { onBlocking { invoke() } doReturn false }
         monitorPausedTransfersUseCase.stub { on { invoke() } doReturn pausedTransfers }
+        monitorOfflineModeUseCase.stub { on { invoke() } doReturn isOffline }
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doReturn false
+        }
 
         underTest = ChatComposerViewModel(
             getChatRoomUseCase = getChatRoomUseCase,
@@ -134,6 +146,8 @@ class ChatComposerViewModelTest {
             deleteFileUseCase = deleteFileUseCase,
             monitorPausedTransfersUseCase = monitorPausedTransfersUseCase,
             pauseTransfersQueueUseCase = pauseTransfersQueueUseCase,
+            monitorOfflineModeUseCase = monitorOfflineModeUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             applicationScope = applicationScope,
             chatId = CHAT_ID,
         )
@@ -163,6 +177,8 @@ class ChatComposerViewModelTest {
             deleteFileUseCase,
             monitorPausedTransfersUseCase,
             pauseTransfersQueueUseCase,
+            monitorOfflineModeUseCase,
+            getFeatureFlagValueUseCase,
         )
     }
 
@@ -218,6 +234,54 @@ class ChatComposerViewModelTest {
             assertThat(awaitDataState { !it.canWrite }.canWrite).isFalse()
         }
     }
+
+    @ParameterizedTest(name = "offline mode flag {0}, offline {1}")
+    @CsvSource("false,false,true", "false,true,true", "true,false,true", "true,true,false")
+    fun `test that canWrite depends on the offline mode when the user has the permission to write`(
+        isOfflineModeEnabled: Boolean,
+        isAppOffline: Boolean,
+        expected: Boolean,
+    ) = runTest {
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doReturn isOfflineModeEnabled
+        }
+        isOffline.value = isAppOffline
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().canWrite).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    fun `test that canWrite changes when the app goes offline and the offline mode flag is on`() =
+        runTest {
+            getFeatureFlagValueUseCase.stub {
+                onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doReturn true
+            }
+
+            underTest.uiState.test {
+                assertThat(awaitDataState().canWrite).isTrue()
+
+                isOffline.value = true
+                assertThat(awaitDataState { !it.canWrite }.canWrite).isFalse()
+
+                isOffline.value = false
+                assertThat(awaitDataState { it.canWrite }.canWrite).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that canWrite is true when the offline mode flag fails to load and the app is offline`() =
+        runTest {
+            getFeatureFlagValueUseCase.stub {
+                onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doThrow RuntimeException()
+            }
+            isOffline.value = true
+
+            underTest.uiState.test {
+                assertThat(awaitDataState().canWrite).isTrue()
+            }
+        }
 
     @Test
     fun `test that the saved draft is triggered as the text to apply`() = runTest {

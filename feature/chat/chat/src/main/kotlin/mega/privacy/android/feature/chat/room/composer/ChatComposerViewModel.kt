@@ -41,6 +41,7 @@ import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.chat.ChatRoomChange
 import mega.privacy.android.domain.entity.chat.Giphy
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.chat.EnableGeolocationUseCase
@@ -59,7 +60,9 @@ import mega.privacy.android.domain.usecase.chat.message.edit.EditLocationMessage
 import mega.privacy.android.domain.usecase.chat.message.edit.EditMessageUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFirstNameUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.DeleteFileUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.composer.recorder.VoiceClipRecordEvent
@@ -103,6 +106,8 @@ class ChatComposerViewModel @AssistedInject constructor(
     private val deleteFileUseCase: DeleteFileUseCase,
     private val monitorPausedTransfersUseCase: MonitorPausedTransfersUseCase,
     private val pauseTransfersQueueUseCase: PauseTransfersQueueUseCase,
+    private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val chatId: Long,
 ) : ViewModel() {
@@ -142,9 +147,10 @@ class ChatComposerViewModel @AssistedInject constructor(
             if (chatRoom == null) {
                 ChatComposerUiState.Unavailable
             } else {
+                val hasWritePermission = chatRoom.ownPrivilege == ChatRoomPermission.Standard
+                        || chatRoom.ownPrivilege == ChatRoomPermission.Moderator
                 ChatComposerUiState.Data(
-                    canWrite = chatRoom.ownPrivilege == ChatRoomPermission.Standard
-                            || chatRoom.ownPrivilege == ChatRoomPermission.Moderator,
+                    canWrite = hasWritePermission && !settings.isOfflineMode,
                     title = chatRoom.title,
                     isNoteToSelf = chatRoom.isNoteToSelf,
                     editingMessage = editingMessage,
@@ -265,12 +271,34 @@ class ChatComposerViewModel @AssistedInject constructor(
                 Timber.e(it, "Failed to monitor the paused transfers")
                 emit(false)
             },
-    ) { isGeolocationEnabled, areTransfersPaused ->
+        monitorOfflineMode(),
+    ) { isGeolocationEnabled, areTransfersPaused, isOfflineMode ->
         Settings(
             isGeolocationEnabled = isGeolocationEnabled,
             areTransfersPaused = areTransfersPaused,
+            isOfflineMode = isOfflineMode,
         )
     }
+
+    /**
+     * Emits true while the app is offline and Offline Mode is enabled. When the flag is off, the
+     * composer must stay as before, so the app is never in Offline Mode then.
+     */
+    private fun monitorOfflineMode(): Flow<Boolean> = combine(
+        flow {
+            emit(
+                runCatchingCancellable { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) }
+                    .onFailure { Timber.e(it, "Failed to get the offline mode flag") }
+                    .getOrDefault(false)
+            )
+        },
+        monitorOfflineModeUseCase()
+            .catch {
+                Timber.e(it, "Failed to monitor the offline mode")
+                emit(false)
+            },
+    ) { isOfflineModeEnabled, isOffline -> isOfflineModeEnabled && isOffline }
+        .distinctUntilChanged()
 
     private fun monitorEvents(): Flow<Events> = combine(
         merge(
@@ -598,6 +626,7 @@ class ChatComposerViewModel @AssistedInject constructor(
     private data class Settings(
         val isGeolocationEnabled: Boolean,
         val areTransfersPaused: Boolean,
+        val isOfflineMode: Boolean,
     )
 
     private data class Events(
