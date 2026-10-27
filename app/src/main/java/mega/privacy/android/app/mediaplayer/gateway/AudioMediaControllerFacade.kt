@@ -466,6 +466,14 @@ internal class AudioMediaControllerFacade @Inject constructor(
         controller?.stop()
     }
 
+    override fun endSession() {
+        // Routed through the service rather than the controller: Player.stop() leaves the
+        // queue and the session alive, and the mini player stays on screen with it. The
+        // service's own stop command is the path the mini player's close button already
+        // takes, and it ends the session for every screen at once.
+        AudioPlayerService.stopAudioPlayer(context)
+    }
+
     override fun release() {
         if (isReleased) return
         isReleased = true

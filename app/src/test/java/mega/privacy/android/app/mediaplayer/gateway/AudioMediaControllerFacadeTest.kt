@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.app.mediaplayer.service.AudioPlayerService
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.feature.mediaplayer.data.AudioQueueItemFactory
 import mega.privacy.android.feature.mediaplayer.data.MediaHandleStore
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -61,6 +63,27 @@ internal class AudioMediaControllerFacadeTest {
         // The session connection cannot be established in a JVM test, so the controller is
         // attached directly to exercise the listener translation.
         underTest.controller = controller
+    }
+
+    @Test
+    fun `test that endSession goes through the service rather than stopping the controller`() {
+        // The service only accepts commands while it runs, which it does whenever there is a
+        // session to end.
+        val wasRunning = AudioPlayerService.isRunning
+        AudioPlayerService.isRunning = true
+        try {
+            underTest.endSession()
+        } finally {
+            AudioPlayerService.isRunning = wasRunning
+        }
+
+        // The command reaches the service, which is what ends the session for every screen.
+        // The intent's action is not asserted: this is a plain JVM test, where the stubbed
+        // android.jar drops what is written to an Intent.
+        verify(context).startService(any())
+        // Player.stop() would leave the queue and the session alive, and the mini player on
+        // screen with them, which is the whole reason this does not use the controller.
+        verify(controller, never()).stop()
     }
 
     @ParameterizedTest(name = "reason={0} -> lastItemTransitionWasAuto={1}")

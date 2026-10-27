@@ -993,8 +993,15 @@ class AudioPlayerViewModel @Inject constructor(
         Analytics.tracker.trackEvent(AudioPlayerQueueButtonPressedEvent)
     }
 
-    fun stopPlayer() {
-        gateway.stop()
+    /**
+     * Finishes playback for good, as confirming the error dialog does.
+     *
+     * [AudioMediaControllerGateway.stop] is not enough here: it keeps the queue and the session,
+     * so the mini player stays on screen pointing at a file the user has just been told cannot
+     * be opened.
+     */
+    fun endSession() {
+        gateway.endSession()
     }
 
     override fun onCleared() {

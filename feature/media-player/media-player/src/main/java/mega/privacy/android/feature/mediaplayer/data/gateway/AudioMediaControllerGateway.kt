@@ -55,8 +55,26 @@ interface AudioMediaControllerGateway {
     /** Enables or disables shuffle mode. */
     fun setShuffleEnabled(enabled: Boolean)
 
-    /** Stops playback without releasing the player. */
+    /**
+     * Stops playback and keeps the session.
+     *
+     * The queue and the playback position survive, so a later play press resumes where this
+     * left off. That is what an interruption needs — running out of transfer quota, for one,
+     * where playback must stop but the user is expected to come back to it.
+     *
+     * Use [endSession] to finish playback for good; this call leaves the session running and
+     * the mini player on screen.
+     */
     fun stop()
+
+    /**
+     * Ends the playback session: playback stops, the queue goes, and the service and its
+     * notification follow.
+     *
+     * This is what closing the player means. Every screen bound to the session, the mini
+     * player included, goes away with it, which [stop] alone does not do.
+     */
+    fun endSession()
 
     /** Sets the playback speed. A value of `1.0` is normal speed. */
     fun setPlaybackSpeed(speed: Float)

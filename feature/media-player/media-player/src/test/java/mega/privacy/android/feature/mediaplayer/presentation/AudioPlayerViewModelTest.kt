@@ -270,6 +270,14 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
+    fun `test that endSession ends the session rather than only stopping playback`() = runTest {
+        underTest.endSession()
+
+        verify(gateway).endSession()
+        verify(gateway, never()).stop()
+    }
+
+    @Test
     fun `test that skipToNext calls skipToNext on gateway`() = runTest {
         underTest.skipToNext()
         verify(gateway).skipToNext()
