@@ -143,5 +143,6 @@ object SettingsItem : NavDrawerItem.Account(
     destination = LegacySettingsNavKey(null),
     icon = IconPack.Medium.Thin.Outline.GearSix,
     title = sharedR.string.general_settings,
+    offlineFeature = ApiFeatures.OfflineModeMenusPhase1,
     analyticsEventIdentifier = MyMenuSettingsNavigationItemEvent,
 )

@@ -37,7 +37,8 @@ class SettingsActivity : BaseActivity(),
         enableEdgeToEdgeAndConsumeInsets()
         super.onCreate(savedInstanceState)
         appContainerWrapper.setPasscodeCheck(passCodeFacade)
-        if (shouldRefreshSessionDueToSDK(true)) return
+        val isOfflineMode = intent.getBooleanExtra(EXTRA_OFFLINE_MODE, false)
+        if (!isOfflineMode && shouldRefreshSessionDueToSDK(true)) return
         setContentView(R.layout.settings_activity)
         setSupportActionBar(findViewById(R.id.settings_toolbar))
         if (savedInstanceState == null) {
@@ -108,10 +109,21 @@ class SettingsActivity : BaseActivity(),
         } ?: false
 
     companion object {
-        fun getIntent(context: Context, targetPreference: TargetPreference?): Intent {
+        /**
+         * Extra carrying whether the app is offline with Offline Mode Phase 1 enabled, which
+         * keeps the screen from refreshing a session it cannot refresh.
+         */
+        const val EXTRA_OFFLINE_MODE = "extra_offline_mode"
+
+        fun getIntent(
+            context: Context,
+            targetPreference: TargetPreference?,
+            isOfflineMode: Boolean = false,
+        ): Intent {
             return Intent(context, SettingsActivity::class.java).apply {
                 putExtra(INITIAL_PREFERENCE, targetPreference?.preferenceId)
                 putExtra(NAVIGATE_TO_INITIAL_PREFERENCE, targetPreference?.requiresNavigation)
+                putExtra(EXTRA_OFFLINE_MODE, isOfflineMode)
             }
         }
     }

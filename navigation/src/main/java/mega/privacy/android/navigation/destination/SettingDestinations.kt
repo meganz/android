@@ -4,12 +4,13 @@ import android.os.Parcelable
 import androidx.navigation3.runtime.NavKey
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
+import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 import mega.privacy.android.navigation.settings.arguments.TargetPreference
 
 @Serializable
 data class LegacySettingsNavKey(
     val targetPreference: TargetPreference?,
-) : NavKey
+) : NoNodeNavKey
 
 /**
  * Preference key of the switch that auto-accepts contact requests received through the user's
