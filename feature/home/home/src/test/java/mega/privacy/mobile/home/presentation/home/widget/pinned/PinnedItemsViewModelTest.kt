@@ -13,7 +13,6 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
-import mega.privacy.android.domain.usecase.home.RemovePinnedHomeItemUseCase
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -33,27 +32,21 @@ class PinnedItemsViewModelTest {
 
     private val monitorPinnedHomeItemsUseCase = mock<MonitorPinnedHomeItemsUseCase>()
     private val addPinnedHomeItemsUseCase = mock<AddPinnedHomeItemsUseCase>()
-    private val removePinnedHomeItemUseCase = mock<RemovePinnedHomeItemUseCase>()
     private val fileTypeIconMapper = mock<FileTypeIconMapper>()
 
     @BeforeEach
     fun setUp() {
+        whenever(fileTypeIconMapper(any(), any())).thenReturn(ICON)
         underTest = PinnedItemsViewModel(
             monitorPinnedHomeItemsUseCase = monitorPinnedHomeItemsUseCase,
             addPinnedHomeItemsUseCase = addPinnedHomeItemsUseCase,
-            removePinnedHomeItemUseCase = removePinnedHomeItemUseCase,
             fileTypeIconMapper = fileTypeIconMapper,
         )
     }
 
     @AfterEach
     fun tearDown() {
-        reset(
-            monitorPinnedHomeItemsUseCase,
-            addPinnedHomeItemsUseCase,
-            removePinnedHomeItemUseCase,
-            fileTypeIconMapper,
-        )
+        reset(monitorPinnedHomeItemsUseCase, addPinnedHomeItemsUseCase, fileTypeIconMapper)
     }
 
     @Test
@@ -64,7 +57,6 @@ class PinnedItemsViewModelTest {
     @Test
     fun `test that uiState shows the pinned items that have a node`() = runTest {
         val fileNode = fileNode(1L)
-        whenever(fileTypeIconMapper(any(), any())).thenReturn(ICON)
         stubPinnedItems(
             listOf(
                 pinnedItem(1L, node = fileNode, isAccessible = false),
@@ -82,6 +74,31 @@ class PinnedItemsViewModelTest {
                     isAccessible = false,
                 )
             )
+        }
+    }
+
+    @Test
+    fun `test that uiState shows at most four items in pinned order`() = runTest {
+        stubPinnedItems((1L..5L).map { pinnedItem(it, node = fileNode(it)) })
+
+        underTest.uiState.test {
+            assertThat(awaitLoaded().items.map { it.nodeId }).containsExactly(
+                NodeId(1L), NodeId(2L), NodeId(3L), NodeId(4L),
+            ).inOrder()
+        }
+    }
+
+    @Test
+    fun `test that items without a node do not take a visible slot`() = runTest {
+        stubPinnedItems(
+            listOf(pinnedItem(1L, node = null)) +
+                    (2L..5L).map { pinnedItem(it, node = fileNode(it)) }
+        )
+
+        underTest.uiState.test {
+            assertThat(awaitLoaded().items.map { it.nodeId }).containsExactly(
+                NodeId(2L), NodeId(3L), NodeId(4L), NodeId(5L),
+            ).inOrder()
         }
     }
 
@@ -114,22 +131,6 @@ class PinnedItemsViewModelTest {
         verify(addPinnedHomeItemsUseCase).invoke(listOf(NodeId(1L)))
     }
 
-    @Test
-    fun `test that onUnpinClicked unpins the node`() = runTest {
-        underTest.onUnpinClicked(NodeId(1L))
-
-        verify(removePinnedHomeItemUseCase).invoke(NodeId(1L))
-    }
-
-    @Test
-    fun `test that onUnpinClicked does not crash when unpinning fails`() = runTest {
-        whenever(removePinnedHomeItemUseCase(any())).thenThrow(RuntimeException())
-
-        underTest.onUnpinClicked(NodeId(1L))
-
-        verify(removePinnedHomeItemUseCase).invoke(NodeId(1L))
-    }
-
     private fun stubPinnedItems(items: List<PinnedHomeItem>) {
         monitorPinnedHomeItemsUseCase.stub {
             on { invoke() } doReturn flow {
@@ -149,7 +150,7 @@ class PinnedItemsViewModelTest {
 
     private fun fileNode(handle: Long) = mock<TypedFileNode> {
         on { this.id } doReturn NodeId(handle)
-        on { this.name } doReturn "file.pdf"
+        on { this.name } doReturn "file$handle.pdf"
         on { this.type } doReturn PdfFileTypeInfo
     }
 

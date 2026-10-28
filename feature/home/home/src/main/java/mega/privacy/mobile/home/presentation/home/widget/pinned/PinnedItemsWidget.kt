@@ -1,12 +1,8 @@
 package mega.privacy.mobile.home.presentation.home.widget.pinned
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,23 +10,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mega.android.core.ui.components.MegaText
-import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.list.GenericListItem
 import mega.android.core.ui.model.LocalizedText
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
-import mega.android.core.ui.theme.values.IconColor
-import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.core.nodecomponents.action.HandleNodeAction3
 import mega.privacy.android.core.nodecomponents.action.NodeSourceData
 import mega.privacy.android.domain.entity.Feature
@@ -40,7 +33,8 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.feature.home.R
+import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
@@ -50,7 +44,11 @@ import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.PinToHomeNavKey
 import mega.privacy.android.shared.nodes.components.NodeThumbnailView
 import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
+import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFolderNode
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyAction
+import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyView
+import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetHeader
 import javax.inject.Inject
 
 /**
@@ -65,7 +63,7 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
     override val feature: Feature = ApiFeatures.PinnedHomeItems
 
     override suspend fun getWidgetName() =
-        LocalizedText.Literal(PINNED_SECTION_HEADER)
+        LocalizedText.StringRes(sharedR.string.home_widget_pinned_section_header)
 
     @Composable
     override fun DisplayWidget(
@@ -106,7 +104,9 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
 
         PinnedItemsView(
             uiState = uiState,
-            onAddClicked = { navigationHandler.navigate(PinToHomeNavKey) },
+            onChooseItemsClicked = { navigationHandler.navigate(PinToHomeNavKey) },
+            // TODO AND-24110: open the View all page once it exists
+            onViewAllClicked = {},
             onItemClicked = { item ->
                 when (val node = item.node) {
                     is TypedFolderNode -> navigationHandler.navigate(
@@ -117,7 +117,6 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
                     else -> Unit
                 }
             },
-            onUnpinClicked = { viewModel.onUnpinClicked(it.nodeId) },
             modifier = modifier,
         )
 
@@ -137,17 +136,31 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
 @Composable
 internal fun PinnedItemsView(
     uiState: PinnedItemsUiState,
-    onAddClicked: () -> Unit,
+    onChooseItemsClicked: () -> Unit,
+    onViewAllClicked: () -> Unit,
     onItemClicked: (PinnedItemUiItem) -> Unit,
-    onUnpinClicked: (PinnedItemUiItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        PinnedItemsHeader(onAddClicked = onAddClicked)
+        HomeWidgetHeader(
+            title = stringResource(sharedR.string.home_widget_pinned_section_header),
+            // View all is the only place to unpin, so it must be reachable whenever items exist.
+            showChevron = uiState.items.isNotEmpty(),
+            onClick = onViewAllClicked,
+        )
 
         when {
             uiState.isLoading -> Unit
-            uiState.items.isEmpty() -> PinnedItemsEmptyView(onAddClicked = onAddClicked)
+            uiState.items.isEmpty() -> HomeWidgetEmptyView(
+                text = stringResource(sharedR.string.home_widget_pinned_empty_state),
+                illustration = R.drawable.illustration_pinned_items,
+                action = HomeWidgetEmptyAction(
+                    text = stringResource(sharedR.string.home_pinned_choose_files_and_folders),
+                    onClick = onChooseItemsClicked,
+                ),
+                modifier = Modifier.testTag(PINNED_ITEMS_EMPTY_TEST_TAG),
+            )
+
             else -> uiState.items.forEach { item ->
                 GenericListItem(
                     modifier = Modifier
@@ -168,23 +181,10 @@ internal fun PinnedItemsView(
                             text = item.node.name,
                             overflow = TextOverflow.MiddleEllipsis,
                             maxLines = 1,
-                            style = AppTheme.typography.bodyLarge,
+                            style = AppTheme.typography.bodyMedium,
                         )
                     },
                     subtitle = {},
-                    trailingElement = {
-                        IconButton(
-                            onClick = { onUnpinClicked(item) },
-                            modifier = Modifier.testTag(PINNED_ITEMS_UNPIN_TEST_TAG),
-                        ) {
-                            MegaIcon(
-                                imageVector = IconPack.Medium.Thin.Outline.MinusCircle,
-                                contentDescription = PINNED_UNPIN,
-                                tint = IconColor.Secondary,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    },
                     onClickListener = { if (item.isAccessible) onItemClicked(item) },
                 )
             }
@@ -192,59 +192,30 @@ internal fun PinnedItemsView(
     }
 }
 
-@Composable
-private fun PinnedItemsHeader(onAddClicked: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MegaText(
-            text = PINNED_SECTION_HEADER,
-            style = AppTheme.typography.titleMedium.copy(fontSize = 18.sp),
-            modifier = Modifier
-                .weight(1f)
-                .testTag(PINNED_ITEMS_TITLE_TEST_TAG),
-        )
-        IconButton(
-            onClick = onAddClicked,
-            modifier = Modifier.testTag(PINNED_ITEMS_ADD_TEST_TAG),
-        ) {
-            MegaIcon(
-                imageVector = IconPack.Medium.Thin.Outline.Plus,
-                contentDescription = stringResource(sharedR.string.home_pinned_choose_files_and_folders),
-                tint = IconColor.Secondary,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PinnedItemsEmptyView(onAddClicked: () -> Unit) {
-    MegaText(
-        text = stringResource(sharedR.string.home_pinned_choose_files_and_folders),
-        style = AppTheme.typography.titleSmall,
-        textColor = TextColor.Accent,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onAddClicked)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag(PINNED_ITEMS_EMPTY_TEST_TAG),
-    )
-}
-
 private const val DISABLED_ALPHA = 0.38f
 
-// TODO AND-23931: replace with strings_shared entries once the copy is confirmed
-private const val PINNED_SECTION_HEADER = "Pinned"
-
-// TODO AND-23931: replace with a strings_shared entry once the copy is confirmed
-private const val PINNED_UNPIN = "Unpin"
-
-internal const val PINNED_ITEMS_TITLE_TEST_TAG = "pinned_items_widget:title"
-internal const val PINNED_ITEMS_ADD_TEST_TAG = "pinned_items_widget:add"
 internal const val PINNED_ITEMS_EMPTY_TEST_TAG = "pinned_items_widget:empty"
 internal const val PINNED_ITEMS_ITEM_TEST_TAG = "pinned_items_widget:item"
-internal const val PINNED_ITEMS_UNPIN_TEST_TAG = "pinned_items_widget:unpin"
+
+@CombinedThemePreviews
+@Composable
+private fun PinnedItemsViewPreview() {
+    AndroidThemeForPreviews {
+        PinnedItemsView(
+            uiState = PinnedItemsUiState(
+                items = listOf(
+                    PinnedItemUiItem(
+                        nodeId = NodeId(1L),
+                        node = previewTypedFolderNode(id = 1L, name = "Clients"),
+                        iconRes = IconPackR.drawable.ic_folder_medium_solid,
+                        isAccessible = true,
+                    ),
+                ),
+                isLoading = false,
+            ),
+            onChooseItemsClicked = {},
+            onViewAllClicked = {},
+            onItemClicked = {},
+        )
+    }
+}

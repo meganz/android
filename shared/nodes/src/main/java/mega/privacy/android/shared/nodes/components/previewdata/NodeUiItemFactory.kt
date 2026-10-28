@@ -142,13 +142,16 @@ fun previewFileNodeUiItem(
     isFolderNode = false,
 ) as NodeViewItem<TypedNode>
 
-private fun previewTypedFolderNode(
-    id: Long,
-    name: String,
-    childFolderCount: Int,
-    childFileCount: Int,
-    isShared: Boolean,
-    isIncomingShare: Boolean,
+/**
+ * Returns a [TypedFolderNode] with sample data for previews and screenshot tests that render a node.
+ */
+fun previewTypedFolderNode(
+    id: Long = 1L,
+    name: String = "Sample Folder $id",
+    childFolderCount: Int = 2,
+    childFileCount: Int = 5,
+    isShared: Boolean = false,
+    isIncomingShare: Boolean = false,
 ): TypedFolderNode =
     object : TypedFolderNode {
         override val isInRubbishBin = false

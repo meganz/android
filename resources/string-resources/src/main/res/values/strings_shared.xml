@@ -2782,6 +2782,10 @@
     <string name="home_widget_viewed_links_clear_history_success_message">Viewed links history has been cleared</string>
     <!-- Empty state message for the viewed links home widget -->
     <string name="home_widget_viewed_links_empty_state">Viewed links will appear here</string>
+    <!-- Home widget section header for the files and folders the user pinned to Home -->
+    <string name="home_widget_pinned_section_header">Pinned items</string>
+    <!-- Empty state message for the pinned items home widget, shown above the "Choose files & folders" link -->
+    <string name="home_widget_pinned_empty_state">Your pinned files and folders</string>
     <!-- New strings for AND-23293 -->
     <string name="home_cwlo_empty_state">Items you left unfinished will appear here</string>
     <!-- Title of the guest banner shown on the folder link screen prompting unauthenticated users to save the folder to their MEGA cloud -->

@@ -9,8 +9,8 @@ enum class HomeWidgetOrder {
     MyAccount,
     Banner,
     Recents,
+    Pinned,
     ContinueWhereLeftOff,
     DoMoreWithMega,
     ViewedLinks,
-    Pinned,
 }

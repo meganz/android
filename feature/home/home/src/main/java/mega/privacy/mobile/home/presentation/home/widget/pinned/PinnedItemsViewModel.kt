@@ -12,7 +12,6 @@ import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
-import mega.privacy.android.domain.usecase.home.RemovePinnedHomeItemUseCase
 import mega.privacy.android.shared.nodes.extension.getIcon
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import timber.log.Timber
@@ -22,14 +21,16 @@ import javax.inject.Inject
 internal class PinnedItemsViewModel @Inject constructor(
     private val monitorPinnedHomeItemsUseCase: MonitorPinnedHomeItemsUseCase,
     private val addPinnedHomeItemsUseCase: AddPinnedHomeItemsUseCase,
-    private val removePinnedHomeItemUseCase: RemovePinnedHomeItemUseCase,
     private val fileTypeIconMapper: FileTypeIconMapper,
 ) : ViewModel() {
 
     val uiState: StateFlow<PinnedItemsUiState> by lazy(LazyThreadSafetyMode.NONE) {
         monitorPinnedHomeItemsUseCase()
             .map { items ->
-                PinnedItemsUiState(items = items.mapNotNull { it.toUiItem() }, isLoading = false)
+                PinnedItemsUiState(
+                    items = items.mapNotNull { it.toUiItem() }.take(MAX_VISIBLE_ITEMS),
+                    isLoading = false,
+                )
             }
             .catch { e ->
                 Timber.e(e, "Failed to load pinned items")
@@ -45,13 +46,6 @@ internal class PinnedItemsViewModel @Inject constructor(
         }
     }
 
-    fun onUnpinClicked(nodeId: NodeId) {
-        viewModelScope.launch {
-            runCatching { removePinnedHomeItemUseCase(nodeId) }
-                .onFailure { Timber.e(it, "Failed to unpin item") }
-        }
-    }
-
     // Without a node the SDK reports no name or type, so there is nothing to render.
     private fun PinnedHomeItem.toUiItem() = node?.let {
         PinnedItemUiItem(
@@ -60,5 +54,12 @@ internal class PinnedItemsViewModel @Inject constructor(
             iconRes = it.getIcon(fileTypeIconMapper),
             isAccessible = isAccessible,
         )
+    }
+
+    companion object {
+        /**
+         * The widget shows this many items; the rest are on the View all page.
+         */
+        const val MAX_VISIBLE_ITEMS = 4
     }
 }

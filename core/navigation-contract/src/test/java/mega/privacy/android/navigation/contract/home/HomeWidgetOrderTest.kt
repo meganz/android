@@ -12,10 +12,10 @@ class HomeWidgetOrderTest {
             HomeWidgetOrder.MyAccount,
             HomeWidgetOrder.Banner,
             HomeWidgetOrder.Recents,
+            HomeWidgetOrder.Pinned,
             HomeWidgetOrder.ContinueWhereLeftOff,
             HomeWidgetOrder.DoMoreWithMega,
             HomeWidgetOrder.ViewedLinks,
-            HomeWidgetOrder.Pinned,
         ).inOrder()
     }
 }
