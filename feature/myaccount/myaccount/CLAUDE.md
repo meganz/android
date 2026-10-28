@@ -25,6 +25,7 @@ Follows the global Clean Architecture / Hilt / Compose conventions in the root `
 - **Use Cases**: None defined here — all consumed from `:domain`.
 - **Repositories / Gateways / Data sources**: None — this module has no data layer.
 - **Navigation**: No NavKeys/Destinations. Integrates via the `HomeWidget` contract from `:core:navigation-contract`; `MyAccountHomeWidget` implements `HomeWidget` and is contributed `@IntoSet` in `MyAccountModule`. It navigates through the `NavigationHandler` passed into `DisplayWidget`.
+- **Settings item**: `MyAccountHeaderSettingsItem` is the My account header of the Compose settings landing screen. `MyAccountModule` binds it as the single `@MyAccountSettingsItem SettingsItem` (not into a set). It gets `MyAccountSettingsItemViewModel` with `hiltViewModel(key = key)`, and a click navigates to `MyAccountNavKey`.
 - **UI**: `MyAccountHomeWidget` (`HomeWidget` impl, hosts `hiltViewModel`), `MyAccountWidget` (stateless Compose content + shimmer/loading state), and view helpers `AvatarView`, `MyAccountHorizontalProgressBar`.
 - **Mappers**: `AvatarContentMapper` (fun interface, impl `AvatarContentMapperImpl`), `AccountTypeNameMapper` (a `SharedStringResourceProvider<AccountType?>`), `QuotaLevelMapper`. Bound via `AvatarMapperModule` / `AccountTypeNameMapperModule`.
 
