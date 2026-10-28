@@ -527,29 +527,6 @@ class SqliteDatabaseHandler @Inject constructor(
     }
 
     /**
-     * Set an integer value into the database.
-     *
-     * @param tableName  Name of the database's table.
-     * @param columnName Name of the table's column.
-     * @param value      Value to set.
-     */
-    private fun setIntValue(tableName: String, columnName: String, value: Int) {
-        setStringValue(tableName, columnName, value.toString())
-    }
-
-    /**
-     * Get an integer value from the database.
-     *
-     * @param tableName    Name of the database's table.
-     * @param columnName   Name of the table's column.
-     * @param defaultValue Default value to return if no result found.
-     * @return Integer value selected from the database.
-     */
-    private fun getIntValue(tableName: String, columnName: String, defaultValue: Int): Int =
-        getStringValue(tableName, columnName, defaultValue.toString())?.toIntOrNull()
-            ?: defaultValue
-
-    /**
      * Set a String value into the database.
      *
      * @param tableName  Name of the database's table.
@@ -689,78 +666,6 @@ class SqliteDatabaseHandler @Inject constructor(
             return true
         }
 
-    override fun setLastPublicHandle(handle: Long) {
-        val selectQuery = "SELECT * FROM $TABLE_ATTRIBUTES"
-        val values = ContentValues()
-        try {
-            readableDatabase.query(selectQuery).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val UPDATE_ATTRIBUTES_TABLE =
-                        "UPDATE $TABLE_ATTRIBUTES SET $KEY_LAST_PUBLIC_HANDLE= '${encrypt(handle.toString())}' WHERE $KEY_ID = '1'"
-                    writableDatabase.execSQL(UPDATE_ATTRIBUTES_TABLE)
-                } else {
-                    values.put(KEY_LAST_PUBLIC_HANDLE, encrypt(handle.toString()))
-                    writableDatabase.insert(TABLE_ATTRIBUTES, SQLiteDatabase.CONFLICT_NONE, values)
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Exception opening or managing DB cursor")
-        }
-    }
-
-    override fun setLastPublicHandleTimeStamp(lastPublicHandleTimeStamp: Long) {
-        val selectQuery = "SELECT * FROM $TABLE_ATTRIBUTES"
-        val values = ContentValues()
-        try {
-            readableDatabase.query(selectQuery).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val UPDATE_ATTRIBUTE_TABLE =
-                        "UPDATE $TABLE_ATTRIBUTES SET $KEY_LAST_PUBLIC_HANDLE_TIMESTAMP= '${
-                            encrypt(lastPublicHandleTimeStamp.toString())
-                        }' WHERE $KEY_ID = '1'"
-                    writableDatabase.execSQL(UPDATE_ATTRIBUTE_TABLE)
-                } else {
-                    values.put(
-                        KEY_LAST_PUBLIC_HANDLE_TIMESTAMP,
-                        encrypt(lastPublicHandleTimeStamp.toString())
-                    )
-                    writableDatabase.insert(TABLE_ATTRIBUTES, SQLiteDatabase.CONFLICT_NONE, values)
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Exception opening or managing DB cursor")
-        }
-    }
-
-    override fun setLastPublicHandleTimeStamp() {
-        Timber.d("setLastPublicHandleTimeStamp")
-        val lastPublicHandleTimeStamp = System.currentTimeMillis() / 1000
-        setLastPublicHandleTimeStamp(lastPublicHandleTimeStamp)
-    }
-    /**
-     * Get the last public handle type value from the database.
-     *
-     * @return Last public handle type value.
-     */
-    /**
-     * Set the last public handle type value into the database.
-     *
-     * @param lastPublicHandleType Last public handle type value.
-     */
-    override var lastPublicHandleType: Int
-        get() {
-            Timber.i("Getting the last public handle type from DB")
-            return getIntValue(
-                TABLE_ATTRIBUTES,
-                KEY_LAST_PUBLIC_HANDLE_TYPE,
-                MegaApiJava.AFFILIATE_TYPE_INVALID
-            )
-        }
-        set(lastPublicHandleType) {
-            Timber.i("Setting the last public handle type in the DB")
-            setIntValue(TABLE_ATTRIBUTES, KEY_LAST_PUBLIC_HANDLE_TYPE, lastPublicHandleType)
-        }
-
     /**
      * Get the status of the transfer queue.
      *
@@ -788,29 +693,8 @@ class SqliteDatabaseHandler @Inject constructor(
     }
 
     override fun clearAttributes() {
-        var lastPublicHandle: Long
-        var lastPublicHandleTimeStamp: Long = -1
-        var lastPublicHandleType = MegaApiJava.AFFILIATE_TYPE_INVALID
-        try {
-            val attributes = attributes
-            lastPublicHandle = attributes!!.lastPublicHandle
-            lastPublicHandleTimeStamp = attributes.lastPublicHandleTimeStamp
-            lastPublicHandleType = attributes.lastPublicHandleType
-        } catch (e: Exception) {
-            Timber.w(e, "EXCEPTION getting last public handle info.")
-            lastPublicHandle = MegaApiJava.INVALID_HANDLE
-        }
         writableDatabase.execSQL("DROP TABLE IF EXISTS $TABLE_ATTRIBUTES")
         legacyDatabaseMigration.onCreate(writableDatabase)
-        if (lastPublicHandle != MegaApiJava.INVALID_HANDLE) {
-            try {
-                setLastPublicHandle(lastPublicHandle)
-                setLastPublicHandleTimeStamp(lastPublicHandleTimeStamp)
-                this.lastPublicHandleType = lastPublicHandleType
-            } catch (e: Exception) {
-                Timber.w(e, "EXCEPTION saving last public handle info.")
-            }
-        }
     }
 
     override fun clearContacts() {

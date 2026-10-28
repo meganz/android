@@ -10,7 +10,6 @@ import kotlinx.coroutines.test.setMain
 import mega.privacy.android.data.constant.CacheFolderConstant
 import mega.privacy.android.data.gateway.CacheGateway
 import mega.privacy.android.data.gateway.FileGateway
-import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.mapper.ScannedContactLinkResultMapper
@@ -36,7 +35,6 @@ class DefaultQRCodeRepositoryTest {
     private val cacheGateway = mock<CacheGateway>()
     private val fileGateway = mock<FileGateway>()
     private val megaApiGateway = mock<MegaApiGateway>()
-    private val megaLocalStorageGateway = mock<MegaLocalStorageGateway>()
     private val scannedContactLinkResultMapper = mock<ScannedContactLinkResultMapper>()
 
     @Before
@@ -47,7 +45,6 @@ class DefaultQRCodeRepositoryTest {
                 cacheGateway = cacheGateway,
                 fileGateway = fileGateway,
                 megaApiGateway = megaApiGateway,
-                megaLocalStorageGateway = megaLocalStorageGateway,
                 scannedContactLinkResultMapper = scannedContactLinkResultMapper,
                 defaultDispatcher = testCoroutineDispatcher,
                 ioDispatcher = UnconfinedTestDispatcher()

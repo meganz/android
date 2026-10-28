@@ -9,7 +9,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
@@ -68,7 +67,6 @@ class FolderLinkRepositoryImplTest {
     private val megaApiFolderGateway = mock<MegaApiFolderGateway>()
     private val megaApiGateway: MegaApiGateway = mock()
     private val folderLoginStatusMapper = mock<FolderLoginStatusMapper>()
-    private val megaLocalStorageGateway = mock<MegaLocalStorageGateway>()
     private val untypedNode = mock<FolderNode>()
     private val nodeMapper: NodeMapper = mock()
     private val folderInfoMapper: FolderInfoMapper = FolderInfoMapper()
@@ -91,7 +89,6 @@ class FolderLinkRepositoryImplTest {
                 megaApiFolderGateway = megaApiFolderGateway,
                 megaApiGateway = megaApiGateway,
                 folderLoginStatusMapper = folderLoginStatusMapper,
-                megaLocalStorageGateway = megaLocalStorageGateway,
                 nodeMapper = nodeMapper,
                 typedNodeMapper = typedNodeMapper,
                 megaNodePaging = MegaNodePaging(megaSearchPageMapper),

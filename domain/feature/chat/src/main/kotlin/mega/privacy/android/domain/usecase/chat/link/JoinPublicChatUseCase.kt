@@ -25,6 +25,5 @@ class JoinPublicChatUseCase @Inject constructor(
         chatPublicHandle?.let {
             chatRepository.autorejoinPublicChat(chatId, chatPublicHandle)
         } ?: chatRepository.autojoinPublicChat(chatId)
-        chatRepository.setLastPublicHandle(chatId)
     }
 }

@@ -63,7 +63,7 @@ class FetchFolderNodesUseCaseTest {
     }
 
     @Test
-    fun `Test that updateLastPublicHandle, addNodeType and getChildrenNodes are invoked`() =
+    fun `Test that addNodeType and getChildrenNodes are invoked`() =
         runTest {
             val folderSubHandle = "123"
             val nodeHandle = 1234L
@@ -79,7 +79,6 @@ class FetchFolderNodesUseCaseTest {
             ).thenReturn(typedNodeList)
 
             val folderNodesResult = underTest(folderSubHandle)
-            verify(repository).updateLastPublicHandle(nodeHandle)
             verify(addNodeType, times(1)).invoke(unTypeNode)
             verify(getFolderLinkChildrenNodesUseCase, times(1)).invoke(any(), anyOrNull())
             assertThat(folderNodesResult.currentNodeId).isEqualTo(NodeId(nodeHandle))
@@ -152,7 +151,6 @@ class FetchFolderNodesUseCaseTest {
         whenever(getFolderLinkChildrenNodesUseCase(any(), anyOrNull())).thenReturn(typedNodeList)
 
         underTest(folderSubHandle)
-        verify(repository).updateLastPublicHandle(nodeHandle)
         verify(addNodeType, times(1)).invoke(unTypeNode)
         verify(repository).getFolderLinkNode(folderSubHandle)
     }
@@ -200,7 +198,6 @@ class FetchFolderNodesUseCaseTest {
             ).thenReturn(typedNodeList)
 
             underTest(folderSubHandle)
-            verify(repository).updateLastPublicHandle(nodeHandle)
             verify(addNodeType, times(1)).invoke(unTypeNode)
             verify(addNodeType, times(1)).invoke(testUnTypedNode)
             verify(getFolderLinkChildrenNodesUseCase, times(1)).invoke(any(), anyOrNull())

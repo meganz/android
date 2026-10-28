@@ -22,11 +22,6 @@ interface FolderLinkRepository {
     suspend fun fetchNodes(): FetchNodeRequestResult
 
     /**
-     * Update last public handle in local storage
-     */
-    suspend fun updateLastPublicHandle(nodeHandle: Long)
-
-    /**
      * Log in to a public folder using a folder link
      *
      * @param folderLink Public link to a folder in MEGA

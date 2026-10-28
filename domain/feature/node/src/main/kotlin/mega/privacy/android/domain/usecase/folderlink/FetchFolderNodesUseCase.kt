@@ -36,7 +36,6 @@ class FetchFolderNodesUseCase @Inject constructor(
         val folderNodesResult = FetchFolderNodesResult()
         runCatching { folderLinkRepository.fetchNodes() }
             .onSuccess { result ->
-                folderLinkRepository.updateLastPublicHandle(result.nodeHandle)
                 folderNodesResult.currentNodeId = NodeId(result.nodeHandle)
                 val rootNode = folderLinkRepository.getRootNode()
                 if (rootNode != null) {

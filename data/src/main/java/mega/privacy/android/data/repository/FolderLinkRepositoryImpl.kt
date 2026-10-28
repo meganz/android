@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.extensions.getRequestListener
-import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
@@ -46,7 +45,6 @@ internal class FolderLinkRepositoryImpl @Inject constructor(
     private val megaApiFolderGateway: MegaApiFolderGateway,
     private val megaApiGateway: MegaApiGateway,
     private val folderLoginStatusMapper: FolderLoginStatusMapper,
-    private val megaLocalStorageGateway: MegaLocalStorageGateway,
     private val nodeMapper: NodeMapper,
     private val typedNodeMapper: TypedNodeMapper,
     private val megaNodePaging: MegaNodePaging,
@@ -96,13 +94,6 @@ internal class FolderLinkRepositoryImpl @Inject constructor(
                 }
             )
             megaApiFolderGateway.fetchNodes(listener)
-        }
-    }
-
-    override suspend fun updateLastPublicHandle(nodeHandle: Long) = withContext(ioDispatcher) {
-        if (nodeHandle != MegaApiJava.INVALID_HANDLE) {
-            megaLocalStorageGateway.setLastPublicHandle(nodeHandle)
-            megaLocalStorageGateway.setLastPublicHandleTimeStamp()
         }
     }
 

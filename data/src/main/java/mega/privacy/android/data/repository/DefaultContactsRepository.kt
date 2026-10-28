@@ -930,11 +930,6 @@ internal class DefaultContactsRepository @Inject constructor(
             )
             megaApiGateway.contactLinkQuery(userHandle, listener)
         }
-        if (!result.email.isNullOrBlank()) {
-            localStorageGateway.setLastPublicHandle(result.contactLinkHandle)
-            localStorageGateway.setLastPublicHandleTimeStamp()
-            localStorageGateway.setLastPublicHandleType(MegaApiJava.AFFILIATE_TYPE_CONTACT)
-        }
         val isContact = !result.email.isNullOrBlank() && megaApiGateway.getContacts()
             .any { contact -> result.email == contact.email && contact.visibility == MegaUser.VISIBILITY_VISIBLE }
         return@withContext result.copy(isContact = isContact)

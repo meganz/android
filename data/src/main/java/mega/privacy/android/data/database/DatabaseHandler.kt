@@ -43,13 +43,6 @@ interface DatabaseHandler {
     val shouldShowCopyright: Boolean
 
     /**
-     * Set the last public handle type value into the database.
-     *
-     * @param lastPublicHandleType Last public handle type value.
-     */
-    var lastPublicHandleType: Int
-
-    /**
      * Get the status of the transfer queue.
      *
      * @return True if the queue is paused, false otherwise.
@@ -95,9 +88,6 @@ interface DatabaseHandler {
     fun setPreferredSortOthers(order: String?)
     fun setStorageAskAlways(storageAskAlways: Boolean)
     fun setStorageDownloadLocation(storageDownloadLocation: String?)
-    fun setLastPublicHandle(handle: Long)
-    fun setLastPublicHandleTimeStamp(lastPublicHandleTimeStamp: Long)
-    fun setLastPublicHandleTimeStamp()
     fun clearCredentials()
 
     @Deprecated("Call to ClearEphemeralCredentialsUseCase instead")

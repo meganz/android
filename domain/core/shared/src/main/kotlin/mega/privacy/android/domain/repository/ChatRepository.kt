@@ -805,13 +805,6 @@ interface ChatRepository {
     suspend fun sendMessage(chatId: Long, message: String): ChatMessage?
 
     /**
-     * Set last public handle
-     *
-     * @param handle
-     */
-    suspend fun setLastPublicHandle(handle: Long)
-
-    /**
      * Close chat preview
      *
      * @param chatId

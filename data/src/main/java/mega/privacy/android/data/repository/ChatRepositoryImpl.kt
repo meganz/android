@@ -1114,11 +1114,6 @@ internal class ChatRepositoryImpl @Inject constructor(
         megaChatApiGateway.sendMessage(chatId, message)?.let { chatMessageMapper(it) }
     }
 
-    override suspend fun setLastPublicHandle(handle: Long) {
-        localStorageGateway.setLastPublicHandle(handle)
-        localStorageGateway.setLastPublicHandleTimeStamp()
-    }
-
     override suspend fun closeChatPreview(chatId: Long) {
         megaChatApiGateway.closeChatPreview(chatId)
     }

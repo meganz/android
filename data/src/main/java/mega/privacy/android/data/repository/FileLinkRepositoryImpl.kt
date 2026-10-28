@@ -8,7 +8,6 @@ import mega.privacy.android.data.constant.FileConstant
 import mega.privacy.android.data.extensions.failWithError
 import mega.privacy.android.data.extensions.getRequestListener
 import mega.privacy.android.data.gateway.CacheGateway
-import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.mapper.node.NodeMapper
@@ -16,7 +15,6 @@ import mega.privacy.android.data.model.node.DefaultFileNode
 import mega.privacy.android.domain.exception.PublicNodeException
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.FileLinkRepository
-import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaRequest
@@ -30,17 +28,11 @@ internal class FileLinkRepositoryImpl @Inject constructor(
     private val megaApiGateway: MegaApiGateway,
     private val nodeMapper: NodeMapper,
     private val cacheGateway: CacheGateway,
-    private val megaLocalStorageGateway: MegaLocalStorageGateway,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : FileLinkRepository {
 
     override suspend fun getPublicNode(url: String) = withContext(ioDispatcher) {
         val publicNode = getPublicMegaNode(nodeFileLink = url)
-        if (publicNode.handle != MegaApiJava.INVALID_HANDLE) {
-            megaLocalStorageGateway.setLastPublicHandle(publicNode.handle)
-            megaLocalStorageGateway.setLastPublicHandleTimeStamp()
-        }
-
         val previewPath = getPreviewPath(publicNode)
         val node = nodeMapper(publicNode, requireSerializedData = true)
             ?: throw NullPointerException("Non null node found be null when fetched from api")

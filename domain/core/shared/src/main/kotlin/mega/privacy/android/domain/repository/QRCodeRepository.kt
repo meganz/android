@@ -32,11 +32,4 @@ interface QRCodeRepository {
      * @return Details of the scanned contact
      */
     suspend fun queryScannedContactLink(scannedHandle: String): ScannedContactLinkResult
-
-    /**
-     * Update database fields on successful result from queryScannedContactLink
-     *
-     * @param nodeHandle Handle of the contact
-     */
-    suspend fun updateDatabaseOnQueryScannedContactSuccess(nodeHandle: Long)
 }

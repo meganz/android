@@ -147,18 +147,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
         dbHandler.get().attributes
     }
 
-    override suspend fun setLastPublicHandle(handle: Long) = withContext(databaseDispatcher) {
-        dbHandler.get().setLastPublicHandle(handle)
-    }
-
-    override suspend fun setLastPublicHandleTimeStamp() = withContext(databaseDispatcher) {
-        dbHandler.get().setLastPublicHandleTimeStamp()
-    }
-
-    override suspend fun setLastPublicHandleType(type: Int) = withContext(databaseDispatcher) {
-        dbHandler.get().lastPublicHandleType = type
-    }
-
     override suspend fun clearPreferences() = withContext(databaseDispatcher) {
         dbHandler.get().clearPreferences()
     }

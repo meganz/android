@@ -38,7 +38,6 @@ class JoinPublicChatUseCaseTest {
             underTest.invoke(chatId, chatPublicHandle)
 
             verify(chatRepository).autorejoinPublicChat(chatId, chatPublicHandle)
-            verify(chatRepository).setLastPublicHandle(chatId)
         }
 
     @Test
@@ -47,6 +46,5 @@ class JoinPublicChatUseCaseTest {
             underTest.invoke(chatId)
 
             verify(chatRepository).autojoinPublicChat(chatId)
-            verify(chatRepository).setLastPublicHandle(chatId)
         }
 }

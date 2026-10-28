@@ -980,14 +980,6 @@ class ChatRepositoryImplTest {
     }
 
     @Test
-    fun `test that set last handle invokes correctly`() = runTest {
-        val chatId = 123L
-        underTest.setLastPublicHandle(chatId)
-        verify(localStorageGateway).setLastPublicHandle(chatId)
-        verify(localStorageGateway).setLastPublicHandleTimeStamp()
-    }
-
-    @Test
     fun `test that auto join public chat invokes correctly`() = runTest {
         val chatId = 123L
         whenever(megaChatApiGateway.autojoinPublicChat(any(), any())).thenAnswer {

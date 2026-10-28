@@ -24,7 +24,6 @@ class QueryScannedContactLinkUseCase @Inject constructor(
         val result = repository.queryScannedContactLink(scannedHandle)
 
         if (result.qrCodeQueryResult == QRCodeQueryResults.CONTACT_QUERY_OK) {
-            repository.updateDatabaseOnQueryScannedContactSuccess(result.handle)
             if (result.isContact) {
                 val avatarFile =
                     runCatching { avatarRepository.getAvatarFile(result.email) }

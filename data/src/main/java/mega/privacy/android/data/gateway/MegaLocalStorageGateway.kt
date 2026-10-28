@@ -167,25 +167,6 @@ interface MegaLocalStorageGateway {
     suspend fun getAttributes(): MegaAttributes?
 
     /**
-     * Set last public handle
-     *
-     * @param handle
-     */
-    suspend fun setLastPublicHandle(handle: Long)
-
-    /**
-     * Set last public handle time stamp
-     */
-    suspend fun setLastPublicHandleTimeStamp()
-
-    /**
-     * Set last public handle type
-     *
-     * @param type
-     */
-    suspend fun setLastPublicHandleType(type: Int)
-
-    /**
      * Clear preferences
      */
     suspend fun clearPreferences()

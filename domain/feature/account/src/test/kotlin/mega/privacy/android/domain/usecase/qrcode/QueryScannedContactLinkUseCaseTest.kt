@@ -25,22 +25,6 @@ class QueryScannedContactLinkUseCaseTest {
     }
 
     @Test
-    fun `test that database fields are updated when qrCodeQueryResult is OK`() = runTest {
-        val handle = "1245"
-        val result = ScannedContactLinkResult(
-            contactName = "Abc",
-            email = "abc@gmail.com",
-            handle = 12345,
-            isContact = false,
-            qrCodeQueryResult = QRCodeQueryResults.CONTACT_QUERY_OK
-        )
-        whenever(qrCodeRepository.queryScannedContactLink(handle)).thenReturn(result)
-        underTest(handle)
-
-        verify(qrCodeRepository).updateDatabaseOnQueryScannedContactSuccess(result.handle)
-    }
-
-    @Test
     fun `test that user avatar file and color is fetched when contact is existing contact and qrCodeQueryResult is OK`() =
         runTest {
             val handle = "1245"
@@ -79,7 +63,7 @@ class QueryScannedContactLinkUseCaseTest {
         }
 
     @Test
-    fun `test that database fields are not updated and contact avatar is not fetched when qrCodeQueryResult is EExist`() =
+    fun `test that contact avatar is not fetched when qrCodeQueryResult is EExist`() =
         runTest {
             val handle = "1245"
             val result = ScannedContactLinkResult(
@@ -92,14 +76,12 @@ class QueryScannedContactLinkUseCaseTest {
             whenever(qrCodeRepository.queryScannedContactLink(handle)).thenReturn(result)
             underTest(handle)
 
-            verify(qrCodeRepository, never())
-                .updateDatabaseOnQueryScannedContactSuccess(result.handle)
             verify(avatarRepository, never()).getAvatarFile(result.email)
             verify(avatarRepository, never()).getAvatarColor(result.handle)
         }
 
     @Test
-    fun `test that database fields are not updated and contact avatar file and color is not fetched when qrCodeQueryResult is Default`() =
+    fun `test that contact avatar file and color is not fetched when qrCodeQueryResult is Default`() =
         runTest {
             val handle = "1245"
             val result = ScannedContactLinkResult(
@@ -112,8 +94,6 @@ class QueryScannedContactLinkUseCaseTest {
             whenever(qrCodeRepository.queryScannedContactLink(handle)).thenReturn(result)
             underTest(handle)
 
-            verify(qrCodeRepository, never())
-                .updateDatabaseOnQueryScannedContactSuccess(result.handle)
             verify(avatarRepository, never()).getAvatarFile(result.email)
             verify(avatarRepository, never()).getAvatarColor(result.handle)
         }
