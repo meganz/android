@@ -7,6 +7,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.app.presentation.browser.launchInBrowser
 import mega.privacy.android.app.presentation.migrationtool.model.MigrationToolUiState
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.navigation.contract.transparent.transparentMetadata
@@ -33,7 +34,7 @@ fun EntryProviderScope<NavKey>.migrationToolDestination(
         LaunchedEffect(uiState) {
             val isOpened = when (val state = uiState) {
                 MigrationToolUiState.Loading -> return@LaunchedEffect
-                is MigrationToolUiState.Ready -> launchMigrationTool(context, state.url)
+                is MigrationToolUiState.Ready -> launchInBrowser(context, state.url)
                 MigrationToolUiState.Failed -> false
             }
             if (!isOpened) {

@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.migrationtool
+package mega.privacy.android.app.presentation.browser
 
 import android.content.Context
 import android.content.Intent
@@ -10,20 +10,19 @@ import androidx.core.net.toUri
 import timber.log.Timber
 
 /**
- * Opens the mobile-web migration tool in a Custom Tab, or in a browser if no browser supports
- * Custom Tabs.
+ * Opens a URL in a Custom Tab, or in a browser if no browser supports Custom Tabs.
  *
  * The intent is bound to a browser package, because the App Links of the MEGA domains otherwise
  * send the URL back to this app.
  *
  * @param context Context that starts the browser
- * @param url Session transfer URL. It is a credential, so it must never be logged.
+ * @param url URL to open. It can contain a link key or a session, so it must never be logged.
  * @return true if a browser was opened
  */
-internal fun launchMigrationTool(context: Context, url: String): Boolean {
+internal fun launchInBrowser(context: Context, url: String): Boolean {
     val uri = url.toUri()
     return runCatching {
-        when (val browser = selectMigrationToolBrowser(
+        when (val browser = selectBrowser(
             customTabsPackage = CustomTabsClient.getPackageName(
                 context,
                 context.findCustomTabsProviders(),
@@ -32,7 +31,7 @@ internal fun launchMigrationTool(context: Context, url: String): Boolean {
             browserPackages = context.findBrowserPackages(),
             appPackage = context.packageName,
         )) {
-            is MigrationToolBrowser.CustomTab -> CustomTabsIntent.Builder()
+            is SelectedBrowser.CustomTab -> CustomTabsIntent.Builder()
                 .setShowTitle(true)
                 .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
                 .setDownloadButtonEnabled(false)
@@ -48,7 +47,7 @@ internal fun launchMigrationTool(context: Context, url: String): Boolean {
                 }
                 .launchUrl(context, uri)
 
-            is MigrationToolBrowser.Browser -> context.startActivity(
+            is SelectedBrowser.Browser -> context.startActivity(
                 Intent(Intent.ACTION_VIEW, uri)
                     .setPackage(browser.packageName)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -58,15 +57,15 @@ internal fun launchMigrationTool(context: Context, url: String): Boolean {
         }
     }.onFailure {
         // Log only the exception class, because the exception message can contain the intent
-        // data, which includes the session transfer URL.
-        Timber.e("Failed to open the migration tool: ${it.javaClass.simpleName}")
+        // data, which includes the URL.
+        Timber.e("Failed to open the URL in a browser: ${it.javaClass.simpleName}")
     }.isSuccess
 }
 
 /**
- * Browser that opens the migration tool
+ * Browser that opens the URL
  */
-internal sealed interface MigrationToolBrowser {
+internal sealed interface SelectedBrowser {
     /**
      * Package name of the browser
      */
@@ -75,17 +74,17 @@ internal sealed interface MigrationToolBrowser {
     /**
      * Browser that supports Custom Tabs
      */
-    data class CustomTab(override val packageName: String) : MigrationToolBrowser
+    data class CustomTab(override val packageName: String) : SelectedBrowser
 
     /**
      * Browser that does not support Custom Tabs
      */
-    data class Browser(override val packageName: String) : MigrationToolBrowser
+    data class Browser(override val packageName: String) : SelectedBrowser
 }
 
 /**
- * Selects the browser that opens the migration tool. A Custom Tabs provider comes first. This app
- * and the system resolver are never selected, because the URL must not come back to this app.
+ * Selects the browser that opens the URL. A Custom Tabs provider comes first. This app and the
+ * system resolver are never selected, because the URL must not come back to this app.
  *
  * @param customTabsPackage Custom Tabs provider, as returned by [CustomTabsClient.getPackageName]
  * @param defaultBrowserPackage Default browser, or null if the user has not selected one
@@ -93,19 +92,19 @@ internal sealed interface MigrationToolBrowser {
  * @param appPackage Package name of this app
  * @return the browser, or null if no browser can open the URL
  */
-internal fun selectMigrationToolBrowser(
+internal fun selectBrowser(
     customTabsPackage: String?,
     defaultBrowserPackage: String?,
     browserPackages: List<String>,
     appPackage: String,
-): MigrationToolBrowser? {
+): SelectedBrowser? {
     val excludedPackages = setOf(appPackage, SYSTEM_RESOLVER_PACKAGE)
     customTabsPackage?.takeUnless { it in excludedPackages }?.let {
-        return MigrationToolBrowser.CustomTab(it)
+        return SelectedBrowser.CustomTab(it)
     }
     val browserPackage = defaultBrowserPackage?.takeUnless { it in excludedPackages }
         ?: browserPackages.firstOrNull { it !in excludedPackages }
-    return browserPackage?.let { MigrationToolBrowser.Browser(it) }
+    return browserPackage?.let { SelectedBrowser.Browser(it) }
 }
 
 private fun Context.findCustomTabsProviders(): List<String> = packageManager
