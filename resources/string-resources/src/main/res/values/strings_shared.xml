@@ -4711,4 +4711,30 @@
     <string name="btn_start_meeting">Start meeting</string>
     <!-- Default name of a new meeting, shown as a hint in the meeting name field. The placeholder is the full name of the user who creates the meeting. -->
     <string name="type_meeting_name">%s’s meeting</string>
+    <!-- Title of the dialog asking for the password of a password protected zip file. -->
+    <string name="zip_browser_password_dialog_title">Enter password</string>
+    <!-- Message of the dialog asking for the password of a password protected zip file. -->
+    <string name="zip_browser_password_dialog_message">This zip file is password protected. Enter the password to open its files.</string>
+    <!-- Error shown below the password field of the dialog when the password entered for a password protected zip file is not the right one. -->
+    <string name="zip_browser_password_dialog_error_incorrect">Incorrect password</string>
+    <!-- Title shown when the user opens an archive in a format the app cannot browse (any format other than zip). -->
+    <string name="zip_browser_error_unsupported_format_title">This archive format isn’t supported</string>
+    <!-- Description shown when the user opens an archive in a format the app cannot browse. Suggests opening it in another app. -->
+    <string name="zip_browser_error_unsupported_format_description">Only ZIP archives can be opened here. Use another app to open this file.</string>
+    <!-- Title shown when there is not enough free storage on the device to extract a file out of an archive. -->
+    <string name="zip_browser_error_insufficient_storage_title">Not enough space</string>
+    <!-- Description shown when there is not enough free storage on the device to extract a file out of an archive. -->
+    <string name="zip_browser_error_insufficient_storage_description">Free up space on your device, then open the zip file again.</string>
+    <!-- Title shown when the contents of a zip file stored in MEGA cannot be loaded, usually because the connection was lost. -->
+    <string name="zip_browser_error_offline_title">Couldn’t load this zip file</string>
+    <!-- Description shown when the contents of a zip file stored in MEGA cannot be loaded. A Try again button is shown below it. -->
+    <string name="zip_browser_error_offline_description">Check your internet connection and try again.</string>
+    <!-- Title shown when a zip file can’t be opened because the file itself is damaged or incomplete. -->
+    <string name="zip_browser_error_damaged_title">Can’t open zip file</string>
+    <!-- Description shown when a zip file can’t be opened because it is damaged or incomplete. %1$s is the zip file name. -->
+    <string name="zip_browser_error_damaged_description">“%1$s” is damaged or incomplete.</string>
+    <!-- Title of the dialog shown when there is not enough free space on the device to open a file from a zip file. -->
+    <string name="zip_browser_not_enough_space_title">Not enough space</string>
+    <!-- Message of the dialog shown when there is not enough free space on the device to open a file from a zip file. %1$s is the space to free up including its unit (for example “1.2 GB”), %2$s is the name of the file inside the zip file. -->
+    <string name="zip_browser_not_enough_space_message">Free up at least %1$s on your device to open “%2$s”.</string>
 </resources>

@@ -18,6 +18,7 @@ android {
 dependencies {
     lintChecks(project(":lint"))
 
+    implementation(project(":core:formatter"))
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:ui-components:node-components"))
     implementation(project(":navigation"))
@@ -26,6 +27,9 @@ dependencies {
     implementation(project(":resources:string-resources"))
     implementation(androidx.navigation3.runtime)
     implementation(lib.mega.core.ui)
+    implementation(platform(androidx.compose.bom))
+    implementation(androidx.bundles.compose.bom)
+    implementation(androidx.material3)
 
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))
