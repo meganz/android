@@ -22,6 +22,7 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
  * @property selectedSortOrder The sort order applied to [items]
  * @property selectedSortConfiguration The sort order as shown in the nodes header
  * @property sortOptions The sort options that the sort bottom sheet shows
+ * @property isOfflineMode True while the device has no connection and Offline Mode is on
  */
 data class IncomingSharesUiState(
     val isLoading: Boolean = true,
@@ -33,6 +34,7 @@ data class IncomingSharesUiState(
     val selectedSortOrder: SortOrder = SortOrder.ORDER_DEFAULT_ASC,
     val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
     val sortOptions: List<NodeSortOption>,
+    val isOfflineMode: Boolean = false,
 ) {
 
     /**

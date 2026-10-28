@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.entity.node.NodeChanges
@@ -21,6 +23,7 @@ import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.usecase.SetOthersSortOrder
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
@@ -56,6 +59,7 @@ class IncomingSharesViewModel @Inject constructor(
     private val setOthersSortOrder: SetOthersSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
+    private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
@@ -71,6 +75,16 @@ class IncomingSharesViewModel @Inject constructor(
         monitorViewType()
         monitorSortOrder()
         monitorNodeUpdates()
+        monitorOfflineMode()
+    }
+
+    private fun monitorOfflineMode() {
+        monitorOfflineModeEnabledUseCase()
+            .catch { Timber.e(it) }
+            .onEach { isOfflineMode ->
+                _uiState.update { it.copy(isOfflineMode = isOfflineMode) }
+            }
+            .launchIn(viewModelScope)
     }
 
     /**

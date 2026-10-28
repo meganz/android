@@ -39,11 +39,12 @@ data class CloudDriveNavKey(
 }
 
 /**
- * Shares route args
+ * Shares route args. It is a [NoNodeNavKey] so that it stays reachable without a root node, which
+ * the SDK cannot provide while the device is offline.
  */
 @Serializable
 @Parcelize
-data object SharesNavKey : MainNavItemNavKey, Parcelable
+data object SharesNavKey : NoNodeNavKey, MainNavItemNavKey, Parcelable
 
 /**
  * Offline route args
@@ -97,10 +98,11 @@ data class CloudDriveMediaDiscoveryNavKey(
 }
 
 /**
- * Favourites route args
+ * Favourites route args. It is a [NoNodeNavKey] so that it stays reachable without a root node,
+ * which the SDK cannot provide while the device is offline.
  */
 @Serializable
-data object FavouritesNavKey : MainNavItemNavKey
+data object FavouritesNavKey : NoNodeNavKey, MainNavItemNavKey
 
 /**
  * Audio section route args

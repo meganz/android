@@ -48,6 +48,7 @@ class SharesNavItem : MainNavItem, Flagged {
     override val title: Int = sharedR.string.video_section_videos_location_option_shared_items
     override val preferredSlot: PreferredSlot = PreferredSlot.None
     override val availableOffline: Boolean = false
+    override val offlineFeature: Feature = ApiFeatures.OfflineModeMenusPhase1
     override val analyticsEventIdentifier: NavigationEventIdentifier =
         SharedItemsBottomNavigationItemEvent
 }

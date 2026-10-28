@@ -33,6 +33,7 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrd
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorOthersSortOrderUseCase
 import mega.privacy.android.domain.usecase.shares.GetIncomingSharesChildrenNodeUseCase
@@ -79,6 +80,7 @@ class IncomingSharesViewModelTest {
     private val setOthersSortOrder: SetOthersSortOrder = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase = mock()
+    private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase = mock()
     private val snackbarEventQueue: SnackbarEventQueue = mock()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
@@ -91,6 +93,7 @@ class IncomingSharesViewModelTest {
     fun setUp() {
         testScheduler = TestCoroutineScheduler()
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(false))
     }
 
     @After
@@ -110,6 +113,7 @@ class IncomingSharesViewModelTest {
             setOthersSortOrder,
             nodeSortConfigurationUiMapper,
             getContactVerificationWarningUseCase,
+            monitorOfflineModeEnabledUseCase,
             snackbarEventQueue,
         )
     }
@@ -128,6 +132,7 @@ class IncomingSharesViewModelTest {
         setOthersSortOrder = setOthersSortOrder,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
         getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
+        monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
         snackbarEventQueue = snackbarEventQueue,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
@@ -587,4 +592,26 @@ class IncomingSharesViewModelTest {
         }
     }
 
+    @Test
+    fun `test that the screen is in offline mode without a connection`() = runTest {
+        setupTestData(emptyList())
+        whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(true))
+
+        val underTest = createViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.isOfflineMode).isTrue()
+    }
+
+    @Test
+    fun `test that the screen is not in offline mode with a connection`() =
+        runTest {
+            setupTestData(emptyList())
+            whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(false))
+
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.isOfflineMode).isFalse()
+        }
 }

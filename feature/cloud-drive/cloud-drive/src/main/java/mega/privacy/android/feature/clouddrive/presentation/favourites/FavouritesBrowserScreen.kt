@@ -28,6 +28,7 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSel
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.FolderBrowserViewModel
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.view.FolderBrowserContent
 import mega.privacy.android.icon.pack.R as iconPackR
@@ -96,44 +97,46 @@ internal fun FavouritesBrowserScreen(
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
         topBar = {
-            if (selection.isInSelectionMode) {
-                NodeSelectionModeAppBar(
-                    modifier = Modifier.testTag(FAVOURITES_BROWSER_SELECTION_MODE_APP_BAR_TAG),
-                    selection = selection,
-                    total = uiState.total,
-                )
-            } else {
-                MegaTopAppBar(
-                    modifier = Modifier.testTag(FAVOURITES_BROWSER_MAIN_APP_BAR_TAG),
-                    title = stringResource(sharedR.string.video_section_title_favourite_playlist),
-                    navigationType = if (isMainNavBarRoot(FavouritesNavKey::class)) {
-                        AppBarNavigationType.None
-                    } else {
-                        AppBarNavigationType.Back {
-                            Analytics.tracker.trackEvent(BackButtonPressedEvent)
-                            navigationHandler.back()
-                        }
-                    },
-                    trailingIcons = {
-                        TransfersToolbarWidget {
-                            navigationHandler.navigate(TransfersNavKey())
-                        }
-                    },
-                    actions = if (uiState.items.isNotEmpty()) {
-                        listOf(
-                            MenuActionWithClick(CommonMenuAction.Search) {
-                                navigationHandler.navigate(
-                                    SearchNavKey(
-                                        parentHandle = -1L,
-                                        nodeSourceType = NodeSourceType.FAVOURITES,
-                                    )
-                                )
+            TopBarWithNoConnectionPrompt(isOfflineMode = uiState.isOfflineMode) {
+                if (selection.isInSelectionMode) {
+                    NodeSelectionModeAppBar(
+                        modifier = Modifier.testTag(FAVOURITES_BROWSER_SELECTION_MODE_APP_BAR_TAG),
+                        selection = selection,
+                        total = uiState.total,
+                    )
+                } else {
+                    MegaTopAppBar(
+                        modifier = Modifier.testTag(FAVOURITES_BROWSER_MAIN_APP_BAR_TAG),
+                        title = stringResource(sharedR.string.video_section_title_favourite_playlist),
+                        navigationType = if (isMainNavBarRoot(FavouritesNavKey::class)) {
+                            AppBarNavigationType.None
+                        } else {
+                            AppBarNavigationType.Back {
+                                Analytics.tracker.trackEvent(BackButtonPressedEvent)
+                                navigationHandler.back()
                             }
-                        )
-                    } else {
-                        emptyList()
-                    },
-                )
+                        },
+                        trailingIcons = {
+                            TransfersToolbarWidget {
+                                navigationHandler.navigate(TransfersNavKey())
+                            }
+                        },
+                        actions = if (uiState.items.isNotEmpty()) {
+                            listOf(
+                                MenuActionWithClick(CommonMenuAction.Search) {
+                                    navigationHandler.navigate(
+                                        SearchNavKey(
+                                            parentHandle = -1L,
+                                            nodeSourceType = NodeSourceType.FAVOURITES,
+                                        )
+                                    )
+                                }
+                            )
+                        } else {
+                            emptyList()
+                        },
+                    )
+                }
             }
         },
         bottomBar = {

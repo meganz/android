@@ -49,6 +49,7 @@ class FavouritesNavItem : MainNavItem, Flagged {
     override val label: Int = sharedR.string.video_section_title_favourite_playlist
     override val preferredSlot: PreferredSlot = PreferredSlot.None
     override val availableOffline: Boolean = false
+    override val offlineFeature: Feature = ApiFeatures.OfflineModeMenusPhase1
     override val analyticsEventIdentifier: NavigationEventIdentifier =
         FavouritesBottomNavigationItemEvent
     override val drawerAnalyticsEventIdentifier: NavigationEventIdentifier =

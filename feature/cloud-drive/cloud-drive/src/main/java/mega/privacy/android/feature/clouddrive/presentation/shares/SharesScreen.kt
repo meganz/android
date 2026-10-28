@@ -35,6 +35,7 @@ import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomS
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.feature.clouddrive.presentation.shares.incomingshares.IncomingSharesContent
 import mega.privacy.android.feature.clouddrive.presentation.shares.incomingshares.IncomingSharesViewModel
 import mega.privacy.android.feature.clouddrive.presentation.shares.incomingshares.model.IncomingSharesAction
@@ -150,48 +151,50 @@ internal fun SharesScreen(
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
         topBar = {
-            if (isInSelectionMode) {
-                NodeSelectionModeAppBar(
-                    modifier = Modifier.testTag(SHARES_SELECTION_MODE_APP_BAR_TAG),
-                    count = selectedItemsCount,
-                    isAllSelected = isAllItemsSelected,
-                    isSelecting = false,
-                    onSelectAllClicked = {
-                        selectAllItems()
-                    },
-                    onCancelSelectionClicked = {
-                        deselectAllItems()
-                    }
-                )
-            } else {
-                MegaTopAppBar(
-                    modifier = Modifier.testTag(SHARES_MAIN_APP_BAR_TAG),
-                    navigationType = if (isMainNavBarRoot(SharesNavKey::class)) {
-                        AppBarNavigationType.None
-                    } else {
-                        AppBarNavigationType.Back {
-                            navigationHandler.back()
+            TopBarWithNoConnectionPrompt(isOfflineMode = incomingSharesUiState.isOfflineMode) {
+                if (isInSelectionMode) {
+                    NodeSelectionModeAppBar(
+                        modifier = Modifier.testTag(SHARES_SELECTION_MODE_APP_BAR_TAG),
+                        count = selectedItemsCount,
+                        isAllSelected = isAllItemsSelected,
+                        isSelecting = false,
+                        onSelectAllClicked = {
+                            selectAllItems()
+                        },
+                        onCancelSelectionClicked = {
+                            deselectAllItems()
                         }
-                    },
-                    title = stringResource(sharedR.string.video_section_videos_location_option_shared_items),
-                    trailingIcons = {
-                        TransfersToolbarWidget {
-                            navigationHandler.navigate(TransfersNavKey())
-                        }
-                    },
-                    actions = buildList {
-                        add(
-                            MenuActionWithClick(CommonMenuAction.Search) {
-                                navigationHandler.navigate(
-                                    SearchNavKey(
-                                        parentHandle = -1L,
-                                        nodeSourceType = selectedTab.toNodeSourceType()
-                                    )
-                                )
+                    )
+                } else {
+                    MegaTopAppBar(
+                        modifier = Modifier.testTag(SHARES_MAIN_APP_BAR_TAG),
+                        navigationType = if (isMainNavBarRoot(SharesNavKey::class)) {
+                            AppBarNavigationType.None
+                        } else {
+                            AppBarNavigationType.Back {
+                                navigationHandler.back()
                             }
-                        )
-                    },
-                )
+                        },
+                        title = stringResource(sharedR.string.video_section_videos_location_option_shared_items),
+                        trailingIcons = {
+                            TransfersToolbarWidget {
+                                navigationHandler.navigate(TransfersNavKey())
+                            }
+                        },
+                        actions = buildList {
+                            add(
+                                MenuActionWithClick(CommonMenuAction.Search) {
+                                    navigationHandler.navigate(
+                                        SearchNavKey(
+                                            parentHandle = -1L,
+                                            nodeSourceType = selectedTab.toNodeSourceType()
+                                        )
+                                    )
+                                }
+                            )
+                        },
+                    )
+                }
             }
         },
         bottomBar = {

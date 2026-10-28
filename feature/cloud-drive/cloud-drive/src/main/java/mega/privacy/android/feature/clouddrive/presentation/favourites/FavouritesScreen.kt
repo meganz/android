@@ -21,6 +21,7 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSel
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.feature.clouddrive.presentation.favourites.view.FavouritesContent
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
@@ -81,38 +82,40 @@ fun FavouritesScreen(
 
     MegaScaffoldWithTopAppBarScrollBehavior(
         topBar = {
-            if (selection.isInSelectionMode) {
-                NodeSelectionModeAppBar(selection = selection)
-            } else {
-                MegaTopAppBar(
-                    title = stringResource(sharedR.string.video_section_title_favourite_playlist),
-                    navigationType = if (isMainNavBarRoot(FavouritesNavKey::class)) {
-                        AppBarNavigationType.None
-                    } else {
-                        AppBarNavigationType.Back {
-                            Analytics.tracker.trackEvent(BackButtonPressedEvent)
-                            navigationHandler.back()
-                        }
-                    },
-                    trailingIcons = {
-                        TransfersToolbarWidget {
-                            navigationHandler.navigate(TransfersNavKey())
-                        }
-                    },
-                    actions = buildList {
-                        if (!uiState.isEmpty) {
-                            add(
-                                MenuActionWithClick(CommonMenuAction.Search) {
-                                    navigationHandler.navigate(
-                                        SearchNavKey(
-                                            parentHandle = -1L,
-                                            nodeSourceType = NodeSourceType.FAVOURITES
+            TopBarWithNoConnectionPrompt(isOfflineMode = uiState.isOfflineMode) {
+                if (selection.isInSelectionMode) {
+                    NodeSelectionModeAppBar(selection = selection)
+                } else {
+                    MegaTopAppBar(
+                        title = stringResource(sharedR.string.video_section_title_favourite_playlist),
+                        navigationType = if (isMainNavBarRoot(FavouritesNavKey::class)) {
+                            AppBarNavigationType.None
+                        } else {
+                            AppBarNavigationType.Back {
+                                Analytics.tracker.trackEvent(BackButtonPressedEvent)
+                                navigationHandler.back()
+                            }
+                        },
+                        trailingIcons = {
+                            TransfersToolbarWidget {
+                                navigationHandler.navigate(TransfersNavKey())
+                            }
+                        },
+                        actions = buildList {
+                            if (!uiState.isEmpty) {
+                                add(
+                                    MenuActionWithClick(CommonMenuAction.Search) {
+                                        navigationHandler.navigate(
+                                            SearchNavKey(
+                                                parentHandle = -1L,
+                                                nodeSourceType = NodeSourceType.FAVOURITES
+                                            )
                                         )
-                                    )
-                                })
+                                    })
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         },
         bottomBar = {

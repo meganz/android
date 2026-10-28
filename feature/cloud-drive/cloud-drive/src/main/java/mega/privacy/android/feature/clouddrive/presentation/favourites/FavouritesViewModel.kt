@@ -25,6 +25,8 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.favourites.GetAllFavoritesUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -52,6 +54,8 @@ class FavouritesViewModel @Inject constructor(
     private val monitorSortCloudOrderUseCase: MonitorSortCloudOrderUseCase,
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
+    private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase,
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase,
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
@@ -66,6 +70,29 @@ class FavouritesViewModel @Inject constructor(
         monitorViewType()
         monitorFavourites()
         monitorCloudSortOrder()
+        monitorOfflineMode()
+        monitorFetchNodesFinish()
+    }
+
+    /**
+     * The SDK reports the first fetch of the nodes with an update that carries no node list,
+     * which [GetAllFavoritesUseCase] never receives, so the favourites of an offline start must
+     * reload on this signal.
+     */
+    private fun monitorFetchNodesFinish() {
+        monitorFetchNodesFinishUseCase()
+            .catch { Timber.e(it) }
+            .onEach { loadNodes() }
+            .launchIn(viewModelScope)
+    }
+
+    private fun monitorOfflineMode() {
+        monitorOfflineModeEnabledUseCase()
+            .catch { Timber.e(it) }
+            .onEach { isOfflineMode ->
+                _uiState.update { it.copy(isOfflineMode = isOfflineMode) }
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun hiddenNodesFlow(): Flow<HiddenNodes> = combine(

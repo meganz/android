@@ -34,8 +34,9 @@ class FavouritesNavItemTest {
     }
 
     @Test
-    fun `test that item is not available offline`() {
+    fun `test that item is available offline only with the offline mode menus feature`() {
         assertThat(underTest.availableOffline).isFalse()
+        assertThat(underTest.offlineFeature).isEqualTo(ApiFeatures.OfflineModeMenusPhase1)
     }
 
     @Test

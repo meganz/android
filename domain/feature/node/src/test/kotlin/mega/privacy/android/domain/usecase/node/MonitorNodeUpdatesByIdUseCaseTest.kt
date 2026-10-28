@@ -18,6 +18,7 @@ import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.account.MonitorRefreshSessionUseCase
 import mega.privacy.android.domain.usecase.contact.MonitorContactNameUpdatesUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -36,6 +37,7 @@ class MonitorNodeUpdatesByIdUseCaseTest {
     private val getRootNodeUseCase: GetRootNodeUseCase = mock()
     private val monitorRefreshSessionUseCase: MonitorRefreshSessionUseCase = mock()
     private val monitorContactNameUpdatesUseCase: MonitorContactNameUpdatesUseCase = mock()
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase = mock()
 
     private lateinit var underTest: MonitorNodeUpdatesByIdUseCase
 
@@ -46,6 +48,7 @@ class MonitorNodeUpdatesByIdUseCaseTest {
             getRootNodeUseCase = getRootNodeUseCase,
             monitorRefreshSessionUseCase = monitorRefreshSessionUseCase,
             monitorContactNameUpdatesUseCase = monitorContactNameUpdatesUseCase,
+            monitorFetchNodesFinishUseCase = monitorFetchNodesFinishUseCase,
             nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
         )
     }
@@ -53,6 +56,7 @@ class MonitorNodeUpdatesByIdUseCaseTest {
     @BeforeEach
     fun stubCommon() {
         whenever(nodeRepository.monitorOfflineNodeIds()).thenReturn(emptyFlow())
+        whenever(monitorFetchNodesFinishUseCase()).thenReturn(emptyFlow())
     }
 
     @AfterEach
@@ -61,7 +65,8 @@ class MonitorNodeUpdatesByIdUseCaseTest {
             nodeRepository,
             getRootNodeUseCase,
             monitorRefreshSessionUseCase,
-            monitorContactNameUpdatesUseCase
+            monitorContactNameUpdatesUseCase,
+            monitorFetchNodesFinishUseCase,
         )
     }
 
@@ -205,6 +210,21 @@ class MonitorNodeUpdatesByIdUseCaseTest {
         )
         whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
         whenever(monitorContactNameUpdatesUseCase()).thenReturn(emptyFlow())
+
+        underTest(nodeId).test {
+            assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that invoke returns NodeChanges_Attributes when the nodes are fetched`() = runTest {
+        val nodeId = NodeId(1L)
+
+        whenever(nodeRepository.monitorNodeUpdates()).thenReturn(emptyFlow())
+        whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+        whenever(monitorContactNameUpdatesUseCase()).thenReturn(emptyFlow())
+        whenever(monitorFetchNodesFinishUseCase()).thenReturn(flowOf(true))
 
         underTest(nodeId).test {
             assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)

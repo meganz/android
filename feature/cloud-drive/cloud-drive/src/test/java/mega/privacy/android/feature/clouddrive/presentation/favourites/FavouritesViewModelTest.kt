@@ -3,6 +3,7 @@ package mega.privacy.android.feature.clouddrive.presentation.favourites
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -17,6 +18,8 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.favourites.GetAllFavoritesUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -31,6 +34,7 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
 import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -61,8 +65,16 @@ class FavouritesViewModelTest {
     private val monitorSortCloudOrderUseCase: MonitorSortCloudOrderUseCase = mock()
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase = mock()
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
+    private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase = mock()
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase = mock()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
+
+    @BeforeEach
+    fun stubOfflineMode() {
+        whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(false))
+        whenever(monitorFetchNodesFinishUseCase()).thenReturn(emptyFlow())
+    }
 
     @AfterEach
     fun tearDown() {
@@ -76,6 +88,8 @@ class FavouritesViewModelTest {
             monitorSortCloudOrderUseCase,
             monitorHiddenNodesEnabledUseCase,
             monitorShowHiddenItemsUseCase,
+            monitorOfflineModeEnabledUseCase,
+            monitorFetchNodesFinishUseCase,
         )
     }
 
@@ -89,6 +103,8 @@ class FavouritesViewModelTest {
         monitorSortCloudOrderUseCase = monitorSortCloudOrderUseCase,
         monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
         monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
+        monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
+        monitorFetchNodesFinishUseCase = monitorFetchNodesFinishUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
@@ -404,5 +420,28 @@ class FavouritesViewModelTest {
                 assertThat(awaitItem().items.map { it.node.id }).containsExactly(NodeId(1L))
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `test that the screen is in offline mode without a connection`() = runTest {
+        setupTestData(emptyList())
+        whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(true))
+
+        val underTest = createViewModel()
+        testScheduler.advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.isOfflineMode).isTrue()
+    }
+
+    @Test
+    fun `test that the screen is not in offline mode with a connection`() =
+        runTest {
+            setupTestData(emptyList())
+            whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(false))
+
+            val underTest = createViewModel()
+            testScheduler.advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.isOfflineMode).isFalse()
         }
 }

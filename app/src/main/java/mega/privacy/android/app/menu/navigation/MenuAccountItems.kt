@@ -76,6 +76,7 @@ object SharedItemsItem : NavDrawerItem.Account(
     destination = SharesNavKey,
     icon = IconPack.Medium.Thin.Outline.FolderUsers,
     title = sharedR.string.video_section_videos_location_option_shared_items,
+    offlineFeature = ApiFeatures.OfflineModeMenusPhase1,
     analyticsEventIdentifier = MyMenuSharedItemsNavigationItemEvent,
 )
 

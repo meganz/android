@@ -23,6 +23,7 @@ import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.account.MonitorRefreshSessionUseCase
 import mega.privacy.android.domain.usecase.contact.MonitorContactNameUpdatesUseCase
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import javax.inject.Inject
 
 /**
@@ -33,6 +34,7 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
     private val getRootNodeUseCase: GetRootNodeUseCase,
     private val monitorRefreshSessionUseCase: MonitorRefreshSessionUseCase,
     private val monitorContactNameUpdatesUseCase: MonitorContactNameUpdatesUseCase,
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase,
     private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
 ) {
     /**
@@ -62,6 +64,7 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
                 ),
                 monitorOfflineNodeUpdates(),
                 monitorRefreshSessionUpdates(),
+                monitorFetchNodesFinishUpdates(),
                 monitorContactNameUpdates(nodeSourceType)
             ).conflate().debounce(500L)
         )
@@ -147,6 +150,15 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
             .map { NodeChanges.Attributes }
 
     private fun monitorRefreshSessionUpdates() = monitorRefreshSessionUseCase().map {
+        NodeChanges.Attributes
+    }
+
+    /**
+     * The SDK reports the first fetch of the nodes with an update that carries no node list, and
+     * [NodeRepository.monitorNodeUpdates] drops such an update. Without this signal a listing that
+     * was built before the nodes arrived, for example after an offline start, never reloads.
+     */
+    private fun monitorFetchNodesFinishUpdates() = monitorFetchNodesFinishUseCase().map {
         NodeChanges.Attributes
     }
 
