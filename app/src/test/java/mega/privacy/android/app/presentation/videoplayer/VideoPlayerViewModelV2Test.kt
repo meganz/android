@@ -1003,19 +1003,25 @@ class VideoPlayerViewModelV2Test {
             on { this.duration }.thenReturn(testDuration)
         }
 
+    /**
+     * A real item rather than a mock, because the view model reassigns [VideoPlayerItem.type] and
+     * [VideoPlayerItem.playerIndex] with `copy`, which a mock returns null from.
+     */
     private fun initVideoPlayerItem(
         handle: Long,
         name: String,
-        type: MediaQueueItemType? = null,
+        type: MediaQueueItemType = MediaQueueItemType.Next,
         isSelect: Boolean = false,
-    ) =
-        mock<VideoPlayerItem> {
-            on { nodeHandle }.thenReturn(handle)
-            on { nodeName }.thenReturn(name)
-            on { this.duration }.thenReturn(testDurationString)
-            on { this.type }.thenReturn(type)
-            on { this.isSelected }.thenReturn(isSelect)
-        }
+        playerIndex: Int = 0,
+    ) = VideoPlayerItem(
+        nodeHandle = handle,
+        nodeName = name,
+        type = type,
+        size = 0L,
+        duration = testDurationString,
+        isSelected = isSelect,
+        playerIndex = playerIndex,
+    )
 
     @Test
     fun `test that initVideoPlayerData cancels a playback sources build that is still running`() =
@@ -1355,11 +1361,6 @@ class VideoPlayerViewModelV2Test {
         val entities = testVideoNodes.map {
             initVideoPlayerItem(it.id.longValue, it.name)
         }
-        entities.onEach {
-            whenever(it.copy(type = MediaQueueItemType.Playing)).thenReturn(it)
-            whenever(it.copy(type = MediaQueueItemType.Previous)).thenReturn(it)
-            whenever(it.copy(type = MediaQueueItemType.Next)).thenReturn(it)
-        }
         testVideoNodes.forEachIndexed { index, node ->
             whenever(
                 videoPlayerItemMapper(
@@ -1389,7 +1390,11 @@ class VideoPlayerViewModelV2Test {
                     assertThat(items).isNotEmpty()
                     assertThat(items.size).isEqualTo(testArray.size)
                     items.forEachIndexed { index, item ->
-                        assertThat(item).isEqualTo(entities[index])
+                        assertThat(item.nodeHandle).isEqualTo(entities[index].nodeHandle)
+                        assertThat(item.nodeName).isEqualTo(entities[index].nodeName)
+                        // The queue is handed to the player in this order, so each item's
+                        // position is the index the seek APIs take.
+                        assertThat(item.playerIndex).isEqualTo(index)
                     }
                 }
                 actual.mediaPlaySources?.let { sources ->
@@ -1487,11 +1492,6 @@ class VideoPlayerViewModelV2Test {
 
             val remainingNodes = listOf(testVideoNodes[0], testVideoNodes[2])
             val entities = remainingNodes.map { initVideoPlayerItem(it.id.longValue, it.name) }
-            entities.onEach {
-                whenever(it.copy(type = MediaQueueItemType.Playing)).thenReturn(it)
-                whenever(it.copy(type = MediaQueueItemType.Previous)).thenReturn(it)
-                whenever(it.copy(type = MediaQueueItemType.Next)).thenReturn(it)
-            }
             whenever(
                 videoPlayerItemMapper(
                     testVideoNodes[0].id.longValue,
@@ -1520,8 +1520,8 @@ class VideoPlayerViewModelV2Test {
                 underTest.uiState.test {
                     val actual = awaitItem()
                     assertThat(actual.items.size).isEqualTo(2)
-                    assertThat(actual.items[0]).isEqualTo(entities[0])
-                    assertThat(actual.items[1]).isEqualTo(entities[1])
+                    assertThat(actual.items[0].nodeHandle).isEqualTo(entities[0].nodeHandle)
+                    assertThat(actual.items[1].nodeHandle).isEqualTo(entities[1].nodeHandle)
                     assertThat(actual.mediaPlaySources?.mediaItems?.size).isEqualTo(2)
                     assertThat(actual.currentPlayingIndex).isEqualTo(0)
                     cancelAndConsumeRemainingEvents()
@@ -1599,11 +1599,6 @@ class VideoPlayerViewModelV2Test {
 
             val remainingNodes = listOf(testVideoNodes[0], testVideoNodes[2])
             val entities = remainingNodes.map { initVideoPlayerItem(it.id.longValue, it.name) }
-            entities.onEach {
-                whenever(it.copy(type = MediaQueueItemType.Playing)).thenReturn(it)
-                whenever(it.copy(type = MediaQueueItemType.Previous)).thenReturn(it)
-                whenever(it.copy(type = MediaQueueItemType.Next)).thenReturn(it)
-            }
             whenever(
                 videoPlayerItemMapper(
                     testVideoNodes[0].id.longValue,
@@ -1824,9 +1819,7 @@ class VideoPlayerViewModelV2Test {
             val testItems = (1..3).map {
                 initVideoPlayerItem(it.toLong(), it.toString())
             }
-            val testItem = initVideoPlayerItem(2.toLong(), "2", MediaQueueItemType.Playing)
             whenever(getVideoNodeByHandleUseCase(any(), any())).thenReturn(mock())
-            whenever(testItems[1].copy(type = MediaQueueItemType.Playing)).thenReturn(testItem)
             initViewModel()
             underTest.updateCurrentPlayingHandle(testHandle, false, testItems)
             testScheduler.advanceUntilIdle()
@@ -2593,10 +2586,63 @@ class VideoPlayerViewModelV2Test {
     @Test
     fun `test that expected function is invoked when seekToByHandle is invoked`() = runTest {
         val testItems = (0..2).map {
-            initVideoPlayerItem(it.toLong(), it.toString())
+            initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
         }
+        initViewModel()
+
         underTest.seekToByHandle(1, testItems)
+
         verify(mediaPlayerGateway).playerSeekTo(1)
+    }
+
+    @Test
+    fun `test that seekToByHandle seeks to the player index rather than the displayed position`() =
+        runTest {
+            // Displayed in an order of their own, as the queue is once shuffle reorders playback.
+            val testItems = listOf(
+                initVideoPlayerItem(7L, "7", playerIndex = 2),
+                initVideoPlayerItem(8L, "8", playerIndex = 0),
+                initVideoPlayerItem(9L, "9", playerIndex = 1),
+            )
+
+            initViewModel()
+
+            underTest.seekToByHandle(8L, testItems)
+
+            // Row 1 of the display, but item 0 of the player.
+            verify(mediaPlayerGateway).playerSeekTo(0)
+        }
+
+    @Test
+    fun `test that seekToByHandle does nothing when the index is past what the player holds`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            val mediaItems = (0..2).map {
+                MediaItem.Builder().setMediaId(it.toString()).build()
+            }
+            initViewModel()
+            // Leaves the player holding two items.
+            underTest.removeSelectedItems(listOf(2L), testItems, mediaItems)
+
+            // An index past the end, as a row that produced no MediaItem leaves behind.
+            underTest.seekToByHandle(9L, listOf(initVideoPlayerItem(9L, "9", playerIndex = 2)))
+
+            verify(mediaPlayerGateway, never()).playerSeekTo(any())
+        }
+
+    @Test
+    fun `test that seekToByHandle does nothing when the handle is not in the queue`() = runTest {
+        val testItems = (0..2).map {
+            initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+        }
+
+        initViewModel()
+
+        underTest.seekToByHandle(99L, testItems)
+
+        verify(mediaPlayerGateway, never()).playerSeekTo(any())
     }
 
     @Test
@@ -2613,6 +2659,10 @@ class VideoPlayerViewModelV2Test {
             val actual = awaitItem()
             assertThat(actual.items[1].nodeHandle).isEqualTo(2L)
             assertThat(actual.items[2].nodeHandle).isEqualTo(1L)
+            // The swapped order is what the player is given, so each row is renumbered with it.
+            actual.items.forEachIndexed { index, item ->
+                assertThat(item.playerIndex).isEqualTo(index)
+            }
         }
     }
 
@@ -2727,8 +2777,6 @@ class VideoPlayerViewModelV2Test {
             val testItems = (0..2).map {
                 initVideoPlayerItem(it.toLong(), it.toString())
             }
-            val testSelectItem = initVideoPlayerItem(handle = 1L, name = "1", isSelect = true)
-            whenever(testItems[1].copy(isSelected = true)).thenReturn(testSelectItem)
             initViewModel()
             underTest.updateItemInSelectionState(1, testItems[1], testItems)
             underTest.uiState.test {
@@ -2745,9 +2793,6 @@ class VideoPlayerViewModelV2Test {
             val testItems = (0..2).map {
                 initVideoPlayerItem(it.toLong(), it.toString())
             }
-            val testSelectItem = initVideoPlayerItem(handle = 1L, name = "1", isSelect = true)
-            whenever(testItems[1].copy(isSelected = true)).thenReturn(testSelectItem)
-            whenever(testSelectItem.copy(isSelected = false)).thenReturn(testItems[1])
             initViewModel()
             underTest.updateItemInSelectionState(1, testItems[1], testItems)
             underTest.uiState.test {
@@ -2763,6 +2808,27 @@ class VideoPlayerViewModelV2Test {
                 }
             }
         }
+
+    @Test
+    fun `test that removeSelectedItems renumbers the items that move up`() = runTest {
+        val testItems = (0..3).map {
+            initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+        }
+        val mediaItems = (0..3).map {
+            MediaItem.Builder().setMediaId(it.toString()).build()
+        }
+        initViewModel()
+
+        underTest.removeSelectedItems(listOf(0L, 2L), testItems, mediaItems)
+
+        underTest.uiState.test {
+            val actual = awaitItem()
+            assertThat(actual.items.map { it.nodeHandle }).containsExactly(1L, 3L).inOrder()
+            // Handles 1 and 3 were at player indices 1 and 3; the gaps below them close.
+            assertThat(actual.items.map { it.playerIndex }).containsExactly(0, 1).inOrder()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
 
     @Test
     fun `test that state is updated correctly when removeSelectedItems is invoked`() =
@@ -3434,12 +3500,6 @@ class VideoPlayerViewModelV2Test {
 
         val entities = testVideoNodes.map { initVideoPlayerItem(it.id.longValue, it.name) }
 
-        entities.forEach { entity ->
-            whenever(entity.copy(type = MediaQueueItemType.Playing)).thenReturn(entity)
-            whenever(entity.copy(type = MediaQueueItemType.Previous)).thenReturn(entity)
-            whenever(entity.copy(type = MediaQueueItemType.Next)).thenReturn(entity)
-        }
-
         testVideoNodes.forEachIndexed { index, node ->
             whenever(
                 videoPlayerItemMapper(
@@ -3474,7 +3534,8 @@ class VideoPlayerViewModelV2Test {
                 assertThat(actual.items).isNotEmpty()
                 assertThat(actual.items.size).isEqualTo(expectedSize)
                 actual.items.forEachIndexed { index, item ->
-                    assertThat(item).isEqualTo(entities[index])
+                    assertThat(item.nodeHandle).isEqualTo(entities[index].nodeHandle)
+                    assertThat(item.playerIndex).isEqualTo(index)
                 }
                 cancelAndConsumeRemainingEvents()
             }
@@ -3567,9 +3628,7 @@ class VideoPlayerViewModelV2Test {
             val testItems = (1..3).map {
                 initVideoPlayerItem(it.toLong(), it.toString())
             }
-            val testItem = initVideoPlayerItem(2.toLong(), "2", MediaQueueItemType.Playing)
             whenever(getVideoNodeByHandleUseCase(any(), any())).thenReturn(mock())
-            whenever(testItems[1].copy(type = MediaQueueItemType.Playing)).thenReturn(testItem)
 
             initViewModel()
             underTest.updateCurrentPlayingHandle(testHandle, false, testItems)
@@ -3628,9 +3687,7 @@ class VideoPlayerViewModelV2Test {
             val testItems = (1..3).map {
                 initVideoPlayerItem(it.toLong(), it.toString())
             }
-            val testItem = initVideoPlayerItem(2.toLong(), "2", MediaQueueItemType.Playing)
             whenever(getVideoNodeByHandleUseCase(any(), any())).thenReturn(mock())
-            whenever(testItems[1].copy(type = MediaQueueItemType.Playing)).thenReturn(testItem)
 
             initViewModel()
             underTest.updateCurrentPlayingHandle(testHandle, false, testItems)
@@ -3808,11 +3865,6 @@ class VideoPlayerViewModelV2Test {
 
             val nonTakenDownNodes = testVideoNodes.dropLast(1)
             val entities = nonTakenDownNodes.map { initVideoPlayerItem(it.id.longValue, it.name) }
-            entities.forEach {
-                whenever(it.copy(type = MediaQueueItemType.Playing)).thenReturn(it)
-                whenever(it.copy(type = MediaQueueItemType.Previous)).thenReturn(it)
-                whenever(it.copy(type = MediaQueueItemType.Next)).thenReturn(it)
-            }
             nonTakenDownNodes.forEachIndexed { index, node ->
                 whenever(
                     videoPlayerItemMapper(
@@ -3865,11 +3917,6 @@ class VideoPlayerViewModelV2Test {
             whenever(monitorAccountDetailUseCase()).thenReturn(flowOf(mock()))
 
             val entities = testVideoNodes.map { initVideoPlayerItem(it.id.longValue, it.name) }
-            entities.forEach {
-                whenever(it.copy(type = MediaQueueItemType.Playing)).thenReturn(it)
-                whenever(it.copy(type = MediaQueueItemType.Previous)).thenReturn(it)
-                whenever(it.copy(type = MediaQueueItemType.Next)).thenReturn(it)
-            }
             testVideoNodes.forEachIndexed { index, node ->
                 whenever(
                     videoPlayerItemMapper(
@@ -4142,7 +4189,9 @@ class VideoPlayerViewModelV2Test {
     @Test
     fun `test that removeBlockedItemAndNavigate removes current item and navigates to next when blocked item is not last`() =
         runTest {
-            val items = (0..2).map { initVideoPlayerItem(handle = it.toLong(), name = "$it.mp4") }
+            val items = (0..2).map {
+                initVideoPlayerItem(handle = it.toLong(), name = "$it.mp4", playerIndex = it)
+            }
             val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
             initViewModel()
 
@@ -4162,6 +4211,8 @@ class VideoPlayerViewModelV2Test {
                 awaitItem().let { state ->
                     assertThat(state.items.size).isEqualTo(2)
                     assertThat(state.items.none { it.nodeHandle == 1L }).isTrue()
+                    // Handle 2 sat at player index 2 and moves up when handle 1 goes.
+                    assertThat(state.items.map { it.playerIndex }).containsExactly(0, 1).inOrder()
                     assertThat(state.currentPlayingIndex).isEqualTo(1)
                     assertThat(state.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(
                         INVALID_VALUE

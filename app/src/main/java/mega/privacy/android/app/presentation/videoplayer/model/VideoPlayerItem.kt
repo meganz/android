@@ -18,6 +18,10 @@ import mega.privacy.android.icon.pack.R as iconPackR
  * @property duration the duration of media item
  * @property isSensitive whether the item is marked as sensitive
  * @property isSelected whether the item is selected
+ * @property playerIndex the item's index in the media player, as passed to the seek APIs. The
+ * queue is displayed in playback order, which is the same as this index order until shuffle
+ * reorders playback, so an index taken from the displayed position must not be given to the
+ * player.
  */
 data class VideoPlayerItem(
     @DrawableRes val icon: Int = iconPackR.drawable.ic_video_medium_solid,
@@ -28,4 +32,5 @@ data class VideoPlayerItem(
     val duration: String,
     val isSensitive: Boolean? = null,
     val isSelected: Boolean = false,
+    val playerIndex: Int = 0,
 )

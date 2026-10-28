@@ -987,13 +987,17 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             nameToDisplay = null
         )
 
+        // The player is given this same list, so an item's position here is its index in the
+        // player. Recorded on the item because the queue is later displayed in playback order,
+        // which stops matching once shuffle reorders playback.
         val updatedItems = videoPlayerItems.mapIndexed { index, item ->
             val newType = when {
                 index == currentPlayingIndex -> MediaQueueItemType.Playing
                 index < currentPlayingIndex -> MediaQueueItemType.Previous
                 else -> MediaQueueItemType.Next
             }
-            item.takeIf { it.type == newType } ?: item.copy(type = newType)
+            item.takeIf { it.type == newType && it.playerIndex == index }
+                ?: item.copy(type = newType, playerIndex = index)
         }
 
         uiState.update {
@@ -1949,10 +1953,15 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         }
     }
 
+    /** Seeks by the item's own [VideoPlayerItem.playerIndex], not by its place in [items]. */
     internal fun seekToByHandle(handle: Long, items: List<VideoPlayerItem> = uiState.value.items) {
-        val index = items.indexOfFirst { it.nodeHandle == handle }
-        if (index in items.indices) {
-            mediaPlayerGateway.playerSeekTo(index)
+        val playerIndex = items.firstOrNull { it.nodeHandle == handle }?.playerIndex ?: return
+        // Bounded by what the player was given rather than by the displayed list, because an
+        // item that produces no MediaItem leaves the two different lengths, and the player
+        // throws IllegalSeekPositionException on an index past the end of its timeline.
+        val playerItemCount = uiState.value.mediaPlaySources?.mediaItems?.size ?: items.size
+        if (playerIndex in 0 until playerItemCount) {
+            mediaPlayerGateway.playerSeekTo(playerIndex)
         }
     }
 
@@ -1981,7 +1990,8 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
                         Collections.swap(items, from, to)
                         Collections.swap(mediaItemsDuringChanged, from, to)
                     }
-                    items
+                    // The staged order reaches the player in updateItemsAfterReorder().
+                    items.renumberToPlayerOrder()
                 }
             }
             uiState.update { it.copy(items = newItems) }
@@ -2110,6 +2120,23 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private fun clearSelected(items: List<VideoPlayerItem>) =
         items.map { it.copy(isSelected = false) }
 
+    /**
+     * Renumbers [VideoPlayerItem.playerIndex] to each item's position in this list.
+     *
+     * Call it wherever the queue is reordered or shortened, because the player ends up holding
+     * the items in exactly this order and a seek by row reads the index off the item. Removing
+     * an item closes the gap it leaves, so everything after it moves.
+     *
+     * Position is the right index only while this list and the player's media items are the
+     * same length and in the same order. Every caller returns early on
+     * `items.size != mediaItems.size`, which is what makes that hold. The two can differ when a
+     * node produces no media item, which this does not detect.
+     */
+    private fun List<VideoPlayerItem>.renumberToPlayerOrder() =
+        mapIndexed { index, item ->
+            item.takeIf { it.playerIndex == index } ?: item.copy(playerIndex = index)
+        }
+
     internal fun removeSelectedItems(
         selectedHandles: List<Long> = uiState.value.selectedItemHandles,
         items: List<VideoPlayerItem> = uiState.value.items,
@@ -2123,6 +2150,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         ) return
 
         val updatedItems = items.filterNot { it.nodeHandle in selectedHandles }
+            .renumberToPlayerOrder()
         val updatedMediaItems = mediaItems.filterNot { it.mediaId.toLong() in selectedHandles }
         val newPlayingIndex =
             updatedItems.indexOfFirst { it.nodeHandle == uiState.value.currentPlayingHandle }
@@ -2384,6 +2412,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         if (currentIndex == -1) return false
 
         val updatedItems = items.filterNot { it.nodeHandle == currentHandle }
+            .renumberToPlayerOrder()
         // MediaItem.mediaId is the string representation of the node handle
         val updatedMediaItems = mediaItems.filterNot { it.mediaId.toLongOrNull() == currentHandle }
 
