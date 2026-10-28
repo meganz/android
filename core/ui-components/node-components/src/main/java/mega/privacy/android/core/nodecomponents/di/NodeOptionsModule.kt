@@ -189,7 +189,6 @@ abstract class NodeOptionsModule {
             NodeSourceType.OTHER,
             NodeSourceType.SEARCH,
             NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
-            NodeSourceType.ZIP_BROWSER,
         ).map { EmptyNodeMenuOptionsProvider(it) }.toSet()
     }
 }

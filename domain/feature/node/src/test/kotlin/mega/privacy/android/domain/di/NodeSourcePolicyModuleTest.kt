@@ -105,12 +105,13 @@ class NodeSourcePolicyModuleTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("builtInTypes")
-    fun `test that tracksOfflineAvailability is false only for public links and the media player zip file`(
+    fun `test that tracksOfflineAvailability is false only for public links and archive entries`(
         type: NodeSourceType,
     ) {
         val expected = type != NodeSourceType.FOLDER_LINK &&
                 type != NodeSourceType.FILE_LINK &&
-                type != NodeSourceType.MEDIA_PLAYER_ZIP_FILE
+                type != NodeSourceType.MEDIA_PLAYER_ZIP_FILE &&
+                type != NodeSourceType.ZIP_BROWSER
 
         assertThat(registry[type].tracksOfflineAvailability).isEqualTo(expected)
     }

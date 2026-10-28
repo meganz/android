@@ -88,7 +88,7 @@ object BuiltInNodeSourcePolicies {
         policy(NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER),
         policy(NodeSourceType.MEDIA_PLAYER_ZIP_FILE, tracksOfflineAvailability = false),
         policy(NodeSourceType.CONTINUE_WHERE_LEFT_OFF),
-        policy(NodeSourceType.ZIP_BROWSER),
+        policy(NodeSourceType.ZIP_BROWSER, tracksOfflineAvailability = false),
     )
 
     private fun policy(

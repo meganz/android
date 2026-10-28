@@ -19,11 +19,13 @@ dependencies {
     lintChecks(project(":lint"))
 
     implementation(project(":core:navigation-contract"))
+    implementation(project(":core:ui-components:node-components"))
     implementation(project(":navigation"))
     implementation(project(":domain:core:shared"))
     implementation(project(":resources:icon-pack"))
     implementation(project(":resources:string-resources"))
     implementation(androidx.navigation3.runtime)
+    implementation(lib.mega.core.ui)
 
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))

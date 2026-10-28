@@ -346,6 +346,7 @@ class NodeOptionsBottomSheetViewModelTest {
         val tracksOfflineAvailability = nodeSourceType != NodeSourceType.FILE_LINK
                 && nodeSourceType != NodeSourceType.FOLDER_LINK
                 && nodeSourceType != NodeSourceType.MEDIA_PLAYER_ZIP_FILE
+                && nodeSourceType != NodeSourceType.ZIP_BROWSER
 
         initViewModel(nodeId = sampleFileNode.id.longValue, nodeSourceType = nodeSourceType)
 
