@@ -185,11 +185,11 @@ class OfflineModeFlagChatTest {
         goOffline()
         Thread.sleep(HOLD_MS)
 
-        // With the feature off the section cannot be reached at all: the whole content area is
-        // replaced by the offline state, so the Menu and its Chat row are no longer on screen.
-        awaitObject(By.res(HOME_OFFLINE_ICON_TAG), LOAD_TIMEOUT, "offline-screen")
-        awaitGone(chatMenuRow(), "chat-menu-row-offline")
-        awaitGone(By.res(CHAT_LIST_SCREEN_TAG), "chat-list-offline")
+        // The Menu works offline, so it stays on screen. With the feature off, its Chat row is
+        // disabled, so a tap on the row must not open the chat list.
+        awaitObject(chatMenuRow().clickable(false), LOAD_TIMEOUT, "chat-menu-row-disabled-offline")
+        device.findObject(chatMenuRow()).click()
+        awaitNotShown(By.res(CHAT_LIST_SCREEN_TAG), "chat-list-offline")
         Thread.sleep(HOLD_MS)
         Thread.sleep(HOLD_MS)
     }
@@ -319,6 +319,14 @@ class OfflineModeFlagChatTest {
         )
     }
 
+    private fun awaitNotShown(selector: BySelector, name: String) {
+        if (!device.wait(Until.hasObject(selector), GONE_TIMEOUT)) return
+        dumpHierarchy(name)
+        throw AssertionError(
+            "$name ($selector) was shown within ${GONE_TIMEOUT}ms; hierarchy in logcat tag UiDump",
+        )
+    }
+
     private fun dumpHierarchy(name: String) {
         val stream = ByteArrayOutputStream()
         device.dumpWindowHierarchy(stream)
@@ -349,9 +357,6 @@ class OfflineModeFlagChatTest {
 
         /** Mirrors NavigationItem.testTag for MenuNavItem's MenuHomeScreen destination. */
         const val MENU_NAV_ITEM_TAG = "main_navigation:navigation_item_MenuHomeScreen"
-
-        /** Mirrors HOME_OFFLINE_ICON_TEST_TAG of HomeOfflineScreen. */
-        const val HOME_OFFLINE_ICON_TAG = "home_offline_screen:icon"
 
         /** Mirrors MenuHomeScreen.ACCOUNT_ITEM. */
         const val MENU_ACCOUNT_ITEM_TAG = "menu_home_screen:account_item"
