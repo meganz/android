@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import mega.privacy.android.core.coroutine.logTypeName
+import mega.privacy.android.domain.entity.RegexPatternType
+import mega.privacy.android.domain.entity.chat.LinkDetail
 import mega.privacy.android.domain.usecase.CheckChatLinkUseCase
 import mega.privacy.android.domain.usecase.contact.ContactLinkQueryFromLinkUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicLinkInformationUseCase
@@ -99,6 +101,19 @@ class ChatLinksMessageViewModel @Inject constructor(
         }.also {
             Timber.d("loadChatLinkInfo: ${it.logTypeName()}")
         }
+    }
+
+    /**
+     * Get the [NavKey] of a link that the app can open without loading the link content.
+     *
+     * @param linkDetail Link detail
+     * @return [FileLinkNavKey] or [FolderLinkNavKey], or null if [LinkDetail.type] is not a file
+     * link or a folder link
+     */
+    fun getNavKey(linkDetail: LinkDetail): NavKey? = when (linkDetail.type) {
+        RegexPatternType.FILE_LINK -> FileLinkNavKey(linkDetail.link)
+        RegexPatternType.FOLDER_LINK -> FolderLinkNavKey(linkDetail.link)
+        else -> null
     }
 
     /**

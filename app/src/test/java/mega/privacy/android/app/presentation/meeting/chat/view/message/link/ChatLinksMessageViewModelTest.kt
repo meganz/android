@@ -6,6 +6,8 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.ChatRequest
 import mega.privacy.android.domain.entity.FolderInfo
+import mega.privacy.android.domain.entity.RegexPatternType
+import mega.privacy.android.domain.entity.chat.LinkDetail
 import mega.privacy.android.domain.entity.contacts.ContactLinkQueryResult
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.usecase.CheckChatLinkUseCase
@@ -19,6 +21,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
@@ -177,4 +181,32 @@ internal class ChatLinksMessageViewModelTest {
 
             verify(onClick).invoke(FileLinkNavKey(link))
         }
+
+    @Test
+    fun `test that getNavKey returns FileLinkNavKey when the link is a file link`() {
+        val link = "link"
+
+        Truth.assertThat(underTest.getNavKey(LinkDetail(link, RegexPatternType.FILE_LINK)))
+            .isEqualTo(FileLinkNavKey(link))
+    }
+
+    @Test
+    fun `test that getNavKey returns FolderLinkNavKey when the link is a folder link`() {
+        val link = "link"
+
+        Truth.assertThat(underTest.getNavKey(LinkDetail(link, RegexPatternType.FOLDER_LINK)))
+            .isEqualTo(FolderLinkNavKey(link))
+    }
+
+    @ParameterizedTest(name = "type: {0}")
+    @EnumSource(
+        value = RegexPatternType::class,
+        names = ["FILE_LINK", "FOLDER_LINK"],
+        mode = EnumSource.Mode.EXCLUDE,
+    )
+    fun `test that getNavKey returns null when the link is not a file or folder link`(
+        type: RegexPatternType,
+    ) {
+        Truth.assertThat(underTest.getNavKey(LinkDetail("link", type))).isNull()
+    }
 }

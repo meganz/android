@@ -102,7 +102,6 @@ data class TextLinkUiMessage(
         }
         ChatLinksMessageView(
             message = message,
-            contentLinks = contentLinks,
             linkViews = {
                 contentLinks.forEachIndexed { index, linkContent ->
                     key(linkContent.link) {
@@ -122,9 +121,26 @@ data class TextLinkUiMessage(
                 }
             },
             interactionEnabled = interactionEnabled,
+            onLinkClicked = { link ->
+                val contentLink = contentLinks.firstOrNull { it.link.contains(link) }
+                val navKey = message.links.firstOrNull { it.link.contains(link) }
+                    ?.let(viewModel::getNavKey)
+                when {
+                    contentLink != null -> {
+                        contentLink.onClick(context, navHostController)
+                        null
+                    }
+
+                    navKey != null -> {
+                        chatViewModel.onOpenLink(navKey)
+                        null
+                    }
+
+                    else -> link
+                }
+            },
             modifier = initialiseModifier {},
             onLongClick = onLongClick,
-            navHostController = navHostController,
         )
     }
 
