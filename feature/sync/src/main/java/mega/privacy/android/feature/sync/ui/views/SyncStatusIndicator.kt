@@ -29,7 +29,8 @@ import mega.android.core.ui.theme.values.TextColor
  * @param statusText  Status text
  * @param modifier    Modifier
  * @param statusIcon  Status icon
- * @param statusColor Colour applied to [statusText] and [statusIcon]; secondary when null
+ * @param statusColor Colour applied to [statusText] and [statusIcon]; [neutralTone] when null
+ * @param neutralTone Colour used when [statusColor] is null
  */
 @Composable
 internal fun SyncStatusIndicator(
@@ -37,6 +38,7 @@ internal fun SyncStatusIndicator(
     modifier: Modifier = Modifier,
     @DrawableRes statusIcon: Int? = null,
     statusColor: SupportColor? = null,
+    neutralTone: SyncStatusNeutralTone = SyncStatusNeutralTone.Secondary,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -56,7 +58,10 @@ internal fun SyncStatusIndicator(
             } else {
                 MegaIcon(
                     painter = painter,
-                    tint = IconColor.Secondary,
+                    tint = when (neutralTone) {
+                        SyncStatusNeutralTone.Primary -> IconColor.Primary
+                        SyncStatusNeutralTone.Secondary -> IconColor.Secondary
+                    },
                     contentDescription = null,
                     modifier = iconModifier,
                 )
@@ -64,17 +69,26 @@ internal fun SyncStatusIndicator(
         }
         MegaText(
             text = statusText,
-            textColor = statusColor.toTextColor(),
+            textColor = statusColor.toTextColor(neutralTone),
             overflow = TextOverflow.Ellipsis,
             style = AppTheme.typography.titleSmall,
         )
     }
 }
 
-private fun SupportColor?.toTextColor(): TextColor = when (this) {
+/** The colour of a status line that has no status tint. */
+internal enum class SyncStatusNeutralTone {
+    Primary,
+    Secondary,
+}
+
+private fun SupportColor?.toTextColor(neutralTone: SyncStatusNeutralTone): TextColor = when (this) {
     SupportColor.Error -> TextColor.Error
     SupportColor.Success -> TextColor.Success
     SupportColor.Info -> TextColor.Info
     SupportColor.Warning -> TextColor.Warning
-    null -> TextColor.Secondary
+    null -> when (neutralTone) {
+        SyncStatusNeutralTone.Primary -> TextColor.Primary
+        SyncStatusNeutralTone.Secondary -> TextColor.Secondary
+    }
 }

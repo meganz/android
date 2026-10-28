@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 
 @Composable
@@ -27,6 +28,10 @@ internal fun SyncItemView(
     onLocalFolderSelected: (SyncUiItem, Uri) -> Unit = { _, _ -> },
     isExclusionsEnabled: Boolean = false,
     onExclusionsClicked: (SyncUiItem) -> Unit = {},
+    progress: SyncCardProgress? = null,
+    isSyncProgressEnabled: Boolean = false,
+    onProgressPanelClicked: (SyncUiItem) -> Unit = {},
+    onReviewIssuesClicked: (SyncUiItem) -> Unit = {},
 ) {
     SyncCard(
         modifier = modifier.testTag(TEST_TAG_SYNC_ITEM_VIEW),
@@ -57,6 +62,14 @@ internal fun SyncItemView(
         isExclusionsEnabled = isExclusionsEnabled,
         onExclusionsClicked = {
             onExclusionsClicked(sync)
+        },
+        progress = progress,
+        isSyncProgressEnabled = isSyncProgressEnabled,
+        onProgressPanelClicked = {
+            onProgressPanelClicked(sync)
+        },
+        onReviewIssuesClicked = {
+            onReviewIssuesClicked(sync)
         },
     )
 }

@@ -4687,6 +4687,25 @@
     <string name="home_screen_shortcut_permission_dialog_message">Your device doesn’t allow MEGA to add shortcuts to the Home screen. Allow this permission for MEGA in Settings, then try again.</string>
     <!-- Button on the Home screen shortcut permission dialog that opens the system permission page for the app -->
     <string name="home_screen_shortcut_permission_dialog_open_settings">Open Settings</string>
+    <!-- Status line of a sync card in the Syncs list, shown while the sync looks for changes in its folders and has nothing to transfer yet -->
+    <string name="sync_card_status_scanning">Scanning&#8230;</string>
+    <!-- Status line of a sync card in the Syncs list, shown while the sync transfers files. %1$d is the percentage of the work done, from 0 to 99. The middle dot separates the two parts; keep the spaces around it -->
+    <string name="sync_card_status_updating_percent">Updating · %1$d%%</string>
+    <!-- Status line of a sync card in the Syncs list, shown when the user paused a sync before it finished. %1$d is the percentage of the work done, from 0 to 99. The middle dot separates the two parts; keep the spaces around it -->
+    <string name="sync_card_status_paused_percent">Paused · %1$d%%</string>
+    <!-- Status line of a sync card in the Syncs list, shown when the sync is paused because the user allows syncing on Wi-Fi only and the device is not on Wi-Fi. The middle dot separates the two parts; keep the spaces around it -->
+    <string name="sync_card_status_paused_no_wifi">Paused · Waiting for Wi-Fi</string>
+    <!-- Status line of a sync card in the Syncs list, shown when the sync is paused because the battery level is low. The middle dot separates the two parts; keep the spaces around it -->
+    <string name="sync_card_status_paused_low_battery">Paused · Low battery</string>
+    <!-- Status line of a sync card in the Syncs list, shown when the sync is paused because the device is in battery saver mode. The middle dot separates the two parts; keep the spaces around it -->
+    <string name="sync_card_status_paused_battery_saver">Paused · Battery saver on</string>
+    <!-- Status line of a sync card in the Syncs list, shown in red when the sync is paused because the MEGA account storage is full. The middle dot separates the two parts; keep the spaces around it -->
+    <string name="sync_card_status_paused_storage_full">Paused · Storage full</string>
+    <!-- Status line of a sync card in the Syncs list, shown in red when some items of the sync have issues that stop them from syncing. %1$d is the number of items with issues -->
+    <plurals name="sync_card_status_cant_sync">
+        <item quantity="one">Can’t sync %1$d item</item>
+        <item quantity="other">Can’t sync %1$d items</item>
+    </plurals>
     <!-- Text of the progress panel of a sync card in the Syncs list, shown while the sync looks for changes in its folders -->
     <string name="sync_card_panel_checking">Checking for changes&#8230;</string>
     <!-- Text of the progress panel of a sync card in the Syncs list, above a progress bar. %1$s is the number of files and folders that the sync still has to transfer, already formatted for the language, for example 1,204 -->

@@ -43,6 +43,8 @@ import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.sync.R
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.icon.pack.R as iconPackR
@@ -76,7 +78,15 @@ internal fun SyncCard(
     onLocalFolderSelected: (Uri) -> Unit = {},
     isExclusionsEnabled: Boolean = false,
     onExclusionsClicked: () -> Unit = {},
+    progress: SyncCardProgress? = null,
+    isSyncProgressEnabled: Boolean = false,
+    onProgressPanelClicked: () -> Unit = {},
+    onReviewIssuesClicked: () -> Unit = {},
 ) {
+    val cardProgress = progress?.takeIf {
+        isSyncProgressEnabled && sync.syncType in progressSyncTypes && !sync.isLocalRootChangeNeeded
+    }
+    val panel = cardProgress?.toPanelUi()
     CardSurface(
         surfaceColor = SurfaceColor.Surface1,
         modifier = modifier.clickable { expandClicked() },
@@ -92,7 +102,20 @@ internal fun SyncCard(
                 method = stringResource(id = sync.method),
                 isLocalRootChangeNeeded = sync.isLocalRootChangeNeeded,
                 pausedStatusRes = sync.pausedStatusRes(syncPauseReason),
+                statusLine = cardProgress?.toStatusLine(),
             )
+
+            panel?.let {
+                SyncCardProgressPanel(
+                    panel = it,
+                    onClick = if (it == SyncCardPanelUi.ReviewIssues) {
+                        onReviewIssuesClicked
+                    } else {
+                        onProgressPanelClicked
+                    },
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                )
+            }
 
             if (errorRes != null && errorRes != sharedR.string.general_sync_storage_overquota && sync.isLocalRootChangeNeeded.not()) {
                 InlineWarningBanner(
@@ -136,10 +159,15 @@ internal fun SyncCard(
                 onLocalFolderSelected = onLocalFolderSelected,
                 isExclusionsEnabled = isExclusionsEnabled,
                 onExclusionsClicked = onExclusionsClicked,
+                pauseAction = cardProgress?.pauseAction,
+                showsReviewIssues = panel == SyncCardPanelUi.ReviewIssues,
             )
         },
     )
 }
+
+/** Camera Uploads and Media Uploads are not SDK syncs, so they never show sync progress. */
+private val progressSyncTypes = setOf(SyncType.TYPE_TWOWAY, SyncType.TYPE_BACKUP)
 
 /**
  * The paused status names the condition holding the sync back, unless the user paused it
@@ -164,6 +192,7 @@ private fun SyncCardHeader(
     method: String,
     @StringRes pausedStatusRes: Int,
     isLocalRootChangeNeeded: Boolean = false,
+    statusLine: SyncCardStatusLine? = null,
 ) {
     Row(
         modifier = Modifier
@@ -191,43 +220,47 @@ private fun SyncCardHeader(
                     textColor = TextColor.Primary,
                     style = AppTheme.typography.titleMedium
                 )
-                SyncStatusIndicator(
-                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
-                    statusText = when {
-                        isLocalRootChangeNeeded -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
-                        hasStalledIssues -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
-                        status == SyncStatus.SYNCING -> when (syncType) {
-                            SyncType.TYPE_CAMERA_UPLOADS,
-                            SyncType.TYPE_MEDIA_UPLOADS,
-                                -> stringResource(id = sharedR.string.device_center_list_view_item_status_uploading)
+                if (statusLine != null) {
+                    SyncCardStatusLineIndicator(statusLine)
+                } else {
+                    SyncStatusIndicator(
+                        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                        statusText = when {
+                            isLocalRootChangeNeeded -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
+                            hasStalledIssues -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
+                            status == SyncStatus.SYNCING -> when (syncType) {
+                                SyncType.TYPE_CAMERA_UPLOADS,
+                                SyncType.TYPE_MEDIA_UPLOADS,
+                                    -> stringResource(id = sharedR.string.device_center_list_view_item_status_uploading)
 
-                            else -> stringResource(id = sharedR.string.sync_list_sync_state_updating)
-                        }
+                                else -> stringResource(id = sharedR.string.sync_list_sync_state_updating)
+                            }
 
-                        status == SyncStatus.PAUSED -> stringResource(id = pausedStatusRes)
-                        status == SyncStatus.ERROR -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
-                        status == SyncStatus.DISABLED -> stringResource(id = sharedR.string.sync_list_sync_state_disabled)
-                        else -> stringResource(id = sharedR.string.sync_list_sync_state_up_to_date)
-                    },
-                    statusIcon = when {
-                        isLocalRootChangeNeeded -> iconPackR.drawable.ic_x_circle_medium_thin_outline
-                        hasStalledIssues -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
-                        status == SyncStatus.SYNCING -> coreR.drawable.ic_sync_02
-                        status == SyncStatus.PAUSED -> coreR.drawable.ic_pause
-                        status == SyncStatus.ERROR -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
-                        status == SyncStatus.DISABLED -> coreR.drawable.ic_alert_triangle
-                        else -> coreR.drawable.ic_check_circle
-                    },
-                    statusColor = when {
-                        isLocalRootChangeNeeded -> SupportColor.Error
-                        hasStalledIssues -> SupportColor.Error
-                        status == SyncStatus.SYNCING -> SupportColor.Info
-                        status == SyncStatus.PAUSED -> null
-                        status == SyncStatus.ERROR -> SupportColor.Error
-                        status == SyncStatus.DISABLED -> SupportColor.Warning
-                        else -> SupportColor.Success
-                    },
-                )
+                            status == SyncStatus.PAUSED -> stringResource(id = pausedStatusRes)
+                            status == SyncStatus.ERROR -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
+                            status == SyncStatus.DISABLED -> stringResource(id = sharedR.string.sync_list_sync_state_disabled)
+                            else -> stringResource(id = sharedR.string.sync_list_sync_state_up_to_date)
+                        },
+                        statusIcon = when {
+                            isLocalRootChangeNeeded -> iconPackR.drawable.ic_x_circle_medium_thin_outline
+                            hasStalledIssues -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
+                            status == SyncStatus.SYNCING -> coreR.drawable.ic_sync_02
+                            status == SyncStatus.PAUSED -> coreR.drawable.ic_pause
+                            status == SyncStatus.ERROR -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
+                            status == SyncStatus.DISABLED -> coreR.drawable.ic_alert_triangle
+                            else -> coreR.drawable.ic_check_circle
+                        },
+                        statusColor = when {
+                            isLocalRootChangeNeeded -> SupportColor.Error
+                            hasStalledIssues -> SupportColor.Error
+                            status == SyncStatus.SYNCING -> SupportColor.Info
+                            status == SyncStatus.PAUSED -> null
+                            status == SyncStatus.ERROR -> SupportColor.Error
+                            status == SyncStatus.DISABLED -> SupportColor.Warning
+                            else -> SupportColor.Success
+                        },
+                    )
+                }
                 MegaText(
                     text = method,
                     textColor = TextColor.Secondary,
@@ -236,6 +269,60 @@ private fun SyncCardHeader(
             }
         }
     }
+}
+
+@Composable
+private fun SyncCardStatusLineIndicator(statusLine: SyncCardStatusLine) {
+    SyncStatusIndicator(
+        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+        statusText = statusLine.text.toText(),
+        statusIcon = when (statusLine.icon) {
+            SyncCardStatusIcon.CheckCircle -> iconPackR.drawable.ic_check_circle_medium_thin_outline
+            SyncCardStatusIcon.Sync -> iconPackR.drawable.ic_sync_01_medium_thin_outline
+            SyncCardStatusIcon.Pause -> iconPackR.drawable.ic_pause_medium_thin_outline
+            SyncCardStatusIcon.AlertTriangle -> iconPackR.drawable.ic_alert_triangle_medium_thin_outline
+            SyncCardStatusIcon.AlertCircle -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
+        },
+        statusColor = when (statusLine.tone) {
+            SyncCardStatusTone.Success -> SupportColor.Success
+            SyncCardStatusTone.Error -> SupportColor.Error
+            SyncCardStatusTone.Warning -> SupportColor.Warning
+            SyncCardStatusTone.Primary, SyncCardStatusTone.Secondary -> null
+        },
+        neutralTone = when (statusLine.tone) {
+            SyncCardStatusTone.Primary -> SyncStatusNeutralTone.Primary
+            else -> SyncStatusNeutralTone.Secondary
+        },
+    )
+}
+
+@Composable
+private fun SyncCardStatusText.toText(): String = when (this) {
+    SyncCardStatusText.UpToDate -> stringResource(sharedR.string.sync_list_sync_state_up_to_date)
+    SyncCardStatusText.Scanning -> stringResource(sharedR.string.sync_card_status_scanning)
+    SyncCardStatusText.Updating -> stringResource(sharedR.string.sync_list_sync_state_updating)
+    is SyncCardStatusText.UpdatingPercent ->
+        stringResource(sharedR.string.sync_card_status_updating_percent, percent)
+
+    SyncCardStatusText.Paused -> stringResource(R.string.sync_list_sync_state_paused)
+    is SyncCardStatusText.PausedPercent ->
+        stringResource(sharedR.string.sync_card_status_paused_percent, percent)
+
+    SyncCardStatusText.PausedNoWifi -> stringResource(sharedR.string.sync_card_status_paused_no_wifi)
+    SyncCardStatusText.PausedLowBattery ->
+        stringResource(sharedR.string.sync_card_status_paused_low_battery)
+
+    SyncCardStatusText.PausedBatterySaver ->
+        stringResource(sharedR.string.sync_card_status_paused_battery_saver)
+
+    SyncCardStatusText.PausedStorageFull ->
+        stringResource(sharedR.string.sync_card_status_paused_storage_full)
+
+    is SyncCardStatusText.CantSync ->
+        pluralStringResource(sharedR.plurals.sync_card_status_cant_sync, count, count)
+
+    SyncCardStatusText.Error -> stringResource(sharedR.string.device_center_list_view_item_status_error)
+    SyncCardStatusText.Disabled -> stringResource(sharedR.string.sync_list_sync_state_disabled)
 }
 
 @Composable
@@ -375,7 +462,10 @@ private fun SyncCardFooter(
     onLocalFolderSelected: (Uri) -> Unit = {},
     isExclusionsEnabled: Boolean = false,
     onExclusionsClicked: () -> Unit = {},
+    pauseAction: SyncPauseAction? = null,
+    showsReviewIssues: Boolean = false,
 ) {
+    val showsPause = pauseAction?.let { it == SyncPauseAction.Pause } ?: isSyncRunning
     val launcher = launchFolderPicker(
         onFolderSelected = { uri ->
             onLocalFolderSelected(uri)
@@ -394,7 +484,7 @@ private fun SyncCardFooter(
                 .align(Alignment.CenterEnd)
                 .padding(end = 16.dp, top = 16.dp, bottom = 16.dp)
         ) {
-            if (hasStalledIssues) {
+            if (hasStalledIssues && !showsReviewIssues) {
                 SyncCardActionButton(
                     modifier = Modifier
                         .padding(end = 16.dp)
@@ -460,12 +550,12 @@ private fun SyncCardFooter(
                             pauseRunClicked()
                         }
                     },
-                    icon = if (isSyncRunning) {
+                    icon = if (showsPause) {
                         coreR.drawable.ic_pause
                     } else {
                         IconPackR.drawable.ic_play_circle_medium_thin_outline
                     },
-                    text = if (isSyncRunning && !isLocalRootChangeNeeded) {
+                    text = if (showsPause && !isLocalRootChangeNeeded) {
                         stringResource(id = R.string.sync_card_pause_sync)
                     } else {
                         stringResource(id = R.string.sync_card_run_sync)
