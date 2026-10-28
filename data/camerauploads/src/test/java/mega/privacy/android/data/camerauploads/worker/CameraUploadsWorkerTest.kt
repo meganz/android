@@ -168,7 +168,6 @@ import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
 import java.util.UUID
 import java.util.concurrent.Executor
-import java.util.concurrent.Executors
 
 /**
  * Test class of [CameraUploadsWorker]
@@ -281,7 +280,12 @@ internal class CameraUploadsWorkerTest {
     fun setUp() {
         Dispatchers.setMain(ioDispatcher)
         context = ApplicationProvider.getApplicationContext()
-        executor = Executors.newSingleThreadExecutor()
+        // WorkManager completes `setForeground` and `setProgress` on this executor, and the
+        // `UnconfinedTestDispatcher` then resumes the worker on the executor thread. A direct
+        // executor keeps every worker coroutine on the test thread, so the monitor jobs always run
+        // before `processJob`. Otherwise `processJob` can start the media scan before the
+        // connectivity monitor stops the worker.
+        executor = Executor(Runnable::run)
         workExecutor = WorkManagerTaskExecutor(executor)
         workDatabase = WorkDatabase.create(
             context,
