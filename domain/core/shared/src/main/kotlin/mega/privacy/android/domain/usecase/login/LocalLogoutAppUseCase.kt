@@ -40,7 +40,7 @@ class LocalLogoutAppUseCase @Inject constructor(
     private val setSecurityUpgradeInAppUseCase: SetSecurityUpgradeInAppUseCase,
     private val bannerRepository: BannerRepository,
     private val pdfRepository: PdfRepository,
-    private val clearRestoreDataUseCase: ClearRestoreDataUseCase,
+    private val clearRestoreDataAndOptInUseCase: ClearRestoreDataAndOptInUseCase,
 ) {
 
     /**
@@ -80,11 +80,12 @@ class LocalLogoutAppUseCase @Inject constructor(
 
     /**
      * A restore credential or restore material left behind would let a later device restore sign
-     * the user back in, but failing to delete them must not stop the logout.
+     * the user back in, and a restore opt-in left behind would apply to the next account. Failing
+     * to clear them must not stop the logout.
      */
     private suspend fun clearRestoreData() {
         try {
-            clearRestoreDataUseCase()
+            clearRestoreDataAndOptInUseCase()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

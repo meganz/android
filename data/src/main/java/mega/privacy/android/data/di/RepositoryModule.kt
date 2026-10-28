@@ -90,6 +90,7 @@ import mega.privacy.android.data.repository.psa.PsaRepositoryImpl
 import mega.privacy.android.data.repository.security.PasscodeRepositoryImpl
 import mega.privacy.android.data.repository.security.RestoreCredentialRepositoryImpl
 import mega.privacy.android.data.repository.security.RestoreMaterialRepositoryImpl
+import mega.privacy.android.data.repository.security.RestoreOptInRepositoryImpl
 import mega.privacy.android.data.repository.security.RestoreSecretRepositoryImpl
 import mega.privacy.android.data.repository.thumbnailpreview.ThumbnailPreviewRepositoryImpl
 import mega.privacy.android.domain.repository.AccountRepository
@@ -170,6 +171,7 @@ import mega.privacy.android.domain.repository.security.LoginRepository
 import mega.privacy.android.domain.repository.security.PasscodeRepository
 import mega.privacy.android.domain.repository.security.RestoreCredentialRepository
 import mega.privacy.android.domain.repository.security.RestoreMaterialRepository
+import mega.privacy.android.domain.repository.security.RestoreOptInRepository
 import mega.privacy.android.domain.repository.security.RestoreSecretRepository
 import mega.privacy.android.domain.repository.thumbnailpreview.ThumbnailPreviewRepository
 import mega.privacy.android.domain.usecase.logout.LogoutTask
@@ -489,6 +491,12 @@ internal abstract class RepositoryModule {
     abstract fun bindRestoreMaterialRepository(
         implementation: RestoreMaterialRepositoryImpl,
     ): RestoreMaterialRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRestoreOptInRepository(
+        implementation: RestoreOptInRepositoryImpl,
+    ): RestoreOptInRepository
 
     @Binds
     @Singleton
