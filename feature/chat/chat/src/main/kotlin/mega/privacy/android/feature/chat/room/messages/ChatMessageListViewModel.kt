@@ -18,6 +18,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +47,7 @@ import mega.privacy.android.domain.entity.chat.ChatMessageType
 import mega.privacy.android.domain.entity.chat.room.update.ChatRoomMessageUpdate
 import mega.privacy.android.domain.entity.chat.room.update.MessageReceived
 import mega.privacy.android.domain.entity.chat.room.update.MessageUpdate
+import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.chat.message.MonitorChatRoomMessageUpdatesUseCase
@@ -84,6 +86,7 @@ class ChatMessageListViewModel @AssistedInject constructor(
     private val chatMessageItemMapper: ChatMessageItemMapper,
     private val chatMessageHeaderMapper: ChatMessageHeaderMapper,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val chatId: Long,
 ) : ViewModel() {
 
@@ -164,6 +167,8 @@ class ChatMessageListViewModel @AssistedInject constructor(
                             item = ChatListItem.FirstMessageHeaderItem,
                         )
                         .let { withHeaders ->
+                            // The pending messages come oldest first. Each pending message is
+                            // inserted above the previous one, so the newest is the first row.
                             pendingMessages.fold(withHeaders) { data, pendingMessage ->
                                 data.insertHeaderItem(item = pendingMessage)
                             }
@@ -271,8 +276,10 @@ class ChatMessageListViewModel @AssistedInject constructor(
         else -> null
     }
 
+    // The call runs in the application scope, so that it is not cancelled when the user leaves the
+    // chat just after a message is shown.
     private fun setMessageSeen(messageId: Long) {
-        viewModelScope.launch {
+        applicationScope.launch {
             runCatchingCancellable { setMessageSeenUseCase(chatId, messageId) }
                 .onFailure { Timber.e(it, "Failed to set the message as seen") }
         }

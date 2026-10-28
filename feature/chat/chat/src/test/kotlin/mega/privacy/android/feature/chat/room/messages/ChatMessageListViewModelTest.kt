@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.chat.room.messages
 
+import androidx.lifecycle.ViewModelStore
 import androidx.paging.ExperimentalPagingApi
 import androidx.paging.testing.asPagingSourceFactory
 import androidx.paging.testing.asSnapshot
@@ -8,8 +9,11 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -46,6 +50,7 @@ import mega.privacy.android.feature.chat.room.paging.PagedChatMessageRemoteMedia
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
@@ -60,9 +65,11 @@ import org.mockito.kotlin.verify
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalPagingApi::class)
 @ExtendWith(CoroutineMainDispatcherExtension::class)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ChatMessageListViewModelTest {
 
     private lateinit var underTest: ChatMessageListViewModel
+    private lateinit var applicationScope: CoroutineScope
 
     private var onMessageUpdate: ((ChatRoomMessageUpdate) -> Unit)? = null
     private var storedMessages: List<TypedMessage> = emptyList()
@@ -81,6 +88,7 @@ class ChatMessageListViewModelTest {
 
     @BeforeEach
     fun setUp() {
+        applicationScope = CoroutineScope(UnconfinedTestDispatcher())
         onMessageUpdate = null
         storedMessages = emptyList()
         stubUnreadCount(0)
@@ -131,12 +139,14 @@ class ChatMessageListViewModelTest {
             chatMessageItemMapper = chatMessageItemMapper,
             chatMessageHeaderMapper = ChatMessageHeaderMapper(),
             ioDispatcher = UnconfinedTestDispatcher(),
+            applicationScope = applicationScope,
             chatId = CHAT_ID,
         )
     }
 
     @AfterEach
     fun tearDown() {
+        applicationScope.cancel()
         reset(
             getChatRoomUseCase,
             getChatPagingSourceUseCase,
@@ -364,6 +374,28 @@ class ChatMessageListViewModelTest {
         }
 
     @Test
+    fun `test that onLatestMessageShown sets the message as seen when the view model is cleared before the call completes`() =
+        runTest {
+            val callResult = CompletableDeferred<Unit>()
+            var isCallCompleted = false
+            setMessageSeenUseCase.stub {
+                onBlocking { invoke(any(), any()) } doSuspendableAnswer {
+                    callResult.await()
+                    isCallCompleted = true
+                    true
+                }
+            }
+            underTest.onLatestMessageShown(
+                item(textMessage(id = 8L, status = ChatMessageStatus.NOT_SEEN))
+            )
+
+            ViewModelStore().apply { put(underTest.javaClass.name, underTest) }.clear()
+            callResult.complete(Unit)
+
+            assertThat(isCallCompleted).isTrue()
+        }
+
+    @Test
     fun `test that messages has only the first message header when the chat is empty`() =
         runTest {
             assertThat(underTest.messages.asSnapshot())
@@ -388,18 +420,35 @@ class ChatMessageListViewModelTest {
     @Test
     fun `test that messages has the pending messages at the newest end`() = runTest {
         storedMessages = listOf(textMessage(id = 1L))
-        val pending = mock<PendingFileAttachmentMessage> {
-            on { this.msgId } doReturn 9L
-            on { this.status } doReturn ChatMessageStatus.SENDING
-        }
+        val pending = listOf(pendingMessage(id = 9L))
         monitorPendingMessagesUseCase.stub {
-            on { invoke(CHAT_ID) } doReturn flowOf(listOf(pending))
+            on { invoke(CHAT_ID) } doReturn flowOf(pending)
         }
 
         val actual = underTest.messages.asSnapshot()
 
         assertThat(actual.first().rowId()).isEqualTo("message_9")
     }
+
+    @Test
+    fun `test that messages has the newest pending message first when there are two pending messages`() =
+        runTest {
+            storedMessages = listOf(textMessage(id = 1L))
+            val pending = listOf(pendingMessage(id = 9L), pendingMessage(id = 10L))
+            monitorPendingMessagesUseCase.stub {
+                on { invoke(CHAT_ID) } doReturn flowOf(pending)
+            }
+
+            val actual = underTest.messages.asSnapshot()
+
+            assertThat(actual.map { it.rowId() }).containsExactly(
+                "message_10",
+                "message_9",
+                "message_1",
+                "header_1",
+                "first",
+            ).inOrder()
+        }
 
     @Test
     fun `test that messages has the unread header above the oldest unread message when the chat has unread messages`() =
@@ -524,6 +573,11 @@ class ChatMessageListViewModelTest {
         on { this.userHandle } doReturn if (isMine) MY_HANDLE else SENDER
         on { this.isMine } doReturn isMine
         on { this.status } doReturn status
+    }
+
+    private fun pendingMessage(id: Long) = mock<PendingFileAttachmentMessage> {
+        on { this.msgId } doReturn id
+        on { this.status } doReturn ChatMessageStatus.SENDING
     }
 
     private fun item(message: TypedMessage): ChatMessageItem =
