@@ -747,6 +747,27 @@ class DefaultLoginRepositoryTest {
         }
 
     @Test
+    fun `test that get session transfer url returns null when the request fails`() = runTest {
+        val api = mock<MegaApiJava>()
+        val request = mock<MegaRequest> {
+            on { type }.thenReturn(MegaRequest.TYPE_GET_SESSION_TRANSFER_URL)
+        }
+        val error = mock<MegaError> {
+            on { errorCode }.thenReturn(MegaError.API_EACCESS)
+        }
+
+        whenever(megaApiGateway.getSessionTransferURL(any(), any())).thenAnswer {
+            (it.arguments[1] as MegaRequestListenerInterface).onRequestFinish(
+                api,
+                request,
+                error
+            )
+        }
+
+        assertThat(underTest.getSessionTransferURL("test")).isNull()
+    }
+
+    @Test
     fun `test that the sign-up link is sent with the correct email and name`() = runTest {
         val email = "test@test.com"
         val fullName = "fullName"

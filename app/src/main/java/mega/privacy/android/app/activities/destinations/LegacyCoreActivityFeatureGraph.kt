@@ -35,6 +35,7 @@ import mega.privacy.android.app.presentation.folderlink.legacyFolderLinkScreen
 import mega.privacy.android.app.presentation.imagepreview.legacyImageViewerScreen
 import mega.privacy.android.app.presentation.meeting.managechathistory.navigation.manageChatHistoryDestination
 import mega.privacy.android.app.presentation.meeting.navigation.leftMeetingDestination
+import mega.privacy.android.app.presentation.migrationtool.migrationToolDestination
 import mega.privacy.android.app.presentation.offline.offlinefileinfocompose.offlineFileInfoScreen
 import mega.privacy.android.app.presentation.photos.mediadiscovery.navigation.mediaDiscoveryLegacyDestination
 import mega.privacy.android.app.presentation.settings.cookieSettingsNavigationDestination
@@ -57,6 +58,7 @@ import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueu
 import mega.privacy.android.navigation.destination.ChatListNavKey
 import mega.privacy.android.navigation.destination.CreateScheduledMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
+import mega.privacy.android.navigation.destination.MigrationToolNavKey
 
 class LegacyCoreActivityFeatureGraph(
     mediaPlayerIntentMapper: MediaPlayerIntentMapper,
@@ -75,6 +77,10 @@ class LegacyCoreActivityFeatureGraph(
             myAccount(navigationHandler::back)
             achievement(navigationHandler)
             webDestinations(navigationHandler::back)
+            migrationToolDestination(
+                removeDestination = { navigationHandler.remove(MigrationToolNavKey) },
+                snackbarEventQueue = snackbarEventQueue,
+            )
             cookieSettingsNavigationDestination(navigationHandler::back)
             startScreenPreferenceScreen(navigationHandler::back)
             contactsListDestination(navigationHandler)

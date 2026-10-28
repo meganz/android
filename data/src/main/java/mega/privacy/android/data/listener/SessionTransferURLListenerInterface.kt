@@ -41,6 +41,7 @@ internal class SessionTransferURLListenerInterface(
                 onCompletion(request.link)
             } else {
                 Timber.e("Error MegaRequest.TYPE_GET_SESSION_TRANSFER_URL: %s", e.errorString)
+                onCompletion(null)
             }
         }
     }
