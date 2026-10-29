@@ -47,6 +47,7 @@ dependencies {
     implementation(project(":shared:nodes"))
     implementation(project(":legacy-core-ui"))
     implementation(project(":resources:icon-pack"))
+    implementation(project(":feature:transfers:transfers-snowflake-components"))
     implementation(project(":core:analytics:analytics-tracker"))
 
     implementation(lib.kotlin.ktx)
