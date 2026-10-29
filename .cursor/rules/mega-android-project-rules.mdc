@@ -338,6 +338,11 @@ write it, while the `hasDrawable` matcher that reads it lives in `:core-ui-test`
   applies to one domain only (file names, chat messages, credentials, paths) must be a regular
   function, a member of the domain class, or a function on a value class. A `private` extension
   in one file is acceptable, because no other file sees it.
+- **Constant Placement**: Put file-level constants (`const val`, including `TEST_TAG_*`) at the
+  bottom of the file, after the last function. In a class, put constants in a `companion object`
+  that is the last member. The main declaration must come first, because the reader opens the
+  file for it; most files in the codebase already use this order. Do not move constants in a file
+  that the change does not otherwise touch, so that the diff stays small.
 - **Data Classes**: Use data classes for simple data containers
 - **Sealed Classes**: Use sealed classes for state management
 
