@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import mega.privacy.android.app.appstate.content.navigation.MainNavigationBarReconciler
 import mega.privacy.android.app.menu.navigation.AchievementsItem
 import mega.privacy.android.app.menu.navigation.CurrentPlanItem
 import mega.privacy.android.app.menu.navigation.MenuItemPlaceholder
@@ -65,6 +64,7 @@ import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPref
 import mega.privacy.android.feature.myaccount.presentation.mapper.AccountTypeNameMapper
 import mega.privacy.android.shared.account.presentation.mapper.AvatarContentMapper
 import mega.privacy.android.navigation.contract.MainNavItem
+import mega.privacy.android.navigation.contract.MainNavigationBarReconciler
 import mega.privacy.android.navigation.contract.NavDrawerItem
 import mega.privacy.android.navigation.contract.PreferredSlot
 import mega.privacy.android.shared.resources.R as SharedR
@@ -249,13 +249,13 @@ class MenuViewModel @Inject constructor(
     ): NavigationBarSections {
         val barItems = mainNavigationBarReconciler(
             enabledItems = enabledItems,
-            preference = preference,
+            savedItemIds = preference?.orderedVisibleItemIds,
             isCustomisationEnabled = true,
         ).items
         val barItemIds = barItems.map { it.id }.toSet()
         val staticRowDestinations = menuItems.values.map { it.destination::class }.toSet()
         val hiddenSectionRows = enabledItems
-            .filterNot { it.preferredSlot is PreferredSlot.Last }
+            .filterNot { it.preferredSlot.isPinned }
             .filterNot { it.id in barItemIds }
             .filterNot { it.destination::class in staticRowDestinations }
             .sortedBy { (it.preferredSlot as? PreferredSlot.Ordered)?.slot ?: Int.MAX_VALUE }

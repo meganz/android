@@ -33,7 +33,7 @@ class HomeNavItem : MainNavItem {
     override val selectedIcon: ImageVector = IconPack.Medium.Thin.Solid.Home
     override val badge: Flow<MainNavItemBadge?>? = null
     override val label: Int = sharedR.string.general_section_home
-    override val preferredSlot: PreferredSlot = PreferredSlot.Ordered(0)
+    override val preferredSlot: PreferredSlot = PreferredSlot.First
     override val availableOffline: Boolean = true
     override val analyticsEventIdentifier: NavigationEventIdentifier = HomeBottomNavigationItemEvent
     override val drawerAnalyticsEventIdentifier: NavigationEventIdentifier = MyMenuHomeNavigationItemEvent

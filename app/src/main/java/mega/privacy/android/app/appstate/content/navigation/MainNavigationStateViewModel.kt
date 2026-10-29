@@ -32,6 +32,8 @@ import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPref
 import mega.privacy.android.domain.usecase.preference.MonitorStartScreenPreferenceDestinationUseCase
 import mega.privacy.android.navigation.contract.MainNavItem
 import mega.privacy.android.navigation.contract.MainNavItemBadge
+import mega.privacy.android.navigation.contract.MainNavigationBar
+import mega.privacy.android.navigation.contract.MainNavigationBarReconciler
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.android.navigation.contract.qualifier.DefaultStartScreen
 import mega.privacy.android.core.coroutine.asUiStateFlow
@@ -102,7 +104,7 @@ class MainNavigationStateViewModel @Inject constructor(
         ) { enabledItems, preference, isCustomisationEnabled ->
             mainNavigationBarReconciler(
                 enabledItems = enabledItems,
-                preference = preference,
+                savedItemIds = preference?.orderedVisibleItemIds,
                 isCustomisationEnabled = isCustomisationEnabled,
             )
         }.stateIn(viewModelScope, SharingStarted.Lazily, null)
@@ -153,7 +155,7 @@ class MainNavigationStateViewModel @Inject constructor(
                     offlineCapableDestinations = offlineCapableDestinations,
                 )
             },
-            isCustomisedArrangement = bar.startDestination != null,
+            isCustomisedArrangement = bar.isCustomised,
         )
     }.logFlow("Start Destination") { it.destination.logTypeName() }
 

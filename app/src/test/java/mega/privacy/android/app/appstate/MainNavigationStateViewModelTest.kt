@@ -17,7 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.Serializable
 import mega.privacy.android.app.appstate.content.mapper.ScreenPreferenceDestinationMapper
-import mega.privacy.android.app.appstate.content.navigation.MainNavigationBarReconciler
+import mega.privacy.android.navigation.contract.MainNavigationBarReconciler
 import mega.privacy.android.app.appstate.content.navigation.MainNavigationStateViewModel
 import mega.privacy.android.app.appstate.content.navigation.NavigationResultManager
 import mega.privacy.android.app.appstate.content.navigation.model.MainNavState
@@ -467,7 +467,7 @@ class MainNavigationStateViewModelTest {
             stubConnectivity()
             stubAllEnabledFlaggedItems()
             stubEmptyStartScreenPreference()
-            stubNavigationItemsPreference(NavigationItemsPreference(listOf("media", "home")))
+            stubNavigationItemsPreference(NavigationItemsPreference(listOf("media", "drive")))
             stubCustomisableNavigationFlag(enabled = true)
 
             initUnderTest(setOf(mediaItem(), menuItem(), homeItem(), driveItem()))
@@ -476,8 +476,9 @@ class MainNavigationStateViewModelTest {
                 .filterIsInstance<MainNavState.Data>()
                 .test {
                     assertThat(awaitItem().mainNavItems.map { it.label }).containsExactly(
-                        android.R.string.copy,
                         android.R.string.ok,
+                        android.R.string.copy,
+                        android.R.string.cancel,
                         android.R.string.paste,
                     ).inOrder()
                     cancelAndIgnoreRemainingEvents()
@@ -523,12 +524,12 @@ class MainNavigationStateViewModelTest {
         }
 
     @Test
-    fun `test that initial destination is the first preferred item destination when the customisation flag is enabled`() =
+    fun `test that initial destination is the pinned first item destination when the customisation flag is enabled`() =
         runTest {
             stubConnectivity()
             stubAllEnabledFlaggedItems()
             stubEmptyStartScreenPreference()
-            stubNavigationItemsPreference(NavigationItemsPreference(listOf("media", "home")))
+            stubNavigationItemsPreference(NavigationItemsPreference(listOf("media", "drive")))
             stubCustomisableNavigationFlag(enabled = true)
 
             initUnderTest(setOf(mediaItem(), menuItem(), homeItem(), driveItem()))
@@ -536,7 +537,30 @@ class MainNavigationStateViewModelTest {
             underTest.state
                 .filterIsInstance<MainNavState.Data>()
                 .test {
-                    assertThat(awaitItem().initialDestination).isEqualTo(TestNavKey("media"))
+                    assertThat(awaitItem().initialDestination).isEqualTo(TestNavKey("home"))
+                    cancelAndIgnoreRemainingEvents()
+                }
+        }
+
+    @Test
+    fun `test that initial destination ignores the start screen preference when the customisation flag is enabled`() =
+        runTest {
+            stubConnectivity()
+            stubAllEnabledFlaggedItems()
+            stubStartScreenPreference(mock<StartScreenDestinationPreference>())
+            screenPreferenceDestinationMapper.stub {
+                on { invoke(any<StartScreenDestinationPreference>()) }
+                    .thenReturn(TestNavKey("media"))
+            }
+            stubNavigationItemsPreference(preference = null)
+            stubCustomisableNavigationFlag(enabled = true)
+
+            initUnderTest(setOf(mediaItem(), menuItem(), homeItem(), driveItem()))
+
+            underTest.state
+                .filterIsInstance<MainNavState.Data>()
+                .test {
+                    assertThat(awaitItem().initialDestination).isEqualTo(TestNavKey("home"))
                     cancelAndIgnoreRemainingEvents()
                 }
         }
@@ -570,7 +594,7 @@ class MainNavigationStateViewModelTest {
         }
 
     @Test
-    fun `test that the default bar and start screen are used when no preferred id matches an enabled item`() =
+    fun `test that the default bar and the pinned first item are used when no preferred id matches an enabled item`() =
         runTest {
             stubConnectivity()
             stubAllEnabledFlaggedItems()
@@ -590,7 +614,7 @@ class MainNavigationStateViewModelTest {
                         android.R.string.copy,
                         android.R.string.paste,
                     ).inOrder()
-                    assertThat(item.initialDestination).isEqualTo(defaultStartScreen)
+                    assertThat(item.initialDestination).isEqualTo(TestNavKey("home"))
                     cancelAndIgnoreRemainingEvents()
                 }
         }
@@ -888,7 +912,7 @@ class MainNavigationStateViewModelTest {
     private fun homeItem() = navItem(
         id = "home",
         label = android.R.string.ok,
-        preferredSlot = PreferredSlot.Ordered(0),
+        preferredSlot = PreferredSlot.First,
     )
 
     private fun driveItem() = navItem(

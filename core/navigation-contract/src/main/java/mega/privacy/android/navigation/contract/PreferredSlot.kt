@@ -4,6 +4,21 @@ package mega.privacy.android.navigation.contract
  * Defines the preferred slot for a navigation item
  */
 sealed interface PreferredSlot {
+
+    /**
+     * True when the item has a fixed position that the user cannot change or remove.
+     */
+    val isPinned: Boolean
+        get() = this is First || this is Last
+
+    /**
+     * Specifies that this item is pinned to the first slot.
+     *
+     * The first slot is non-removable and is the start screen when the navigation bar is
+     * customisable; only one item may use it.
+     */
+    data object First : PreferredSlot
+
     /**
      * Specifies a specific slot number (0-based)
      */

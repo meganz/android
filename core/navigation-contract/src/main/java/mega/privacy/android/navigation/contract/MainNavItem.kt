@@ -83,16 +83,24 @@ data class DefaultIconBadge(
 }
 
 /**
+ * Maximum number of items that the user can place between the pinned [PreferredSlot.First] and
+ * [PreferredSlot.Last] items of a customised navigation bar.
+ */
+const val MaxOrderableMainNavItems = 3
+
+/**
  * Sorts the items by their default [PreferredSlot] order.
  *
- * [PreferredSlot.Ordered] items are sorted by slot number, followed by the [PreferredSlot.Last]
- * item. [PreferredSlot.None] items have no default slot and are excluded.
+ * The [PreferredSlot.First] item comes first, followed by the [PreferredSlot.Ordered] items sorted
+ * by slot number, followed by the [PreferredSlot.Last] item. [PreferredSlot.None] items have no
+ * default slot and are excluded.
  */
 fun Iterable<MainNavItem>.sortedByPreferredSlot(): List<MainNavItem> {
     return filterNot { it.preferredSlot is PreferredSlot.None }
         .sortedWith(
             compareBy { navItem ->
                 when (val slot = navItem.preferredSlot) {
+                    is PreferredSlot.First -> Int.MIN_VALUE
                     is PreferredSlot.Ordered -> slot.slot
                     is PreferredSlot.Last -> Int.MAX_VALUE
                     is PreferredSlot.None -> Int.MAX_VALUE
@@ -107,15 +115,16 @@ fun Iterable<MainNavItem>.sortedByPreferredSlot(): List<MainNavItem> {
  * Items whose [MainNavItem.id] appears in [orderedIds] come first, following the order of
  * [orderedIds]. Any remaining items follow in [PreferredSlot] order, which excludes
  * [PreferredSlot.None] items — they are only included when their id appears in [orderedIds].
- * The item with [PreferredSlot.Last] is always pinned to the very end, even if its id appears
- * in [orderedIds].
+ * The [PreferredSlot.First] item is always pinned to the very start and the
+ * [PreferredSlot.Last] item to the very end, even if their ids appear in [orderedIds].
  *
  * @param orderedIds the user-defined ordering of item ids; ids not matching any item are ignored
  */
 fun Iterable<MainNavItem>.orderedByUserPreference(orderedIds: List<String>): List<MainNavItem> {
-    val (lastItems, orderableItems) = partition { it.preferredSlot is PreferredSlot.Last }
+    val (pinnedItems, orderableItems) = partition { it.preferredSlot.isPinned }
     val (userOrderedItems, remainingItems) = orderableItems.partition { it.id in orderedIds }
-    return userOrderedItems.sortedBy { orderedIds.indexOf(it.id) } +
+    return pinnedItems.filter { it.preferredSlot is PreferredSlot.First } +
+            userOrderedItems.sortedBy { orderedIds.indexOf(it.id) } +
             remainingItems.sortedByPreferredSlot() +
-            lastItems
+            pinnedItems.filter { it.preferredSlot is PreferredSlot.Last }
 }

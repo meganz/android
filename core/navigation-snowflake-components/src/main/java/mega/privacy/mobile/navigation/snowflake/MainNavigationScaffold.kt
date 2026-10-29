@@ -284,21 +284,19 @@ private fun MegaNavigationSuite(
 /**
  * Caps the navigation items to the available slots
  * - Items keep their incoming order and take the first available slots
+ * - The [PreferredSlot.First] item is pinned to the first slot
  * - The [PreferredSlot.Last] item is pinned to the final slot
  */
 private fun orderNavigationItems(
     items: ImmutableList<NavigationItem>,
     availableSlots: Int,
 ): List<NavigationItem> {
-    val (lastItems, orderedItems) = items.partition { it.preferredSlot is PreferredSlot.Last }
+    val (pinnedItems, orderedItems) = items.partition { it.preferredSlot.isPinned }
+    val firstItem = pinnedItems.firstOrNull { it.preferredSlot is PreferredSlot.First }
+    val lastItem = pinnedItems.firstOrNull { it.preferredSlot is PreferredSlot.Last }
+    val orderedSlots = availableSlots - listOfNotNull(firstItem, lastItem).size
 
-    val lastItem = lastItems.firstOrNull()
-
-    return if (lastItem != null) {
-        orderedItems.take(availableSlots - 1) + lastItem
-    } else {
-        orderedItems.take(availableSlots)
-    }
+    return listOfNotNull(firstItem) + orderedItems.take(orderedSlots) + listOfNotNull(lastItem)
 }
 
 

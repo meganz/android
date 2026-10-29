@@ -7,7 +7,7 @@ import org.mockito.kotlin.mock
 
 class MainNavItemOrderingTest {
 
-    private val homeItem = navItem(id = "home", preferredSlot = PreferredSlot.Ordered(0))
+    private val homeItem = navItem(id = "home", preferredSlot = PreferredSlot.First)
     private val driveItem = navItem(id = "drive", preferredSlot = PreferredSlot.Ordered(1))
     private val mediaItem = navItem(id = "media", preferredSlot = PreferredSlot.Ordered(2))
     private val menuItem = navItem(id = "menu", preferredSlot = PreferredSlot.Last)
@@ -17,9 +17,9 @@ class MainNavItemOrderingTest {
 
     @Test
     fun `test that orderedByUserPreference returns items in user order when all ids are present`() {
-        val actual = allItems.orderedByUserPreference(listOf("media", "home", "drive"))
+        val actual = allItems.orderedByUserPreference(listOf("media", "drive"))
 
-        assertThat(actual).containsExactly(mediaItem, homeItem, driveItem, menuItem).inOrder()
+        assertThat(actual).containsExactly(homeItem, mediaItem, driveItem, menuItem).inOrder()
     }
 
     @Test
@@ -33,14 +33,28 @@ class MainNavItemOrderingTest {
     fun `test that orderedByUserPreference appends unmatched items in preferred slot order when preference is partial`() {
         val actual = allItems.orderedByUserPreference(listOf("media", "unknown"))
 
-        assertThat(actual).containsExactly(mediaItem, homeItem, driveItem, menuItem).inOrder()
+        assertThat(actual).containsExactly(homeItem, mediaItem, driveItem, menuItem).inOrder()
     }
 
     @Test
     fun `test that orderedByUserPreference pins the last slot item to the end when its id is in the preference`() {
-        val actual = allItems.orderedByUserPreference(listOf("menu", "drive", "home", "media"))
+        val actual = allItems.orderedByUserPreference(listOf("menu", "drive", "media"))
 
-        assertThat(actual).containsExactly(driveItem, homeItem, mediaItem, menuItem).inOrder()
+        assertThat(actual).containsExactly(homeItem, driveItem, mediaItem, menuItem).inOrder()
+    }
+
+    @Test
+    fun `test that orderedByUserPreference pins the first slot item to the start when its id is in the preference`() {
+        val actual = allItems.orderedByUserPreference(listOf("drive", "media", "home"))
+
+        assertThat(actual).containsExactly(homeItem, driveItem, mediaItem, menuItem).inOrder()
+    }
+
+    @Test
+    fun `test that sortedByPreferredSlot puts the first slot item before the ordered items`() {
+        val actual = listOf(menuItem, driveItem, mediaItem, homeItem).sortedByPreferredSlot()
+
+        assertThat(actual).containsExactly(homeItem, driveItem, mediaItem, menuItem).inOrder()
     }
 
     @Test
@@ -52,18 +66,18 @@ class MainNavItemOrderingTest {
 
     @Test
     fun `test that orderedByUserPreference excludes items with no default slot when their id is not in the preference`() {
-        val actual = (allItems + offlineItem).orderedByUserPreference(listOf("media", "home"))
+        val actual = (allItems + offlineItem).orderedByUserPreference(listOf("media"))
 
-        assertThat(actual).containsExactly(mediaItem, homeItem, driveItem, menuItem).inOrder()
+        assertThat(actual).containsExactly(homeItem, mediaItem, driveItem, menuItem).inOrder()
     }
 
     @Test
     fun `test that orderedByUserPreference includes items with no default slot when their id is in the preference`() {
         val actual = (allItems + offlineItem)
-            .orderedByUserPreference(listOf("offline", "home"))
+            .orderedByUserPreference(listOf("offline"))
 
         assertThat(actual)
-            .containsExactly(offlineItem, homeItem, driveItem, mediaItem, menuItem)
+            .containsExactly(homeItem, offlineItem, driveItem, mediaItem, menuItem)
             .inOrder()
     }
 

@@ -9,6 +9,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.After
+import org.junit.Ignore
 import org.junit.Test
 import javax.inject.Inject
 
@@ -59,6 +60,10 @@ class OfflineNavigationFallbackTest : BottomNavigationTestBase() {
         setAirplaneMode(false)
     }
 
+    @Ignore(
+        "Home is now always the first bar item and is the offline fallback, so a bar without " +
+                "Home cannot exist. The scenario must be redesigned."
+    )
     @Test
     fun customisedBarWithoutHomeOpensOfflineFilesWhenTheConnectionDrops() {
         seedOfflineFolder()
@@ -106,6 +111,10 @@ class OfflineNavigationFallbackTest : BottomNavigationTestBase() {
         Thread.sleep(FINAL_HOLD_MS)
     }
 
+    @Ignore(
+        "Home is now always the first bar item and is the offline fallback, so a bar without " +
+                "Home cannot exist. The scenario must be redesigned."
+    )
     @Test
     fun startingWithoutAConnectionOpensOfflineFilesDirectly() {
         seedOfflineFolder()

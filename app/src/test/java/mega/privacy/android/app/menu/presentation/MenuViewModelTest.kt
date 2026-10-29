@@ -24,7 +24,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import mega.privacy.android.app.appstate.content.navigation.MainNavigationBarReconciler
+import mega.privacy.android.navigation.contract.MainNavigationBarReconciler
 import mega.privacy.android.app.menu.navigation.AchievementsItem
 import mega.privacy.android.app.menu.navigation.ChatItem
 import mega.privacy.android.app.menu.navigation.CurrentPlanItem
@@ -2388,7 +2388,6 @@ class MenuViewModelTest {
                 val state = awaitItem()
                 assertThat(state.myAccountItems.map { it.destination }).containsExactly(
                     AchievementsItem.destination,
-                    HomeTestNavKey,
                     MediaTestNavKey,
                     DeviceCentreItem.destination,
                 ).inOrder()
@@ -2483,13 +2482,12 @@ class MenuViewModelTest {
 
             underTest.uiState.test {
                 val destinations = awaitItem().myAccountItems.map { it.destination }
-                // home, media, favourites + 5 extras = 8 hidden rows, then Device Centre. With the
+                // media, favourites + 5 extras = 7 hidden rows, then Device Centre. With the
                 // old fixed-key scheme the 4th hidden row onwards collided with key 60 and dropped
                 // the Device Centre row.
-                assertThat(destinations).hasSize(9)
+                assertThat(destinations).hasSize(8)
                 assertThat(destinations.last()).isEqualTo(DeviceCentreItem.destination)
                 assertThat(destinations).containsAtLeast(
-                    HomeTestNavKey,
                     MediaTestNavKey,
                     FavouritesTestNavKey,
                 )
@@ -2507,16 +2505,14 @@ class MenuViewModelTest {
                 flowOf(NavigationItemsPreference(orderedVisibleItemIds = listOf("favourites")))
             )
         }
-        val homeDrawerIdentifier = mock<NavigationEventIdentifier>()
         val driveDrawerIdentifier = mock<NavigationEventIdentifier>()
         val mediaDrawerIdentifier = mock<NavigationEventIdentifier>()
         val mainNavItems = setOf(
             createMainNavItem(
                 id = "home",
                 destination = HomeTestNavKey,
-                preferredSlot = PreferredSlot.Ordered(0),
+                preferredSlot = PreferredSlot.First,
                 label = R.string.ok,
-                drawerIdentifier = homeDrawerIdentifier,
             ),
             createMainNavItem(
                 id = "drive",
@@ -2547,7 +2543,6 @@ class MenuViewModelTest {
             val identifiersByDestination = awaitItem().myAccountItems
                 .associate { it.destination to it.analyticsEventIdentifier }
             assertThat(identifiersByDestination).containsExactly(
-                HomeTestNavKey, homeDrawerIdentifier,
                 DriveTestNavKey, driveDrawerIdentifier,
                 MediaTestNavKey, mediaDrawerIdentifier,
             )
@@ -2604,7 +2599,7 @@ class MenuViewModelTest {
                     flowOf(
                         NavigationItemsPreference(
                             orderedVisibleItemIds =
-                                listOf("chat", "home", "drive", "media", "favourites")
+                                listOf("chat", "drive", "media")
                         )
                     )
                 )
@@ -2616,14 +2611,15 @@ class MenuViewModelTest {
                 label = R.string.selectAll,
             )
             val chatItem = createChatItem()
-            val menuItems = mapOf(30 to chatItem, 60 to DeviceCentreItem)
+            val menuItems = mapOf(30 to chatItem, 56 to MenuItemPlaceholder, 60 to DeviceCentreItem)
 
             initUnderTest(menuItems = menuItems, mainNavItems = mainNavItems)
 
             underTest.uiState.test {
                 val state = awaitItem()
                 assertThat(state.myAccountItems.map { it.destination })
-                    .containsExactly(DeviceCentreItem.destination)
+                    .containsExactly(FavouritesTestNavKey, DeviceCentreItem.destination)
+                    .inOrder()
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -2639,7 +2635,7 @@ class MenuViewModelTest {
                     flowOf(
                         NavigationItemsPreference(
                             orderedVisibleItemIds =
-                                listOf("offline", "home", "drive", "media", "favourites")
+                                listOf("offline", "drive", "media")
                         )
                     )
                 )
@@ -2658,14 +2654,19 @@ class MenuViewModelTest {
                     label = R.string.selectTextMode,
                 ),
             )
-            val menuItems = mapOf(50 to SharedItemsItem, 80 to OfflineFilesItem)
+            val menuItems = mapOf(
+                50 to SharedItemsItem,
+                56 to MenuItemPlaceholder,
+                80 to OfflineFilesItem,
+            )
 
             initUnderTest(menuItems = menuItems, mainNavItems = mainNavItems)
 
             underTest.uiState.test {
                 val state = awaitItem()
                 assertThat(state.myAccountItems.map { it.destination })
-                    .containsExactly(SharedItemsItem.destination)
+                    .containsExactly(SharedItemsItem.destination, FavouritesTestNavKey)
+                    .inOrder()
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -2741,6 +2742,28 @@ class MenuViewModelTest {
             }
         }
 
+    @Test
+    fun `test that the pinned first section never gets a row when it is not in the saved preference`() =
+        runTest {
+            stubDefaultDependencies()
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.CustomisableBottomNavigation))
+                .thenReturn(true)
+            monitorNavigationItemsPreferenceUseCase.stub {
+                on { invoke() }.thenReturn(
+                    flowOf(NavigationItemsPreference(orderedVisibleItemIds = listOf("favourites")))
+                )
+            }
+            val menuItems = mapOf(56 to MenuItemPlaceholder, 60 to DeviceCentreItem)
+
+            initUnderTest(menuItems = menuItems, mainNavItems = createMainNavItems())
+
+            underTest.uiState.test {
+                assertThat(awaitItem().myAccountItems.map { it.destination })
+                    .doesNotContain(HomeTestNavKey)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private fun createChatItem() = ChatItem(
         getNumUnreadChatsUseCase = mock { on { invoke() } doReturn emptyFlow() },
         monitorActiveCallUseCase = mock { on { invoke() } doReturn emptyFlow() },
@@ -2750,7 +2773,7 @@ class MenuViewModelTest {
         createMainNavItem(
             id = "home",
             destination = HomeTestNavKey,
-            preferredSlot = PreferredSlot.Ordered(0),
+            preferredSlot = PreferredSlot.First,
             label = R.string.ok,
         ),
         createMainNavItem(

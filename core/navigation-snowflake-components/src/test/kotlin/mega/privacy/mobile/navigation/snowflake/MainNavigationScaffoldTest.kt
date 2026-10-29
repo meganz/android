@@ -406,6 +406,52 @@ class MainNavigationScaffoldTest {
     }
 
     @Test
+    fun test_that_the_first_slot_item_keeps_its_slot_when_it_is_passed_after_the_cap() {
+        val navItems = listOf(
+            createMockNavItem(android.R.string.ok, Icons.Default.Home, PreferredSlot.Ordered(1)),
+            createMockNavItem(
+                android.R.string.cancel,
+                Icons.Default.Settings,
+                PreferredSlot.Ordered(2)
+            ),
+            createMockNavItem(
+                android.R.string.copy,
+                Icons.Default.Search,
+                PreferredSlot.Ordered(3)
+            ),
+            createMockNavItem(android.R.string.cut, Icons.Default.Person, PreferredSlot.Ordered(4)),
+            createMockNavItem(android.R.string.paste, Icons.Default.Star, PreferredSlot.First),
+            createMockNavItem(
+                android.R.string.dialog_alert_title,
+                Icons.Default.Menu,
+                PreferredSlot.Last
+            )
+        ).toImmutableList()
+
+        composeTestRule.setContent {
+            MainNavigationScaffold(
+                mainNavItems = navItems,
+                onDestinationClick = mock(),
+                isSelected = { false },
+                mainNavItemIcon = { _, label, _ ->
+                    TestIcon(label)
+                },
+                navContent = {}
+            )
+        }
+
+        composeTestRule.onNodeWithText(context.getString(android.R.string.paste))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(android.R.string.ok)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(android.R.string.cancel))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(android.R.string.copy)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(android.R.string.dialog_alert_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(android.R.string.cut)).assertDoesNotExist()
+    }
+
+    @Test
     @Config(qualifiers = "w640dp-h240dp-land")
     fun test_that_last_rail_item_can_be_scrolled_into_view_when_items_do_not_fit_the_landscape_height() {
         val navItems = listOf(
