@@ -90,7 +90,7 @@ fun <T : TypedNode> NodesView(
 ) {
     var showTakenDownDialog by rememberSaveable { mutableStateOf(false) }
     val onNodeClicked: (T) -> Unit = { node ->
-        if (node.isTakenDown && node !is FolderNode) {
+        if (!inSelectionMode && node.isTakenDown && node !is FolderNode) {
             showTakenDownDialog = true
         } else {
             onItemClicked(node)

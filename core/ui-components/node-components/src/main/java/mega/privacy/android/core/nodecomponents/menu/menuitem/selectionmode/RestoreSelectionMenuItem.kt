@@ -20,7 +20,6 @@ class RestoreSelectionMenuItem @Inject constructor(
         noNodeTakenDown: Boolean,
         nodeSourceType: NodeSourceType,
     ): Boolean = selectedNodes.isNotEmpty()
-            && noNodeTakenDown
             && (selectedNodes.all { it.restoreId != null }
             || runCatching { isNodeDeletedFromBackupsUseCase(selectedNodes.first().parentId) }
         .getOrDefault(false))

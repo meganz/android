@@ -19,12 +19,15 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.SortDirection
+import mega.privacy.android.shared.nodes.components.previewdata.previewFileNodeUiItem
 import mega.privacy.android.shared.nodes.components.previewdata.previewFolderNodeUiItem
+import mega.privacy.android.shared.nodes.dialog.TAKE_DOWN_DIALOG_TAG
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.selection.NodeSelectionState
@@ -167,6 +170,28 @@ class NodesViewTest {
         setContent(NodeSelectionState())
 
         rows().assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that NodesView toggles a taken down file instead of showing the dialog when in selection mode`() {
+        val takenDownFile = previewFileNodeUiItem(id = 10L, isTakenDown = true)
+        val clicked = mutableListOf<NodeId>()
+        composeTestRule.setContent {
+            NodesView(
+                items = items + takenDownFile,
+                onMenuClicked = {},
+                onItemClicked = { clicked += it.id },
+                onLongClicked = {},
+                sortConfiguration = NodeSortConfiguration.default,
+                isListView = true,
+                nodeSelectionState = NodeSelectionState(initialSelectedIds = setOf(NodeId(1L))),
+            )
+        }
+
+        composeTestRule.onNodeWithText(takenDownFile.node.name).performClick()
+
+        assertThat(clicked).containsExactly(NodeId(10L))
+        composeTestRule.onNodeWithTag(TAKE_DOWN_DIALOG_TAG).assertDoesNotExist()
     }
 
     private fun setHighlightedContent(

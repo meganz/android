@@ -99,6 +99,7 @@ fun previewIncomingShareFolderNodeUiItem(
 fun previewFileNodeUiItem(
     id: Long = 10L,
     name: String = "notes$id.txt",
+    isTakenDown: Boolean = false,
 ): NodeViewItem<TypedNode> = NodeViewItem(
     node = object : TypedFileNode {
         override val id = NodeId(id)
@@ -112,7 +113,7 @@ fun previewFileNodeUiItem(
         override val isMarkedSensitive = false
         override val isSensitiveInherited = false
         override val exportedData = null
-        override val isTakenDown = false
+        override val isTakenDown = isTakenDown
         override val isIncomingShare = false
         override val isNodeKeyDecrypted = true
         override val creationTime = 1_700_000_000_000L
