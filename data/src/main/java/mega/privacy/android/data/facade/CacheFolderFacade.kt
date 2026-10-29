@@ -143,8 +143,12 @@ internal class CacheFolderFacade @Inject constructor(
             .plus(context.externalCacheDir)
             .plus(context.cacheDir)
             .filterNotNull()
+        // Compare canonical paths because `file.absolutePath` can start with one of the `cachePaths`
+        // and still point outside it when the file name contains ".." segments, for example
+        // "<cacheDir>/../files/hello.txt".
+        val filePath = file.canonicalPath
         return cachePaths
-            .map { it.absolutePath.plus(File.separator) }
-            .any { file.absolutePath.startsWith(it) && file.absolutePath.length > it.length }
+            .map { it.canonicalPath.plus(File.separator) }
+            .any { filePath.startsWith(it) && filePath.length > it.length }
     }
 }

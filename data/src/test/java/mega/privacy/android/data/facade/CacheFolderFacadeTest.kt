@@ -204,6 +204,7 @@ class CacheFolderFacadeTest {
     private fun provideFilesInCache() =
         provideCacheFolders()
             .map { File(it, "hello.txt") }
+            .plus(File(cacheDir, "preview/../hello.txt"))
 
     private fun provideFilesNotInCache() = listOf(
         File("/notInCache/", "hello.txt"),
@@ -211,6 +212,9 @@ class CacheFolderFacadeTest {
         File(filesDir, "hello.txt"),
         File(filesDir, CHAT_TEMPORARY_FOLDER + "2"),
         File(File(filesDir, CHAT_TEMPORARY_FOLDER + "2"), "hello.txt"),
+        File(externalCacheDir, "../../../../../Documents/private-archive.zip"),
+        File(cacheDir, "../files/hello.txt"),
+        File(cacheDir, ".."),
     )
 }
 
