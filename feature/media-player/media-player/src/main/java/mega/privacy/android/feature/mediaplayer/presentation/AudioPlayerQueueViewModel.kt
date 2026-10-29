@@ -248,10 +248,6 @@ internal class AudioPlayerQueueViewModel @Inject constructor(
             pendingReorderEvent = false
             Analytics.tracker.trackEvent(AudioPlayerQueueReorderedEvent)
         }
-        // The gateway binding is unscoped, so this ViewModel owns its own MediaController
-        // connection; without releasing it here every opened queue leaks a service binding
-        // whose listener keeps position polling alive for as long as playback continues.
-        gateway.release()
         super.onCleared()
     }
 

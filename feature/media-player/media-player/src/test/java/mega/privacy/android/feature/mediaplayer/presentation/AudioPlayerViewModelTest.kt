@@ -591,6 +591,24 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
+    fun `test that setAudioShuffleEnabledUseCase is not called when the session ends`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(shuffleEnabled = true))
+            awaitItem() // Data with shuffle on
+
+            // The gateway clears its state when the session ends, so every field reads as its
+            // default. That is not the user turning shuffle off.
+            gatewayPlayerState.emit(
+                AudioControllerState(isIdle = true, isSessionEnded = true)
+            )
+            expectNoEvents()
+        }
+
+        verify(setAudioShuffleEnabledUseCase, never()).invoke(false)
+    }
+
+    @Test
     fun `test that cycleRepeatMode persists REPEAT_ALL when current mode is OFF`() = runTest {
         underTest.uiState.test {
             awaitItem() // Loading

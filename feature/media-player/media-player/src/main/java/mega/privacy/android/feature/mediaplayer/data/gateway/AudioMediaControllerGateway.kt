@@ -86,14 +86,12 @@ interface AudioMediaControllerGateway {
     fun moveMediaItem(fromIndex: Int, toIndex: Int)
 
     /**
-     * Opens a MediaController against the current session, replacing any existing connection.
+     * Opens a MediaController against the current session, unless one is already connected or
+     * still being established.
      *
      * A controller does not survive the session it was connected to: ending playback disconnects
      * it for good. An owner that outlives a session, such as the mini player, calls this when a
-     * new one starts.
+     * new one starts, and the gateway decides whether a connection is actually needed.
      */
-    fun reconnect()
-
-    /** Releases the MediaController connection and all associated resources. */
-    fun release()
+    fun reconnectIfDisconnected()
 }

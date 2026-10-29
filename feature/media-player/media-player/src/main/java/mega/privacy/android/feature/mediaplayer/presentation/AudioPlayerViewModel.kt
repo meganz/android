@@ -514,7 +514,9 @@ class AudioPlayerViewModel @Inject constructor(
             return
         }
 
-        if (prev.shuffleEnabled != current.shuffleEnabled) {
+        // A session that ended reports defaults, not a user action: persisting them would turn
+        // shuffle off behind the user's back.
+        if (!current.isSessionEnded && prev.shuffleEnabled != current.shuffleEnabled) {
             if (current.shuffleEnabled) {
                 Analytics.tracker.trackEvent(AudioPlayerShuffleEnabledEvent)
             }
@@ -524,7 +526,7 @@ class AudioPlayerViewModel @Inject constructor(
             }
         }
 
-        if (prev.repeatMode != current.repeatMode) {
+        if (!current.isSessionEnded && prev.repeatMode != current.repeatMode) {
             val toggleMode = repeatToggleModeByExoPlayerMapper(current.repeatMode)
             // A pending mode settles on its own report; with no write left in flight, whatever
             // is reported is the final word from the last writer (which may be another screen),
@@ -1049,11 +1051,6 @@ class AudioPlayerViewModel @Inject constructor(
      */
     fun endSession() {
         gateway.endSession()
-    }
-
-    override fun onCleared() {
-        gateway.release()
-        super.onCleared()
     }
 
     companion object {

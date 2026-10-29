@@ -10,12 +10,7 @@ import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControlle
 /**
  * Hilt module that binds [AudioMediaControllerGateway] to [AudioMediaControllerFacade].
  *
- * No scope annotation — a new [AudioMediaControllerFacade] is created per injection site,
- * and every owner must call [AudioMediaControllerGateway.release] in its own cleanup:
- * [mega.privacy.android.feature.mediaplayer.presentation.AudioPlayerViewModel] (activity-scoped,
- * released when the Activity is destroyed) and
- * [mega.privacy.android.feature.mediaplayer.presentation.AudioPlayerQueueViewModel]
- * (entry-scoped, released when the queue's ViewModel is cleared).
+ * The facade is a singleton, so every injection site shares one MediaController connection.
  */
 @Module
 @InstallIn(SingletonComponent::class)

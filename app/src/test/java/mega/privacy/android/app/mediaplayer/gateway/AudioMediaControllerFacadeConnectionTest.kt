@@ -60,6 +60,23 @@ internal class AudioMediaControllerFacadeConnectionTest {
         assertThat(shadowOf(application).boundServiceConnections).isNotEmpty()
     }
 
+    @Test
+    fun `test that a new session binds the service again after a disconnect released it`() {
+        AudioPlayerService.isRunning = true
+        val underTest = createFacade()
+        underTest.releaseController()
+        val bindsBefore = shadowOf(application).boundServiceConnections.size
+
+        try {
+            underTest.reconnectIfDisconnected()
+
+            assertThat(shadowOf(application).boundServiceConnections.size)
+                .isGreaterThan(bindsBefore)
+        } finally {
+            underTest.releaseController()
+        }
+    }
+
     // The bind is recorded while the facade is constructed. The main looper is deliberately left
     // alone afterwards: idling it delivers Robolectric's onServiceConnected, which carries no
     // component name and makes Media3 throw.

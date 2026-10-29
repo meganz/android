@@ -1,6 +1,5 @@
 package mega.privacy.android.feature.mediaplayer.presentation.miniplayer
 
-import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.delay
@@ -254,13 +253,6 @@ class AudioMiniPlayerViewModelTest {
     }
 
     @Test
-    fun `test that the media controller is released when the ViewModel is cleared`() = runTest {
-        ViewModelStore().apply { put("mini_player", underTest) }.clear()
-
-        verify(gateway).release()
-    }
-
-    @Test
     fun `test that the first session connects the controller when no session ran before`() =
         runTest {
             advanceUntilIdle()
@@ -268,28 +260,11 @@ class AudioMiniPlayerViewModelTest {
             sessionSignals.onSessionStarted()
             advanceUntilIdle()
 
-            verify(gateway).reconnect()
+            verify(gateway).reconnectIfDisconnected()
         }
 
     @Test
-    fun `test that a new session reconnects the controller once the previous one ended`() =
-        runTest {
-            underTest.uiState.test {
-                awaitItem()
-                playerStateFlow.emit(AudioControllerState(mediaItemCount = 1))
-                awaitItem()
-                playerStateFlow.emit(AudioControllerState(isSessionEnded = true))
-                awaitItem()
-            }
-
-            sessionSignals.onSessionStarted()
-            advanceUntilIdle()
-
-            verify(gateway).reconnect()
-        }
-
-    @Test
-    fun `test that a new session reconnects the controller when the player state flow errors`() =
+    fun `test that a new session asks the gateway to reconnect when the player state flow errors`() =
         runTest {
             // Its own gateway, because the ViewModel built in setUp also reconnects on the
             // signal below and would be counted against a shared mock.
@@ -303,21 +278,6 @@ class AudioMiniPlayerViewModelTest {
             sessionSignals.onSessionStarted()
             advanceUntilIdle()
 
-            verify(failingGateway).reconnect()
-        }
-
-    @Test
-    fun `test that a new session does not reconnect the controller while one is connected`() =
-        runTest {
-            underTest.uiState.test {
-                awaitItem()
-                playerStateFlow.emit(AudioControllerState(mediaItemCount = 1))
-                awaitItem()
-            }
-
-            sessionSignals.onSessionStarted()
-            advanceUntilIdle()
-
-            verify(gateway, never()).reconnect()
+            verify(failingGateway).reconnectIfDisconnected()
         }
 }

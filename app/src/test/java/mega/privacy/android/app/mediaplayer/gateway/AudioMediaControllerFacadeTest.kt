@@ -18,6 +18,7 @@ import mega.privacy.android.app.mediaplayer.service.AudioPlayerService
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.feature.mediaplayer.data.AudioQueueItemFactory
 import mega.privacy.android.feature.mediaplayer.data.MediaHandleStore
+import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -26,6 +27,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -54,6 +56,9 @@ internal class AudioMediaControllerFacadeTest {
 
     @BeforeEach
     fun setUp() {
+        // The class is PER_CLASS, so these mocks are shared and their invocations would
+        // otherwise accumulate across tests. clearInvocations keeps the stubbing.
+        clearInvocations(context, mediaHandleStore, audioQueueItemFactory, controller)
         underTest = AudioMediaControllerFacade(
             context = context,
             mainDispatcher = UnconfinedTestDispatcher(),
@@ -159,10 +164,13 @@ internal class AudioMediaControllerFacadeTest {
             underTest.onControllerConnectionFailed(staleFuture, CancellationException())
             underTest.onControllerConnected(liveFuture, controller)
 
-            underTest.playerState.test {
-                assertThat(awaitItem().isIdle).isFalse()
+            try {
+                underTest.playerState.test {
+                    assertThat(awaitItem().isIdle).isFalse()
+                }
+            } finally {
+                underTest.releaseController()
             }
-            underTest.release()
         }
 
     @Test
@@ -172,12 +180,38 @@ internal class AudioMediaControllerFacadeTest {
         underTest.controllerFuture = liveFuture
 
         underTest.onControllerConnectionFailed(liveFuture, RuntimeException("rejected"))
-        underTest.onControllerConnected(liveFuture, controller)
 
-        underTest.playerState.test {
-            assertThat(awaitItem().isIdle).isTrue()
+        // The dead attempt is dropped, so it cannot pass for one that is still in flight.
+        assertThat(underTest.controllerFuture).isNull()
+        // A later connection is not idle-suppressed by the reconnect that failed.
+        val nextFuture = mock<ListenableFuture<MediaController>>()
+        underTest.controllerFuture = nextFuture
+        underTest.onControllerConnected(nextFuture, controller)
+        try {
+            underTest.playerState.test {
+                assertThat(awaitItem().isIdle).isTrue()
+            }
+        } finally {
+            underTest.releaseController()
         }
-        underTest.release()
+    }
+
+    @Test
+    fun `test that reconnecting leaves a live connection untouched`() {
+        underTest.reconnectIfDisconnected()
+
+        assertThat(underTest.controller).isSameInstanceAs(controller)
+    }
+
+    @Test
+    fun `test that reconnecting leaves a connection that is still being established`() {
+        val inFlight = mock<ListenableFuture<MediaController>>()
+        underTest.controller = null
+        underTest.controllerFuture = inFlight
+
+        underTest.reconnectIfDisconnected()
+
+        assertThat(underTest.controllerFuture).isSameInstanceAs(inFlight)
     }
 
     @Test
@@ -192,6 +226,27 @@ internal class AudioMediaControllerFacadeTest {
         verify(staleController, never()).addListener(underTest.playerListener)
         assertThat(underTest.controller).isSameInstanceAs(controller)
     }
+
+    @Test
+    fun `test that releasing the controller drops the connection, the tag cache and the state`() =
+        runTest {
+            underTest.playerListener.onMediaItemTransition(
+                MediaItem.Builder().setMediaId("media-id").build(),
+                Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+            )
+            underTest.playerListener.onMediaMetadataChanged(
+                MediaMetadata.Builder().setDisplayTitle("title").setArtist("artist").build()
+            )
+
+            underTest.releaseController()
+
+            assertThat(underTest.controller).isNull()
+            verify(audioQueueItemFactory).clearCache()
+            underTest.playerState.test {
+                assertThat(awaitItem())
+                    .isEqualTo(AudioControllerState(isIdle = true, isSessionEnded = true))
+            }
+        }
 
     private fun transitionReasons(): Stream<Arguments> = Stream.of(
         Arguments.of(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO, true),

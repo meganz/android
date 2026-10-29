@@ -3,13 +3,9 @@ package mega.privacy.android.feature.mediaplayer.presentation.miniplayer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
@@ -32,38 +28,14 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
     audioPlaybackRetryState: AudioPlaybackRetryState,
 ) : ViewModel() {
 
-    /**
-     * Tracked apart from [uiState] so that a session ending while nothing collects the bar — the
-     * host activity in the background — is still recorded, and the next session reconnects.
-     *
-     * It starts as true because the gateway holds no controller until a session runs, which is
-     * the state this gate stands for. Starting as false would block the connection to the first
-     * session of the app's lifetime.
-     */
-    private val isSessionEnded: StateFlow<Boolean> =
-        gateway.playerState
-            .map { it.isSessionEnded }
-            .catch {
-                // catch completes the flow, so without a fallback the gate would stay false
-                // for good — and a controller that errored is exactly when the next session
-                // needs to reconnect.
-                Timber.e(it, "Failed to track the mini player session state")
-                emit(true)
-            }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
     init {
-        // This ViewModel lives as long as its host activity, so it outlives the sessions it
-        // shows. A MediaController dies with its session, and nothing reconnects it: the
-        // full-screen player reconnects the controller it owns, not this one. This is also what
-        // opens the connection to the first session, because the gateway does not connect while
-        // no session runs. Without this the bar never appears.
+        // The bar outlives the sessions it shows, and a MediaController dies with its session,
+        // so without this the bar never appears for a session it did not start itself.
         viewModelScope.launch {
             sessionSignals.sessionStarts
-                .filter { isSessionEnded.value }
                 .catch { Timber.e(it, "Failed to collect mini player session starts") }
                 .collect {
-                    runCatching { gateway.reconnect() }
+                    runCatching { gateway.reconnectIfDisconnected() }
                         .onFailure { Timber.e(it, "Failed to reconnect the mini player") }
                 }
         }
@@ -121,12 +93,6 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
     fun onPlayPauseClicked() {
         val state = uiState.value
         if (state is AudioMiniPlayerUiState.Data && state.isPlaying) gateway.pause() else gateway.play()
-    }
-
-    override fun onCleared() {
-        runCatching { gateway.release() }
-            .onFailure { Timber.e(it, "Failed to release the mini player media controller") }
-        super.onCleared()
     }
 
     private fun progressOf(positionMs: Long, durationMs: Long): Float =

@@ -23,7 +23,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +37,7 @@ import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControlle
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
 import mega.privacy.android.feature.mediaplayer.data.model.AudioQueueItem
 import timber.log.Timber
+import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -50,7 +50,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * A connection is only opened while [AudioPlayerService] runs, because connecting creates the
  * service. An owner that outlives the sessions it shows must therefore reconnect when the next
  * session starts.
+ *
+ * One instance serves every owner. The connection follows the session rather than any owner: the
+ * disconnect that ends a session releases it.
  */
+@Singleton
 internal class AudioMediaControllerFacade @Inject constructor(
     @ApplicationContext private val context: Context,
     @MainDispatcher private val mainDispatcher: CoroutineDispatcher,
@@ -74,14 +78,12 @@ internal class AudioMediaControllerFacade @Inject constructor(
     private var positionPollingJob: Job? = null
     private var currentState = AudioControllerState()
     private var isReconnecting = false
-    private var isReleased = false
 
     init {
         connect()
     }
 
     private fun connect() {
-        if (isReleased) return
         // Media3 binds the session service with BIND_AUTO_CREATE, so a connection attempt while
         // no session runs creates AudioPlayerService for a player the user never opened. The
         // mini player is composed on every screen, so it would reach here on every app launch.
@@ -110,19 +112,7 @@ internal class AudioMediaControllerFacade @Inject constructor(
                         // future is already stored in controllerFuture and must not be released.
                         if (isReconnecting) return
                         if (controller !== this@AudioMediaControllerFacade.controller) return
-                        updateState { copy(isIdle = true, isSessionEnded = true) }
-                        stopPositionPolling()
-                        controller.removeListener(playerListener)
-                        this@AudioMediaControllerFacade.controller = null
-                        val oldFuture = controllerFuture
-                        controllerFuture = null
-                        runCatching { oldFuture?.let { MediaController.releaseFuture(it) } }
-                            .onFailure {
-                                Timber.e(
-                                    it,
-                                    "Failed to release MediaController after disconnect"
-                                )
-                            }
+                        releaseController()
                     }
                 })
                 .buildAsync().also { future ->
@@ -177,6 +167,8 @@ internal class AudioMediaControllerFacade @Inject constructor(
     ) {
         if (future !== controllerFuture) return
         isReconnecting = false
+        // Dropped so it cannot pass for an attempt still in flight.
+        controllerFuture = null
         Timber.e(t, "Failed to connect MediaController to AudioPlayerService")
     }
 
@@ -395,7 +387,8 @@ internal class AudioMediaControllerFacade @Inject constructor(
         reconnectController()
     }
 
-    override fun reconnect() {
+    override fun reconnectIfDisconnected() {
+        if (controller != null || controllerFuture != null) return
         reconnectController()
     }
 
@@ -474,13 +467,16 @@ internal class AudioMediaControllerFacade @Inject constructor(
         AudioPlayerService.stopAudioPlayer(context)
     }
 
-    override fun release() {
-        if (isReleased) return
-        isReleased = true
+    /**
+     * Closes the live connection and drops what belonged to the session behind it: the tag cache
+     * goes with the queue it was parsed from, and the emitted state keeps only the flags that say
+     * the session is over.
+     */
+    @VisibleForTesting
+    internal fun releaseController() {
         stopPositionPolling()
         audioQueueItemFactory.clearCache()
         controller?.removeListener(playerListener)
-        gatewayScope.cancel()
         // Null the fields before releasing so the pending onSuccess callback (if any) can detect
         // post-release delivery via the controllerFuture == null guard and immediately drop the
         // stale controller without touching our already-cleared state.
@@ -489,6 +485,8 @@ internal class AudioMediaControllerFacade @Inject constructor(
         controller = null
         runCatching { futureToRelease?.let { MediaController.releaseFuture(it) } }
             .onFailure { Timber.e(it, "Failed to release MediaController") }
+        currentState = AudioControllerState(isIdle = true, isSessionEnded = true)
+        _playerState.value = currentState
     }
 
     companion object {
