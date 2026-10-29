@@ -1407,16 +1407,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             && currentPlayer.currentMediaItem?.mediaId == targetMediaId
             && currentPlayer.playbackState != Player.STATE_IDLE
         ) {
-            if (startIndex > 0) {
-                currentPlayer.addMediaItems(0, mediaSources.mediaItems.subList(0, startIndex))
-            }
-            val afterStart = startIndex + 1
-            if (afterStart < mediaSources.mediaItems.size) {
-                currentPlayer.addMediaItems(
-                    afterStart,
-                    mediaSources.mediaItems.subList(afterStart, mediaSources.mediaItems.size)
-                )
-            }
+            expandQueueAroundCurrentItem(currentPlayer, mediaSources.mediaItems, startIndex)
         } else {
             // The start position is applied on every emission that reaches this branch, and that
             // is deliberate. The queue builder emits twice -- a single item for a fast start, then
@@ -1752,6 +1743,29 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                 )
             }.onFailure { Timber.w(it, "Failed to deliver $action to AudioPlayerService") }
         }
+    }
+}
+
+/**
+ * Grows [target]'s queue, which holds only the fast-start placeholder, into [mediaItems].
+ *
+ * The placeholder is replaced first, while it is still the only item: it carries no duration, so
+ * without this the play queue labels every item but the one the user opened. Only the metadata
+ * differs, so the swap does not interrupt playback.
+ */
+@VisibleForTesting
+internal fun expandQueueAroundCurrentItem(
+    target: Player,
+    mediaItems: List<MediaItem>,
+    startIndex: Int,
+) {
+    target.replaceMediaItem(0, mediaItems[startIndex])
+    if (startIndex > 0) {
+        target.addMediaItems(0, mediaItems.subList(0, startIndex))
+    }
+    val afterStart = startIndex + 1
+    if (afterStart < mediaItems.size) {
+        target.addMediaItems(afterStart, mediaItems.subList(afterStart, mediaItems.size))
     }
 }
 
