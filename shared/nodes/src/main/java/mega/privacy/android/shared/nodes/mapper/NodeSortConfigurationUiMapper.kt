@@ -98,6 +98,8 @@ class NodeSortConfigurationUiMapper @Inject constructor() {
             NodeSortOption.Size -> if (isAscending) SortOrder.ORDER_SIZE_ASC else SortOrder.ORDER_SIZE_DESC
             NodeSortOption.ShareCreated -> if (isAscending) SortOrder.ORDER_CREATION_ASC else SortOrder.ORDER_CREATION_DESC
             NodeSortOption.LinkCreated -> if (isAscending) SortOrder.ORDER_CREATION_ASC else SortOrder.ORDER_CREATION_DESC
+            // The SDK has no user-defined order, so Custom maps to the default order.
+            NodeSortOption.Custom -> if (isAscending) SortOrder.ORDER_DEFAULT_ASC else SortOrder.ORDER_DEFAULT_DESC
         }
     }
 

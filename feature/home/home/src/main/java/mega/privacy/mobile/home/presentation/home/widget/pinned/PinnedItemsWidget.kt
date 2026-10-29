@@ -42,6 +42,7 @@ import mega.privacy.android.navigation.contract.home.HomeWidget
 import mega.privacy.android.navigation.contract.home.HomeWidgetOrder
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.PinToHomeNavKey
+import mega.privacy.android.navigation.destination.PinnedItemsScreenNavKey
 import mega.privacy.android.shared.nodes.components.NodeThumbnailView
 import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
 import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFolderNode
@@ -105,8 +106,7 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
         PinnedItemsView(
             uiState = uiState,
             onChooseItemsClicked = { navigationHandler.navigate(PinToHomeNavKey) },
-            // TODO AND-24110: open the View all page once it exists
-            onViewAllClicked = {},
+            onViewAllClicked = { navigationHandler.navigate(PinnedItemsScreenNavKey) },
             onItemClicked = { item ->
                 when (val node = item.node) {
                     is TypedFolderNode -> navigationHandler.navigate(

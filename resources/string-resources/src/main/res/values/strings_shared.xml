@@ -2886,6 +2886,8 @@
     </plurals>
     <!-- Sort parameter label indicating the sort option for nodes based on the last accessed timestamp -->
     <string name="node_sort_option_last_accessed_label">Date</string>
+    <!-- Sort option label for the order the user arranged the items in themselves, for example by dragging pinned Home items -->
+    <string name="node_sort_option_custom_order_label">Custom order</string>
     <!-- Generic more options text tooltip for menu items -->
     <string name="more_options">More options</string>
     <!-- Title of the confirmation dialog to confirm the removal of selected items from the viewed links history -->

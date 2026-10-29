@@ -11,7 +11,7 @@ import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
-import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
+import mega.privacy.android.domain.usecase.home.MonitorSortedPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.extension.getIcon
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import timber.log.Timber
@@ -19,13 +19,13 @@ import javax.inject.Inject
 
 @HiltViewModel
 internal class PinnedItemsViewModel @Inject constructor(
-    private val monitorPinnedHomeItemsUseCase: MonitorPinnedHomeItemsUseCase,
+    private val monitorSortedPinnedHomeItemsUseCase: MonitorSortedPinnedHomeItemsUseCase,
     private val addPinnedHomeItemsUseCase: AddPinnedHomeItemsUseCase,
     private val fileTypeIconMapper: FileTypeIconMapper,
 ) : ViewModel() {
 
     val uiState: StateFlow<PinnedItemsUiState> by lazy(LazyThreadSafetyMode.NONE) {
-        monitorPinnedHomeItemsUseCase()
+        monitorSortedPinnedHomeItemsUseCase()
             .map { items ->
                 PinnedItemsUiState(
                     items = items.mapNotNull { it.toUiItem() }.take(MAX_VISIBLE_ITEMS),
@@ -58,7 +58,7 @@ internal class PinnedItemsViewModel @Inject constructor(
 
     companion object {
         /**
-         * The widget shows this many items; the rest are on the View all page.
+         * The widget shows this many items, the first ones in the View all page's order.
          */
         const val MAX_VISIBLE_ITEMS = 4
     }

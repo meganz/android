@@ -12,7 +12,7 @@ import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
-import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
+import mega.privacy.android.domain.usecase.home.MonitorSortedPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -30,7 +30,7 @@ import org.mockito.kotlin.whenever
 class PinnedItemsViewModelTest {
     private lateinit var underTest: PinnedItemsViewModel
 
-    private val monitorPinnedHomeItemsUseCase = mock<MonitorPinnedHomeItemsUseCase>()
+    private val monitorSortedPinnedHomeItemsUseCase = mock<MonitorSortedPinnedHomeItemsUseCase>()
     private val addPinnedHomeItemsUseCase = mock<AddPinnedHomeItemsUseCase>()
     private val fileTypeIconMapper = mock<FileTypeIconMapper>()
 
@@ -38,7 +38,7 @@ class PinnedItemsViewModelTest {
     fun setUp() {
         whenever(fileTypeIconMapper(any(), any())).thenReturn(ICON)
         underTest = PinnedItemsViewModel(
-            monitorPinnedHomeItemsUseCase = monitorPinnedHomeItemsUseCase,
+            monitorSortedPinnedHomeItemsUseCase = monitorSortedPinnedHomeItemsUseCase,
             addPinnedHomeItemsUseCase = addPinnedHomeItemsUseCase,
             fileTypeIconMapper = fileTypeIconMapper,
         )
@@ -46,7 +46,7 @@ class PinnedItemsViewModelTest {
 
     @AfterEach
     fun tearDown() {
-        reset(monitorPinnedHomeItemsUseCase, addPinnedHomeItemsUseCase, fileTypeIconMapper)
+        reset(monitorSortedPinnedHomeItemsUseCase, addPinnedHomeItemsUseCase, fileTypeIconMapper)
     }
 
     @Test
@@ -104,7 +104,7 @@ class PinnedItemsViewModelTest {
 
     @Test
     fun `test that uiState is empty and loaded when monitoring fails`() = runTest {
-        monitorPinnedHomeItemsUseCase.stub {
+        monitorSortedPinnedHomeItemsUseCase.stub {
             on { invoke() } doReturn flow { throw RuntimeException() }
         }
 
@@ -132,7 +132,7 @@ class PinnedItemsViewModelTest {
     }
 
     private fun stubPinnedItems(items: List<PinnedHomeItem>) {
-        monitorPinnedHomeItemsUseCase.stub {
+        monitorSortedPinnedHomeItemsUseCase.stub {
             on { invoke() } doReturn flow {
                 emit(items)
                 awaitCancellation()

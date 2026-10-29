@@ -23,6 +23,9 @@ data object ContinueWhereLeftOffScreenNavKey : NavKey
 data object ViewedLinksScreenNavKey : NavKey
 
 @Serializable
+data object PinnedItemsScreenNavKey : NavKey
+
+@Serializable
 data class RecentsBucketScreenNavKey(
     val identifier: String,
     val isMediaBucket: Boolean,

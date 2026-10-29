@@ -42,6 +42,14 @@ enum class NodeSortOption(
     LinkCreated(
         sharedR.string.action_sort_by_link_created,
         defaultSortDirection = SortDirection.Descending,
+    ),
+
+    /**
+     * The order the user arranged the items in, for example by dragging pinned Home items.
+     */
+    Custom(
+        sharedR.string.node_sort_option_custom_order_label,
+        defaultSortDirection = SortDirection.Ascending,
     );
 }
 
