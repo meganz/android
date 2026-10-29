@@ -4762,4 +4762,16 @@
     <string name="home_widget_pinned_section_header">Pinned items</string>
     <!-- Empty state message for the pinned items home widget, shown above the "Choose files & folders" link -->
     <string name="home_widget_pinned_empty_state">Your pinned files and folders</string>
+    <!-- Edit profile screen: title of the section where the user can back up the recovery key -->
+    <string name="edit_profile_recovery_key_title">Recovery key</string>
+    <!-- Edit profile screen: text below the recovery key title. It reminds the user that MEGA cannot reset a forgotten password, so the user must back up the recovery key -->
+    <string name="edit_profile_recovery_key_description">Do you remember your password?\nMEGA cannot reset your password if you forget it.</string>
+    <!-- Edit profile screen: button that opens the screen to back up (export) the recovery key -->
+    <string name="edit_profile_back_up_recovery_key_button">Back up recovery key</string>
+    <!-- Edit profile screen: warning below the "Log out" button when the user has files in the Offline section -->
+    <string name="edit_profile_logout_warning_offline">When you log out, files from your Offline section will be deleted from your device.</string>
+    <!-- Edit profile screen: warning below the "Log out" button when transfers are in progress -->
+    <string name="edit_profile_logout_warning_transfers">When you log out, ongoing transfers will be cancelled.</string>
+    <!-- Edit profile screen: warning below the "Log out" button when the user has files in the Offline section and transfers are in progress -->
+    <string name="edit_profile_logout_warning_offline_and_transfers">When you log out, files from your Offline section will be deleted from your device and ongoing transfers will be cancelled.</string>
 </resources>
