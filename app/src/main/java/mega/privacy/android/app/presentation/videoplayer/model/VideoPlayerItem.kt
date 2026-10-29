@@ -1,6 +1,7 @@
 package mega.privacy.android.app.presentation.videoplayer.model
 
 import androidx.annotation.DrawableRes
+import mega.privacy.android.app.utils.Constants.INVALID_VALUE
 import mega.privacy.android.feature.mediaplayer.presentation.model.MediaQueueItemType
 import mega.privacy.android.icon.pack.R as iconPackR
 
@@ -21,7 +22,9 @@ import mega.privacy.android.icon.pack.R as iconPackR
  * @property playerIndex the item's index in the media player, as passed to the seek APIs. The
  * queue is displayed in playback order, which is the same as this index order until shuffle
  * reorders playback, so an index taken from the displayed position must not be given to the
- * player.
+ * player. It is [INVALID_VALUE] when the player holds no item for this node, which leaves the
+ * row visible but not seekable, and is the default so that a list that was never numbered is
+ * not seekable either.
  */
 data class VideoPlayerItem(
     @DrawableRes val icon: Int = iconPackR.drawable.ic_video_medium_solid,
@@ -32,5 +35,5 @@ data class VideoPlayerItem(
     val duration: String,
     val isSensitive: Boolean? = null,
     val isSelected: Boolean = false,
-    val playerIndex: Int = 0,
+    val playerIndex: Int = INVALID_VALUE,
 )

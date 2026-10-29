@@ -974,6 +974,40 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             else -> MediaQueueItemType.Next
         }
 
+    /**
+     * [mediaItems] with the currently playing item put back when its node produced none.
+     *
+     * The video is already playing from the launch URI before the queue is built, so leaving
+     * it out would make the player drop what the user opened.
+     *
+     * Assumes a node handle appears at most once in a queue. `seekToByHandle`,
+     * `removeSelectedItems` and `removeBlockedItemAndNavigate` assume the same, so a repeated
+     * handle already breaks the queue elsewhere; this does not make it worse.
+     */
+    private fun withCurrentItemRestored(
+        videoPlayerItems: List<VideoPlayerItem>,
+        mediaItems: List<MediaItem>,
+        firstPlayHandle: Long,
+    ): List<MediaItem> {
+        if (mediaItems.any { it.mediaId.toLongOrNull() == firstPlayHandle }) return mediaItems
+        val playing = uiState.value.mediaPlaySources?.mediaItems
+            ?.firstOrNull { it.mediaId.toLongOrNull() == firstPlayHandle }
+        if (playing == null) {
+            Timber.d("Playing item $firstPlayHandle is not loaded; the player will restart")
+            return mediaItems
+        }
+        val row = videoPlayerItems.indexOfFirst { it.nodeHandle == firstPlayHandle }
+        if (row == -1) {
+            Timber.d("Playing item $firstPlayHandle has no queue row; the player will restart")
+            return mediaItems
+        }
+        // Counted, not taken from the row: rows before this one that produced no MediaItem
+        // are absent here, so the row number is not a position in this list.
+        val handlesBefore = videoPlayerItems.take(row).mapTo(mutableSetOf()) { it.nodeHandle }
+        val position = mediaItems.count { it.mediaId.toLongOrNull() in handlesBefore }
+        return mediaItems.toMutableList().apply { add(position, playing) }
+    }
+
     private fun updatePlaybackSources(
         videoPlayerItems: List<VideoPlayerItem>,
         mediaItems: List<MediaItem>,
@@ -981,23 +1015,34 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         currentPlayingIndex: Int,
         firstPlayHandle: Long,
     ) {
+        val playerItems = withCurrentItemRestored(videoPlayerItems, mediaItems, firstPlayHandle)
+
+        // A node that produces no MediaItem still gets a row, so a row's position is not its
+        // index in the player. MediaItem.mediaId carries the node handle; on a repeated handle
+        // the first media item wins, the way seekToByHandle resolves a handle.
+        val playerIndexByHandle = buildMap {
+            playerItems.forEachIndexed { index, mediaItem ->
+                mediaItem.mediaId.toLongOrNull()?.let { putIfAbsent(it, index) }
+            }
+        }
+
         val mediaPlaySources = MediaPlaySources(
-            mediaItems = mediaItems,
-            newIndexForCurrentItem = currentPlayingIndex,
+            mediaItems = playerItems,
+            newIndexForCurrentItem = playerIndexByHandle[firstPlayHandle] ?: INVALID_VALUE,
             nameToDisplay = null
         )
 
-        // The player is given this same list, so an item's position here is its index in the
-        // player. Recorded on the item because the queue is later displayed in playback order,
-        // which stops matching once shuffle reorders playback.
         val updatedItems = videoPlayerItems.mapIndexed { index, item ->
             val newType = when {
                 index == currentPlayingIndex -> MediaQueueItemType.Playing
                 index < currentPlayingIndex -> MediaQueueItemType.Previous
                 else -> MediaQueueItemType.Next
             }
-            item.takeIf { it.type == newType && it.playerIndex == index }
-                ?: item.copy(type = newType, playerIndex = index)
+            // A row the player has no item for is given INVALID_VALUE, which the seek guard
+            // rejects, so tapping it does nothing instead of starting another video.
+            val playerIndex = playerIndexByHandle[item.nodeHandle] ?: INVALID_VALUE
+            item.takeIf { it.type == newType && it.playerIndex == playerIndex }
+                ?: item.copy(type = newType, playerIndex = playerIndex)
         }
 
         uiState.update {

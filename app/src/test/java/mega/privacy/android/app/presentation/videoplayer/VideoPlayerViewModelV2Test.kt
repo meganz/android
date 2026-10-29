@@ -1410,6 +1410,140 @@ class VideoPlayerViewModelV2Test {
         }
     }
 
+    private suspend fun initPlaybackWithUnplayableNodes(
+        intent: Intent,
+        playingHandle: Long,
+        unplayableHandles: Set<Long>,
+    ) {
+        whenever(monitorAccountDetailUseCase()).thenReturn(flowOf(mock()))
+        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
+        initTestDataForTestingInvalidParams(
+            intent = intent,
+            rebuildPlaylist = true,
+            launchSource = VIDEO_BROWSE_ADAPTER,
+            data = mock(),
+            handle = playingHandle,
+            fileName = testFileName
+        )
+        whenever(context.getString(any())).thenReturn(testTitle)
+
+        val testVideoNodes = (1..3).map { initVideoNode(it.toLong()) }
+        val playingDisplayIndex = testVideoNodes.indexOfFirst { it.id.longValue == playingHandle }
+        whenever(getVideoNodesUseCase(any())).thenReturn(testVideoNodes)
+        whenever(httpServerIsRunningUseCase(any())).thenReturn(1)
+        whenever(getLocalLinkFromMegaApiUseCase(any())).thenReturn(testAbsolutePath)
+        // These nodes resolve to nothing playable, so the queue build produces no MediaItem.
+        unplayableHandles.forEach {
+            whenever(getLocalLinkFromMegaApiUseCase(it)).thenReturn(null)
+        }
+
+        val entities = testVideoNodes.map { initVideoPlayerItem(it.id.longValue, it.name) }
+        testVideoNodes.forEachIndexed { index, node ->
+            whenever(
+                videoPlayerItemMapper(
+                    node.id.longValue,
+                    node.name,
+                    getMediaQueueItemType(index, playingDisplayIndex),
+                    node.size,
+                    false,
+                    node.duration
+                )
+            ).thenReturn(entities[index])
+        }
+        whenever(intent.getBooleanExtra(INTENT_EXTRA_KEY_IS_PLAYLIST, true)).thenReturn(true)
+        initViewModel()
+    }
+
+    @Test
+    fun `test that items are numbered by their place in the media items when a node yields none`() =
+        runTest {
+            val intent = mock<Intent>()
+            initPlaybackWithUnplayableNodes(
+                intent = intent,
+                playingHandle = 2L,
+                unplayableHandles = setOf(1L),
+            )
+
+            mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(testAbsolutePath)).thenReturn(mock())
+                underTest.initVideoPlayerData(intent)
+
+                underTest.uiState.test {
+                    val actual = awaitItem()
+                    // The queue still shows every node, with the same labels.
+                    assertThat(actual.items.map { it.nodeHandle }).containsExactly(1L, 2L, 3L)
+                        .inOrder()
+                    assertThat(actual.items.map { it.type }).containsExactly(
+                        MediaQueueItemType.Previous,
+                        MediaQueueItemType.Playing,
+                        MediaQueueItemType.Next,
+                    ).inOrder()
+                    assertThat(actual.mediaPlaySources?.mediaItems).hasSize(2)
+                    // Handle 1 is not in the player, and 2 and 3 sit at its indices 0 and 1 —
+                    // not at their positions 1 and 2 in the queue.
+                    assertThat(actual.items.map { it.playerIndex })
+                        .containsExactly(INVALID_VALUE, 0, 1).inOrder()
+                    assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(0)
+                    cancelAndConsumeRemainingEvents()
+                }
+            }
+        }
+
+    @Test
+    fun `test that the playing item is put back when its own node yields no media item`() =
+        runTest {
+            val intent = mock<Intent>()
+            initPlaybackWithUnplayableNodes(
+                intent = intent,
+                playingHandle = 1L,
+                unplayableHandles = setOf(1L),
+            )
+
+            mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(testAbsolutePath)).thenReturn(mock())
+                underTest.initVideoPlayerData(intent)
+
+                underTest.uiState.test {
+                    val actual = awaitItem()
+                    // The video is already playing from the launch URI, so that item goes back
+                    // into the list rather than letting the player drop it.
+                    assertThat(actual.mediaPlaySources?.mediaItems).hasSize(3)
+                    assertThat(actual.items.map { it.playerIndex }).containsExactly(0, 1, 2)
+                        .inOrder()
+                    assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(0)
+                    cancelAndConsumeRemainingEvents()
+                }
+            }
+        }
+
+    @Test
+    fun `test that the playing item is put back after the nodes that did yield media items`() =
+        runTest {
+            val intent = mock<Intent>()
+            // Rows 2 and 3 yield nothing, and row 3 is the one being played. Only row 1
+            // reaches the player, so the playing item belongs after it, not at row 3.
+            initPlaybackWithUnplayableNodes(
+                intent = intent,
+                playingHandle = 3L,
+                unplayableHandles = setOf(2L, 3L),
+            )
+
+            mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(testAbsolutePath)).thenReturn(mock())
+                underTest.initVideoPlayerData(intent)
+
+                underTest.uiState.test {
+                    val actual = awaitItem()
+                    assertThat(actual.mediaPlaySources?.mediaItems?.map { it.mediaId })
+                        .containsExactly("1", "3").inOrder()
+                    assertThat(actual.items.map { it.playerIndex })
+                        .containsExactly(0, INVALID_VALUE, 1).inOrder()
+                    assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(1)
+                    cancelAndConsumeRemainingEvents()
+                }
+            }
+        }
+
     private fun initVideoNode(
         handle: Long,
         isMarkedSensitive: Boolean = false,
@@ -2631,6 +2765,18 @@ class VideoPlayerViewModelV2Test {
 
             verify(mediaPlayerGateway, never()).playerSeekTo(any())
         }
+
+    // Pins the contract AND-25726 relies on rather than AND-25726 itself: the guard that
+    // rejects INVALID_VALUE lives in seekToByHandle, so this stays green without that change.
+    @Test
+    fun `test that seekToByHandle does nothing when the item has no player index`() = runTest {
+        val testItems = listOf(initVideoPlayerItem(9L, "9", playerIndex = INVALID_VALUE))
+        initViewModel()
+
+        underTest.seekToByHandle(9L, testItems)
+
+        verify(mediaPlayerGateway, never()).playerSeekTo(any())
+    }
 
     @Test
     fun `test that seekToByHandle does nothing when the handle is not in the queue`() = runTest {
