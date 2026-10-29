@@ -1060,6 +1060,8 @@
     <string name="transfers_section_cancelled">Cancelled</string>
     <!-- Title of the tab section for active transfers -->
     <string name="transfers_section_tab_title_active_transfers">Active</string>
+    <!-- Title of the tab that lists the finished transfers of one sync on the screen that shows its progress. Same meaning as the "Completed" tab of the Transfers screen. -->
+    <string name="transfers_section_tab_title_completed_transfers">Completed</string>
     <!-- Title of the tab section for failed transfers -->
     <string name="transfers_section_tab_title_failed_transfers">Failed</string>
     <!--Text for showing the empty state when there are no transfers. The [A][/A] format marks are to put the text in a different color and style.-->
@@ -1683,6 +1685,11 @@
         <item quantity="one">Uploading: %1$d item left</item>
         <item quantity="other">Uploading: %1$d items left</item>
     </plurals>
+    <!-- Sync progress -->
+    <!-- Item of the menu on the screen that shows the progress of one sync or backup. Removes the finished transfers of this sync from its Completed tab. Other syncs and the Transfers screen are not changed. -->
+    <string name="sync_progress_menu_clear_completed">Clear completed</string>
+    <!-- Item of the menu on the screen that shows the progress of one sync or backup. Opens the settings of syncs and backups. -->
+    <string name="sync_progress_menu_sync_settings">Sync settings</string>
     <!-- Text of the button to start a video call -->
     <string name="start_video_call_button_text">Video</string>
     <!-- Text of the button for recording a video -->
