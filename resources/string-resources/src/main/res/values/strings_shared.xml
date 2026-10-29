@@ -1703,6 +1703,15 @@
         <item quantity="one">Preparing %1$s file</item>
         <item quantity="other">Preparing %1$s files</item>
     </plurals>
+    <!-- Header of the group of files that are transferring now, in the Active tab of a sync's progress screen. %1$s is the number of files, formatted with the locale's digit grouping (for example “1,309”). -->
+    <string name="sync_progress_in_progress_header">In progress (%1$s)</string>
+    <!-- Header of the group of files that wait their turn to transfer, in the Active tab of a sync's progress screen. %1$s is the number of files, formatted with the locale's digit grouping (for example “167”). -->
+    <string name="sync_progress_queued_header">Queued (%1$s)</string>
+    <!-- Last line of the list of waiting files in a sync's progress screen. %1$s is the number of waiting files that are not listed above, formatted with the locale's digit grouping (for example “4,793”). -->
+    <plurals name="sync_progress_more_files_waiting">
+        <item quantity="one">and %1$s more file waiting</item>
+        <item quantity="other">and %1$s more files waiting</item>
+    </plurals>
     <!-- Text of the button to start a video call -->
     <string name="start_video_call_button_text">Video</string>
     <!-- Text of the button for recording a video -->

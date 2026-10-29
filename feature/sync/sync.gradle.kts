@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":core:coroutine"))
     implementation(project(":core:ui-components:node-components"))
     implementation(project(":core:feature-flags"))
+    implementation(project(":core:transfers"))
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))
     lintChecks(project(":lint"))
