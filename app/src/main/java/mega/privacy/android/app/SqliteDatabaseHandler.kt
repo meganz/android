@@ -16,7 +16,6 @@ import mega.privacy.android.app.utils.Util
 import mega.privacy.android.data.database.LegacyDatabaseMigration
 import mega.privacy.android.data.database.MegaDatabaseConstant.TABLE_OFFLINE
 import mega.privacy.android.data.gateway.MegaLocalRoomGateway
-import mega.privacy.android.data.model.MegaAttributes
 import mega.privacy.android.data.model.MegaPreferences
 import mega.privacy.android.data.model.chat.NonContactInfo
 import mega.privacy.android.domain.entity.Contact
@@ -26,7 +25,6 @@ import mega.privacy.android.domain.entity.settings.ChatSettings
 import mega.privacy.android.domain.entity.settings.ChatSettings.Companion.VIBRATION_ON
 import mega.privacy.android.domain.entity.user.UserCredentials
 import mega.privacy.android.domain.qualifier.ApplicationScope
-import nz.mega.sdk.MegaApiJava
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -252,119 +250,6 @@ class SqliteDatabaseHandler @Inject constructor(
         }
         return chatSettings
     }
-
-    /**
-     * Saves attributes in DB.
-     *
-     * @param db   DB object to save the attributes.
-     * @param attr Attributes to save.
-     */
-    private fun setAttributes(db: SupportSQLiteDatabase, attr: MegaAttributes?) {
-        if (attr == null) {
-            Timber.e("Error: Attributes are null")
-            return
-        }
-        val values = ContentValues()
-        values.put(KEY_ATTR_ASK_SIZE_DOWNLOAD, encrypt(attr.askSizeDownload))
-        values.put(KEY_SHOW_COPYRIGHT, encrypt(attr.showCopyright))
-        values.put(KEY_LAST_PUBLIC_HANDLE, encrypt(attr.lastPublicHandle.toString()))
-        values.put(
-            KEY_LAST_PUBLIC_HANDLE_TIMESTAMP,
-            encrypt(attr.lastPublicHandleTimeStamp.toString())
-        )
-        values.put(
-            KEY_LAST_PUBLIC_HANDLE_TYPE,
-            encrypt(attr.lastPublicHandleType.toString())
-        )
-        values.put(
-            KEY_MY_CHAT_FILES_FOLDER_HANDLE,
-            encrypt(attr.myChatFilesFolderHandle.toString())
-        )
-        values.put(KEY_TRANSFER_QUEUE_STATUS, encrypt(attr.transferQueueStatus))
-        db.insert(TABLE_ATTRIBUTES, SQLiteDatabase.CONFLICT_NONE, values)
-    }
-
-    /**
-     * Gets attributes.
-     *
-     * @param db Current DB.
-     * @return The attributes.
-     */
-    private fun getAttributes(db: SupportSQLiteDatabase): MegaAttributes? {
-        var attr: MegaAttributes? = null
-        val selectQuery = "SELECT * FROM $TABLE_ATTRIBUTES"
-        try {
-            db.query(selectQuery).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val askSizeDownload = decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                KEY_ATTR_ASK_SIZE_DOWNLOAD
-                            )
-                        )
-                    )
-                    val showCopyright =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_SHOW_COPYRIGHT)))
-                    val lastPublicHandle =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_LAST_PUBLIC_HANDLE)))
-                    val lastPublicHandleTimeStamp = decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                KEY_LAST_PUBLIC_HANDLE_TIMESTAMP
-                            )
-                        )
-                    )
-                    val lastPublicHandleType = decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                KEY_LAST_PUBLIC_HANDLE_TYPE
-                            )
-                        )
-                    )
-                    val myChatFilesFolderHandle = decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                KEY_MY_CHAT_FILES_FOLDER_HANDLE
-                            )
-                        )
-                    )
-                    val transferQueueStatus =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_TRANSFER_QUEUE_STATUS)))
-                    attr = MegaAttributes(
-                        askSizeDownload,
-                        showCopyright,
-                        lastPublicHandle,
-                        lastPublicHandleTimeStamp,
-                        lastPublicHandleType?.toIntOrNull() ?: MegaApiJava.AFFILIATE_TYPE_INVALID,
-                        myChatFilesFolderHandle,
-                        transferQueueStatus
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Exception opening or managing DB cursor")
-        }
-        return attr
-    }
-    /**
-     * Gets attributes.
-     *
-     * @return The attributes.
-     */
-    /**
-     * Saves attributes in DB.
-     *
-     * @param attr Attributes to save.
-     */
-    override var attributes: MegaAttributes?
-        get() = getAttributes(writableDatabase)
-        set(attr) {
-            setAttributes(writableDatabase, attr)
-        }
 
     override fun setNonContactFirstName(name: String?, handle: Long) {
         persistNonContact("first name") {
@@ -651,20 +536,10 @@ class SqliteDatabaseHandler @Inject constructor(
     }
 
     override val shouldShowCopyright: Boolean
-        get() {
-            val selectQuery =
-                "SELECT $KEY_SHOW_COPYRIGHT FROM $TABLE_ATTRIBUTES WHERE $KEY_ID = '1'"
-            try {
-                readableDatabase.query(selectQuery).use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        return decrypt(cursor.getString(0))?.toBoolean() ?: true
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Exception opening or managing DB cursor")
-            }
-            return true
-        }
+        get() = getLegacyAttribute(KEY_SHOW_COPYRIGHT)?.toBoolean() ?: true
+
+    override val isAskBeforeLargeDownloads: Boolean
+        get() = getLegacyAttribute(KEY_ATTR_ASK_SIZE_DOWNLOAD)?.toBoolean() ?: true
 
     /**
      * Get the status of the transfer queue.
@@ -672,10 +547,24 @@ class SqliteDatabaseHandler @Inject constructor(
      * @return True if the queue is paused, false otherwise.
      */
     override val transferQueueStatus: Boolean
-        get() {
-            Timber.i("Getting the storage state from DB")
-            return getBooleanValue(TABLE_ATTRIBUTES, KEY_TRANSFER_QUEUE_STATUS, false)
+        get() = getLegacyAttribute(KEY_TRANSFER_QUEUE_STATUS)?.toBooleanStrictOrNull() ?: false
+
+    /**
+     * Reads one column of the legacy attributes table. The table is not created on a fresh
+     * install and is dropped on logout, so a missing table or row returns null.
+     */
+    private fun getLegacyAttribute(columnName: String): String? {
+        try {
+            readableDatabase.query(
+                "SELECT $columnName FROM $TABLE_ATTRIBUTES WHERE $KEY_ID = '1'"
+            ).use { cursor ->
+                if (cursor.moveToFirst()) return decrypt(cursor.getString(0))
+            }
+        } catch (e: Exception) {
+            Timber.w(e, "Legacy attribute %s is not available", columnName)
         }
+        return null
+    }
 
     override fun clearCredentials() {
         Timber.w("Clear local credentials!")
@@ -694,7 +583,6 @@ class SqliteDatabaseHandler @Inject constructor(
 
     override fun clearAttributes() {
         writableDatabase.execSQL("DROP TABLE IF EXISTS $TABLE_ATTRIBUTES")
-        legacyDatabaseMigration.onCreate(writableDatabase)
     }
 
     override fun clearContacts() {

@@ -7,7 +7,6 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import mega.privacy.android.data.database.LegacyDatabaseMigration
 import mega.privacy.android.data.database.MegaDatabaseConstant
 import mega.privacy.android.data.mapper.StorageStateIntMapper
-import mega.privacy.android.data.model.MegaAttributes
 import mega.privacy.android.data.model.MegaPreferences
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.VideoQuality
@@ -68,45 +67,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                     "${SqliteDatabaseHandler.KEY_ASK_SET_DOWNLOAD_LOCATION} BOOLEAN" +
                     ")"
         db.execSQL(CREATE_PREFERENCES_TABLE)
-
-        val CREATE_ATTRIBUTES_TABLE =
-            "CREATE TABLE IF NOT EXISTS ${SqliteDatabaseHandler.TABLE_ATTRIBUTES}(" +
-                    "${SqliteDatabaseHandler.KEY_ID} INTEGER PRIMARY KEY, " +                               //0
-                    "${SqliteDatabaseHandler.KEY_ATTR_ONLINE} TEXT, " +                                     //1
-                    "${SqliteDatabaseHandler.KEY_ATTR_INTENTS} TEXT, " +                                    //2
-                    "${SqliteDatabaseHandler.KEY_ATTR_ASK_SIZE_DOWNLOAD} BOOLEAN, " +                       //3
-                    "${SqliteDatabaseHandler.KEY_ATTR_ASK_NOAPP_DOWNLOAD} BOOLEAN, " +                      //4
-                    "${SqliteDatabaseHandler.KEY_ACCOUNT_DETAILS_TIMESTAMP} TEXT, " +                       //5
-                    "${SqliteDatabaseHandler.KEY_PAYMENT_METHODS_TIMESTAMP} TEXT, " +                       //6
-                    "${SqliteDatabaseHandler.KEY_PRICING_TIMESTAMP} TEXT, " +                               //7
-                    "${SqliteDatabaseHandler.KEY_EXTENDED_ACCOUNT_DETAILS_TIMESTAMP} TEXT, " +              //8
-                    "${SqliteDatabaseHandler.KEY_INVALIDATE_SDK_CACHE} TEXT, " +                            //9
-                    "${SqliteDatabaseHandler.KEY_USE_HTTPS_ONLY} TEXT, " +                                  //10
-                    "${SqliteDatabaseHandler.KEY_SHOW_COPYRIGHT} TEXT, " +                                  //11
-                    "${SqliteDatabaseHandler.KEY_SHOW_NOTIF_OFF} TEXT, " +                                  //12
-                    "${SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE} TEXT, " +                              //13
-                    "${SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE_TIMESTAMP} TEXT, " +                    //14
-                    "${SqliteDatabaseHandler.KEY_STORAGE_STATE} INTEGER DEFAULT '${
-                        SqliteDatabaseHandler.encrypt(
-                            storageStateIntMapper(StorageState.Unknown).toString()
-                        )
-                    }'," +              //15
-                    "${SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE_TYPE} INTEGER DEFAULT '${
-                        SqliteDatabaseHandler.encrypt(
-                            MegaApiJava.AFFILIATE_TYPE_INVALID.toString()
-                        )
-                    }', " +  //16
-                    "${SqliteDatabaseHandler.KEY_MY_CHAT_FILES_FOLDER_HANDLE} TEXT DEFAULT '${
-                        SqliteDatabaseHandler.encrypt(
-                            MegaApiJava.INVALID_HANDLE.toString()
-                        )
-                    }', " +         //17
-                    "${SqliteDatabaseHandler.KEY_TRANSFER_QUEUE_STATUS} BOOLEAN DEFAULT '${
-                        SqliteDatabaseHandler.encrypt(
-                            "false"
-                        )
-                    }')"  //18 - True if the queue is paused, false otherwise
-        db.execSQL(CREATE_ATTRIBUTES_TABLE)
 
         val CREATE_CONTACTS_TABLE =
             "CREATE TABLE IF NOT EXISTS ${MegaDatabaseConstant.TABLE_CONTACTS}(" +
@@ -174,8 +134,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
 
         //Used to identify when the Chat Settings table has been already recreated
         var chatSettingsAlreadyUpdated = false
-        //Used to identify when the Attributes table has been already recreated
-        var attributesAlreadyUpdated = false
         //Used to identify when the Preferences table has been already recreated
         var preferencesAlreadyUpdated = false
         if (oldVersion <= 7) {
@@ -637,10 +595,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                 }';"
             )
         }
-        if (oldVersion <= 61) {
-            recreateAttributes(db, getAttributes(db))
-            attributesAlreadyUpdated = true
-        }
         if (oldVersion <= 62) {
             if (!chatSettingsAlreadyUpdated) {
                 recreateChatSettings(db, getChatSettingsFromDBv62(db))
@@ -656,10 +610,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
         if (oldVersion <= 65 && !preferencesAlreadyUpdated) {
             //KEY_PREFERRED_SORT_CONTACTS has been removed in DB v66
             recreatePreferences(db, getPreferences(db))
-        }
-        if (oldVersion <= 66 && !attributesAlreadyUpdated) {
-            //KEY_FILE_LOGGER_SDK and KEY_FILE_LOGGER_KARERE have been removed in DB v67
-            recreateAttributes(db, getAttributes(db))
         }
     }
 
@@ -713,155 +663,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
         // Temporary fix to avoid wrong values in preferences after upgrade.
         getPreferences(db)
     }
-
-    /**
-     * Drops the attributes table if exists, creates the new one,
-     * and then sets the updated attributes.
-     *
-     * @param db   Current DB.
-     * @param attr Attributes.
-     */
-    private fun recreateAttributes(db: SupportSQLiteDatabase, attr: MegaAttributes?) {
-        db.execSQL("DROP TABLE IF EXISTS ${SqliteDatabaseHandler.TABLE_ATTRIBUTES}")
-        onCreate(db)
-        attr?.let { setAttributes(db, it) }
-
-        // Temporary fix to avoid wrong values in attributes after upgrade.
-        getAttributes(db)
-    }
-
-
-    /**
-     * Saves attributes in DB.
-     *
-     * @param db   DB object to save the attributes.
-     * @param attr Attributes to save.
-     */
-    private fun setAttributes(db: SupportSQLiteDatabase, attr: MegaAttributes?) {
-        if (attr == null) {
-            Timber.e("Error: Attributes are null")
-            return
-        }
-        val values = ContentValues()
-        values.put(
-            SqliteDatabaseHandler.KEY_ATTR_ASK_SIZE_DOWNLOAD,
-            SqliteDatabaseHandler.encrypt(attr.askSizeDownload)
-        )
-        values.put(
-            SqliteDatabaseHandler.KEY_SHOW_COPYRIGHT,
-            SqliteDatabaseHandler.encrypt(attr.showCopyright)
-        )
-        values.put(
-            SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE,
-            SqliteDatabaseHandler.encrypt(attr.lastPublicHandle.toString())
-        )
-        values.put(
-            SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE_TIMESTAMP,
-            SqliteDatabaseHandler.encrypt(attr.lastPublicHandleTimeStamp.toString())
-        )
-        values.put(
-            SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE_TYPE,
-            SqliteDatabaseHandler.encrypt(attr.lastPublicHandleType.toString())
-        )
-        values.put(
-            SqliteDatabaseHandler.KEY_MY_CHAT_FILES_FOLDER_HANDLE,
-            SqliteDatabaseHandler.encrypt(attr.myChatFilesFolderHandle.toString())
-        )
-        values.put(
-            SqliteDatabaseHandler.KEY_TRANSFER_QUEUE_STATUS,
-            SqliteDatabaseHandler.encrypt(attr.transferQueueStatus)
-        )
-        db.insert(SqliteDatabaseHandler.TABLE_ATTRIBUTES, SQLiteDatabase.CONFLICT_NONE, values)
-    }
-
-    /**
-     * Gets attributes.
-     *
-     * @param db Current DB.
-     * @return The attributes.
-     */
-    private fun getAttributes(db: SupportSQLiteDatabase): MegaAttributes? {
-        var attr: MegaAttributes? = null
-        val selectQuery = "SELECT * FROM ${SqliteDatabaseHandler.TABLE_ATTRIBUTES}"
-        try {
-            db.query(selectQuery)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val askSizeDownload = SqliteDatabaseHandler.decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                SqliteDatabaseHandler.KEY_ATTR_ASK_SIZE_DOWNLOAD
-                            )
-                        )
-                    )
-                    val showCopyright =
-                        SqliteDatabaseHandler.decrypt(
-                            cursor.getString(
-                                getColumnIndex(
-                                    cursor,
-                                    SqliteDatabaseHandler.KEY_SHOW_COPYRIGHT
-                                )
-                            )
-                        )
-                    val lastPublicHandle =
-                        SqliteDatabaseHandler.decrypt(
-                            cursor.getString(
-                                getColumnIndex(
-                                    cursor,
-                                    SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE
-                                )
-                            )
-                        )
-                    val lastPublicHandleTimeStamp = SqliteDatabaseHandler.decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE_TIMESTAMP
-                            )
-                        )
-                    )
-                    val lastPublicHandleType = SqliteDatabaseHandler.decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE_TYPE
-                            )
-                        )
-                    )
-                    val myChatFilesFolderHandle = SqliteDatabaseHandler.decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                SqliteDatabaseHandler.KEY_MY_CHAT_FILES_FOLDER_HANDLE
-                            )
-                        )
-                    )
-                    val transferQueueStatus =
-                        SqliteDatabaseHandler.decrypt(
-                            cursor.getString(
-                                getColumnIndex(
-                                    cursor,
-                                    SqliteDatabaseHandler.KEY_TRANSFER_QUEUE_STATUS
-                                )
-                            )
-                        )
-                    attr = MegaAttributes(
-                        askSizeDownload,
-                        showCopyright,
-                        lastPublicHandle,
-                        lastPublicHandleTimeStamp,
-                        lastPublicHandleType?.toIntOrNull() ?: MegaApiJava.AFFILIATE_TYPE_INVALID,
-                        myChatFilesFolderHandle,
-                        transferQueueStatus
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Exception opening or managing DB cursor")
-        }
-        return attr
-    }
-
 
     /**
      * Get the index of a column in a cursor.

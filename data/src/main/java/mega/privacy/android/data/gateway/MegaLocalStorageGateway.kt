@@ -1,6 +1,5 @@
 package mega.privacy.android.data.gateway
 
-import mega.privacy.android.data.model.MegaAttributes
 import mega.privacy.android.data.model.chat.NonContactInfo
 import mega.privacy.android.domain.entity.Contact
 
@@ -160,11 +159,6 @@ interface MegaLocalStorageGateway {
      * @return ask for confirmation before large downloads preference
      */
     suspend fun isAskBeforeLargeDownloads(): Boolean
-
-    /**
-     * Gets attributes from DB
-     */
-    suspend fun getAttributes(): MegaAttributes?
 
     /**
      * Clear preferences

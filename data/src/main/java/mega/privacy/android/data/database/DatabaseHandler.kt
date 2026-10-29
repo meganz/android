@@ -1,6 +1,5 @@
 package mega.privacy.android.data.database
 
-import mega.privacy.android.data.model.MegaAttributes
 import mega.privacy.android.data.model.MegaPreferences
 import mega.privacy.android.data.model.chat.NonContactInfo
 import mega.privacy.android.domain.entity.Contact
@@ -50,11 +49,10 @@ interface DatabaseHandler {
     val transferQueueStatus: Boolean
 
     /**
-     * Saves attributes in DB.
-     *
-     * @param attr Attributes to save.
+     * Whether the app asks for confirmation before a large download. Reads the value from the
+     * legacy attributes table, and is true if the table or the row does not exist.
      */
-    var attributes: MegaAttributes?
+    val isAskBeforeLargeDownloads: Boolean
 
     /**
      * Persists the first name of a non contact, blocking until the write completes.

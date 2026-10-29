@@ -6,7 +6,6 @@ import kotlinx.coroutines.withContext
 import mega.privacy.android.data.database.DatabaseHandler
 import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.MegaLocalStorageGateway
-import mega.privacy.android.data.model.MegaAttributes
 import mega.privacy.android.data.model.chat.NonContactInfo
 import mega.privacy.android.domain.qualifier.DatabaseDispatcher
 import nz.mega.sdk.MegaApiJava.ORDER_CREATION_ASC
@@ -140,11 +139,7 @@ internal class MegaLocalStorageFacade @Inject constructor(
         }
 
     override suspend fun isAskBeforeLargeDownloads() = withContext(databaseDispatcher) {
-        dbHandler.get().attributes?.askSizeDownload?.equals(true.toString()) ?: true
-    }
-
-    override suspend fun getAttributes(): MegaAttributes? = withContext(databaseDispatcher) {
-        dbHandler.get().attributes
+        dbHandler.get().isAskBeforeLargeDownloads
     }
 
     override suspend fun clearPreferences() = withContext(databaseDispatcher) {

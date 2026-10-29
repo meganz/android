@@ -10,6 +10,8 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -86,6 +88,15 @@ internal class MegaLocalStorageFacadeTest {
         verify(megaLocalRoomGateway).deleteAllNonContacts()
         verifyNoInteractions(dbHandler)
     }
+
+    @ParameterizedTest(name = "when the database handler returns {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that isAskBeforeLargeDownloads returns the legacy database value`(expected: Boolean) =
+        runTest {
+            whenever(dbHandler.isAskBeforeLargeDownloads).thenReturn(expected)
+
+            assertThat(underTest.isAskBeforeLargeDownloads()).isEqualTo(expected)
+        }
 
     private companion object {
         const val HANDLE = 1234L
