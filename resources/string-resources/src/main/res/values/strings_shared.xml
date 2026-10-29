@@ -1698,6 +1698,11 @@
     <string name="sync_progress_banner_storage_full">Your storage is full, so uploads are paused</string>
     <!-- Banner on the progress screen of one sync. The user chose to sync only while the device is charging, and it is not charging. -->
     <string name="sync_progress_banner_not_charging">Syncing paused until your device is charging</string>
+    <!-- Body of a sync's progress screen while files are waiting to sync but none is transferring yet. %1$s is the number of files, formatted with the locale's digit grouping (for example “1,309”). -->
+    <plurals name="sync_progress_preparing_title">
+        <item quantity="one">Preparing %1$s file</item>
+        <item quantity="other">Preparing %1$s files</item>
+    </plurals>
     <!-- Text of the button to start a video call -->
     <string name="start_video_call_button_text">Video</string>
     <!-- Text of the button for recording a video -->
