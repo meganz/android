@@ -1690,6 +1690,14 @@
     <string name="sync_progress_menu_clear_completed">Clear completed</string>
     <!-- Item of the menu on the screen that shows the progress of one sync or backup. Opens the settings of syncs and backups. -->
     <string name="sync_progress_menu_sync_settings">Sync settings</string>
+    <!-- Banner on the progress screen of one sync. The user paused this sync. A "Resume" link follows the text. -->
+    <string name="sync_progress_banner_paused_by_user">This sync is paused</string>
+    <!-- Banner on the progress screen of one sync. Syncing is set to Wi-Fi only and the device has no Wi-Fi. An "Allow mobile data" link follows the text. -->
+    <string name="sync_progress_banner_paused_no_wifi">Sync paused. Connect to Wi-Fi or allow mobile data.</string>
+    <!-- Banner on the progress screen of one sync. The MEGA storage is full, so the sync cannot upload. An "Upgrade" link follows the text. -->
+    <string name="sync_progress_banner_storage_full">Your storage is full, so uploads are paused</string>
+    <!-- Banner on the progress screen of one sync. The user chose to sync only while the device is charging, and it is not charging. -->
+    <string name="sync_progress_banner_not_charging">Syncing paused until your device is charging</string>
     <!-- Text of the button to start a video call -->
     <string name="start_video_call_button_text">Video</string>
     <!-- Text of the button for recording a video -->
