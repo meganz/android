@@ -3,15 +3,21 @@ package mega.privacy.mobile.navigation.snowflake
 import android.content.res.Configuration
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -188,6 +194,23 @@ private fun MegaNavigationSuite(
                     )
                 }
             }
+            .then(
+                if (navSuiteType == NavigationSuiteType.NavigationBar) {
+                    Modifier
+                } else {
+                    // The rail does not scroll by itself, so it clips the last items when they are
+                    // taller than a landscape screen. The background and the border are applied
+                    // before the scroll so that they fill the full height. The vertical insets are
+                    // applied before the scroll so that the items do not scroll under the status bar.
+                    Modifier
+                        .fillMaxHeight()
+                        .background(scaffoldColors.navigationRailContainerColor)
+                        .windowInsetsPadding(
+                            NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Vertical)
+                        )
+                        .verticalScroll(rememberScrollState())
+                }
+            )
     ) {
         orderedItems.forEach { navItem ->
             val selected = isSelected(navItem.destination)

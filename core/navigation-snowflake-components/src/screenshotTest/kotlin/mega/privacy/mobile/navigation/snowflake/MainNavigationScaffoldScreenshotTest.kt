@@ -17,7 +17,7 @@ import mega.privacy.mobile.navigation.snowflake.model.NavigationItem
  * Screenshot tests for the [MainNavigationScaffold] bottom navigation bar, covering a
  * customised five-slot arrangement in non-default order, a bar with a disabled item, and a bar
  * with long labels at the default font scale and at font scale 2, which is above the label limit
- * `MAX_LABEL_FONT_SCALE`.
+ * `MAX_LABEL_FONT_SCALE`. One test covers the landscape navigation rail at font scale 2.
  */
 class MainNavigationScaffoldScreenshotTest {
 
@@ -67,6 +67,24 @@ class MainNavigationScaffoldScreenshotTest {
     @Preview(showBackground = true, fontScale = 2f, device = "spec:width=411dp,height=914dp")
     @Composable
     fun MainNavigationScaffoldLongLabelsMaximumFontScale() {
+        AndroidThemeForPreviews {
+            MainNavigationScaffold(
+                mainNavItems = longLabelItems(),
+                onDestinationClick = {},
+                isSelected = { (it as? ScreenshotNavKey)?.id == "shares" },
+                navContent = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @Preview(
+        showBackground = true,
+        fontScale = 2f,
+        device = "spec:width=914dp,height=411dp,orientation=landscape",
+    )
+    @Composable
+    fun MainNavigationScaffoldLandscapeRailMaximumFontScale() {
         AndroidThemeForPreviews {
             MainNavigationScaffold(
                 mainNavItems = longLabelItems(),

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
@@ -39,6 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
@@ -401,6 +403,46 @@ class MainNavigationScaffoldTest {
         composeTestRule.onNodeWithText(context.getString(android.R.string.ok)).assertDoesNotExist()
         composeTestRule.onNodeWithText(context.getString(android.R.string.selectAll))
             .assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h240dp-land")
+    fun test_that_last_rail_item_can_be_scrolled_into_view_when_items_do_not_fit_the_landscape_height() {
+        val navItems = listOf(
+            createMockNavItem(android.R.string.ok, Icons.Default.Home, PreferredSlot.Ordered(1)),
+            createMockNavItem(
+                android.R.string.cancel,
+                Icons.Default.Settings,
+                PreferredSlot.Ordered(2)
+            ),
+            createMockNavItem(
+                android.R.string.copy,
+                Icons.Default.Search,
+                PreferredSlot.Ordered(3)
+            ),
+            createMockNavItem(android.R.string.cut, Icons.Default.Person, PreferredSlot.Ordered(4)),
+            createMockNavItem(android.R.string.paste, Icons.Default.Menu, PreferredSlot.Last)
+        ).toImmutableList()
+        val onDestinationClick: (Any) -> Unit = mock()
+
+        composeTestRule.setContent {
+            MainNavigationScaffold(
+                mainNavItems = navItems,
+                onDestinationClick = onDestinationClick,
+                isSelected = { false },
+                mainNavItemIcon = { _, label, _ ->
+                    TestIcon(label)
+                },
+                navContent = {}
+            )
+        }
+
+        composeTestRule.onNodeWithText(context.getString(android.R.string.paste))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+
+        verify(onDestinationClick).invoke(navItems.last().destination)
     }
 
     @Test
