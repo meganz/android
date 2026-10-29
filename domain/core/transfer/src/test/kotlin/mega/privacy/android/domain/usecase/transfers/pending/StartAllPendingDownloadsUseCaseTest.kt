@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import mega.privacy.android.domain.entity.node.DefaultTypedFileNode
+import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.transfer.DownloadBatchItem
 import mega.privacy.android.domain.entity.transfer.Transfer
 import mega.privacy.android.domain.entity.transfer.TransferAppData
@@ -172,6 +173,35 @@ class StartAllPendingDownloadsUseCaseTest {
                         isHighPriority = pendingTransfer.isHighPriority,
                     )
                 }
+            )
+        }
+
+    @Test
+    fun `test that the batch item app data contains the chat message when the node is a chat file`() =
+        runTest {
+            val chatId = 11L
+            val messageId = 22L
+            val messageIndex = 3
+            val pendingTransfer = stubPendingTransferInGroup(index = 0, groupId = 1L)
+            val chatFile = mock<ChatDefaultFile> {
+                on { this.chatId } doReturn chatId
+                on { this.messageId } doReturn messageId
+                on { this.messageIndex } doReturn messageIndex
+            }
+            whenever(getTypedNodeFromPendingTransferUseCase(pendingTransfer)) doReturn chatFile
+            stubNotSentPendingTransfers(listOf(pendingTransfer))
+            stubBatchEvents()
+
+            underTest().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            val batch = argumentCaptor<List<DownloadBatchItem>>()
+            verify(transferRepository).startDownloadBatch(batch.capture())
+            assertThat(batch.firstValue.single().appData).containsExactly(
+                TransferAppData.TransferGroup(1L),
+                TransferAppData.ChatDownload(chatId, messageId, messageIndex),
             )
         }
 

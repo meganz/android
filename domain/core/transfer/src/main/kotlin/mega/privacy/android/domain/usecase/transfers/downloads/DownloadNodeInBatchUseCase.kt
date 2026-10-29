@@ -3,7 +3,6 @@ package mega.privacy.android.domain.usecase.transfers.downloads
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.domain.entity.node.chat.ChatFile
 import mega.privacy.android.domain.entity.transfer.DownloadBatchItem
 import mega.privacy.android.domain.entity.transfer.TransferAppData
 import mega.privacy.android.domain.entity.transfer.TransferEvent
@@ -39,18 +38,11 @@ class DownloadNodeInBatchUseCase @Inject constructor(
         isHighPriority: Boolean,
     ): Flow<TransferEvent> = flow {
         fileSystemRepository.createDirectory(destinationPath)
-        val finalAppData = if (node is ChatFile) {
-            (appData ?: emptyList()) + TransferAppData.ChatDownload(
-                node.chatId,
-                node.messageId,
-                node.messageIndex
-            )
-        } else appData
         val item = DownloadBatchItem(
             node = node,
             destinationPath = destinationPath,
             fileName = null,
-            appData = finalAppData,
+            appData = appDataWithChatDownload(node, appData),
             isHighPriority = isHighPriority,
         )
         transferRepository.startDownloadBatch(listOf(item)).collect { event ->

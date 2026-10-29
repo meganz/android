@@ -16,6 +16,7 @@ import mega.privacy.android.domain.entity.transfer.pending.PendingTransfer
 import mega.privacy.android.domain.exception.node.NodeDoesNotExistsException
 import mega.privacy.android.domain.logging.Log
 import mega.privacy.android.domain.repository.TransferRepository
+import mega.privacy.android.domain.usecase.transfers.downloads.appDataWithChatDownload
 import mega.privacy.android.domain.usecase.transfers.overquota.BroadcastTransferQuotaStateUseCase
 import javax.inject.Inject
 
@@ -70,7 +71,7 @@ class StartAllPendingDownloadsUseCase @Inject constructor(
                 node = node,
                 destinationPath = pendingTransfer.uriPath.value,
                 fileName = pendingTransfer.fileName,
-                appData = pendingTransfer.appData,
+                appData = appDataWithChatDownload(node, pendingTransfer.appData),
                 isHighPriority = pendingTransfer.isHighPriority,
             )
         }
