@@ -14,6 +14,7 @@ data object HomeFabOptionsBottomSheetNavKey : NavKey {
 enum class HomeFabOption {
     UploadFiles,
     UploadFolder,
+    ImportFromAnotherCloud,
     ScanDocument,
     Capture,
     CreateNewTextFile,
@@ -34,6 +35,12 @@ fun EntryProviderScope<NavKey>.homeFabOptionsBottomSheetNavigation(
             },
             onUploadFolderClicked = {
                 returnResult(HomeFabOptionsBottomSheetNavKey.KEY, HomeFabOption.UploadFolder)
+            },
+            onImportFromAnotherCloudClicked = {
+                returnResult(
+                    HomeFabOptionsBottomSheetNavKey.KEY,
+                    HomeFabOption.ImportFromAnotherCloud,
+                )
             },
             onScanDocumentClicked = {
                 returnResult(HomeFabOptionsBottomSheetNavKey.KEY, HomeFabOption.ScanDocument)

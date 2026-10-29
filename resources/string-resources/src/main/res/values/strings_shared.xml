@@ -2486,6 +2486,8 @@
     <string name="upload_bottom_sheet_action_upload_files">Upload files</string>
     <!--Upload bottom sheet actions to upload folder-->
     <string name="upload_bottom_sheet_action_upload_folder">Upload folder</string>
+    <!--Add menu (Home and Cloud Drive) action that opens the migration tool in the browser, to import files from another cloud storage service such as Google Drive-->
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">Import from another cloud</string>
     <!--Upload bottom sheet actions to scan document-->
     <string name="upload_bottom_sheet_action_menu_scan_document">Scan document</string>
     <!--Upload bottom sheet actions to capture image-->

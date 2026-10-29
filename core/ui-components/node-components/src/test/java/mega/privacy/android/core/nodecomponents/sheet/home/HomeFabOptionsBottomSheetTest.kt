@@ -5,15 +5,21 @@ import mega.privacy.android.core.ui.test.onNodeWithText
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.analytics.test.AnalyticsTestRule
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
+import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.resources.R as sharedResR
+import mega.privacy.mobile.analytics.event.HomeImportFromAnotherCloudMenuToolbarEvent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -31,6 +37,7 @@ class HomeFabOptionsBottomSheetTest {
 
     private val onUploadFilesClicked = mock<() -> Unit>()
     private val onUploadFolderClicked = mock<() -> Unit>()
+    private val onImportFromAnotherCloudClicked = mock<() -> Unit>()
     private val onScanDocumentClicked = mock<() -> Unit>()
     private val onCaptureClicked = mock<() -> Unit>()
     private val onCreateNewTextFileClicked = mock<() -> Unit>()
@@ -177,21 +184,58 @@ class HomeFabOptionsBottomSheetTest {
         verify(onOpenLinkClicked).invoke()
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    private fun initComposeTestRule() {
-        composeTestRule.setContent {
-            HomeFabOptionsBottomSheet(
-                onUploadFilesClicked = onUploadFilesClicked,
-                onUploadFolderClicked = onUploadFolderClicked,
-                onScanDocumentClicked = onScanDocumentClicked,
-                onCaptureClicked = onCaptureClicked,
-                onCreateNewTextFileClicked = onCreateNewTextFileClicked,
-                onAddNewSyncClicked = onAddNewSyncClicked,
-                onAddNewBackupClicked = onAddNewBackupClicked,
-                onNewChatClicked = onNewChatClicked,
-                onOpenLinkClicked = onOpenLinkClicked,
-            )
+    @Test
+    fun `test that import from another cloud option is shown when the migration tool flag is enabled`() {
+        initComposeTestRule(isMigrationToolEnabled = true)
+
+        with(composeTestRule) {
+            onNodeWithTag(TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION).assertExists()
+            onNodeWithText(sharedResR.string.upload_bottom_sheet_action_import_from_another_cloud)
+                .assertExists()
         }
+    }
+
+    @Test
+    fun `test that import from another cloud option is not shown when the migration tool flag is disabled`() {
+        initComposeTestRule(isMigrationToolEnabled = false)
+
+        composeTestRule.onNodeWithTag(TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that clicking on import from another cloud option invokes onImportFromAnotherCloudClicked and tracks the event`() {
+        initComposeTestRule(isMigrationToolEnabled = true)
+
+        composeTestRule.onNodeWithTag(TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION)
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        verify(onImportFromAnotherCloudClicked).invoke()
+        assertThat(analyticsRule.events).contains(HomeImportFromAnotherCloudMenuToolbarEvent)
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    private fun initComposeTestRule(isMigrationToolEnabled: Boolean = false) {
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalFeatureFlagResolver provides FeatureFlagResolver { feature ->
+                    feature == ApiFeatures.MigrationTool && isMigrationToolEnabled
+                }
+            ) {
+                HomeFabOptionsBottomSheet(
+                    onUploadFilesClicked = onUploadFilesClicked,
+                    onUploadFolderClicked = onUploadFolderClicked,
+                    onImportFromAnotherCloudClicked = onImportFromAnotherCloudClicked,
+                    onScanDocumentClicked = onScanDocumentClicked,
+                    onCaptureClicked = onCaptureClicked,
+                    onCreateNewTextFileClicked = onCreateNewTextFileClicked,
+                    onAddNewSyncClicked = onAddNewSyncClicked,
+                    onAddNewBackupClicked = onAddNewBackupClicked,
+                    onNewChatClicked = onNewChatClicked,
+                    onOpenLinkClicked = onOpenLinkClicked,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
     }
 }
 

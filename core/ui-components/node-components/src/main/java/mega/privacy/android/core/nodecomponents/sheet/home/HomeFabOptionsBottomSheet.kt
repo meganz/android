@@ -3,6 +3,7 @@ package mega.privacy.android.core.nodecomponents.sheet.home
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -12,12 +13,17 @@ import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.sheet.upload.UploadOptionItem
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
+import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.resources.R as sharedResR
 import mega.privacy.mobile.analytics.event.HomeAddNewBackupMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.HomeAddNewSyncMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.HomeCaptureMenuToolbarEvent
+import mega.privacy.mobile.analytics.event.HomeImportFromAnotherCloudMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.HomeNewChatMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.HomeNewTextFileMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.HomeScanDocumentMenuToolbarEvent
@@ -34,6 +40,7 @@ fun HomeFabOptionsBottomSheet(
     modifier: Modifier = Modifier,
     onUploadFilesClicked: () -> Unit,
     onUploadFolderClicked: () -> Unit,
+    onImportFromAnotherCloudClicked: () -> Unit,
     onScanDocumentClicked: () -> Unit,
     onCaptureClicked: () -> Unit,
     onCreateNewTextFileClicked: () -> Unit,
@@ -70,6 +77,17 @@ fun HomeFabOptionsBottomSheet(
                 onUploadFolderClicked()
             },
         )
+        FeatureFlagGate(feature = ApiFeatures.MigrationTool) {
+            UploadOptionItem(
+                text = stringResource(id = sharedResR.string.upload_bottom_sheet_action_import_from_another_cloud),
+                icon = IconPack.Medium.Thin.Outline.Cloud,
+                testTag = TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION,
+                onClick = {
+                    Analytics.tracker.trackEvent(HomeImportFromAnotherCloudMenuToolbarEvent)
+                    onImportFromAnotherCloudClicked()
+                },
+            )
+        }
         UploadOptionItem(
             text = stringResource(id = sharedResR.string.upload_bottom_sheet_action_menu_scan_document),
             icon = IconPack.Medium.Thin.Outline.FileScan,
@@ -156,18 +174,21 @@ fun HomeFabOptionsBottomSheet(
 @CombinedThemePreviews
 @Composable
 private fun HomeFabOptionsBottomSheetPreview() {
-    AndroidThemeForPreviews {
-        HomeFabOptionsBottomSheet(
-            onUploadFilesClicked = {},
-            onUploadFolderClicked = {},
-            onScanDocumentClicked = {},
-            onCaptureClicked = {},
-            onCreateNewTextFileClicked = {},
-            onAddNewSyncClicked = {},
-            onAddNewBackupClicked = {},
-            onNewChatClicked = {},
-            onOpenLinkClicked = {},
-        )
+    CompositionLocalProvider(LocalFeatureFlagResolver provides FeatureFlagResolver { true }) {
+        AndroidThemeForPreviews {
+            HomeFabOptionsBottomSheet(
+                onUploadFilesClicked = {},
+                onUploadFolderClicked = {},
+                onImportFromAnotherCloudClicked = {},
+                onScanDocumentClicked = {},
+                onCaptureClicked = {},
+                onCreateNewTextFileClicked = {},
+                onAddNewSyncClicked = {},
+                onAddNewBackupClicked = {},
+                onNewChatClicked = {},
+                onOpenLinkClicked = {},
+            )
+        }
     }
 }
 
@@ -178,6 +199,8 @@ internal const val TEST_TAG_UPLOAD_FILES_ACTION =
     "$TEST_TAG_HOME_FAB_OPTIONS_SHEET:upload_files_action"
 internal const val TEST_TAG_UPLOAD_FOLDER_ACTION =
     "$TEST_TAG_HOME_FAB_OPTIONS_SHEET:upload_folder_action"
+internal const val TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION =
+    "$TEST_TAG_HOME_FAB_OPTIONS_SHEET:import_from_another_cloud_action"
 internal const val TEST_TAG_SCAN_DOCUMENT_ACTION =
     "$TEST_TAG_HOME_FAB_OPTIONS_SHEET:scan_document_action"
 internal const val TEST_TAG_CAPTURE_ACTION = "$TEST_TAG_HOME_FAB_OPTIONS_SHEET:capture_action"

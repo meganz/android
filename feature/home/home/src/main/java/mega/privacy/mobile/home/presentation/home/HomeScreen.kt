@@ -58,6 +58,7 @@ import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.navigation.contract.state.isPushedMainNavScreen
 import mega.privacy.android.navigation.destination.ChatListNavKey
+import mega.privacy.android.navigation.destination.MigrationToolNavKey
 import mega.privacy.android.navigation.destination.NewTextFileDialogNavKey
 import mega.privacy.android.navigation.destination.OfflineNavKey
 import mega.privacy.android.navigation.destination.OpenLinkDialogNavKey
@@ -123,6 +124,7 @@ internal fun HomeScreen(
             when (fabOption) {
                 HomeFabOption.UploadFiles -> uploadHandler.onUploadFilesClicked()
                 HomeFabOption.UploadFolder -> uploadHandler.onUploadFolderClicked()
+                HomeFabOption.ImportFromAnotherCloud -> navigationHandler.navigate(MigrationToolNavKey)
                 HomeFabOption.ScanDocument -> scanDocumentViewModel.prepareDocumentScanner()
                 HomeFabOption.Capture -> captureHandler.onCaptureClicked()
                 HomeFabOption.CreateNewTextFile -> navigationHandler.navigate(
