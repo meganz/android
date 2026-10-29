@@ -2,6 +2,7 @@ package mega.privacy.android.domain.usecase.mediaplayer.audioplayer
 
 import mega.privacy.android.domain.entity.continuewhereleftoff.AUDIO_RESUME_FINISHED_THRESHOLD_MS
 import mega.privacy.android.domain.entity.continuewhereleftoff.CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS
+import mega.privacy.android.domain.entity.continuewhereleftoff.CWLO_NEAR_COMPLETION_THRESHOLD_MS
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
 import mega.privacy.android.domain.repository.MediaPlayerRepository
 import mega.privacy.android.domain.usecase.continuewhereleftoff.RemoveRecentlyUsedItemUseCase
@@ -15,13 +16,13 @@ import javax.inject.Inject
  * real duration with 0 — breaking the next resume, which requires a known duration.
  * Snapshots at or below [CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS] mean the listener has moved back to
  * the start, so the stored position is dropped rather than left pointing somewhere they have moved
- * away from. The Continue Where Left Off carousel is deliberately left alone in that case: the
- * item was never played far enough to count as finished, and removing it here would add a way for
- * an item to leave the carousel that does not exist today. Within the last
- * [AUDIO_RESUME_FINISHED_THRESHOLD_MS] of the duration the item counts as finished: its
- * playback info is deleted and it is dropped from the Continue Where Left Off index.
- * Everything else is written straight to storage so the position survives a process kill,
- * crash, or device restart.
+ * away from. Within the last [AUDIO_RESUME_FINISHED_THRESHOLD_MS] of the duration the item
+ * counts as finished and its playback info is deleted. Everything else is written straight to
+ * storage so the position survives a process kill, crash, or device restart.
+ *
+ * Carousel membership runs on its own threshold, [CWLO_NEAR_COMPLETION_THRESHOLD_MS], matching
+ * the video player and the legacy audio player: the wider resume window governs silent resume
+ * only and must not decide what the carousel shows.
  */
 class PersistAudioPlaybackInfoUseCase @Inject constructor(
     private val mediaPlayerRepository: MediaPlayerRepository,
@@ -36,32 +37,28 @@ class PersistAudioPlaybackInfoUseCase @Inject constructor(
         if (info.mediaHandle == -1L) return
         if (info.totalDuration <= 0) return
 
-        when {
-            // Checked before the finished case on purpose: an item shorter than the two
-            // thresholds combined sits inside the finished window while still at its start,
-            // and treating that as played through would drop it from the carousel.
-            info.currentPosition <= CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS ->
+        val remaining = info.totalDuration - info.currentPosition
+        val backAtTheStart = info.currentPosition <= CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS
+        val resumeFinished = remaining <= AUDIO_RESUME_FINISHED_THRESHOLD_MS
+
+        // Both run even when one fails: this is the session's last save, with no further tick
+        // to retry whichever step was skipped.
+        val positionWrite = runCatching {
+            if (backAtTheStart || resumeFinished) {
                 mediaPlayerRepository.deleteMediaPlaybackInfo(info.mediaHandle)
-
-            info.totalDuration - info.currentPosition <= AUDIO_RESUME_FINISHED_THRESHOLD_MS ->
-                markFinished(info.mediaHandle)
-
-            else -> mediaPlayerRepository.updateAndPersistPlaybackInfo(info)
+            } else {
+                mediaPlayerRepository.updateAndPersistPlaybackInfo(info)
+            }
         }
-    }
-
-    /**
-     * Both cleanups run even when one fails. The last save of a session happens as the player is
-     * torn down, with no further tick to retry, so a skipped step would strand the item in the
-     * carousel with no playback record behind it.
-     */
-    private suspend fun markFinished(mediaHandle: Long) {
-        val deleted = runCatching { mediaPlayerRepository.deleteMediaPlaybackInfo(mediaHandle) }
-        val removed = runCatching { removeRecentlyUsedItemUseCase(mediaHandle) }
-        deleted.exceptionOrNull()?.let { failure ->
-            removed.exceptionOrNull()?.let(failure::addSuppressed)
+        val carouselWrite = runCatching {
+            if (remaining < CWLO_NEAR_COMPLETION_THRESHOLD_MS) {
+                removeRecentlyUsedItemUseCase(info.mediaHandle)
+            }
+        }
+        positionWrite.exceptionOrNull()?.let { failure ->
+            carouselWrite.exceptionOrNull()?.let(failure::addSuppressed)
             throw failure
         }
-        removed.getOrThrow()
+        carouselWrite.getOrThrow()
     }
 }

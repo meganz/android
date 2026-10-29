@@ -107,8 +107,7 @@ import mega.privacy.android.domain.usecase.IsHiddenNodesOnboardedUseCase
 import mega.privacy.android.domain.usecase.MonitorPlaybackTimesUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
-import mega.privacy.android.domain.usecase.continuewhereleftoff.RemoveRecentlyUsedItemUseCase
-import mega.privacy.android.domain.usecase.continuewhereleftoff.SaveRecentlyUsedItemUseCase
+import mega.privacy.android.domain.usecase.continuewhereleftoff.SaveRecentlyUsedMediaItemIfQualifiesUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.GetFileByPathUseCase
 import mega.privacy.android.domain.usecase.file.GetFingerprintUseCase
@@ -262,8 +261,8 @@ class VideoPlayerViewModelV2Test {
     private val monitorVideoRepeatModeUseCase = mock<MonitorVideoRepeatModeUseCase>()
     private val monitorVideoShuffleEnabledUseCase = mock<MonitorVideoShuffleEnabledUseCase>()
     private val saveVideoRecentlyWatchedUseCase = mock<SaveVideoRecentlyWatchedUseCase>()
-    private val saveRecentlyUsedItemUseCase = mock<SaveRecentlyUsedItemUseCase>()
-    private val removeRecentlyUsedItemUseCase = mock<RemoveRecentlyUsedItemUseCase>()
+    private val saveRecentlyUsedMediaItemIfQualifiesUseCase =
+        mock<SaveRecentlyUsedMediaItemIfQualifiesUseCase>()
     private val setVideoRepeatModeUseCase = mock<SetVideoRepeatModeUseCase>()
     private val setVideoShuffleEnabledUseCase = mock<SetVideoShuffleEnabledUseCase>()
     private val fakeMonitorAccountDetailFlow = MutableSharedFlow<AccountDetail>()
@@ -353,8 +352,7 @@ class VideoPlayerViewModelV2Test {
             monitorVideoRepeatModeUseCase = monitorVideoRepeatModeUseCase,
             monitorVideoShuffleEnabledUseCase = monitorVideoShuffleEnabledUseCase,
             saveVideoRecentlyWatchedUseCase = saveVideoRecentlyWatchedUseCase,
-            saveRecentlyUsedItemUseCase = saveRecentlyUsedItemUseCase,
-            removeRecentlyUsedItemUseCase = removeRecentlyUsedItemUseCase,
+            saveRecentlyUsedMediaItemIfQualifiesUseCase = saveRecentlyUsedMediaItemIfQualifiesUseCase,
             setVideoRepeatModeUseCase = setVideoRepeatModeUseCase,
             setVideoShuffleEnabledUseCase = setVideoShuffleEnabledUseCase,
             monitorAccountDetailUseCase = monitorAccountDetailUseCase,
@@ -460,8 +458,7 @@ class VideoPlayerViewModelV2Test {
             monitorVideoRepeatModeUseCase,
             monitorVideoShuffleEnabledUseCase,
             saveVideoRecentlyWatchedUseCase,
-            saveRecentlyUsedItemUseCase,
-            removeRecentlyUsedItemUseCase,
+            saveRecentlyUsedMediaItemIfQualifiesUseCase,
             setVideoRepeatModeUseCase,
             setVideoShuffleEnabledUseCase,
             monitorAccountDetailUseCase,
@@ -2256,7 +2253,8 @@ class VideoPlayerViewModelV2Test {
                     expectedCollectionTitle
                 )
                 // CWLO membership is no longer decided here; it is computed on leave.
-                verify(saveRecentlyUsedItemUseCase, never()).invoke(any(), any(), any())
+                verify(saveRecentlyUsedMediaItemIfQualifiesUseCase, never())
+                    .invoke(any(), any(), any(), any(), any())
             }
         }
 
@@ -3648,58 +3646,40 @@ class VideoPlayerViewModelV2Test {
         }
     }
 
-    @Test
-    fun `test that removeRecentlyUsedItemUseCase is invoked when onPlaybackStateChanged ends within 3 seconds of completion`() =
-        runTest {
-            val handle = 12345L
-            val mediaItem = MediaItem.Builder().setMediaId(handle.toString()).build()
-            whenever(mediaPlayerGateway.getCurrentMediaItem()).thenReturn(mediaItem)
-            whenever(mediaPlayerGateway.getCurrentItemDuration()).thenReturn(60_000L)
-            whenever(mediaPlayerGateway.getCurrentPlayingPosition()).thenReturn(58_000L)
-            initViewModel()
-            underTest.updatePlaybackState(MediaPlaybackState.Playing)
+    private fun playToEndOfItem(mediaId: String) {
+        val mediaItem = MediaItem.Builder().setMediaId(mediaId).build()
+        whenever(mediaPlayerGateway.getCurrentMediaItem()).thenReturn(mediaItem)
+        whenever(mediaPlayerGateway.getCurrentItemDuration()).thenReturn(60_000L)
+        whenever(mediaPlayerGateway.getCurrentPlayingPosition()).thenReturn(50_000L)
+        initViewModel()
+        underTest.updatePlaybackState(MediaPlaybackState.Playing)
 
-            underTest.onPlaybackStateChanged(MEDIA_PLAYER_STATE_ENDED)
-
-            verify(removeRecentlyUsedItemUseCase).invoke(handle)
-        }
+        underTest.onPlaybackStateChanged(MEDIA_PLAYER_STATE_ENDED)
+    }
 
     @Test
-    fun `test that saveRecentlyUsedItemUseCase is invoked when onPlaybackStateChanged ends past 15 seconds and more than 3 seconds from completion`() =
+    fun `test that onPlaybackStateChanged passes the player's duration and position when playback ends`() =
         runTest {
             val handle = 12345L
-            val mediaItem = MediaItem.Builder().setMediaId(handle.toString()).build()
-            whenever(mediaPlayerGateway.getCurrentMediaItem()).thenReturn(mediaItem)
-            whenever(mediaPlayerGateway.getCurrentItemDuration()).thenReturn(60_000L)
-            whenever(mediaPlayerGateway.getCurrentPlayingPosition()).thenReturn(50_000L)
-            initViewModel()
-            underTest.updatePlaybackState(MediaPlaybackState.Playing)
 
-            underTest.onPlaybackStateChanged(MEDIA_PLAYER_STATE_ENDED)
+            playToEndOfItem(handle.toString())
 
-            verify(saveRecentlyUsedItemUseCase).invoke(
+            verify(saveRecentlyUsedMediaItemIfQualifiesUseCase).invoke(
                 nodeHandle = handle,
                 type = RecentlyUsedType.Video,
                 fileName = underTest.uiState.value.metadata.nodeName,
+                durationMs = 60_000L,
+                positionMs = 50_000L,
             )
-            verify(removeRecentlyUsedItemUseCase, never()).invoke(any())
         }
 
     @Test
-    fun `test that saveRecentlyUsedItemUseCase is not invoked when onPlaybackStateChanged ends at 15 seconds or less`() =
+    fun `test that onPlaybackStateChanged leaves Continue Where Left Off alone when the media item carries no handle`() =
         runTest {
-            val handle = 12345L
-            val mediaItem = MediaItem.Builder().setMediaId(handle.toString()).build()
-            whenever(mediaPlayerGateway.getCurrentMediaItem()).thenReturn(mediaItem)
-            whenever(mediaPlayerGateway.getCurrentItemDuration()).thenReturn(10_000L)
-            whenever(mediaPlayerGateway.getCurrentPlayingPosition()).thenReturn(10_000L)
-            initViewModel()
-            underTest.updatePlaybackState(MediaPlaybackState.Playing)
+            playToEndOfItem("not-a-handle")
 
-            underTest.onPlaybackStateChanged(MEDIA_PLAYER_STATE_ENDED)
-
-            verify(saveRecentlyUsedItemUseCase, never()).invoke(any(), any(), any())
-            verify(removeRecentlyUsedItemUseCase).invoke(handle)
+            verify(saveRecentlyUsedMediaItemIfQualifiesUseCase, never())
+                .invoke(any(), any(), any(), any(), any())
         }
 
     @Test

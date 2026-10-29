@@ -105,8 +105,6 @@ import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
-import mega.privacy.android.domain.entity.continuewhereleftoff.CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS
-import mega.privacy.android.domain.entity.continuewhereleftoff.CWLO_NEAR_COMPLETION_THRESHOLD_MS
 import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
@@ -139,8 +137,7 @@ import mega.privacy.android.domain.usecase.IsHiddenNodesOnboardedUseCase
 import mega.privacy.android.domain.usecase.MonitorPlaybackTimesUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
-import mega.privacy.android.domain.usecase.continuewhereleftoff.RemoveRecentlyUsedItemUseCase
-import mega.privacy.android.domain.usecase.continuewhereleftoff.SaveRecentlyUsedItemUseCase
+import mega.privacy.android.domain.usecase.continuewhereleftoff.SaveRecentlyUsedMediaItemIfQualifiesUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.GetFileByPathUseCase
 import mega.privacy.android.domain.usecase.file.GetFingerprintUseCase
@@ -263,8 +260,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private val monitorVideoRepeatModeUseCase: MonitorVideoRepeatModeUseCase,
     private val monitorVideoShuffleEnabledUseCase: MonitorVideoShuffleEnabledUseCase,
     private val saveVideoRecentlyWatchedUseCase: SaveVideoRecentlyWatchedUseCase,
-    private val saveRecentlyUsedItemUseCase: SaveRecentlyUsedItemUseCase,
-    private val removeRecentlyUsedItemUseCase: RemoveRecentlyUsedItemUseCase,
+    private val saveRecentlyUsedMediaItemIfQualifiesUseCase: SaveRecentlyUsedMediaItemIfQualifiesUseCase,
     private val setVideoRepeatModeUseCase: SetVideoRepeatModeUseCase,
     private val setVideoShuffleEnabledUseCase: SetVideoShuffleEnabledUseCase,
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
@@ -1459,10 +1455,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
 
     /**
      * Decide whether the current item belongs in the Continue Where Left Off index when the
-     * user leaves the player (or playback ends). The item is added only once it has been played
-     * past [CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS] and is still more than
-     * [CWLO_NEAR_COMPLETION_THRESHOLD_MS] from its end; otherwise it is removed so that briefly
-     * opened, finished, or near-completion items are not surfaced back as resumable.
+     * user leaves the player (or playback ends).
      *
      * Caveat: in repeat mode ExoPlayer may loop directly without firing STATE_ENDED, or fire
      * it after position has wrapped to 0. In that case the ticker path is the source of truth.
@@ -1471,21 +1464,16 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         val handle = mediaPlayerGateway.getCurrentMediaItem()?.mediaId?.toLongOrNull() ?: return
         val duration = mediaPlayerGateway.getCurrentItemDuration()
         val position = mediaPlayerGateway.getCurrentPlayingPosition()
-        // Duration not yet known: cannot evaluate, leave the CWLO index untouched.
-        if (duration <= 0L) return
-        val qualifies = position > CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS
-                && duration - position >= CWLO_NEAR_COMPLETION_THRESHOLD_MS
+        val fileName = uiState.value.metadata.nodeName
         applicationScope.launch {
             runCatching {
-                if (qualifies) {
-                    saveRecentlyUsedItemUseCase(
-                        nodeHandle = handle,
-                        type = RecentlyUsedType.Video,
-                        fileName = uiState.value.metadata.nodeName,
-                    )
-                } else {
-                    removeRecentlyUsedItemUseCase(handle)
-                }
+                saveRecentlyUsedMediaItemIfQualifiesUseCase(
+                    nodeHandle = handle,
+                    type = RecentlyUsedType.Video,
+                    fileName = fileName,
+                    durationMs = duration,
+                    positionMs = position,
+                )
             }.onFailure { Timber.e(it, "Failed to update CWLO item on leave") }
         }
     }

@@ -2,6 +2,9 @@ package mega.privacy.android.domain.usecase.mediaplayer.audioplayer
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.entity.continuewhereleftoff.AUDIO_RESUME_FINISHED_THRESHOLD_MS
+import mega.privacy.android.domain.entity.continuewhereleftoff.CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS
+import mega.privacy.android.domain.entity.continuewhereleftoff.CWLO_NEAR_COMPLETION_THRESHOLD_MS
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.repository.MediaPlayerRepository
@@ -11,6 +14,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -19,6 +25,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.util.concurrent.TimeUnit
+import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PersistAudioPlaybackInfoUseCaseTest {
@@ -29,6 +36,7 @@ class PersistAudioPlaybackInfoUseCaseTest {
     private val removeRecentlyUsedItemUseCase = mock<RemoveRecentlyUsedItemUseCase>()
 
     private val mediaHandle = 1234567L
+    private val totalDuration = TimeUnit.MINUTES.toMillis(20)
 
     @BeforeAll
     fun setUp() {
@@ -45,7 +53,7 @@ class PersistAudioPlaybackInfoUseCaseTest {
 
     private fun playbackInfo(
         currentPosition: Long,
-        totalDuration: Long = TimeUnit.MINUTES.toMillis(20),
+        totalDuration: Long = this.totalDuration,
         handle: Long = mediaHandle,
     ) = MediaPlaybackInfo(
         mediaHandle = handle,
@@ -54,130 +62,94 @@ class PersistAudioPlaybackInfoUseCaseTest {
         mediaType = MediaType.Audio,
     )
 
-    @Test
-    fun `test that invoke does nothing when the media handle is invalid`() = runTest {
-        underTest(playbackInfo(currentPosition = TimeUnit.MINUTES.toMillis(10), handle = -1L))
-
-        verify(mediaPlayerRepository, never()).updateAndPersistPlaybackInfo(any())
-        verify(mediaPlayerRepository, never()).deleteMediaPlaybackInfo(any())
-    }
-
-    @Test
-    fun `test that invoke discards the stored position when the position is not more than 15 seconds`() =
-        runTest {
-            underTest(playbackInfo(currentPosition = TimeUnit.SECONDS.toMillis(15)))
-
-            verify(mediaPlayerRepository).deleteMediaPlaybackInfo(mediaHandle)
-            verify(mediaPlayerRepository, never()).updateAndPersistPlaybackInfo(any())
-        }
-
-    @Test
-    fun `test that invoke leaves the recently used item alone when the position is discarded`() =
-        runTest {
-            underTest(playbackInfo(currentPosition = TimeUnit.SECONDS.toMillis(15)))
-
-            verifyNoInteractions(removeRecentlyUsedItemUseCase)
-        }
-
-    @Test
-    fun `test that invoke discards the position of a short item at its start instead of marking it finished`() =
-        runTest {
-            // 40 seconds long, stopped at 10: inside the finished window, but the item has not
-            // been played past the minimum playback threshold.
-            underTest(
-                playbackInfo(
-                    totalDuration = TimeUnit.SECONDS.toMillis(40),
-                    currentPosition = TimeUnit.SECONDS.toMillis(10),
-                )
-            )
-
-            verify(mediaPlayerRepository).deleteMediaPlaybackInfo(mediaHandle)
-            verifyNoInteractions(removeRecentlyUsedItemUseCase)
-        }
-
-    @Test
-    fun `test that invoke persists the playback info when the position is more than 15 seconds`() =
-        runTest {
-            val info = playbackInfo(currentPosition = TimeUnit.MINUTES.toMillis(10))
-
-            underTest(info)
-
-            verify(mediaPlayerRepository).updateAndPersistPlaybackInfo(info)
-            verify(mediaPlayerRepository, never()).deleteMediaPlaybackInfo(any())
-        }
-
-    @Test
-    fun `test that invoke deletes playback info and recently used item when 30 seconds remain`() =
-        runTest {
-            val totalDuration = TimeUnit.MINUTES.toMillis(20)
-            val info = playbackInfo(
-                currentPosition = totalDuration - TimeUnit.SECONDS.toMillis(30),
-                totalDuration = totalDuration,
-            )
-
-            underTest(info)
-
-            verify(mediaPlayerRepository).deleteMediaPlaybackInfo(mediaHandle)
-            verify(removeRecentlyUsedItemUseCase).invoke(mediaHandle)
-            verify(mediaPlayerRepository, never()).updateAndPersistPlaybackInfo(any())
-        }
-
-    @Test
-    fun `test that invoke removes the recently used item even when deleting playback info fails`() =
-        runTest {
-            val totalDuration = TimeUnit.MINUTES.toMillis(20)
-            val info = playbackInfo(
-                currentPosition = totalDuration - TimeUnit.SECONDS.toMillis(10),
-                totalDuration = totalDuration,
-            )
-            whenever(mediaPlayerRepository.deleteMediaPlaybackInfo(mediaHandle))
-                .thenThrow(RuntimeException("delete failed"))
-
-            assertThrows<RuntimeException> { underTest(info) }
-
-            verify(removeRecentlyUsedItemUseCase).invoke(mediaHandle)
-        }
-
-    @Test
-    fun `test that invoke suppresses the second failure when both cleanups fail`() = runTest {
-        val totalDuration = TimeUnit.MINUTES.toMillis(20)
-        val info = playbackInfo(
-            currentPosition = totalDuration - TimeUnit.SECONDS.toMillis(10),
-            totalDuration = totalDuration,
-        )
-        val deleteFailure = RuntimeException("delete failed")
-        val removeFailure = RuntimeException("remove failed")
-        whenever(mediaPlayerRepository.deleteMediaPlaybackInfo(mediaHandle)).thenThrow(deleteFailure)
-        whenever(removeRecentlyUsedItemUseCase(mediaHandle)).thenThrow(removeFailure)
-
-        val thrown = assertThrows<RuntimeException> { underTest(info) }
-
-        assertThat(thrown).isEqualTo(deleteFailure)
-        assertThat(thrown.suppressed.toList()).containsExactly(removeFailure)
-    }
-
-    @Test
-    fun `test that invoke persists the playback info when just over 30 seconds remain`() =
-        runTest {
-            val totalDuration = TimeUnit.MINUTES.toMillis(20)
-            val info = playbackInfo(
-                currentPosition = totalDuration - TimeUnit.SECONDS.toMillis(31),
-                totalDuration = totalDuration,
-            )
-
-            underTest(info)
-
-            verify(mediaPlayerRepository).updateAndPersistPlaybackInfo(info)
-            verify(mediaPlayerRepository, never()).deleteMediaPlaybackInfo(any())
-        }
-
-    @Test
-    fun `test that invoke does nothing when the duration is unknown`() = runTest {
-        val info = playbackInfo(currentPosition = TimeUnit.MINUTES.toMillis(10), totalDuration = 0L)
+    @ParameterizedTest(name = "stopped at {0} ms of {1} ms: deleted = {2}")
+    @MethodSource("retentionBoundaries")
+    fun `test that invoke keeps the position only between the start and the finished window`(
+        currentPosition: Long,
+        totalDuration: Long,
+        expectDeleted: Boolean,
+    ) = runTest {
+        val info = playbackInfo(currentPosition = currentPosition, totalDuration = totalDuration)
 
         underTest(info)
 
-        verify(mediaPlayerRepository, never()).updateAndPersistPlaybackInfo(any())
-        verify(mediaPlayerRepository, never()).deleteMediaPlaybackInfo(any())
+        if (expectDeleted) {
+            verify(mediaPlayerRepository).deleteMediaPlaybackInfo(mediaHandle)
+            verify(mediaPlayerRepository, never()).updateAndPersistPlaybackInfo(any())
+        } else {
+            verify(mediaPlayerRepository).updateAndPersistPlaybackInfo(info)
+            verify(mediaPlayerRepository, never()).deleteMediaPlaybackInfo(any())
+        }
     }
+
+    private fun retentionBoundaries(): Stream<Arguments> = Stream.of(
+        Arguments.of(CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS, totalDuration, true),
+        Arguments.of(CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS + 1, totalDuration, false),
+        Arguments.of(totalDuration - AUDIO_RESUME_FINISHED_THRESHOLD_MS, totalDuration, true),
+        Arguments.of(totalDuration - AUDIO_RESUME_FINISHED_THRESHOLD_MS - 1, totalDuration, false),
+    )
+
+    @ParameterizedTest(name = "stopped at {0} ms of {1} ms: removed from the carousel = {2}")
+    @MethodSource("carouselBoundaries")
+    fun `test that invoke drops the item from the carousel only on its own near-completion threshold`(
+        currentPosition: Long,
+        totalDuration: Long,
+        expectRemoved: Boolean,
+    ) = runTest {
+        underTest(playbackInfo(currentPosition = currentPosition, totalDuration = totalDuration))
+
+        if (expectRemoved) {
+            verify(removeRecentlyUsedItemUseCase)(mediaHandle)
+        } else {
+            verifyNoInteractions(removeRecentlyUsedItemUseCase)
+        }
+    }
+
+    private fun carouselBoundaries(): Stream<Arguments> = Stream.of(
+        Arguments.of(totalDuration - CWLO_NEAR_COMPLETION_THRESHOLD_MS + 1, totalDuration, true),
+        Arguments.of(totalDuration - CWLO_NEAR_COMPLETION_THRESHOLD_MS, totalDuration, false),
+        // Inside the wider resume window but not the carousel's: the position goes, the entry stays.
+        Arguments.of(totalDuration - AUDIO_RESUME_FINISHED_THRESHOLD_MS, totalDuration, false),
+        // Back at the start of a short item: inside neither window, so the entry is left alone.
+        Arguments.of(
+            TimeUnit.SECONDS.toMillis(10),
+            TimeUnit.SECONDS.toMillis(40),
+            false,
+        ),
+    )
+
+    @Test
+    fun `test that invoke still drops the item from the carousel when deleting the position fails`() =
+        runTest {
+            val info = playbackInfo(currentPosition = totalDuration - 1)
+            val failure = RuntimeException("delete failed")
+            whenever(mediaPlayerRepository.deleteMediaPlaybackInfo(mediaHandle)).thenThrow(failure)
+
+            val thrown = assertThrows<RuntimeException> { underTest(info) }
+
+            verify(removeRecentlyUsedItemUseCase)(mediaHandle)
+            assertThat(thrown).isSameInstanceAs(failure)
+        }
+
+    @ParameterizedTest(name = "handle {0}, duration {1} ms")
+    @MethodSource("unusableSnapshots")
+    fun `test that invoke does nothing when the snapshot cannot be evaluated`(
+        handle: Long,
+        totalDuration: Long,
+    ) = runTest {
+        underTest(
+            playbackInfo(
+                currentPosition = TimeUnit.MINUTES.toMillis(10),
+                totalDuration = totalDuration,
+                handle = handle,
+            )
+        )
+
+        verifyNoInteractions(mediaPlayerRepository, removeRecentlyUsedItemUseCase)
+    }
+
+    private fun unusableSnapshots(): Stream<Arguments> = Stream.of(
+        Arguments.of(-1L, totalDuration),
+        Arguments.of(mediaHandle, 0L),
+    )
 }

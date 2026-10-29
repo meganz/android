@@ -72,6 +72,7 @@ import mega.privacy.android.app.utils.Constants.INTENT_EXTRA_KEY_REBUILD_PLAYLIS
 import mega.privacy.android.app.utils.Constants.NOTIFICATION_CHANNEL_AUDIO_PLAYER_ID
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
+import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
@@ -82,6 +83,7 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
+import mega.privacy.android.domain.usecase.continuewhereleftoff.SaveRecentlyUsedMediaItemIfQualifiesUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiFolderHttpServerStopUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerStopUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.PlayedPastThresholdTracker
@@ -142,6 +144,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
 
     @Inject
     lateinit var getAudioResumePositionUseCase: GetAudioResumePositionUseCase
+
+    @Inject
+    lateinit var saveRecentlyUsedMediaItemIfQualifiesUseCase: SaveRecentlyUsedMediaItemIfQualifiesUseCase
 
     /**
      * Forced playback-info saves run on the application scope, not [lifecycleScope]: the ones
@@ -748,6 +753,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                 resetRetryBudget()
                 audioPlaybackRetryState.setRetrying(false)
             }
+            if (state == Player.STATE_ENDED) {
+                saveRecentlyUsedItemIfQualifies()
+            }
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -1065,6 +1073,32 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
      */
     private fun forceSaveCurrentPlaybackInfo() {
         snapshotAndCachePlaybackInfo()?.let(::persistPlaybackInfo)
+    }
+
+    /**
+     * Records whether the current track qualifies for the Continue Where Left Off carousel.
+     *
+     * The file name comes from displayTitle, because an audio mediaId is a generated UUID
+     * rather than the node handle (see AudioNodeToMediaItemMapper).
+     */
+    private fun saveRecentlyUsedItemIfQualifies() {
+        val currentPlayer = player ?: return
+        val currentItem = currentPlayer.currentMediaItem ?: return
+        val handle = mediaHandleStore.getHandle(currentItem.mediaId) ?: return
+        val duration = currentPlayer.duration
+        val position = currentPlayer.currentPosition
+        val fileName = currentItem.mediaMetadata.displayTitle?.toString().orEmpty()
+        applicationScope.launch {
+            runCatching {
+                saveRecentlyUsedMediaItemIfQualifiesUseCase(
+                    nodeHandle = handle,
+                    type = RecentlyUsedType.Audio,
+                    fileName = fileName,
+                    durationMs = duration,
+                    positionMs = position,
+                )
+            }.onFailure { Timber.e(it, "Failed to update CWLO item on leave") }
+        }
     }
 
     private fun persistPlaybackInfo(info: MediaPlaybackInfo) {
@@ -1551,6 +1585,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         // launch it came from describes nothing. Every way the service ends arrives here, which
         // the stop paths that reach it through stopSelf() do not.
         audioPlayerCurrentLaunch.clear()
+        saveRecentlyUsedItemIfQualifies()
         forceSaveCurrentPlaybackInfo()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
         startLaunchJob?.cancel()

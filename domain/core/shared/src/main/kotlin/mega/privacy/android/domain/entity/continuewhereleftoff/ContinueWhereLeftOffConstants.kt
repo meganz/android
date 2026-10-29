@@ -23,10 +23,11 @@ val CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS: Long = TimeUnit.SECONDS.toMillis(15)
 const val CWLO_NEAR_COMPLETION_FRACTION: Float = 0.9f
 
 /**
- * Audio items with this much (or less) playback remaining count as played through: their saved
- * position is discarded and they leave the Continue Where Left Off carousel. Wider than
- * [CWLO_NEAR_COMPLETION_THRESHOLD_MS] because long-form audio (podcasts, audiobooks) commonly
- * ends with outros the user should not have to sit through to mark the item finished.
+ * Audio items with this much (or less) playback remaining count as played through, so their
+ * saved position is discarded and they are no longer silently resumed. Carousel membership is
+ * decided by [CWLO_NEAR_COMPLETION_THRESHOLD_MS] instead; this window is wider because
+ * long-form audio (podcasts, audiobooks) commonly ends with outros the user should not have to
+ * sit through to mark the item finished.
  */
 val AUDIO_RESUME_FINISHED_THRESHOLD_MS: Long = TimeUnit.SECONDS.toMillis(30)
 
