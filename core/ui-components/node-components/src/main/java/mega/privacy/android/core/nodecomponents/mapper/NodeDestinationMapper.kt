@@ -1,5 +1,6 @@
 package mega.privacy.android.core.nodecomponents.mapper
 
+import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.domain.entity.node.NodeLocation
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.usecase.GetDeviceCurrentTimeUseCase
@@ -13,7 +14,7 @@ import javax.inject.Inject
 class NodeDestinationMapper @Inject constructor(
     private val getDeviceCurrentTimeUseCase: GetDeviceCurrentTimeUseCase,
 ) {
-    operator fun invoke(nodeLocation: NodeLocation) = with(nodeLocation) {
+    operator fun invoke(nodeLocation: NodeLocation): List<NavKey> = with(nodeLocation) {
         buildList {
             val highlightedInRoot = if (ancestorIds.isEmpty()) node.id else null
             val childDestinations = buildList {

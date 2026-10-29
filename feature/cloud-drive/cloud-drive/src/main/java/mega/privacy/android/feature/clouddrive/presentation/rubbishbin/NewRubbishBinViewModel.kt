@@ -32,6 +32,7 @@ import mega.privacy.android.domain.usecase.GetParentNodeUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.CleanRubbishBinUseCase
 import mega.privacy.android.domain.usecase.node.GetNodesByIdInChunkUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeDeletedFromBackupsUseCase
@@ -81,6 +82,7 @@ class NewRubbishBinViewModel @AssistedInject constructor(
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
     private val getBusinessStatusUseCase: GetBusinessStatusUseCase,
     private val isConnectedToInternetUseCase: IsConnectedToInternetUseCase,
+    private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase,
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
     private val cleanRubbishBinUseCase: CleanRubbishBinUseCase,
     private val nodeViewItemMapper: NodeViewItemMapper,
@@ -116,6 +118,16 @@ class NewRubbishBinViewModel @AssistedInject constructor(
         monitorViewTypeChanges()
         getCloudSortOrderAndRefresh()
         monitorAccountDetail()
+        monitorOfflineMode()
+    }
+
+    private fun monitorOfflineMode() {
+        monitorOfflineModeEnabledUseCase()
+            .catch { Timber.e(it) }
+            .onEach { isOfflineMode ->
+                _uiState.update { it.copy(isOfflineMode = isOfflineMode) }
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun setupNodesLoading() {

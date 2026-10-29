@@ -52,6 +52,7 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.model.NewRubbishBinUiState
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.model.RubbishBinAction
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.ClearRubbishBinDialog
@@ -148,52 +149,58 @@ internal fun RubbishBinScreen(
             .semantics { testTagsAsResourceId = true }
             .navigationBarsPadding(),
         topBar = {
-            if (selection.isInSelectionMode) {
-                NodeSelectionModeAppBar(
-                    selection = selection,
-                    modifier = Modifier.testTag(RUBBISH_BIN_SELECTION_MODE_APP_BAR_TAG),
-                )
-            } else {
-                MegaTopAppBar(
-                    modifier = Modifier.testTag(RUBBISH_BIN_MAIN_APP_BAR_TAG),
-                    navigationType = AppBarNavigationType.Back(
-                        onNavigationIconClicked = {
-                            onBackPressedDispatcher?.onBackPressed()
-                        }
-                    ),
-                    title = uiState.title.text,
-                    maxActionsToShow = if (isRootDirectory) 1 else 2,
-                    actions = if (uiState.items.isNotEmpty()) {
-                        buildList {
-                            add(MenuActionWithClick(RubbishBinAppBarAction.Search) {
-                                val searchNavKey =SearchNavKey(
-                                    parentHandle = uiState.currentFolderId.longValue,
-                                    nodeSourceType = NodeSourceType.RUBBISH_BIN
-                                )
-                                navigationHandler.navigate(searchNavKey)
-                            })
-                            if (isRootDirectory) {
-                                add(
-                                    MenuActionWithClick(RubbishBinAppBarAction.Empty) {
-                                        showClearRubbishBinDialog = true
-                                    },
-                                )
-                            } else {
-                                add(
-                                    MenuActionWithClick(RubbishBinAppBarAction.More) {
-                                        navigationHandler.navigate(
-                                            NodeOptionsBottomSheetNavKey(
-                                                nodeHandle = uiState.currentFolderId.longValue,
-                                                nodeSourceType = NodeSourceType.RUBBISH_BIN,
-                                                partiallyExpand = false
-                                            )
-                                        )
-                                    },
-                                )
+            TopBarWithNoConnectionPrompt(isOfflineMode = uiState.isOfflineMode) {
+                if (selection.isInSelectionMode) {
+                    NodeSelectionModeAppBar(
+                        selection = selection,
+                        modifier = Modifier.testTag(RUBBISH_BIN_SELECTION_MODE_APP_BAR_TAG),
+                    )
+                } else {
+                    MegaTopAppBar(
+                        modifier = Modifier.testTag(RUBBISH_BIN_MAIN_APP_BAR_TAG),
+                        navigationType = AppBarNavigationType.Back(
+                            onNavigationIconClicked = {
+                                onBackPressedDispatcher?.onBackPressed()
                             }
-                        }
-                    } else emptyList(),
-                )
+                        ),
+                        title = uiState.title.text,
+                        maxActionsToShow = if (isRootDirectory) 1 else 2,
+                        actions = if (uiState.items.isNotEmpty()) {
+                            buildList {
+                                add(MenuActionWithClick(RubbishBinAppBarAction.Search) {
+                                    val searchNavKey = SearchNavKey(
+                                        parentHandle = uiState.currentFolderId.longValue,
+                                        nodeSourceType = NodeSourceType.RUBBISH_BIN
+                                    )
+                                    navigationHandler.navigate(searchNavKey)
+                                })
+                                if (isRootDirectory) {
+                                    // Emptying the rubbish bin needs the server, so the action
+                                    // is not offered without a connection.
+                                    if (!uiState.isOfflineMode) {
+                                        add(
+                                            MenuActionWithClick(RubbishBinAppBarAction.Empty) {
+                                                showClearRubbishBinDialog = true
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    add(
+                                        MenuActionWithClick(RubbishBinAppBarAction.More) {
+                                            navigationHandler.navigate(
+                                                NodeOptionsBottomSheetNavKey(
+                                                    nodeHandle = uiState.currentFolderId.longValue,
+                                                    nodeSourceType = NodeSourceType.RUBBISH_BIN,
+                                                    partiallyExpand = false
+                                                )
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        } else emptyList(),
+                    )
+                }
             }
         },
         bottomBar = {
@@ -223,15 +230,10 @@ internal fun RubbishBinScreen(
                 },
             )
             when {
-                uiState.isLoading -> {
-                    NodesViewSkeleton(
-                        isListView = uiState.currentViewType == ViewType.LIST,
-                        spanCount = spanCount,
-                        delay = NodeSkeletons.defaultDelay,
-                    )
-                }
-
-                uiState.items.isEmpty() && uiState.nodesLoadingState == NodesLoadingState.FullyLoaded -> {
+                // The rubbish bin folder cannot be resolved without a connection, so the screen
+                // settles on its empty layout instead of a skeleton that never resolves.
+                uiState.items.isEmpty() && (uiState.isOfflineMode
+                        || uiState.nodesLoadingState == NodesLoadingState.FullyLoaded) -> {
                     EmptyStateView(
                         modifier = Modifier
                             .fillMaxSize()
@@ -250,6 +252,14 @@ internal fun RubbishBinScreen(
                                 sharedR.string.annotated_empty_folder
                             }
                         )
+                    )
+                }
+
+                uiState.isLoading -> {
+                    NodesViewSkeleton(
+                        isListView = uiState.currentViewType == ViewType.LIST,
+                        spanCount = spanCount,
+                        delay = NodeSkeletons.defaultDelay,
                     )
                 }
 

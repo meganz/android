@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -31,6 +32,7 @@ import mega.privacy.android.domain.usecase.GetParentNodeUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.CleanRubbishBinUseCase
 import mega.privacy.android.domain.usecase.node.GetNodesByIdInChunkUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeDeletedFromBackupsUseCase
@@ -83,6 +85,7 @@ class NewRubbishBinViewModelTest {
     private val accountDetailFakeFlow = MutableSharedFlow<AccountDetail>()
     private val getBusinessStatusUseCase = mock<GetBusinessStatusUseCase>()
     private val isConnectedToInternetUseCase = mock<IsConnectedToInternetUseCase>()
+    private val monitorOfflineModeEnabledUseCase = mock<MonitorOfflineModeEnabledUseCase>()
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
     private val nodeViewItemMapper = mock<NodeViewItemMapper>()
     private val nodeSortConfigurationUiMapper = mock<NodeSortConfigurationUiMapper>()
@@ -131,6 +134,7 @@ class NewRubbishBinViewModelTest {
             monitorAccountDetailUseCase = monitorAccountDetailUseCase,
             getBusinessStatusUseCase = getBusinessStatusUseCase,
             isConnectedToInternetUseCase = isConnectedToInternetUseCase,
+            monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
             getNodeByIdUseCase = getNodeByIdUseCase,
             nodeViewItemMapper = nodeViewItemMapper,
             nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
@@ -151,6 +155,23 @@ class NewRubbishBinViewModelTest {
             assertThat(initial.currentViewType).isEqualTo(ViewType.LIST)
             assertThat(initial.sortConfiguration).isEqualTo(NodeSortConfiguration.default)
             assertThat(initial.isHiddenNodesEnabled).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that the screen is not in offline mode with a connection`() = runTest {
+        underTest.uiState.test {
+            assertThat(awaitItem().isOfflineMode).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that the screen is in offline mode when offline mode is enabled`() = runTest {
+        whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(true))
+        initViewModel()
+
+        underTest.uiState.map { it.isOfflineMode }.distinctUntilChanged().test {
+            assertThat(awaitItem()).isTrue()
         }
     }
 
@@ -361,6 +382,7 @@ class NewRubbishBinViewModelTest {
         whenever(getRubbishBinFolderUseCase()).thenReturn(null)
         whenever(monitorAccountDetailUseCase()).thenReturn(accountDetailFakeFlow)
         whenever(isConnectedToInternetUseCase()).thenReturn(true)
+        whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(false))
         whenever(getNodeByIdUseCase(any())).thenReturn(null)
         whenever(
             nodeViewItemMapper(
@@ -393,6 +415,7 @@ class NewRubbishBinViewModelTest {
             monitorAccountDetailUseCase,
             getBusinessStatusUseCase,
             isConnectedToInternetUseCase,
+            monitorOfflineModeEnabledUseCase,
             getNodeByIdUseCase,
             nodeViewItemMapper,
             nodeSortConfigurationUiMapper,

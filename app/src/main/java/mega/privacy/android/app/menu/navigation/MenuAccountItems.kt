@@ -136,6 +136,7 @@ object RubbishBinItem : NavDrawerItem.Account(
     destination = RubbishBinNavKey(),
     icon = IconPack.Medium.Thin.Outline.Trash,
     title = sharedR.string.general_section_rubbish_bin,
+    offlineFeature = ApiFeatures.OfflineModeMenusPhase1,
     analyticsEventIdentifier = MyMenuRubbishBinNavigationItemEvent,
 )
 

@@ -2,12 +2,17 @@ package mega.privacy.android.navigation.destination
 
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
+import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 
+/**
+ * Rubbish bin route args. It is a [NoNodeNavKey] so that it stays reachable without a root node,
+ * which the SDK cannot provide while the device is offline.
+ */
 @Serializable
 data class RubbishBinNavKey(
     val handle: Long? = null,
     val highlightedNodeHandle: Long? = null,
-) : NavKey
+) : NoNodeNavKey
 
 @Serializable
 data object NotificationsNavKey : NavKey

@@ -26,6 +26,7 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
  * @property nodesLoadingState Current state of node loading
  * @property isHiddenNodesEnabled Whether hidden nodes feature is enabled for the account
  * @property messageEvent Event to show a message
+ * @property isOfflineMode True while the device has no connection and Offline Mode is on
  */
 data class NewRubbishBinUiState(
     val sortOptions: List<NodeSortOption>,
@@ -39,6 +40,7 @@ data class NewRubbishBinUiState(
     val nodesLoadingState: NodesLoadingState = NodesLoadingState.Loading,
     val isHiddenNodesEnabled: Boolean = false,
     val messageEvent: StateEventWithContent<LocalizedText> = consumed(),
+    val isOfflineMode: Boolean = false,
 ) {
     val isLoading = nodesLoadingState == NodesLoadingState.Loading
 

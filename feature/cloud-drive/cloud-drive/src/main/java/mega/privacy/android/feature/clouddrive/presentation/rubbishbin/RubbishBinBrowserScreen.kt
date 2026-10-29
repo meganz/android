@@ -34,6 +34,7 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSel
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.clouddrive.presentation.clouddrive.view.TopBarWithNoConnectionPrompt
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.FolderBrowserViewModel
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.view.FolderBrowserContent
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.ClearRubbishBinDialog
@@ -111,52 +112,58 @@ internal fun RubbishBinBrowserScreen(
             .semantics { testTagsAsResourceId = true },
         topBar = {
             val folderId = uiState.currentFolderId
-            if (selection.isInSelectionMode) {
-                NodeSelectionModeAppBar(
-                    modifier = Modifier.testTag(RUBBISH_BIN_BROWSER_SELECTION_MODE_APP_BAR_TAG),
-                    selection = selection,
-                    total = uiState.total,
-                )
-            } else {
-                MegaTopAppBar(
-                    modifier = Modifier.testTag(RUBBISH_BIN_BROWSER_MAIN_APP_BAR_TAG),
-                    navigationType = AppBarNavigationType.Back(navigationHandler::back),
-                    title = if (isRootDirectory) {
-                        stringResource(sharedR.string.general_section_rubbish_bin)
-                    } else {
-                        uiState.title.text
-                    },
-                    maxActionsToShow = if (isRootDirectory) 1 else 2,
-                    actions = if (folderId != null && uiState.items.isNotEmpty()) {
-                        buildList {
-                            add(MenuActionWithClick(RubbishBinAppBarAction.Search) {
-                                navigationHandler.navigate(
-                                    SearchNavKey(
-                                        parentHandle = folderId.longValue,
-                                        nodeSourceType = NodeSourceType.RUBBISH_BIN,
-                                    )
-                                )
-                            })
-                            if (isRootDirectory) {
-                                add(MenuActionWithClick(RubbishBinAppBarAction.Empty) {
-                                    showClearRubbishBinDialog = true
-                                })
-                            } else {
-                                add(MenuActionWithClick(RubbishBinAppBarAction.More) {
+            TopBarWithNoConnectionPrompt(isOfflineMode = uiState.isOfflineMode) {
+                if (selection.isInSelectionMode) {
+                    NodeSelectionModeAppBar(
+                        modifier = Modifier.testTag(RUBBISH_BIN_BROWSER_SELECTION_MODE_APP_BAR_TAG),
+                        selection = selection,
+                        total = uiState.total,
+                    )
+                } else {
+                    MegaTopAppBar(
+                        modifier = Modifier.testTag(RUBBISH_BIN_BROWSER_MAIN_APP_BAR_TAG),
+                        navigationType = AppBarNavigationType.Back(navigationHandler::back),
+                        title = if (isRootDirectory) {
+                            stringResource(sharedR.string.general_section_rubbish_bin)
+                        } else {
+                            uiState.title.text
+                        },
+                        maxActionsToShow = if (isRootDirectory) 1 else 2,
+                        actions = if (folderId != null && uiState.items.isNotEmpty()) {
+                            buildList {
+                                add(MenuActionWithClick(RubbishBinAppBarAction.Search) {
                                     navigationHandler.navigate(
-                                        NodeOptionsBottomSheetNavKey(
-                                            nodeHandle = folderId.longValue,
+                                        SearchNavKey(
+                                            parentHandle = folderId.longValue,
                                             nodeSourceType = NodeSourceType.RUBBISH_BIN,
-                                            partiallyExpand = false,
                                         )
                                     )
                                 })
+                                if (isRootDirectory) {
+                                    // Emptying the rubbish bin needs the server, so the action
+                                    // is not offered without a connection.
+                                    if (!uiState.isOfflineMode) {
+                                        add(MenuActionWithClick(RubbishBinAppBarAction.Empty) {
+                                            showClearRubbishBinDialog = true
+                                        })
+                                    }
+                                } else {
+                                    add(MenuActionWithClick(RubbishBinAppBarAction.More) {
+                                        navigationHandler.navigate(
+                                            NodeOptionsBottomSheetNavKey(
+                                                nodeHandle = folderId.longValue,
+                                                nodeSourceType = NodeSourceType.RUBBISH_BIN,
+                                                partiallyExpand = false,
+                                            )
+                                        )
+                                    })
+                                }
                             }
-                        }
-                    } else {
-                        emptyList()
-                    },
-                )
+                        } else {
+                            emptyList()
+                        },
+                    )
+                }
             }
         },
         bottomBar = {

@@ -85,6 +85,7 @@ import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.android.navigation.destination.ChatListNavKey
 import mega.privacy.android.navigation.destination.OfflineNavKey
+import mega.privacy.android.navigation.destination.RubbishBinNavKey
 import mega.privacy.android.navigation.destination.SharesNavKey
 import mega.privacy.android.shared.resources.R as SharedR
 import mega.privacy.mobile.analytics.core.event.identifier.NavigationEventIdentifier
@@ -1252,6 +1253,27 @@ class MenuViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    /**
+     * The Menu rebuilds the rows that carry a subtitle, so a row that declares an offline feature
+     * keeps it only while that rebuild copies the field across. The rows above are built here, so
+     * they never cover the rebuilt ones.
+     */
+    @Test
+    fun `test that a rebuilt menu row keeps the offline feature of the row it was built from`() =
+        runTest {
+            stubDefaultDependencies()
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.OfflineModeMenusPhase1))
+                .thenReturn(true)
+
+            initUnderTest(menuItems = mapOf(1 to RubbishBinItem))
+
+            underTest.uiState.test {
+                assertThat(awaitItem().offlineAvailableDestinations)
+                    .contains(RubbishBinNavKey::class)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 
     @Test
     fun `test that a menu row without an offline feature is never available offline`() = runTest {

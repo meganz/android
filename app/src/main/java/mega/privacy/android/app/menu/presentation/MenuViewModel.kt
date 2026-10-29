@@ -325,6 +325,8 @@ class MenuViewModel @Inject constructor(
                             title = item.title,
                             subTitle = currentPlanSubtitleFlow,
                             actionLabel = if (accountType != null && accountType != AccountType.PRO_FLEXI && accountType != AccountType.BUSINESS) item.actionLabel else 0,
+                            availableOffline = item.availableOffline,
+                            offlineFeature = item.offlineFeature,
                             analyticsEventIdentifier = item.analyticsEventIdentifier,
                         )
                     }
@@ -336,6 +338,8 @@ class MenuViewModel @Inject constructor(
                             title = item.title,
                             subTitle = storageSubtitleFlow,
                             actionLabel = item.actionLabel,
+                            availableOffline = item.availableOffline,
+                            offlineFeature = item.offlineFeature,
                             analyticsEventIdentifier = item.analyticsEventIdentifier,
                         )
                     }
@@ -347,6 +351,8 @@ class MenuViewModel @Inject constructor(
                             title = item.title,
                             subTitle = rubbishBinSubtitleFlow,
                             actionLabel = item.actionLabel,
+                            availableOffline = item.availableOffline,
+                            offlineFeature = item.offlineFeature,
                             analyticsEventIdentifier = item.analyticsEventIdentifier,
                         )
                     }
