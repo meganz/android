@@ -1,8 +1,8 @@
 package mega.privacy.android.core.nodecomponents.sheet.changelabel
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -14,6 +14,7 @@ import mega.privacy.android.domain.entity.NodeLabel
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.extension.mapAsync
+import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.UpdateNodeLabelUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLabelListUseCase
@@ -23,6 +24,7 @@ import javax.inject.Inject
 
 /**
  * ViewModel for change label
+ * @property applicationScope [kotlinx.coroutines.CoroutineScope]
  * @property changeLabelUseCase [mega.privacy.android.core.nodecomponents.model.label.ChangeLabelState]
  * @property getNodeLabelListUseCase [mega.privacy.android.domain.usecase.node.GetNodeLabelListUseCase]
  * @property getNodeLabelUseCase [mega.privacy.android.domain.usecase.node.GetNodeLabelUseCase]
@@ -30,6 +32,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class ChangeLabelBottomSheetViewModel @Inject constructor(
+    @ApplicationScope private val applicationScope: CoroutineScope,
     private val changeLabelUseCase: UpdateNodeLabelUseCase,
     private val getNodeLabelListUseCase: GetNodeLabelListUseCase,
     private val getNodeLabelUseCase: GetNodeLabelUseCase,
@@ -96,26 +99,19 @@ class ChangeLabelBottomSheetViewModel @Inject constructor(
 
     /**
      * When label change clicked
+     *
+     * The sheet is dismissed right after this call, which clears the ViewModel and cancels
+     * `viewModelScope`. The label updates run in [applicationScope] so that every node in
+     * `nodeIds` is updated.
      */
     fun onLabelSelected(labelColor: NodeLabel?) {
-        val nodeIds = state.value.nodeIds
-        if (nodeIds != null) {
-            viewModelScope.launch {
-                supervisorScope {
-                    nodeIds.mapAsync { nodeId ->
-                        runCatching {
-                            changeLabelUseCase(nodeId = nodeId, label = labelColor)
-                        }.onFailure {
-                            Timber.e("Error changing label $it")
-                        }
-                    }
-                }
-            }
-        } else {
-            state.value.nodeId?.let {
-                viewModelScope.launch {
+        val nodeIds = state.value.nodeIds ?: listOfNotNull(state.value.nodeId)
+        if (nodeIds.isEmpty()) return
+        applicationScope.launch {
+            supervisorScope {
+                nodeIds.mapAsync { nodeId ->
                     runCatching {
-                        changeLabelUseCase(nodeId = it, label = labelColor)
+                        changeLabelUseCase(nodeId = nodeId, label = labelColor)
                     }.onFailure {
                         Timber.e("Error changing label $it")
                     }

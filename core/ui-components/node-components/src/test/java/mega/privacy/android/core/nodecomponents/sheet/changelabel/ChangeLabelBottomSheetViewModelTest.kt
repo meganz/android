@@ -1,7 +1,12 @@
 package mega.privacy.android.core.nodecomponents.sheet.changelabel
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.nodecomponents.mapper.NodeLabelResourceMapper
@@ -18,6 +23,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -33,6 +39,7 @@ class ChangeLabelBottomSheetViewModelTest {
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
     private val getNodeLabelUseCase = mock<GetNodeLabelUseCase>()
     private val nodeLabelResourceMapper: NodeLabelResourceMapper = NodeLabelResourceMapper()
+    private val applicationScope = CoroutineScope(UnconfinedTestDispatcher())
     private lateinit var underTest: ChangeLabelBottomSheetViewModel
     private val node = mock<TypedFolderNode> {
         on { name }.thenReturn("name")
@@ -58,11 +65,12 @@ class ChangeLabelBottomSheetViewModelTest {
             )
         }
         underTest = ChangeLabelBottomSheetViewModel(
-            changeLabelUseCase,
-            getNodeLabelListUseCase,
-            getNodeLabelUseCase,
-            nodeLabelResourceMapper,
-            getNodeByIdUseCase
+            applicationScope = applicationScope,
+            changeLabelUseCase = changeLabelUseCase,
+            getNodeLabelListUseCase = getNodeLabelListUseCase,
+            getNodeLabelUseCase = getNodeLabelUseCase,
+            nodeLabelResourceMapper = nodeLabelResourceMapper,
+            getNodeByIdUseCase = getNodeByIdUseCase,
         )
     }
 
@@ -131,6 +139,29 @@ class ChangeLabelBottomSheetViewModelTest {
             advanceUntilIdle()
             verify(changeLabelUseCase).invoke(NodeId(1L), NodeLabel.GREEN)
             verify(changeLabelUseCase).invoke(NodeId(2L), NodeLabel.GREEN)
+        }
+
+    @Test
+    fun `test that onLabelSelected updates every node when the view model is cleared before the updates finish`() =
+        runTest {
+            val nodeIds = (1L..50L).map { NodeId(it) }
+            val gate = CompletableDeferred<Unit>()
+            val updatedNodeIds = mutableSetOf<NodeId>()
+            whenever(getNodeByIdUseCase(NodeId(1L))).thenReturn(node)
+            whenever(getNodeLabelListUseCase()).thenReturn(listOf(NodeLabel.RED))
+            nodeIds.forEach { nodeId ->
+                whenever(changeLabelUseCase(nodeId, NodeLabel.RED)) doSuspendableAnswer {
+                    gate.await().also { updatedNodeIds += nodeId }
+                }
+            }
+            underTest.loadLabelInfo(nodeIds)
+
+            underTest.onLabelSelected(NodeLabel.RED)
+            underTest.viewModelScope.cancel()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertThat(updatedNodeIds).containsExactlyElementsIn(nodeIds)
         }
 
     @Test
