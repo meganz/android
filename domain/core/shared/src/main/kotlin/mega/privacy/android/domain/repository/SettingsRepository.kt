@@ -8,11 +8,9 @@ import mega.privacy.android.domain.entity.CallsSoundEnabledState
 import mega.privacy.android.domain.entity.ChatImageQuality
 import mega.privacy.android.domain.entity.VideoQuality
 import mega.privacy.android.domain.entity.home.HomeWidgetConfiguration
-import mega.privacy.android.domain.entity.home.PinnedHomeItemsSortField
 import mega.privacy.android.domain.entity.media.MediaTimelineSort
 import mega.privacy.android.domain.entity.meeting.UsersCallLimitReminders
 import mega.privacy.android.domain.entity.meeting.WaitingRoomReminders
-import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.preference.NavigationItemsPreference
 import mega.privacy.android.domain.entity.preference.SortingPreference
 import mega.privacy.android.domain.entity.preference.StartScreen
@@ -705,19 +703,6 @@ interface SettingsRepository {
      * Typically used on logout to restore the default home layout for the next session.
      */
     suspend fun resetHomeScreenWidgetConfigurations()
-
-    /**
-     * Monitor the persisted sort preference for the pinned home items View-all list.
-     */
-    fun monitorPinnedItemsSortPreference(): Flow<Pair<PinnedHomeItemsSortField, SortDirection>>
-
-    /**
-     * Persist the sort preference for the pinned home items View-all list.
-     */
-    suspend fun setPinnedItemsSortPreference(
-        sortField: PinnedHomeItemsSortField,
-        sortDirection: SortDirection,
-    )
 
     /**
      * Get the last version feature shown to the user

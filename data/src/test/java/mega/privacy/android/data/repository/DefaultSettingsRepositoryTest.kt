@@ -23,12 +23,10 @@ import mega.privacy.android.data.gateway.preferences.FileManagementPreferencesGa
 import mega.privacy.android.data.gateway.preferences.UIPreferencesGateway
 import mega.privacy.android.data.mapper.AppVersionMapper
 import mega.privacy.android.data.mapper.StartScreenMapper
-import mega.privacy.android.data.preferences.PinnedItemsSortPreferenceDataStore
 import mega.privacy.android.domain.entity.media.MediaTimelineSortField
 import mega.privacy.android.domain.entity.media.MediaTimelineSort
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.home.HomeWidgetConfiguration
-import mega.privacy.android.domain.entity.home.PinnedHomeItemsSortField
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.preference.NavigationItemsPreference
 import mega.privacy.android.domain.entity.preference.SortingPreference
@@ -86,7 +84,6 @@ internal class DefaultSettingsRepositoryTest {
     private val getAccountTypeUseCase: GetAccountTypeUseCase = mock()
     private val megaLocalRoomGateway = mock<MegaLocalRoomGateway>()
     private val appVersionMapper = mock<AppVersionMapper>()
-    private val pinnedItemsSortPreferenceDataStore = mock<PinnedItemsSortPreferenceDataStore>()
     private val accountPreferencesGateway = mock<AccountPreferencesGateway>()
 
     @BeforeAll
@@ -107,7 +104,6 @@ internal class DefaultSettingsRepositoryTest {
             getAccountTypeUseCase = getAccountTypeUseCase,
             megaLocalRoomGateway = megaLocalRoomGateway,
             appVersionMapper = appVersionMapper,
-            pinnedItemsSortPreferenceDataStore = pinnedItemsSortPreferenceDataStore,
             accountPreferencesGateway = accountPreferencesGateway,
         )
     }
@@ -128,7 +124,6 @@ internal class DefaultSettingsRepositoryTest {
             fileVersionsOptionCache,
             megaLocalRoomGateway,
             appVersionMapper,
-            pinnedItemsSortPreferenceDataStore,
             accountPreferencesGateway,
         )
     }
@@ -780,35 +775,6 @@ internal class DefaultSettingsRepositoryTest {
                 assertThat(awaitItem()).isEqualTo(expected)
             }
         }
-
-    @Test
-    fun `test that monitorPinnedItemsSortPreference returns the values from the data store`() =
-        runTest {
-            val expected = PinnedHomeItemsSortField.Name to SortDirection.Ascending
-            pinnedItemsSortPreferenceDataStore.stub {
-                on { monitorSortPreference() }.thenReturn(flow {
-                    emit(expected)
-                    awaitCancellation()
-                })
-            }
-
-            underTest.monitorPinnedItemsSortPreference().test {
-                assertThat(awaitItem()).isEqualTo(expected)
-            }
-        }
-
-    @Test
-    fun `test that setPinnedItemsSortPreference delegates to the data store`() = runTest {
-        underTest.setPinnedItemsSortPreference(
-            PinnedHomeItemsSortField.DateAdded,
-            SortDirection.Descending,
-        )
-
-        verify(pinnedItemsSortPreferenceDataStore).setSortPreference(
-            PinnedHomeItemsSortField.DateAdded,
-            SortDirection.Descending,
-        )
-    }
 
     @ParameterizedTest(name = "flag: {0}")
     @ValueSource(booleans = [true, false])

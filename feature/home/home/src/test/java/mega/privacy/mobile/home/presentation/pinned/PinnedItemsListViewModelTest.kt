@@ -4,26 +4,21 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
-import mega.privacy.android.domain.entity.home.PinnedHomeItemsSortField
+import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedFolderNode
-import mega.privacy.android.domain.entity.preference.ViewType
-import mega.privacy.android.domain.usecase.home.MonitorPinnedItemsSortPreferenceUseCase
-import mega.privacy.android.domain.usecase.home.MonitorSortedPinnedHomeItemsUseCase
-import mega.privacy.android.domain.usecase.home.SetPinnedItemsSortUseCase
-import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
-import mega.privacy.android.domain.usecase.viewtype.SetViewType
+import mega.privacy.android.domain.usecase.GetParentNodeUseCase
+import mega.privacy.android.domain.usecase.GetRootNodeUseCase
+import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
-import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
-import mega.privacy.mobile.home.presentation.pinned.mapper.PinnedItemsSortMapper
+import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.home.presentation.pinned.mapper.PinnedItemLocationMapper
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -32,45 +27,37 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 class PinnedItemsListViewModelTest {
     private lateinit var underTest: PinnedItemsListViewModel
 
-    private val monitorSortedPinnedHomeItemsUseCase = mock<MonitorSortedPinnedHomeItemsUseCase>()
-    private val monitorPinnedItemsSortPreferenceUseCase =
-        mock<MonitorPinnedItemsSortPreferenceUseCase>()
-    private val setPinnedItemsSortUseCase = mock<SetPinnedItemsSortUseCase>()
-    private val monitorViewTypeUseCase = mock<MonitorViewType>()
-    private val setViewTypeUseCase = mock<SetViewType>()
+    private val monitorPinnedHomeItemsUseCase = mock<MonitorPinnedHomeItemsUseCase>()
+    private val getParentNodeUseCase = mock<GetParentNodeUseCase>()
+    private val getRootNodeUseCase = mock<GetRootNodeUseCase>()
     private val fileTypeIconMapper = mock<FileTypeIconMapper>()
 
-    private val sortPreference =
-        MutableStateFlow(PinnedHomeItemsSortField.Custom to SortDirection.Ascending)
-    private val viewType = MutableStateFlow(ViewType.LIST)
-
+    private val rootNode = folderNode(ROOT_HANDLE, "Cloud Drive")
+    private val documents = folderNode(20L, "Documents")
     private val items = listOf(
         pinnedItem(1L, "Clients"),
         pinnedItem(2L, "Billing Invoices"),
     )
 
     @BeforeEach
-    fun setUp() {
-        whenever(monitorPinnedItemsSortPreferenceUseCase()).thenReturn(sortPreference)
-        whenever(monitorViewTypeUseCase()).thenReturn(viewType)
-        whenever(monitorSortedPinnedHomeItemsUseCase()).thenReturn(flow {
+    fun setUp() = runTest {
+        whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flow {
             emit(items)
             awaitCancellation()
         })
+        whenever(getRootNodeUseCase()).thenReturn(rootNode)
+        whenever(getParentNodeUseCase(any())).thenReturn(rootNode)
         underTest = PinnedItemsListViewModel(
-            monitorSortedPinnedHomeItemsUseCase = monitorSortedPinnedHomeItemsUseCase,
-            monitorPinnedItemsSortPreferenceUseCase = monitorPinnedItemsSortPreferenceUseCase,
-            setPinnedItemsSortUseCase = setPinnedItemsSortUseCase,
-            monitorViewTypeUseCase = monitorViewTypeUseCase,
-            setViewTypeUseCase = setViewTypeUseCase,
-            pinnedItemsSortMapper = PinnedItemsSortMapper(),
+            monitorPinnedHomeItemsUseCase = monitorPinnedHomeItemsUseCase,
+            getParentNodeUseCase = getParentNodeUseCase,
+            getRootNodeUseCase = getRootNodeUseCase,
+            pinnedItemLocationMapper = PinnedItemLocationMapper(),
             fileTypeIconMapper = fileTypeIconMapper,
         )
     }
@@ -78,15 +65,11 @@ class PinnedItemsListViewModelTest {
     @AfterEach
     fun tearDown() {
         reset(
-            monitorSortedPinnedHomeItemsUseCase,
-            monitorPinnedItemsSortPreferenceUseCase,
-            setPinnedItemsSortUseCase,
-            monitorViewTypeUseCase,
-            setViewTypeUseCase,
+            monitorPinnedHomeItemsUseCase,
+            getParentNodeUseCase,
+            getRootNodeUseCase,
             fileTypeIconMapper,
         )
-        sortPreference.value = PinnedHomeItemsSortField.Custom to SortDirection.Ascending
-        viewType.value = ViewType.LIST
     }
 
     @Test
@@ -97,21 +80,8 @@ class PinnedItemsListViewModelTest {
     @Test
     fun `test that uiState keeps the order the use case emits`() = runTest {
         underTest.uiState.test {
-            val state = awaitLoaded()
-            assertThat(state.items.map { it.node.name })
+            assertThat(awaitLoaded().items.map { it.node.name })
                 .containsExactly("Clients", "Billing Invoices").inOrder()
-            assertThat(state.sortConfiguration.sortOption).isEqualTo(NodeSortOption.Custom)
-        }
-    }
-
-    @Test
-    fun `test that uiState maps the sort preference to the sort configuration`() = runTest {
-        sortPreference.value = PinnedHomeItemsSortField.DateAdded to SortDirection.Descending
-
-        underTest.uiState.test {
-            assertThat(awaitLoaded().sortConfiguration).isEqualTo(
-                NodeSortConfiguration(NodeSortOption.Created, SortDirection.Descending)
-            )
         }
     }
 
@@ -123,7 +93,7 @@ class PinnedItemsListViewModelTest {
             pinnedItem(1L, "Clients", isAccessible = false),
             PinnedHomeItem(NodeId(2L), 1, 200L, isAccessible = true, node = null),
         )
-        whenever(monitorSortedPinnedHomeItemsUseCase()).thenReturn(flowOf(items))
+        whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flowOf(items))
 
         underTest.uiState.test {
             val state = awaitLoaded()
@@ -133,61 +103,35 @@ class PinnedItemsListViewModelTest {
     }
 
     @Test
-    fun `test that uiState reflects the view type`() = runTest {
-        viewType.value = ViewType.GRID
+    fun `test that uiState shows the parent folder name as the location`() = runTest {
+        whenever(getParentNodeUseCase(NodeId(1L))).thenReturn(documents)
 
         underTest.uiState.test {
-            assertThat(awaitLoaded().currentViewType).isEqualTo(ViewType.GRID)
+            val state = awaitLoaded()
+            assertThat(state.items.first().location).isEqualTo(LocalizedText.Literal("Documents"))
+            assertThat(state.items.last().location)
+                .isEqualTo(LocalizedText.StringRes(sharedR.string.general_section_cloud_drive))
         }
     }
 
     @Test
+    fun `test that uiState shows Cloud drive as the location when the parent cannot be read`() =
+        runTest {
+            whenever(getParentNodeUseCase(any())).thenThrow(RuntimeException())
+
+            underTest.uiState.test {
+                assertThat(awaitLoaded().items.first().location)
+                    .isEqualTo(LocalizedText.StringRes(sharedR.string.general_section_cloud_drive))
+            }
+        }
+
+    @Test
     fun `test that uiState is empty and loaded when monitoring fails`() = runTest {
-        whenever(monitorSortedPinnedHomeItemsUseCase()).thenReturn(flow { throw RuntimeException() })
+        whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flow { throw RuntimeException() })
 
         underTest.uiState.test {
             assertThat(awaitLoaded().items).isEmpty()
         }
-    }
-
-    @Test
-    fun `test that updateSortConfiguration persists the mapped field and direction`() = runTest {
-        underTest.updateSortConfiguration(
-            NodeSortConfiguration(NodeSortOption.Created, SortDirection.Ascending)
-        )
-
-        verify(setPinnedItemsSortUseCase)
-            .invoke(PinnedHomeItemsSortField.DateAdded, SortDirection.Ascending)
-    }
-
-    @Test
-    fun `test that updateSortConfiguration does not crash when persisting fails`() = runTest {
-        whenever(setPinnedItemsSortUseCase(any(), any())).thenThrow(RuntimeException())
-
-        underTest.updateSortConfiguration(
-            NodeSortConfiguration(NodeSortOption.Name, SortDirection.Ascending)
-        )
-
-        verify(setPinnedItemsSortUseCase).invoke(PinnedHomeItemsSortField.Name, SortDirection.Ascending)
-    }
-
-    @Test
-    fun `test that changeViewType switches list to grid`() = runTest {
-        underTest.uiState.test { awaitLoaded() }
-
-        underTest.changeViewType()
-
-        verify(setViewTypeUseCase).invoke(ViewType.GRID)
-    }
-
-    @Test
-    fun `test that changeViewType switches grid to list`() = runTest {
-        viewType.value = ViewType.GRID
-        underTest.uiState.test { awaitLoaded() }
-
-        underTest.changeViewType()
-
-        verify(setViewTypeUseCase).invoke(ViewType.LIST)
     }
 
     private suspend fun ReceiveTurbine<PinnedItemsListUiState>.awaitLoaded(): PinnedItemsListUiState {
@@ -196,6 +140,11 @@ class PinnedItemsListViewModelTest {
             item = awaitItem()
         }
         return item
+    }
+
+    private fun folderNode(handle: Long, name: String) = mock<FolderNode> {
+        on { this.id } doReturn NodeId(handle)
+        on { this.name } doReturn name
     }
 
     private fun pinnedItem(
@@ -214,5 +163,9 @@ class PinnedItemsListViewModelTest {
             isAccessible = isAccessible,
             node = node,
         )
+    }
+
+    companion object {
+        private const val ROOT_HANDLE = 10L
     }
 }

@@ -78,6 +78,17 @@ class MonitorPinnedHomeItemsUseCaseTest {
     }
 
     @Test
+    fun `test that invoke orders the items by position`() = runTest {
+        val second = pinnedItem(NodeId(2L), position = 1)
+        val first = pinnedItem(pinnedId, position = 0)
+        whenever(pinnedItemsRepository.getPinnedItems()).thenReturn(listOf(second, first))
+
+        underTest().test {
+            assertThat(awaitItem()).containsExactly(first, second).inOrder()
+        }
+    }
+
+    @Test
     fun `test that invoke emits the items again when the pinned items attribute changes`() =
         runTest {
             whenever(pinnedItemsRepository.getPinnedItems()).thenReturn(firstRead, secondRead)

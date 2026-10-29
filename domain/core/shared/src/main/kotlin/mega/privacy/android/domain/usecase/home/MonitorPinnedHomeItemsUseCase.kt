@@ -40,7 +40,7 @@ class MonitorPinnedHomeItemsUseCase @Inject constructor(
                 .filter { update -> update.changes.keys.any { it.id in pinnedIds.value } }
                 .map { },
         ).conflate().collect {
-            val items = pinnedItemsRepository.getPinnedItems()
+            val items = pinnedItemsRepository.getPinnedItems().sortedBy { it.position }
             pinnedIds.value = items.mapTo(HashSet()) { it.nodeId }
             emit(items)
         }

@@ -462,8 +462,6 @@ internal fun NodeSortOption.trackAnalyticsEvent() {
         NodeSortOption.Size -> SortBySizeMenuItemEvent
         NodeSortOption.ShareCreated -> SortByShareCreationMenuItemEvent
         NodeSortOption.LinkCreated -> SortByLinkCreationMenuItemEvent
-        // Cloud Drive does not offer Custom order, so Custom has no analytics event.
-        NodeSortOption.Custom -> return
     }
 
     Analytics.tracker.trackEvent(event)

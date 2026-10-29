@@ -2,63 +2,36 @@ package mega.privacy.mobile.home.presentation.pinned
 
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
+import mega.android.core.ui.model.LocalizedText
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.SortDirection
-import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFolderNode
-import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
-import mega.privacy.android.shared.nodes.model.NodeSortOption
-import mega.privacy.mobile.home.presentation.home.widget.pinned.PinnedItemUiItem
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
- * Screenshot tests for the pinned items screen: the list under Custom order with drag handles,
- * the list under Name order without them, the grid, and the loading skeleton.
+ * Screenshot tests for the pinned items screen: the list with an inaccessible row, and the
+ * loading skeleton.
  */
 class PinnedItemsScreenScreenshotTest {
 
     @PreviewTest
     @CombinedThemePreviews
     @Composable
-    fun PinnedItemsListCustomOrder() {
+    fun PinnedItemsList() {
         AndroidThemeForPreviews {
             PinnedItemsScreen(
-                uiState = state(sortOption = NodeSortOption.Custom),
+                uiState = PinnedItemsListUiState(
+                    items = listOf(
+                        item(1L, "Clients", LocalizedText.StringRes(sharedR.string.general_section_cloud_drive)),
+                        item(2L, "Billing Invoices", LocalizedText.StringRes(sharedR.string.general_title_incoming_shares)),
+                        item(3L, "Yūko Tsushima - Territory of light", LocalizedText.Literal("Books")),
+                        item(4L, "Expenses Archive", LocalizedText.Literal("Documents"), isAccessible = false),
+                    ),
+                    isLoading = false,
+                ),
                 onItemClicked = {},
-                onSortOptionSelected = {},
-                onChangeViewTypeClick = {},
-                onBack = {},
-            )
-        }
-    }
-
-    @PreviewTest
-    @CombinedThemePreviews
-    @Composable
-    fun PinnedItemsListByName() {
-        AndroidThemeForPreviews {
-            PinnedItemsScreen(
-                uiState = state(sortOption = NodeSortOption.Name),
-                onItemClicked = {},
-                onSortOptionSelected = {},
-                onChangeViewTypeClick = {},
-                onBack = {},
-            )
-        }
-    }
-
-    @PreviewTest
-    @CombinedThemePreviews
-    @Composable
-    fun PinnedItemsGrid() {
-        AndroidThemeForPreviews {
-            PinnedItemsScreen(
-                uiState = state(sortOption = NodeSortOption.Custom, viewType = ViewType.GRID),
-                onItemClicked = {},
-                onSortOptionSelected = {},
-                onChangeViewTypeClick = {},
                 onBack = {},
             )
         }
@@ -72,30 +45,21 @@ class PinnedItemsScreenScreenshotTest {
             PinnedItemsScreen(
                 uiState = PinnedItemsListUiState(isLoading = true),
                 onItemClicked = {},
-                onSortOptionSelected = {},
-                onChangeViewTypeClick = {},
                 onBack = {},
             )
         }
     }
 
-    private fun state(sortOption: NodeSortOption, viewType: ViewType = ViewType.LIST) =
-        PinnedItemsListUiState(
-            items = listOf(
-                item(1L, "Clients"),
-                item(2L, "Billing Invoices"),
-                item(3L, "Yūko Tsushima - Territory of light"),
-                item(4L, "Expenses Archive", isAccessible = false),
-            ),
-            sortConfiguration = NodeSortConfiguration(sortOption, SortDirection.Ascending),
-            currentViewType = viewType,
-            isLoading = false,
-        )
-
-    private fun item(id: Long, name: String, isAccessible: Boolean = true) = PinnedItemUiItem(
+    private fun item(
+        id: Long,
+        name: String,
+        location: LocalizedText,
+        isAccessible: Boolean = true,
+    ) = PinnedItemsListItem(
         nodeId = NodeId(id),
         node = previewTypedFolderNode(id = id, name = name),
         iconRes = IconPackR.drawable.ic_folder_medium_solid,
+        location = location,
         isAccessible = isAccessible,
     )
 }

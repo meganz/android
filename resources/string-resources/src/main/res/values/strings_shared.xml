@@ -2908,8 +2908,6 @@
     </plurals>
     <!-- Sort parameter label indicating the sort option for nodes based on the last accessed timestamp -->
     <string name="node_sort_option_last_accessed_label">Date</string>
-    <!-- Sort option label for the order the user arranged the items in themselves, for example by dragging pinned Home items -->
-    <string name="node_sort_option_custom_order_label">Custom order</string>
     <!-- Generic more options text tooltip for menu items -->
     <string name="more_options">More options</string>
     <!-- Title of the confirmation dialog to confirm the removal of selected items from the viewed links history -->
@@ -4791,8 +4789,10 @@
     </plurals>
     <!-- Home widget section header for the files and folders the user pinned to Home -->
     <string name="home_widget_pinned_section_header">Pinned items</string>
-    <!-- Empty state message for the pinned items home widget, shown above the "Choose files & folders" link -->
-    <string name="home_widget_pinned_empty_state">Your pinned files and folders</string>
+    <!-- Empty state message for the pinned items home widget, shown above the "Add pin" link -->
+    <string name="home_widget_pinned_empty_state">Pin the files and folders you use most</string>
+    <!-- Link in the empty state of the pinned items home widget and button on the Pinned items page; opens the picker to choose files and folders to pin to Home -->
+    <string name="home_pinned_add_pin">Add pin</string>
     <!-- Edit profile screen: title of the section where the user can back up the recovery key -->
     <string name="edit_profile_recovery_key_title">Recovery key</string>
     <!-- Edit profile screen: text below the recovery key title. It reminds the user that MEGA cannot reset a forgotten password, so the user must back up the recovery key -->

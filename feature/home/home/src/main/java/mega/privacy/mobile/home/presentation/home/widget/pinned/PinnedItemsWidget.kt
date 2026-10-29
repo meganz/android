@@ -155,7 +155,7 @@ internal fun PinnedItemsView(
                 text = stringResource(sharedR.string.home_widget_pinned_empty_state),
                 illustration = R.drawable.illustration_pinned_items,
                 action = HomeWidgetEmptyAction(
-                    text = stringResource(sharedR.string.home_pinned_choose_files_and_folders),
+                    text = stringResource(sharedR.string.home_pinned_add_pin),
                     onClick = onChooseItemsClicked,
                 ),
                 modifier = Modifier.testTag(PINNED_ITEMS_EMPTY_TEST_TAG),

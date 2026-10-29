@@ -44,8 +44,6 @@ fun EntryProviderScope<NavKey>.pinnedItemsScreen(
                     else -> Unit
                 }
             },
-            onSortOptionSelected = viewModel::updateSortConfiguration,
-            onChangeViewTypeClick = viewModel::changeViewType,
             onBack = navigationHandler::back,
         )
 
