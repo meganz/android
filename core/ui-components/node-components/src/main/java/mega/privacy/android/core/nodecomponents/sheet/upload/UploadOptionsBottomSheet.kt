@@ -12,6 +12,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -22,9 +23,14 @@ import mega.android.core.ui.components.sheets.MegaModalBottomSheetBackground
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
+import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.CloudDriveCaptureMenuToolbarEvent
+import mega.privacy.mobile.analytics.event.CloudDriveImportFromAnotherCloudMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.CloudDriveNewFolderMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.CloudDriveNewTextFileMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.CloudDriveScanDocumentMenuToolbarEvent
@@ -34,6 +40,9 @@ import mega.privacy.mobile.analytics.event.OpenLinkMenuItemEvent
 
 /**
  * Material 3 bottom sheet for home FAB options.
+ *
+ * @param onImportFromAnotherCloudClicked Opens the migration tool. When it is null, the sheet does
+ * not show the "Import from another cloud" item, because only the Cloud Drive supports it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,6 +56,7 @@ fun UploadOptionsBottomSheet(
     onOpenLinkClicked: () -> Unit,
     onDismissSheet: () -> Unit,
     modifier: Modifier = Modifier,
+    onImportFromAnotherCloudClicked: (() -> Unit)? = null,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
 ) {
     MegaModalBottomSheet(
@@ -85,6 +95,20 @@ fun UploadOptionsBottomSheet(
                     onDismissSheet()
                 },
             )
+            if (onImportFromAnotherCloudClicked != null) {
+                FeatureFlagGate(feature = ApiFeatures.MigrationTool) {
+                    UploadOptionItem(
+                        text = stringResource(id = sharedR.string.upload_bottom_sheet_action_import_from_another_cloud),
+                        icon = IconPack.Medium.Thin.Outline.Cloud,
+                        testTag = TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION,
+                        onClick = {
+                            Analytics.tracker.trackEvent(CloudDriveImportFromAnotherCloudMenuToolbarEvent)
+                            onImportFromAnotherCloudClicked()
+                            onDismissSheet()
+                        },
+                    )
+                }
+            }
             UploadOptionItem(
                 text = stringResource(id = sharedR.string.upload_bottom_sheet_action_menu_scan_document),
                 icon = IconPack.Medium.Thin.Outline.FileScan,
@@ -143,17 +167,20 @@ fun UploadOptionsBottomSheet(
 @CombinedThemePreviews
 @Composable
 private fun CreateNewNodeBottomSheetPreview() {
-    AndroidThemeForPreviews {
-        UploadOptionsBottomSheet(
-            onUploadFilesClicked = {},
-            onUploadFolderClicked = {},
-            onScanDocumentClicked = {},
-            onCaptureClicked = {},
-            onNewFolderClicked = {},
-            onNewTextFileClicked = {},
-            onOpenLinkClicked = {},
-            onDismissSheet = {},
-        )
+    CompositionLocalProvider(LocalFeatureFlagResolver provides FeatureFlagResolver { true }) {
+        AndroidThemeForPreviews {
+            UploadOptionsBottomSheet(
+                onUploadFilesClicked = {},
+                onUploadFolderClicked = {},
+                onScanDocumentClicked = {},
+                onCaptureClicked = {},
+                onNewFolderClicked = {},
+                onNewTextFileClicked = {},
+                onOpenLinkClicked = {},
+                onDismissSheet = {},
+                onImportFromAnotherCloudClicked = {},
+            )
+        }
     }
 }
 
@@ -162,6 +189,8 @@ internal const val TEST_TAG_UPLOAD_FILES_ACTION =
     "$TEST_TAG_UPLOAD_OPTIONS_SHEET:upload_files_action"
 internal const val TEST_TAG_UPLOAD_FOLDER_ACTION =
     "$TEST_TAG_UPLOAD_OPTIONS_SHEET:upload_folder_action"
+internal const val TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION =
+    "$TEST_TAG_UPLOAD_OPTIONS_SHEET:import_from_another_cloud_action"
 internal const val TEST_TAG_SCAN_DOCUMENT_ACTION =
     "$TEST_TAG_UPLOAD_OPTIONS_SHEET:scan_document_action"
 internal const val TEST_TAG_CAPTURE_ACTION = "$TEST_TAG_UPLOAD_OPTIONS_SHEET:capture_action"

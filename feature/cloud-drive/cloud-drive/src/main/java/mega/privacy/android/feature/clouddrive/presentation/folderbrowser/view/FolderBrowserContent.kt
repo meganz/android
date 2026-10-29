@@ -55,6 +55,7 @@ import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.model.
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.CloudDriveMediaDiscoveryNavKey
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
+import mega.privacy.android.navigation.destination.MigrationToolNavKey
 import mega.privacy.android.navigation.destination.NewFolderDialogNavKey
 import mega.privacy.android.navigation.destination.NewTextFileDialogNavKey
 import mega.privacy.android.navigation.destination.OpenLinkDialogNavKey
@@ -387,6 +388,9 @@ internal fun FolderBrowserContent(
                     onDismissSheet = {
                         onToggleShowUploadOptionsBottomSheet(false)
                     },
+                    onImportFromAnotherCloudClicked = {
+                        navigationHandler.navigate(MigrationToolNavKey)
+                    }.takeIf { uiState.nodeSourceType == NodeSourceType.CLOUD_DRIVE },
                 )
             }
 
