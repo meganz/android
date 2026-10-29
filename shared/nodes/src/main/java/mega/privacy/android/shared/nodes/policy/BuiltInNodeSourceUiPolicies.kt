@@ -141,7 +141,6 @@ object BuiltInNodeSourceUiPolicies {
             type = NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
             sortOptions = listOf(Name, LastAccessed),
         ),
-        uiPolicy(NodeSourceType.ZIP_BROWSER),
     )
 
     private fun uiPolicy(

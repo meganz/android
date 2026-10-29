@@ -110,8 +110,7 @@ class NodeSourcePolicyModuleTest {
     ) {
         val expected = type != NodeSourceType.FOLDER_LINK &&
                 type != NodeSourceType.FILE_LINK &&
-                type != NodeSourceType.MEDIA_PLAYER_ZIP_FILE &&
-                type != NodeSourceType.ZIP_BROWSER
+                type != NodeSourceType.MEDIA_PLAYER_ZIP_FILE
 
         assertThat(registry[type].tracksOfflineAvailability).isEqualTo(expected)
     }

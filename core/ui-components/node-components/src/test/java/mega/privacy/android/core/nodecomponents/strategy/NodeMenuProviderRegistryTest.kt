@@ -25,12 +25,6 @@ class NodeMenuProviderRegistryTest {
     private val rubbishBinProvider = provider(NodeSourceType.RUBBISH_BIN)
 
     /**
-     * Source types that are companion constants but get their provider from a feature module, so
-     * [NodeOptionsModule] must not contribute one.
-     */
-    private val featureContributedTypes = setOf(NodeSourceType.ZIP_BROWSER)
-
-    /**
      * Reads the constants from the companion with reflection, so that a new built-in constant
      * without a provider fails the tests below.
      */
@@ -38,7 +32,6 @@ class NodeMenuProviderRegistryTest {
         NodeSourceType.Companion::class.java.declaredMethods
             .filter { it.parameterCount == 0 && it.returnType == NodeSourceType::class.java }
             .map { it.invoke(NodeSourceType.Companion) as NodeSourceType }
-            .filterNot { it in featureContributedTypes }
 
     /**
      * Creates every provider that [NodeOptionsModule] contributes. Each bound provider is created

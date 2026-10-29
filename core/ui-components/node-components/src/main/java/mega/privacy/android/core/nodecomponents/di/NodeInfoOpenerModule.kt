@@ -65,6 +65,5 @@ object NodeInfoOpenerModule {
         NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
         NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
         NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
-        NodeSourceType.ZIP_BROWSER,
     )
 }

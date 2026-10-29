@@ -18,6 +18,7 @@ dependencies {
     // Testing dependencies
     testImplementation(testlib.bundles.unit.test)
     testImplementation(lib.bundles.unit.test)
+    testImplementation(lib.kotlin.serialisation)
     testImplementation(platform(testlib.junit5.bom))
     testImplementation(testlib.bundles.junit5.api)
     testRuntimeOnly(testlib.junit.jupiter.engine)

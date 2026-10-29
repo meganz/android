@@ -22,7 +22,9 @@ dependencies {
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:ui-components:node-components"))
     implementation(project(":navigation"))
+    implementation(project(":shared:nodes"))
     implementation(project(":domain:core:shared"))
+    implementation(project(":domain:feature:zipbrowser"))
     implementation(project(":resources:icon-pack"))
     implementation(project(":resources:string-resources"))
     implementation(androidx.navigation3.runtime)
@@ -33,6 +35,7 @@ dependencies {
 
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))
+    testImplementation(project(":domain:feature:node"))
     testImplementation(platform(testlib.junit5.bom))
     testImplementation(testlib.bundles.ui.test)
     testImplementation(testlib.bundles.unit.test)

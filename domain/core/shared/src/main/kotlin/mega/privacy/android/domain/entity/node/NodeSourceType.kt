@@ -164,10 +164,5 @@ class NodeSourceType(val value: String) {
          * When node source is Continue Where Left Off
          */
         val CONTINUE_WHERE_LEFT_OFF = NodeSourceType("CONTINUE_WHERE_LEFT_OFF")
-
-        /**
-         * When node source is an entry inside an archive being browsed
-         */
-        val ZIP_BROWSER = NodeSourceType("ZIP_BROWSER")
     }
 }

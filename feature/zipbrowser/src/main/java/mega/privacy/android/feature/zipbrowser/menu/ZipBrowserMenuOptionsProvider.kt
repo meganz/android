@@ -7,6 +7,7 @@ import mega.privacy.android.core.nodecomponents.menu.provider.NodeMenuOptionsPro
 import mega.privacy.android.core.nodecomponents.model.NodeBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.model.NodeSelectionMenuItem
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
 import javax.inject.Inject
 
 /**

@@ -72,6 +72,5 @@ object NodeOptionsNodeLoaderModule {
         NodeSourceType.VERSIONS,
         NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
         NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
-        NodeSourceType.ZIP_BROWSER,
     )
 }
