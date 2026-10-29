@@ -128,8 +128,14 @@ private val BottomBarSlideDistance = 100.dp
 
 /** Docked formatting toolbar height (40dp slot plus 4dp padding): the editor viewport ends above it. */
 private val RichToolbarStripHeight = 48.dp
-private val SnackbarBottomBarClearance = 112.dp
-private val SnackbarHorizontalPadding = 16.dp
+/**
+ * 64dp floating toolbar + 16dp toolbar bottom margin + 8dp gap = 88dp. The Snackbar adds its own
+ * 12dp padding, so the visible space between the toolbar and the snackbar is 20dp.
+ */
+private val SnackbarBottomBarClearance = 88.dp
+/** Same values as the MegaSnackbar default padding. */
+private val SnackbarBottomPadding = 12.dp
+private val SnackbarHorizontalPadding = 8.dp
 
 /**
  * Compose screen for viewing and editing text files.
@@ -360,23 +366,31 @@ fun TextEditorScreen(
             && uiState.bottomBarActions.isNotEmpty()
             && !uiState.isLoading
             && !hasError
+    val useRichText = isEditable &&
+            uiState.isWysiwygCapable &&
+            uiState.markdownEditMode == MarkdownEditMode.RichText
+    val showRichToolbar = useRichText && !uiState.isLoading && !hasError
     CompositionLocalProvider(LocalSnackBarHostState provides snackbarHostState) {
         MegaScaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets(0.dp),
             snackbarHost = {
-                MegaSnackbar(
-                    snackBarHostState = snackbarHostState,
-                    safeAreaPadding = if (showBottomBar) {
-                        PaddingValues(
-                            bottom = SnackbarBottomBarClearance,
+                // Keeps the snackbar above the navigation bar and the keyboard, because contentWindowInsets is 0.
+                Box(modifier = Modifier.navigationBarsPadding().imePadding()) {
+                    MegaSnackbar(
+                        snackBarHostState = snackbarHostState,
+                        safeAreaPadding = PaddingValues(
+                            bottom = when {
+                                showBottomBar -> SnackbarBottomBarClearance
+                                // Keeps the snackbar above RichEditToolbar in the content.
+                                showRichToolbar -> RichToolbarStripHeight + SnackbarBottomPadding
+                                else -> SnackbarBottomPadding
+                            },
                             start = SnackbarHorizontalPadding,
                             end = SnackbarHorizontalPadding,
-                        )
-                    } else {
-                        null
-                    },
-                )
+                        ),
+                    )
+                }
             },
             topBar = {
                 CollapsingTopBar(
@@ -465,9 +479,6 @@ fun TextEditorScreen(
                     }
 
                     else -> {
-                        val useRichText = isEditable &&
-                                uiState.isWysiwygCapable &&
-                                uiState.markdownEditMode == MarkdownEditMode.RichText
                         val richDocumentState by viewModel.richDocumentState
                             .collectAsStateWithLifecycle()
                         LaunchedEffect(useRichText) {
