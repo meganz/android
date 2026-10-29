@@ -15,12 +15,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -146,7 +145,7 @@ private fun CustomiseNavigationContent(
     onSave: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var pendingIds by rememberSaveable(saver = PendingIdsSaver) {
+    var pendingIds by rememberSaveable(stateSaver = PendingIdsSaver) {
         mutableStateOf(data.baseArrangement.map { it.id })
     }
     val allItems = remember(data.baseArrangement, data.availableItems) {
@@ -496,9 +495,14 @@ private fun trackItemToggled(id: String, isAdded: Boolean) {
 
 private val NavigationItemRowHeight = 68.dp
 
-private val PendingIdsSaver = listSaver<MutableState<List<String>>, String>(
-    save = { state -> state.value },
-    restore = { restored -> mutableStateOf(restored.toList()) },
+/**
+ * Saves `pendingIds` as an [ArrayList] because `listSaver` saves nothing for an empty list. When
+ * nothing is saved, `rememberSaveable` rebuilds `pendingIds` from `data.baseArrangement`, so the
+ * items that the user switched off are shown as selected again.
+ */
+private val PendingIdsSaver = Saver<List<String>, ArrayList<String>>(
+    save = { ids -> ArrayList(ids) },
+    restore = { saved -> saved },
 )
 
 @CombinedThemePreviews

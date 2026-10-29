@@ -415,6 +415,31 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
+    fun `test that empty pending arrangement survives state restoration when all items are switched off`() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+        restorationTester.setContent {
+            AndroidThemeForPreviews {
+                CustomiseNavigationScreen(
+                    state = dataState(),
+                    onBackPressed = {},
+                    onSave = {},
+                )
+            }
+        }
+        listOf(homeItem, driveItem, mediaItem).forEach {
+            toggleFor(it.id).performScrollTo().performClick()
+        }
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        listOf(homeItem, driveItem, mediaItem).forEach {
+            rowIn(CustomiseNavigationScreenTestTags.AVAILABLE_TO_ADD_CARD, it.id).assertExists()
+            rowIn(CustomiseNavigationScreenTestTags.YOUR_NAVIGATION_CARD, it.id)
+                .assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun `test that an item added event with the mapped section is tracked when a toggle is switched on`() {
         setScreenContent()
 
