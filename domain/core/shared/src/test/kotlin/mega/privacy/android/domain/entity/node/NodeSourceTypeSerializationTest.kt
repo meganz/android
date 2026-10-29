@@ -84,6 +84,5 @@ class NodeSourceTypeSerializationTest {
         "MEDIA_PLAYER_IMAGE_VIEWER" to NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
         "MEDIA_PLAYER_ZIP_FILE" to NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
         "CONTINUE_WHERE_LEFT_OFF" to NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
-        "ZIP_BROWSER" to NodeSourceType.ZIP_BROWSER,
     )
 }
