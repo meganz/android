@@ -9,19 +9,20 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.test.runTest
-import mega.privacy.android.app.interfaces.OnProximitySensorListener
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
-import mega.privacy.android.app.utils.Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.Progress
 import mega.privacy.android.domain.entity.chat.ChatMessageStatus
 import mega.privacy.android.domain.entity.chat.ProximitySensorState
+import mega.privacy.android.domain.entity.chat.VoiceClipAudioUsage
 import mega.privacy.android.domain.entity.chat.messages.VoiceClipMessage
 import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.transfer.TransferEvent
 import mega.privacy.android.domain.usecase.cache.GetCacheFileUseCase
+import mega.privacy.android.domain.usecase.chat.message.GetVoiceClipAudioUsageUseCase
 import mega.privacy.android.domain.usecase.chat.message.UpdateDoesNotExistInMessageUseCase
+import mega.privacy.android.domain.usecase.proximity.KeepScreenOffWhileNearUseCase
+import mega.privacy.android.domain.usecase.proximity.MonitorProximityUseCase
 import mega.privacy.android.domain.usecase.transfers.downloads.DownloadNodeInBatchUseCase
 import org.junit.Rule
 import org.junit.jupiter.api.BeforeEach
@@ -34,8 +35,10 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -72,7 +75,10 @@ class VoiceClipMessageViewModelTest {
     private val cacheFile: File = mock()
     private val getCacheFileUseCase: GetCacheFileUseCase = mock()
     private val downloadNodeInBatchUseCase: DownloadNodeInBatchUseCase = mock()
-    private val rtcAudioManagerGateway: RTCAudioManagerGateway = mock()
+    private val monitorProximityUseCase = mock<MonitorProximityUseCase>()
+    private val keepScreenOffWhileNearUseCase = mock<KeepScreenOffWhileNearUseCase>()
+    private val getVoiceClipAudioUsageUseCase = mock<GetVoiceClipAudioUsageUseCase>()
+    private lateinit var proximityFlow: MutableSharedFlow<ProximitySensorState>
     private val voiceClipPlayResultFlow: MutableSharedFlow<VoiceClipPlayState> = MutableSharedFlow()
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper = mock()
     private val updateDoesNotExistInMessageUseCase =
@@ -92,8 +98,11 @@ class VoiceClipMessageViewModelTest {
             voiceClipPlayer,
             durationInSecondsTextMapper,
             updateDoesNotExistInMessageUseCase,
-            rtcAudioManagerGateway
+            monitorProximityUseCase,
+            keepScreenOffWhileNearUseCase,
+            getVoiceClipAudioUsageUseCase,
         )
+        proximityFlow = MutableSharedFlow()
         whenever(getCacheFileUseCase(any(), any())).thenReturn(cacheFile)
         whenever(
             downloadNodeInBatchUseCase(
@@ -108,12 +117,10 @@ class VoiceClipMessageViewModelTest {
             on { length() }.thenReturn(voiceClipMessage.size)
         }
         whenever(durationInSecondsTextMapper(anyOrNull())).thenReturn(mockTimestamp)
-        whenever(
-            rtcAudioManagerGateway.createOrUpdateAudioManager(
-                true,
-                AUDIO_MANAGER_PLAY_VOICE_CLIP
-            )
-        ).thenAnswer { }
+        whenever(monitorProximityUseCase()).thenReturn(proximityFlow)
+        getVoiceClipAudioUsageUseCase.stub {
+            onBlocking { invoke(any()) }.thenReturn(VoiceClipAudioUsage.Media)
+        }
     }
 
     @BeforeEach
@@ -124,7 +131,9 @@ class VoiceClipMessageViewModelTest {
             voiceClipPlayer = voiceClipPlayer,
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             updateDoesNotExistInMessageUseCase = updateDoesNotExistInMessageUseCase,
-            rtcAudioManagerGateway = rtcAudioManagerGateway
+            monitorProximityUseCase = monitorProximityUseCase,
+            keepScreenOffWhileNearUseCase = keepScreenOffWhileNearUseCase,
+            getVoiceClipAudioUsageUseCase = getVoiceClipAudioUsageUseCase,
         )
     }
 
@@ -257,7 +266,7 @@ class VoiceClipMessageViewModelTest {
         initUiStateFlow()
         setCacheFileExists()
         whenever(
-            voiceClipPlayer.play(any(), any(), any())
+            voiceClipPlayer.play(any(), any(), any(), any())
         ).thenReturn(voiceClipPlayResultFlow)
         whenever(voiceClipPlayer.getCurrentPosition(msgId)).thenReturn(0)
         underTest.addVoiceClip(voiceClipMessage)
@@ -313,7 +322,7 @@ class VoiceClipMessageViewModelTest {
             initUiStateFlow()
             setCacheFileExists()
             whenever(
-                voiceClipPlayer.play(any(), any(), any())
+                voiceClipPlayer.play(any(), any(), any(), any())
             ).thenAnswer { throw RuntimeException("voice clip play exception") }
             whenever(voiceClipPlayer.getCurrentPosition(msgId)).thenReturn(0)
             underTest.addVoiceClip(voiceClipMessage)
@@ -372,66 +381,95 @@ class VoiceClipMessageViewModelTest {
         }
 
     @Test
-    fun `test that start proximity sensor`() = runTest {
-        val msgId = 100L
-        initUiStateFlow()
-        testScheduler.advanceUntilIdle()
-        underTest.startProximitySensor(msgId)
-        verify(rtcAudioManagerGateway).createOrUpdateAudioManager(
-            true,
-            AUDIO_MANAGER_PLAY_VOICE_CLIP
-        )
-    }
+    fun `test that onPlayOrPauseClicked plays as media and keeps the screen off near the ear`() =
+        runTest {
+            startPlaying()
+
+            verify(voiceClipPlayer).play(
+                key = voiceClipMessage.msgId,
+                path = ABSOLUTE_PATH,
+                pos = 0,
+                usage = VoiceClipAudioUsage.Media,
+            )
+            verify(getVoiceClipAudioUsageUseCase).invoke(isNearEar = false)
+            verify(keepScreenOffWhileNearUseCase).invoke()
+            assertThat(proximityFlow.subscriptionCount.value).isEqualTo(1)
+        }
 
     @Test
-    fun `test that start proximity sensor when is near`() {
-        val msgId = 100L
-        whenever(rtcAudioManagerGateway.startProximitySensor(any())).thenAnswer {
-            (it.arguments[0] as OnProximitySensorListener).needToUpdate(true)
-            runTest {
-                initUiStateFlow()
-                testScheduler.advanceUntilIdle()
-                underTest.startProximitySensor(msgId)
-
-                underTest.getUiStateFlow(msgId).test {
-                    assertThat(awaitItem().proximitySensorState).isEqualTo(ProximitySensorState.Near)
-                }
+    fun `test that onPlayOrPauseClicked restarts the voice clip as voice communication when the phone is near the ear`() =
+        runTest {
+            getVoiceClipAudioUsageUseCase.stub {
+                onBlocking { invoke(true) }.thenReturn(VoiceClipAudioUsage.VoiceCommunication)
             }
+            whenever(voiceClipPlayer.getCurrentPosition(voiceClipMessage.msgId)).thenReturn(1200)
+            startPlaying()
+
+            proximityFlow.emit(ProximitySensorState.Near)
+
+            verify(voiceClipPlayer).play(
+                key = voiceClipMessage.msgId,
+                path = ABSOLUTE_PATH,
+                pos = 1200,
+                usage = VoiceClipAudioUsage.VoiceCommunication,
+            )
         }
-    }
 
     @Test
-    fun `test that start proximity sensor when is far`() {
-        val msgId = 100L
-        whenever(rtcAudioManagerGateway.startProximitySensor(any())).thenAnswer {
-            (it.arguments[0] as OnProximitySensorListener).needToUpdate(false)
-            runTest {
-                whenever(voiceClipPlayer.isPlaying(msgId)).thenReturn(true)
-                whenever(underTest.getUiStateFlow(msgId).value.proximitySensorState).thenReturn(
-                    ProximitySensorState.Near
-                )
-
-                initUiStateFlow()
-                testScheduler.advanceUntilIdle()
-                underTest.startProximitySensor(msgId)
-
-                underTest.getUiStateFlow(msgId).test {
-                    assertThat(awaitItem().proximitySensorState).isEqualTo(ProximitySensorState.Far)
-                    assertThat(awaitItem().isPaused).isTrue()
-                }
+    fun `test that onPlayOrPauseClicked does not restart the voice clip near the ear when the usage does not change`() =
+        runTest {
+            getVoiceClipAudioUsageUseCase.stub {
+                onBlocking { invoke(any()) }.thenReturn(VoiceClipAudioUsage.VoiceCommunication)
             }
+            startPlaying()
+
+            proximityFlow.emit(ProximitySensorState.Near)
+
+            verify(voiceClipPlayer, times(1)).play(any(), any(), any(), any())
         }
-    }
 
     @Test
-    fun `test that stop proximity sensor updates the sensor state`() = runTest {
-        val msgId = 100L
-        initUiStateFlow()
-        testScheduler.advanceUntilIdle()
-        underTest.stopProximitySensor(msgId)
-        underTest.getUiStateFlow(msgId).test {
-            assertThat(awaitItem().proximitySensorState).isEqualTo(ProximitySensorState.Unknown)
+    fun `test that onPlayOrPauseClicked pauses the voice clip when the phone moves away from the ear`() =
+        runTest {
+            startPlaying()
+
+            proximityFlow.emit(ProximitySensorState.Near)
+            proximityFlow.emit(ProximitySensorState.Far)
+
+            verify(voiceClipPlayer).pause(voiceClipMessage.msgId)
+            assertThat(underTest.getUiStateFlow(voiceClipMessage.msgId).value.isPaused).isTrue()
+            assertThat(proximityFlow.subscriptionCount.value).isEqualTo(0)
         }
+
+    @Test
+    fun `test that onPlayOrPauseClicked does not pause the voice clip when the phone was not near the ear`() =
+        runTest {
+            startPlaying()
+
+            proximityFlow.emit(ProximitySensorState.Far)
+
+            verify(voiceClipPlayer, never()).pause(any())
+        }
+
+    @Test
+    fun `test that onPlayOrPauseClicked stops monitoring the proximity when the voice clip completes`() =
+        runTest {
+            startPlaying()
+
+            voiceClipPlayResultFlow.emit(VoiceClipPlayState.Completed)
+
+            assertThat(proximityFlow.subscriptionCount.value).isEqualTo(0)
+        }
+
+    private suspend fun startPlaying() {
+        val msgId = voiceClipMessage.msgId
+        whenever(voiceClipPlayer.isPlaying(msgId)).thenReturn(false, true)
+        whenever(voiceClipPlayer.play(any(), any(), any(), any())).thenReturn(voiceClipPlayResultFlow)
+        setCacheFileExists()
+        initUiStateFlow()
+        underTest.addVoiceClip(voiceClipMessage).join()
+
+        underTest.onPlayOrPauseClicked(msgId).join()
     }
 
     private fun setCacheFileNotExists() {
@@ -445,7 +483,7 @@ class VoiceClipMessageViewModelTest {
         cacheFile.stub {
             on { exists() }.thenReturn(true)
             on { parent }.thenReturn(cacheFileParentPath)
-            on { absolutePath }.thenReturn("absolute path")
+            on { absolutePath }.thenReturn(ABSOLUTE_PATH)
         }
     }
 
@@ -454,5 +492,9 @@ class VoiceClipMessageViewModelTest {
      */
     private fun initUiStateFlow() {
         underTest.getUiStateFlow(voiceClipMessage.msgId)
+    }
+
+    private companion object {
+        const val ABSOLUTE_PATH = "absolute path"
     }
 }

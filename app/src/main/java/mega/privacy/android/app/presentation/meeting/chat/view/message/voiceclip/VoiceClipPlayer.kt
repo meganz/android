@@ -1,5 +1,6 @@
 package mega.privacy.android.app.presentation.meeting.chat.view.message.voiceclip
 
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import mega.privacy.android.domain.entity.chat.VoiceClipAudioUsage
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import javax.inject.Inject
 
@@ -71,9 +73,16 @@ class VoiceClipPlayer @Inject constructor(
      * @param key
      * @param path absolute file path of the voice clip
      * @param pos set this position to start playing. Default is 0 meaning start from beginning.
+     * @param usage The kind of audio that the voice clip plays as. The platform chooses the output
+     * device from it.
      * @return a flow of [VoiceClipPlayState] to monitor the play state and progress
      */
-    fun play(key: Long, path: String, pos: Int = 0): Flow<VoiceClipPlayState> =
+    fun play(
+        key: Long,
+        path: String,
+        pos: Int = 0,
+        usage: VoiceClipAudioUsage,
+    ): Flow<VoiceClipPlayState> =
         callbackFlow {
             val onPreparedListener = MediaPlayer.OnPreparedListener {
                 trySend(VoiceClipPlayState.Prepared)
@@ -95,6 +104,7 @@ class VoiceClipPlayer @Inject constructor(
             getMediaPlayer(key).setOnPreparedListener(onPreparedListener)
 
             getMediaPlayer(key).reset()
+            getMediaPlayer(key).setAudioAttributes(audioAttributes(usage))
             getMediaPlayer(key).setDataSource(path)
             trySend(VoiceClipPlayState.Idle)
             getMediaPlayer(key).prepare()
@@ -104,6 +114,17 @@ class VoiceClipPlayer @Inject constructor(
                 getMediaPlayer(key).reset()
             }
         }.flowOn(ioDispatcher)
+
+    private fun audioAttributes(usage: VoiceClipAudioUsage): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(
+                when (usage) {
+                    VoiceClipAudioUsage.Media -> AudioAttributes.USAGE_MEDIA
+                    VoiceClipAudioUsage.VoiceCommunication -> AudioAttributes.USAGE_VOICE_COMMUNICATION
+                }
+            )
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
 
     private fun removeCallbacks(key: Long) {
         getMediaPlayer(key).setOnCompletionListener(null)

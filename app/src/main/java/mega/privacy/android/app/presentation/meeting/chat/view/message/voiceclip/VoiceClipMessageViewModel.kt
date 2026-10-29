@@ -3,24 +3,29 @@ package mega.privacy.android.app.presentation.meeting.chat.view.message.voicecli
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
-import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
 import mega.privacy.android.app.utils.CacheFolderManager
-import mega.privacy.android.app.utils.Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP
+import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
 import mega.privacy.android.domain.entity.Progress
 import mega.privacy.android.domain.entity.chat.ChatMessageStatus
 import mega.privacy.android.domain.entity.chat.ProximitySensorState
+import mega.privacy.android.domain.entity.chat.VoiceClipAudioUsage
 import mega.privacy.android.domain.entity.chat.messages.VoiceClipMessage
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.transfer.TransferAppData
 import mega.privacy.android.domain.usecase.cache.GetCacheFileUseCase
+import mega.privacy.android.domain.usecase.chat.message.GetVoiceClipAudioUsageUseCase
 import mega.privacy.android.domain.usecase.chat.message.UpdateDoesNotExistInMessageUseCase
+import mega.privacy.android.domain.usecase.proximity.KeepScreenOffWhileNearUseCase
+import mega.privacy.android.domain.usecase.proximity.MonitorProximityUseCase
 import mega.privacy.android.domain.usecase.transfers.downloads.DownloadNodeInBatchUseCase
 import timber.log.Timber
 import java.io.File
@@ -42,12 +47,19 @@ class VoiceClipMessageViewModel @Inject constructor(
     private val voiceClipPlayer: VoiceClipPlayer,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val updateDoesNotExistInMessageUseCase: UpdateDoesNotExistInMessageUseCase,
-    private val rtcAudioManagerGateway: RTCAudioManagerGateway
+    private val monitorProximityUseCase: MonitorProximityUseCase,
+    private val keepScreenOffWhileNearUseCase: KeepScreenOffWhileNearUseCase,
+    private val getVoiceClipAudioUsageUseCase: GetVoiceClipAudioUsageUseCase,
 ) : ViewModel() {
 
     // key: msgId, value: ui state flow
     private val _uiStateFlowMap: ConcurrentHashMap<Long, MutableStateFlow<VoiceClipMessageUiState>> =
         ConcurrentHashMap()
+
+    private var playbackJob: Job? = null
+    private var playbackUsage: VoiceClipAudioUsage? = null
+    private var proximityJob: Job? = null
+    private var proximityState = ProximitySensorState.Unknown
 
     /**
      * Clear resources when view model is destroyed
@@ -225,11 +237,37 @@ class VoiceClipMessageViewModel @Inject constructor(
                     getMutableStateFlow(msgId)?.value?.playProgress?.floatValue ?: 0f
                 val currentPos = (duration * currentProgress).toInt()
                 startProximitySensor(msgId = msgId)
+                startPlayback(
+                    msgId = msgId,
+                    path = voiceClipFile.absolutePath,
+                    pos = currentPos,
+                    usage = getVoiceClipAudioUsageUseCase(
+                        isNearEar = proximityState == ProximitySensorState.Near
+                    ),
+                )
+            }
+        }.onFailure {
+            Timber.e(it)
+            updateDoesNotExists(msgId)
+        }
+    }
 
+    /**
+     * Plays the voice clip in [msgId] from [pos] as [usage]. The previous playback stops first,
+     * because [VoiceClipPlayer] resets the player of a voice clip when its playback stops, and the
+     * reset must not happen after the new playback prepares the same player.
+     */
+    private fun startPlayback(msgId: Long, path: String, pos: Int, usage: VoiceClipAudioUsage) {
+        val previousJob = playbackJob
+        playbackUsage = usage
+        playbackJob = viewModelScope.launch {
+            previousJob?.cancelAndJoin()
+            try {
                 voiceClipPlayer.play(
                     key = msgId,
-                    path = voiceClipFile.absolutePath,
-                    pos = currentPos
+                    path = path,
+                    pos = pos,
+                    usage = usage,
                 ).collect { state ->
                     when (state) {
                         is VoiceClipPlayState.Playing -> {
@@ -250,10 +288,12 @@ class VoiceClipMessageViewModel @Inject constructor(
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e)
+                updateDoesNotExists(msgId)
             }
-        }.onFailure {
-            Timber.e(it)
-            updateDoesNotExists(msgId)
         }
     }
 
@@ -291,7 +331,7 @@ class VoiceClipMessageViewModel @Inject constructor(
     }
 
     private fun updateUiToNormalState(msgId: Long) {
-        stopProximitySensor(msgId)
+        stopProximitySensor()
         getMutableStateFlow(msgId)?.update {
             it.copy(
                 isPlaying = false,
@@ -317,7 +357,7 @@ class VoiceClipMessageViewModel @Inject constructor(
 
     private fun pauseVoiceClip(msgId: Long) {
         Timber.d("Pause voice clip, msgId($msgId)")
-        stopProximitySensor(msgId)
+        stopProximitySensor()
         voiceClipPlayer.pause(msgId)
         getMutableStateFlow(msgId)?.update {
             it.copy(isPlaying = false, isPaused = true)
@@ -325,42 +365,61 @@ class VoiceClipMessageViewModel @Inject constructor(
     }
 
     /**
-     *  Create RTC Audio Manager and start proximity sensor
+     * Monitors the proximity while the voice clip in [msgId] plays. Near the ear, the screen turns
+     * off and the voice clip moves to the earpiece. When the phone moves away from the ear, the
+     * voice clip pauses. The call audio route does not change.
      */
-    fun startProximitySensor(msgId: Long) {
-        Timber.d("Start proximity sensor")
-        rtcAudioManagerGateway.createOrUpdateAudioManager(
-            isSpeakerOn = true,
-            type = AUDIO_MANAGER_PLAY_VOICE_CLIP
-        )
-
-        rtcAudioManagerGateway.startProximitySensor { isNear ->
-            if (!isNear) {
-                if (getMutableStateFlow(msgId)?.value?.proximitySensorState == ProximitySensorState.Near &&
-                    voiceClipPlayer.isPlaying(msgId)
-                ) {
-                    pauseVoiceClip(msgId)
+    private fun startProximitySensor(msgId: Long) {
+        stopProximitySensor()
+        proximityJob = viewModelScope.launch {
+            launch {
+                try {
+                    keepScreenOffWhileNearUseCase()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e)
                 }
             }
+            monitorProximityUseCase()
+                .catch { Timber.e(it) }
+                .collect { onProximityChanged(msgId, it) }
+        }
+    }
 
-            getMutableStateFlow(msgId)?.update {
-                it.copy(proximitySensorState = if (isNear) ProximitySensorState.Near else ProximitySensorState.Far)
+    private suspend fun onProximityChanged(msgId: Long, state: ProximitySensorState) {
+        val wasNear = proximityState == ProximitySensorState.Near
+        proximityState = state
+        if (!voiceClipPlayer.isPlaying(msgId)) return
+        when (state) {
+            ProximitySensorState.Far -> if (wasNear) pauseVoiceClip(msgId)
+            ProximitySensorState.Near -> {
+                val usage = getVoiceClipAudioUsageUseCase(isNearEar = true)
+                if (usage != playbackUsage) restartPlayback(msgId, usage)
             }
+
+            ProximitySensorState.Unknown -> Unit
         }
     }
 
     /**
-     * Unregister proximity sensor and remove RTC Audio manager
-     *
-     * @param msgId
+     * Plays the voice clip in [msgId] again from the current position as [usage], because the
+     * player applies the audio usage only when it prepares the voice clip.
      */
-    fun stopProximitySensor(msgId: Long) {
-        Timber.d("Stop proximity sensor")
-        getMutableStateFlow(msgId)?.update {
-            it.copy(proximitySensorState = ProximitySensorState.Unknown)
-        }
-        rtcAudioManagerGateway.unregisterProximitySensor()
-        rtcAudioManagerGateway.removeRTCAudioManager()
+    private fun restartPlayback(msgId: Long, usage: VoiceClipAudioUsage) {
+        val path = getVoiceClipFile(msgId)?.absolutePath ?: return
+        startPlayback(
+            msgId = msgId,
+            path = path,
+            pos = voiceClipPlayer.getCurrentPosition(msgId),
+            usage = usage,
+        )
+    }
+
+    private fun stopProximitySensor() {
+        proximityJob?.cancel()
+        proximityJob = null
+        proximityState = ProximitySensorState.Unknown
     }
 
     private fun getMutableStateFlow(msgId: Long) = _uiStateFlowMap[msgId]
