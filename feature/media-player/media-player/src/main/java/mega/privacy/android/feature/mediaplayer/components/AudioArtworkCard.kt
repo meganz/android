@@ -52,14 +52,16 @@ internal fun AudioArtworkCard(
     onArtworkLoaded: ((Bitmap?) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    var topBitmap by remember(artwork) { mutableStateOf<Bitmap?>(null) }
-    var thumbnailBitmap by remember(artwork) { mutableStateOf<Bitmap?>(null) }
-
     val topModel = artwork?.artworkUri ?: artwork?.previewData
     val thumbnailModel = artwork?.thumbnailData
 
-    var topSettled by remember(artwork) { mutableStateOf(topModel == null) }
-    var thumbnailSettled by remember(artwork) { mutableStateOf(thumbnailModel == null) }
+    // Keyed per image, not per track: an image whose own model is unchanged never reloads, so a
+    // track-wide key would clear a result that nothing will report again.
+    var topBitmap by remember(topModel) { mutableStateOf<Bitmap?>(null) }
+    var topSettled by remember(topModel) { mutableStateOf(topModel == null) }
+
+    var thumbnailBitmap by remember(thumbnailModel) { mutableStateOf<Bitmap?>(null) }
+    var thumbnailSettled by remember(thumbnailModel) { mutableStateOf(thumbnailModel == null) }
 
     // The sharper image wins once it arrives. A preview and a thumbnail are the same picture at
     // different sizes, so the colour taken from the thumbnail holds when the preview replaces it;

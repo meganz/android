@@ -1,0 +1,193 @@
+package mega.privacy.android.feature.mediaplayer.components
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.asImage
+import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
+import coil3.test.FakeImageLoaderEngine
+import com.google.common.truth.Truth.assertThat
+import mega.android.core.ui.theme.AndroidTheme
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.thumbnail.PreviewRequest
+import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
+import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * The card reports the topmost image it drew, so each source gets a bitmap of its own size and
+ * the reported bitmap names the layer the card settled on.
+ */
+@OptIn(DelicateCoilApi::class)
+@Config(sdk = [34])
+@RunWith(AndroidJUnit4::class)
+class AudioArtworkCardTest {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val thumbnailData = ThumbnailRequest(NodeId(1L))
+    private val previewData = PreviewRequest(NodeId(1L))
+    private val artworkUri = "file:///tags.jpg"
+
+    private val thumbnailBitmap = bitmap(10)
+    private val previewBitmap = bitmap(20)
+
+    private val reported = mutableListOf<Bitmap?>()
+    private var artworkUriRequested = false
+
+    @After
+    fun resetImageLoader() {
+        SingletonImageLoader.reset()
+    }
+
+    @Test
+    fun `test that the card reports the preview when both images load`() {
+        installImageLoader()
+
+        setContent(mutableStateOf(artwork(artworkUri = null)))
+
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === previewBitmap }
+    }
+
+    @Test
+    fun `test that the card reports the thumbnail when the preview fails`() {
+        installImageLoader(previewLoads = false)
+
+        setContent(mutableStateOf(artwork(artworkUri = null)))
+
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === thumbnailBitmap }
+    }
+
+    @Test
+    fun `test that the card reports no bitmap when the track has no artwork`() {
+        installImageLoader()
+
+        setContent(mutableStateOf(null))
+
+        composeTestRule.waitUntil(WAIT_MS) { reported.isNotEmpty() }
+        assertThat(reported.last()).isNull()
+    }
+
+    /**
+     * The thumbnail does not reload when another of the track's images changes, so a card that
+     * discarded its result would have nothing left to report.
+     */
+    @Test
+    fun `test that the card keeps the thumbnail result when the track artwork changes`() {
+        installImageLoader()
+        val state = mutableStateOf<TrackArtwork?>(artwork(artworkUri = null))
+        setContent(state)
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === previewBitmap }
+
+        // Verified by removing it: without this call the card never sees the new artwork.
+        composeTestRule.runOnIdle {
+            state.value = artwork(artworkUri = artworkUri)
+            Snapshot.sendApplyNotifications()
+        }
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === thumbnailBitmap }
+
+        // Again once the artwork has been requested, so the fallback is not read too early.
+        composeTestRule.waitUntil(WAIT_MS) { artworkUriRequested }
+        composeTestRule.waitForIdle()
+        assertThat(reported.last()).isSameInstanceAs(thumbnailBitmap)
+    }
+
+    /**
+     * The other side of the keying. A track with no images composes no loader, so nothing would
+     * overwrite a bitmap held from the previous track and its colour would carry over.
+     */
+    @Test
+    fun `test that the card reports no bitmap once a track with no artwork follows one with it`() {
+        installImageLoader()
+        val state = mutableStateOf<TrackArtwork?>(artwork(artworkUri = null))
+        setContent(state)
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === previewBitmap }
+        val reportsBefore = reported.size
+
+        composeTestRule.runOnIdle {
+            state.value = TrackArtwork(artworkUri = null, thumbnailData = null, previewData = null)
+            Snapshot.sendApplyNotifications()
+        }
+
+        composeTestRule.waitUntil(WAIT_MS) {
+            reported.size > reportsBefore && reported.last() == null
+        }
+    }
+
+    private fun artwork(artworkUri: String?) = TrackArtwork(
+        artworkUri = artworkUri,
+        thumbnailData = thumbnailData,
+        previewData = previewData,
+    )
+
+    private fun setContent(artwork: MutableState<TrackArtwork?>) {
+        composeTestRule.setContent {
+            AndroidTheme(isDark = true) {
+                AudioArtworkCard(
+                    artwork = artwork.value,
+                    isPhaseTwoEnabled = true,
+                    onArtworkLoaded = { reported += it },
+                    modifier = Modifier.size(240.dp),
+                )
+            }
+        }
+    }
+
+    private fun installImageLoader(previewLoads: Boolean = true) {
+        val engine = FakeImageLoaderEngine.Builder()
+            .intercept({ it == thumbnailData }, thumbnailBitmap.asImage())
+            .apply {
+                if (previewLoads) {
+                    intercept({ it == previewData }, previewBitmap.asImage())
+                } else {
+                    intercept(predicate = { it == previewData }, interceptor = ::failure)
+                }
+            }
+            // The tag artwork is the one image that can arrive late, and it is given a failure so
+            // the card has to fall back to what it loaded before.
+            .intercept(
+                predicate = { it == artworkUri },
+                interceptor = { chain ->
+                    artworkUriRequested = true
+                    failure(chain)
+                },
+            )
+            .build()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(ApplicationProvider.getApplicationContext<Context>())
+                .components { add(engine) }
+                .build()
+        )
+    }
+
+    private fun failure(chain: Interceptor.Chain) = ErrorResult(
+        image = null,
+        request = chain.request,
+        throwable = IllegalStateException("Image file is null"),
+    )
+
+    private fun bitmap(size: Int) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+
+    private companion object {
+        // The rule's own default of one second is tight on a loaded machine.
+        const val WAIT_MS = 5_000L
+    }
+}
