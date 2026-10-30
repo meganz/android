@@ -9,6 +9,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.photos.DateCard
 import mega.privacy.android.domain.entity.photos.FilterMediaType
 import mega.privacy.android.domain.entity.photos.MediaListItem
+import mega.privacy.android.domain.entity.photos.MediaListMedia
 import mega.privacy.android.domain.entity.photos.Photo
 import mega.privacy.android.domain.entity.photos.Sort
 import mega.privacy.android.domain.entity.photos.ZoomLevel
@@ -43,6 +44,12 @@ data class CloudDriveMediaDiscoveryUiState(
         get() = sourceNodes
             .filter { it.id.longValue in selectedPhotoIds }
             .toSet()
+
+    /**
+     * Ids of the media in [mediaListItemList], in the order the grid shows them
+     */
+    val displayedMediaIds: List<Long>
+        get() = mediaListItemList.filterIsInstance<MediaListMedia>().map { it.mediaId }
 
     val isInSelectionMode = selectedPhotoIds.isNotEmpty()
     val selectedPhotosCount = selectedPhotoIds.size

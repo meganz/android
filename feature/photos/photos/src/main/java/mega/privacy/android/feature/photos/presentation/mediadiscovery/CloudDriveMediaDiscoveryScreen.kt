@@ -214,7 +214,8 @@ fun CloudDriveMediaDiscoveryRoute(
                     LegacyImageViewerNavKey(
                         nodeHandle = photo.id,
                         parentNodeHandle = -1L,
-                        nodeIds = uiState.sourcePhotos.map { it.id },
+                        nodeIds = uiState.displayedMediaIds,
+                        preserveNodeIdsOrder = true,
                     )
                 )
             }

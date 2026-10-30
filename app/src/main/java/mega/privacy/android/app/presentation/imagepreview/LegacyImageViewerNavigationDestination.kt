@@ -82,7 +82,10 @@ fun EntryProviderScope<NavKey>.legacyImageViewerScreen(
                             imageSource = ImagePreviewFetcherSource.DEFAULT,
                             menuOptionsSource = ImagePreviewMenuSource.DEFAULT,
                             anchorImageNodeId = NodeId(key.nodeHandle),
-                            params = mapOf(DefaultImageNodeFetcher.NODE_IDS to nodeIds.toLongArray()),
+                            params = mapOf(
+                                DefaultImageNodeFetcher.NODE_IDS to nodeIds.toLongArray(),
+                                DefaultImageNodeFetcher.PRESERVE_ORDER to key.preserveNodeIdsOrder,
+                            ),
                         )
                     }
                 }

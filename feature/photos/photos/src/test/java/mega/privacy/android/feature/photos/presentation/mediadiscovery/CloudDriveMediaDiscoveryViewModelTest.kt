@@ -656,6 +656,38 @@ class CloudDriveMediaDiscoveryViewModelTest {
     }
 
     @Test
+    fun `test that displayedMediaIds lists the oldest media first when sort is set to oldest`() =
+        runTest {
+            val now = LocalDateTime.of(2026, 3, 16, 10, 0)
+            val newest = createImagePhoto(id = 1, modificationTime = now)
+            val middle = createVideoPhoto(id = 2, modificationTime = now.minusDays(1))
+            val oldest = createImagePhoto(id = 3, modificationTime = now.minusDays(2))
+            initViewModel()
+            underTest.handleFolderPhotosAndLogic(listOf(middle, newest, oldest))
+
+            underTest.setCurrentSort(Sort.OLDEST)
+
+            underTest.state.test {
+                assertThat(awaitItem().displayedMediaIds).containsExactly(3L, 2L, 1L).inOrder()
+            }
+        }
+
+    @Test
+    fun `test that displayedMediaIds excludes media hidden by the media type filter`() = runTest {
+        val now = LocalDateTime.of(2026, 3, 16, 10, 0)
+        val image = createImagePhoto(id = 1, modificationTime = now)
+        val video = createVideoPhoto(id = 2, modificationTime = now.minusDays(1))
+        initViewModel()
+        underTest.handleFolderPhotosAndLogic(listOf(video, image))
+
+        underTest.setCurrentMediaType(FilterMediaType.IMAGES)
+
+        underTest.state.test {
+            assertThat(awaitItem().displayedMediaIds).containsExactly(1L)
+        }
+    }
+
+    @Test
     fun `test that setCurrentMediaType updates currentMediaType in state`() = runTest {
         initViewModel()
 

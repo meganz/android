@@ -444,11 +444,12 @@ data class LegacyImageViewerNavKey(
     val isInShare: Boolean = false,
     val url: String? = null,
     val bucketId: String? = null,
+    val preserveNodeIdsOrder: Boolean = false,
 ) : NoSessionNavKey.Optional {
     override fun toString() = "LegacyImageViewerNavKey(nodeHandle=$nodeHandle, " +
             "parentNodeHandle=$parentNodeHandle, nodeSourceType=$nodeSourceType, " +
             "nodeIdCount=${nodeIds?.size}, isInShare=$isInShare, hasUrl=${url != null}, " +
-            "hasBucketId=${bucketId != null})"
+            "hasBucketId=${bucketId != null}, preserveNodeIdsOrder=$preserveNodeIdsOrder)"
 }
 
 /**
