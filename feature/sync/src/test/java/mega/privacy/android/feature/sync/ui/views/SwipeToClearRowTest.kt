@@ -97,7 +97,7 @@ internal class SwipeToClearRowTest {
         var swipeCount = 0
         setRow(onClear = { clearCount++ }, onSwipeCleared = { swipeCount++ })
 
-        val actions = composeTestRule.onNodeWithTag(TEST_TAG_SWIPE_TO_CLEAR_ROW)
+        val actions = composeTestRule.onNodeWithText(rowText)
             .fetchSemanticsNode().config[SemanticsActions.CustomActions]
         assertThat(actions.map { it.label }).containsExactly(clearLabel)
         composeTestRule.runOnUiThread { actions.single().action() }
@@ -141,7 +141,7 @@ internal class SwipeToClearRowTest {
                                 clearActionLabel = clearLabel,
                                 onClear = { rows.remove(row) },
                             ) {
-                                Text(text = row)
+                                Text(text = row, modifier = it)
                             }
                         }
                     }
@@ -163,7 +163,7 @@ internal class SwipeToClearRowTest {
             CompositionLocalProvider(LocalHapticFeedback provides hapticFeedback) {
                 AndroidThemeForPreviews {
                     SwipeToClearRow(clearActionLabel = clearLabel, onClear = {}) {
-                        Text(text = rowText)
+                        Text(text = rowText, modifier = it)
                     }
                 }
             }
@@ -192,7 +192,7 @@ internal class SwipeToClearRowTest {
                 onClear = onClear,
                 onSwipeCleared = onSwipeCleared,
             ) {
-                Text(text = rowText)
+                Text(text = rowText, modifier = it)
             }
         }
     }

@@ -6,23 +6,28 @@ import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.UnTypedNode
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.qualifier.SystemTime
 import mega.privacy.android.feature.sync.domain.entity.SolvedIssue
 import mega.privacy.android.feature.sync.domain.entity.StalledIssueResolutionActionType
 import mega.privacy.android.feature.sync.ui.extension.getIcon
 import mega.privacy.android.feature.sync.ui.mapper.stalledissue.ResolutionActionTypeToResolutionNameMapper
 import mega.privacy.android.feature.sync.ui.model.SolvedIssueUiItem
+import mega.privacy.android.feature.sync.ui.progress.item.syncDayOf
 import mega.privacy.android.icon.pack.R as iconPackR
 import timber.log.Timber
+import java.time.ZoneId
 import javax.inject.Inject
 
 internal class SolvedIssueItemMapper @Inject constructor(
     private val fileTypeIconMapper: FileTypeIconMapper,
     private val resolutionActionTypeToResolutionNameMapper: ResolutionActionTypeToResolutionNameMapper,
+    @SystemTime private val currentTimeProvider: () -> Long,
 ) {
 
     operator fun invoke(
         solvedIssue: SolvedIssue,
         nodes: List<UnTypedNode>,
+        zone: ZoneId = ZoneId.systemDefault(),
     ): SolvedIssueUiItem {
         val resolutionType = getResolutionType(solvedIssue.resolutionExplanation)
         val nameAndPathPairs = extractNameAndPathPairs(nodes, solvedIssue.localPaths)
@@ -34,6 +39,10 @@ internal class SolvedIssueItemMapper @Inject constructor(
             localPaths = nameAndPathPairs.map { it.second },
             resolutionExplanation = resolutionActionTypeToResolutionNameMapper(resolutionType),
             icon = icon,
+            id = solvedIssue.id,
+            day = solvedIssue.solvedAt.takeIf { it > 0 }?.let {
+                syncDayOf(epochMillis = it, nowMillis = currentTimeProvider(), zone = zone)
+            },
         )
     }
 

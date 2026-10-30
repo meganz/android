@@ -10,7 +10,11 @@ import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.feature.sync.domain.entity.SolvedIssue
 import mega.privacy.android.feature.sync.domain.entity.StalledIssueResolutionActionType
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCompletedDay
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
+import mega.privacy.android.feature.sync.domain.usecase.progress.GroupSyncCompletedTransfersByDayUseCase
 import mega.privacy.android.feature.sync.ui.mapper.stalledissue.ResolutionActionTypeToResolutionNameMapper
+import mega.privacy.android.feature.sync.ui.progress.completed
 import mega.privacy.android.icon.pack.R as iconPackR
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -24,6 +28,10 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -46,6 +54,7 @@ internal class SolvedIssueItemMapperTest {
         underTest = SolvedIssueItemMapper(
             fileTypeIconMapper = fileTypeIconMapper,
             resolutionActionTypeToResolutionNameMapper = resolutionActionTypeToResolutionNameMapper,
+            currentTimeProvider = { NOW },
         )
     }
 
@@ -386,6 +395,103 @@ internal class SolvedIssueItemMapperTest {
         }
     }
 
+    @Test
+    fun `test that invoke copies the id of the solved issue`() {
+        assertThat(underTest(solved(id = 7), nodes = emptyList(), zone = ZoneOffset.UTC).id)
+            .isEqualTo(7)
+        assertThat(underTest(solved(id = null), nodes = emptyList(), zone = ZoneOffset.UTC).id)
+            .isNull()
+    }
+
+    @Test
+    fun `test that invoke returns today when the issue was solved on the same day`() {
+        val solvedAt = utcMillis(2026, 6, 15, 0, 0)
+
+        val actual = underTest(solved(solvedAt = solvedAt), emptyList(), ZoneOffset.UTC)
+
+        assertThat(actual.day).isEqualTo(SyncCompletedDay.Today)
+    }
+
+    @Test
+    fun `test that invoke returns yesterday when the issue was solved on the day before`() {
+        val solvedAt = utcMillis(2026, 6, 15, 0, 0) - 1
+
+        val actual = underTest(solved(solvedAt = solvedAt), emptyList(), ZoneOffset.UTC)
+
+        assertThat(actual.day).isEqualTo(SyncCompletedDay.Yesterday)
+    }
+
+    @Test
+    fun `test that invoke returns the date when the issue was solved before yesterday`() {
+        val solvedAt = utcMillis(2026, 6, 13, 8, 0)
+
+        val actual = underTest(solved(solvedAt = solvedAt), emptyList(), ZoneOffset.UTC)
+
+        assertThat(actual.day)
+            .isEqualTo(SyncCompletedDay.Date(LocalDate.of(2026, 6, 13).toEpochDay()))
+    }
+
+    @Test
+    fun `test that invoke returns no day when solved at is zero`() {
+        val actual = underTest(solved(solvedAt = 0L), emptyList(), ZoneOffset.UTC)
+
+        assertThat(actual.day).isNull()
+    }
+
+    @Test
+    fun `test that invoke uses the midnight of the given zone when it finds the day`() {
+        val solvedAt = utcMillis(2026, 6, 14, 22, 30)
+
+        assertThat(underTest(solved(solvedAt = solvedAt), emptyList(), BERLIN).day)
+            .isEqualTo(SyncCompletedDay.Today)
+        assertThat(underTest(solved(solvedAt = solvedAt), emptyList(), ZoneOffset.UTC).day)
+            .isEqualTo(SyncCompletedDay.Yesterday)
+    }
+
+    @Test
+    fun `test that invoke gives the same day as the completed transfers grouping for the same instant`() {
+        val grouping = GroupSyncCompletedTransfersByDayUseCase()
+        val instants = listOf(
+            NOW,
+            utcMillis(2026, 6, 15, 0, 0) - 1,
+            utcMillis(2026, 6, 14, 22, 30),
+            utcMillis(2026, 6, 13, 8, 0),
+        )
+        val zones = listOf(ZoneOffset.UTC, BERLIN, ZoneId.of("Pacific/Kiritimati"))
+
+        instants.forEach { instant ->
+            zones.forEach { zone ->
+                val row = completed(tag = 1, direction = SyncTransferDirection.Upload)
+                    .copy(finishedAtMillis = instant)
+                val expected = grouping(listOf(row), NOW, zone).single().first
+
+                val actual = underTest(solved(solvedAt = instant), emptyList(), zone).day
+
+                assertThat(actual).isEqualTo(expected)
+            }
+        }
+    }
+
+    private fun solved(id: Int? = 1, solvedAt: Long = 0L): SolvedIssue {
+        whenever(resolutionActionTypeToResolutionNameMapper(StalledIssueResolutionActionType.RENAME_ALL_ITEMS))
+            .thenReturn("Rename all items")
+        return solvedIssue(id, solvedAt)
+    }
+
+    private fun solvedIssue(id: Int?, solvedAt: Long) = SolvedIssue(
+        syncId = 1L,
+        nodeIds = emptyList(),
+        localPaths = listOf("/storage/emulated/0/DCIM/photo.jpg"),
+        resolutionExplanation = StalledIssueResolutionActionType.RENAME_ALL_ITEMS.name,
+        id = id,
+        solvedAt = solvedAt,
+    )
+
+    private fun utcMillis(year: Int, month: Int, day: Int, hour: Int, minute: Int) =
+        ZonedDateTime.of(year, month, day, hour, minute, 0, 0, ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+
     private fun resolutionActionTypeProvider() = Stream.of(
         Arguments.of(
             StalledIssueResolutionActionType.RENAME_ALL_ITEMS,
@@ -412,4 +518,10 @@ internal class SolvedIssueItemMapperTest {
             ""
         )
     )
+
+    companion object {
+        private val NOW =
+            ZonedDateTime.of(2026, 6, 15, 12, 0, 0, 0, ZoneOffset.UTC).toInstant().toEpochMilli()
+        private val BERLIN: ZoneId = ZoneId.of("Europe/Berlin")
+    }
 }

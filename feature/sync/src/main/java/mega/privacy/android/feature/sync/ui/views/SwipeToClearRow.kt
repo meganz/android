@@ -50,7 +50,8 @@ import kotlin.math.abs
  * dragged past 30% of its width, with a haptic tick when the threshold is crossed.
  *
  * Screen readers get [clearActionLabel] as a custom action that calls [onClear], so the gesture
- * is not the only way. [content] must not be clickable: the custom action sits on the row node.
+ * is not the only way. [content] must not be clickable and must apply the modifier it receives to
+ * its root, so that the action sits on the node that holds the row text.
  *
  * @param onSwipeCleared runs only for the gesture, before [onClear]; the caller reports analytics here
  */
@@ -60,7 +61,7 @@ internal fun SwipeToClearRow(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     onSwipeCleared: () -> Unit = {},
-    content: @Composable () -> Unit,
+    content: @Composable (Modifier) -> Unit,
 ) {
     val currentOnClear by rememberUpdatedState(onClear)
     val currentOnSwipeCleared by rememberUpdatedState(onSwipeCleared)
@@ -139,14 +140,6 @@ internal fun SwipeToClearRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag(TEST_TAG_SWIPE_TO_CLEAR_ROW)
-                .semantics(mergeDescendants = true) {
-                    customActions = listOf(
-                        CustomAccessibilityAction(clearActionLabel) {
-                            currentOnClear()
-                            true
-                        }
-                    )
-                }
                 .onSizeChanged { size ->
                     thresholdPx.floatValue = size.width * DISMISS_THRESHOLD_FRACTION
                 },
@@ -158,7 +151,19 @@ internal fun SwipeToClearRow(
                 surfaceColor = SurfaceColor.PageBackground,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                content()
+                // A content root that sets mergeDescendants keeps the row text in its own merged
+                // node, so an action on this swipe node would not be on the node that holds the
+                // text. The action goes on the content root instead.
+                content(
+                    Modifier.semantics(mergeDescendants = true) {
+                        customActions = listOf(
+                            CustomAccessibilityAction(clearActionLabel) {
+                                currentOnClear()
+                                true
+                            }
+                        )
+                    }
+                )
             }
         }
     }

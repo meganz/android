@@ -1712,6 +1712,12 @@
         <item quantity="one">and %1$s more file waiting</item>
         <item quantity="other">and %1$s more files waiting</item>
     </plurals>
+    <!-- Header of the list of sync issues that still need the user to act, on the progress screen of one sync. -->
+    <string name="sync_progress_issues_needs_attention_header">Needs your attention</string>
+    <!-- Header of the list of sync issues that were fixed, on the progress screen of one sync. -->
+    <string name="sync_progress_issues_resolved_header">Resolved</string>
+    <!-- Second line of a fixed sync issue. %1$s says how it was fixed (for example “Rename all items”). %2$s is the day (for example “Yesterday”). The middle dot may be replaced by the separator of the language. -->
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
     <!-- Text of the button to start a video call -->
     <string name="start_video_call_button_text">Video</string>
     <!-- Text of the button for recording a video -->
