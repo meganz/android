@@ -138,6 +138,7 @@ interface IconPackInterface {
                 val ArrowUpCircle: ImageVector
                 val Bell: ImageVector
                 val BellOff: ImageVector
+                val Calendar01: ImageVector
                 val CalendarArrowRight: ImageVector
                 val Camera: ImageVector
                 val Check: ImageVector
@@ -262,6 +263,7 @@ interface IconPackInterface {
                 val SlashCircle: ImageVector
                 val SlidersHorizontal01: ImageVector
                 val SlidersVertical02: ImageVector
+                val Smartphone: ImageVector
                 val SmartphoneIncoming: ImageVector
                 val Speedometer: ImageVector
                 val Square: ImageVector
@@ -322,6 +324,7 @@ interface IconPackInterface {
                 val Heart: ImageVector
                 val Home: ImageVector
                 val Image01: ImageVector
+                val Info: ImageVector
                 val Link01: ImageVector
                 val Menu01: ImageVector
                 val MessageChatCircle: ImageVector

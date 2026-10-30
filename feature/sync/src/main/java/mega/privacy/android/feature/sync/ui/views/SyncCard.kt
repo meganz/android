@@ -1,36 +1,55 @@
 package mega.privacy.android.feature.sync.ui.views
 
 import android.net.Uri
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.banner.InlineWarningBanner
+import mega.android.core.ui.components.card.RoundCard
+import mega.android.core.ui.components.divider.StrongDivider
 import mega.android.core.ui.components.divider.SubtleDivider
+import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.surface.CardSurface
+import mega.android.core.ui.components.surface.ColumnSurface
 import mega.android.core.ui.components.surface.SurfaceColor
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.SupportColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
@@ -46,6 +65,7 @@ import mega.privacy.android.feature.sync.domain.entity.SyncStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
+import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.original.core.ui.navigation.launchFolderPicker
@@ -87,45 +107,71 @@ internal fun SyncCard(
         isSyncProgressEnabled && sync.syncType in progressSyncTypes && !sync.isLocalRootChangeNeeded
     }
     val panel = cardProgress?.toPanelUi()
-    CardSurface(
-        surfaceColor = SurfaceColor.Surface1,
-        modifier = modifier.clickable { expandClicked() },
-        content = {
-            SyncCardHeader(
-                syncType = sync.syncType,
-                folderPairName = when (sync.syncType) {
-                    SyncType.TYPE_CAMERA_UPLOADS, SyncType.TYPE_MEDIA_UPLOADS -> Path(sync.megaStoragePath).name
-                    else -> sync.folderPairName
+    // Camera Uploads and Media Uploads keep the whole-card tap, so a tap anywhere on the card
+    // expands or collapses it.
+    val headerOnlyToggle = isSyncProgressEnabled && sync.syncType in progressSyncTypes
+    SyncCardSurface(
+        isRestyled = isSyncProgressEnabled,
+        onClick = expandClicked.takeUnless { headerOnlyToggle },
+        modifier = modifier,
+    ) {
+        SyncCardHeader(
+            syncType = sync.syncType,
+            folderPairName = when (sync.syncType) {
+                SyncType.TYPE_CAMERA_UPLOADS, SyncType.TYPE_MEDIA_UPLOADS -> Path(sync.megaStoragePath).name
+                else -> sync.folderPairName
+            },
+            status = sync.status,
+            hasStalledIssues = sync.hasStalledIssues,
+            method = stringResource(id = sync.method),
+            isLocalRootChangeNeeded = sync.isLocalRootChangeNeeded,
+            pausedStatusRes = sync.pausedStatusRes(syncPauseReason),
+            statusLine = cardProgress?.toStatusLine(),
+            isRestyled = isSyncProgressEnabled,
+            expanded = sync.expanded,
+            onHeaderClicked = expandClicked.takeIf { headerOnlyToggle },
+            onInfoClicked = expandClicked,
+        )
+
+        panel?.let {
+            SyncCardProgressPanel(
+                panel = it,
+                onClick = if (it == SyncCardPanelUi.ReviewIssues) {
+                    onReviewIssuesClicked
+                } else {
+                    onProgressPanelClicked
                 },
-                status = sync.status,
-                hasStalledIssues = sync.hasStalledIssues,
-                method = stringResource(id = sync.method),
-                isLocalRootChangeNeeded = sync.isLocalRootChangeNeeded,
-                pausedStatusRes = sync.pausedStatusRes(syncPauseReason),
-                statusLine = cardProgress?.toStatusLine(),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             )
+        }
 
-            panel?.let {
-                SyncCardProgressPanel(
-                    panel = it,
-                    onClick = if (it == SyncCardPanelUi.ReviewIssues) {
-                        onReviewIssuesClicked
-                    } else {
-                        onProgressPanelClicked
-                    },
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+        if (errorRes != null && errorRes != sharedR.string.general_sync_storage_overquota && sync.isLocalRootChangeNeeded.not()) {
+            InlineWarningBanner(
+                body = stringResource(errorRes),
+                showCancelButton = false,
+                modifier = if (isSyncProgressEnabled) {
+                    Modifier.padding(bottom = 16.dp)
+                } else {
+                    Modifier.padding(top = 16.dp)
+                },
+            )
+        }
+
+        AnimatedVisibility(visible = sync.expanded) {
+            if (isSyncProgressEnabled) {
+                SyncCardDetails(
+                    syncType = sync.syncType,
+                    deviceStoragePath = sync.deviceStoragePath,
+                    megaStoragePath = sync.megaStoragePath,
+                    numberOfFiles = sync.numberOfFiles,
+                    numberOfFolders = sync.numberOfFolders,
+                    totalSizeInBytes = sync.totalSizeInBytes,
+                    creationTime = sync.creationTime,
+                    deviceName = deviceName,
+                    onOpenDeviceFolderClicked = onOpenDeviceFolderClicked,
+                    uriPath = sync.uriPath,
                 )
-            }
-
-            if (errorRes != null && errorRes != sharedR.string.general_sync_storage_overquota && sync.isLocalRootChangeNeeded.not()) {
-                InlineWarningBanner(
-                    body = stringResource(errorRes),
-                    showCancelButton = false,
-                    modifier = Modifier.padding(top = 16.dp)
-                )
-            }
-
-            AnimatedVisibility(visible = sync.expanded) {
+            } else {
                 SyncCardDetailedInfo(
                     syncType = sync.syncType,
                     deviceStoragePath = sync.deviceStoragePath,
@@ -139,35 +185,67 @@ internal fun SyncCard(
                     uriPath = sync.uriPath
                 )
             }
+        }
 
-            SyncCardFooter(
-                syncType = sync.syncType,
-                isSyncRunning = sync.status in arrayOf(
-                    SyncStatus.SYNCING, SyncStatus.SYNCED
-                ),
-                hasStalledIssues = sync.hasStalledIssues,
-                pauseRunClicked = pauseRunClicked,
-                removeFolderClicked = removeFolderClicked,
-                issuesInfoClicked = issuesInfoClicked,
-                onOpenMegaFolderClicked = onOpenMegaFolderClicked,
-                onCameraUploadsSettingsClicked = onCameraUploadsSettingsClicked,
-                isLowBatteryLevel = isLowBatteryLevel,
-                isStorageOverQuota = isStorageOverQuota,
-                isError = errorRes != null && errorRes != sharedR.string.general_sync_storage_overquota,
-                expanded = sync.expanded,
-                isLocalRootChangeNeeded = sync.isLocalRootChangeNeeded,
-                onLocalFolderSelected = onLocalFolderSelected,
-                isExclusionsEnabled = isExclusionsEnabled,
-                onExclusionsClicked = onExclusionsClicked,
-                pauseAction = cardProgress?.pauseAction,
-                showsReviewIssues = panel == SyncCardPanelUi.ReviewIssues,
-            )
-        },
-    )
+        SyncCardFooter(
+            syncType = sync.syncType,
+            isSyncRunning = sync.status in arrayOf(
+                SyncStatus.SYNCING, SyncStatus.SYNCED
+            ),
+            hasStalledIssues = sync.hasStalledIssues,
+            pauseRunClicked = pauseRunClicked,
+            removeFolderClicked = removeFolderClicked,
+            issuesInfoClicked = issuesInfoClicked,
+            onOpenMegaFolderClicked = onOpenMegaFolderClicked,
+            onCameraUploadsSettingsClicked = onCameraUploadsSettingsClicked,
+            isLowBatteryLevel = isLowBatteryLevel,
+            isStorageOverQuota = isStorageOverQuota,
+            isError = errorRes != null && errorRes != sharedR.string.general_sync_storage_overquota,
+            expanded = sync.expanded,
+            isLocalRootChangeNeeded = sync.isLocalRootChangeNeeded,
+            onLocalFolderSelected = onLocalFolderSelected,
+            isExclusionsEnabled = isExclusionsEnabled,
+            onExclusionsClicked = onExclusionsClicked,
+            pauseAction = cardProgress?.pauseAction,
+            showsReviewIssues = panel == SyncCardPanelUi.ReviewIssues,
+            isRestyled = isSyncProgressEnabled,
+        )
+    }
 }
 
 /** Camera Uploads and Media Uploads are not SDK syncs, so they never show sync progress. */
 private val progressSyncTypes = setOf(SyncType.TYPE_TWOWAY, SyncType.TYPE_BACKUP)
+
+/**
+ * The restyled card is [RoundCard] because it is the only core-ui container that draws the
+ * design's border token. It has no fill and applies its modifier before its clip, so the fill and
+ * the click go on the inner column, which the clip keeps inside the rounded corners.
+ */
+@Composable
+private fun SyncCardSurface(
+    isRestyled: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (isRestyled) {
+        RoundCard(modifier = modifier) {
+            ColumnSurface(
+                surfaceColor = SurfaceColor.PageBackground,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier),
+                content = content,
+            )
+        }
+    } else {
+        CardSurface(
+            surfaceColor = SurfaceColor.Surface1,
+            modifier = modifier.clickable { onClick?.invoke() },
+            content = content,
+        )
+    }
+}
 
 /**
  * The paused status names the condition holding the sync back, unless the user paused it
@@ -193,88 +271,181 @@ private fun SyncCardHeader(
     @StringRes pausedStatusRes: Int,
     isLocalRootChangeNeeded: Boolean = false,
     statusLine: SyncCardStatusLine? = null,
+    isRestyled: Boolean = false,
+    expanded: Boolean = false,
+    onHeaderClicked: (() -> Unit)? = null,
+    onInfoClicked: () -> Unit = {},
 ) {
-    Row(
-        modifier = Modifier
-            .padding(start = 16.dp, end = 16.dp)
-            .fillMaxWidth()
-    ) {
+    val headerText: @Composable (Modifier) -> Unit = { textModifier ->
+        SyncCardHeaderText(
+            syncType = syncType,
+            folderPairName = folderPairName,
+            status = status,
+            hasStalledIssues = hasStalledIssues,
+            method = method,
+            pausedStatusRes = pausedStatusRes,
+            isLocalRootChangeNeeded = isLocalRootChangeNeeded,
+            statusLine = statusLine,
+            isRestyled = isRestyled,
+            modifier = textModifier,
+        )
+    }
+    if (isRestyled) {
+        val detailsActionLabel = stringResource(
+            if (expanded) sharedR.string.sync_card_details_hide else sharedR.string.sync_card_details_show
+        )
         Row(
-            Modifier
-                .weight(1f)
-                .padding(top = 16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    onHeaderClicked?.let {
+                        Modifier.clickable(onClickLabel = detailsActionLabel, onClick = it)
+                    } ?: Modifier
+                )
+                // The end paddings are 12 dp smaller because the info button's 48 dp touch
+                // target adds 12 dp on each side of its 24 dp icon.
+                .padding(start = 16.dp, top = 16.dp, end = 4.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = when (syncType) {
-                    SyncType.TYPE_BACKUP -> painterResource(id = IconPackR.drawable.ic_folder_backup_medium_solid)
-                    SyncType.TYPE_CAMERA_UPLOADS -> painterResource(id = IconPackR.drawable.ic_folder_camera_uploads_medium_solid)
-                    SyncType.TYPE_MEDIA_UPLOADS -> painterResource(id = IconPackR.drawable.ic_folder_camera_uploads_medium_solid)
-                    else -> painterResource(IconPackR.drawable.ic_folder_sync_medium_solid)
-                },
-                contentDescription = null,
-                modifier = Modifier.padding(end = 8.dp),
+            SyncFolderIcon(syncType = syncType)
+            headerText(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp, end = 4.dp)
             )
-            Column {
-                MegaText(
-                    text = folderPairName,
-                    textColor = TextColor.Primary,
-                    style = AppTheme.typography.titleMedium
-                )
-                if (statusLine != null) {
-                    SyncCardStatusLineIndicator(statusLine)
-                } else {
-                    SyncStatusIndicator(
-                        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
-                        statusText = when {
-                            isLocalRootChangeNeeded -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
-                            hasStalledIssues -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
-                            status == SyncStatus.SYNCING -> when (syncType) {
-                                SyncType.TYPE_CAMERA_UPLOADS,
-                                SyncType.TYPE_MEDIA_UPLOADS,
-                                    -> stringResource(id = sharedR.string.device_center_list_view_item_status_uploading)
-
-                                else -> stringResource(id = sharedR.string.sync_list_sync_state_updating)
-                            }
-
-                            status == SyncStatus.PAUSED -> stringResource(id = pausedStatusRes)
-                            status == SyncStatus.ERROR -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
-                            status == SyncStatus.DISABLED -> stringResource(id = sharedR.string.sync_list_sync_state_disabled)
-                            else -> stringResource(id = sharedR.string.sync_list_sync_state_up_to_date)
-                        },
-                        statusIcon = when {
-                            isLocalRootChangeNeeded -> iconPackR.drawable.ic_x_circle_medium_thin_outline
-                            hasStalledIssues -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
-                            status == SyncStatus.SYNCING -> coreR.drawable.ic_sync_02
-                            status == SyncStatus.PAUSED -> coreR.drawable.ic_pause
-                            status == SyncStatus.ERROR -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
-                            status == SyncStatus.DISABLED -> coreR.drawable.ic_alert_triangle
-                            else -> coreR.drawable.ic_check_circle
-                        },
-                        statusColor = when {
-                            isLocalRootChangeNeeded -> SupportColor.Error
-                            hasStalledIssues -> SupportColor.Error
-                            status == SyncStatus.SYNCING -> SupportColor.Info
-                            status == SyncStatus.PAUSED -> null
-                            status == SyncStatus.ERROR -> SupportColor.Error
-                            status == SyncStatus.DISABLED -> SupportColor.Warning
-                            else -> SupportColor.Success
-                        },
-                    )
-                }
-                MegaText(
-                    text = method,
-                    textColor = TextColor.Secondary,
-                    style = AppTheme.typography.bodySmall,
-                )
+            SyncCardInfoButton(
+                expanded = expanded,
+                contentDescription = detailsActionLabel,
+                onClick = onInfoClicked,
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .padding(start = 16.dp, end = 16.dp)
+                .fillMaxWidth()
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .padding(top = 16.dp)
+            ) {
+                SyncFolderIcon(syncType = syncType, modifier = Modifier.padding(end = 8.dp))
+                headerText(Modifier)
             }
         }
     }
 }
 
 @Composable
-private fun SyncCardStatusLineIndicator(statusLine: SyncCardStatusLine) {
-    SyncStatusIndicator(
-        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+private fun SyncFolderIcon(syncType: SyncType, modifier: Modifier = Modifier) {
+    Image(
+        painter = when (syncType) {
+            SyncType.TYPE_BACKUP -> painterResource(id = IconPackR.drawable.ic_folder_backup_medium_solid)
+            SyncType.TYPE_CAMERA_UPLOADS -> painterResource(id = IconPackR.drawable.ic_folder_camera_uploads_medium_solid)
+            SyncType.TYPE_MEDIA_UPLOADS -> painterResource(id = IconPackR.drawable.ic_folder_camera_uploads_medium_solid)
+            else -> painterResource(IconPackR.drawable.ic_folder_sync_medium_solid)
+        },
+        contentDescription = null,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SyncCardInfoButton(expanded: Boolean, contentDescription: String, onClick: () -> Unit) {
+    MegaIcon(
+        imageVector = if (expanded) {
+            IconPack.Medium.Thin.Solid.Info
+        } else {
+            IconPack.Medium.Thin.Outline.Info
+        },
+        tint = if (expanded) IconColor.Primary else IconColor.Secondary,
+        contentDescription = contentDescription,
+        modifier = Modifier
+            .testTag(TEST_TAG_SYNC_CARD_INFO_BUTTON)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .size(24.dp),
+    )
+}
+
+@Composable
+private fun SyncCardHeaderText(
+    syncType: SyncType,
+    folderPairName: String,
+    status: SyncStatus,
+    hasStalledIssues: Boolean,
+    method: String,
+    @StringRes pausedStatusRes: Int,
+    isLocalRootChangeNeeded: Boolean,
+    statusLine: SyncCardStatusLine?,
+    isRestyled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        MegaText(
+            text = folderPairName,
+            textColor = TextColor.Primary,
+            style = AppTheme.typography.titleMedium,
+            maxLines = if (isRestyled) 2 else Int.MAX_VALUE,
+            overflow = if (isRestyled) TextOverflow.Ellipsis else TextOverflow.Clip,
+        )
+        if (statusLine != null) {
+            SyncCardStatusLineIndicator(statusLine = statusLine, isRestyled = isRestyled)
+        } else {
+            SyncCardHeaderStatus(
+                isRestyled = isRestyled,
+                statusText = when {
+                    isLocalRootChangeNeeded -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
+                    hasStalledIssues -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
+                    status == SyncStatus.SYNCING -> when (syncType) {
+                        SyncType.TYPE_CAMERA_UPLOADS,
+                        SyncType.TYPE_MEDIA_UPLOADS,
+                            -> stringResource(id = sharedR.string.device_center_list_view_item_status_uploading)
+
+                        else -> stringResource(id = sharedR.string.sync_list_sync_state_updating)
+                    }
+
+                    status == SyncStatus.PAUSED -> stringResource(id = pausedStatusRes)
+                    status == SyncStatus.ERROR -> stringResource(id = sharedR.string.device_center_list_view_item_status_error)
+                    status == SyncStatus.DISABLED -> stringResource(id = sharedR.string.sync_list_sync_state_disabled)
+                    else -> stringResource(id = sharedR.string.sync_list_sync_state_up_to_date)
+                },
+                statusIcon = when {
+                    isLocalRootChangeNeeded -> iconPackR.drawable.ic_x_circle_medium_thin_outline
+                    hasStalledIssues -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
+                    status == SyncStatus.SYNCING -> coreR.drawable.ic_sync_02
+                    status == SyncStatus.PAUSED -> coreR.drawable.ic_pause
+                    status == SyncStatus.ERROR -> iconPackR.drawable.ic_alert_circle_medium_thin_outline
+                    status == SyncStatus.DISABLED -> coreR.drawable.ic_alert_triangle
+                    else -> coreR.drawable.ic_check_circle
+                },
+                statusColor = when {
+                    isLocalRootChangeNeeded -> SupportColor.Error
+                    hasStalledIssues -> SupportColor.Error
+                    status == SyncStatus.SYNCING -> SupportColor.Info
+                    status == SyncStatus.PAUSED -> null
+                    status == SyncStatus.ERROR -> SupportColor.Error
+                    status == SyncStatus.DISABLED -> SupportColor.Warning
+                    else -> SupportColor.Success
+                },
+            )
+        }
+        MegaText(
+            text = method,
+            textColor = TextColor.Secondary,
+            style = AppTheme.typography.bodySmall,
+            maxLines = if (isRestyled) 1 else Int.MAX_VALUE,
+            overflow = if (isRestyled) TextOverflow.Ellipsis else TextOverflow.Clip,
+        )
+    }
+}
+
+@Composable
+private fun SyncCardStatusLineIndicator(statusLine: SyncCardStatusLine, isRestyled: Boolean) {
+    SyncCardHeaderStatus(
+        isRestyled = isRestyled,
         statusText = statusLine.text.toText(),
         statusIcon = when (statusLine.icon) {
             SyncCardStatusIcon.CheckCircle -> iconPackR.drawable.ic_check_circle_medium_thin_outline
@@ -294,6 +465,37 @@ private fun SyncCardStatusLineIndicator(statusLine: SyncCardStatusLine) {
             else -> SyncStatusNeutralTone.Secondary
         },
     )
+}
+
+@Composable
+private fun SyncCardHeaderStatus(
+    isRestyled: Boolean,
+    statusText: String,
+    @DrawableRes statusIcon: Int,
+    statusColor: SupportColor?,
+    neutralTone: SyncStatusNeutralTone = SyncStatusNeutralTone.Secondary,
+) {
+    val modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+    if (isRestyled) {
+        SyncStatusIndicator(
+            modifier = modifier,
+            statusText = statusText,
+            statusIcon = statusIcon,
+            statusColor = statusColor,
+            neutralTone = neutralTone,
+            maxLines = 2,
+            textStyle = AppTheme.typography.bodyMedium,
+            iconAlignment = Alignment.Top,
+        )
+    } else {
+        SyncStatusIndicator(
+            modifier = modifier,
+            statusText = statusText,
+            statusIcon = statusIcon,
+            statusColor = statusColor,
+            neutralTone = neutralTone,
+        )
+    }
 }
 
 @Composable
@@ -326,6 +528,127 @@ private fun SyncCardStatusText.toText(): String = when (this) {
 }
 
 @Composable
+private fun SyncCardDetails(
+    syncType: SyncType,
+    deviceStoragePath: String,
+    megaStoragePath: String,
+    numberOfFiles: Int,
+    numberOfFolders: Int,
+    totalSizeInBytes: Long,
+    creationTime: Long,
+    deviceName: String,
+    onOpenDeviceFolderClicked: (String) -> Unit,
+    uriPath: UriPath,
+) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        SyncCardDetailRow(
+            icon = IconPack.Medium.Thin.Outline.Smartphone,
+            label = stringResource(id = R.string.sync_folders_device_storage),
+            value = deviceStoragePath,
+            onValueClicked = {
+                Analytics.tracker.trackEvent(SyncCardOpenDeviceFolderButtonPressedEvent)
+                onOpenDeviceFolderClicked(uriPath.value)
+            },
+        )
+        SyncCardDetailRow(
+            icon = IconPack.Medium.Thin.Outline.Mega,
+            label = stringResource(id = R.string.sync_folders_mega_storage),
+            value = megaFolderPath(syncType, deviceName, megaStoragePath),
+        )
+        SyncCardDetailRow(
+            icon = IconPack.Medium.Thin.Outline.Folder,
+            label = stringResource(id = sharedR.string.info_content),
+            value = stringResource(
+                sharedR.string.sync_card_details_contains_with_size,
+                syncContentText(numberOfFolders = numberOfFolders, numberOfFiles = numberOfFiles),
+                formatFileSize(size = totalSizeInBytes, context = LocalContext.current),
+            ),
+        )
+        SyncCardDetailRow(
+            icon = IconPack.Medium.Thin.Outline.Calendar01,
+            label = stringResource(id = sharedR.string.info_added),
+            value = creationDateText(creationTime),
+        )
+    }
+}
+
+@Composable
+private fun SyncCardDetailRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    onValueClicked: (() -> Unit)? = null,
+) {
+    val openLabel = stringResource(id = sharedR.string.general_open_button)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                onValueClicked?.let {
+                    Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = it)
+                } ?: Modifier.semantics(mergeDescendants = true) {}
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        MegaIcon(
+            imageVector = icon,
+            tint = IconColor.Secondary,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            MegaText(
+                text = label,
+                textColor = TextColor.Secondary,
+                style = AppTheme.typography.bodyMedium,
+            )
+            MegaText(
+                text = value,
+                textColor = TextColor.Primary,
+                style = AppTheme.typography.titleSmall,
+            )
+        }
+    }
+}
+
+private fun megaFolderPath(syncType: SyncType, deviceName: String, megaStoragePath: String) =
+    when (syncType) {
+        SyncType.TYPE_BACKUP -> "Backups/$deviceName/$megaStoragePath"
+        else -> megaStoragePath
+    }
+
+@Composable
+private fun syncContentText(numberOfFolders: Int, numberOfFiles: Int): String = when {
+    numberOfFolders != 0 && numberOfFiles != 0 -> pluralStringResource(
+        id = sharedR.plurals.info_num_folders_and_files,
+        count = numberOfFolders, numberOfFolders,
+    ) + pluralStringResource(
+        id = sharedR.plurals.info_num_files,
+        count = numberOfFiles, numberOfFiles,
+    )
+
+    numberOfFiles == 0 -> pluralStringResource(
+        id = sharedR.plurals.info_num_folders,
+        count = numberOfFolders, numberOfFolders,
+    )
+
+    else -> pluralStringResource(
+        id = sharedR.plurals.info_num_files,
+        count = numberOfFiles, numberOfFiles,
+    )
+}
+
+@Composable
+private fun creationDateText(creationTime: Long): String = formatModifiedDate(
+    locale = java.util.Locale(
+        Locale.current.language, Locale.current.region
+    ),
+    modificationTime = creationTime,
+)
+
+@Composable
 private fun SyncCardDetailedInfo(
     syncType: SyncType,
     deviceStoragePath: String,
@@ -355,46 +678,19 @@ private fun SyncCardDetailedInfo(
 
         InfoRow(
             title = stringResource(id = R.string.sync_folders_mega_storage),
-            info = when (syncType) {
-                SyncType.TYPE_BACKUP -> "Backups/$deviceName/$megaStoragePath"
-                else -> megaStoragePath
-            },
+            info = megaFolderPath(syncType, deviceName, megaStoragePath),
             modifier = Modifier.padding(bottom = 8.dp, top = 8.dp),
         )
 
         InfoRow(
             title = stringResource(id = sharedR.string.info_added),
-            info = formatModifiedDate(
-                locale = java.util.Locale(
-                    Locale.current.language, Locale.current.region
-                ),
-                modificationTime = creationTime,
-            ),
+            info = creationDateText(creationTime),
             modifier = Modifier.padding(bottom = 8.dp, top = 8.dp)
         )
 
-        val content = when {
-            numberOfFolders != 0 && numberOfFiles != 0 -> pluralStringResource(
-                id = sharedR.plurals.info_num_folders_and_files,
-                count = numberOfFolders, numberOfFolders,
-            ) + pluralStringResource(
-                id = sharedR.plurals.info_num_files,
-                count = numberOfFiles, numberOfFiles,
-            )
-
-            numberOfFiles == 0 -> pluralStringResource(
-                id = sharedR.plurals.info_num_folders,
-                count = numberOfFolders, numberOfFolders,
-            )
-
-            else -> pluralStringResource(
-                id = sharedR.plurals.info_num_files,
-                count = numberOfFiles, numberOfFiles,
-            )
-        }
         InfoRow(
             title = stringResource(id = sharedR.string.info_content),
-            info = content,
+            info = syncContentText(numberOfFolders = numberOfFolders, numberOfFiles = numberOfFiles),
             modifier = Modifier.padding(bottom = 8.dp, top = 8.dp)
         )
 
@@ -464,6 +760,7 @@ private fun SyncCardFooter(
     onExclusionsClicked: () -> Unit = {},
     pauseAction: SyncPauseAction? = null,
     showsReviewIssues: Boolean = false,
+    isRestyled: Boolean = false,
 ) {
     val showsPause = pauseAction?.let { it == SyncPauseAction.Pause } ?: isSyncRunning
     val launcher = launchFolderPicker(
@@ -471,7 +768,21 @@ private fun SyncCardFooter(
             onLocalFolderSelected(uri)
         },
     )
+    val actionModifier: (Dp) -> Modifier = { legacyEndPadding ->
+        if (isRestyled) {
+            Modifier.defaultMinSize(minWidth = 64.dp)
+        } else {
+            Modifier
+                .padding(end = legacyEndPadding)
+                .defaultMinSize(minWidth = 56.dp, minHeight = 32.dp)
+        }
+    }
+    val actionTextStyle =
+        if (isRestyled) AppTheme.typography.labelSmall else AppTheme.typography.bodySmall
+    val actionIconLabelSpacing = if (isRestyled) 4.dp else 8.dp
     when {
+        // Inset by the card border width, so that the divider does not darken the border at its ends.
+        isRestyled -> StrongDivider(modifier = Modifier.padding(horizontal = 1.dp))
         isError && !expanded -> SubtleDivider(modifier = Modifier.padding(horizontal = 16.dp))
         else -> SubtleDivider(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
@@ -480,15 +791,22 @@ private fun SyncCardFooter(
 
     Box(Modifier.fillMaxWidth()) {
         Row(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 16.dp, top = 16.dp, bottom = 16.dp)
+            modifier = if (isRestyled) {
+                // five actions (Issues info on a stalled card) are wider than a 360 dp screen
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            } else {
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 16.dp, top = 16.dp, bottom = 16.dp)
+            },
+            horizontalArrangement = if (isRestyled) Arrangement.spacedBy(8.dp) else Arrangement.Start,
         ) {
             if (hasStalledIssues && !showsReviewIssues) {
                 SyncCardActionButton(
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .defaultMinSize(minWidth = 56.dp, minHeight = 32.dp),
+                    modifier = actionModifier(16.dp),
                     onClick = {
                         Analytics.tracker.trackEvent(SyncCardIssuesInfoButtonPressedEvent)
                         issuesInfoClicked()
@@ -496,28 +814,30 @@ private fun SyncCardFooter(
                     icon = coreR.drawable.ic_info,
                     iconColor = SupportColor.Error,
                     textColor = TextColor.Error,
-                    text = stringResource(id = R.string.sync_card_sync_issues_info)
+                    text = stringResource(id = R.string.sync_card_sync_issues_info),
+                    textStyle = actionTextStyle,
+                    iconLabelSpacing = actionIconLabelSpacing,
                 )
             }
             SyncCardActionButton(
-                modifier = Modifier
-                    .padding(end = 8.dp)
-                    .defaultMinSize(minWidth = 56.dp, minHeight = 32.dp),
+                modifier = actionModifier(8.dp),
                 onClick = {
                     Analytics.tracker.trackEvent(SyncCardOpenMegaFolderButtonPressedEvent)
                     onOpenMegaFolderClicked()
                 },
                 icon = iconPackR.drawable.ic_folder_open_medium_thin_outline,
                 text = stringResource(id = sharedR.string.general_open_button),
+                textStyle = actionTextStyle,
+                iconLabelSpacing = actionIconLabelSpacing,
             )
             if (syncType == SyncType.TYPE_CAMERA_UPLOADS || syncType == SyncType.TYPE_MEDIA_UPLOADS) {
                 SyncCardActionButton(
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .defaultMinSize(minWidth = 56.dp, minHeight = 32.dp),
+                    modifier = actionModifier(8.dp),
                     onClick = onCameraUploadsSettingsClicked,
                     icon = coreR.drawable.ic_gear_six_regular_outline,
                     text = stringResource(id = sharedR.string.general_settings),
+                    textStyle = actionTextStyle,
+                    iconLabelSpacing = actionIconLabelSpacing,
                 )
             } else {
                 // a root the app holds no SAF grant on, or one the SDK already failed to write an
@@ -526,9 +846,7 @@ private fun SyncCardFooter(
                 // for the same reason by sitting outside this branch
                 if (isExclusionsEnabled && !isLocalRootChangeNeeded) {
                     SyncCardActionButton(
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .defaultMinSize(minWidth = 56.dp, minHeight = 32.dp)
+                        modifier = actionModifier(8.dp)
                             .testTag(TEST_TAG_SYNC_CARD_EXCLUSIONS),
                         onClick = {
                             Analytics.tracker.trackEvent(SyncCardExclusionsButtonPressedEvent)
@@ -536,12 +854,12 @@ private fun SyncCardFooter(
                         },
                         icon = iconPackR.drawable.ic_filter_medium_thin_outline,
                         text = stringResource(id = sharedR.string.sync_exclusions_card_action),
+                        textStyle = actionTextStyle,
+                        iconLabelSpacing = actionIconLabelSpacing,
                     )
                 }
                 SyncCardActionButton(
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .defaultMinSize(minWidth = 56.dp, minHeight = 32.dp),
+                    modifier = actionModifier(16.dp),
                     onClick = {
                         Analytics.tracker.trackEvent(SyncCardPauseRunButtonPressedEvent)
                         if (isLocalRootChangeNeeded) {
@@ -550,10 +868,11 @@ private fun SyncCardFooter(
                             pauseRunClicked()
                         }
                     },
-                    icon = if (showsPause) {
-                        coreR.drawable.ic_pause
-                    } else {
-                        IconPackR.drawable.ic_play_circle_medium_thin_outline
+                    icon = when {
+                        showsPause && isRestyled -> iconPackR.drawable.ic_pause_medium_thin_outline
+                        showsPause -> coreR.drawable.ic_pause
+                        isRestyled -> iconPackR.drawable.ic_play_medium_thin_outline
+                        else -> IconPackR.drawable.ic_play_circle_medium_thin_outline
                     },
                     text = if (showsPause && !isLocalRootChangeNeeded) {
                         stringResource(id = R.string.sync_card_pause_sync)
@@ -563,20 +882,26 @@ private fun SyncCardFooter(
                     enabled = (!isLowBatteryLevel && !isStorageOverQuota && !isError) || isLocalRootChangeNeeded,
                     iconColor = if (isLocalRootChangeNeeded) SupportColor.Error else null,
                     textColor = if (isLocalRootChangeNeeded) TextColor.Error else TextColor.Primary,
+                    textStyle = actionTextStyle,
+                    iconLabelSpacing = actionIconLabelSpacing,
                 )
                 SyncCardActionButton(
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .defaultMinSize(minWidth = 56.dp, minHeight = 32.dp),
+                    modifier = actionModifier(8.dp),
                     onClick = {
                         Analytics.tracker.trackEvent(SyncCardStopButtonPressedEvent)
                         removeFolderClicked()
                     },
-                    icon = coreR.drawable.ic_minus_circle,
+                    icon = if (isRestyled) {
+                        iconPackR.drawable.ic_minus_circle_medium_thin_outline
+                    } else {
+                        coreR.drawable.ic_minus_circle
+                    },
                     text = when (syncType) {
                         SyncType.TYPE_BACKUP -> stringResource(sharedR.string.sync_stop_backup_button)
                         else -> stringResource(sharedR.string.sync_stop_sync_button)
                     },
+                    textStyle = actionTextStyle,
+                    iconLabelSpacing = actionIconLabelSpacing,
                 )
             }
         }
@@ -732,3 +1057,4 @@ private fun SyncCardCollapsedWithBannerPreview(
 }
 
 internal const val TEST_TAG_SYNC_CARD_EXCLUSIONS = "sync_card:exclusions_action"
+internal const val TEST_TAG_SYNC_CARD_INFO_BUTTON = "sync_card:info_button"

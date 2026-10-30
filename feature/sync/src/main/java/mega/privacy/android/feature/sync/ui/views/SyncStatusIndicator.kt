@@ -4,11 +4,14 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.MegaText
@@ -31,6 +34,9 @@ import mega.android.core.ui.theme.values.TextColor
  * @param statusIcon  Status icon
  * @param statusColor Colour applied to [statusText] and [statusIcon]; [neutralTone] when null
  * @param neutralTone Colour used when [statusColor] is null
+ * @param maxLines    Maximum number of lines of [statusText]
+ * @param textStyle   Style of [statusText]
+ * @param iconAlignment Vertical alignment of the icon; [Alignment.Top] keeps it on the first line
  */
 @Composable
 internal fun SyncStatusIndicator(
@@ -39,14 +45,25 @@ internal fun SyncStatusIndicator(
     @DrawableRes statusIcon: Int? = null,
     statusColor: SupportColor? = null,
     neutralTone: SyncStatusNeutralTone = SyncStatusNeutralTone.Secondary,
+    maxLines: Int = Int.MAX_VALUE,
+    textStyle: TextStyle = AppTheme.typography.titleSmall,
+    iconAlignment: Alignment.Vertical = Alignment.CenterVertically,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = iconAlignment,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         statusIcon?.let {
-            val iconModifier = Modifier.size(16.dp)
+            val iconModifier = if (iconAlignment == Alignment.Top && textStyle.lineHeight.isSp) {
+                // a top-aligned icon is centred on the first line, whose height follows the font scale
+                val firstLineHeight = with(LocalDensity.current) { textStyle.lineHeight.toDp() }
+                Modifier
+                    .padding(top = ((firstLineHeight - 16.dp) / 2).coerceAtLeast(0.dp))
+                    .size(16.dp)
+            } else {
+                Modifier.size(16.dp)
+            }
             val painter = painterResource(id = it)
             if (statusColor != null) {
                 MegaIcon(
@@ -71,7 +88,8 @@ internal fun SyncStatusIndicator(
             text = statusText,
             textColor = statusColor.toTextColor(neutralTone),
             overflow = TextOverflow.Ellipsis,
-            style = AppTheme.typography.titleSmall,
+            maxLines = maxLines,
+            style = textStyle,
         )
     }
 }

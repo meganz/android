@@ -4793,6 +4793,12 @@
         <item quantity="one">Can’t sync %1$d item</item>
         <item quantity="other">Can’t sync %1$d items</item>
     </plurals>
+    <!-- Accessibility label of the info button at the end of the header of a sync card in the Syncs list, while the folder details of the card are hidden. Screen readers say it as the action of a tap on the button, which shows the details -->
+    <string name="sync_card_details_show">Show details</string>
+    <!-- Accessibility label of the info button at the end of the header of a sync card in the Syncs list, while the folder details of the card are shown. Screen readers say it as the action of a tap on the button, which hides the details -->
+    <string name="sync_card_details_hide">Hide details</string>
+    <!-- Value of the "Contains" row in the folder details of a sync card in the Syncs list. %1$s is the number of folders and files of the sync, already written out, for example "12 folders · 300 files". %2$s is the total size of the sync with its unit, for example "1.2 GB". The middle dot separates the two parts; keep the spaces around it -->
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
     <!-- Home widget section header for the files and folders the user pinned to Home -->
     <string name="home_widget_pinned_section_header">Pinned items</string>
     <!-- Empty state message for the pinned items home widget, shown above the "Add pin" link -->

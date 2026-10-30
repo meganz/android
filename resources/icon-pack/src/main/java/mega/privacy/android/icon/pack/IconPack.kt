@@ -35,6 +35,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineArrowsUpDow
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineArrowsUpDownImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineBellImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineBellOffImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineCalendar01ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineCalendarArrowRightImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineCameraImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineCheckCircleImageVector
@@ -161,6 +162,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineShieldLiteI
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSlashCircleImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSlidersHorizontal01ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSlidersVertical02ImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSmartphoneImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSmartphoneIncomingImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSpeedometerImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineSquareImageVector
@@ -212,6 +214,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinSolidFolderImageVe
 import mega.privacy.android.icon.pack.vectors.createMediumThinSolidHeartImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinSolidHomeImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinSolidImage01ImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinSolidInfoImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinSolidLink01ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinSolidMenu01ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinSolidMessageChatCircleImageVector
@@ -334,6 +337,9 @@ public object IconPack : IconPackInterface {
 
                 override val BellOff: ImageVector by
                         lazy { createMediumThinOutlineBellOffImageVector() }
+
+                override val Calendar01: ImageVector by
+                        lazy { createMediumThinOutlineCalendar01ImageVector() }
 
                 override val CalendarArrowRight: ImageVector by
                         lazy { createMediumThinOutlineCalendarArrowRightImageVector() }
@@ -698,6 +704,9 @@ public object IconPack : IconPackInterface {
                 override val SlidersVertical02: ImageVector by
                         lazy { createMediumThinOutlineSlidersVertical02ImageVector() }
 
+                override val Smartphone: ImageVector by
+                        lazy { createMediumThinOutlineSmartphoneImageVector() }
+
                 override val SmartphoneIncoming: ImageVector by
                         lazy { createMediumThinOutlineSmartphoneIncomingImageVector() }
 
@@ -842,6 +851,8 @@ public object IconPack : IconPackInterface {
 
                 override val Image01: ImageVector by
                         lazy { createMediumThinSolidImage01ImageVector() }
+
+                override val Info: ImageVector by lazy { createMediumThinSolidInfoImageVector() }
 
                 override val Link01: ImageVector by
                         lazy { createMediumThinSolidLink01ImageVector() }
