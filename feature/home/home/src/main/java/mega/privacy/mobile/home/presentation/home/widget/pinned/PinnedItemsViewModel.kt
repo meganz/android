@@ -3,10 +3,16 @@ package mega.privacy.mobile.home.presentation.home.widget.pinned
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
@@ -16,6 +22,7 @@ import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.extension.getIcon
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import timber.log.Timber
+import javax.inject.Inject
 
 @HiltViewModel
 internal class PinnedItemsViewModel @Inject constructor(
@@ -24,26 +31,38 @@ internal class PinnedItemsViewModel @Inject constructor(
     private val fileTypeIconMapper: FileTypeIconMapper,
 ) : ViewModel() {
 
+    private val itemsPinnedEventChannel = Channel<StateEventWithContent<Int>>(Channel.BUFFERED)
+
     val uiState: StateFlow<PinnedItemsUiState> by lazy(LazyThreadSafetyMode.NONE) {
-        monitorPinnedHomeItemsUseCase()
-            .map { items ->
-                PinnedItemsUiState(
-                    items = items.mapNotNull { it.toUiItem() }.take(MAX_VISIBLE_ITEMS),
-                    isLoading = false,
-                )
-            }
-            .catch { e ->
-                Timber.e(e, "Failed to load pinned items")
-                emit(PinnedItemsUiState(isLoading = false))
-            }
-            .asUiStateFlow(viewModelScope, PinnedItemsUiState())
+        combine(
+            monitorPinnedHomeItemsUseCase()
+                .map { items ->
+                    PinnedItemsUiState(
+                        items = items.mapNotNull { it.toUiItem() }.take(MAX_VISIBLE_ITEMS),
+                        pinnedNodeIds = items.map { it.nodeId },
+                        isLoading = false,
+                    )
+                }
+                .catch { e ->
+                    Timber.e(e, "Failed to load pinned items")
+                    emit(PinnedItemsUiState(isLoading = false))
+                },
+            itemsPinnedEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+        ) { state, itemsPinnedEvent ->
+            state.copy(itemsPinnedEvent = itemsPinnedEvent)
+        }.asUiStateFlow(viewModelScope, PinnedItemsUiState())
     }
 
     fun onItemsPicked(nodeIds: List<NodeId>) {
         viewModelScope.launch {
             runCatching { addPinnedHomeItemsUseCase(nodeIds) }
+                .onSuccess { itemsPinnedEventChannel.send(triggered(nodeIds.size)) }
                 .onFailure { Timber.e(it, "Failed to pin items") }
         }
+    }
+
+    fun onItemsPinnedEventConsumed() {
+        itemsPinnedEventChannel.trySend(consumed())
     }
 
     // Without a node the SDK reports no name or type, so there is nothing to render.

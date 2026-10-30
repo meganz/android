@@ -54,6 +54,7 @@ dependencies {
     implementation(lib.kotlin.serialisation)
     implementation(lib.mega.analytics)
     implementation(lib.mega.core.ui)
+    implementation(lib.mega.core.ui.tokens)
     implementation(lib.logging.timber)
 
     testImplementation(project(":core:analytics:analytics-test"))
@@ -71,4 +72,5 @@ dependencies {
     screenshotTestImplementation(platform(androidx.compose.bom))
     screenshotTestImplementation(androidx.compose.ui.tooling)
     screenshotTestImplementation(testlib.compose.screenshot)
+    screenshotTestImplementation(project(":core-test"))
 }

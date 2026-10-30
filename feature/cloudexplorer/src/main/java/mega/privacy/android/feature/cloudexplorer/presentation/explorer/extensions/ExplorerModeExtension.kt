@@ -1,7 +1,10 @@
 package mega.privacy.android.feature.cloudexplorer.presentation.explorer.extensions
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import mega.privacy.android.domain.entity.cloudexplorer.ExplorerMode
+import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -60,5 +63,17 @@ val ExplorerMode.actionStringId: Int
             -> sharedR.string.general_action_save
 
         ExplorerMode.AddVideosToPlaylist -> sharedR.string.video_to_playlist_add_button
-        ExplorerMode.PinToHome -> sharedR.string.general_dialog_choose_button
+        ExplorerMode.PinToHome -> sharedR.string.home_pinned_pin_button
     }
+
+/**
+ * The snackbar shown when the user taps a row that the selection limit disabled, or null for a
+ * mode without a limit.
+ */
+@Composable
+fun ExplorerMode.selectionLimitReachedMessage(): String? = when (this) {
+    ExplorerMode.PinToHome ->
+        stringResource(sharedR.string.home_pinned_limit_reached, PinnedHomeItem.MAX_ITEMS)
+
+    else -> null
+}

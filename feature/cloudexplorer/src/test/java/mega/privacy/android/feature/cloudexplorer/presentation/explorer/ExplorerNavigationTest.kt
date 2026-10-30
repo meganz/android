@@ -22,6 +22,7 @@ internal class ExplorerNavigationTest {
             startNavKey = START_NAV_KEY,
             shareUris = null,
             disabledNodeIds = listOf(DISABLED_NODE_ID),
+            maxSelectableCount = 3,
             protectedUserTap = { it() },
             onNavigate = { captured.add(it) },
         )
@@ -34,6 +35,7 @@ internal class ExplorerNavigationTest {
         assertThat(key.explorerMode).isEqualTo(ExplorerMode.Copy)
         assertThat(key.startNavKey).isEqualTo(START_NAV_KEY)
         assertThat(key.disabledNodeIds).containsExactly(DISABLED_NODE_ID)
+        assertThat(key.maxSelectableCount).isEqualTo(3)
     }
 
     @Test

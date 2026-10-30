@@ -117,7 +117,7 @@ internal class ExplorerModeExtensionTest {
             ),
             Arguments.of(
                 ExplorerMode.PinToHome,
-                sharedR.string.general_dialog_choose_button,
+                sharedR.string.home_pinned_pin_button,
             ),
         )
     }

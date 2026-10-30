@@ -4807,6 +4807,17 @@
     <string name="home_widget_pinned_empty_state">Pin the files and folders you use most</string>
     <!-- Link in the empty state of the pinned items home widget and button on the Pinned items page; opens the picker to choose files and folders to pin to Home -->
     <string name="home_pinned_add_pin">Add pin</string>
+    <!-- Second line of the empty state of the Pinned items page, below "Pin the files and folders you use most" -->
+    <string name="home_pinned_empty_state_description">They’ll show here and on Home</string>
+    <!-- Button in the picker that pins the selected files and folders to Home -->
+    <string name="home_pinned_pin_button">Pin</string>
+    <!-- Snackbar shown after the user pinned items to Home. Placeholder: number of items pinned -->
+    <plurals name="home_pinned_items_pinned">
+        <item quantity="one">%d item pinned</item>
+        <item quantity="other">%d items pinned</item>
+    </plurals>
+    <!-- Snackbar shown when the user tries to pin more items than allowed, on the Pinned items page and in the picker. Placeholder: the maximum number of pinned items (10) -->
+    <string name="home_pinned_limit_reached">You can pin up to %d items</string>
     <!-- Edit profile screen: title of the section where the user can back up the recovery key -->
     <string name="edit_profile_recovery_key_title">Recovery key</string>
     <!-- Edit profile screen: text below the recovery key title. It reminds the user that MEGA cannot reset a forgotten password, so the user must back up the recovery key -->

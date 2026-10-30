@@ -13,6 +13,7 @@ import de.palm.composestateevents.consumed
 import kotlinx.coroutines.flow.Flow
 import mega.privacy.android.domain.entity.cloudexplorer.ExplorerMode
 import mega.privacy.android.domain.entity.document.DocumentEntity
+import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.cloudexplorer.presentation.copy.CopyViewModel
@@ -169,6 +170,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onNavigate = navigationHandler::navigate,
                 monitorResult = navigationHandler::monitorResult,
                 clearResult = navigationHandler::clearResult,
+                disabledNodeIds = { it.pinnedNodeIds.toSet() },
+                maxSelectableCount = { PinnedHomeItem.MAX_ITEMS - it.pinnedNodeIds.size },
                 onFilesPicked = { key, nodeIds ->
                     onPinnedItemsPicked(nodeIds)
                     navigationHandler.remove(key)
@@ -200,6 +203,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onMoveResult = onMoveResult,
                 onFilesPicked = onFilesPicked,
                 onVideosPicked = onVideosPicked,
+                onPinnedItemsPicked = onPinnedItemsPicked,
                 monitorResult = navigationHandler::monitorResult,
                 clearResult = navigationHandler::clearResult,
             )
@@ -266,6 +270,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         noinline monitorResult: (String) -> Flow<Any?>,
         noinline clearResult: (String) -> Unit,
         crossinline disabledNodeIds: (K) -> Set<NodeId> = { emptySet() },
+        crossinline maxSelectableCount: (K) -> Int? = { null },
         crossinline onFolderPicked: (K, NodeId) -> Unit = { _, _ -> },
         crossinline onFilesPicked: (K, List<NodeId>) -> Unit = { _, _ -> },
     ) {
@@ -280,6 +285,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onNavigateBack = { onNavigateBack(key) },
                 onNavigate = onNavigate,
                 disabledNodeIds = disabledNodeIds(key),
+                maxSelectableCount = maxSelectableCount(key),
                 onFolderPicked = { onFolderPicked(key, it) },
                 onFilesPicked = { onFilesPicked(key, it) },
                 monitorResult = monitorResult,
@@ -394,6 +400,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         onMoveResult: (MoveResult) -> Unit,
         onFilesPicked: (List<NodeId>) -> Unit,
         onVideosPicked: (List<NodeId>) -> Unit,
+        onPinnedItemsPicked: (List<NodeId>) -> Unit,
         monitorResult: (String) -> Flow<Any?>,
         clearResult: (String) -> Unit,
     ) {
@@ -421,8 +428,11 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 rememberMoveDisabledTargetId(folderId = key.nodeId, moveNavKey = it)
             }
             // Route picked files to the right result key based on the originating flow.
-            val onFilesPickedForKey: (List<NodeId>) -> Unit =
-                if (key.startNavKey is AddVideoToPlaylistNavKey) onVideosPicked else onFilesPicked
+            val onFilesPickedForKey: (List<NodeId>) -> Unit = when (key.startNavKey) {
+                is AddVideoToPlaylistNavKey -> onVideosPicked
+                is PinToHomeNavKey -> onPinnedItemsPicked
+                else -> onFilesPicked
+            }
             val shareTextFile = (key.startNavKey as? ShareTextToMegaNavKey)?.let { startNavKey ->
                 val viewModel = hiltViewModel<ShareTextToMegaViewModel>()
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -464,6 +474,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onFilesPicked = onFilesPickedForKey,
                 disabledTargetId = disabledTargetId,
                 disabledNodeIds = key.disabledNodeIds.toSet(),
+                maxSelectableCount = key.maxSelectableCount,
                 monitorResult = monitorResult,
                 clearResult = clearResult,
             )

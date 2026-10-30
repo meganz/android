@@ -49,6 +49,7 @@ import mega.privacy.android.feature.cloudexplorer.presentation.chatexplorer.Chat
 import mega.privacy.android.feature.cloudexplorer.presentation.chatexplorer.rememberChatExplorerSelectionState
 import mega.privacy.android.feature.cloudexplorer.presentation.components.visibleNodeItems
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.extensions.actionStringId
+import mega.privacy.android.feature.cloudexplorer.presentation.explorer.extensions.selectionLimitReachedMessage
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.extensions.titleStringId
 import mega.privacy.android.feature.cloudexplorer.presentation.favouritesexplorer.FavouritesExplorerTab
 import mega.privacy.android.feature.cloudexplorer.presentation.incomingsharesexplorer.IncomingExplorerTab
@@ -93,6 +94,7 @@ internal fun ExplorerScreen(
     disabledTargetId: NodeId? = null,
     disabledNodeIds: Set<NodeId> = emptySet(),
     pickerRestrictions: ExplorerPickerRestrictions? = null,
+    maxSelectableCount: Int? = null,
     onFolderPicked: (NodeId) -> Unit = {},
     onFilesPicked: (List<NodeId>) -> Unit = {},
     onChatsSelected: () -> Unit = {},
@@ -145,6 +147,22 @@ internal fun ExplorerScreen(
         selection.deselectAll()
         chatExplorerSelectionState.deselectAll()
     }
+    val limitRestrictedNodeIds = selectionLimitRestrictedIds(
+        selectableNodeIds = uiState.selectableNodeIds,
+        selectedNodeIds = selection.selectedNodeIds,
+        maxSelectableCount = maxSelectableCount,
+    )
+    val selectionLimitMessage = explorerMode.selectionLimitReachedMessage()
+    val restrictedNodeIds = pickerRestrictions?.restrictedNodeIds.orEmpty() + limitRestrictedNodeIds
+    val onRestrictedNodeClick: (NodeId) -> Unit = { nodeId ->
+        if (nodeId in limitRestrictedNodeIds) {
+            selectionLimitMessage?.let { message ->
+                coroutineScope.launch { snackbarHostState?.showAutoDurationSnackbar(message) }
+            }
+        } else {
+            pickerRestrictions?.onRestrictedNodeClick?.invoke(nodeId)
+        }
+    }
     val onCloseSearch: () -> Unit = {
         clearSelection()
         searchText = ""
@@ -177,6 +195,7 @@ internal fun ExplorerScreen(
                     startNavKey = startNavKey,
                     shareUris = shareUris,
                     disabledNodeIds = disabledNodeIds.toList(),
+                    maxSelectableCount = maxSelectableCount,
                 )
             )
         },
@@ -256,7 +275,8 @@ internal fun ExplorerScreen(
                                 }
                             )
                         }
-                        if (!explorerMode.isFolderPicker) {
+                        // Select all would overshoot a selection limit, so it is hidden under one.
+                        if (!explorerMode.isFolderPicker && maxSelectableCount == null) {
                             when {
                                 selection.isSelecting ->
                                     add(MenuActionWithClick(CommonMenuAction.Selecting) {})
@@ -350,6 +370,16 @@ internal fun ExplorerScreen(
                                             explorerMode.isFolderPicker ->
                                                 onFolderPicked(nodeExplorerId)
 
+                                            // Search results do not disable rows at the limit,
+                                            // so the selection can still exceed it here.
+                                            maxSelectableCount != null
+                                                    && selection.selectedCount > maxSelectableCount ->
+                                                selectionLimitMessage?.let { message ->
+                                                    coroutineScope.launch {
+                                                        snackbarHostState?.showAutoDurationSnackbar(message)
+                                                    }
+                                                }
+
                                             else ->
                                                 onFilesPicked(selection.selectedNodeIds.toList())
                                         }
@@ -386,11 +416,10 @@ internal fun ExplorerScreen(
                     isFileSelectionEnabled = !explorerMode.isFolderPicker,
                     disabledNodeIds = disabledNodeIds,
                     videosOnly = explorerMode.isVideoPicker,
-                    restrictedNodeIds = pickerRestrictions?.restrictedNodeIds.orEmpty(),
-                    onRestrictedNodeClick = {
-                        pickerRestrictions?.onRestrictedNodeClick?.invoke(it)
-                    },
+                    restrictedNodeIds = restrictedNodeIds,
+                    onRestrictedNodeClick = onRestrictedNodeClick,
                     allowsFolderSelection = explorerMode.allowsFolderSelection,
+                    maxSelectableCount = maxSelectableCount,
                 )
                 if (!isInnerNavigation && explorerMode.isIncomingAvailable) {
                     IncomingExplorerTab(
@@ -407,6 +436,9 @@ internal fun ExplorerScreen(
                         isSelectionModeEnabled = !explorerMode.isFolderPicker,
                         allowsFolderSelection = explorerMode.allowsFolderSelection,
                         disabledNodeIds = disabledNodeIds,
+                        restrictedNodeIds = restrictedNodeIds,
+                        onRestrictedNodeClick = onRestrictedNodeClick,
+                        maxSelectableCount = maxSelectableCount,
                     )
                 }
                 if (!isInnerNavigation) {
@@ -424,6 +456,9 @@ internal fun ExplorerScreen(
                         isSelectionModeEnabled = !explorerMode.isFolderPicker,
                         disabledNodeIds = disabledNodeIds,
                         videosOnly = explorerMode.isVideoPicker,
+                        restrictedNodeIds = restrictedNodeIds,
+                        onRestrictedNodeClick = onRestrictedNodeClick,
+                        maxSelectableCount = maxSelectableCount,
                     )
                 }
                 if (!isInnerNavigation && explorerMode.isChatAvailable) {
@@ -446,6 +481,9 @@ internal fun ExplorerScreen(
             },
             initialSelectedIndex = selectedTabIndex,
             onTabSelected = {
+                if (explorerMode.clearsSelectionOnTabChange && it != selectedTabIndex) {
+                    clearSelection()
+                }
                 selectedTabIndex = it
                 true
             }
@@ -473,6 +511,7 @@ internal fun navigateToFolder(
     startNavKey: ExplorerNavKey,
     shareUris: List<UriPath>?,
     disabledNodeIds: List<NodeId> = emptyList(),
+    maxSelectableCount: Int? = null,
     protectedUserTap: (() -> Unit) -> Unit,
     onNavigate: (NavKey) -> Unit,
 ): (NodeId) -> Unit = { nodeId ->
@@ -485,6 +524,7 @@ internal fun navigateToFolder(
                 startNavKey = startNavKey,
                 shareUris = shareUris,
                 disabledNodeIds = disabledNodeIds,
+                maxSelectableCount = maxSelectableCount,
             )
         )
     }

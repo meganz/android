@@ -1,23 +1,32 @@
 package mega.privacy.mobile.home.presentation.pinned
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import de.palm.composestateevents.EventEffect
+import kotlinx.coroutines.launch
 import mega.privacy.android.core.nodecomponents.action.HandleNodeAction3
 import mega.privacy.android.core.nodecomponents.action.NodeSourceData
+import mega.privacy.android.domain.entity.home.PinnedHomeItem
+import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
+import mega.privacy.android.navigation.destination.PinToHomeNavKey
 import mega.privacy.android.navigation.destination.PinnedItemsScreenNavKey
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Navigation destination for the full list of pinned Home items.
@@ -31,6 +40,28 @@ fun EntryProviderScope<NavKey>.pinnedItemsScreen(
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         var openedFileNode by remember { mutableStateOf<TypedFileNode?>(null) }
         val coroutineScope = rememberCoroutineScope()
+        val snackbarEventQueue = rememberSnackBarQueue()
+        val resources = LocalResources.current
+
+        val pickedNodeIds by navigationHandler
+            .monitorResult<List<NodeId>>(PinToHomeNavKey.RESULT)
+            .collectAsStateWithLifecycle(null)
+
+        LaunchedEffect(pickedNodeIds) {
+            pickedNodeIds?.let {
+                viewModel.onItemsPicked(it)
+                navigationHandler.clearResult(PinToHomeNavKey.RESULT)
+            }
+        }
+
+        EventEffect(
+            event = uiState.itemsPinnedEvent,
+            onConsumed = viewModel::onItemsPinnedEventConsumed,
+        ) { count ->
+            snackbarEventQueue.queueMessage(
+                resources.getQuantityString(sharedR.plurals.home_pinned_items_pinned, count, count)
+            )
+        }
 
         PinnedItemsScreen(
             uiState = uiState,
@@ -42,6 +73,18 @@ fun EntryProviderScope<NavKey>.pinnedItemsScreen(
 
                     is TypedFileNode -> openedFileNode = node
                     else -> Unit
+                }
+            },
+            onAddPinClicked = {
+                if (uiState.isPinLimitReached) {
+                    coroutineScope.launch {
+                        snackbarEventQueue.queueMessage(
+                            sharedR.string.home_pinned_limit_reached,
+                            PinnedHomeItem.MAX_ITEMS,
+                        )
+                    }
+                } else {
+                    navigationHandler.navigate(PinToHomeNavKey(uiState.pinnedNodeIds))
                 }
             },
             onBack = navigationHandler::back,

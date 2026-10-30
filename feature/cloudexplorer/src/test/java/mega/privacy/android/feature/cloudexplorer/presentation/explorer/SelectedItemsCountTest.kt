@@ -123,6 +123,25 @@ internal class SelectedItemsCountTest {
     }
 
     @Test
+    fun `test that the selection stops at the limit and hides select all`() {
+        setContent(
+            explorerMode = ExplorerMode.ShareFilesToChat,
+            items = listOf(
+                previewFileNodeUiItem(id = FILE_ID, name = FILE_NAME),
+                previewFileNodeUiItem(id = 20L, name = "Second file"),
+            ),
+            maxSelectableCount = 1,
+        )
+
+        composeTestRule.onNodeWithText(FILE_NAME, useUnmergedTree = true).performClick()
+        composeTestRule.onNodeWithText("Second file", useUnmergedTree = true).performClick()
+
+        composeTestRule.onNodeWithText(SELECTED_COUNT).assertIsDisplayed()
+        composeTestRule.onNodeWithText("2").assertDoesNotExist()
+        composeTestRule.onNodeWithTag(SELECT_ALL_TAG).assertDoesNotExist()
+    }
+
+    @Test
     fun `test that select all is available without any prior selection`() {
         setContent(
             explorerMode = ExplorerMode.ShareFilesToChat,
@@ -372,6 +391,7 @@ internal class SelectedItemsCountTest {
         isInnerNavigation: Boolean = true,
         tabIndex: Int = CLOUD_TAB_INDEX,
         incoming: IncomingSharesExplorerViewModel = stubIncomingSharesExplorerViewModel(),
+        maxSelectableCount: Int? = null,
     ) {
         val nodes = mock<NodesExplorerViewModel> { on { uiState } doReturn nodesUiState }
         val owner = explorerViewModelStoreOwner(
@@ -401,6 +421,7 @@ internal class SelectedItemsCountTest {
                         isProcessingAction = false,
                         disabledNodeIds = disabledNodeIds,
                         tabIndex = tabIndex,
+                        maxSelectableCount = maxSelectableCount,
                     )
                 }
             }

@@ -83,6 +83,7 @@ internal fun NodesExplorerScreen(
     onFilesPicked: (List<NodeId>) -> Unit = {},
     disabledTargetId: NodeId? = null,
     disabledNodeIds: Set<NodeId> = emptySet(),
+    maxSelectableCount: Int? = null,
     monitorResult: (String) -> Flow<Any?> = { emptyFlow() },
     clearResult: (String) -> Unit = {},
     uploadFileViewModel: UploadFileViewModel = hiltViewModel(),
@@ -135,6 +136,7 @@ internal fun NodesExplorerScreen(
         shareUris = shareUris,
         disabledTargetId = disabledTargetId,
         disabledNodeIds = disabledNodeIds,
+        maxSelectableCount = maxSelectableCount,
         pickerRestrictions = syncFolderPicker?.restrictions,
         onCloseExplorerScreen = onCancelExplorerScreen,
         isProcessingAction = syncFolderPicker?.isProcessingAction

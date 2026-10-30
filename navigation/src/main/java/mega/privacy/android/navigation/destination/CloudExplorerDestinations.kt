@@ -66,9 +66,15 @@ data class AddVideoToPlaylistNavKey(val addedVideoIds: List<NodeId>) : ExplorerN
     }
 }
 
+/**
+ * @property pinnedNodeIds The nodes already pinned to Home; the picker shows them selected and
+ * disabled, and they count towards the pin limit
+ */
 @Serializable
-data object PinToHomeNavKey : ExplorerNavKey {
-    const val RESULT = "PinToHomeNavKey::result"
+data class PinToHomeNavKey(val pinnedNodeIds: List<NodeId>) : ExplorerNavKey {
+    companion object {
+        const val RESULT = "PinToHomeNavKey::result"
+    }
 }
 
 @Serializable
@@ -110,6 +116,7 @@ data class NodesExplorerNavKey(
     val startNavKey: ExplorerNavKey,
     val shareUris: List<UriPath>?,
     val disabledNodeIds: List<NodeId> = emptyList(),
+    val maxSelectableCount: Int? = null,
 ) : NavKey {
     override fun toString() = "NodesExplorerNavKey(nodeId=$nodeId, " +
             "nodeSourceType=$nodeSourceType, explorerMode=$explorerMode, " +

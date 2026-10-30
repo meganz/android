@@ -11,8 +11,8 @@ import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFold
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
- * Screenshot tests for the pinned items screen: the list with an inaccessible row, and the
- * loading skeleton.
+ * Screenshot tests for the pinned items screen: the list with an inaccessible row and the
+ * "Add pin" FAB, the empty state, and the loading skeleton.
  */
 class PinnedItemsScreenScreenshotTest {
 
@@ -29,9 +29,25 @@ class PinnedItemsScreenScreenshotTest {
                         item(3L, "Yūko Tsushima - Territory of light", LocalizedText.Literal("Books")),
                         item(4L, "Expenses Archive", LocalizedText.Literal("Documents"), isAccessible = false),
                     ),
+                    pinnedNodeIds = (1L..4L).map { NodeId(it) },
                     isLoading = false,
                 ),
                 onItemClicked = {},
+                onAddPinClicked = {},
+                onBack = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun PinnedItemsEmpty() {
+        AndroidThemeForPreviews {
+            PinnedItemsScreen(
+                uiState = PinnedItemsListUiState(isLoading = false),
+                onItemClicked = {},
+                onAddPinClicked = {},
                 onBack = {},
             )
         }
@@ -45,6 +61,7 @@ class PinnedItemsScreenScreenshotTest {
             PinnedItemsScreen(
                 uiState = PinnedItemsListUiState(isLoading = true),
                 onItemClicked = {},
+                onAddPinClicked = {},
                 onBack = {},
             )
         }

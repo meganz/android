@@ -3,6 +3,7 @@ package mega.privacy.mobile.home.presentation.home.widget.pinned
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
@@ -114,12 +115,48 @@ class PinnedItemsViewModelTest {
     }
 
     @Test
+    fun `test that uiState lists every pinned node id including the ones without a node`() =
+        runTest {
+            stubPinnedItems(listOf(pinnedItem(1L, node = fileNode(1L)), pinnedItem(2L, node = null)))
+
+            underTest.uiState.test {
+                assertThat(awaitLoaded().pinnedNodeIds).containsExactly(NodeId(1L), NodeId(2L))
+            }
+        }
+
+    @Test
     fun `test that onItemsPicked pins the picked nodes`() = runTest {
         val nodeIds = listOf(NodeId(1L), NodeId(2L))
 
         underTest.onItemsPicked(nodeIds)
 
         verify(addPinnedHomeItemsUseCase).invoke(nodeIds)
+    }
+
+    @Test
+    fun `test that onItemsPicked triggers itemsPinnedEvent with the count when pinning succeeds`() =
+        runTest {
+            stubPinnedItems(emptyList())
+
+            underTest.uiState.test {
+                awaitLoaded()
+                underTest.onItemsPicked(listOf(NodeId(1L), NodeId(2L)))
+                val event = awaitItem().itemsPinnedEvent
+                assertThat(event).isInstanceOf(StateEventWithContentTriggered::class.java)
+                assertThat((event as StateEventWithContentTriggered).content).isEqualTo(2)
+            }
+        }
+
+    @Test
+    fun `test that onItemsPicked does not trigger itemsPinnedEvent when pinning fails`() = runTest {
+        stubPinnedItems(emptyList())
+        whenever(addPinnedHomeItemsUseCase(any())).thenThrow(RuntimeException())
+
+        underTest.uiState.test {
+            awaitLoaded()
+            underTest.onItemsPicked(listOf(NodeId(1L)))
+            expectNoEvents()
+        }
     }
 
     @Test

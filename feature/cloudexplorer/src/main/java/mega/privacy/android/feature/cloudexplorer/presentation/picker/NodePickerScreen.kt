@@ -33,6 +33,7 @@ internal fun NodePickerScreen(
     monitorResult: (String) -> Flow<Any?>,
     clearResult: (String) -> Unit,
     disabledNodeIds: Set<NodeId> = emptySet(),
+    maxSelectableCount: Int? = null,
     onFolderPicked: (NodeId) -> Unit = {},
     onFilesPicked: (List<NodeId>) -> Unit = {},
 ) {
@@ -62,6 +63,7 @@ internal fun NodePickerScreen(
             },
             disabledNodeIds = disabledNodeIds,
             pickerRestrictions = syncFolderPicker?.restrictions,
+            maxSelectableCount = maxSelectableCount,
             onFolderPicked = { nodeId ->
                 if (syncFolderPicker != null) {
                     syncFolderPicker.onCurrentFolderSelected()

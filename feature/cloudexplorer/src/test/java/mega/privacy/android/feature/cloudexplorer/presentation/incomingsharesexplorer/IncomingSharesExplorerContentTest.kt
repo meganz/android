@@ -218,6 +218,40 @@ internal class IncomingSharesExplorerContentTest {
         assertThat(selectionState.selectedNodeIds).containsExactly(NodeId(1L))
     }
 
+    @Test
+    fun `test that clicking a restricted folder reports it instead of navigating or selecting`() {
+        val selectionState = NodeSelectionState()
+        var navigatedTo: NodeId? = null
+        var restrictedClick: NodeId? = null
+        setContent(
+            uiState = nodeExplorerDataState(
+                nodeSourceType = NodeSourceType.INCOMING_SHARES,
+                items = listOf(
+                    previewIncomingShareFolderNodeUiItem(
+                        id = 1L,
+                        name = FOLDER_NAME,
+                        access = AccessPermission.READWRITE,
+                    ),
+                ),
+            ),
+            onFolderClick = { navigatedTo = it },
+            selectionState = selectionState,
+            isSelectionModeEnabled = true,
+            allowsFolderSelection = true,
+            restrictedNodeIds = setOf(NodeId(1L)),
+            onRestrictedNodeClick = { restrictedClick = it },
+        )
+
+        composeTestRule.onNodeWithText(FOLDER_NAME, useUnmergedTree = true).performClick()
+
+        assertThat(restrictedClick).isEqualTo(NodeId(1L))
+        assertThat(navigatedTo).isNull()
+        assertThat(selectionState.selectedNodeIds).isEmpty()
+        composeTestRule.onAllNodesWithTag(CHECKBOX_TAG, useUnmergedTree = true)
+            .filterToOne(hasClickAction())
+            .assertDoesNotExist()
+    }
+
     private fun setContent(
         uiState: NodeExplorerUiState,
         onFolderClick: (NodeId) -> Unit = {},
@@ -227,6 +261,8 @@ internal class IncomingSharesExplorerContentTest {
         selectionState: NodeSelectionState = NodeSelectionState(),
         isSelectionModeEnabled: Boolean = false,
         allowsFolderSelection: Boolean = false,
+        restrictedNodeIds: Set<NodeId> = emptySet(),
+        onRestrictedNodeClick: (NodeId) -> Unit = {},
     ) {
         composeTestRule.setContent {
             AndroidThemeForPreviews {
@@ -246,6 +282,8 @@ internal class IncomingSharesExplorerContentTest {
                         selectionState = selectionState,
                         isSelectionModeEnabled = isSelectionModeEnabled,
                         allowsFolderSelection = allowsFolderSelection,
+                        restrictedNodeIds = restrictedNodeIds,
+                        onRestrictedNodeClick = onRestrictedNodeClick,
                     )
                 }
             }

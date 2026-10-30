@@ -75,6 +75,8 @@ internal fun IncomingSharesExplorerContent(
     isSelectionModeEnabled: Boolean = false,
     allowsFolderSelection: Boolean = false,
     disabledNodeIds: Set<NodeId> = emptySet(),
+    restrictedNodeIds: Set<NodeId> = emptySet(),
+    onRestrictedNodeClick: (NodeId) -> Unit = {},
     emptyView: @Composable () -> Unit = { EmptyFolder() },
 ) {
     val snackbarHostState = LocalSnackBarHostState.current
@@ -93,6 +95,8 @@ internal fun IncomingSharesExplorerContent(
             val onItemClicked: (NodeViewItem<TypedNode>) -> Unit = { item ->
                 when {
                     item.id in disabledNodeIds -> Unit
+
+                    item.id in restrictedNodeIds -> onRestrictedNodeClick(item.id)
 
                     item.isFolderNode -> {
                         if ((item.node as? ShareFolderNode)?.shareData?.access
@@ -148,13 +152,15 @@ internal fun IncomingSharesExplorerContent(
                         showBlurEffect = node.showBlurEffect && isHiddenNodesEnabled,
                         isHighlighted = node.isHighlighted,
                         onSelectionCheckedChange = if (
-                            allowsFolderSelection && node.isFolderNode && node.id !in disabledNodeIds
+                            allowsFolderSelection && node.isFolderNode
+                            && node.id !in disabledNodeIds && node.id !in restrictedNodeIds
                         ) {
                             { selectionState.toggleSelection(node.id) }
                         } else null,
                         onItemClicked = { onItemClicked(node) },
                         enabled = (node.node as? ShareFolderNode)?.shareData?.access
-                            ?.satisfies(requiresFullAccessShares) != false,
+                            ?.satisfies(requiresFullAccessShares) != false
+                            && node.id !in restrictedNodeIds,
                         enableClick = true,
                     )
                 },
@@ -173,7 +179,8 @@ internal fun IncomingSharesExplorerContent(
                         isHighlighted = it.isHighlighted,
                         label = it.nodeLabel,
                         enabled = (it.node as? ShareFolderNode)?.shareData?.access
-                            ?.satisfies(requiresFullAccessShares) != false,
+                            ?.satisfies(requiresFullAccessShares) != false
+                            && it.id !in restrictedNodeIds,
                     )
                 },
                 onRefreshNodes = onRefreshNodes,
@@ -210,6 +217,9 @@ internal fun TabsScope.IncomingExplorerTab(
     isSelectionModeEnabled: Boolean = false,
     allowsFolderSelection: Boolean = false,
     disabledNodeIds: Set<NodeId> = emptySet(),
+    restrictedNodeIds: Set<NodeId> = emptySet(),
+    onRestrictedNodeClick: (NodeId) -> Unit = {},
+    maxSelectableCount: Int? = null,
 ) {
     val viewModel = hiltViewModel<IncomingSharesExplorerViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -239,6 +249,7 @@ internal fun TabsScope.IncomingExplorerTab(
                     explorerMode = explorerMode,
                     startNavKey = startNavKey,
                     shareUris = shareUris,
+                    maxSelectableCount = maxSelectableCount,
                     protectedUserTap = protectedUserTap,
                     onNavigate = onNavigate,
                 ),
@@ -256,6 +267,7 @@ internal fun TabsScope.IncomingExplorerTab(
                     explorerMode = explorerMode,
                     startNavKey = startNavKey,
                     shareUris = shareUris,
+                    maxSelectableCount = maxSelectableCount,
                     protectedUserTap = protectedUserTap,
                     onNavigate = onNavigate,
                 ),
@@ -264,6 +276,8 @@ internal fun TabsScope.IncomingExplorerTab(
                 isSelectionModeEnabled = isSelectionModeEnabled,
                 allowsFolderSelection = allowsFolderSelection,
                 disabledNodeIds = disabledNodeIds,
+                restrictedNodeIds = restrictedNodeIds,
+                onRestrictedNodeClick = onRestrictedNodeClick,
                 modifier = modifier,
             )
         }

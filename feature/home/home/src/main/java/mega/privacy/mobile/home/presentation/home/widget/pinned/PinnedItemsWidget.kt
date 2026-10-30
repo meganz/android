@@ -12,12 +12,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.list.GenericListItem
 import mega.android.core.ui.model.LocalizedText
@@ -40,6 +42,7 @@ import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.contract.home.HomeWidget
 import mega.privacy.android.navigation.contract.home.HomeWidgetOrder
+import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.PinToHomeNavKey
 import mega.privacy.android.navigation.destination.PinnedItemsScreenNavKey
@@ -91,6 +94,8 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         var openedFileNode by remember { mutableStateOf<TypedFileNode?>(null) }
         val coroutineScope = rememberCoroutineScope()
+        val snackbarEventQueue = rememberSnackBarQueue()
+        val resources = LocalResources.current
 
         val pickedNodeIds by navigationHandler
             .monitorResult<List<NodeId>>(PinToHomeNavKey.RESULT)
@@ -103,9 +108,20 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
             }
         }
 
+        EventEffect(
+            event = uiState.itemsPinnedEvent,
+            onConsumed = viewModel::onItemsPinnedEventConsumed,
+        ) { count ->
+            snackbarEventQueue.queueMessage(
+                resources.getQuantityString(sharedR.plurals.home_pinned_items_pinned, count, count)
+            )
+        }
+
         PinnedItemsView(
             uiState = uiState,
-            onChooseItemsClicked = { navigationHandler.navigate(PinToHomeNavKey) },
+            onChooseItemsClicked = {
+                navigationHandler.navigate(PinToHomeNavKey(uiState.pinnedNodeIds))
+            },
             onViewAllClicked = { navigationHandler.navigate(PinnedItemsScreenNavKey) },
             onItemClicked = { item ->
                 when (val node = item.node) {

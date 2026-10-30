@@ -17,6 +17,8 @@ package mega.privacy.android.domain.entity.cloudexplorer
  * @property allowsFolderSelection Whether folders are checkbox-selectable alongside files in a
  *   multi-select (file-picker) mode. Only meaningful when [isFolderPicker] is false; lets a mode
  *   select a mix of folders and files in one pass (e.g. pinning items to Home).
+ * @property clearsSelectionOnTabChange Whether switching tabs drops the current selection, so
+ *   that a selection never spans more than one tab.
  */
 enum class ExplorerMode(
     val isFolderPicker: Boolean,
@@ -25,6 +27,7 @@ enum class ExplorerMode(
     val isVideoPicker: Boolean,
     val requiresFullAccessShares: Boolean = false,
     val allowsFolderSelection: Boolean = false,
+    val clearsSelectionOnTabChange: Boolean = false,
 ) {
     /** Upload files shared from an external app to a MEGA folder. */
     ShareFilesToMega(
@@ -138,5 +141,6 @@ enum class ExplorerMode(
         isChatAvailable = false,
         isVideoPicker = false,
         allowsFolderSelection = true,
+        clearsSelectionOnTabChange = true,
     ),
 }

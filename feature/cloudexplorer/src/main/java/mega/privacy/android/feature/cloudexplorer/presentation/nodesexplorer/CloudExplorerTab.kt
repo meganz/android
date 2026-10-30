@@ -48,6 +48,7 @@ internal fun TabsScope.CloudExplorerTab(
     restrictedNodeIds: Set<NodeId> = emptySet(),
     onRestrictedNodeClick: (NodeId) -> Unit = {},
     allowsFolderSelection: Boolean = false,
+    maxSelectableCount: Int? = null,
 ) {
     val viewModel =
         hiltViewModel<NodesExplorerViewModel, NodesExplorerViewModel.Factory> { factory ->
@@ -88,6 +89,7 @@ internal fun TabsScope.CloudExplorerTab(
                     startNavKey = startNavKey,
                     shareUris = shareUris,
                     disabledNodeIds = disabledNodeIds.toList(),
+                    maxSelectableCount = maxSelectableCount,
                     protectedUserTap = protectedUserTap,
                     onNavigate = onNavigate,
                 ),
@@ -107,6 +109,7 @@ internal fun TabsScope.CloudExplorerTab(
                     startNavKey = startNavKey,
                     shareUris = shareUris,
                     disabledNodeIds = disabledNodeIds.toList(),
+                    maxSelectableCount = maxSelectableCount,
                     protectedUserTap = protectedUserTap,
                     onNavigate = onNavigate,
                 ),

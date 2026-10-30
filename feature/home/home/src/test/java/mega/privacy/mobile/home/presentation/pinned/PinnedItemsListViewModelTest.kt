@@ -3,6 +3,7 @@ package mega.privacy.mobile.home.presentation.pinned
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -15,6 +16,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.usecase.GetParentNodeUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
+import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.shared.resources.R as sharedR
@@ -27,6 +29,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
@@ -34,6 +37,7 @@ class PinnedItemsListViewModelTest {
     private lateinit var underTest: PinnedItemsListViewModel
 
     private val monitorPinnedHomeItemsUseCase = mock<MonitorPinnedHomeItemsUseCase>()
+    private val addPinnedHomeItemsUseCase = mock<AddPinnedHomeItemsUseCase>()
     private val getParentNodeUseCase = mock<GetParentNodeUseCase>()
     private val getRootNodeUseCase = mock<GetRootNodeUseCase>()
     private val fileTypeIconMapper = mock<FileTypeIconMapper>()
@@ -55,6 +59,7 @@ class PinnedItemsListViewModelTest {
         whenever(getParentNodeUseCase(any())).thenReturn(rootNode)
         underTest = PinnedItemsListViewModel(
             monitorPinnedHomeItemsUseCase = monitorPinnedHomeItemsUseCase,
+            addPinnedHomeItemsUseCase = addPinnedHomeItemsUseCase,
             getParentNodeUseCase = getParentNodeUseCase,
             getRootNodeUseCase = getRootNodeUseCase,
             pinnedItemLocationMapper = PinnedItemLocationMapper(),
@@ -66,6 +71,7 @@ class PinnedItemsListViewModelTest {
     fun tearDown() {
         reset(
             monitorPinnedHomeItemsUseCase,
+            addPinnedHomeItemsUseCase,
             getParentNodeUseCase,
             getRootNodeUseCase,
             fileTypeIconMapper,
@@ -124,6 +130,60 @@ class PinnedItemsListViewModelTest {
                     .isEqualTo(LocalizedText.StringRes(sharedR.string.general_section_cloud_drive))
             }
         }
+
+    @Test
+    fun `test that uiState lists every pinned node id including the ones without a node`() =
+        runTest {
+            val items = listOf(
+                pinnedItem(1L, "Clients"),
+                PinnedHomeItem(NodeId(2L), 1, 200L, isAccessible = true, node = null),
+            )
+            whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flowOf(items))
+
+            underTest.uiState.test {
+                val state = awaitLoaded()
+                assertThat(state.pinnedNodeIds).containsExactly(NodeId(1L), NodeId(2L)).inOrder()
+                assertThat(state.isPinLimitReached).isFalse()
+            }
+        }
+
+    @Test
+    fun `test that isPinLimitReached is true when ten items are pinned`() = runTest {
+        // Build the items before stubbing because Mockito throws UnfinishedStubbingException
+        // when a mock is created inside thenReturn().
+        val items = (1L..10L).map { pinnedItem(it, "Item $it") }
+        whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flowOf(items))
+
+        underTest.uiState.test {
+            assertThat(awaitLoaded().isPinLimitReached).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that onItemsPicked pins the nodes and triggers itemsPinnedEvent with the count`() =
+        runTest {
+            val nodeIds = listOf(NodeId(5L), NodeId(6L))
+
+            underTest.uiState.test {
+                awaitLoaded()
+                underTest.onItemsPicked(nodeIds)
+                val event = awaitItem().itemsPinnedEvent
+                assertThat(event).isInstanceOf(StateEventWithContentTriggered::class.java)
+                assertThat((event as StateEventWithContentTriggered).content).isEqualTo(2)
+            }
+            verify(addPinnedHomeItemsUseCase).invoke(nodeIds)
+        }
+
+    @Test
+    fun `test that onItemsPicked does not trigger itemsPinnedEvent when pinning fails`() = runTest {
+        whenever(addPinnedHomeItemsUseCase(any())).thenThrow(RuntimeException())
+
+        underTest.uiState.test {
+            awaitLoaded()
+            underTest.onItemsPicked(listOf(NodeId(5L)))
+            expectNoEvents()
+        }
+    }
 
     @Test
     fun `test that uiState is empty and loaded when monitoring fails`() = runTest {

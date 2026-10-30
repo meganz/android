@@ -5,18 +5,22 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.triggered
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.NODES_EXPLORER_EMPTY_VIEW_TAG
 import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.NodeExplorerUiState
 import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.nodeExplorerDataState
 import mega.privacy.android.shared.nodes.components.previewdata.LocalNodeHeaderPreviewData
+import mega.privacy.android.shared.nodes.components.previewdata.previewFileNodeUiItem
 import mega.privacy.android.shared.nodes.components.previewdata.previewFolderNodeUiItem
 import mega.privacy.android.shared.nodes.model.NodeHeaderItemUiState
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.selection.NodeSelectionState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,11 +74,36 @@ internal class FavouritesExplorerContentTest {
         assertThat(consumed).isTrue()
     }
 
+    @Test
+    fun `test that clicking a restricted file reports it instead of selecting it`() {
+        val selectionState = NodeSelectionState()
+        var restrictedClick: NodeId? = null
+        setContent(
+            isFolderPicker = false,
+            uiState = nodeExplorerDataState(
+                items = listOf(previewFileNodeUiItem(1L, name = FILE_NAME)),
+            ),
+            selectionState = selectionState,
+            isSelectionModeEnabled = true,
+            restrictedNodeIds = setOf(NodeId(1L)),
+            onRestrictedNodeClick = { restrictedClick = it },
+        )
+
+        composeTestRule.onNodeWithText(FILE_NAME, useUnmergedTree = true).performClick()
+
+        assertThat(restrictedClick).isEqualTo(NodeId(1L))
+        assertThat(selectionState.selectedNodeIds).isEmpty()
+    }
+
     private fun setContent(
         isFolderPicker: Boolean,
         uiState: NodeExplorerUiState,
         onNavigateBack: () -> Unit = {},
         consumeNavigateBack: () -> Unit = {},
+        selectionState: NodeSelectionState = NodeSelectionState(),
+        isSelectionModeEnabled: Boolean = false,
+        restrictedNodeIds: Set<NodeId> = emptySet(),
+        onRestrictedNodeClick: (NodeId) -> Unit = {},
     ) {
         composeTestRule.setContent {
             AndroidThemeForPreviews {
@@ -91,6 +120,10 @@ internal class FavouritesExplorerContentTest {
                         consumeNavigateBack = consumeNavigateBack,
                         onFolderClick = {},
                         onRefreshNodes = {},
+                        selectionState = selectionState,
+                        isSelectionModeEnabled = isSelectionModeEnabled,
+                        restrictedNodeIds = restrictedNodeIds,
+                        onRestrictedNodeClick = onRestrictedNodeClick,
                     )
                 }
             }
@@ -99,5 +132,6 @@ internal class FavouritesExplorerContentTest {
 
     private companion object {
         const val FOLDER_NAME = "Test favourite folder"
+        const val FILE_NAME = "Test favourite file"
     }
 }

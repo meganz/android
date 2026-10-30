@@ -19,4 +19,12 @@ data class PinnedHomeItem(
     val pinnedAt: Long,
     val isAccessible: Boolean,
     val node: TypedNode?,
-)
+) {
+    companion object {
+        /**
+         * The most items an account can pin. The SDK rejects a pin beyond this count with
+         * API_ETOOMANY, so the app stops the user before the request.
+         */
+        const val MAX_ITEMS = 10
+    }
+}
