@@ -4644,6 +4644,8 @@
     <string name="chat_giphy_picker_end_of_results">[A]End of[/A] results</string>
     <!-- Content description for the code block button in the rich text editor's formatting toolbar, which turns the current line into a block of computer code set apart from the surrounding text -->
     <string name="text_editor_format_code_block">Code block</string>
+    <!-- Warning banner shown at the top of the text editor when the user edits a Markdown file that is too large to show with formatting. The file opens as raw Markdown source instead. -->
+    <string name="text_editor_markdown_too_large_warning">This file is too large for formatted editing. You can still edit it as plain text.</string>
     <!-- Chat room: small italic label added after the text of a message that the sender edited after sending it -->
     <string name="edited_message_text">(edited)</string>
     <!-- Chat room: red text shown below a message of the user that could not be sent. A tap on the message shows the options to send it again or delete it. -->
