@@ -66,8 +66,13 @@ class GetChatMessageNotificationDataUseCase @Inject constructor(
                             )
                         }.getOrNull()
                     }
+                    // The cached avatar is not refreshed when the sender changes it, so the avatar is
+                    // downloaded again with skipCache. If the download fails, for example offline, the
+                    // cached file is used instead
                     val senderAvatar = async {
-                        runCatching { getUserAvatarUseCase(message.userHandle) }.getOrNull()
+                        runCatching { getUserAvatarUseCase(message.userHandle, skipCache = true) }
+                            .recoverCatching { getUserAvatarUseCase(message.userHandle) }
+                            .getOrNull()
                     }
                     val myAvatar = async {
                         runCatching { getMyAvatarFileUseCase(isForceRefresh = false) }.getOrNull()

@@ -140,7 +140,7 @@ class GetChatMessageNotificationDataUseCaseTest {
             whenever(getChatMessageUseCase(chatId, msgId)).thenReturn(message)
             whenever(getChatRoomUseCase(chatId)).thenReturn(chat)
             whenever(getMessageSenderNameUseCase(userHandle, chatId)).thenReturn(senderName)
-            whenever(getUserAvatarUseCase(userHandle)).thenReturn(senderAvatar)
+            whenever(getUserAvatarUseCase(userHandle, skipCache = true)).thenReturn(senderAvatar)
             whenever(getUserAvatarColorUseCase(userHandle)).thenReturn(senderAvatarColor)
             whenever(getMyAvatarFileUseCase(isForceRefresh = false)).thenReturn(myAvatar)
             whenever(getMyAvatarColorUseCase()).thenReturn(myAvatarColor)
@@ -163,7 +163,7 @@ class GetChatMessageNotificationDataUseCaseTest {
         whenever(getChatMessageUseCase(chatId, msgId)).thenReturn(message)
         whenever(getChatRoomUseCase(chatId)).thenReturn(chat)
         whenever(getMessageSenderNameUseCase(userHandle, chatId)).thenReturn("sender")
-        whenever(getUserAvatarUseCase(userHandle)).thenReturn(null)
+        whenever(getUserAvatarUseCase(userHandle, skipCache = true)).thenReturn(null)
         whenever(getUserAvatarColorUseCase(userHandle)).thenReturn(125)
         whenever(getMyAvatarFileUseCase(isForceRefresh = false))
             .thenThrow(RuntimeException("no avatar"))
@@ -181,4 +181,52 @@ class GetChatMessageNotificationDataUseCaseTest {
         assertThat(result.myName).isEmpty()
         reset(getMyAvatarFileUseCase, getMyAvatarColorUseCase, getUserFullNameUseCase)
     }
+
+    @Test
+    fun `test that the sender avatar falls back to the cached file when the download fails`() =
+        runTest {
+            val message = mock<ChatMessage> {
+                on { userHandle }.thenReturn(userHandle)
+            }
+            val cachedAvatar = File("cachedAvatar")
+
+            whenever(getChatMessageUseCase(chatId, msgId)).thenReturn(message)
+            whenever(getChatRoomUseCase(chatId)).thenReturn(mock())
+            whenever(getMessageSenderNameUseCase(userHandle, chatId)).thenReturn("sender")
+            whenever(getUserAvatarUseCase(userHandle, skipCache = true))
+                .thenThrow(RuntimeException("offline"))
+            whenever(getUserAvatarUseCase(userHandle)).thenReturn(cachedAvatar)
+            whenever(getUserAvatarColorUseCase(userHandle)).thenReturn(125)
+            whenever(getChatMessageNotificationBehaviourUseCase(true, defaultSound))
+                .thenReturn(mock())
+
+            val result = underTest.invoke(true, chatId, msgId, defaultSound)
+
+            assertThat((result as ChatMessageNotificationData.Message).senderAvatar)
+                .isEqualTo(cachedAvatar)
+            reset(getUserAvatarUseCase)
+        }
+
+    @Test
+    fun `test that a Message is returned without the sender avatar when the download and the cache fail`() =
+        runTest {
+            val message = mock<ChatMessage> {
+                on { userHandle }.thenReturn(userHandle)
+            }
+
+            whenever(getChatMessageUseCase(chatId, msgId)).thenReturn(message)
+            whenever(getChatRoomUseCase(chatId)).thenReturn(mock())
+            whenever(getMessageSenderNameUseCase(userHandle, chatId)).thenReturn("sender")
+            whenever(getUserAvatarUseCase(userHandle, skipCache = true))
+                .thenThrow(RuntimeException("offline"))
+            whenever(getUserAvatarUseCase(userHandle)).thenThrow(RuntimeException("no avatar"))
+            whenever(getUserAvatarColorUseCase(userHandle)).thenReturn(125)
+            whenever(getChatMessageNotificationBehaviourUseCase(true, defaultSound))
+                .thenReturn(mock())
+
+            val result = underTest.invoke(true, chatId, msgId, defaultSound)
+
+            assertThat((result as ChatMessageNotificationData.Message).senderAvatar).isNull()
+            reset(getUserAvatarUseCase)
+        }
 }

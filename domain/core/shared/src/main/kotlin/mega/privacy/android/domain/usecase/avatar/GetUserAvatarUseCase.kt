@@ -14,7 +14,9 @@ class GetUserAvatarUseCase @Inject constructor(
      * Invoke.
      *
      * @param userHandle User handle.
+     * @param skipCache True to download the avatar again even if a cached file exists.
      * @return The user's avatar file if any.
      */
-    suspend operator fun invoke(userHandle: Long) = avatarRepository.getAvatarFile(userHandle)
+    suspend operator fun invoke(userHandle: Long, skipCache: Boolean = false) =
+        avatarRepository.getAvatarFile(userHandle, skipCache)
 }
