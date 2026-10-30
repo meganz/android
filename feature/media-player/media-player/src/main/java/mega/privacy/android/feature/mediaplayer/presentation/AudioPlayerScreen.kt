@@ -23,8 +23,11 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -108,7 +112,8 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
  * @param onSleepTimerClicked Called when the user taps the sleep-timer button (podcast mode only).
  * @param sleepTimerState Current sleep timer state; drives the countdown label and icon indicator.
  * @param queueContent Optional play-queue list, rendered without a background or top bar of its
- * own. When provided, the playlist button reveals the queue instead of invoking
+ * own, and given the [androidx.compose.foundation.lazy.LazyListState] it must apply to its list.
+ * When provided, the playlist button reveals the queue instead of invoking
  * [onPlaylistClicked]: in landscape as a right-hand pane beside the player, which keeps its own
  * top bar, and in portrait as a full-screen overlay carrying a top bar of its own. The queue
  * stays visible across rotation, switching between the two forms.
@@ -136,7 +141,7 @@ fun AudioPlayerScreen(
     onSleepTimerClicked: () -> Unit,
     modifier: Modifier = Modifier,
     sleepTimerState: SleepTimerState = SleepTimerState.Inactive,
-    queueContent: (@Composable (Modifier) -> Unit)? = null,
+    queueContent: (@Composable (Modifier, LazyListState) -> Unit)? = null,
     onPlaylistClicked: () -> Unit = {},
     onQueueButtonPressed: () -> Unit = {},
     onSwipeToNext: () -> Unit = {},
@@ -145,16 +150,32 @@ fun AudioPlayerScreen(
     AndroidTheme(isDark = true, useLegacyStatusBarColor = false) {
         // Must be the first child — see AudioPlayerWindowEffect KDoc for ordering requirements.
         AudioPlayerWindowEffect()
+        // Rendering for a preview or a screenshot test runs no effect, so the content must be
+        // there from the first composition.
+        val isInspecting = LocalInspectionMode.current
+        var contentVisible by remember { mutableStateOf(isInspecting) }
+        LaunchedEffect(Unit) { contentVisible = true }
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
                 .semantics { testTagsAsResourceId = true },
         ) {
+            // Measured on a rotation: the rest of this screen misses the first frames after the
+            // Activity is recreated, and the screen it is drawn over is what shows until it
+            // arrives. A first composition of the background alone is cheap enough to make them.
+            if (!contentVisible) {
+                AudioPlayerGradientBackground(modifier = Modifier.fillMaxSize(), opaque = true)
+                return@BoxWithConstraints
+            }
+
             // Use actual layout dimensions so the detection works regardless of
             // Activity configChanges settings or multi-window/foldable scenarios.
             val isLandscape = maxWidth > maxHeight
 
             var isQueueVisible by rememberSaveable { mutableStateOf(false) }
+            // Owned here rather than by the queue, which is a different position in the
+            // composition for each orientation and would scroll back to the top on rotation.
+            val queueListState = rememberLazyListState()
             val queueVisible = isQueueVisible && queueContent != null
             val showQueuePane = isLandscape && queueVisible
             val showQueueOverlay = !isLandscape && queueVisible
@@ -167,7 +188,8 @@ fun AudioPlayerScreen(
             // Tracks the overlay for as long as it is on screen, including while it animates out.
             // Restoring the player's semantics on the dismiss tap instead would expose it to
             // accessibility services while the overlay still covers it and swallows taps.
-            val overlayTransition = remember { MutableTransitionState(false) }
+            // Starts at its target so a queue restored as already open does not slide in again.
+            val overlayTransition = remember { MutableTransitionState(showQueueOverlay) }
             overlayTransition.targetState = showQueueOverlay
             val overlayOnScreen =
                 overlayTransition.currentState || overlayTransition.targetState
@@ -362,6 +384,7 @@ fun AudioPlayerScreen(
                 if (showQueuePane && queueContent != null) {
                     AudioPlayerQueuePane(
                         queueContent = queueContent,
+                        lazyListState = queueListState,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
@@ -377,6 +400,7 @@ fun AudioPlayerScreen(
                 if (queueContent != null) {
                     AudioPlayerQueueOverlay(
                         queueContent = queueContent,
+                        lazyListState = queueListState,
                         onClose = { isQueueVisible = false },
                         onMoreActionsClicked = onMoreActionsClicked,
                     )
@@ -400,7 +424,8 @@ fun AudioPlayerScreen(
  */
 @Composable
 private fun AudioPlayerQueueOverlay(
-    queueContent: @Composable (Modifier) -> Unit,
+    queueContent: @Composable (Modifier, LazyListState) -> Unit,
+    lazyListState: LazyListState,
     onClose: () -> Unit,
     onMoreActionsClicked: () -> Unit,
     modifier: Modifier = Modifier,
@@ -420,7 +445,8 @@ private fun AudioPlayerQueueOverlay(
             queueContent(
                 Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .weight(1f),
+                lazyListState,
             )
         }
     }
@@ -444,7 +470,8 @@ private fun AudioPlayerQueueOverlay(
  */
 @Composable
 private fun AudioPlayerQueuePane(
-    queueContent: @Composable (Modifier) -> Unit,
+    queueContent: @Composable (Modifier, LazyListState) -> Unit,
+    lazyListState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     AudioPlayerGradientBackground(
@@ -460,6 +487,7 @@ private fun AudioPlayerQueuePane(
                         WindowInsets.navigationBars.only(WindowInsetsSides.End)
                     )
                 ),
+            lazyListState,
         )
     }
 }
@@ -788,7 +816,8 @@ private fun PreviewAudioPlayerScreenPaused() {
 private fun PreviewAudioPlayerQueueOverlay() {
     AndroidTheme(isDark = true, useLegacyStatusBarColor = false) {
         AudioPlayerQueueOverlay(
-            queueContent = { queueModifier -> Box(modifier = queueModifier) },
+            queueContent = { queueModifier, _ -> Box(modifier = queueModifier) },
+            lazyListState = rememberLazyListState(),
             onClose = {},
             onMoreActionsClicked = {},
         )
@@ -800,7 +829,8 @@ private fun PreviewAudioPlayerQueueOverlay() {
 private fun PreviewAudioPlayerQueuePane() {
     AndroidTheme(isDark = true, useLegacyStatusBarColor = false) {
         AudioPlayerQueuePane(
-            queueContent = { queueModifier -> Box(modifier = queueModifier) },
+            queueContent = { queueModifier, _ -> Box(modifier = queueModifier) },
+            lazyListState = rememberLazyListState(),
             modifier = Modifier.fillMaxSize(),
         )
     }

@@ -3,6 +3,7 @@ package mega.privacy.android.feature.mediaplayer.navigation
 import android.os.Parcelable
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -207,9 +208,10 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
             onSpeedClicked = { showSpeedSheet = true },
             onSleepTimerClicked = { showSleepTimerSheet = true },
             sleepTimerState = sleepTimerState,
-            queueContent = { queueModifier ->
+            queueContent = { queueModifier, queueListState ->
                 AudioPlayerQueue(
                     isPhaseTwoEnabled = isPhaseTwoEnabled,
+                    lazyListState = queueListState,
                     modifier = queueModifier,
                 )
             },
@@ -264,6 +266,7 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
 @Composable
 private fun AudioPlayerQueue(
     isPhaseTwoEnabled: Boolean,
+    lazyListState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = hiltViewModel<AudioPlayerQueueViewModel>()
@@ -288,6 +291,7 @@ private fun AudioPlayerQueue(
     AudioPlayerQueueContent(
         uiState = uiState,
         isPhaseTwoEnabled = isPhaseTwoEnabled,
+        lazyListState = lazyListState,
         onQueueItemClick = viewModel::seekToQueueItem,
         onQueueItemMoved = viewModel::moveQueueItem,
         onSetContinuousPlayback = viewModel::setContinuousPlayback,

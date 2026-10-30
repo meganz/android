@@ -2,6 +2,7 @@ package mega.privacy.android.feature.mediaplayer.presentation
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -53,6 +54,7 @@ class AudioPlayerQueueContentTest {
                 AudioPlayerQueueContent(
                     uiState = uiState,
                     isPhaseTwoEnabled = isPhaseTwoEnabled,
+                    lazyListState = rememberLazyListState(),
                     onQueueItemClick = {},
                     onQueueItemMoved = { _, _ -> },
                     onSetContinuousPlayback = {},

@@ -71,17 +71,20 @@ import mega.privacy.android.shared.resources.R as sharedR
  *
  * The audio player renders it either as the right-hand pane in landscape or as a full-screen
  * overlay in portrait, and owns the background, top bar and window insets for both.
+ *
+ * @param lazyListState owned by the player, because the pane and the overlay are different
+ * positions in the composition and a state remembered here would not survive a rotation.
  */
 @Composable
 internal fun AudioPlayerQueueContent(
     uiState: AudioPlayerQueueUiState,
     isPhaseTwoEnabled: Boolean,
+    lazyListState: LazyListState,
     onQueueItemClick: (Int) -> Unit,
     onQueueItemMoved: (fromIndex: Int, toIndex: Int) -> Unit,
     onSetContinuousPlayback: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val lazyListState = rememberLazyListState()
     when (uiState) {
         AudioPlayerQueueUiState.Loading -> Box(
             modifier = modifier.testTag(AUDIO_PLAYER_QUEUE_LOADING_TAG),
@@ -503,6 +506,7 @@ private fun AudioPlayerQueueContentPreview() {
     AndroidTheme(isDark = true) {
         AudioPlayerQueueContent(
             isPhaseTwoEnabled = true,
+            lazyListState = rememberLazyListState(),
             uiState = AudioPlayerQueueUiState.Data(
                 currentTitle = "Track A",
                 currentArtist = "Artist A",

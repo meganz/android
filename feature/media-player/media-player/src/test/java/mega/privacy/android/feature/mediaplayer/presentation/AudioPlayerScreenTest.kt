@@ -4,6 +4,11 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -26,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
@@ -128,10 +134,12 @@ class AudioPlayerScreenTest {
         onSwipeToNext: () -> Unit = {},
         onSwipeToPrevious: () -> Unit = {},
         onArtworkLoaded: (Bitmap?) -> Unit = {},
-        queueContent: (@Composable (Modifier) -> Unit)? = null,
+        queueContent: (@Composable (Modifier, LazyListState) -> Unit)? = null,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+        // A restoration test has to set the content through its own tester instead.
+        setter: (@Composable () -> Unit) -> Unit = composeTestRule::setContent,
     ) {
-        composeTestRule.setContent {
+        setter {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 AudioPlayerScreen(
                     isPhaseTwoEnabled = isPhaseTwoEnabled,
@@ -166,7 +174,7 @@ class AudioPlayerScreenTest {
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) = setContent(
         onPlaylistClicked = onPlaylistClicked,
-        queueContent = { queueModifier ->
+        queueContent = { queueModifier, _ ->
             Box(modifier = queueModifier.testTag(QUEUE_TAG))
         },
         layoutDirection = layoutDirection,
@@ -638,7 +646,7 @@ class AudioPlayerScreenTest {
         val onBackPressed = mock<() -> Unit>()
         setContent(
             onBackPressed = onBackPressed,
-            queueContent = { queueModifier -> Box(modifier = queueModifier.testTag(QUEUE_TAG)) },
+            queueContent = { queueModifier, _ -> Box(modifier = queueModifier.testTag(QUEUE_TAG)) },
         )
         composeTestRule.onNodeWithContentDescription("Playlist").performClick()
         composeTestRule.waitForIdle()
@@ -654,7 +662,7 @@ class AudioPlayerScreenTest {
         val onMoreActionsClicked = mock<() -> Unit>()
         setContent(
             onMoreActionsClicked = onMoreActionsClicked,
-            queueContent = { queueModifier ->
+            queueContent = { queueModifier, _ ->
                 Box(modifier = queueModifier.testTag(QUEUE_TAG))
             },
         )
@@ -737,7 +745,7 @@ class AudioPlayerScreenTest {
                 onSeekBackward15 = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
-                queueContent = { queueModifier ->
+                queueContent = { queueModifier, _ ->
                     Box(modifier = queueModifier.testTag(QUEUE_TAG))
                 },
             )
@@ -803,7 +811,7 @@ class AudioPlayerScreenTest {
         val onBackPressed = mock<() -> Unit>()
         setContent(
             onBackPressed = onBackPressed,
-            queueContent = { queueModifier -> Box(modifier = queueModifier.testTag(QUEUE_TAG)) },
+            queueContent = { queueModifier, _ -> Box(modifier = queueModifier.testTag(QUEUE_TAG)) },
         )
 
         composeTestRule.onNodeWithContentDescription("Playlist").performClick()
@@ -887,7 +895,7 @@ class AudioPlayerScreenTest {
             uiState = defaultData(nextArtwork = neighbourArtwork()),
             isPhaseTwoEnabled = true,
             onSwipeToNext = onSwipeToNext,
-            queueContent = { queueModifier -> Box(modifier = queueModifier.testTag(QUEUE_TAG)) },
+            queueContent = { queueModifier, _ -> Box(modifier = queueModifier.testTag(QUEUE_TAG)) },
         )
         composeTestRule.onNodeWithContentDescription("Playlist").performClick()
         composeTestRule.waitForIdle()
@@ -1342,6 +1350,64 @@ class AudioPlayerScreenTest {
             .isEqualTo(withArtist.bottom - withArtist.top)
     }
 
+    // region Restoration
+
+    @Test
+    fun `test that the queue stays open when the state is restored`() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+        setRestorableContent(restorationTester)
+        composeTestRule.onNodeWithContentDescription("Playlist").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(QUEUE_TAG).assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.onNodeWithTag(QUEUE_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the queue keeps its scroll position when the state is restored`() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+        setRestorableContent(restorationTester)
+        composeTestRule.onNodeWithContentDescription("Playlist").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(QUEUE_TAG).performScrollToIndex(RESTORED_SCROLL_INDEX)
+        composeTestRule.waitForIdle()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        // The pane and the overlay are different positions in the composition, so a state the
+        // queue remembered for itself would come back at the top.
+        composeTestRule.onNodeWithTag(queueItemTag(RESTORED_SCROLL_INDEX)).assertIsDisplayed()
+    }
+
+    /**
+     * Renders the player with a queue long enough to scroll, inside [restorationTester] so that
+     * the test can emulate the Activity being recreated.
+     */
+    private fun setRestorableContent(restorationTester: StateRestorationTester) = setContent(
+        setter = restorationTester::setContent,
+        queueContent = { queueModifier, queueListState ->
+            LazyColumn(
+                state = queueListState,
+                modifier = queueModifier.testTag(QUEUE_TAG),
+            ) {
+                items(QUEUE_ITEM_COUNT) { index ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(QUEUE_ITEM_HEIGHT)
+                            .testTag(queueItemTag(index))
+                    )
+                }
+            }
+        },
+    )
+
+    private fun queueItemTag(index: Int) = "$QUEUE_TAG:item:$index"
+
+    // endregion
+
     private companion object {
         const val LANDSCAPE_QUALIFIERS = "w800dp-h400dp-land"
         const val LANDSCAPE_WIDTH_DP = 800f
@@ -1382,5 +1448,10 @@ class AudioPlayerScreenTest {
 
         /** Horizontal position of the drag, clear of the playback controls. */
         const val DRAG_X_PX = 10f
+
+        /** Long enough that the index below is well off screen. */
+        const val QUEUE_ITEM_COUNT = 60
+        const val RESTORED_SCROLL_INDEX = 40
+        val QUEUE_ITEM_HEIGHT = 48.dp
     }
 }
