@@ -339,37 +339,33 @@ internal class ChatLastMessageFormatter @Inject constructor(
                 context.getString(sharedR.string.group_call_ended_no_duration_message)
             )
         }
-        val builder = StringBuilder(
-            if (isOneToOne) {
-                context.getString(sharedR.string.call_ended_message)
-            } else {
-                context.getString(sharedR.string.group_call_ended_message)
-            }
-        )
-        duration.toComponents { hours, minutes, seconds, _ ->
-            if (hours > 0) {
-                builder.append(
-                    context.resources.getQuantityString(
-                        sharedR.plurals.plural_call_ended_messages_hours, hours.toInt(), hours,
-                    )
-                )
-                if (minutes > 0 || seconds > 0) builder.append(", ")
-            }
-            if (minutes > 0) {
-                builder.append(
-                    context.resources.getQuantityString(
-                        sharedR.plurals.plural_call_ended_messages_minutes, minutes, minutes,
-                    )
-                )
-                if (seconds > 0) builder.append(", ")
-            }
-            builder.append(
-                context.resources.getQuantityString(
-                    sharedR.plurals.plural_call_ended_messages_seconds, seconds, seconds,
-                )
-            )
+        val prefix = if (isOneToOne) {
+            context.getString(sharedR.string.call_ended_message)
+        } else {
+            context.getString(sharedR.string.group_call_ended_message)
         }
-        return stripFormatMarkers(builder.toString())
+        // A duration shorter than one second shows "0 seconds", so that a one-to-one call
+        // always shows a duration.
+        val durationText = duration.toComponents { hours, minutes, seconds, _ ->
+            listOfNotNull(
+                hours.takeIf { it > 0 }?.let {
+                    context.resources.getQuantityString(
+                        sharedR.plurals.plural_call_ended_messages_hours, it.toInt(), it,
+                    )
+                },
+                minutes.takeIf { it > 0 }?.let {
+                    context.resources.getQuantityString(
+                        sharedR.plurals.plural_call_ended_messages_minutes, it, it,
+                    )
+                },
+                seconds.takeIf { it > 0 || (hours <= 0 && minutes <= 0) }?.let {
+                    context.resources.getQuantityString(
+                        sharedR.plurals.plural_call_ended_messages_seconds, it, it,
+                    )
+                },
+            ).joinToString(", ")
+        }
+        return stripFormatMarkers(prefix + durationText)
     }
 
     private suspend fun isMeeting(chatId: Long): Boolean =

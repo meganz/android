@@ -40,39 +40,31 @@ object MeetingUtil {
                     minutes
                 ))
 
-            if (hours > 0) {
-                val textHours =
+            // A duration of zero shows "0 seconds", so that a one-to-one call always shows
+            // a duration.
+            textToShow += listOfNotNull(
+                hours.takeIf { it > 0 }?.let {
                     context.resources.getQuantityString(
                         R.plurals.plural_call_ended_messages_hours,
-                        hours.toInt(),
-                        hours
+                        it.toInt(),
+                        it
                     )
-                textToShow += textHours
-                if (minutes > 0 || seconds > 0) {
-                    textToShow += ", "
-                }
-            }
-
-            if (minutes > 0) {
-                val textMinutes =
+                },
+                minutes.takeIf { it > 0 }?.let {
                     context.resources.getQuantityString(
                         R.plurals.plural_call_ended_messages_minutes,
-                        minutes.toInt(),
-                        minutes
+                        it.toInt(),
+                        it
                     )
-                textToShow += textMinutes
-                if (seconds > 0) {
-                    textToShow += ", "
-                }
-            }
-
-            val textSeconds =
-                context.resources.getQuantityString(
-                    R.plurals.plural_call_ended_messages_seconds,
-                    seconds.toInt(),
-                    seconds
-                )
-            textToShow += textSeconds
+                },
+                seconds.takeIf { it > 0 || (hours <= 0 && minutes <= 0) }?.let {
+                    context.resources.getQuantityString(
+                        R.plurals.plural_call_ended_messages_seconds,
+                        it.toInt(),
+                        it
+                    )
+                },
+            ).joinToString(", ")
         }
 
         return TextUtil.replaceFormatCallEndedMessage(textToShow)

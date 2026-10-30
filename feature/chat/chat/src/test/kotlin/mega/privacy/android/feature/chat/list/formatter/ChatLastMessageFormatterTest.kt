@@ -888,6 +888,91 @@ class ChatLastMessageFormatterTest {
     }
 
     @Test
+    fun `test that invoke shows only the hours when a one to one call lasted whole hours`() =
+        runTest {
+            stubOneToOneEndedCall(duration = 2.hours)
+
+            assertThat(underTest(CHAT_ID)).isEqualTo(
+                "Alice: " + strip(
+                    context.getString(sharedR.string.call_ended_message) + hoursText(2)
+                )
+            )
+        }
+
+    @Test
+    fun `test that invoke shows only the minutes when a one to one call lasted whole minutes`() =
+        runTest {
+            stubOneToOneEndedCall(duration = 5.minutes)
+
+            assertThat(underTest(CHAT_ID)).isEqualTo(
+                "Alice: " + strip(
+                    context.getString(sharedR.string.call_ended_message) + minutesText(5)
+                )
+            )
+        }
+
+    @Test
+    fun `test that invoke separates the hours and the seconds when the minutes are zero`() =
+        runTest {
+            stubOneToOneEndedCall(duration = 1.hours + 4.seconds)
+
+            assertThat(underTest(CHAT_ID)).isEqualTo(
+                "Alice: " + strip(
+                    context.getString(sharedR.string.call_ended_message) +
+                        hoursText(1) + ", " + secondsText(4)
+                )
+            )
+        }
+
+    @Test
+    fun `test that invoke shows hours minutes and seconds when a one to one call has all parts`() =
+        runTest {
+            stubOneToOneEndedCall(duration = 1.hours + 2.minutes + 3.seconds)
+
+            assertThat(underTest(CHAT_ID)).isEqualTo(
+                "Alice: " + strip(
+                    context.getString(sharedR.string.call_ended_message) +
+                        hoursText(1) + ", " + minutesText(2) + ", " + secondsText(3)
+                )
+            )
+        }
+
+    @Test
+    fun `test that invoke shows zero seconds when a one to one call has no duration`() =
+        runTest {
+            stubOneToOneEndedCall(duration = Duration.ZERO)
+
+            assertThat(underTest(CHAT_ID)).isEqualTo(
+                "Alice: " + strip(
+                    context.getString(sharedR.string.call_ended_message) + secondsText(0)
+                )
+            )
+        }
+
+    private suspend fun stubOneToOneEndedCall(duration: Duration) {
+        stubEndedCall(
+            termCode = ChatMessageTermCode.ENDED,
+            duration = duration,
+            isGroup = false,
+            isMeeting = false,
+        )
+        whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
+        whenever(getMessageSenderNameUseCase(ACTOR_HANDLE, CHAT_ID)) doReturn "Alice"
+    }
+
+    private fun hoursText(hours: Int): String = context.resources.getQuantityString(
+        sharedR.plurals.plural_call_ended_messages_hours, hours, hours,
+    )
+
+    private fun minutesText(minutes: Int): String = context.resources.getQuantityString(
+        sharedR.plurals.plural_call_ended_messages_minutes, minutes, minutes,
+    )
+
+    private fun secondsText(seconds: Int): String = context.resources.getQuantityString(
+        sharedR.plurals.plural_call_ended_messages_seconds, seconds, seconds,
+    )
+
+    @Test
     fun `test that invoke formats a rejected call`() = runTest {
         stubEndedCall(termCode = ChatMessageTermCode.REJECTED)
         whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
