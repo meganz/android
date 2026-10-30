@@ -12,7 +12,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Screenshot tests for the pinned items screen: the list with an inaccessible row and the
- * "Add pin" FAB, the empty state, and the loading skeleton.
+ * "Add pin" FAB, Edit mode, the empty state, and the loading skeleton.
  */
 class PinnedItemsScreenScreenshotTest {
 
@@ -34,6 +34,37 @@ class PinnedItemsScreenScreenshotTest {
                 ),
                 onItemClicked = {},
                 onAddPinClicked = {},
+                onEnterEditMode = {},
+                onExitEditMode = {},
+                onReorder = {},
+                onUnpin = {},
+                onBack = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun PinnedItemsEditMode() {
+        AndroidThemeForPreviews {
+            PinnedItemsScreen(
+                uiState = PinnedItemsListUiState(
+                    items = listOf(
+                        item(1L, "Clients", LocalizedText.StringRes(sharedR.string.general_section_cloud_drive)),
+                        item(2L, "Billing Invoices", LocalizedText.StringRes(sharedR.string.general_title_incoming_shares)),
+                        item(3L, "Yūko Tsushima - Territory of light", LocalizedText.Literal("Books")),
+                    ),
+                    pinnedNodeIds = (1L..3L).map { NodeId(it) },
+                    isLoading = false,
+                    isEditMode = true,
+                ),
+                onItemClicked = {},
+                onAddPinClicked = {},
+                onEnterEditMode = {},
+                onExitEditMode = {},
+                onReorder = {},
+                onUnpin = {},
                 onBack = {},
             )
         }
@@ -48,6 +79,10 @@ class PinnedItemsScreenScreenshotTest {
                 uiState = PinnedItemsListUiState(isLoading = false),
                 onItemClicked = {},
                 onAddPinClicked = {},
+                onEnterEditMode = {},
+                onExitEditMode = {},
+                onReorder = {},
+                onUnpin = {},
                 onBack = {},
             )
         }
@@ -62,6 +97,10 @@ class PinnedItemsScreenScreenshotTest {
                 uiState = PinnedItemsListUiState(isLoading = true),
                 onItemClicked = {},
                 onAddPinClicked = {},
+                onEnterEditMode = {},
+                onExitEditMode = {},
+                onReorder = {},
+                onUnpin = {},
                 onBack = {},
             )
         }

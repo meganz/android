@@ -1,5 +1,9 @@
 package mega.privacy.mobile.home.presentation.pinned
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,23 +15,36 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.list.GenericListItem
+import mega.android.core.ui.components.list.MegaReorderableLazyColumn
 import mega.android.core.ui.components.state.EmptyStateView
 import mega.android.core.ui.components.text.SpannableText
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.model.LocalizedText
+import mega.android.core.ui.model.menu.MenuActionWithClick
+import mega.android.core.ui.model.menu.MenuActionWithIcon
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
@@ -48,7 +65,8 @@ import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.view.Viewed
 
 /**
  * Lists every file and folder pinned to Home in the order the user arranged them, each with
- * the folder it is in. "Add pin" opens the picker, or tells the user the limit is reached.
+ * the folder it is in. "Add pin" opens the picker, or tells the user the limit is reached. The
+ * pen icon opens Edit mode, where the user drags rows to reorder them and unpins them.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,17 +74,36 @@ internal fun PinnedItemsScreen(
     uiState: PinnedItemsListUiState,
     onItemClicked: (PinnedItemsListItem) -> Unit,
     onAddPinClicked: () -> Unit,
+    onEnterEditMode: () -> Unit,
+    onExitEditMode: () -> Unit,
+    onReorder: (List<NodeId>) -> Unit,
+    onUnpin: (NodeId) -> Unit,
     onBack: () -> Unit,
 ) {
+    BackHandler(enabled = uiState.isEditMode) { onExitEditMode() }
+
     MegaScaffoldWithTopAppBarScrollBehavior(
         topBar = {
-            MegaTopAppBar(
-                title = stringResource(sharedR.string.home_widget_pinned_section_header),
-                navigationType = AppBarNavigationType.Back(onBack),
-            )
+            if (uiState.isEditMode) {
+                MegaTopAppBar(
+                    title = stringResource(sharedR.string.home_pinned_edit_title),
+                    subtitle = stringResource(sharedR.string.home_pinned_edit_subtitle),
+                    navigationType = AppBarNavigationType.Close(onExitEditMode),
+                )
+            } else {
+                MegaTopAppBar(
+                    title = stringResource(sharedR.string.home_widget_pinned_section_header),
+                    navigationType = AppBarNavigationType.Back(onBack),
+                    actions = if (uiState.items.isEmpty()) {
+                        emptyList()
+                    } else {
+                        listOf(MenuActionWithClick(EditPinnedItemsMenuAction) { onEnterEditMode() })
+                    },
+                )
+            }
         },
         floatingActionButton = {
-            if (!uiState.isLoading) {
+            if (!uiState.isLoading && !uiState.isEditMode) {
                 AddPinFab(onClick = onAddPinClicked)
             }
         },
@@ -88,6 +125,13 @@ internal fun PinnedItemsScreen(
                 ),
             )
 
+            uiState.isEditMode -> PinnedItemsEditList(
+                items = uiState.items,
+                onReorder = onReorder,
+                onUnpin = onUnpin,
+                modifier = modifier,
+            )
+
             else -> LazyColumn(modifier = modifier) {
                 items(items = uiState.items, key = { it.nodeId.longValue }) { item ->
                     PinnedItemRow(
@@ -97,6 +141,134 @@ internal fun PinnedItemsScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The rows in Edit mode. A drag reorders a local copy of [items] so every step shows at once,
+ * and the order is stored when the drag ends. Each row also offers "Move up" and "Move down" as
+ * accessibility actions, so reordering works without dragging.
+ */
+@Composable
+private fun PinnedItemsEditList(
+    items: List<PinnedItemsListItem>,
+    onReorder: (List<NodeId>) -> Unit,
+    onUnpin: (NodeId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var localItems by remember(items) { mutableStateOf(items) }
+    val moveBy: (NodeId, Int) -> Unit = { nodeId, offset ->
+        val from = localItems.indexOfFirst { it.nodeId == nodeId }
+        val to = from + offset
+        if (from >= 0 && to in localItems.indices) {
+            localItems = localItems.toMutableList().apply { add(to, removeAt(from)) }
+            onReorder(localItems.map { it.nodeId })
+        }
+    }
+
+    MegaReorderableLazyColumn(
+        items = localItems,
+        key = { it.nodeId.longValue },
+        modifier = modifier.testTag(PINNED_ITEMS_EDIT_LIST_TEST_TAG),
+        onMove = { from, to ->
+            localItems = localItems.toMutableList().apply { add(to.index, removeAt(from.index)) }
+        },
+        onDragStopped = {
+            if (localItems.map { it.nodeId } != items.map { it.nodeId }) {
+                onReorder(localItems.map { it.nodeId })
+            }
+        },
+    ) { item ->
+        PinnedItemEditRow(
+            item = item,
+            onUnpin = { onUnpin(item.nodeId) },
+            onMoveUp = { moveBy(item.nodeId, -1) },
+            onMoveDown = { moveBy(item.nodeId, 1) },
+        )
+    }
+}
+
+@Composable
+private fun PinnedItemEditRow(
+    item: PinnedItemsListItem,
+    onUnpin: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val name = item.node.name
+    val moveUpLabel = stringResource(sharedR.string.home_pinned_move_up_action)
+    val moveDownLabel = stringResource(sharedR.string.home_pinned_move_down_action)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                customActions = listOf(
+                    CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true },
+                    CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true },
+                )
+            }
+            .testTag(PINNED_ITEMS_EDIT_ITEM_TEST_TAG)
+            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        MegaIcon(
+            imageVector = IconPack.Small.Thin.Outline.QueueLine,
+            tint = IconColor.Secondary,
+            contentDescription = stringResource(
+                sharedR.string.home_pinned_reorder_item_description,
+                name,
+            ),
+            // Its own node, so the row reads the name once and the handle reads "Reorder <name>".
+            modifier = Modifier
+                .size(24.dp)
+                .semantics(mergeDescendants = true) {}
+                .testTag(PINNED_ITEMS_DRAG_HANDLE_TEST_TAG),
+        )
+        NodeThumbnailView(
+            modifier = Modifier
+                .size(32.dp)
+                .alpha(if (item.isAccessible) 1f else DISABLED_ALPHA),
+            layoutType = ThumbnailLayoutType.List,
+            data = item.thumbnailData(),
+            defaultImage = item.iconRes,
+            contentDescription = null,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .alpha(if (item.isAccessible) 1f else DISABLED_ALPHA),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            MegaText(
+                text = name,
+                overflow = TextOverflow.MiddleEllipsis,
+                maxLines = 1,
+                style = AppTheme.typography.bodyLarge,
+            )
+            MegaText(
+                text = item.location.text,
+                textColor = TextColor.Secondary,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+                style = AppTheme.typography.bodySmall,
+            )
+        }
+        IconButton(
+            onClick = onUnpin,
+            modifier = Modifier.testTag(PINNED_ITEMS_UNPIN_TEST_TAG),
+        ) {
+            MegaIcon(
+                imageVector = IconPack.Medium.Thin.Outline.PinOff,
+                tint = IconColor.Secondary,
+                contentDescription = stringResource(
+                    sharedR.string.home_pinned_unpin_item_description,
+                    name,
+                ),
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }
@@ -173,6 +345,20 @@ private fun PinnedItemRow(
     )
 }
 
+/**
+ * The pen icon in the top bar that opens Edit mode.
+ */
+private data object EditPinnedItemsMenuAction : MenuActionWithIcon {
+    @Composable
+    override fun getIconPainter() = rememberVectorPainter(IconPack.Medium.Thin.Outline.Edit)
+
+    @Composable
+    override fun getDescription() = stringResource(sharedR.string.home_pinned_edit_title)
+
+    override val testTag: String
+        get() = PINNED_ITEMS_EDIT_ACTION_TEST_TAG
+}
+
 // Folders have no thumbnail, so only files ask the SDK for one.
 private fun PinnedItemsListItem.thumbnailData() =
     if (node is TypedFileNode) ThumbnailRequest(nodeId) else null
@@ -183,6 +369,11 @@ private const val LOADING_PLACEHOLDER_COUNT = 6
 internal const val PINNED_ITEMS_LIST_ITEM_TEST_TAG = "pinned_items:list_item"
 internal const val PINNED_ITEMS_EMPTY_TEST_TAG = "pinned_items:empty"
 internal const val PINNED_ITEMS_ADD_PIN_TEST_TAG = "pinned_items:add_pin"
+internal const val PINNED_ITEMS_EDIT_ACTION_TEST_TAG = "pinned_items:edit_action"
+internal const val PINNED_ITEMS_EDIT_LIST_TEST_TAG = "pinned_items:edit_list"
+internal const val PINNED_ITEMS_EDIT_ITEM_TEST_TAG = "pinned_items:edit_item"
+internal const val PINNED_ITEMS_DRAG_HANDLE_TEST_TAG = "pinned_items:drag_handle"
+internal const val PINNED_ITEMS_UNPIN_TEST_TAG = "pinned_items:unpin"
 
 @CombinedThemePreviews
 @Composable
@@ -211,6 +402,10 @@ private fun PinnedItemsScreenPreview() {
             ),
             onItemClicked = {},
             onAddPinClicked = {},
+            onEnterEditMode = {},
+            onExitEditMode = {},
+            onReorder = {},
+            onUnpin = {},
             onBack = {},
         )
     }

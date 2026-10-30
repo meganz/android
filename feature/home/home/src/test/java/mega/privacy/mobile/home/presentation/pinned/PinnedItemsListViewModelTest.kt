@@ -4,6 +4,7 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -18,6 +19,8 @@ import mega.privacy.android.domain.usecase.GetParentNodeUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
+import mega.privacy.android.domain.usecase.home.RemovePinnedHomeItemUseCase
+import mega.privacy.android.domain.usecase.home.ReorderPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.home.presentation.pinned.mapper.PinnedItemLocationMapper
@@ -27,6 +30,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -38,6 +42,8 @@ class PinnedItemsListViewModelTest {
 
     private val monitorPinnedHomeItemsUseCase = mock<MonitorPinnedHomeItemsUseCase>()
     private val addPinnedHomeItemsUseCase = mock<AddPinnedHomeItemsUseCase>()
+    private val removePinnedHomeItemUseCase = mock<RemovePinnedHomeItemUseCase>()
+    private val reorderPinnedHomeItemsUseCase = mock<ReorderPinnedHomeItemsUseCase>()
     private val getParentNodeUseCase = mock<GetParentNodeUseCase>()
     private val getRootNodeUseCase = mock<GetRootNodeUseCase>()
     private val fileTypeIconMapper = mock<FileTypeIconMapper>()
@@ -60,6 +66,8 @@ class PinnedItemsListViewModelTest {
         underTest = PinnedItemsListViewModel(
             monitorPinnedHomeItemsUseCase = monitorPinnedHomeItemsUseCase,
             addPinnedHomeItemsUseCase = addPinnedHomeItemsUseCase,
+            removePinnedHomeItemUseCase = removePinnedHomeItemUseCase,
+            reorderPinnedHomeItemsUseCase = reorderPinnedHomeItemsUseCase,
             getParentNodeUseCase = getParentNodeUseCase,
             getRootNodeUseCase = getRootNodeUseCase,
             pinnedItemLocationMapper = PinnedItemLocationMapper(),
@@ -72,6 +80,8 @@ class PinnedItemsListViewModelTest {
         reset(
             monitorPinnedHomeItemsUseCase,
             addPinnedHomeItemsUseCase,
+            removePinnedHomeItemUseCase,
+            reorderPinnedHomeItemsUseCase,
             getParentNodeUseCase,
             getRootNodeUseCase,
             fileTypeIconMapper,
@@ -182,6 +192,93 @@ class PinnedItemsListViewModelTest {
             awaitLoaded()
             underTest.onItemsPicked(listOf(NodeId(5L)))
             expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `test that enterEditMode and exitEditMode toggle isEditMode`() = runTest {
+        underTest.uiState.test {
+            assertThat(awaitLoaded().isEditMode).isFalse()
+            underTest.enterEditMode()
+            assertThat(awaitItem().isEditMode).isTrue()
+            underTest.exitEditMode()
+            assertThat(awaitItem().isEditMode).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that isEditMode is false when there is nothing to edit`() = runTest {
+        whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flowOf(emptyList()))
+
+        underTest.uiState.test {
+            awaitLoaded()
+            underTest.enterEditMode()
+            expectNoEvents()
+            assertThat(underTest.uiState.value.isEditMode).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that reorder stores the visible order followed by the pinned nodes without a node`() =
+        runTest {
+            val items = listOf(
+                pinnedItem(1L, "Clients"),
+                pinnedItem(2L, "Billing Invoices"),
+                PinnedHomeItem(NodeId(3L), 2, 300L, isAccessible = true, node = null),
+            )
+            whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flowOf(items))
+            underTest.uiState.test { awaitLoaded() }
+
+            underTest.reorder(listOf(NodeId(2L), NodeId(1L)))
+
+            verify(reorderPinnedHomeItemsUseCase).invoke(listOf(NodeId(2L), NodeId(1L), NodeId(3L)))
+        }
+
+    @Test
+    fun `test that reorder triggers reorderFailedEvent when storing the order fails`() = runTest {
+        whenever(reorderPinnedHomeItemsUseCase(any())).thenThrow(RuntimeException())
+
+        underTest.uiState.test {
+            awaitLoaded()
+            underTest.reorder(listOf(NodeId(2L), NodeId(1L)))
+            assertThat(awaitItem().reorderFailedEvent).isEqualTo(triggered)
+        }
+    }
+
+    @Test
+    fun `test that unpin removes the item and triggers itemUnpinnedEvent with the previous order`() =
+        runTest {
+            underTest.uiState.test {
+                awaitLoaded()
+                underTest.unpin(NodeId(1L))
+                val event = awaitItem().itemUnpinnedEvent
+                assertThat(event).isInstanceOf(StateEventWithContentTriggered::class.java)
+                assertThat((event as StateEventWithContentTriggered).content)
+                    .isEqualTo(UnpinnedItem(NodeId(1L), listOf(NodeId(1L), NodeId(2L))))
+            }
+            verify(removePinnedHomeItemUseCase).invoke(NodeId(1L))
+        }
+
+    @Test
+    fun `test that unpin does not trigger itemUnpinnedEvent when removing fails`() = runTest {
+        whenever(removePinnedHomeItemUseCase(any())).thenThrow(RuntimeException())
+
+        underTest.uiState.test {
+            awaitLoaded()
+            underTest.unpin(NodeId(1L))
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `test that undoUnpin pins the item again and restores the previous order`() = runTest {
+        val unpinned = UnpinnedItem(NodeId(1L), listOf(NodeId(1L), NodeId(2L)))
+
+        underTest.undoUnpin(unpinned)
+
+        inOrder(addPinnedHomeItemsUseCase, reorderPinnedHomeItemsUseCase) {
+            verify(addPinnedHomeItemsUseCase).invoke(listOf(NodeId(1L)))
+            verify(reorderPinnedHomeItemsUseCase).invoke(listOf(NodeId(1L), NodeId(2L)))
         }
     }
 

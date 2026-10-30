@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.launch
+import mega.android.core.ui.model.SnackbarAttributes
 import mega.privacy.android.core.nodecomponents.action.HandleNodeAction3
 import mega.privacy.android.core.nodecomponents.action.NodeSourceData
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
@@ -63,6 +64,26 @@ fun EntryProviderScope<NavKey>.pinnedItemsScreen(
             )
         }
 
+        EventEffect(
+            event = uiState.itemUnpinnedEvent,
+            onConsumed = viewModel::onItemUnpinnedEventConsumed,
+        ) { unpinned ->
+            snackbarEventQueue.queueMessage(
+                SnackbarAttributes(
+                    message = resources.getQuantityString(sharedR.plurals.home_pinned_items_unpinned, 1, 1),
+                    action = resources.getString(sharedR.string.general_undo),
+                    actionClick = { viewModel.undoUnpin(unpinned) },
+                )
+            )
+        }
+
+        EventEffect(
+            event = uiState.reorderFailedEvent,
+            onConsumed = viewModel::onReorderFailedEventConsumed,
+        ) {
+            snackbarEventQueue.queueMessage(sharedR.string.general_request_failed_message)
+        }
+
         PinnedItemsScreen(
             uiState = uiState,
             onItemClicked = { item ->
@@ -87,6 +108,10 @@ fun EntryProviderScope<NavKey>.pinnedItemsScreen(
                     navigationHandler.navigate(PinToHomeNavKey(uiState.pinnedNodeIds))
                 }
             },
+            onEnterEditMode = viewModel::enterEditMode,
+            onExitEditMode = viewModel::exitEditMode,
+            onReorder = viewModel::reorder,
+            onUnpin = viewModel::unpin,
             onBack = navigationHandler::back,
         )
 

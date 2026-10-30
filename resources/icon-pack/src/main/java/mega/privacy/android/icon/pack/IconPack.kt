@@ -136,6 +136,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePauseImageV
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePen2ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePhone01ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePinImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePinOffImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePlayImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePlaySquareImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePlaylistImageVector
@@ -628,6 +629,9 @@ public object IconPack : IconPackInterface {
                         lazy { createMediumThinOutlinePhone01ImageVector() }
 
                 override val Pin: ImageVector by lazy { createMediumThinOutlinePinImageVector() }
+
+                override val PinOff: ImageVector by
+                        lazy { createMediumThinOutlinePinOffImageVector() }
 
                 override val Play: ImageVector by lazy { createMediumThinOutlinePlayImageVector() }
 

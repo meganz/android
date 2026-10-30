@@ -4818,6 +4818,23 @@
     </plurals>
     <!-- Snackbar shown when the user tries to pin more items than allowed, on the Pinned items page and in the picker. Placeholder: the maximum number of pinned items (10) -->
     <string name="home_pinned_limit_reached">You can pin up to %d items</string>
+    <!-- Title of the Pinned items page in edit mode, where the user reorders and unpins items; also the description of the pen icon that opens edit mode -->
+    <string name="home_pinned_edit_title">Edit pinned items</string>
+    <!-- Subtitle of the Pinned items page in edit mode, under "Edit pinned items" -->
+    <string name="home_pinned_edit_subtitle">Drag to reorder</string>
+    <!-- Snackbar shown after the user unpinned an item from Home, next to an "Undo" action. Placeholder: number of items unpinned -->
+    <plurals name="home_pinned_items_unpinned">
+        <item quantity="one">%d item unpinned</item>
+        <item quantity="other">%d items unpinned</item>
+    </plurals>
+    <!-- Accessibility description of the unpin button on a row of the Pinned items page in edit mode. Placeholder: the file or folder name -->
+    <string name="home_pinned_unpin_item_description">Unpin %s</string>
+    <!-- Accessibility description of the drag handle on a row of the Pinned items page in edit mode. Placeholder: the file or folder name -->
+    <string name="home_pinned_reorder_item_description">Reorder %s</string>
+    <!-- Accessibility action on a row of the Pinned items page in edit mode that moves the item one position up without dragging -->
+    <string name="home_pinned_move_up_action">Move up</string>
+    <!-- Accessibility action on a row of the Pinned items page in edit mode that moves the item one position down without dragging -->
+    <string name="home_pinned_move_down_action">Move down</string>
     <!-- Edit profile screen: title of the section where the user can back up the recovery key -->
     <string name="edit_profile_recovery_key_title">Recovery key</string>
     <!-- Edit profile screen: text below the recovery key title. It reminds the user that MEGA cannot reset a forgotten password, so the user must back up the recovery key -->

@@ -3,10 +3,12 @@ package mega.privacy.mobile.home.presentation.pinned
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -21,6 +23,8 @@ import mega.privacy.android.domain.usecase.GetParentNodeUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
+import mega.privacy.android.domain.usecase.home.RemovePinnedHomeItemUseCase
+import mega.privacy.android.domain.usecase.home.ReorderPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.extension.getIcon
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.mobile.home.presentation.pinned.mapper.PinnedItemLocationMapper
@@ -31,13 +35,19 @@ import javax.inject.Inject
 internal class PinnedItemsListViewModel @Inject constructor(
     private val monitorPinnedHomeItemsUseCase: MonitorPinnedHomeItemsUseCase,
     private val addPinnedHomeItemsUseCase: AddPinnedHomeItemsUseCase,
+    private val removePinnedHomeItemUseCase: RemovePinnedHomeItemUseCase,
+    private val reorderPinnedHomeItemsUseCase: ReorderPinnedHomeItemsUseCase,
     private val getParentNodeUseCase: GetParentNodeUseCase,
     private val getRootNodeUseCase: GetRootNodeUseCase,
     private val pinnedItemLocationMapper: PinnedItemLocationMapper,
     private val fileTypeIconMapper: FileTypeIconMapper,
 ) : ViewModel() {
 
+    private val isEditMode = MutableStateFlow(false)
     private val itemsPinnedEventChannel = Channel<StateEventWithContent<Int>>(Channel.BUFFERED)
+    private val itemUnpinnedEventChannel =
+        Channel<StateEventWithContent<UnpinnedItem>>(Channel.BUFFERED)
+    private val reorderFailedEventChannel = Channel<StateEvent>(Channel.BUFFERED)
 
     val uiState: StateFlow<PinnedItemsListUiState> by lazy(LazyThreadSafetyMode.NONE) {
         combine(
@@ -53,9 +63,18 @@ internal class PinnedItemsListViewModel @Inject constructor(
                     Timber.e(e, "Failed to load pinned items")
                     emit(PinnedItemsListUiState(isLoading = false))
                 },
+            isEditMode,
             itemsPinnedEventChannel.receiveAsFlow().onStart { emit(consumed()) },
-        ) { state, itemsPinnedEvent ->
-            state.copy(itemsPinnedEvent = itemsPinnedEvent)
+            itemUnpinnedEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+            reorderFailedEventChannel.receiveAsFlow().onStart { emit(consumed) },
+        ) { state, isEditMode, itemsPinnedEvent, itemUnpinnedEvent, reorderFailedEvent ->
+            state.copy(
+                // Edit mode has nothing to show once the last item is unpinned.
+                isEditMode = isEditMode && state.items.isNotEmpty(),
+                itemsPinnedEvent = itemsPinnedEvent,
+                itemUnpinnedEvent = itemUnpinnedEvent,
+                reorderFailedEvent = reorderFailedEvent,
+            )
         }.asUiStateFlow(viewModelScope, PinnedItemsListUiState())
     }
 
@@ -69,6 +88,60 @@ internal class PinnedItemsListViewModel @Inject constructor(
 
     fun onItemsPinnedEventConsumed() {
         itemsPinnedEventChannel.trySend(consumed())
+    }
+
+    fun enterEditMode() {
+        isEditMode.value = true
+    }
+
+    fun exitEditMode() {
+        isEditMode.value = false
+    }
+
+    /**
+     * Store [visibleOrder] as the new order. Pinned nodes the list cannot show stay pinned after
+     * the visible ones, because the SDK unpins every node missing from the order.
+     */
+    fun reorder(visibleOrder: List<NodeId>) {
+        val newOrder = visibleOrder + (uiState.value.pinnedNodeIds - visibleOrder.toSet())
+        viewModelScope.launch {
+            runCatching { reorderPinnedHomeItemsUseCase(newOrder) }
+                .onFailure {
+                    Timber.e(it, "Failed to reorder pinned items")
+                    reorderFailedEventChannel.send(triggered)
+                }
+        }
+    }
+
+    fun onReorderFailedEventConsumed() {
+        reorderFailedEventChannel.trySend(consumed)
+    }
+
+    fun unpin(nodeId: NodeId) {
+        val previousOrder = uiState.value.pinnedNodeIds
+        viewModelScope.launch {
+            runCatching { removePinnedHomeItemUseCase(nodeId) }
+                .onSuccess {
+                    itemUnpinnedEventChannel.send(triggered(UnpinnedItem(nodeId, previousOrder)))
+                }
+                .onFailure { Timber.e(it, "Failed to unpin item") }
+        }
+    }
+
+    fun onItemUnpinnedEventConsumed() {
+        itemUnpinnedEventChannel.trySend(consumed())
+    }
+
+    /**
+     * Pin [unpinned] again and restore the order it had, because a new pin goes to the end.
+     */
+    fun undoUnpin(unpinned: UnpinnedItem) {
+        viewModelScope.launch {
+            runCatching {
+                addPinnedHomeItemsUseCase(listOf(unpinned.nodeId))
+                reorderPinnedHomeItemsUseCase(unpinned.previousOrder)
+            }.onFailure { Timber.e(it, "Failed to undo the unpin") }
+        }
     }
 
     private suspend fun List<PinnedHomeItem>.toListItems(): List<PinnedItemsListItem> {
