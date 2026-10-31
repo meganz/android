@@ -47,8 +47,9 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.presentation.apiserver.view.NewChangeApiServerDialog
 import mega.privacy.android.app.presentation.login.model.LoginError
 import mega.privacy.android.app.presentation.login.model.LoginState
-import mega.privacy.android.app.presentation.login.model.MultiFactorAuthState
 import mega.privacy.android.domain.entity.account.AccountSession
+import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
+import mega.privacy.android.feature.auth.presentation.login.view.NewTwoFactorAuthentication
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.LoginHelpButtonPressedEvent
@@ -180,7 +181,7 @@ fun NewLoginView(
                 )
 
                 is2FARequired || multiFactorAuthState != null -> NewTwoFactorAuthentication(
-                    state = this,
+                    multiFactorAuthState = multiFactorAuthState,
                     on2FAChanged = on2FAChanged,
                     onLostAuthenticatorDevice = onLostAuthenticatorDevice,
                     modifier = Modifier
@@ -332,5 +333,3 @@ private class LoginStateProvider : PreviewParameterProvider<LoginState> {
         ),
     ).asSequence()
 }
-
-internal const val TWO_FA_PROGRESS_TEST_TAG = "TWO_FA_PROGRESS"

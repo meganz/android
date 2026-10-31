@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.login.view
+package mega.privacy.android.feature.auth.presentation.login.view
 
 import mega.privacy.android.shared.resources.R as sharedR
 import androidx.activity.ComponentActivity
@@ -6,9 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import mega.privacy.android.app.R
-import mega.privacy.android.app.presentation.login.model.LoginState
-import mega.privacy.android.app.presentation.login.model.MultiFactorAuthState
+import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,10 +20,10 @@ class TwoFactorAuthenticationTest {
     @Test
     fun test_that_content_display_correctly() {
         createCompose(
-            state = LoginState()
+            multiFactorAuthState = null
         )
 
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(R.string.lost_your_authenticator_device))
+        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.account_2fa_lost_authenticator_device_link))
             .assertExists()
         composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.multi_factor_auth_login_verification_content))
             .assertExists()
@@ -38,9 +36,7 @@ class TwoFactorAuthenticationTest {
     @Test
     fun test_that_error_show_correctly() {
         createCompose(
-            state = LoginState(
-                multiFactorAuthState = MultiFactorAuthState.Failed
-            )
+            multiFactorAuthState = MultiFactorAuthState.Failed
         )
 
         composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.multi_factor_auth_login_verification_input_error_text))
@@ -50,9 +46,7 @@ class TwoFactorAuthenticationTest {
     @Test
     fun test_that_loading_indicator_shows_correctly() {
         createCompose(
-            state = LoginState(
-                multiFactorAuthState = MultiFactorAuthState.Checking
-            )
+            multiFactorAuthState = MultiFactorAuthState.Checking
         )
 
         composeTestRule.onNodeWithTag(TWO_FA_PROGRESS_TEST_TAG)
@@ -60,12 +54,12 @@ class TwoFactorAuthenticationTest {
     }
 
     private fun createCompose(
-        state: LoginState,
+        multiFactorAuthState: MultiFactorAuthState?,
         on2FAChanged: (String) -> Unit = {},
     ) {
         composeTestRule.setContent {
             NewTwoFactorAuthentication(
-                state = state,
+                multiFactorAuthState = multiFactorAuthState,
                 on2FAChanged = on2FAChanged,
                 onLostAuthenticatorDevice = {},
             )

@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidTest
 import mega.privacy.android.app.R
-import mega.privacy.android.app.presentation.login.view.TWO_FA_PROGRESS_TEST_TAG
+import mega.privacy.android.feature.auth.presentation.login.view.TWO_FA_PROGRESS_TEST_TAG
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.app.presentation.twofactorauthentication.model.AuthenticationState
 import mega.privacy.android.app.presentation.twofactorauthentication.model.TwoFactorAuthenticationUIState

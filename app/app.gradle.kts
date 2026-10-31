@@ -256,6 +256,7 @@ dependencies {
     implementation(project(":feature:file-info"))
     implementation(project(":feature:sign-in-external"))
     implementation(project(":feature:devicecenter"))
+    implementation(project(":feature:auth"))
     implementation(project(":feature:cloudexplorer"))
     implementation(project(":resources:string-resources"))
     implementation(project(":feature:chat:chat"))

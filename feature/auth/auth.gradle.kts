@@ -1,0 +1,46 @@
+plugins {
+    alias(convention.plugins.mega.android.library)
+    alias(convention.plugins.mega.android.library.compose)
+    alias(plugin.plugins.compose.screenshot)
+}
+
+android {
+    lint {
+        abortOnError = true
+    }
+    namespace = "mega.privacy.android.feature.auth"
+
+    experimentalProperties["android.experimental.enableScreenshotTest"] = true
+
+    testOptions {
+        unitTests {
+            targetSdk = 34
+        }
+    }
+}
+
+dependencies {
+    lintChecks(project(":lint"))
+
+    implementation(project(":core:ui-components:shared-components"))
+    implementation(project(":resources:string-resources"))
+    implementation(project(":shared:original-core-ui"))
+    implementation(lib.mega.core.ui)
+    implementation(platform(androidx.compose.bom))
+    implementation(androidx.bundles.compose.bom)
+    implementation(androidx.material3)
+
+    testImplementation(project(":core-test"))
+    testImplementation(project(":core-ui-test"))
+    testImplementation(platform(testlib.junit5.bom))
+    testImplementation(testlib.bundles.ui.test)
+    testImplementation(testlib.bundles.unit.test)
+    testImplementation(testlib.bundles.junit5.api)
+    testRuntimeOnly(testlib.junit.jupiter.engine)
+
+    // screenshot tests
+    screenshotTestImplementation(project(":core-test"))
+    screenshotTestImplementation(platform(androidx.compose.bom))
+    screenshotTestImplementation(androidx.compose.ui.tooling)
+    screenshotTestImplementation(testlib.compose.screenshot)
+}

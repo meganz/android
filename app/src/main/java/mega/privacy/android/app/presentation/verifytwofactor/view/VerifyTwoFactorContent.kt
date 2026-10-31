@@ -43,6 +43,7 @@ import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
 import mega.privacy.android.shared.original.core.ui.controls.appbar.AppBarType
 import mega.privacy.android.shared.original.core.ui.controls.appbar.MegaAppBar
 import mega.privacy.android.shared.original.core.ui.controls.layouts.MegaScaffold
+import mega.privacy.android.shared.resources.R as sharedR
 
 internal const val VERIFY_2FA_SCREEN_TAG = "verify_two_factor_screen"
 internal const val VERIFY_2FA_PIN_FIELD_TAG = "verify_two_factor_screen:pin_field"
@@ -160,7 +161,7 @@ private fun VerifyTwoFactorBody(
                     modifier = Modifier
                         .testTag(VERIFY_2FA_LOST_DEVICE_TAG)
                         .padding(top = spacing.x24),
-                    text = stringResource(R.string.lost_your_authenticator_device),
+                    text = stringResource(sharedR.string.account_2fa_lost_authenticator_device_link),
                     style = AppTheme.typography.bodyMedium,
                     onClick = onLostAuthenticatorDevice,
                 )

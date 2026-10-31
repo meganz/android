@@ -4882,4 +4882,6 @@
     <string name="edit_profile_email_already_in_use_message">Email address already in use. Enter another email address.</string>
     <!-- Edit profile screen: message of the email address verification dialog when the user already requested a confirmation link for the new email address -->
     <string name="edit_profile_email_change_already_requested_message">You have already requested a confirmation link for that email address.</string>
+    <!-- Link on the login 2FA step and on the 2FA verification screen that asks for the code before the user changes the email or password, deletes the account or turns off 2FA. It opens help for a user who no longer has the device with the authenticator app. -->
+    <string name="account_2fa_lost_authenticator_device_link">Lost your authenticator device?</string>
 </resources>

@@ -8,6 +8,7 @@ import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.account.AccountBlockedType
 import mega.privacy.android.domain.entity.account.AccountSession
 import mega.privacy.android.domain.exception.LoginException
+import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
 
 
 /**

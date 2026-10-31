@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.login.view
+package mega.privacy.android.feature.auth.presentation.login.view
 
 import android.content.res.Configuration
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -36,24 +36,21 @@ import mega.android.core.ui.theme.devicetype.DeviceType
 import mega.android.core.ui.theme.devicetype.LocalDeviceType
 import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.android.core.ui.theme.values.TextColor
-import mega.privacy.android.app.R
-import mega.privacy.android.app.presentation.login.model.LoginState
-import mega.privacy.android.app.presentation.login.model.MultiFactorAuthState
 import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
-import mega.privacy.android.domain.entity.ThemeMode
+import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * New Two Factor Authentication screen.
- * @param state LoginState object.
+ * @param multiFactorAuthState State of the 2FA check, null before the first check.
  * @param on2FAChanged Callback to notify the 2FA changed.
  * @param onLostAuthenticatorDevice Callback to notify the user lost the authenticator device.
  * @param modifier Modifier.
  */
 @Composable
 fun NewTwoFactorAuthentication(
-    state: LoginState,
+    multiFactorAuthState: MultiFactorAuthState?,
     on2FAChanged: (String) -> Unit,
     onLostAuthenticatorDevice: () -> Unit,
     modifier: Modifier = Modifier,
@@ -65,8 +62,8 @@ fun NewTwoFactorAuthentication(
         request.requestFocus()
         softKeyboard?.show()
     }
-    LaunchedEffect(state.multiFactorAuthState) {
-        if (state.multiFactorAuthState == MultiFactorAuthState.Failed) {
+    LaunchedEffect(multiFactorAuthState) {
+        if (multiFactorAuthState == MultiFactorAuthState.Failed) {
             request.requestFocus()
             softKeyboard?.show()
         }
@@ -103,11 +100,11 @@ fun NewTwoFactorAuthentication(
                         .testTag(TWO_FA_INPUT_FIELD_TEST_TAG)
                         .focusRequester(request),
                     value = code,
-                    isCodeCorrect = state.multiFactorAuthState?.takeIf {
+                    isCodeCorrect = multiFactorAuthState?.takeIf {
                         it != MultiFactorAuthState.Checking
                                 && it != MultiFactorAuthState.Fixed
                     }?.let { it == MultiFactorAuthState.Passed },
-                    cursorIndex = if (state.multiFactorAuthState == MultiFactorAuthState.Failed) 0 else -1,
+                    cursorIndex = if (multiFactorAuthState == MultiFactorAuthState.Failed) 0 else -1,
                     errorText = stringResource(sharedR.string.multi_factor_auth_login_verification_input_error_text),
                     onValueChange = {
                         code = it
@@ -120,14 +117,14 @@ fun NewTwoFactorAuthentication(
                 MegaClickableText(
                     modifier = Modifier
                         .padding(top = LocalSpacing.current.x24),
-                    text = stringResource(id = R.string.lost_your_authenticator_device),
+                    text = stringResource(id = sharedR.string.account_2fa_lost_authenticator_device_link),
                     style = AppTheme.typography.bodyMedium,
                     onClick = onLostAuthenticatorDevice
                 )
             }
         }
 
-        if (state.multiFactorAuthState == MultiFactorAuthState.Checking) {
+        if (multiFactorAuthState == MultiFactorAuthState.Checking) {
             LargeHUD(
                 modifier = Modifier
                     .testTag(TWO_FA_PROGRESS_TEST_TAG)
@@ -143,15 +140,17 @@ fun NewTwoFactorAuthentication(
  */
 const val TWO_FA_INPUT_FIELD_TEST_TAG = "two_factor_authentication:input_field"
 
+/**
+ * Tag for the 2FA progress indicator.
+ */
+const val TWO_FA_PROGRESS_TEST_TAG = "TWO_FA_PROGRESS"
+
 @Composable
 @CombinedThemePreviews
 private fun NewTwoFactorAuthenticationPreview() {
     AndroidTheme(isDark = isSystemInDarkTheme()) {
         NewTwoFactorAuthentication(
-            state = LoginState(
-                themeMode = ThemeMode.System,
-                multiFactorAuthState = MultiFactorAuthState.Checking
-            ),
+            multiFactorAuthState = MultiFactorAuthState.Checking,
             on2FAChanged = {},
             onLostAuthenticatorDevice = {}
         )
