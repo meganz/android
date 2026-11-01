@@ -461,6 +461,19 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Folder merge on the duplicate items (name collision) screen.
+     * When enabled, "Merge folders" copies or moves the children of the source folder into the
+     * destination folder and asks the user to resolve the file collisions inside them. When
+     * disabled, the app sends the merge to the SDK, which creates a second folder with the same
+     * name.
+     */
+    NameCollisionFolderMerge(
+        experimentName = "dupmg",
+        description = "Merge folders in client code when a folder name collision is resolved with merge",
+        defaultValue = false,
+    ),
+
+    /**
      * Zip browser revamp.
      * When enabled, every zip browser entry point opens the revamped feature module destination
      * instead of ZipBrowserComposeActivity.

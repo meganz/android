@@ -1,13 +1,10 @@
 package mega.privacy.android.domain.usecase.node
 
 import mega.privacy.android.domain.entity.node.FileNode
-import mega.privacy.android.domain.entity.node.FolderNode
-import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeNameCollision
 import mega.privacy.android.domain.entity.node.NodeNameCollisionType
 import mega.privacy.android.domain.entity.node.NodeNameCollisionsResult
-import mega.privacy.android.domain.entity.node.UnTypedNode
 import mega.privacy.android.domain.exception.node.NodeDoesNotExistsException
 import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
@@ -57,7 +54,7 @@ class CheckNodesNameCollisionUseCase @Inject constructor(
                     type == NodeNameCollisionType.MOVE
                             && currentNode.parentId.longValue == parentNodeHandle
                 }?.let { conflictNode ->
-                    conflictNodes[nodeHandle] = createNodeNameCollision(
+                    conflictNodes[nodeHandle] = createDefaultNodeNameCollision(
                         currentNode = currentNode,
                         parent = parent,
                         conflictNode = conflictNode,
@@ -71,24 +68,6 @@ class CheckNodesNameCollisionUseCase @Inject constructor(
 
         return NodeNameCollisionsResult(noConflictNodes, conflictNodes, type)
     }
-
-    private fun createNodeNameCollision(
-        currentNode: UnTypedNode,
-        parent: Node,
-        conflictNode: UnTypedNode,
-        type: NodeNameCollisionType,
-    ) = NodeNameCollision.Default(
-        collisionHandle = conflictNode.id.longValue,
-        nodeHandle = currentNode.id.longValue,
-        parentHandle = parent.id.longValue,
-        name = currentNode.name,
-        size = (currentNode as? FileNode)?.size ?: 0,
-        childFolderCount = (parent as? FolderNode)?.childFolderCount ?: 0,
-        childFileCount = (parent as? FolderNode)?.childFileCount ?: 0,
-        lastModified = if (currentNode is FileNode) currentNode.modificationTime else currentNode.creationTime,
-        isFile = currentNode is FileNode,
-        type = type,
-    )
 
     private suspend fun getParentOrRootNode(parentHandle: Long) =
         if (parentHandle == nodeRepository.getInvalidHandle()) {
