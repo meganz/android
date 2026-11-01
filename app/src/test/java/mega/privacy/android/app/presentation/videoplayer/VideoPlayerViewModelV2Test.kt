@@ -29,6 +29,7 @@ import mega.privacy.android.app.TimberJUnit5Extension
 import mega.privacy.android.app.appstate.global.quota.TransferOverQuotaEventQueue
 import mega.privacy.android.app.appstate.global.quota.TransferOverQuotaSource
 import mega.privacy.android.app.mediaplayer.gateway.MediaPlayerGateway
+import mega.privacy.android.app.mediaplayer.model.MediaPlaySources
 import mega.privacy.android.app.mediaplayer.model.VideoSpeedPlaybackItem
 import mega.privacy.android.app.mediaplayer.service.Metadata
 import mega.privacy.android.app.presentation.myaccount.InstantTaskExecutorExtension
@@ -995,6 +996,61 @@ class VideoPlayerViewModelV2Test {
             }
         }
 
+    @Test
+    fun `test that adding a subtitle keeps the playing position when no queue was built`() =
+        runTest {
+            val intent = mock<Intent>()
+            // A file link plays without a queue: no launch source builds one, so no row carries
+            // the player's index and only the launch media item reaches the player.
+            initTestDataForTestingInvalidParams(
+                intent = intent,
+                rebuildPlaylist = true,
+                launchSource = FILE_LINK_ADAPTER,
+                data = mock(),
+                handle = testHandle,
+                fileName = testFileName
+            )
+            whenever(intent.getBooleanExtra(INTENT_EXTRA_KEY_IS_PLAYLIST, true)).thenReturn(true)
+            initViewModel()
+            underTest.initVideoPlayerData(intent)
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.items).isEmpty()
+            clearInvocations(mediaPlayerGateway)
+
+            underTest.updateSubtitleSelectedStatus(
+                SubtitleSelectedStatus.AddSubtitleItem,
+                mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+            )
+            advanceUntilIdle()
+
+            val captor = argumentCaptor<MediaPlaySources>()
+            verify(mediaPlayerGateway).buildPlaySources(captor.capture())
+            assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(0)
+        }
+
+    @Test
+    fun `test that adding a subtitle keeps the playing position when the video is not a playlist`() =
+        runTest {
+            val intent = mock<Intent>()
+
+            initSingleVideoPlayback(intent)
+            underTest.initVideoPlayerData(intent)
+            advanceUntilIdle()
+            clearInvocations(mediaPlayerGateway)
+
+            underTest.updateSubtitleSelectedStatus(
+                SubtitleSelectedStatus.AddSubtitleItem,
+                mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+            )
+            advanceUntilIdle()
+
+            // The single row is the player's only item. INVALID_VALUE here would replace the
+            // playlist and restart the video.
+            val captor = argumentCaptor<MediaPlaySources>()
+            verify(mediaPlayerGateway).buildPlaySources(captor.capture())
+            assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(0)
+        }
+
     private fun initTypedVideoNode() =
         mock<TypedVideoNode> {
             on { this.id }.thenReturn(NodeId(testHandle))
@@ -1410,6 +1466,34 @@ class VideoPlayerViewModelV2Test {
         }
     }
 
+    private suspend fun initSingleVideoPlayback(intent: Intent) {
+        initTestDataForTestingInvalidParams(
+            intent = intent,
+            rebuildPlaylist = true,
+            launchSource = VIDEO_BROWSE_ADAPTER,
+            data = mock(),
+            handle = testHandle,
+            fileName = testFileName
+        )
+        val node = initTypedVideoNode()
+        // The mapper does not number the row, so it arrives with the default.
+        val videoPlayerItem =
+            initVideoPlayerItem(testHandle, testFileName, playerIndex = INVALID_VALUE)
+        whenever(
+            videoPlayerItemMapper(
+                nodeHandle = testHandle,
+                nodeName = testFileName,
+                type = MediaQueueItemType.Playing,
+                size = 100,
+                duration = testDuration,
+                isSensitive = false,
+            )
+        ).thenReturn(videoPlayerItem)
+        whenever(intent.getBooleanExtra(INTENT_EXTRA_KEY_IS_PLAYLIST, true)).thenReturn(false)
+        whenever(getVideoNodeByHandleUseCase(testHandle)).thenReturn(node)
+        initViewModel()
+    }
+
     private suspend fun initPlaybackWithUnplayableNodes(
         intent: Intent,
         playingHandle: Long,
@@ -1541,6 +1625,155 @@ class VideoPlayerViewModelV2Test {
                     assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(1)
                     cancelAndConsumeRemainingEvents()
                 }
+            }
+        }
+
+    @Test
+    fun `test that adding a subtitle rebuilds around the player index when a node yields none`() =
+        runTest {
+            val intent = mock<Intent>()
+            initPlaybackWithUnplayableNodes(
+                intent = intent,
+                playingHandle = 2L,
+                unplayableHandles = setOf(1L),
+            )
+
+            mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(testAbsolutePath)).thenReturn(mock())
+                underTest.initVideoPlayerData(intent)
+                advanceUntilIdle()
+                clearInvocations(mediaPlayerGateway)
+
+                underTest.updateSubtitleSelectedStatus(
+                    SubtitleSelectedStatus.AddSubtitleItem,
+                    mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                )
+                advanceUntilIdle()
+
+                // Handle 2 is queue row 1, and the player holds it at 0 because handle 1
+                // produced no media item.
+                val captor = argumentCaptor<MediaPlaySources>()
+                verify(mediaPlayerGateway).buildPlaySources(captor.capture())
+                assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(0)
+            }
+        }
+
+    @Test
+    fun `test that adding a subtitle rebuilds the whole playlist when the playing handle is not in the queue`() =
+        runTest {
+            val intent = mock<Intent>()
+            // The launch handle is not one of the three nodes, so no row carries it.
+            initPlaybackWithUnplayableNodes(
+                intent = intent,
+                playingHandle = 4L,
+                unplayableHandles = emptySet(),
+            )
+
+            mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(testAbsolutePath)).thenReturn(mock())
+                underTest.initVideoPlayerData(intent)
+                advanceUntilIdle()
+                clearInvocations(mediaPlayerGateway)
+
+                underTest.updateSubtitleSelectedStatus(
+                    SubtitleSelectedStatus.AddSubtitleItem,
+                    mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                )
+                advanceUntilIdle()
+
+                val captor = argumentCaptor<MediaPlaySources>()
+                verify(mediaPlayerGateway).buildPlaySources(captor.capture())
+                assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(INVALID_VALUE)
+            }
+        }
+
+    @Test
+    fun `test that a reorder keeps the playing item at its own player index`() = runTest {
+        val intent = mock<Intent>()
+        initPlaybackWithUnplayableNodes(
+            intent = intent,
+            playingHandle = 1L,
+            unplayableHandles = emptySet(),
+        )
+
+        mockStatic(Uri::class.java).use {
+            whenever(Uri.parse(testAbsolutePath)).thenReturn(mock())
+            underTest.initVideoPlayerData(intent)
+            advanceUntilIdle()
+            clearInvocations(mediaPlayerGateway)
+
+            // The queue disables dragging at and above the playing row, so a drag moves the
+            // rows after it and leaves the playing one where it is.
+            underTest.swapItems(1, 2)
+            advanceUntilIdle()
+            underTest.updateItemsAfterReorder()
+            advanceUntilIdle()
+
+            val captor = argumentCaptor<MediaPlaySources>()
+            verify(mediaPlayerGateway).buildPlaySources(captor.capture())
+            assertThat(captor.lastValue.mediaItems.map { it.mediaId })
+                .containsExactly("1", "3", "2").inOrder()
+            assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `test that a repeat keeps the playing position when the video is not a playlist`() =
+        runTest {
+            val intent = mock<Intent>()
+
+            initSingleVideoPlayback(intent)
+            underTest.initVideoPlayerData(intent)
+            advanceUntilIdle()
+            underTest.updateSubtitleSelectedStatus(
+                SubtitleSelectedStatus.AddSubtitleItem,
+                mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+            )
+            advanceUntilIdle()
+            clearInvocations(mediaPlayerGateway)
+
+            // Repeating a single video transitions to the same item, which clears the subtitle.
+            underTest.onMediaItemTransition(handle = testHandle.toString(), isUpdateName = true)
+            advanceUntilIdle()
+
+            // INVALID_VALUE here would replace the playlist and restart the video from the start.
+            val captor = argumentCaptor<MediaPlaySources>()
+            verify(mediaPlayerGateway).buildPlaySources(captor.capture())
+            assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(0)
+        }
+
+    @Test
+    fun `test that a video transition rebuilds around the player index when a node yields none`() =
+        runTest {
+            val intent = mock<Intent>()
+            initPlaybackWithUnplayableNodes(
+                intent = intent,
+                playingHandle = 2L,
+                unplayableHandles = setOf(1L),
+            )
+            whenever(getVideoNodeByHandleUseCase(any(), any())).thenReturn(mock())
+            whenever(mediaPlayerGateway.getCurrentMediaItem()).thenReturn(
+                MediaItem.Builder().setMediaId("3").build()
+            )
+
+            mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(testAbsolutePath)).thenReturn(mock())
+                underTest.initVideoPlayerData(intent)
+                advanceUntilIdle()
+                underTest.updateSubtitleSelectedStatus(
+                    SubtitleSelectedStatus.AddSubtitleItem,
+                    mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                )
+                advanceUntilIdle()
+                clearInvocations(mediaPlayerGateway)
+
+                underTest.onMediaItemTransition(handle = "3", isUpdateName = true)
+                advanceUntilIdle()
+
+                // Handle 3 is queue row 2, and the player holds it at 1.
+                val captor = argumentCaptor<MediaPlaySources>()
+                verify(mediaPlayerGateway).buildPlaySources(captor.capture())
+                assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(1)
             }
         }
 
@@ -2813,6 +3046,28 @@ class VideoPlayerViewModelV2Test {
     }
 
     @Test
+    fun `test that swapItems numbers the items by the staged player order`() = runTest {
+        // Displayed in an order of its own, as the queue is once shuffle reorders playback.
+        val testItems = listOf(
+            initVideoPlayerItem(2L, "2", playerIndex = 2),
+            initVideoPlayerItem(0L, "0", playerIndex = 0),
+            initVideoPlayerItem(1L, "1", playerIndex = 1),
+        )
+        val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+        initViewModel()
+
+        underTest.swapItems(1, 2, testItems, mediaItems)
+
+        underTest.uiState.test {
+            val actual = awaitItem()
+            assertThat(actual.items.map { it.nodeHandle }).containsExactly(2L, 1L, 0L).inOrder()
+            // The staged media items are swapped to 0, 2, 1, which is what the rows are numbered by.
+            assertThat(actual.items.map { it.playerIndex }).containsExactly(1, 2, 0).inOrder()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
     fun `test that swapItems re-initialises mediaItemsDuringChanged when size mismatch occurs`() =
         runTest {
             val initialItems = (0..2).map {
@@ -2977,6 +3232,116 @@ class VideoPlayerViewModelV2Test {
     }
 
     @Test
+    fun `test that removeSelectedItems numbers the items by the player's own order`() = runTest {
+        // Displayed in an order of its own, as the queue is once shuffle reorders playback.
+        val testItems = listOf(
+            initVideoPlayerItem(2L, "2", playerIndex = 2),
+            initVideoPlayerItem(0L, "0", playerIndex = 0),
+            initVideoPlayerItem(1L, "1", playerIndex = 1),
+        )
+        val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+        initViewModel()
+
+        underTest.removeSelectedItems(listOf(1L), testItems, mediaItems)
+
+        underTest.uiState.test {
+            val actual = awaitItem()
+            assertThat(actual.items.map { it.nodeHandle }).containsExactly(2L, 0L).inOrder()
+            // Handle 2 is the player's second item once handle 1 goes, whatever row it is shown on.
+            assertThat(actual.items.map { it.playerIndex }).containsExactly(1, 0).inOrder()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that removeSelectedItems tells the player the index of the playing item, not its row`() =
+        runTest {
+            val testItems = listOf(
+                initVideoPlayerItem(2L, "2", playerIndex = 2),
+                initVideoPlayerItem(0L, "0", playerIndex = 0),
+                initVideoPlayerItem(1L, "1", playerIndex = 1),
+            )
+            val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+            initViewModel()
+
+            underTest.removeSelectedItems(listOf(1L), testItems, mediaItems, 0L)
+
+            underTest.uiState.test {
+                val actual = awaitItem()
+                // Handle 0 is shown on row 1 and is the player's item 0.
+                assertThat(actual.currentPlayingIndex).isEqualTo(1)
+                assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(0)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that removeSelectedItems falls back to the first row when the playing item is gone`() =
+        runTest {
+            val testItems = listOf(
+                initVideoPlayerItem(2L, "2", playerIndex = 2),
+                initVideoPlayerItem(0L, "0", playerIndex = 0),
+                initVideoPlayerItem(1L, "1", playerIndex = 1),
+            )
+            val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+            initViewModel()
+
+            underTest.removeSelectedItems(listOf(1L), testItems, mediaItems, 99L)
+
+            underTest.uiState.test {
+                val actual = awaitItem()
+                // Row 0 holds handle 2, which is the player's item 1 once handle 1 goes.
+                assertThat(actual.currentPlayingIndex).isEqualTo(0)
+                assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(1)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that removeSelectedItems marks a row the player has no item for`() = runTest {
+        // Same length, but handle 9 has no media item and media item 2 has no row.
+        val testItems = listOf(
+            initVideoPlayerItem(0L, "0", playerIndex = 0),
+            initVideoPlayerItem(1L, "1", playerIndex = 1),
+            initVideoPlayerItem(9L, "9", playerIndex = INVALID_VALUE),
+        )
+        val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+        initViewModel()
+
+        underTest.removeSelectedItems(listOf(0L), testItems, mediaItems, 9L)
+
+        underTest.uiState.test {
+            val actual = awaitItem()
+            assertThat(actual.items.map { it.playerIndex })
+                .containsExactly(0, INVALID_VALUE).inOrder()
+            // Nothing in the player to point at, so the row it is shown on is used instead.
+            assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(1)
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that removeSelectedItems keeps the player at index 0 when every item is removed`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+            initViewModel()
+
+            // The playing row cannot be selected, so the queue screen cannot empty the list;
+            // this only pins that an empty result neither throws nor moves the player.
+            underTest.removeSelectedItems(listOf(0L, 1L, 2L), testItems, mediaItems)
+
+            underTest.uiState.test {
+                val actual = awaitItem()
+                assertThat(actual.items).isEmpty()
+                assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(0)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
     fun `test that state is updated correctly when removeSelectedItems is invoked`() =
         runTest {
             val testItems = (0..2).map {
@@ -3104,7 +3469,7 @@ class VideoPlayerViewModelV2Test {
         runTest {
             initViewModel()
             underTest.updateSubtitleSelectedStatus(SubtitleSelectedStatus.AddSubtitleItem, mock())
-            underTest.clearSubtitleInfo(0)
+            underTest.clearSubtitleInfo(testHandle)
             underTest.uiState.test {
                 val actual = awaitItem()
                 assertThat(actual.matchedSubtitleInfo).isNull()
@@ -4368,6 +4733,27 @@ class VideoPlayerViewModelV2Test {
                 cancelAndConsumeRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that removeBlockedItemAndNavigate seeks to the player's own index`() = runTest {
+        val items = listOf(
+            initVideoPlayerItem(2L, "2.mp4", playerIndex = 2),
+            initVideoPlayerItem(0L, "0.mp4", playerIndex = 0),
+            initVideoPlayerItem(1L, "1.mp4", playerIndex = 1),
+        )
+        val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+        initViewModel()
+
+        val result = underTest.removeBlockedItemAndNavigate(
+            currentHandle = 0L,
+            items = items,
+            mediaItems = mediaItems,
+        )
+
+        assertThat(result).isTrue()
+        // Handle 1 takes over: queue row 1, but the player's item 0.
+        verify(mediaPlayerGateway).playerSeekTo(0)
+    }
 
     @Test
     fun `test that removeBlockedItemAndNavigate removes current item and navigates to previous when blocked item is last`() =
