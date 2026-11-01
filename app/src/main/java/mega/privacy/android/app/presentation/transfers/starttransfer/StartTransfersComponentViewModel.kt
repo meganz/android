@@ -1028,14 +1028,19 @@ internal class StartTransfersComponentViewModel @Inject constructor(
                 notFinishedSlowGroups.first().let { group ->
                     group.singleTransferTag?.let { tag ->
                         viewModelScope.launch {
-                            getTransferByTagUseCase(tag)?.let { transfer ->
-                                _uiState.updateEventAndClearProgress(
-                                    SlowDownloadPreviewInProgress(
-                                        transferUniqueId = transfer.uniqueId,
-                                        transferPath = transfer.localPath
+                            // Keep only preview downloads because the tag can also identify another download,
+                            // for example one to a SAF folder. The `localPath` of that download is a content URI,
+                            // and the preview cannot open a content URI as a file.
+                            getTransferByTagUseCase(tag)
+                                ?.takeIf { it.isPreviewDownload() }
+                                ?.let { transfer ->
+                                    _uiState.updateEventAndClearProgress(
+                                        SlowDownloadPreviewInProgress(
+                                            transferUniqueId = transfer.uniqueId,
+                                            transferPath = transfer.localPath
+                                        )
                                     )
-                                )
-                            } ?: run {
+                                } ?: run {
                                 File(group.destination + group.singleFileName).let {
                                     if (it.exists()) {
                                         previewFile(it)

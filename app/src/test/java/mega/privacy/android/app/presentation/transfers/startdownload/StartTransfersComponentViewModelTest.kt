@@ -1,6 +1,7 @@
 package mega.privacy.android.app.presentation.transfers.startdownload
 
 import android.net.Uri
+import androidx.lifecycle.LifecycleOwner
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEvent
@@ -44,7 +45,10 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
+import mega.privacy.android.domain.entity.transfer.ActiveTransferTotals
+import mega.privacy.android.domain.entity.transfer.MonitorOngoingActiveTransfersResult
 import mega.privacy.android.domain.entity.transfer.Transfer
+import mega.privacy.android.domain.entity.transfer.TransferAppData
 import mega.privacy.android.domain.entity.transfer.TransferStage
 import mega.privacy.android.domain.entity.transfer.TransferType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
@@ -1741,6 +1745,94 @@ class StartTransfersComponentViewModelTest {
             assertThat(actual.previewFileToOpen).isEqualTo(file)
             assertThat(actual.jobInProgressState).isNull()
         }
+    }
+
+    @Test
+    fun `test that monitorPreviews emits SlowDownloadPreviewInProgress when the slow preview tag resolves to a preview download`() =
+        runTest {
+            val transfer = mock<Transfer> {
+                on { uniqueId } doReturn 123L
+                on { localPath } doReturn DESTINATION + NODE_NAME
+                on { appData } doReturn listOf(TransferAppData.PreviewDownload)
+            }
+            whenever(getTransferByTagUseCase(1001)) doReturn transfer
+
+            emitSlowPreviewGroup(1001)
+
+            assertCurrentEventIsEqualTo(
+                SlowDownloadPreviewInProgress(
+                    transferUniqueId = 123L,
+                    transferPath = DESTINATION + NODE_NAME,
+                )
+            )
+        }
+
+    @Test
+    fun `test that monitorPreviews does not emit SlowDownloadPreviewInProgress when the slow preview tag resolves to a download that is not a preview`() =
+        runTest {
+            val transfer = mock<Transfer> {
+                on { uniqueId } doReturn 123L
+                on { localPath } doReturn "content://com.android.externalstorage.documents/tree/primary%3AFolder/$NODE_NAME"
+                on { appData } doReturn emptyList()
+            }
+            whenever(getTransferByTagUseCase(1002)) doReturn transfer
+
+            emitSlowPreviewGroup(1002)
+
+            verify(getTransferByTagUseCase).invoke(1002)
+            assertThat(underTest.uiState.value.oneOffViewEvent)
+                .isInstanceOf(StateEventWithContentConsumed::class.java)
+            assertThat(underTest.uiState.value.previewFileToOpen).isNull()
+        }
+
+    /**
+     * Emits a slow preview group whose group ID is [tag]. The ViewModel stores notified preview
+     * groups in its companion object, and all tests share the use case mocks, so each test must
+     * use a different [tag].
+     */
+    private suspend fun emitSlowPreviewGroup(tag: Int) {
+        val actionGroup = ActiveTransferTotals.ActionGroup(
+            groupId = tag,
+            totalFiles = 1,
+            finishedFiles = 0,
+            completedFiles = 0,
+            alreadyTransferred = 0,
+            destination = DESTINATION,
+            selectedNames = listOf(NODE_NAME),
+            singleTransferTag = tag,
+            startTime = 0L,
+            pausedFiles = 0,
+            totalBytes = 100L,
+            transferredBytes = 10L,
+            pendingTransferNodeId = null,
+            appData = listOf(TransferAppData.PreviewDownload),
+        )
+        val result = MonitorOngoingActiveTransfersResult(
+            activeTransferTotals = ActiveTransferTotals(
+                transfersType = TransferType.DOWNLOAD,
+                totalTransfers = 1,
+                totalFileTransfers = 1,
+                pausedFileTransfers = 0,
+                totalFinishedTransfers = 0,
+                totalFinishedFileTransfers = 0,
+                totalCompletedFileTransfers = 0,
+                totalBytes = 100L,
+                transferredBytes = 10L,
+                totalAlreadyTransferredFiles = 0,
+                totalCancelled = 0,
+                actionGroups = listOf(actionGroup),
+            ),
+            paused = false,
+            transfersOverQuota = false,
+            storageOverQuota = false,
+        )
+        val ongoingTransfers = MutableSharedFlow<MonitorOngoingActiveTransfersResult>()
+        whenever(monitorOngoingActiveTransfersUseCase(TransferType.DOWNLOAD)) doReturn ongoingTransfers
+        whenever(getCurrentTimeInMillisUseCase()) doReturn 10_000L
+        initTest()
+        underTest.onResume(mock<LifecycleOwner>())
+
+        ongoingTransfers.emit(result)
     }
 
     @ParameterizedTest(name = ". Event: {0}")

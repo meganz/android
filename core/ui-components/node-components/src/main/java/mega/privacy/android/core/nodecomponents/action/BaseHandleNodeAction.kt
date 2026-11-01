@@ -186,12 +186,18 @@ private fun handleOtherFiles(
     applyNodeContentUri: (Intent, NodeContentUri, String, Boolean) -> Unit,
 ) {
     Intent(Intent.ACTION_VIEW).apply {
-        applyNodeContentUri(
-            this,
-            NodeContentUri.LocalContentUri(localFile),
-            mimeType,
-            false
-        )
+        runCatching {
+            applyNodeContentUri(
+                this,
+                NodeContentUri.LocalContentUri(localFile),
+                mimeType,
+                false
+            )
+        }.onFailure { error ->
+            Timber.e(error)
+            showSnackbar(context.getString(sharedR.string.unable_to_open_selected_file_message))
+            return
+        }
         runCatching {
             context.startActivity(this)
         }.onFailure { error ->
