@@ -19,6 +19,7 @@ import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailUriRequest
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetChatThumbnailUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
+import mega.privacy.android.domain.usecase.thumbnailpreview.GetPublicNodePreviewUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPublicNodeThumbnailUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetThumbnailUseCase
 import okio.FileSystem
@@ -34,6 +35,7 @@ internal class MegaThumbnailFetcher(
     private val getPublicNodeThumbnailUseCase: dagger.Lazy<GetPublicNodeThumbnailUseCase>,
     private val getChatThumbnailUseCase: dagger.Lazy<GetChatThumbnailUseCase>,
     private val getPreviewUseCase: dagger.Lazy<GetPreviewUseCase>,
+    private val getPublicNodePreviewUseCase: dagger.Lazy<GetPublicNodePreviewUseCase>,
     private val getNodeByIdUseCase: dagger.Lazy<GetNodeByIdUseCase>,
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
@@ -49,8 +51,11 @@ internal class MegaThumbnailFetcher(
                 getThumbnailUseCase.get()(request.id.longValue, true)
             }
 
-            is PreviewRequest -> getNodeByIdUseCase.get()(request.id)
-                ?.let { getPreviewUseCase.get()(it) }
+            is PreviewRequest -> if (request.isPublicNode) {
+                getPublicNodePreviewUseCase.get()(request.id.longValue, true)
+            } else {
+                getNodeByIdUseCase.get()(request.id)?.let { getPreviewUseCase.get()(it) }
+            }
 
             is ThumbnailUriRequest -> request.uri.toUri().toFile()
         } ?: throw NullPointerException("Image file is null")
@@ -69,6 +74,7 @@ internal class MegaThumbnailFetcher(
         private val getPublicNodeThumbnailUseCase: dagger.Lazy<GetPublicNodeThumbnailUseCase>,
         private val getChatThumbnailUseCase: dagger.Lazy<GetChatThumbnailUseCase>,
         private val getPreviewUseCase: dagger.Lazy<GetPreviewUseCase>,
+        private val getPublicNodePreviewUseCase: dagger.Lazy<GetPublicNodePreviewUseCase>,
         private val getNodeByIdUseCase: dagger.Lazy<GetNodeByIdUseCase>,
     ) : Fetcher.Factory<ThumbnailData> {
 
@@ -84,6 +90,7 @@ internal class MegaThumbnailFetcher(
                 getPublicNodeThumbnailUseCase = getPublicNodeThumbnailUseCase,
                 getChatThumbnailUseCase = getChatThumbnailUseCase,
                 getPreviewUseCase = getPreviewUseCase,
+                getPublicNodePreviewUseCase = getPublicNodePreviewUseCase,
                 getNodeByIdUseCase = getNodeByIdUseCase,
             )
         }

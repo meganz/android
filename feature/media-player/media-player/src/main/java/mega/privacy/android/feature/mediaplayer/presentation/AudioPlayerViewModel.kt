@@ -452,7 +452,7 @@ class AudioPlayerViewModel @Inject constructor(
             // artwork Media3 extracts from tags belongs to the playing track alone.
             artworkUri = null,
             thumbnailData = item.handle?.let { ThumbnailRequest.fromHandle(it) },
-            previewData = item.handle?.let { PreviewRequest.fromHandle(it) },
+            previewData = item.handle?.let { PreviewRequest.fromHandle(it, isPublicNode()) },
         )
     }
 
@@ -467,8 +467,17 @@ class AudioPlayerViewModel @Inject constructor(
         TrackArtwork(
             artworkUri = artworkUri,
             thumbnailData = currentMediaItemHandle?.let { ThumbnailRequest.fromHandle(it) },
-            previewData = currentMediaItemHandle?.let { PreviewRequest.fromHandle(it) },
+            previewData = currentMediaItemHandle?.let {
+                PreviewRequest.fromHandle(it, isPublicNode())
+            },
         )
+
+    /**
+     * A folder link's nodes are not in the account tree, so their preview must be read through
+     * the folder API.
+     */
+    private fun isPublicNode(): Boolean =
+        intentData?.nodeSourceType == NodeSourceType.FOLDER_LINK
 
     private fun readPhaseTwoFlag() {
         viewModelScope.launch {
@@ -898,6 +907,9 @@ class AudioPlayerViewModel @Inject constructor(
                 )
             } else state
         }
+        // The artwork depends on the source type, and a paused controller emits nothing after
+        // this, so it is mapped again from the last state rather than waiting for an emission.
+        currentControllerState?.let { mapToUiState(it) }
     }
 
     private fun adapterTypeToNodeSourceType(adapterType: Int): NodeSourceType =

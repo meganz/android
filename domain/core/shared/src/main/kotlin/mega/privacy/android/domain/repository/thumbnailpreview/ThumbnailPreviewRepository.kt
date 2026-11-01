@@ -55,6 +55,13 @@ interface ThumbnailPreviewRepository {
     suspend fun getPreviewFromServer(typedNode: TypedNode): File?
 
     /**
+     * Check public node preview from local
+     * @param handle node handle
+     * @return preview file
+     */
+    suspend fun getPublicNodePreviewFromLocal(handle: Long): File?
+
+    /**
      * Download thumbnail
      *
      * @param handle

@@ -910,6 +910,64 @@ class AudioPlayerViewModelTest {
         }
 
     @Test
+    fun `test that artwork asks for the public node preview in a folder link`() =
+        runTest {
+            val intent = mockIntent(adapterType = FOLDER_LINK_ADAPTER)
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState())
+                awaitItem() // Data (initial)
+                underTest.startPlayback(intent)
+                awaitItem() // Data with the folder link source
+                gatewayPlayerState.emit(
+                    audioControllerState(
+                        queueItems = listOf(
+                            AudioQueueItem(mediaId = "a", title = "A", artist = null, handle = 7L),
+                            AudioQueueItem(mediaId = "b", title = "B", artist = null, handle = 8L),
+                        ),
+                        currentQueueIndex = 0,
+                        currentMediaItemHandle = 7L,
+                    )
+                )
+                val state = awaitItem() as AudioPlayerUiState.Data
+                assertThat(state.artwork?.previewData)
+                    .isEqualTo(PreviewRequest(NodeId(7L), isPublicNode = true))
+                assertThat(state.nextArtwork?.previewData)
+                    .isEqualTo(PreviewRequest(NodeId(8L), isPublicNode = true))
+            }
+        }
+
+    @Test
+    fun `test that artwork is remapped for the folder link when no controller state follows`() =
+        runTest {
+            val intent = mockIntent(adapterType = FOLDER_LINK_ADAPTER)
+            underTest.uiState.test {
+                awaitItem() // Loading
+                // The queue arrives before the intent, and a paused controller emits nothing
+                // afterwards, so the artwork has to be remapped by startPlayback itself.
+                gatewayPlayerState.emit(
+                    audioControllerState(
+                        queueItems = listOf(
+                            AudioQueueItem(mediaId = "a", title = "A", artist = null, handle = 7L),
+                        ),
+                        currentMediaItemHandle = 7L,
+                    )
+                )
+                val before = awaitItem() as AudioPlayerUiState.Data
+                assertThat(before.artwork?.previewData)
+                    .isEqualTo(PreviewRequest(NodeId(7L), isPublicNode = false))
+
+                underTest.startPlayback(intent)
+
+                // startPlayback remaps synchronously, so the last state already carries the flag.
+                val after = expectMostRecentItem() as AudioPlayerUiState.Data
+                assertThat(after.artwork?.previewData)
+                    .isEqualTo(PreviewRequest(NodeId(7L), isPublicNode = true))
+                assertThat(after.nodeSourceType).isEqualTo(NodeSourceType.FOLDER_LINK)
+            }
+        }
+
+    @Test
     fun `test that startPlayback sets nodeSourceType to FOLDER_LINK when adapter type is FROM_ALBUM_SHARING`() =
         runTest {
             val intent = mockIntent(adapterType = FROM_ALBUM_SHARING)

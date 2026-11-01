@@ -44,12 +44,14 @@ data class ThumbnailUriRequest(val uri: UriPath) : ThumbnailData
  * than the 200x200 pixels a thumbnail holds.
  *
  * @property id handle of node
+ * @property isPublicNode is public node
  */
-data class PreviewRequest(val id: NodeId) : ThumbnailData {
+data class PreviewRequest(val id: NodeId, val isPublicNode: Boolean = false) : ThumbnailData {
     companion object {
         /**
          * Create a PreviewRequest from a handle
          */
-        fun fromHandle(handle: Long) = PreviewRequest(NodeId(handle))
+        fun fromHandle(handle: Long, isPublicNode: Boolean = false) =
+            PreviewRequest(NodeId(handle), isPublicNode)
     }
 }

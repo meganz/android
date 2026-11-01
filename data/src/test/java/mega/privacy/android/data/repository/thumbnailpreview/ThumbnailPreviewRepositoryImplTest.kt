@@ -231,6 +231,50 @@ class ThumbnailPreviewRepositoryImplTest {
     }
 
     @Test
+    fun `test that get public node preview from local returns the cached file when it exists`() {
+        runTest {
+            val preview: File = mock()
+
+            whenever(megaNode.base64Handle).thenReturn(previewName)
+            whenever(preview.exists()).thenReturn(true)
+            whenever(preview.path).thenReturn(previewPath)
+            whenever(megaApiFolder.getMegaNodeByHandle(any())).thenReturn(megaNode)
+            whenever(cacheGateway.getCacheFile(any(), anyOrNull())).thenReturn(preview)
+
+            val actual = underTest.getPublicNodePreviewFromLocal(nodeHandle)
+            assertThat(actual?.path).isEqualTo(previewPath)
+            verify(megaApiFolder).getMegaNodeByHandle(nodeHandle)
+            verify(megaApi, never()).getMegaNodeByHandle(nodeHandle)
+        }
+    }
+
+    @Test
+    fun `test that get public node preview from local returns null when the cached file is gone`() {
+        runTest {
+            val preview: File = mock()
+
+            whenever(megaNode.base64Handle).thenReturn(previewName)
+            whenever(preview.exists()).thenReturn(false)
+            whenever(megaApiFolder.getMegaNodeByHandle(any())).thenReturn(megaNode)
+            whenever(cacheGateway.getCacheFile(any(), anyOrNull())).thenReturn(preview)
+
+            val actual = underTest.getPublicNodePreviewFromLocal(nodeHandle)
+            assertThat(actual).isNull()
+        }
+    }
+
+    @Test
+    fun `test that get public node preview from local returns null when the file is not cached`() {
+        runTest {
+            whenever(megaApiFolder.getMegaNodeByHandle(any())).thenReturn(megaNode)
+            whenever(cacheGateway.getCacheFile(any(), anyOrNull())).thenReturn(null)
+
+            val actual = underTest.getPublicNodePreviewFromLocal(nodeHandle)
+            assertThat(actual).isNull()
+        }
+    }
+
+    @Test
     fun `test that get preview from server returns successfully if no error is thrown`() {
         runTest {
             val typedNode = mock<TypedFileNode>()

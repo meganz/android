@@ -130,6 +130,13 @@ internal class ThumbnailPreviewRepositoryImpl @Inject constructor(
             }.getOrNull()
         }
 
+    override suspend fun getPublicNodePreviewFromLocal(handle: Long): File? =
+        withContext(ioDispatcher) {
+            megaApiFolder.getMegaNodeByHandle(handle)?.run {
+                getPreviewFile(this)?.takeIf { it.exists() }
+            }
+        }
+
     override suspend fun downloadThumbnail(handle: Long) {
         withContext(ioDispatcher) {
             val node = megaApi.getMegaNodeByHandle(handle)

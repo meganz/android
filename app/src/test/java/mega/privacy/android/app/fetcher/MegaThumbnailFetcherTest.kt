@@ -8,6 +8,7 @@ import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetChatThumbnailUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
+import mega.privacy.android.domain.usecase.thumbnailpreview.GetPublicNodePreviewUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPublicNodeThumbnailUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetThumbnailUseCase
 import org.junit.jupiter.api.BeforeEach
@@ -26,6 +27,7 @@ class MegaThumbnailFetcherTest {
     private val getPublicNodeThumbnailUseCase: GetPublicNodeThumbnailUseCase = mock()
     private val getChatThumbnailUseCase: GetChatThumbnailUseCase = mock()
     private val getPreviewUseCase: GetPreviewUseCase = mock()
+    private val getPublicNodePreviewUseCase: GetPublicNodePreviewUseCase = mock()
     private val getNodeByIdUseCase: GetNodeByIdUseCase = mock()
     private lateinit var underTest: MegaThumbnailFetcher
 
@@ -35,6 +37,7 @@ class MegaThumbnailFetcherTest {
         getPublicNodeThumbnailUseCase,
         getChatThumbnailUseCase,
         getPreviewUseCase,
+        getPublicNodePreviewUseCase,
         getNodeByIdUseCase
     )
 
@@ -48,6 +51,7 @@ class MegaThumbnailFetcherTest {
                 { getPublicNodeThumbnailUseCase },
                 { getChatThumbnailUseCase },
                 { getPreviewUseCase },
+                { getPublicNodePreviewUseCase },
                 { getNodeByIdUseCase }
             )
             whenever(request.isPublicNode).thenReturn(true)
@@ -67,6 +71,7 @@ class MegaThumbnailFetcherTest {
                 { getPublicNodeThumbnailUseCase },
                 { getChatThumbnailUseCase },
                 { getPreviewUseCase },
+                { getPublicNodePreviewUseCase },
                 { getNodeByIdUseCase }
             )
             whenever(request.isPublicNode).thenReturn(false)
@@ -86,6 +91,7 @@ class MegaThumbnailFetcherTest {
                 { getPublicNodeThumbnailUseCase },
                 { getChatThumbnailUseCase },
                 { getPreviewUseCase },
+                { getPublicNodePreviewUseCase },
                 { getNodeByIdUseCase }
             )
             whenever(getChatThumbnailUseCase(any(), any())).thenReturn(null)
@@ -101,14 +107,26 @@ class MegaThumbnailFetcherTest {
             whenever(getNodeByIdUseCase(NodeId(1L))).thenReturn(null)
             assertThrows<NullPointerException> { underTest.fetch() }
             verifyNoInteractions(getPreviewUseCase)
+            verifyNoInteractions(getPublicNodePreviewUseCase)
         }
 
-    private fun previewFetcher() = MegaThumbnailFetcher(
-        PreviewRequest(NodeId(1L)),
+    @Test
+    fun `test that fetch public node preview reads the preview through the public node use case`() =
+        runTest {
+            underTest = previewFetcher(isPublicNode = true)
+            whenever(getPublicNodePreviewUseCase(any(), any())).thenReturn(null)
+            assertThrows<NullPointerException> { underTest.fetch() }
+            verifyNoInteractions(getNodeByIdUseCase)
+            verifyNoInteractions(getPreviewUseCase)
+        }
+
+    private fun previewFetcher(isPublicNode: Boolean = false) = MegaThumbnailFetcher(
+        PreviewRequest(NodeId(1L), isPublicNode),
         { getThumbnailUseCase },
         { getPublicNodeThumbnailUseCase },
         { getChatThumbnailUseCase },
         { getPreviewUseCase },
+        { getPublicNodePreviewUseCase },
         { getNodeByIdUseCase }
     )
 }
