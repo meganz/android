@@ -11,15 +11,14 @@ import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.UserAccount
 import mega.privacy.android.domain.entity.user.UserId
 import mega.privacy.android.domain.usecase.GetAccountDetailsUseCase
-import mega.privacy.android.navigation.contract.settings.FeatureSettingEntryPoint
-import mega.privacy.android.navigation.contract.settings.MoreSettingEntryPoint
+import mega.privacy.android.navigation.contract.settings.SettingsItem
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 
@@ -37,12 +36,10 @@ class SettingHomeViewModelTest {
     }
 
     private fun initUnderTest(
-        featureEntryPoints: Set<FeatureSettingEntryPoint> = setOf(),
-        moreEntryPoints: Set<MoreSettingEntryPoint> = setOf(),
+        rootItems: Set<SettingsItem> = setOf(),
     ) {
         underTest = SettingHomeViewModel(
-            featureEntryPoints = featureEntryPoints,
-            moreEntryPoints = moreEntryPoints,
+            rootItems = rootItems,
             getAccountDetailsUseCase = getAccountDetailsUseCase,
             myAccountSettingStateMapper = MyAccountSettingStateMapper()
         )
@@ -58,8 +55,7 @@ class SettingHomeViewModelTest {
         underTest.state.test {
             assertThat(awaitItem()).isEqualTo(
                 SettingsHomeState.Loading(
-                    featureEntryPoints = persistentListOf(),
-                    moreEntryPoints = persistentListOf(),
+                    rootItems = persistentListOf(),
                 )
             )
             cancelAndIgnoreRemainingEvents()
@@ -85,4 +81,18 @@ class SettingHomeViewModelTest {
         }
     }
 
+    @Test
+    fun `test that root items are sorted by preferred ordinal`() = runTest {
+        getAccountDetailsUseCase.stub {
+            on { invoke(any()) }.doSuspendableAnswer { suspendCancellableCoroutine { } }
+        }
+        val first = mock<SettingsItem> { on { preferredOrdinal } doReturn 1 }
+        val second = mock<SettingsItem> { on { preferredOrdinal } doReturn 2 }
+        val third = mock<SettingsItem> { on { preferredOrdinal } doReturn 3 }
+        initUnderTest(rootItems = setOf(third, first, second))
+        underTest.state.test {
+            assertThat(awaitItem().rootItems).containsExactly(first, second, third).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

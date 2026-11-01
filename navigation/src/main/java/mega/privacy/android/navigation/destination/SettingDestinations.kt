@@ -43,3 +43,27 @@ data object TransfersSettingsNavKey : NavKey
 
 @Serializable
 data object SortingAndViewModeSettingsNavKey : NavKey
+
+@Serializable
+data object SettingsHomeNavKey : NavKey
+
+@Serializable
+data object AppearanceSettingsNavKey : NavKey
+
+@Serializable
+data object FileManagementSettingsNavKey : NavKey
+
+@Serializable
+data object MediaSettingsNavKey : NavKey
+
+@Serializable
+data object SecuritySettingsNavKey : NavKey
+
+@Serializable
+data object AdvancedSettingsNavKey : NavKey
+
+@Serializable
+data object HelpAndFeedbackSettingsNavKey : NavKey
+
+@Serializable
+data object AboutSettingsNavKey : NavKey

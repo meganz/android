@@ -21,7 +21,7 @@ All code lives under `mega.privacy.android.navigation.contract`:
 - **suppression/** — overlay suppression: `SuppressionType`, `OverlaySuppressionState`, `OverlaySuppressionNavEntryDecorator`, `OverlaySuppressionMetadata`.
 - **bottomsheet/**, **transparent/** — Navigation 3 `SceneStrategy`/`Scene` implementations + metadata for modal bottom sheet and transparent destinations.
 - **deeplinks/** — `DeepLinkHandler` abstract class for feature-contributed deep link resolution.
-- **settings/** — `FeatureSettings`, `SettingEntryPoint`.
+- **settings/** — `SettingsItem` (a row contributed to a settings screen) and one Hilt qualifier per settings screen (`@RootSettings`, `@SecuritySettings`, ..., `@MyAccountSettingsItem`).
 - **featureflag/** — `FeatureFlagGate` composable and `FeatureFlagResolver` / `GetFeatureFlagValueEntryPoint`.
 - **initialisation/** — `AppStartInitialiser`(`Action`), `PostLoginInitialiserAction` for multi-injected startup hooks.
 - **menu/**, **state/**, **transition/**, **qualifier/** — supporting contracts (`CommonMenuAction`, `LocalBottomNavigationVisible`, `NavTransition`, `@DefaultStartScreen`, etc.).

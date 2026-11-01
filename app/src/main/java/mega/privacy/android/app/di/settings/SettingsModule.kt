@@ -5,13 +5,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
-import dagger.multibindings.Multibinds
 import mega.privacy.android.app.presentation.settings.model.PreferenceResource
 import mega.privacy.android.domain.repository.SettingsRepository
 import mega.privacy.android.domain.usecase.GetPreference
 import mega.privacy.android.domain.usecase.PutPreference
-import mega.privacy.android.navigation.contract.settings.FeatureSettingEntryPoint
-import mega.privacy.android.navigation.contract.settings.MoreSettingEntryPoint
 
 /**
  * Settings module
@@ -21,12 +18,6 @@ import mega.privacy.android.navigation.contract.settings.MoreSettingEntryPoint
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class SettingsModule {
-
-    @Multibinds
-    abstract fun featureSettingEntryPoints(): Set<@JvmSuppressWildcards FeatureSettingEntryPoint>
-
-    @Multibinds
-    abstract fun moreSettingEntryPoints(): Set<@JvmSuppressWildcards MoreSettingEntryPoint>
 
     companion object {
 

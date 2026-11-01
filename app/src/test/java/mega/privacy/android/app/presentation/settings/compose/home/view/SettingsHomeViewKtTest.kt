@@ -1,23 +1,22 @@
 package mega.privacy.android.app.presentation.settings.compose.home.view
 
-import android.os.Parcelable
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
-import androidx.navigation3.runtime.NavKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.parcelize.Parcelize
-import kotlinx.serialization.Serializable
+import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.test.AnalyticsTestRule
-import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.settings.compose.home.model.MyAccountSettingsState
 import mega.privacy.android.app.presentation.settings.compose.home.model.SettingsHomeState
 import mega.privacy.android.domain.entity.user.UserId
-import mega.privacy.android.icon.pack.R as iconPackR
-import mega.privacy.android.navigation.contract.settings.FeatureSettingEntryPoint
-import mega.privacy.mobile.analytics.event.QASettingsItemSelectedEvent
+import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.mobile.analytics.event.SettingsScreenEvent
 import org.junit.Rule
 import org.junit.Test
@@ -39,8 +38,7 @@ class SettingsHomeViewKtTest {
         composeTestRule.setContent {
             SettingsHomeView(
                 state = SettingsHomeState.Loading(
-                    featureEntryPoints = persistentListOf(),
-                    moreEntryPoints = persistentListOf(),
+                    rootItems = persistentListOf(),
                 ),
                 onBackPressed = {},
             )
@@ -50,34 +48,35 @@ class SettingsHomeViewKtTest {
     }
 
     @Test
-    fun `test that analytics are called when settings item is selected`() {
-
+    fun `test that root items are rendered`() {
         composeTestRule.setContent {
             SettingsHomeView(
                 state = SettingsHomeState.Data(
                     myAccountState = MyAccountSettingsState(UserId(12L), "", ""),
-                    featureEntryPoints = persistentListOf(
-                        FeatureSettingEntryPoint(
-                            key = "", //Empty key sets the test tag equal to just the root tag
-                            title = R.string.settings_file_management_category,
-                            icon = iconPackR.drawable.ic_gear_six_medium_thin_outline,
-                            preferredOrdinal = 0,
-                            destination = TestDestination,
-                            analyticsEvent = QASettingsItemSelectedEvent
-                        )
-                    ),
-                    moreEntryPoints = persistentListOf()
+                    rootItems = persistentListOf(TestSettingsItem),
                 ),
                 onBackPressed = {},
             )
         }
 
-        composeTestRule.onNodeWithTag(SETTING_ITEM_TEST_TAG_ROOT).performClick()
-        assertThat(analyticsRule.events).contains(QASettingsItemSelectedEvent)
+        composeTestRule.onNodeWithTag(TEST_ITEM_TAG).assertIsDisplayed()
     }
 
-    @Parcelize
-    @Serializable
-    object TestDestination : Parcelable, NavKey
+    private object TestSettingsItem : SettingsItem {
+        override val key = "test"
+        override val preferredOrdinal = 0
 
+        @Composable
+        override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {
+            MegaText(
+                text = key,
+                textColor = TextColor.Primary,
+                modifier = modifier.testTag(TEST_ITEM_TAG),
+            )
+        }
+    }
+
+    companion object {
+        private const val TEST_ITEM_TAG = "settings_home_view_test:item"
+    }
 }

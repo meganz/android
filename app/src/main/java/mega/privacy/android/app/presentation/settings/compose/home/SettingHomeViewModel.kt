@@ -13,8 +13,8 @@ import mega.privacy.android.app.presentation.settings.compose.home.mapper.MyAcco
 import mega.privacy.android.app.presentation.settings.compose.home.model.SettingsHomeState
 import mega.privacy.android.domain.entity.UserAccount
 import mega.privacy.android.domain.usecase.GetAccountDetailsUseCase
-import mega.privacy.android.navigation.contract.settings.FeatureSettingEntryPoint
-import mega.privacy.android.navigation.contract.settings.MoreSettingEntryPoint
+import mega.privacy.android.navigation.contract.settings.RootSettings
+import mega.privacy.android.navigation.contract.settings.SettingsItem
 import javax.inject.Inject
 
 /**
@@ -23,8 +23,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 internal class SettingHomeViewModel @Inject constructor(
-    featureEntryPoints: Set<@JvmSuppressWildcards FeatureSettingEntryPoint>,
-    moreEntryPoints: Set<@JvmSuppressWildcards MoreSettingEntryPoint>,
+    @RootSettings rootItems: Set<@JvmSuppressWildcards SettingsItem>,
     private val getAccountDetailsUseCase: GetAccountDetailsUseCase,
     private val myAccountSettingStateMapper: MyAccountSettingStateMapper,
 ) : ViewModel() {
@@ -32,10 +31,7 @@ internal class SettingHomeViewModel @Inject constructor(
     val state: StateFlow<SettingsHomeState>
         field: MutableStateFlow<SettingsHomeState> = MutableStateFlow(
             SettingsHomeState.Loading(
-                featureEntryPoints = featureEntryPoints
-                    .sortedBy { it.preferredOrdinal }
-                    .toImmutableList(),
-                moreEntryPoints = moreEntryPoints
+                rootItems = rootItems
                     .sortedBy { it.preferredOrdinal }
                     .toImmutableList(),
             )
@@ -49,8 +45,7 @@ internal class SettingHomeViewModel @Inject constructor(
                     myAccountSettingStateMapper(accountDetails)?.let { myAccount ->
                         SettingsHomeState.Data(
                             myAccountState = myAccount,
-                            featureEntryPoints = currentState.featureEntryPoints,
-                            moreEntryPoints = currentState.moreEntryPoints,
+                            rootItems = currentState.rootItems,
                         )
                     } ?: currentState
                 }
