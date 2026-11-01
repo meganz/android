@@ -17,21 +17,25 @@ BUILD_STEP = ''
  *
  * Each entry carries the module's Gradle Managed Device test task and the two variant folders
  * that task writes into: the JUnit XML results and the HTML report, each of which gets a
- * per-device sub folder underneath. Everything the pipeline invokes, collects, publishes and
- * reports is derived from this list, so covering another module is one more entry here.
+ * per-device sub folder underneath. The progress folder is where the build logic writes the stall
+ * summary and the logcat of the emulator when the run stalls. Everything the pipeline invokes,
+ * collects, publishes and reports is derived from this list, so covering another module is one
+ * more entry here.
  */
 DEVICE_TEST_MODULES = [
         [
-                name   : "app",
-                task   : ":app:ciPixelGmsDebugAndroidTest",
-                results: "app/build/outputs/androidTest-results/managedDevice/debug/flavors/gms",
-                report : "app/build/reports/androidTests/managedDevice/debug/flavors/gms",
+                name    : "app",
+                task    : ":app:ciPixelGmsDebugAndroidTest",
+                results : "app/build/outputs/androidTest-results/managedDevice/debug/flavors/gms",
+                report  : "app/build/reports/androidTests/managedDevice/debug/flavors/gms",
+                progress: "app/build/androidTestProgress",
         ],
         [
-                name   : "data",
-                task   : ":data:ciPixelDebugAndroidTest",
-                results: "data/build/outputs/androidTest-results/managedDevice/debug",
-                report : "data/build/reports/androidTests/managedDevice/debug",
+                name    : "data",
+                task    : ":data:ciPixelDebugAndroidTest",
+                results : "data/build/outputs/androidTest-results/managedDevice/debug",
+                report  : "data/build/reports/androidTests/managedDevice/debug",
+                progress: "data/build/androidTestProgress",
         ],
 ]
 
@@ -191,6 +195,7 @@ pipeline {
                     junit(testResults: deviceTestPaths("results", "/**/*.xml"), allowEmptyResults: true)
                     archiveArtifacts(artifacts: deviceTestPaths("report", "/**"), allowEmptyArchive: true)
                     archiveArtifacts(artifacts: deviceTestPaths("results", "/**/logcat-*.txt"), allowEmptyArchive: true)
+                    archiveArtifacts(artifacts: deviceTestPaths("progress", "/stall*.txt"), allowEmptyArchive: true)
                     script {
                         try {
                             stageDeviceTestReport()
@@ -223,7 +228,7 @@ private String deviceTestGradleTasks() {
 /**
  * One comma separated Ant pattern per module, for the steps that take a single pattern string.
  *
- * @param folder the module entry key of the folder to build the patterns from ("results" or "report")
+ * @param folder the module entry key of the folder to build the patterns from ("results", "report" or "progress")
  * @param suffix appended to each module's folder to form that module's pattern
  */
 private String deviceTestPaths(String folder, String suffix) {
@@ -360,6 +365,9 @@ private String deviceTestReportLine(String lineBreak, boolean slackFormat) {
  * One indented summary line per module, so that a failure is attributed to the module it came
  * from and a module whose run never produced results is visible rather than silently missing.
  *
+ * A module whose run stalled gets a second line with the stall summary. The JUnit results count
+ * only the tests that ran, so without it a stalled run shows as a run with no failures.
+ *
  * @param lineBreak the line break used between the lines
  */
 private String deviceTestSummaryLines(String lineBreak) {
@@ -367,6 +375,10 @@ private String deviceTestSummaryLines(String lineBreak) {
     for (int i = 0; i < DEVICE_TEST_MODULES.size(); i++) {
         def module = DEVICE_TEST_MODULES[i]
         lines += "${lineBreak}\t${module.name}:\t${readDeviceTestSummary(module.results)}"
+        String stallFile = "${module.progress}/stall.txt"
+        if (fileExists(stallFile)) {
+            lines += "${lineBreak}\t\t:warning: Run ${readFile(stallFile).trim()}"
+        }
     }
     return lines
 }
@@ -403,7 +415,8 @@ private String readDeviceTestSummary(String resultsFolder) {
  * A crash that kills the instrumentation process explains itself only in logcat; the HTML report
  * records that the run died but not why. The logcat files are staged under the device folder they
  * were produced in, which is the same folder name the HTML of that run sits in, so each one ends
- * up beside its own report.
+ * up beside its own report. A stalled run also leaves the logcat of the whole emulator, because the
+ * stall happens between two tests, which no per-test logcat covers.
  */
 private void stageDeviceTestReport() {
     sh("rm -rf ${WORKSPACE}/${DEVICE_TEST_REPORT_FOLDER} ${WORKSPACE}/${DEVICE_TEST_REPORT_ZIP}")
@@ -423,6 +436,10 @@ private void stageDeviceTestReport() {
                 mkdir -p "${staged}/\$device"
                 cp "\$logcat" "${staged}/\$device/"
             done
+            if [ -f "${module.progress}/stall-logcat.txt" ]; then
+                mkdir -p "${staged}"
+                cp "${module.progress}/stall-logcat.txt" "${staged}/"
+            fi
         """
     }
 }

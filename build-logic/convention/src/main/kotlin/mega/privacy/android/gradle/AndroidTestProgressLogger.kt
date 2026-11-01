@@ -2,6 +2,7 @@ package mega.privacy.android.gradle
 
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import org.gradle.api.services.BuildService
@@ -32,13 +33,19 @@ private const val SHUTDOWN_TIMEOUT_MS = 2_000L
  *
  * A run can stop between two tests and never continue, because the next instrumentation does not
  * start. The task then waits until the pipeline timeout, and the results of the tests that ran are
- * lost. When no test starts for [stallTimeoutMinutes], the monitor stops the emulator, so that the
- * task fails with the results it has.
+ * lost. When no test starts for [stallTimeout], the monitor saves the logcat of the emulator
+ * to [stallLogcatFile], writes a [stallSummary] to [stallReportFile] and stops the emulator, so that
+ * the task fails with the results it has. The CI pipeline reads both files because the JUnit
+ * results count only the tests that ran, so they do not show the difference between a stalled
+ * run and a passed one.
  */
 internal class AndroidTestProgressMonitor(
     val resultsDir: File,
     private val testListFile: File,
-    private val stallTimeoutMinutes: Long,
+    private val stallReportFile: File,
+    private val stallLogcatFile: File,
+    private val adb: File?,
+    private val stallTimeout: Duration,
     private val log: (String) -> Unit,
 ) {
     private val startedAt = System.currentTimeMillis()
@@ -49,9 +56,13 @@ internal class AndroidTestProgressMonitor(
     private var lastStartAt = startedAt
     private var lastStartedTest: String? = null
 
-    /** True after the monitor found a stall and stopped the emulator. */
+    /**
+     * Where the run stalled and how many tests did not run, e.g. `stalled after
+     * HomeScreenTest.recentImageFileShownUnderToday started: 97 of 213 tests started, 116 did not
+     * start`; null while the run is not stalled.
+     */
     @Volatile
-    var stalled = false
+    var stallSummary: String? = null
         private set
 
     @Volatile
@@ -116,17 +127,52 @@ internal class AndroidTestProgressMonitor(
     }
 
     private fun checkStall() {
-        if (stallTimeoutMinutes <= 0 || stalled) return
+        if (!stallTimeout.isPositive() || stallSummary != null) return
         val sinceLastStart = (System.currentTimeMillis() - lastStartAt).milliseconds
-        if (sinceLastStart < stallTimeoutMinutes.minutes) return
-        stalled = true
+        if (sinceLastStart < stallTimeout) return
         val after = lastStartedTest?.let { "after ${displayNameOf(it)} started" } ?: "since the task started"
-        log("$LOG_PREFIX no test started for $stallTimeoutMinutes min $after; the run is stalled")
-        stopStalledManagedEmulator(log)
+        log("$LOG_PREFIX no test started for $stallTimeout $after; the run is stalled")
+        val summary = describeStall(after)
+        stallSummary = summary
+        writeStallReport(summary)
+        stopStalledManagedEmulator(adb, stallLogcatFile, log)
     }
 
-    /** Emit anything the polling never caught changing, so the tally is always complete. */
+    /**
+     * The tests that started before the stall have results; every other test of the enumerated
+     * suite did not start. Without the test orchestrator the suite size is not known ([total] is
+     * 0), so the started count is the number of per-test logcat files, because AGP writes one for
+     * each test that starts.
+     */
+    private fun describeStall(after: String): String {
+        val started = if (total > 0) startedTests.size else firstLines.size
+        val notStarted = total - started
+        return if (notStarted > 0) {
+            "stalled $after: $started of $total tests started, $notStarted did not start"
+        } else {
+            "stalled $after: $started tests started"
+        }
+    }
+
+    private fun writeStallReport(summary: String) {
+        try {
+            stallReportFile.parentFile?.mkdirs()
+            stallReportFile.writeText("$summary\n")
+        } catch (error: IOException) {
+            log("$LOG_PREFIX could not write the stall report: ${error.message}")
+        }
+    }
+
+    /**
+     * Emit anything the polling never caught changing, so the tally is always complete. After a
+     * stall, the tests that the monitor did not see start did not run, so they are counted in the
+     * stall summary instead of being listed as if they ran.
+     */
     private fun finish() {
+        stallSummary?.let {
+            log("$LOG_PREFIX $it")
+            return
+        }
         val pending = firstLines.keys.filterNot { it in startedTests }
         if (pending.isNotEmpty()) {
             if (total == 0) {
@@ -225,25 +271,51 @@ abstract class AndroidTestProgressService : BuildService<BuildServiceParameters.
      *
      * @param resultsDir the task's results directory, where the per-test logcat files appear
      * @param testListFile where the enumerated suite is written once it is known
+     * @param stallReportFile where the stall summary is written when the run stalls
+     * @param stallLogcatFile where the logcat of the emulator is written when the run stalls
+     * @param adb the adb executable used to save that logcat, or null to not save it
      * @param stallTimeoutMinutes time without a test start after which the emulator is stopped,
      * or 0 to never stop it
      * @param log sink for the progress lines
      */
-    fun start(resultsDir: File, testListFile: File, stallTimeoutMinutes: Long, log: (String) -> Unit) {
-        val monitor = AndroidTestProgressMonitor(resultsDir, testListFile, stallTimeoutMinutes, log)
+    fun start(
+        resultsDir: File,
+        testListFile: File,
+        stallReportFile: File,
+        stallLogcatFile: File,
+        adb: File?,
+        stallTimeoutMinutes: Long,
+        log: (String) -> Unit,
+    ) {
+        // Files of an earlier run must not be reported as this run's stall.
+        stallReportFile.delete()
+        stallLogcatFile.delete()
+        val monitor = AndroidTestProgressMonitor(
+            resultsDir = resultsDir,
+            testListFile = testListFile,
+            stallReportFile = stallReportFile,
+            stallLogcatFile = stallLogcatFile,
+            adb = adb,
+            stallTimeout = stallTimeoutMinutes.minutes,
+            log = log,
+        )
         val thread = Thread(monitor::run, "mega-android-test-progress").apply { isDaemon = true }
         synchronized(monitors) { monitors += monitor to thread }
         thread.start()
     }
 
     /**
-     * Whether the run that writes to [resultsDir] stalled and its emulator was stopped.
+     * The stall summary of the run that writes to [resultsDir], or null when that run did not stall.
      *
      * When the stall is between two tests, no test is running when the emulator stops. AGP then
      * reports the tests that ran as the whole run and the task passes, so the caller must fail it.
      */
-    fun isStalled(resultsDir: File): Boolean =
-        synchronized(monitors) { monitors.any { (monitor, _) -> monitor.resultsDir == resultsDir && monitor.stalled } }
+    fun stallSummary(resultsDir: File): String? =
+        synchronized(monitors) {
+            monitors.firstNotNullOfOrNull { (monitor, _) ->
+                monitor.stallSummary?.takeIf { monitor.resultsDir == resultsDir }
+            }
+        }
 
     override fun close() {
         val running = synchronized(monitors) { monitors.toList().also { monitors.clear() } }

@@ -4,6 +4,7 @@ package mega.privacy.android.gradle
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.UnitTestOptions
 import com.android.build.api.dsl.LibraryExtension
+import com.android.build.api.variant.AndroidComponentsExtension
 import com.android.build.gradle.internal.tasks.ManagedDeviceInstrumentationTestTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
@@ -96,12 +97,15 @@ private const val DEFAULT_STALL_TIMEOUT_MINUTES = 10L
  * The progress monitor also stops the emulator when no test starts for
  * `mega.androidTest.stallTimeoutMinutes` (default [DEFAULT_STALL_TIMEOUT_MINUTES], 0 turns off the
  * stall check). The longest test takes about 75 s, so the default leaves a wide margin before a run
- * counts as stalled.
+ * counts as stalled. A stalled run leaves `stall.txt` (the stall summary) and `stall-logcat.txt` (the
+ * logcat of the emulator) beside `test-list.txt`, for the CI pipeline to report.
  */
 fun Project.logManagedDeviceTestProgress() {
     if (providers.gradleProperty("mega.androidTest.progress").orNull?.toBoolean() == false) return
 
     val testListFile = layout.buildDirectory.file("androidTestProgress/test-list.txt")
+    val stallReportFile = layout.buildDirectory.file("androidTestProgress/stall.txt")
+    val stallLogcatFile = layout.buildDirectory.file("androidTestProgress/stall-logcat.txt")
     val stallTimeoutMinutes = providers.gradleProperty("mega.androidTest.stallTimeoutMinutes")
         .map { it.toLong() }
         .orElse(DEFAULT_STALL_TIMEOUT_MINUTES)
@@ -115,20 +119,25 @@ fun Project.logManagedDeviceTestProgress() {
         ) {}
         usesService(progressService)
         val resultsDir = getResultsDir()
+        val adb = project.extensions.getByType(AndroidComponentsExtension::class.java).sdkComponents.adb
         doFirst {
             val taskLogger = logger
             progressService.get().start(
                 resultsDir = resultsDir.get().asFile,
                 testListFile = testListFile.get().asFile,
+                stallReportFile = stallReportFile.get().asFile,
+                stallLogcatFile = stallLogcatFile.get().asFile,
+                adb = adb.orNull?.asFile,
                 stallTimeoutMinutes = stallTimeoutMinutes.get(),
                 log = { line -> taskLogger.lifecycle(line) },
             )
         }
         doLast {
-            if (progressService.get().isStalled(resultsDir.get().asFile)) {
+            val stallSummary = progressService.get().stallSummary(resultsDir.get().asFile)
+            if (stallSummary != null) {
                 throw GradleException(
-                    "The managed device run stalled, so its emulator was stopped and the remaining " +
-                        "tests did not run. See the $LOG_PREFIX lines above."
+                    "The managed device run $stallSummary. Its emulator was stopped, so the " +
+                        "remaining tests did not run. See the $LOG_PREFIX lines above."
                 )
             }
         }
