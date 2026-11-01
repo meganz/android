@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.model.GlobalTransfer
@@ -102,8 +103,9 @@ private const val DETAILS_FLAG_SESSIONS = 0x20
  * constraints — account reads through [account], share and public-link reads through
  * [shares] (see [FakeShareState]); other queries return empty/neutral values
  * and listener-based commands complete successfully with API_OK. No deep SDK behaviour is
- * simulated: commands such as copy/move/delete never mutate [nodeTree]; tests needing tree changes
- * mutate it directly or stub the relevant reads.
+ * simulated: commands such as copy/move/delete do not mutate [nodeTree] by default; tests needing tree
+ * changes mutate it directly, stub the relevant reads, or set [appliesNodeCommandsToTree] so that
+ * `copyNode` and `moveNode` change the tree themselves.
  *
  * The [MegaApiJava] instance passed to listener callbacks is an inert, uninitialised object
  * ([inertMegaApiJava]); listeners must not call methods on it.
@@ -126,6 +128,17 @@ class FakeMegaApiGateway(
     val nodeTree: FakeNodeTree = FakeNodeTree(),
     val shares: FakeShareState = FakeShareState(nodeTree),
 ) : MegaApiGateway, FakeGatewayStubbing by engine {
+
+    /**
+     * When true, a successful `copyNode` or `moveNode` applies its change to [nodeTree] (through
+     * [FakeNodeTree.copy], [FakeNodeTree.move] and [FakeNodeTree.rename], which also broadcast the
+     * node update) before the listener receives onRequestFinish, as the real SDK does. A flow that
+     * reads the tree again after a copy or move in the same coroutine needs this, because the test
+     * cannot apply the change between the two steps. A stubbed request error leaves the tree
+     * unchanged. False by default, and [resetToDefaults] sets it back to false.
+     */
+    @Volatile
+    var appliesNodeCommandsToTree: Boolean = false
 
     private val globalUpdatesFlow = MutableSharedFlow<GlobalUpdate>(extraBufferCapacity = 64)
     private val globalTransferFlow = MutableSharedFlow<GlobalTransfer>(extraBufferCapacity = 64)
@@ -205,6 +218,7 @@ class FakeMegaApiGateway(
     /** Clears stubs, recorded invocations, account state, shares and the node tree to defaults. */
     fun resetToDefaults() {
         engine.reset()
+        appliesNodeCommandsToTree = false
         nodeTree.clear()
         shares.clear()
         account.isLoggedIn = true
@@ -221,12 +235,17 @@ class FakeMegaApiGateway(
         listener: MegaRequestListenerInterface?,
         requestType: Int,
         defaultRequest: MegaRequest? = null,
+        applyOnSuccess: (() -> MegaRequest?)? = null,
     ) {
         engine.record(method, arguments)
         val outcome = engine.requestOutcomeFor(method, arguments) as? MegaRequestOutcome
             ?: MegaRequestOutcome(request = null, error = StubMegaError(MegaError.API_OK))
+        val appliedRequest = applyOnSuccess
+            ?.takeIf { outcome.error.errorCode == MegaError.API_OK }
+            ?.invoke()
         if (listener == null) return
-        val request = outcome.request ?: defaultRequest ?: StubMegaRequest(type = requestType)
+        val request = outcome.request ?: appliedRequest ?: defaultRequest
+            ?: StubMegaRequest(type = requestType)
         listener.onRequestStart(inertMegaApiJava, request)
         listener.onRequestFinish(inertMegaApiJava, request, outcome.error)
     }
@@ -1231,6 +1250,15 @@ class FakeMegaApiGateway(
             listOf(nodeToCopy, newNodeParent, newNodeName, listener),
             listener,
             MegaRequest.TYPE_COPY,
+            applyOnSuccess = nodeTreeChange {
+                nodeTree.copy(nodeToCopy.handle, newNodeParent.handle, newNodeName)?.let { copied ->
+                    StubMegaRequest(
+                        type = MegaRequest.TYPE_COPY,
+                        nodeHandle = copied.handle,
+                        parentHandle = newNodeParent.handle,
+                    )
+                }
+            },
         )
     }
 
@@ -1245,8 +1273,30 @@ class FakeMegaApiGateway(
             listOf(nodeToMove, newNodeParent, newNodeName, listener),
             listener,
             MegaRequest.TYPE_MOVE,
+            applyOnSuccess = nodeTreeChange {
+                nodeTree.move(nodeToMove.handle, newNodeParent.handle)?.let { moved ->
+                    newNodeName?.let { nodeTree.rename(moved.handle, it) }
+                    StubMegaRequest(
+                        type = MegaRequest.TYPE_MOVE,
+                        nodeHandle = moved.handle,
+                        parentHandle = newNodeParent.handle,
+                    )
+                }
+            },
         )
     }
+
+    /**
+     * The tree change of a node command when [appliesNodeCommandsToTree] is true, else null. The
+     * change holds the [nodeTree] lock, because the app sends parallel copy and move requests and
+     * [FakeNodeTree] is not thread-safe.
+     */
+    private fun nodeTreeChange(change: suspend () -> MegaRequest?): (() -> MegaRequest?)? =
+        if (appliesNodeCommandsToTree) {
+            { synchronized(nodeTree) { runBlocking { change() } } }
+        } else {
+            null
+        }
 
     override fun deleteNode(node: MegaNode, listener: MegaRequestListenerInterface?) {
         completeRequest(

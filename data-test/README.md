@@ -51,7 +51,7 @@ node tree seeded with Cloud Drive / Rubbish Bin / Vault roots (handles 1/2/3):
 - `Flow` properties are backed by shared flows with public `emit*` helpers.
 
 No deep SDK behaviour is simulated: listener-based commands such as `copyNode`/`moveNode`/
-`deleteNode` never themselves mutate the node tree. To apply the SDK-side effect, use the
+`deleteNode` do not mutate the node tree by default. To apply the SDK-side effect, use the
 `nodeTree` mutating helpers, which change the state **and** emit the matching
 `GlobalUpdate.OnNodesUpdate` (with the real `MegaNode.CHANGE_TYPE_*` flag) in one call:
 
@@ -62,6 +62,13 @@ gateway.nodeTree.copy(handle = 10L, newParentHandle = 20L)       // CHANGE_TYPE_
 gateway.nodeTree.moveToRubbish(handle = 10L)                     // CHANGE_TYPE_PARENT to Rubbish
 gateway.nodeTree.remove(handle = 10L)                            // CHANGE_TYPE_REMOVED
 ```
+
+A flow that copies or moves nodes and then reads the tree again in the same coroutine (for example
+a folder merge that moves the children and then removes the empty source folder) gives the test no
+point to apply the change by hand. For such a flow, set `gateway.appliesNodeCommandsToTree = true`:
+a successful `copyNode` / `moveNode` then calls `nodeTree.copy` / `nodeTree.move` (and `rename` for
+a new name) before the listener receives `onRequestFinish`. A stubbed request error leaves the tree
+unchanged, and `resetToDefaults()` sets the flag back to false.
 
 Unknown handles (and moves under a node's own descendant) are no-ops returning null, matching how
 the read helpers treat invalid input. Tests can still mutate `nodeTree` directly (`addNode` /

@@ -4554,6 +4554,8 @@
         <item quantity="one">Apply to all %1$d duplicate</item>
         <item quantity="other">Apply to all %1$d duplicates</item>
     </plurals>
+    <!-- Message shown after a move from the duplicate items screen, when the user chose “Merge folders” for a folder but the folder was not moved, because the folder, the folder with the same name at the destination, or a folder inside them is shared. %1$s is the name of the folder that was not moved. -->
+    <string name="name_collision_folder_merge_blocked_message">“%1$s” can’t be merged because a shared folder is involved.</string>
     <!-- General button text to save selected items to cloud drive -->
     <string name="general_save_to_cloud_drive">Save to Cloud drive</string>
     <!-- Headline of the screen a guest lands on after leaving a meeting, introducing MEGA as more than a meeting app -->

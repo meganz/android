@@ -93,4 +93,5 @@ dependencies {
     screenshotTestImplementation(androidx.compose.ui.tooling)
     screenshotTestImplementation(testlib.compose.screenshot)
     screenshotTestImplementation(lib.compose.state.events)
+    screenshotTestImplementation(project(":core-test"))
 }

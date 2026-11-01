@@ -1,10 +1,12 @@
 package mega.privacy.android.shared.nodes.namecollision.view
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.android.tools.screenshot.PreviewTest
 import de.palm.composestateevents.consumed
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.test.weblate.WeblateSnackbarScreenshot
 import mega.privacy.android.domain.entity.FolderTreeInfo
 import mega.privacy.android.domain.entity.node.FileNameCollision
 import mega.privacy.android.domain.entity.node.NodeNameCollision
@@ -15,6 +17,7 @@ import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.shared.nodes.namecollision.FileVersioningInfo
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionType
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionUiState
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Screenshot tests for [DuplicateItemsScreenContent] covering the golden matrix: file vs folder
@@ -190,6 +193,43 @@ class DuplicateItemsScreenshotTest {
             ),
             applyToAll = true,
         )
+    }
+
+    /**
+     * Weblate reference render for the message that the caller shows in a snackbar after the
+     * screen closes, when "Merge folders" was chosen for a moved folder that cannot be merged.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun FolderMoveMergeBlockedSnackbar() {
+        AndroidThemeForPreviews {
+            WeblateSnackbarScreenshot(
+                snackbarText = stringResource(
+                    sharedR.string.name_collision_folder_merge_blocked_message,
+                    "Documents",
+                ),
+            ) {
+                DuplicateItemsScreenContent(
+                    uiState = uiState(
+                        currentCollision = nodeCollision(
+                            isFile = false,
+                            type = NodeNameCollisionType.MOVE,
+                        ),
+                        fileVersioningInfo = fileVersioningInfo(
+                            NameCollisionType.MOVE,
+                            isFile = false,
+                        ),
+                    ),
+                    selectedOption = DuplicateItemOption.Replace,
+                    onOptionSelected = {},
+                    applyToAll = false,
+                    onApplyToAllChanged = {},
+                    onPrimaryClick = {},
+                    onBack = {},
+                )
+            }
+        }
     }
 
     @Composable

@@ -34,6 +34,8 @@ class FakeMegaApiGatewayRequestListenerTest {
 
     private val node = StubMegaNode(handle = 99L, name = "node.txt")
 
+    private val folder = StubMegaNode(handle = 50L, name = "Folder", parentHandle = 1L, isFolder = true)
+
     @BeforeEach
     fun setUp() {
         underTest = FakeMegaApiGateway()
@@ -198,6 +200,72 @@ class FakeMegaApiGatewayRequestListenerTest {
         assertThat(request?.megaAccountDetails).isNotNull()
         assertThat(request?.megaAccountDetails?.proLevel)
             .isEqualTo(MegaAccountDetails.ACCOUNT_TYPE_FREE)
+    }
+
+    @Test
+    fun `test that copyNode does not change the node tree when appliesNodeCommandsToTree is false`() {
+        seedFolderAndNode()
+
+        underTest.copyNode(node, folder, null, RecordingListener().listener)
+
+        assertThat(underTest.nodeTree.childrenOf(folder.handle)).isEmpty()
+    }
+
+    @Test
+    fun `test that copyNode adds the copy to the node tree when appliesNodeCommandsToTree is true`() {
+        seedFolderAndNode()
+        underTest.appliesNodeCommandsToTree = true
+        val recording = RecordingListener()
+
+        underTest.copyNode(node, folder, "copy.txt", recording.listener)
+
+        val copy = underTest.nodeTree.childrenOf(folder.handle).single()
+        assertThat(copy.name).isEqualTo("copy.txt")
+        assertThat(copy.handle).isNotEqualTo(node.handle)
+        assertThat(recording.request?.nodeHandle).isEqualTo(copy.handle)
+        assertThat(underTest.nodeTree.nodeByHandle(node.handle)?.parentHandle).isEqualTo(1L)
+    }
+
+    @Test
+    fun `test that moveNode moves and renames the node when appliesNodeCommandsToTree is true`() {
+        seedFolderAndNode()
+        underTest.appliesNodeCommandsToTree = true
+        val recording = RecordingListener()
+
+        underTest.moveNode(node, folder, "moved.txt", recording.listener)
+
+        val moved = underTest.nodeTree.childrenOf(folder.handle).single()
+        assertThat(moved.handle).isEqualTo(node.handle)
+        assertThat(moved.name).isEqualTo("moved.txt")
+        assertThat(recording.request?.nodeHandle).isEqualTo(node.handle)
+    }
+
+    @Test
+    fun `test that moveNode does not change the node tree when the request error is stubbed`() {
+        seedFolderAndNode()
+        underTest.appliesNodeCommandsToTree = true
+        underTest.stubRequest(MegaApiGateway::moveNode, error = StubMegaError(MegaError.API_EACCESS))
+
+        underTest.moveNode(node, folder, null, RecordingListener().listener)
+
+        assertThat(underTest.nodeTree.childrenOf(folder.handle)).isEmpty()
+    }
+
+    @Test
+    fun `test that resetToDefaults sets appliesNodeCommandsToTree to false`() {
+        underTest.appliesNodeCommandsToTree = true
+
+        underTest.resetToDefaults()
+
+        assertThat(underTest.appliesNodeCommandsToTree).isFalse()
+    }
+
+    private fun seedFolderAndNode() {
+        underTest.nodeTree.addNode(folder, parentHandle = 1L)
+        underTest.nodeTree.addNode(
+            StubMegaNode(handle = node.handle, name = node.name, parentHandle = 1L),
+            parentHandle = 1L,
+        )
     }
 
     private fun requestCase(

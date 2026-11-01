@@ -13,6 +13,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.node.FileNameCollision
 import mega.privacy.android.domain.entity.node.MoveRequestResult
@@ -41,22 +43,29 @@ import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.shares.hasFullAccessPermission
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.entity.user.UserChanges
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.MonitorUserUpdates
 import mega.privacy.android.domain.usecase.account.SetCopyLatestTargetPathUseCase
 import mega.privacy.android.domain.usecase.account.SetMoveLatestTargetPathUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.GetFileVersionsOption
 import mega.privacy.android.domain.usecase.node.CopyCollidedNodesUseCase
 import mega.privacy.android.domain.usecase.node.MoveCollidedNodesUseCase
+import mega.privacy.android.domain.usecase.node.namecollision.GetFolderMergePlanUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionResultUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionsResultUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.IsCopyToOriginUseCase
+import mega.privacy.android.domain.usecase.node.namecollision.IsFolderMergeBlockedUseCase
+import mega.privacy.android.domain.usecase.node.namecollision.MergeCollidedFolderUseCase
+import mega.privacy.android.domain.usecase.node.namecollision.RemoveEmptyMergedFoldersUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.ReorderNodeNameCollisionsUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.UpdateNodeNameCollisionsResultUseCase
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
 import mega.privacy.android.domain.usecase.transfers.DeleteCacheFilesUseCase
 import mega.privacy.android.shared.nodes.mapper.message.CopyRequestMessageMapper
 import mega.privacy.android.shared.nodes.mapper.message.CopyRequestResult
+import mega.privacy.android.shared.nodes.mapper.message.FolderMergeBlockedMessageMapper
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
 import mega.privacy.android.shared.nodes.mapper.message.toCopyRequestResult
 import timber.log.Timber
@@ -88,6 +97,12 @@ class NameCollisionViewModel @AssistedInject constructor(
     private val moveCollidedNodesUseCase: MoveCollidedNodesUseCase,
     private val deleteCacheFilesUseCase: DeleteCacheFilesUseCase,
     private val getNodeAccessPermission: GetNodeAccessPermission,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val getFolderMergePlanUseCase: GetFolderMergePlanUseCase,
+    private val isFolderMergeBlockedUseCase: IsFolderMergeBlockedUseCase,
+    private val mergeCollidedFolderUseCase: MergeCollidedFolderUseCase,
+    private val removeEmptyMergedFoldersUseCase: RemoveEmptyMergedFoldersUseCase,
+    private val folderMergeBlockedMessageMapper: FolderMergeBlockedMessageMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val args: NameCollisionArgs,
 ) : ViewModel() {
@@ -97,8 +112,6 @@ class NameCollisionViewModel @AssistedInject constructor(
         is NameCollisionArgs.Multiple -> args.collisions
         NameCollisionArgs.MissingLaunch -> emptyList()
     }
-    private val fileCount = collisions.count { it.isFile }
-    private val folderCount = collisions.size - fileCount
     private val isFolderUploadContext = args.isFolderUploadContext
     private val pitagTrigger =
         collisions.firstOrNull()?.pitagTrigger ?: PitagTrigger.NotApplicable
@@ -112,6 +125,8 @@ class NameCollisionViewModel @AssistedInject constructor(
         CollisionProgress(
             currentCollision = null,
             isCopyToOrigin = false,
+            fileCollisionCount = collisions.count { it.isFile },
+            folderCollisionCount = collisions.count { !it.isFile },
             pendingFileCollisions = 0,
             pendingFolderCollisions = 0,
             pendingCollisions = emptyList(),
@@ -121,6 +136,10 @@ class NameCollisionViewModel @AssistedInject constructor(
             uploadEvent = consumed(),
             outcome = consumed(),
             dismissEvent = consumed,
+            isFolderMergeEnabled = false,
+            fileApplyToAllChoice = null,
+            sessionResult = null,
+            folderMerge = null,
         )
     )
 
@@ -154,8 +173,8 @@ class NameCollisionViewModel @AssistedInject constructor(
         combine(progress, fileVersioningInfoFlow()) { resolution, fileVersioningInfo ->
             val isCurrentFile = resolution.currentCollision?.nameCollision?.isFile
             val currentTypeCollisionCount = when (isCurrentFile) {
-                true -> fileCount
-                false -> folderCount
+                true -> resolution.fileCollisionCount
+                false -> resolution.folderCollisionCount
                 null -> 0
             }
             val pendingForType = when (isCurrentFile) {
@@ -259,6 +278,7 @@ class NameCollisionViewModel @AssistedInject constructor(
             return
         }
         viewModelScope.launch {
+            loadIsFolderMergeEnabled()
             runCatching {
                 (collisions.first() as? NodeNameCollision)?.let { checkCopyToOrigin(it) }
                 reorderNodeNameCollisionsUseCase(collisions)
@@ -282,6 +302,14 @@ class NameCollisionViewModel @AssistedInject constructor(
                 updateCurrentCollisionState(null)
             }
         }
+    }
+
+    private suspend fun loadIsFolderMergeEnabled() {
+        val isEnabled = runCatching {
+            getFeatureFlagValueUseCase(ApiFeatures.NameCollisionFolderMerge)
+        }.onFailure { Timber.e(it, "Error getting the folder merge feature flag") }
+            .getOrDefault(false)
+        progress.update { it.copy(isFolderMergeEnabled = isEnabled) }
     }
 
     private suspend fun loadCollisionResult(collision: NameCollision): NodeNameCollisionResult? =
@@ -399,7 +427,7 @@ class NameCollisionViewModel @AssistedInject constructor(
                 progress.update {
                     it.copy(pendingCollisions = emptyList(), currentCollision = null)
                 }
-                setDismissEvent()
+                finishSkippedQueue()
             }
         }
     }
@@ -469,6 +497,7 @@ class NameCollisionViewModel @AssistedInject constructor(
     fun cancel(applyOnNext: Boolean) {
         if (currentCollision() == null) return
         deleteCacheFilesForPendingFileCollisions(applyOnNext)
+        if (applyOnNext) rememberFileApplyToAllChoice(NameCollisionChoice.CANCEL)
         when {
             applyOnNext && pendingFileCollisions > 0 && pendingFolderCollisions > 0 ->
                 skipAllFiles()
@@ -476,8 +505,20 @@ class NameCollisionViewModel @AssistedInject constructor(
             applyOnNext -> cancelAll()
             else -> {
                 continueWithNext(NameCollisionChoice.CANCEL)
-                if (isQueueDrained) setDismissEvent()
+                if (isQueueDrained) finishSkippedQueue()
             }
+        }
+    }
+
+    /**
+     * A skip that drains the queue closes the screen without a result, unless a folder merge has
+     * already copied or moved nodes in this session: those must still be reported.
+     */
+    private fun finishSkippedQueue() {
+        if (progress.value.folderMerge == null) {
+            setDismissEvent()
+        } else {
+            viewModelScope.launch { finishFolderMergeSession() }
         }
     }
 
@@ -553,6 +594,7 @@ class NameCollisionViewModel @AssistedInject constructor(
      */
     private fun proceedWithAction(applyOnNext: Boolean, rename: Boolean) {
         val collisionType = getCollisionType()
+        if (applyOnNext) rememberFileApplyToAllChoice(choiceFor(rename))
         when {
             applyOnNext && pendingFileCollisions > 0 && pendingFolderCollisions > 0 ->
                 proceedWithAll(collisionType, proceedWithAllFiles(), rename)
@@ -564,6 +606,15 @@ class NameCollisionViewModel @AssistedInject constructor(
 
     private fun proceedWithCurrent(collisionType: NameCollisionType, rename: Boolean) {
         val current = listOfNotNull(currentCollision())
+        if (collisionType != NameCollisionType.UPLOAD && current.any { isFolderMerge(it, rename) }) {
+            mergeFolders(
+                merges = current,
+                others = emptyList(),
+                collisionType = collisionType,
+                rename = rename,
+            )
+            return
+        }
         when (collisionType) {
             NameCollisionType.UPLOAD -> singleUpload(rename)
             NameCollisionType.MOVE -> move(current, rename, thenContinue = true)
@@ -576,6 +627,18 @@ class NameCollisionViewModel @AssistedInject constructor(
         collisions: List<NodeNameCollisionResult>,
         rename: Boolean,
     ) {
+        if (collisionType != NameCollisionType.UPLOAD) {
+            val (merges, others) = collisions.partition { isFolderMerge(it, rename) }
+            if (merges.isNotEmpty()) {
+                mergeFolders(
+                    merges = merges,
+                    others = others,
+                    collisionType = collisionType,
+                    rename = rename,
+                )
+                return
+            }
+        }
         when (collisionType) {
             NameCollisionType.UPLOAD -> upload(collisions, rename)
             NameCollisionType.MOVE -> move(collisions, rename, thenContinue = false)
@@ -685,8 +748,9 @@ class NameCollisionViewModel @AssistedInject constructor(
             runCatching {
                 moveCollidedNodesUseCase(nodeCollisions, rename)
             }.onSuccess {
+                recordSessionResult(it)
                 if (thenContinue) continueWithNext(choiceFor(rename))
-                setMovementResult(it, nodeCollisions.first().parentHandle)
+                setMovementResult(it, latestTargetHandle(nodeCollisions))
             }.onFailure {
                 setOutcome(NameCollisionOutcome.Failed(it))
                 Timber.w(it)
@@ -700,7 +764,7 @@ class NameCollisionViewModel @AssistedInject constructor(
      * @param movementResult    [MoveRequestResult.GeneralMovement] containing all the required info
      *                          about the movement.
      */
-    private fun setMovementResult(
+    private suspend fun setMovementResult(
         movementResult: MoveRequestResult.GeneralMovement,
         moveToHandle: Long,
     ) {
@@ -709,6 +773,10 @@ class NameCollisionViewModel @AssistedInject constructor(
         // The outcome is only raised once the whole queue is resolved; the intermediate movements of a
         // sequential resolution simply advance to the next collision.
         if (!isQueueDrained) return
+        if (progress.value.folderMerge != null) {
+            finishFolderMergeSession()
+            return
+        }
         setOutcome(
             NameCollisionOutcome.ActionCompleted(
                 NameCollisionActionResult(
@@ -733,10 +801,11 @@ class NameCollisionViewModel @AssistedInject constructor(
             runCatching {
                 copyCollidedNodesUseCase(nameCollisions = nodeCollisions, rename = rename)
             }.onSuccess {
+                recordSessionResult(it)
                 if (thenContinue) continueWithNext(choiceFor(rename))
                 setCopyResult(
                     copyResult = it.toCopyRequestResult(),
-                    copyToHandle = nodeCollisions.first().parentHandle,
+                    copyToHandle = latestTargetHandle(nodeCollisions),
                 )
             }.onFailure {
                 setOutcome(NameCollisionOutcome.Failed(it))
@@ -749,16 +818,223 @@ class NameCollisionViewModel @AssistedInject constructor(
         map { it.nameCollision }.filterIsInstance<NodeNameCollision>()
 
     /**
+     * The folder to remember as the latest copy or move target. A nested collision of a folder merge
+     * is in a folder below the destination that the user selected, so it is not used.
+     */
+    private fun latestTargetHandle(nodeCollisions: List<NodeNameCollision>): Long {
+        val nestedHandles = progress.value.folderMerge?.nestedNodeHandles.orEmpty()
+        return nodeCollisions.firstOrNull { it.nodeHandle !in nestedHandles }?.parentHandle ?: -1L
+    }
+
+    private fun recordSessionResult(result: MoveRequestResult) {
+        progress.update { it.copy(sessionResult = it.sessionResult.plus(result)) }
+    }
+
+    /**
+     * Remembers the choice that the user applied to all files, so that the file collisions found
+     * later inside merged folders are resolved with it without a prompt.
+     */
+    private fun rememberFileApplyToAllChoice(choice: NameCollisionChoice) {
+        if (currentCollision()?.nameCollision?.isFile != true) return
+        progress.update { it.copy(fileApplyToAllChoice = choice) }
+    }
+
+    /**
+     * True when [collision] is resolved by a folder merge in client code: a folder in the account
+     * tree that is copied or moved without a new name onto a folder with the same name. A copy to the
+     * origin is excluded, because the folder would merge with itself.
+     */
+    private fun isFolderMerge(collision: NodeNameCollisionResult, rename: Boolean): Boolean {
+        val nameCollision = collision.nameCollision as? NodeNameCollision.Default ?: return false
+        return progress.value.isFolderMergeEnabled
+                && !rename
+                && !isFolderUploadContext
+                && !isCopyToOrigin
+                && !nameCollision.isFile
+                && collision.collisionFolderContent != null
+                && nameCollision.nodeHandle != nameCollision.collisionHandle
+                && nameCollision.type != NodeNameCollisionType.RESTORE
+    }
+
+    /**
+     * Merges the folders of [merges] and copies or moves the other collisions of the same batch, then
+     * presents the collisions found inside the merged folders before the rest of the queue.
+     */
+    private fun mergeFolders(
+        merges: List<NodeNameCollisionResult>,
+        others: List<NodeNameCollisionResult>,
+        collisionType: NameCollisionType,
+        rename: Boolean,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                transferCollisions(others.nodeCollisions(), collisionType, rename)
+                val nestedCollisions = merges
+                    .mapNotNull { it.nameCollision as? NodeNameCollision.Default }
+                    .flatMap { mergeFolder(it) }
+                queueNestedCollisions(nestedCollisions, collisionType)
+                if (isQueueDrained) finishFolderMergeSession()
+            }.onFailure {
+                setOutcome(NameCollisionOutcome.Failed(it))
+                Timber.w(it)
+            }
+        }
+    }
+
+    /**
+     * Merges one source folder into the folder with the same name. A move is not done when a shared
+     * folder is involved, because the merge would change who has access to the merged nodes.
+     *
+     * @return The name collisions inside the two folders that the user must resolve.
+     */
+    private suspend fun mergeFolder(
+        collision: NodeNameCollision.Default,
+    ): List<NodeNameCollision.Default> {
+        val sourceId = NodeId(collision.nodeHandle)
+        val destinationId = NodeId(collision.collisionHandle)
+        val isMove = collision.type == NodeNameCollisionType.MOVE
+        progress.update { it.copy(folderMerge = it.folderMerge ?: FolderMergeSession.Empty) }
+        if (isMove && isFolderMergeBlockedUseCase(sourceId, destinationId)) {
+            updateFolderMerge { it.copy(blockedFolderNames = it.blockedFolderNames + collision.name) }
+            return emptyList()
+        }
+        val plan = getFolderMergePlanUseCase(sourceId, destinationId, collision.type)
+        recordSessionResult(mergeCollidedFolderUseCase(plan, collision.type))
+        updateFolderMerge {
+            it.copy(
+                mergedSourceFolders = if (isMove) {
+                    it.mergedSourceFolders + plan.mergedSourceFolders
+                } else {
+                    it.mergedSourceFolders
+                },
+                nestedNodeHandles = it.nestedNodeHandles + plan.collisions.map { nested ->
+                    nested.nodeHandle
+                },
+            )
+        }
+        if (isMove) {
+            setMoveLatestPath(collision.parentHandle)
+        } else {
+            setCopyLatestPath(collision.parentHandle)
+        }
+        return plan.collisions
+    }
+
+    /**
+     * Puts the nested collisions of a folder merge at the front of the queue, files first, and
+     * presents the first one. The file collisions are resolved without a prompt when the user has
+     * applied a file choice to all.
+     */
+    private suspend fun queueNestedCollisions(
+        nestedCollisions: List<NodeNameCollision.Default>,
+        collisionType: NameCollisionType,
+    ) {
+        val results = if (nestedCollisions.isEmpty()) {
+            emptyList()
+        } else {
+            getNodeNameCollisionsResultUseCase(nestedCollisions.sortedBy { !it.isFile })
+        }
+        val (files, folders) = results.partition { it.nameCollision.isFile }
+        val toPresent = when (val choice = progress.value.fileApplyToAllChoice) {
+            null -> files + folders
+            else -> {
+                resolveWithChoice(files, choice, collisionType)
+                folders
+            }
+        }
+        val presentedFiles = toPresent.count { it.nameCollision.isFile }
+        progress.update { state ->
+            val queue = toPresent + state.pendingCollisions
+            state.copy(
+                currentCollision = queue.firstOrNull(),
+                pendingCollisions = queue.drop(1),
+                fileCollisionCount = state.fileCollisionCount + presentedFiles,
+                folderCollisionCount = state.folderCollisionCount + toPresent.size - presentedFiles,
+            ).withRecountedPendingCollisions()
+        }
+    }
+
+    private suspend fun resolveWithChoice(
+        files: List<NodeNameCollisionResult>,
+        choice: NameCollisionChoice,
+        collisionType: NameCollisionType,
+    ) {
+        when (choice) {
+            NameCollisionChoice.CANCEL -> Unit
+            NameCollisionChoice.REPLACE_UPDATE_MERGE ->
+                transferCollisions(files.nodeCollisions(), collisionType, rename = false)
+
+            NameCollisionChoice.RENAME -> {
+                val (renamedFiles, updatedRenameNames) =
+                    updateNodeNameCollisionsResultUseCase(files, renameNames, true)
+                progress.update { it.copy(renameNames = updatedRenameNames) }
+                transferCollisions(renamedFiles.nodeCollisions(), collisionType, rename = true)
+            }
+        }
+    }
+
+    private suspend fun transferCollisions(
+        nodeCollisions: List<NodeNameCollision>,
+        collisionType: NameCollisionType,
+        rename: Boolean,
+    ) {
+        if (nodeCollisions.isEmpty()) return
+        val result = if (collisionType == NameCollisionType.MOVE) {
+            moveCollidedNodesUseCase(nodeCollisions, rename)
+        } else {
+            copyCollidedNodesUseCase(nameCollisions = nodeCollisions, rename = rename)
+        }
+        recordSessionResult(result)
+    }
+
+    /**
+     * Raises the outcome of a session that merged folders. The merged source folders of a move that
+     * are now empty go to the rubbish bin first. The message counts every node that the session
+     * copied or moved, because a merged folder itself is not copied or moved.
+     */
+    private suspend fun finishFolderMergeSession() {
+        val folderMerge = progress.value.folderMerge ?: return
+        if (folderMerge.mergedSourceFolders.isNotEmpty()) {
+            // The merge has already moved the nodes, so the clean-up must complete even if the
+            // screen is closed.
+            withContext(NonCancellable) {
+                removeEmptyMergedFoldersUseCase(folderMerge.mergedSourceFolders)
+            }
+        }
+        val sessionResult = progress.value.sessionResult?.takeIf { it.count > 0 }
+        val resultMessage = when (sessionResult) {
+            null -> null
+            is MoveRequestResult.Copy -> copyRequestMessageMapper(sessionResult.toCopyRequestResult())
+            else -> nodeMoveRequestMessageMapper(sessionResult)
+        }
+        val message = listOfNotNull(
+            resultMessage,
+            folderMergeBlockedMessageMapper(folderMerge.blockedFolderNames),
+        ).joinToString(separator = "\n").ifEmpty { null }
+        setOutcome(NameCollisionOutcome.ActionCompleted(NameCollisionActionResult(message = message)))
+    }
+
+    private fun updateFolderMerge(transform: (FolderMergeSession) -> FolderMergeSession) {
+        progress.update {
+            it.copy(folderMerge = transform(it.folderMerge ?: FolderMergeSession.Empty))
+        }
+    }
+
+    /**
      * Sets the copy result.
      *
      * @param copyResult    [CopyRequestResult] containing all the required info about the copy.
      */
-    private fun setCopyResult(copyResult: CopyRequestResult, copyToHandle: Long) {
+    private suspend fun setCopyResult(copyResult: CopyRequestResult, copyToHandle: Long) {
         if (copyToHandle != -1L)
             setCopyLatestPath(copyToHandle)
         // The outcome is only raised once the whole queue is resolved; the intermediate copies of a
         // sequential resolution simply advance to the next collision.
         if (!isQueueDrained) return
+        if (progress.value.folderMerge != null) {
+            finishFolderMergeSession()
+            return
+        }
         setOutcome(
             NameCollisionOutcome.ActionCompleted(
                 NameCollisionActionResult(
@@ -844,9 +1120,19 @@ class NameCollisionViewModel @AssistedInject constructor(
         progress.update { it.copy(dismissEvent = consumed) }
     }
 
+    /**
+     * @property fileCollisionCount Number of file collisions in the session. It grows when the
+     *                              collisions inside merged folders are queued.
+     * @property folderCollisionCount Number of folder collisions in the session.
+     * @property fileApplyToAllChoice The choice that the user applied to all files, if any.
+     * @property sessionResult What every copy, move and folder merge of the session transferred.
+     * @property folderMerge Data of the folder merges of the session, null until the first one.
+     */
     private data class CollisionProgress(
         val currentCollision: NodeNameCollisionResult?,
         val isCopyToOrigin: Boolean,
+        val fileCollisionCount: Int,
+        val folderCollisionCount: Int,
         val pendingFileCollisions: Int,
         val pendingFolderCollisions: Int,
         val pendingCollisions: List<NodeNameCollisionResult>,
@@ -856,7 +1142,54 @@ class NameCollisionViewModel @AssistedInject constructor(
         val uploadEvent: StateEventWithContent<TransferTriggerEvent.StartUpload.CollidedFiles>,
         val outcome: StateEventWithContent<NameCollisionOutcome>,
         val dismissEvent: StateEvent,
-    )
+        val isFolderMergeEnabled: Boolean,
+        val fileApplyToAllChoice: NameCollisionChoice?,
+        val sessionResult: MoveRequestResult?,
+        val folderMerge: FolderMergeSession?,
+    ) {
+        /**
+         * Counts the pending collisions of each type with the rule of the initial load: while a file
+         * is presented, the first pending folder is not counted, because presenting it does not
+         * decrement the folder count.
+         */
+        fun withRecountedPendingCollisions(): CollisionProgress {
+            val files = pendingCollisions.count { it.nameCollision.isFile }
+            val folders = pendingCollisions.size - files
+            val isCurrentFile = currentCollision?.nameCollision?.isFile == true
+            return copy(
+                pendingFileCollisions = files,
+                pendingFolderCollisions = if (isCurrentFile && folders > 0) folders - 1 else folders,
+            )
+        }
+    }
+
+    /**
+     * @property mergedSourceFolders Source folders that a move merged, to remove when they are empty.
+     * @property blockedFolderNames Folders that were not moved, because a shared folder is involved.
+     * @property nestedNodeHandles Nodes of the collisions found inside the merged folders.
+     */
+    private data class FolderMergeSession(
+        val mergedSourceFolders: List<NodeId>,
+        val blockedFolderNames: List<String>,
+        val nestedNodeHandles: Set<Long>,
+    ) {
+        companion object {
+            val Empty = FolderMergeSession(emptyList(), emptyList(), emptySet())
+        }
+    }
+
+    /**
+     * Adds [other] to this total. The total keeps the type of [other], so that the message mapper
+     * matches the operation.
+     */
+    private fun MoveRequestResult?.plus(other: MoveRequestResult): MoveRequestResult {
+        val count = (this?.count ?: 0) + other.count
+        val errorCount = (this?.errorCount ?: 0) + other.errorCount
+        return when (other) {
+            is MoveRequestResult.Copy -> MoveRequestResult.Copy(count, errorCount)
+            else -> MoveRequestResult.GeneralMovement(count, errorCount)
+        }
+    }
 
     /**
      * Factory to create a [NameCollisionViewModel] with the collision(s) to resolve.
