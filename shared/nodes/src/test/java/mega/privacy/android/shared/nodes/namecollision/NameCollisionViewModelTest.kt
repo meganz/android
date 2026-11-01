@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
@@ -47,6 +48,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
@@ -1215,6 +1217,144 @@ internal class NameCollisionViewModelTest {
             assertThat(state.currentTypeCollisionCount).isEqualTo(2)
         }
     }
+
+    /**
+     * Stubs the queue like [stubQueue], but the pending collisions only load when the returned
+     * deferred is completed.
+     */
+    private suspend fun stubQueueWithSlowPendingLoad(
+        orderedCollisions: List<NameCollision>,
+    ): CompletableDeferred<List<NodeNameCollisionResult>> {
+        val pendingResults = CompletableDeferred<List<NodeNameCollisionResult>>()
+        whenever(getNodeNameCollisionResultUseCase(orderedCollisions.first())) doReturn
+                NodeNameCollisionResult(nameCollision = orderedCollisions.first())
+        whenever(getNodeNameCollisionsResultUseCase(orderedCollisions.drop(1))) doSuspendableAnswer {
+            pendingResults.await()
+        }
+        return pendingResults
+    }
+
+    @Test
+    fun `test that the current collision is not presented while the pending collisions load`() =
+        runTest {
+            val file1 = uploadCollision(path = "path1", name = "name1")
+            val file2 = uploadCollision(path = "path2", name = "name2")
+            val folder1 = uploadCollision(path = "folder1", name = "folder1", isFile = false)
+            val folder2 = uploadCollision(path = "folder2", name = "folder2", isFile = false)
+            val pendingResults = stubQueueWithSlowPendingLoad(listOf(file1, file2, folder1, folder2))
+
+            initUnderTest(multipleArgs(listOf(file1, folder1, file2, folder2)))
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision).isNull()
+                assertThat(state.pendingFileCollisions).isEqualTo(0)
+                assertThat(state.pendingFolderCollisions).isEqualTo(0)
+            }
+
+            pendingResults.complete(
+                listOf(file2, folder1, folder2).map { NodeNameCollisionResult(nameCollision = it) }
+            )
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision?.nameCollision).isEqualTo(file1)
+                assertThat(state.pendingFileCollisions).isEqualTo(1)
+                assertThat(state.pendingFolderCollisions).isEqualTo(1)
+                assertThat(state.hasPendingCollisions).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that cancel presents the first folder when the files are skipped as soon as the pending collisions load`() =
+        runTest {
+            val file1 = uploadCollision(path = "path1", name = "name1")
+            val file2 = uploadCollision(path = "path2", name = "name2")
+            val folder1 = uploadCollision(path = "folder1", name = "folder1", isFile = false)
+            val folder2 = uploadCollision(path = "folder2", name = "folder2", isFile = false)
+            val pendingResults = stubQueueWithSlowPendingLoad(listOf(file1, file2, folder1, folder2))
+
+            initUnderTest(multipleArgs(listOf(file1, folder1, file2, folder2)))
+            advanceUntilIdle()
+            underTest.cancel(applyOnNext = true)
+            advanceUntilIdle()
+            pendingResults.complete(
+                listOf(file2, folder1, folder2).map { NodeNameCollisionResult(nameCollision = it) }
+            )
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision?.nameCollision).isEqualTo(file1)
+                assertThat(state.dismissEvent).isEqualTo(consumed)
+            }
+
+            underTest.cancel(applyOnNext = true)
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision?.nameCollision).isEqualTo(folder1)
+                assertThat(state.pendingFolderCollisions).isEqualTo(1)
+                assertThat(state.dismissEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that the dismiss event is triggered when skipping the files drains the queue`() =
+        runTest {
+            val file1 = uploadCollision(path = "path1", name = "name1")
+            val file2 = uploadCollision(path = "path2", name = "name2")
+            val folder1 = uploadCollision(path = "folder1", name = "folder1", isFile = false)
+            val folder2 = uploadCollision(path = "folder2", name = "folder2", isFile = false)
+            whenever(getNodeNameCollisionResultUseCase(file1)) doReturn
+                    NodeNameCollisionResult(nameCollision = file1)
+            whenever(getNodeNameCollisionsResultUseCase(listOf(file2, folder1, folder2))) doReturn
+                    listOf(NodeNameCollisionResult(nameCollision = file2))
+
+            initUnderTest(multipleArgs(listOf(file1, folder1, file2, folder2)))
+            advanceUntilIdle()
+            underTest.cancel(applyOnNext = true)
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision).isNull()
+                assertThat(state.dismissEvent).isEqualTo(triggered)
+            }
+        }
+
+    @Test
+    fun `test that the resolved outcome is set when skipping the files drains the queue in the folder upload context`() =
+        runTest {
+            val file1 = uploadCollision(path = "path1", name = "name1")
+            val file2 = uploadCollision(path = "path2", name = "name2")
+            val folder1 = uploadCollision(path = "folder1", name = "folder1", isFile = false)
+            val folder2 = uploadCollision(path = "folder2", name = "folder2", isFile = false)
+            whenever(getNodeNameCollisionResultUseCase(file1)) doReturn
+                    NodeNameCollisionResult(nameCollision = file1)
+            whenever(getNodeNameCollisionsResultUseCase(listOf(file2, folder1, folder2))) doReturn
+                    listOf(NodeNameCollisionResult(nameCollision = file2))
+
+            initUnderTest(
+                multipleArgs(listOf(file1, folder1, file2, folder2), isFolderUploadContext = true)
+            )
+            advanceUntilIdle()
+            underTest.cancel(applyOnNext = true)
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val event = expectMostRecentItem().outcome
+                assertThat(event).isInstanceOf(StateEventWithContentTriggered::class.java)
+                val resolved = ((event as StateEventWithContentTriggered).content
+                        as NameCollisionOutcome.Resolved).collisions
+                assertThat(resolved.map { it.nameCollision }).containsExactly(file1, file2).inOrder()
+                assertThat(resolved.map { it.choice })
+                    .containsExactly(NameCollisionChoice.CANCEL, NameCollisionChoice.CANCEL)
+            }
+        }
 
     companion object {
         private const val COLLISION_HANDLE = 123L

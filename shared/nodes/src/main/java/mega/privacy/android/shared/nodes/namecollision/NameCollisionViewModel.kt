@@ -13,6 +13,8 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -242,35 +244,14 @@ class NameCollisionViewModel @AssistedInject constructor(
     }
 
     /**
-     * Update current name collision result
-     *
-     * @param collision [NameCollision] to resolve.
-     * @param rename    Whether to call rename() or not
-     */
-    private suspend fun updateCurrentCollision(
-        collision: NameCollision,
-        rename: Boolean,
-    ) {
-        runCatching {
-            getNodeNameCollisionResultUseCase(collision)
-        }.onSuccess {
-            updateCurrentCollisionState(it)
-            currentCollision()?.let {
-                if (isCopyToOrigin && rename)
-                    rename(true)
-            }
-        }.onFailure {
-            Timber.e(it, "Error getting collisionResult")
-            updateCurrentCollisionState(null)
-        }
-    }
-
-    /**
      * Loads the collisions to resolve described by the [args].
      *
      * The list is reordered to present files first, then folders. The first one becomes the current
-     * collision and the rest are loaded as pending ones. When there is nothing pending, the current
-     * collision is renamed straight away if it is being copied to its origin.
+     * collision and the rest are loaded as pending ones. Every action reads the pending counts and
+     * the pending list together, so the current collision, the counts and the list are published in
+     * one update only after both loads complete. If the pending list cannot be loaded, the counts are
+     * published as zero so that no action is offered for collisions that are not in the list.
+     * A collision that is copied to its origin is renamed as soon as the queue is published.
      */
     private fun loadCollisions() {
         if (collisions.isEmpty()) {
@@ -282,17 +263,20 @@ class NameCollisionViewModel @AssistedInject constructor(
                 (collisions.first() as? NodeNameCollision)?.let { checkCopyToOrigin(it) }
                 reorderNodeNameCollisionsUseCase(collisions)
             }.onSuccess { (reorderedCollisions, pendingFiles, pendingFolders) ->
+                val (current, pending) = coroutineScope {
+                    val current = async { loadCollisionResult(reorderedCollisions.first()) }
+                    val pending = async { loadPendingCollisions(reorderedCollisions.drop(1)) }
+                    current.await() to pending.await()
+                }
                 progress.update {
                     it.copy(
-                        pendingFileCollisions = pendingFiles,
-                        pendingFolderCollisions = pendingFolders,
+                        currentCollision = current,
+                        pendingCollisions = pending.orEmpty(),
+                        pendingFileCollisions = if (pending != null) pendingFiles else 0,
+                        pendingFolderCollisions = if (pending != null) pendingFolders else 0,
                     )
                 }
-                val pending = reorderedCollisions.drop(1)
-                updateCurrentCollision(reorderedCollisions.first(), pending.isEmpty())
-                if (pending.isNotEmpty()) {
-                    getPendingCollisions(pending)
-                }
+                if (current != null && isCopyToOrigin) rename(true)
             }.onFailure {
                 Timber.e(it, "Exception setting data")
                 updateCurrentCollisionState(null)
@@ -300,25 +284,21 @@ class NameCollisionViewModel @AssistedInject constructor(
         }
     }
 
+    private suspend fun loadCollisionResult(collision: NameCollision): NodeNameCollisionResult? =
+        runCatching { getNodeNameCollisionResultUseCase(collision) }
+            .onFailure { Timber.e(it, "Error getting collisionResult") }
+            .getOrNull()
+
     /**
-     * Gets the list with complete data of pending collisions.
-     *
-     * @param collisions    List of [NameCollision] to resolve.
+     * Gets the complete data of the pending [collisions], or null if it cannot be loaded.
      */
-    private fun getPendingCollisions(
+    private suspend fun loadPendingCollisions(
         collisions: List<NameCollision>,
-    ) {
-        viewModelScope.launch {
-            runCatching {
-                getNodeNameCollisionsResultUseCase(collisions)
-            }.onSuccess { results ->
-                progress.update { it.copy(pendingCollisions = results) }
-                if (isCopyToOrigin)
-                    rename(true)
-            }.onFailure {
-                Timber.e(it, "No pending collisions")
-            }
-        }
+    ): List<NodeNameCollisionResult>? {
+        if (collisions.isEmpty()) return emptyList()
+        return runCatching { getNodeNameCollisionsResultUseCase(collisions) }
+            .onFailure { Timber.e(it, "No pending collisions") }
+            .getOrNull()
     }
 
     /**
@@ -477,6 +457,7 @@ class NameCollisionViewModel @AssistedInject constructor(
      *                      false otherwise.
      */
     fun replaceUpdateOrMerge(applyOnNext: Boolean) {
+        if (currentCollision() == null) return
         proceedWithAction(applyOnNext = applyOnNext, rename = false)
     }
 
@@ -486,6 +467,7 @@ class NameCollisionViewModel @AssistedInject constructor(
      * @param applyOnNext   True if should dismiss the next file or folder collisions.
      */
     fun cancel(applyOnNext: Boolean) {
+        if (currentCollision() == null) return
         deleteCacheFilesForPendingFileCollisions(applyOnNext)
         when {
             applyOnNext && pendingFileCollisions > 0 && pendingFolderCollisions > 0 ->
@@ -502,11 +484,19 @@ class NameCollisionViewModel @AssistedInject constructor(
     /**
      * Skips the current file and the pending ones, leaving the folders to be presented. In the folder
      * upload context the skipped files still have to be reported back to the caller with their choice.
+     * If no folder is left to present, the screen is closed here, because no other path closes it.
      */
     private fun skipAllFiles() {
         val skipped = proceedWithAllFiles().map { it.copy(choice = NameCollisionChoice.CANCEL) }
         if (isFolderUploadContext) {
             progress.update { it.copy(resolvedCollisions = it.resolvedCollisions + skipped) }
+        }
+        if (isQueueDrained) {
+            if (isFolderUploadContext) {
+                setOutcome(NameCollisionOutcome.Resolved(resolvedCollisions))
+            } else {
+                setDismissEvent()
+            }
         }
     }
 
