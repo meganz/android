@@ -171,6 +171,7 @@ import mega.privacy.android.domain.usecase.node.CheckNodeAccessibilityUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInCloudDriveUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.backup.GetBackupsNodeUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflineNodeInformationByIdUseCase
@@ -187,6 +188,7 @@ import mega.privacy.android.feature.mediaplayer.presentation.model.MediaQueueIte
 import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER
 import mega.privacy.android.navigation.PendingFileLinkPreviewAutoOpen
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.BACKUPS_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FAVOURITES_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FILE_BROWSER_ADAPTER
@@ -290,6 +292,8 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private val getMediaPlaybackInfoUseCase: GetMediaPlaybackInfoUseCase,
     private val isUserLoggedInUseCase: IsUserLoggedInUseCase,
     private val pendingFileLinkPreviewAutoOpen: PendingFileLinkPreviewAutoOpen,
+    private val isNodeInRubbishOrDeletedUseCase: IsNodeInRubbishOrDeletedUseCase,
+    private val snackbarEventQueue: SnackbarEventQueue,
 ) : ViewModel() {
 
     val uiState: StateFlow<VideoPlayerUiState>
@@ -377,6 +381,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         monitorIsHiddenNodesOnboarded()
 
         updateNameWhenNodeUpdates()
+        observeDiscardedPlayingNode()
         monitorConnectivity()
         monitorTransferOverQuota()
         loadPipFeatureFlag()
@@ -594,6 +599,58 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             ZIP_ADAPTER -> NodeSourceType.MEDIA_PLAYER_ZIP_FILE
             else -> NodeSourceType.MEDIA_PLAYER_DEFAULT
         }
+
+    /**
+     * Moves playback off the node the user discarded, which the player would otherwise keep
+     * showing: its stream still works after the node reaches the rubbish bin.
+     *
+     * The next item takes over, or the previous one at the end of the queue; with nothing left to
+     * play the player closes.
+     */
+    private fun observeDiscardedPlayingNode() {
+        viewModelScope.launch {
+            monitorNodeUpdatesUseCase()
+                .catch { Timber.e(it, "Failed to monitor node updates for the playing video") }
+                .collect { update ->
+                    val currentHandle = uiState.value.currentPlayingHandle
+                    val changes = update.changes.entries
+                        .firstOrNull { it.key.id.longValue == currentHandle }
+                        ?.value ?: return@collect
+                    val removed = NodeChanges.Remove in changes
+                    val movedToRubbish = !removed && movedToRubbishBin(currentHandle, changes)
+                    if (removed || movedToRubbish) movePlaybackOffDiscardedNode(movedToRubbish)
+                }
+        }
+    }
+
+    private suspend fun movedToRubbishBin(handle: Long, changes: List<NodeChanges>): Boolean {
+        if (NodeChanges.Parent !in changes) return false
+        return runCatching { isNodeInRubbishOrDeletedUseCase(handle) }
+            .onFailure { Timber.e(it, "Failed to check whether the playing node was discarded") }
+            .getOrDefault(false)
+    }
+
+    /**
+     * Consumes [VideoPlayerUiState.playerClosedEvent] once the route has closed the player.
+     */
+    internal fun onPlayerClosedEventConsumed() {
+        uiState.update { it.copy(playerClosedEvent = consumed) }
+    }
+
+    /**
+     * The message is queued rather than posted, so it is still shown after the player closes.
+     */
+    private suspend fun movePlaybackOffDiscardedNode(movedToRubbish: Boolean) {
+        if (uiState.value.playerClosedEvent == triggered) return
+        if (removeBlockedItemAndNavigate()) return
+        mediaPlayerGateway.playerStop()
+        if (movedToRubbish) {
+            runCatching {
+                snackbarEventQueue.queueMessage(R.string.context_correctly_moved_to_rubbish)
+            }.onFailure { Timber.e(it, "Failed to queue the rubbish bin message") }
+        }
+        uiState.update { it.copy(playerClosedEvent = triggered) }
+    }
 
     private fun updateNameWhenNodeUpdates() {
         viewModelScope.launch {

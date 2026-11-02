@@ -45,6 +45,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPl
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepeatModeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerCurrentLaunch
@@ -110,6 +111,7 @@ class AudioPlayerViewModel @Inject constructor(
     private val gateway: AudioMediaControllerGateway,
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase,
     private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase,
+    private val isNodeInRubbishOrDeletedUseCase: IsNodeInRubbishOrDeletedUseCase,
     private val isParticipatingInChatCallUseCase: IsParticipatingInChatCallUseCase,
     private val setAudioShuffleEnabledUseCase: SetAudioShuffleEnabledUseCase,
     private val setAudioRepeatModeUseCase: SetAudioRepeatModeUseCase,
@@ -297,7 +299,7 @@ class AudioPlayerViewModel @Inject constructor(
                     if (NodeChanges.Name in changes) {
                         fetchNodeName(currentHandle)
                     }
-                    if (NodeChanges.Remove in changes) {
+                    if (NodeChanges.Remove in changes || movedToRubbishBin(currentHandle, changes)) {
                         skipPastRemovedNode()
                     }
                 }
@@ -305,15 +307,26 @@ class AudioPlayerViewModel @Inject constructor(
     }
 
     /**
+     * A node the user sent to the rubbish bin must stop playing, although its stream still works.
+     */
+    private suspend fun movedToRubbishBin(handle: Long, changes: List<NodeChanges>): Boolean {
+        if (NodeChanges.Parent !in changes) return false
+        return runCatching { isNodeInRubbishOrDeletedUseCase(handle) }
+            .onFailure { Timber.e(it, "Failed to check whether the playing node was discarded") }
+            .getOrDefault(false)
+    }
+
+    /**
      * At the queue boundary skipToNext is a no-op and the player would keep serving the removed
-     * node, so stop playback instead when no other item can take over. The item count is checked
-     * as well: under repeat-all a single item reports [AudioControllerState.hasNext], but the only
-     * "next" would be the removed node itself.
+     * node, so the session ends instead when no other item can take over — stopping alone would
+     * leave the mini player on screen for a node that is gone. The item count is checked as well:
+     * under repeat-all a single item reports [AudioControllerState.hasNext], but the only "next"
+     * would be the removed node itself.
      */
     private fun skipPastRemovedNode() {
         val state = currentControllerState
         val hasOtherItem = state != null && state.mediaItemCount > 1 && state.hasNext
-        if (hasOtherItem) gateway.skipToNext() else gateway.stop()
+        if (hasOtherItem) gateway.skipToNext() else gateway.endSession()
     }
 
     private fun observePlaybackErrors() {

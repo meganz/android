@@ -94,6 +94,8 @@ import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
  * @property isPlayQueueVisible whether the play queue is shown as an in-place overlay (Compose route, which has no separate queue destination)
  * @property invalidLaunchSourceEvent one-shot event emitted when no valid launch payload was
  *   available at creation (e.g. after process death); drives the route to navigate back.
+ * @property playerClosedEvent one-shot event emitted when the player has nothing left to show,
+ *   because the node it was playing was discarded and no other item can take over.
  * @property chatId the chat room ID
  * @property msgId the message ID within the chat
  */
@@ -162,6 +164,7 @@ data class VideoPlayerUiState(
     val overQuotaPosterPath: String? = null,
     val isPlayQueueVisible: Boolean = false,
     val invalidLaunchSourceEvent: StateEvent = consumed,
+    val playerClosedEvent: StateEvent = consumed,
     val chatId: Long? = null,
     val msgId: Long? = null,
 )

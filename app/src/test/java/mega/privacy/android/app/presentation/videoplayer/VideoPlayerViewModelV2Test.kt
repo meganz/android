@@ -140,6 +140,7 @@ import mega.privacy.android.domain.usecase.node.CheckNodeAccessibilityUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInCloudDriveUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.backup.GetBackupsNodeUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflineNodeInformationByIdUseCase
@@ -155,6 +156,7 @@ import mega.privacy.android.domain.usecase.videosection.SaveVideoRecentlyWatched
 import mega.privacy.android.feature.mediaplayer.presentation.model.MediaQueueItemType
 import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
 import mega.privacy.android.navigation.PendingFileLinkPreviewAutoOpen
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.BACKUPS_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FAVOURITES_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FILE_BROWSER_ADAPTER
@@ -190,6 +192,7 @@ import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
@@ -272,6 +275,8 @@ class VideoPlayerViewModelV2Test {
     private val fakeMonitorShowHiddenItemsFlow = MutableSharedFlow<Boolean>()
     private val getBusinessStatusUseCase = mock<GetBusinessStatusUseCase>()
     private val isNodeInRubbishBinUseCase = mock<IsNodeInRubbishBinUseCase>()
+    private val isNodeInRubbishOrDeletedUseCase = mock<IsNodeInRubbishOrDeletedUseCase>()
+    private val snackbarEventQueue = mock<SnackbarEventQueue>()
     private val isNodeInBackupsNodeUseCase = mock<IsNodeInBackupsUseCase>()
     private val isNodeInCloudDriveUseCase = mock<IsNodeInCloudDriveUseCase>()
     private val fakeMonitorNodeUpdatesFlow = MutableSharedFlow<NodeUpdate>()
@@ -360,6 +365,8 @@ class VideoPlayerViewModelV2Test {
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
             getBusinessStatusUseCase = getBusinessStatusUseCase,
             isNodeInRubbishBinUseCase = isNodeInRubbishBinUseCase,
+            isNodeInRubbishOrDeletedUseCase = isNodeInRubbishOrDeletedUseCase,
+            snackbarEventQueue = snackbarEventQueue,
             isNodeInBackupsNodeUseCase = isNodeInBackupsNodeUseCase,
             isNodeInCloudDriveUseCase = isNodeInCloudDriveUseCase,
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
@@ -466,6 +473,8 @@ class VideoPlayerViewModelV2Test {
             monitorShowHiddenItemsUseCase,
             getBusinessStatusUseCase,
             isNodeInRubbishBinUseCase,
+            isNodeInRubbishOrDeletedUseCase,
+            snackbarEventQueue,
             isNodeInBackupsNodeUseCase,
             isNodeInCloudDriveUseCase,
             monitorNodeUpdatesUseCase,
@@ -4258,6 +4267,69 @@ class VideoPlayerViewModelV2Test {
             underTest.uiState.test {
                 assertThat(awaitItem().localFilePath).isEqualTo(expectedPath)
                 cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that moving the playing node to the rubbish bin closes the player`() =
+        runTest {
+            val movedNode = mock<FileNode> {
+                on { id } doReturn NodeId(INVALID_HANDLE)
+                on { type } doReturn mock<VideoFileTypeInfo>()
+            }
+            whenever(isNodeInRubbishOrDeletedUseCase(INVALID_HANDLE)).thenReturn(true)
+            initViewModel()
+
+            fakeMonitorNodeUpdatesFlow.emit(
+                NodeUpdate(mapOf(movedNode to listOf(NodeChanges.Parent)))
+            )
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().playerClosedEvent).isEqualTo(triggered)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that removing the playing node closes the player`() =
+        runTest {
+            val removedNode = mock<FileNode> {
+                on { id } doReturn NodeId(INVALID_HANDLE)
+                on { type } doReturn mock<VideoFileTypeInfo>()
+            }
+            initViewModel()
+
+            fakeMonitorNodeUpdatesFlow.emit(
+                NodeUpdate(mapOf(removedNode to listOf(NodeChanges.Remove)))
+            )
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().playerClosedEvent).isEqualTo(triggered)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that moving the playing node to another folder leaves playback alone`() =
+        runTest {
+            val movedNode = mock<FileNode> {
+                on { id } doReturn NodeId(INVALID_HANDLE)
+                on { type } doReturn mock<VideoFileTypeInfo>()
+            }
+            whenever(isNodeInRubbishOrDeletedUseCase(INVALID_HANDLE)).thenReturn(false)
+            initViewModel()
+
+            fakeMonitorNodeUpdatesFlow.emit(
+                NodeUpdate(mapOf(movedNode to listOf(NodeChanges.Parent)))
+            )
+            advanceUntilIdle()
+
+            verify(isNodeInRubbishOrDeletedUseCase, atLeastOnce())(INVALID_HANDLE)
+            underTest.uiState.test {
+                assertThat(awaitItem().playerClosedEvent).isEqualTo(consumed)
+                cancelAndConsumeRemainingEvents()
             }
         }
 

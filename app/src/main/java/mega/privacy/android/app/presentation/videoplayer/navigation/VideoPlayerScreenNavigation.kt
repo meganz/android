@@ -23,6 +23,7 @@ import mega.privacy.android.app.presentation.videoplayer.VideoPlayerViewModelV2
 import mega.privacy.android.app.presentation.videoplayer.view.VideoPlayerScreen
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.action.rememberSingleNodeActionHandler
+import mega.privacy.android.core.nodecomponents.sheet.options.DarkNodeOptionsBottomSheetNavKey
 import mega.privacy.android.core.nodecomponents.sheet.options.HandleNodeOptionsActionResult
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
@@ -79,6 +80,7 @@ internal fun EntryProviderScope<NavKey>.videoPlayerScreen(
             navigationHandler = navigationHandler,
             nodeActionHandler = nodeActionHandler,
             onTransfer = onTransfer,
+            resultKey = DarkNodeOptionsBottomSheetNavKey.RESULT,
         )
 
         // Logged-out "Save to MEGA" raises loginRequiredEvent; prompt sign in / sign up.
@@ -87,6 +89,13 @@ internal fun EntryProviderScope<NavKey>.videoPlayerScreen(
             onConsumed = nodeOptionsActionViewModel::resetLoginRequiredEvent,
         ) {
             showLoginRequiredSheet = true
+        }
+
+        EventEffect(
+            event = uiState.playerClosedEvent,
+            onConsumed = viewModel::onPlayerClosedEventConsumed,
+        ) {
+            onFinish()
         }
 
         if (showLoginRequiredSheet) {

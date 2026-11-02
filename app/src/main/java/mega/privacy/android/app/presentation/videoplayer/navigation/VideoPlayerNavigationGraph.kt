@@ -4,7 +4,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.app.presentation.videoplayer.VideoPlayerViewModelV2
-import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
+import mega.privacy.android.core.nodecomponents.sheet.options.DarkNodeOptionsBottomSheetNavKey
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.navigation.contract.NavigationHandler
@@ -34,7 +34,7 @@ internal fun EntryProviderScope<NavKey>.videoPlayerEntryProvider(
         onMoreActionsClicked = {
             val uiState = viewModel.uiState.value
             navigationHandler.navigate(
-                NodeOptionsBottomSheetNavKey(
+                DarkNodeOptionsBottomSheetNavKey(
                     nodeHandle = uiState.currentPlayingHandle,
                     nodeSourceType = uiState.nodeSourceType,
                     publicLinkUrl = uiState.fileLinkUrl,

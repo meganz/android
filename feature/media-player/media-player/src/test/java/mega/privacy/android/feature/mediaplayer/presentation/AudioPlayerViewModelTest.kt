@@ -39,6 +39,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPl
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepeatModeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerCurrentLaunch
@@ -104,6 +105,7 @@ class AudioPlayerViewModelTest {
     private val artworkGlowColorMapper = mock<ArtworkGlowColorMapper>()
     private val getNodeByHandleUseCase = mock<GetNodeByHandleUseCase>()
     private val monitorNodeUpdatesUseCase = mock<MonitorNodeUpdatesUseCase>()
+    private val isNodeInRubbishOrDeletedUseCase = mock<IsNodeInRubbishOrDeletedUseCase>()
     private val isParticipatingInChatCallUseCase = mock<IsParticipatingInChatCallUseCase>()
     private val setAudioShuffleEnabledUseCase = mock<SetAudioShuffleEnabledUseCase>()
     private val setAudioRepeatModeUseCase = mock<SetAudioRepeatModeUseCase>()
@@ -166,6 +168,7 @@ class AudioPlayerViewModelTest {
             gateway = gateway,
             getNodeByHandleUseCase = getNodeByHandleUseCase,
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
+            isNodeInRubbishOrDeletedUseCase = isNodeInRubbishOrDeletedUseCase,
             isParticipatingInChatCallUseCase = isParticipatingInChatCallUseCase,
             setAudioShuffleEnabledUseCase = setAudioShuffleEnabledUseCase,
             setAudioRepeatModeUseCase = setAudioRepeatModeUseCase,
@@ -206,6 +209,7 @@ class AudioPlayerViewModelTest {
             artworkGlowColorMapper,
             getNodeByHandleUseCase,
             monitorNodeUpdatesUseCase,
+            isNodeInRubbishOrDeletedUseCase,
             isParticipatingInChatCallUseCase,
             setAudioShuffleEnabledUseCase,
             setAudioRepeatModeUseCase,
@@ -2034,7 +2038,7 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that removal of the playing node stops playback when repeat all would only wrap onto the removed item`() =
+    fun `test that removal of the playing node ends the session when repeat all would only wrap onto the removed item`() =
         runTest {
             val removedNode = mock<FileNode> { on { id }.thenReturn(NodeId(123L)) }
 
@@ -2054,13 +2058,13 @@ class AudioPlayerViewModelTest {
 
                 nodeUpdates.emit(NodeUpdate(mapOf<Node, List<NodeChanges>>(removedNode to listOf(NodeChanges.Remove))))
 
-                verify(gateway).stop()
+                verify(gateway).endSession()
                 verify(gateway, never()).skipToNext()
             }
         }
 
     @Test
-    fun `test that removal of the playing node stops playback when it is the only queue item`() =
+    fun `test that removal of the playing node ends the session when it is the only queue item`() =
         runTest {
             val removedNode = mock<FileNode> { on { id }.thenReturn(NodeId(123L)) }
 
@@ -2073,13 +2077,13 @@ class AudioPlayerViewModelTest {
 
                 nodeUpdates.emit(NodeUpdate(mapOf<Node, List<NodeChanges>>(removedNode to listOf(NodeChanges.Remove))))
 
-                verify(gateway).stop()
+                verify(gateway).endSession()
                 verify(gateway, never()).skipToNext()
             }
         }
 
     @Test
-    fun `test that removal of the playing node stops playback when it is the last item without repeat all`() =
+    fun `test that removal of the playing node ends the session when it is the last item without repeat all`() =
         runTest {
             val removedNode = mock<FileNode> { on { id }.thenReturn(NodeId(123L)) }
 
@@ -2096,10 +2100,49 @@ class AudioPlayerViewModelTest {
 
                 nodeUpdates.emit(NodeUpdate(mapOf<Node, List<NodeChanges>>(removedNode to listOf(NodeChanges.Remove))))
 
-                verify(gateway).stop()
+                verify(gateway).endSession()
                 verify(gateway, never()).skipToNext()
             }
         }
+
+    @Test
+    fun `test that moving the playing node to the rubbish bin skips to the next item`() = runTest {
+        val movedNode = mock<FileNode> { on { id }.thenReturn(NodeId(123L)) }
+        whenever(isNodeInRubbishOrDeletedUseCase(123L)).thenReturn(true)
+
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(currentMediaItemHandle = 123L, mediaItemCount = 2, hasNext = true)
+            )
+            awaitItem() // Data
+
+            nodeUpdates.emit(NodeUpdate(mapOf<Node, List<NodeChanges>>(movedNode to listOf(NodeChanges.Parent))))
+
+            verify(gateway).skipToNext()
+            verify(gateway, never()).endSession()
+        }
+    }
+
+    @Test
+    fun `test that moving the playing node to another folder leaves playback alone`() = runTest {
+        val movedNode = mock<FileNode> { on { id }.thenReturn(NodeId(123L)) }
+        // The file is still reachable, so the stream keeps working and the user did not discard it.
+        whenever(isNodeInRubbishOrDeletedUseCase(123L)).thenReturn(false)
+
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(currentMediaItemHandle = 123L, mediaItemCount = 2, hasNext = true)
+            )
+            awaitItem() // Data
+
+            nodeUpdates.emit(NodeUpdate(mapOf<Node, List<NodeChanges>>(movedNode to listOf(NodeChanges.Parent))))
+
+            verify(gateway, never()).skipToNext()
+            verify(gateway, never()).endSession()
+        }
+    }
 
     @Test
     fun `test that removal of the playing node skips when repeat all can wrap the queue`() =
@@ -2122,7 +2165,7 @@ class AudioPlayerViewModelTest {
                 nodeUpdates.emit(NodeUpdate(mapOf<Node, List<NodeChanges>>(removedNode to listOf(NodeChanges.Remove))))
 
                 verify(gateway).skipToNext()
-                verify(gateway, never()).stop()
+                verify(gateway, never()).endSession()
             }
         }
 

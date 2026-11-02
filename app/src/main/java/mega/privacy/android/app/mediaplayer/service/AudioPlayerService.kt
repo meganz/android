@@ -96,6 +96,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.PersistAudioP
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.TrackAndSaveAudioPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.node.CheckNodeAccessibilityUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.passcode.MonitorPasscodeLockStateUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -200,6 +201,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
 
     @Inject
     lateinit var monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase
+
+    @Inject
+    lateinit var isNodeInRubbishOrDeletedUseCase: IsNodeInRubbishOrDeletedUseCase
 
     @Inject
     lateinit var monitorPasscodeLockStateUseCase: MonitorPasscodeLockStateUseCase
@@ -531,10 +535,10 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
      * (the global node-update stream is far too chatty to react to otherwise), and a burst of
      * changes is collapsed into a single rebuild.
      *
-     * The playing item keeps playing when it is the one that was moved, but not when it was
-     * deleted: its stream is gone, so the queue resets onto the nearest survivor instead. The
-     * player screen skips past a deleted playing item on its own as well; by the time the
-     * debounced rebuild runs the successor is playing and survives the rebuild untouched.
+     * The playing item keeps playing when it was moved to another folder, but not when it was
+     * deleted or moved to the rubbish bin: the queue resets onto the nearest survivor instead.
+     * The player screen skips past such an item on its own as well; by the time the debounced
+     * rebuild runs the successor is playing and survives the rebuild untouched.
      *
      * Known limitation: only nodes already in the timeline are watched, so a file moved into the
      * source folder joins the queue at the next full rebuild, not immediately.
@@ -556,9 +560,11 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                     val queueChanges = relevantChanges.filterKeys { it.id.longValue in queueHandleSet }
                     if (queueChanges.isEmpty()) return@collect
                     val currentHandle = queueHandles.getOrNull(currentPlayer.currentMediaItemIndex)
-                    pendingCurrentRemoved = pendingCurrentRemoved || queueChanges.any { (node, changes) ->
-                        NodeChanges.Remove in changes && node.id.longValue == currentHandle
-                    }
+                    val currentChanges = queueChanges.entries
+                        .firstOrNull { it.key.id.longValue == currentHandle }?.value.orEmpty()
+                    pendingCurrentRemoved = pendingCurrentRemoved ||
+                            NodeChanges.Remove in currentChanges ||
+                            wasDiscarded(currentHandle, currentChanges)
                     queueMoveRebuildJob?.cancel()
                     queueMoveRebuildJob = launch {
                         delay(QUEUE_MOVE_REBUILD_DEBOUNCE)
@@ -573,6 +579,17 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                     }
                 }
         }
+    }
+
+    /**
+     * Whether [changes] put the playing node in the rubbish bin, which the rebuild must treat the
+     * same as a deletion.
+     */
+    private suspend fun wasDiscarded(handle: Long?, changes: List<NodeChanges>): Boolean {
+        if (handle == null || NodeChanges.Parent !in changes) return false
+        return runCatching { isNodeInRubbishOrDeletedUseCase(handle) }
+            .onFailure { Timber.e(it, "Failed to check whether the playing node was discarded") }
+            .getOrDefault(false)
     }
 
     /**
