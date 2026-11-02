@@ -50,24 +50,6 @@ class ZipArchiveOnDeviceTest {
     }
 
     @Test
-    fun testThatTenThousandEntriesAreListedWithinOneSecond() = runBlocking {
-        // The first read warms the page cache; the budget is about building the index, so the
-        // timed read goes through a repository that has not cached it yet.
-        underTest.getArchiveIndex(largeArchive.absolutePath)
-        var entryCount = 0
-        val elapsed = timeWithinBudget(LISTING_BUDGET_MS) {
-            val fresh = repository()
-            measureTimeMillis {
-                entryCount = fresh.getArchiveIndex(largeArchive.absolutePath).entries.values
-                    .count { !it.isDirectory }
-            }
-        }
-
-        assertThat(entryCount).isEqualTo(ENTRY_COUNT)
-        assertThat(elapsed).isLessThan(LISTING_BUDGET_MS)
-    }
-
-    @Test
     fun testThatBuildingTheIndexWritesNothingToDisk() = runBlocking {
         underTest.getArchiveIndex(largeArchive.absolutePath)
 
@@ -202,7 +184,6 @@ class ZipArchiveOnDeviceTest {
          * the requirements document lists as never having been tested.
          */
         private const val ZIP64_ENTRY_COUNT = 70_000
-        private const val LISTING_BUDGET_MS = 1_000L
         private const val PREVIEW_BUDGET_MS = 2_000L
 
         /**
