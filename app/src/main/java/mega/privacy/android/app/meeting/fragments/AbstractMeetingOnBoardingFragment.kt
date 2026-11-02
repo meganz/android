@@ -13,9 +13,11 @@ import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.widget.Toast
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.lifecycle.lifecycleScope
+import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -296,50 +298,18 @@ abstract class AbstractMeetingOnBoardingFragment : MeetingBaseFragment() {
 
         sharedModel.let { model ->
             model.apply {
-                tips.observe(viewLifecycleOwner) {
-                    showToast(binding.fabTipLocation, it, Toast.LENGTH_SHORT)
+                viewLifecycleOwner.collectFlow(state.map { it.tipMessageEvent }
+                    .distinctUntilChanged()) { event ->
+                    (event as? StateEventWithContentTriggered)?.let {
+                        onTipMessageConsumed()
+                        showToast(binding.fabTipLocation, it.content, Toast.LENGTH_SHORT)
+                    }
                 }
                 viewLifecycleOwner.collectFlow(monitorConnectivityEvent) {
                     Timber.d("Network state changed, Online :$it")
                 }
 
-                sharedModel.cameraPermissionCheck.observe(viewLifecycleOwner) { allowed ->
-                    if (allowed) {
-                        permissionsRequester = permissionsBuilder(
-                            arrayOf(Manifest.permission.CAMERA)
-                        )
-                            .setOnRequiresPermission { l ->
-                                run {
-                                    onRequiresPermission(l)
-                                    // Continue expected action after granted
-                                    sharedModel.clickCamera(true)
-                                }
-                            }
-                            .setOnShowRationale { l -> onShowRationale(l) }
-                            .setOnNeverAskAgain { l -> onPermNeverAskAgain(l) }
-                            .build()
-                        permissionsRequester.launch(false)
-                    }
-                }
-
-                sharedModel.recordAudioPermissionCheck.observe(viewLifecycleOwner) { allowed ->
-                    if (allowed) {
-                        permissionsRequester = permissionsBuilder(
-                            arrayOf(Manifest.permission.RECORD_AUDIO)
-                        )
-                            .setOnRequiresPermission { l ->
-                                run {
-                                    onRequiresPermission(l)
-                                    // Continue expected action after granted
-                                    sharedModel.clickMic(true)
-                                }
-                            }
-                            .setOnShowRationale { l -> onShowRationale(l) }
-                            .setOnNeverAskAgain { l -> onPermNeverAskAgain(l) }
-                            .build()
-                        permissionsRequester.launch(false)
-                    }
-                }
+                collectPermissionRequests(::onPermNeverAskAgain)
             }
         }
     }
@@ -422,7 +392,7 @@ abstract class AbstractMeetingOnBoardingFragment : MeetingBaseFragment() {
      */
     open fun setProfileAvatar() {
         Timber.d("setProfileAvatar")
-        sharedModel.avatarLiveData.observe(viewLifecycleOwner) {
+        viewLifecycleOwner.collectFlow(sharedModel.avatar.filterNotNull()) {
             binding.meetingThumbnail.setImageBitmap(it)
         }
     }

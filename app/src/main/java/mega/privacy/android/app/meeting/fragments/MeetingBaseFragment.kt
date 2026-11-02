@@ -8,8 +8,14 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import de.palm.composestateevents.StateEvent
+import de.palm.composestateevents.triggered
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
+import mega.privacy.android.app.arch.extensions.collectFlow
 import mega.privacy.android.app.meeting.activity.MeetingActivity
 import mega.privacy.android.app.meeting.activity.MeetingActivityViewModel
 import mega.privacy.android.app.presentation.meeting.WaitingRoomManagementViewModel
@@ -161,6 +167,51 @@ open class MeetingBaseFragment : Fragment() {
                     sharedModel.setCameraPermission(false)
                 }
             }
+        }
+    }
+
+    /**
+     * Asks for the camera or the record audio permission when [MeetingActivityViewModel] requests it.
+     *
+     * @param onNeverAskAgain Called when the user denies the permission and selects "Don't ask again"
+     */
+    protected fun collectPermissionRequests(onNeverAskAgain: (ArrayList<String>) -> Unit) {
+        collectPermissionRequest(
+            requestEvent = sharedModel.state.map { it.cameraPermissionRequestEvent },
+            permission = Manifest.permission.CAMERA,
+            onRequestConsumed = sharedModel::onCameraPermissionRequestConsumed,
+            onGranted = { sharedModel.clickCamera(true) },
+            onNeverAskAgain = onNeverAskAgain,
+        )
+        collectPermissionRequest(
+            requestEvent = sharedModel.state.map { it.recordAudioPermissionRequestEvent },
+            permission = Manifest.permission.RECORD_AUDIO,
+            onRequestConsumed = sharedModel::onRecordAudioPermissionRequestConsumed,
+            onGranted = { sharedModel.clickMic(true) },
+            onNeverAskAgain = onNeverAskAgain,
+        )
+    }
+
+    private fun collectPermissionRequest(
+        requestEvent: Flow<StateEvent>,
+        permission: String,
+        onRequestConsumed: () -> Unit,
+        onGranted: () -> Unit,
+        onNeverAskAgain: (ArrayList<String>) -> Unit,
+    ) {
+        viewLifecycleOwner.collectFlow(requestEvent.distinctUntilChanged()) { event ->
+            if (event != triggered) return@collectFlow
+
+            onRequestConsumed()
+            permissionsRequester = permissionsBuilder(arrayOf(permission))
+                .setOnRequiresPermission { l ->
+                    onRequiresPermission(l)
+                    onGranted()
+                }
+                .setOnShowRationale { l -> onShowRationale(l) }
+                .setOnNeverAskAgain { l -> onNeverAskAgain(l) }
+                .build()
+            permissionsRequester.launch(false)
         }
     }
 

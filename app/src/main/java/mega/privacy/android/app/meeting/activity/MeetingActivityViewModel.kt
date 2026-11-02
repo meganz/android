@@ -4,8 +4,6 @@ import android.app.Activity.RESULT_OK
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
@@ -262,11 +261,12 @@ class MeetingActivityViewModel @Inject constructor(
      */
     fun getStorageState(): StorageState = monitorStorageStateEventUseCase.getState()
 
-    // Avatar
-    private val _avatarLiveData = MutableLiveData<Bitmap>()
-    val avatarLiveData: LiveData<Bitmap> = _avatarLiveData
+    private val _avatar = MutableStateFlow<Bitmap?>(null)
 
-    var tips: MutableLiveData<String> = MutableLiveData<String>()
+    /**
+     * Avatar of the current user. The value is null until the avatar is loaded.
+     */
+    val avatar: StateFlow<Bitmap?> = _avatar.asStateFlow()
 
     private var raisedHandUsersMap: Map<Long, Pair<Boolean, Int>> = emptyMap()
 
@@ -281,21 +281,11 @@ class MeetingActivityViewModel @Inject constructor(
     private val _recordAudioGranted = MutableStateFlow(false)
     val recordAudioGranted: StateFlow<Boolean> get() = _recordAudioGranted
 
-    private val _cameraPermissionCheck = MutableLiveData<Boolean>()
-    val cameraPermissionCheck: LiveData<Boolean> = _cameraPermissionCheck
-
-    private val _recordAudioPermissionCheck = MutableLiveData<Boolean>()
-    val recordAudioPermissionCheck: LiveData<Boolean> = _recordAudioPermissionCheck
-
     /**
      * Monitor connectivity event
      */
     val monitorConnectivityEvent =
         monitorConnectivityUseCase().shareIn(viewModelScope, SharingStarted.Eagerly)
-
-    // Show snack bar
-    private val _snackBarLiveData = MutableLiveData("")
-    val snackBarLiveData: LiveData<String> = _snackBarLiveData
 
     //Control when call should be switched
     private val _switchCall = MutableStateFlow(MEGACHAT_INVALID_HANDLE)
@@ -407,11 +397,13 @@ class MeetingActivityViewModel @Inject constructor(
                         _state.update { it.copy(speakerType = audioDeviceType) }
                         if (!showTip) return@collect
 
-                        tips.value = when (audioDeviceType) {
-                            AudioDevice.Earpiece -> context.getString(R.string.general_speaker_off)
-                            AudioDevice.SpeakerPhone -> context.getString(R.string.general_speaker_on)
-                            else -> context.getString(R.string.general_headphone_on)
-                        }
+                        showTip(
+                            when (audioDeviceType) {
+                                AudioDevice.Earpiece -> context.getString(R.string.general_speaker_off)
+                                AudioDevice.SpeakerPhone -> context.getString(R.string.general_speaker_on)
+                                else -> context.getString(R.string.general_headphone_on)
+                            }
+                        )
                     }
                 }
         }
@@ -1043,15 +1035,11 @@ class MeetingActivityViewModel @Inject constructor(
                                     )
                                 }
                                 Timber.d("open Mic: $isEnable")
-                                tips.value = when (isEnable) {
-                                    true -> context.getString(
-                                        R.string.general_mic_unmute
+                                showTip(
+                                    context.getString(
+                                        if (isEnable) R.string.general_mic_unmute else R.string.general_mic_mute
                                     )
-
-                                    false -> context.getString(
-                                        R.string.general_mic_mute
-                                    )
-                                }
+                                )
 
                                 call.auxHandle?.let { auxClientId ->
                                     if (auxClientId != 0L) {
@@ -1209,7 +1197,7 @@ class MeetingActivityViewModel @Inject constructor(
      * Show the default avatar (the Alphabet avatar)
      */
     private fun showDefaultAvatar() = viewModelScope.launch {
-        _avatarLiveData.value = meetingActivityRepository.getDefaultAvatar()
+        _avatar.value = meetingActivityRepository.getDefaultAvatar()
     }
 
     /**
@@ -1229,7 +1217,7 @@ class MeetingActivityViewModel @Inject constructor(
         viewModelScope.launch {
             meetingActivityRepository.loadAvatar()?.also {
                 when {
-                    it.first -> _avatarLiveData.value = it.second
+                    it.first -> _avatar.value = it.second
                     retry -> meetingActivityRepository.createAvatar(
                         OptionalMegaRequestListenerInterface(onRequestFinish = { request, error ->
                             if (request.type == MegaRequest.TYPE_GET_ATTR_USER
@@ -1436,7 +1424,7 @@ class MeetingActivityViewModel @Inject constructor(
         Timber.d("click mic shouldAudioBeEnabled: $shouldAudioBeEnabled")
         // Check audio permission. If haven't been granted, ask for the permission and return
         if (!_recordAudioGranted.value) {
-            _recordAudioPermissionCheck.value = true
+            _state.update { it.copy(recordAudioPermissionRequestEvent = triggered) }
             return
         }
         when {
@@ -1449,8 +1437,9 @@ class MeetingActivityViewModel @Inject constructor(
                         micEnabled = shouldAudioBeEnabled
                     )
                 }
-                tips.value =
+                showTip(
                     context.getString(if (shouldAudioBeEnabled) R.string.general_mic_unmute else R.string.general_mic_mute)
+                )
             }
         }
     }
@@ -1463,7 +1452,7 @@ class MeetingActivityViewModel @Inject constructor(
     fun clickCamera(shouldVideoBeEnabled: Boolean) {
         //Check camera permission. If haven't been granted, ask for the permission and return
         if (!_cameraGranted.value) {
-            _cameraPermissionCheck.value = true
+            _state.update { it.copy(cameraPermissionRequestEvent = triggered) }
             return
         }
 
@@ -1761,8 +1750,9 @@ class MeetingActivityViewModel @Inject constructor(
                 camEnabled = isVideoOn
             )
         }
-        tips.value =
+        showTip(
             context.getString(if (isVideoOn) R.string.general_camera_enable else R.string.general_camera_disable)
+        )
     }
 
     fun inviteToChat(context: Context, requestCode: Int, resultCode: Int, intent: Intent?) {
@@ -1777,7 +1767,7 @@ class MeetingActivityViewModel @Inject constructor(
                 intent.getStringArrayListExtra(AddContactActivity.EXTRA_CONTACTS)
             if (contactsData != null) {
                 InviteToChatRoomListener(context).inviteToChat(_state.value.chatId, contactsData)
-                _snackBarLiveData.value = context.getString(R.string.invite_sent)
+                showSnackBar(context.getString(R.string.invite_sent))
 
                 val newInvitedParticipantsList = state.value.newInvitedParticipants.toMutableList()
                 for (contact in contactsData.indices) {
@@ -1798,14 +1788,39 @@ class MeetingActivityViewModel @Inject constructor(
      * @param content the content should be shown
      */
     fun showSnackBar(content: String) {
-        _snackBarLiveData.value = content
+        _state.update { it.copy(inMeetingSnackbarMessageEvent = triggered(content)) }
     }
 
     /**
-     * Hide snack bar
+     * Consume the event to show a snack bar in the in-meeting screen
      */
-    fun hideSnackBar() {
-        _snackBarLiveData.value = ""
+    fun onInMeetingSnackbarMessageConsumed() {
+        _state.update { it.copy(inMeetingSnackbarMessageEvent = consumed()) }
+    }
+
+    /**
+     * Consume the event to ask for the camera permission
+     */
+    fun onCameraPermissionRequestConsumed() {
+        _state.update { it.copy(cameraPermissionRequestEvent = consumed) }
+    }
+
+    /**
+     * Consume the event to ask for the record audio permission
+     */
+    fun onRecordAudioPermissionRequestConsumed() {
+        _state.update { it.copy(recordAudioPermissionRequestEvent = consumed) }
+    }
+
+    /**
+     * Consume the event to show a tip
+     */
+    fun onTipMessageConsumed() {
+        _state.update { it.copy(tipMessageEvent = consumed()) }
+    }
+
+    private fun showTip(message: String) {
+        _state.update { it.copy(tipMessageEvent = triggered(message)) }
     }
 
     /**

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.app.R
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.meeting.activity.InCallInputs
 import mega.privacy.android.app.meeting.activity.MeetingActivity
@@ -19,7 +22,6 @@ import mega.privacy.android.app.meeting.activity.MeetingActivityViewModel
 import mega.privacy.android.app.presentation.mapper.GetPluralStringFromStringResMapper
 import mega.privacy.android.app.presentation.mapper.GetStringFromStringResMapper
 import mega.privacy.android.app.presentation.meeting.mapper.ChatParticipantMapper
-import mega.privacy.android.app.presentation.myaccount.InstantTaskExecutorExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.domain.entity.StorageState
@@ -98,7 +100,7 @@ import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 
 @ExperimentalCoroutinesApi
-@ExtendWith(value = [CoroutineMainDispatcherExtension::class, InstantTaskExecutorExtension::class])
+@ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class MeetingActivityViewModelTest {
 
@@ -764,4 +766,97 @@ class MeetingActivityViewModelTest {
 
         verify(setCallSpeakerUseCase).invoke(true)
     }
+
+    @Test
+    fun `test that clickCamera triggers the camera permission request when the permission is not granted`() =
+        runTest {
+            initUnderTest()
+
+            underTest.clickCamera(true)
+
+            assertThat(underTest.state.value.cameraPermissionRequestEvent).isEqualTo(triggered)
+        }
+
+    @Test
+    fun `test that onCameraPermissionRequestConsumed consumes the camera permission request`() =
+        runTest {
+            initUnderTest()
+            underTest.clickCamera(true)
+
+            underTest.onCameraPermissionRequestConsumed()
+
+            assertThat(underTest.state.value.cameraPermissionRequestEvent).isEqualTo(consumed)
+        }
+
+    @Test
+    fun `test that clickMic triggers the record audio permission request when the permission is not granted`() =
+        runTest {
+            initUnderTest()
+
+            underTest.clickMic(true)
+
+            assertThat(underTest.state.value.recordAudioPermissionRequestEvent)
+                .isEqualTo(triggered)
+            assertThat(underTest.state.value.micEnabled).isFalse()
+        }
+
+    @Test
+    fun `test that onRecordAudioPermissionRequestConsumed consumes the record audio permission request`() =
+        runTest {
+            initUnderTest()
+            underTest.clickMic(true)
+
+            underTest.onRecordAudioPermissionRequestConsumed()
+
+            assertThat(underTest.state.value.recordAudioPermissionRequestEvent)
+                .isEqualTo(consumed)
+        }
+
+    @Test
+    fun `test that clickMic triggers the tip message when the permission is granted and the call is not established`() =
+        runTest {
+            val message = "Microphone unmuted"
+            whenever(context.getString(R.string.general_mic_unmute)).thenReturn(message)
+            initUnderTest()
+            underTest.setRecordAudioPermission(true)
+
+            underTest.clickMic(true)
+
+            assertThat(underTest.state.value.tipMessageEvent).isEqualTo(triggered(message))
+            assertThat(underTest.state.value.recordAudioPermissionRequestEvent)
+                .isEqualTo(consumed)
+        }
+
+    @Test
+    fun `test that onTipMessageConsumed consumes the tip message`() = runTest {
+        whenever(context.getString(R.string.general_mic_unmute)).thenReturn("Microphone unmuted")
+        initUnderTest()
+        underTest.setRecordAudioPermission(true)
+        underTest.clickMic(true)
+
+        underTest.onTipMessageConsumed()
+
+        assertThat(underTest.state.value.tipMessageEvent).isEqualTo(consumed())
+    }
+
+    @Test
+    fun `test that showSnackBar triggers the in-meeting snack bar message`() = runTest {
+        initUnderTest()
+
+        underTest.showSnackBar("message")
+
+        assertThat(underTest.state.value.inMeetingSnackbarMessageEvent)
+            .isEqualTo(triggered("message"))
+    }
+
+    @Test
+    fun `test that onInMeetingSnackbarMessageConsumed consumes the in-meeting snack bar message`() =
+        runTest {
+            initUnderTest()
+            underTest.showSnackBar("message")
+
+            underTest.onInMeetingSnackbarMessageConsumed()
+
+            assertThat(underTest.state.value.inMeetingSnackbarMessageEvent).isEqualTo(consumed())
+        }
 }

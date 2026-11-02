@@ -77,6 +77,10 @@ import mega.privacy.android.domain.entity.meeting.ParticipantsSection
  * @property answerResult                               [AnswerCallResult]
  * @property editProfileEvent                           Edit profile clicked
  * @property emailContactToShowInfo                     Contact Info clicked
+ * @property cameraPermissionRequestEvent               Event to ask for the camera permission.
+ * @property recordAudioPermissionRequestEvent          Event to ask for the record audio permission.
+ * @property tipMessageEvent                            Event to show a tip as a toast.
+ * @property inMeetingSnackbarMessageEvent              Event to show a snack bar in the in-meeting screen.
  */
 data class MeetingState(
     val chatId: Long = -1L,
@@ -143,6 +147,10 @@ data class MeetingState(
     val answerResult: AnswerCallResult? = null,
     val editProfileEvent: Boolean = false,
     val emailContactToShowInfo: String? = null,
+    val cameraPermissionRequestEvent: StateEvent = consumed,
+    val recordAudioPermissionRequestEvent: StateEvent = consumed,
+    val tipMessageEvent: StateEventWithContent<String> = consumed(),
+    val inMeetingSnackbarMessageEvent: StateEventWithContent<String> = consumed(),
 ) {
 
     /**

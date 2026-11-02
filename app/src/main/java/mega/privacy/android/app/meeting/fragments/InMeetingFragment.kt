@@ -39,6 +39,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
+import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -95,7 +96,6 @@ import mega.privacy.android.app.utils.RunOnUIThreadUtils
 import mega.privacy.android.app.utils.Util
 import mega.privacy.android.app.utils.VideoCaptureUtils
 import mega.privacy.android.app.utils.permission.PermissionUtils
-import mega.privacy.android.app.utils.permission.permissionsBuilder
 import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.domain.entity.call.AnotherCallType
 import mega.privacy.android.domain.entity.call.AudioDevice
@@ -1372,9 +1372,13 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
     private fun initViewModel() {
         collectFlows()
 
-        sharedModel.snackBarLiveData.observe(viewLifecycleOwner) {
-            if (it.isNotEmpty()) {
-                showSnackbar(SNACKBAR_TYPE, it, MEGACHAT_INVALID_HANDLE)
+        viewLifecycleOwner.collectFlow(sharedModel.state.map { it.inMeetingSnackbarMessageEvent }
+            .distinctUntilChanged()) { event ->
+            (event as? StateEventWithContentTriggered)?.let {
+                sharedModel.onInMeetingSnackbarMessageConsumed()
+                if (it.content.isNotEmpty()) {
+                    showSnackbar(SNACKBAR_TYPE, it.content, MEGACHAT_INVALID_HANDLE)
+                }
             }
         }
 
@@ -1384,53 +1388,7 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
             }
         }
 
-        sharedModel.cameraPermissionCheck.observe(viewLifecycleOwner) { allowed ->
-            if (allowed) {
-                permissionsRequester = permissionsBuilder(
-                    arrayOf(Manifest.permission.CAMERA)
-                )
-                    .setOnRequiresPermission { l ->
-                        run {
-                            onRequiresPermission(l)
-
-                            // Continue expected action after granted
-                            sharedModel.clickCamera(true)
-                        }
-                    }
-                    .setOnShowRationale { l ->
-                        onShowRationale(l)
-
-                    }
-                    .setOnNeverAskAgain { l ->
-                        onPermNeverAskAgain(l)
-                    }
-                    .build()
-                permissionsRequester.launch(false)
-            }
-        }
-
-        sharedModel.recordAudioPermissionCheck.observe(viewLifecycleOwner) { allowed ->
-            if (allowed) {
-                permissionsRequester = permissionsBuilder(
-                    arrayOf(Manifest.permission.RECORD_AUDIO)
-                )
-                    .setOnRequiresPermission { l ->
-                        run {
-                            onRequiresPermission(l)
-                            // Continue expected action after granted
-                            sharedModel.clickMic(true)
-                        }
-                    }
-                    .setOnShowRationale { l ->
-                        onShowRationale(l)
-                    }
-                    .setOnNeverAskAgain { l ->
-                        onPermNeverAskAgain(l)
-                    }
-                    .build()
-                permissionsRequester.launch(false)
-            }
-        }
+        collectPermissionRequests(::onPermNeverAskAgain)
 
         viewLifecycleOwner.collectFlow(sharedModel.recordAudioGranted) { allowed ->
             if (allowed) {
@@ -2870,7 +2828,7 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
     override fun onDestroy() {
         super.onDestroy()
 
-        sharedModel.hideSnackBar()
+        sharedModel.onInMeetingSnackbarMessageConsumed()
         countDownTimerToEndCall?.cancel()
 
         removeUI()
