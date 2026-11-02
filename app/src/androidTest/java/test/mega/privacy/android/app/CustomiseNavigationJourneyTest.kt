@@ -8,15 +8,16 @@ import mega.privacy.android.navigation.destination.CustomiseNavigationNavKey
 import org.junit.Test
 
 /**
- * Journey 3 — customisation round trip on the Customise navigation screen: toggle Offline on,
- * Media off and make Chat the first item → Save → the bottom bar renders the saved arrangement.
+ * Journey 3 — customisation round trip on the Customise navigation screen: toggle Drive and Media
+ * off and Chat and Offline on → Save → the bottom bar renders the saved arrangement between the
+ * pinned Home and Menu items.
  *
  * The screen is launched with the same [CustomiseNavigationNavKey] extra-destination intent the
  * Settings row fires in production (see [launchCustomiseNavigationScreen] for why the legacy
  * Settings screen itself cannot be driven on the fake-SDK framework).
  *
  * Reordering is achieved through the toggles' deterministic append order (disable the default
- * items, then enable Chat / Home / Offline in the target order) rather than a UiAutomator drag on
+ * items, then enable Chat / Offline in the target order) rather than a UiAutomator drag on
  * the reorder handle: the reorderable list requires a long-press-then-move gesture whose timing
  * is not reliably reproduced by injected drags, while toggling appends items deterministically
  * and exercises the same pending-selection state that dragging mutates.
@@ -33,8 +34,8 @@ class CustomiseNavigationJourneyTest : BottomNavigationTestBase() {
     fun customiseArrangementSavesToBar() {
         launchCustomiseNavigationScreen()
 
-        listOf(HOME_ID, DRIVE_ID, MEDIA_ID).forEach(::toggleNavigationItem)
-        listOf(CHAT_ID, HOME_ID, OFFLINE_ID).forEach(::toggleNavigationItem)
+        listOf(DRIVE_ID, MEDIA_ID).forEach(::toggleNavigationItem)
+        listOf(CHAT_ID, OFFLINE_ID).forEach(::toggleNavigationItem)
 
         click(CUSTOMISE_SAVE_BUTTON_TAG, "save-button")
         awaitAnalyticsEvent("CustomiseNavigationSaveButtonPressed")
@@ -45,8 +46,8 @@ class CustomiseNavigationJourneyTest : BottomNavigationTestBase() {
         awaitGone(By.res(CUSTOMISE_SAVE_BUTTON_TAG), "customise-screen")
         awaitObject(By.res(CHAT_NAV_ITEM_TAG), LOAD_TIMEOUT, "chat-nav-item")
         assertBarOrder(
-            CHAT_NAV_ITEM_TAG,
             HOME_NAV_ITEM_TAG,
+            CHAT_NAV_ITEM_TAG,
             OFFLINE_NAV_ITEM_TAG,
             MENU_NAV_ITEM_TAG,
         )

@@ -10,6 +10,7 @@ import mega.privacy.android.feature.clouddrive.navigation.CloudDriveFeatureDesti
 import mega.privacy.android.feature.clouddrive.navigation.DriveSyncNavItem
 import mega.privacy.android.feature.clouddrive.navigation.FavouritesNavItem
 import mega.privacy.android.feature.clouddrive.navigation.OfflineNavItem
+import mega.privacy.android.feature.clouddrive.navigation.RubbishBinNavItem
 import mega.privacy.android.feature.clouddrive.navigation.SharesNavItem
 import mega.privacy.android.feature.clouddrive.presentation.shares.links.navigation.PasswordLinkDeepLinkHandler
 import mega.privacy.android.navigation.contract.FeatureDestination
@@ -40,6 +41,10 @@ class CloudDriveModule {
     @Provides
     @IntoSet
     fun provideFavouritesNavItem(): MainNavItem = FavouritesNavItem()
+
+    @Provides
+    @IntoSet
+    fun provideRubbishBinNavItem(): MainNavItem = RubbishBinNavItem()
 
     @Provides
     @IntoSet

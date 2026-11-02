@@ -8,6 +8,7 @@ sealed interface HomeConfigurationUiState {
     data class Data(
         val allowRemoval: Boolean,
         val draggableWidgets: List<WidgetConfigurationItem>,
-        val fixedWidgets: List<WidgetConfigurationItem>
+        val fixedWidgets: List<WidgetConfigurationItem>,
+        val isCustomiseNavigationEnabled: Boolean,
     ) : HomeConfigurationUiState
 }

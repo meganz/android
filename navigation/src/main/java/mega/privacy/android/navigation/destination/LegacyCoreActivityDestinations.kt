@@ -34,7 +34,7 @@ data class MyAccountNavKey(
 }
 
 @Serializable
-data object AchievementNavKey : NavKey
+data object AchievementNavKey : MainNavItemNavKey
 
 @Serializable
 data class WebSiteNavKey(
@@ -57,7 +57,7 @@ data class CustomTabNavKey(val url: String) : NoSessionNavKey.Optional {
 
 @Serializable
 @Parcelize
-data object ContactsNavKey : NavKey, Parcelable
+data object ContactsNavKey : MainNavItemNavKey, Parcelable
 
 @Serializable
 @Parcelize

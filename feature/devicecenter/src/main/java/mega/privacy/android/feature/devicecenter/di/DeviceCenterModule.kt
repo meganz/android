@@ -10,7 +10,9 @@ import mega.privacy.android.domain.usecase.backup.RemoveDeviceFolderConnectionUs
 import mega.privacy.android.feature.devicecenter.domain.usecase.folder.RemoveDeviceFolderConnectionUseCaseImpl
 import mega.privacy.android.feature.devicecenter.navigation.DeviceCenterDeepLinkHandler
 import mega.privacy.android.feature.devicecenter.navigation.DeviceCenterFeatureDestination
+import mega.privacy.android.feature.devicecenter.navigation.DeviceCentreNavItem
 import mega.privacy.android.navigation.contract.FeatureDestination
+import mega.privacy.android.navigation.contract.MainNavItem
 import mega.privacy.android.navigation.contract.deeplinks.DeepLinkHandler
 
 @Module
@@ -27,6 +29,10 @@ internal interface DeviceCenterModule {
         @IntoSet
         fun provideDeviceCenterFeatureDestination(): FeatureDestination =
             DeviceCenterFeatureDestination()
+
+        @Provides
+        @IntoSet
+        fun provideDeviceCentreNavItem(): MainNavItem = DeviceCentreNavItem()
 
         @Provides
         @IntoSet

@@ -50,21 +50,18 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.CustomiseNavigationUiState
-import mega.privacy.android.app.presentation.settings.customisenavigation.model.MaxSelectableNavigationItems
-import mega.privacy.android.app.presentation.settings.customisenavigation.model.MinSelectableNavigationItems
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.NavigationItemUiModel
-import mega.privacy.android.app.presentation.settings.customisenavigation.model.NavigationSelectionError
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.addNavigationItem
+import mega.privacy.android.app.presentation.settings.customisenavigation.model.isOverMaxNavigationItems
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.moveNavigationItem
-import mega.privacy.android.app.presentation.settings.customisenavigation.model.navigationSelectionError
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.removeNavigationItem
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.navigation.contract.MaxOrderableMainNavItems
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemAddedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemRemovedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemsReorderedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationMaxItemsSnackbarDisplayedEvent
-import mega.privacy.mobile.analytics.event.CustomiseNavigationMinItemsSnackbarDisplayedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationResetButtonPressedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationSaveButtonPressedEvent
 
@@ -163,31 +160,18 @@ private fun CustomiseNavigationContent(
     val coroutineScope = rememberCoroutineScope()
     val maxItemsMessage = stringResource(
         sharedR.string.settings_customise_navigation_max_items_snackbar,
-        MaxSelectableNavigationItems,
-    )
-    val minItemsMessage = stringResource(
-        sharedR.string.settings_customise_navigation_min_items_snackbar,
-        MinSelectableNavigationItems,
+        MaxNavigationBarItems,
     )
 
     fun onSaveClicked() {
         Analytics.tracker.trackEvent(CustomiseNavigationSaveButtonPressedEvent)
-        when (pendingIds.navigationSelectionError()) {
-            NavigationSelectionError.TooFewItems -> {
-                Analytics.tracker.trackEvent(CustomiseNavigationMinItemsSnackbarDisplayedEvent)
-                coroutineScope.launch {
-                    snackbarHostState?.showAutoDurationSnackbar(minItemsMessage)
-                }
+        if (isOverMaxNavigationItems(pendingIds)) {
+            Analytics.tracker.trackEvent(CustomiseNavigationMaxItemsSnackbarDisplayedEvent)
+            coroutineScope.launch {
+                snackbarHostState?.showAutoDurationSnackbar(maxItemsMessage)
             }
-
-            NavigationSelectionError.TooManyItems -> {
-                Analytics.tracker.trackEvent(CustomiseNavigationMaxItemsSnackbarDisplayedEvent)
-                coroutineScope.launch {
-                    snackbarHostState?.showAutoDurationSnackbar(maxItemsMessage)
-                }
-            }
-
-            null -> onSave(pendingIds)
+        } else {
+            onSave(pendingIds)
         }
     }
 
@@ -230,6 +214,7 @@ private fun CustomiseNavigationContent(
         ) {
             NavigationPreviewBar(
                 items = pendingItems,
+                firstItem = data.firstItem,
                 menuItem = data.menuItem,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -243,6 +228,7 @@ private fun CustomiseNavigationContent(
                 var arrangementBeforeDrag by remember { mutableStateOf<List<String>?>(null) }
                 YourNavigationCard(
                     items = pendingItems,
+                    firstItem = data.firstItem,
                     menuItem = data.menuItem,
                     onMove = { from, to -> pendingIds = pendingIds.moveNavigationItem(from, to) },
                     onDragStarted = { arrangementBeforeDrag = pendingIds },
@@ -280,6 +266,7 @@ private fun CustomiseNavigationContent(
 @Composable
 private fun NavigationPreviewBar(
     items: List<NavigationItemUiModel>,
+    firstItem: NavigationItemUiModel,
     menuItem: NavigationItemUiModel,
     modifier: Modifier = Modifier,
 ) {
@@ -289,6 +276,10 @@ private fun NavigationPreviewBar(
                 .fillMaxWidth()
                 .padding(vertical = 12.dp),
         ) {
+            NavigationPreviewBarSegment(
+                item = firstItem,
+                modifier = Modifier.weight(1f),
+            )
             items.forEach { item ->
                 NavigationPreviewBarSegment(
                     item = item,
@@ -330,6 +321,7 @@ private fun NavigationPreviewBarSegment(
 @Composable
 private fun YourNavigationCard(
     items: List<NavigationItemUiModel>,
+    firstItem: NavigationItemUiModel,
     menuItem: NavigationItemUiModel,
     onMove: (fromIndex: Int, toIndex: Int) -> Unit,
     onDragStarted: () -> Unit,
@@ -339,10 +331,7 @@ private fun YourNavigationCard(
 ) {
     RoundCard(modifier = modifier.testTag(CustomiseNavigationScreenTestTags.YOUR_NAVIGATION_CARD)) {
         Column {
-            val selectedCount = items.size + 1
-            val maxCount = MaxSelectableNavigationItems + 1
-            val isSelectionInvalid = items.size < MinSelectableNavigationItems ||
-                    items.size > MaxSelectableNavigationItems
+            val selectedCount = items.size + PinnedNavigationItemCount
             CardHeader(
                 title = stringResource(sharedR.string.settings_customise_navigation_your_navigation),
             ) {
@@ -351,9 +340,9 @@ private fun YourNavigationCard(
                     text = stringResource(
                         sharedR.string.settings_customise_navigation_items_counter,
                         selectedCount,
-                        maxCount,
+                        MaxNavigationBarItems,
                     ),
-                    textColor = if (isSelectionInvalid) {
+                    textColor = if (selectedCount > MaxNavigationBarItems) {
                         TextColor.Error
                     } else {
                         TextColor.Secondary
@@ -362,6 +351,10 @@ private fun YourNavigationCard(
                 )
             }
             SubtleDivider()
+            PinnedNavigationItemRow(
+                item = firstItem,
+                subtitle = stringResource(sharedR.string.settings_customise_navigation_start_screen),
+            )
             MegaReorderableLazyColumn(
                 items = items,
                 key = { it.id },
@@ -372,24 +365,34 @@ private fun YourNavigationCard(
             ) { item ->
                 NavigationItemRow(
                     item = item,
-                    subtitle = stringResource(sharedR.string.settings_customise_navigation_start_screen)
-                        .takeIf { items.firstOrNull()?.id == item.id },
+                    subtitle = null,
                     isChecked = true,
                     isEnabled = true,
                     showDragHandle = true,
                     onToggled = { onItemDisabled(item.id) },
                 )
             }
-            NavigationItemRow(
+            PinnedNavigationItemRow(
                 item = menuItem,
                 subtitle = null,
-                isChecked = true,
-                isEnabled = false,
-                showDragHandle = true,
-                onToggled = null,
             )
         }
     }
+}
+
+@Composable
+private fun PinnedNavigationItemRow(
+    item: NavigationItemUiModel,
+    subtitle: String?,
+) {
+    NavigationItemRow(
+        item = item,
+        subtitle = subtitle,
+        isChecked = true,
+        isEnabled = false,
+        showDragHandle = true,
+        onToggled = null,
+    )
 }
 
 @Composable
@@ -496,6 +499,13 @@ private fun trackItemToggled(id: String, isAdded: Boolean) {
 private val NavigationItemRowHeight = 68.dp
 
 /**
+ * The pinned first item and the pinned Menu item.
+ */
+private const val PinnedNavigationItemCount = 2
+
+private const val MaxNavigationBarItems = MaxOrderableMainNavItems + PinnedNavigationItemCount
+
+/**
  * Saves `pendingIds` as an [ArrayList] because `listSaver` saves nothing for an empty list. When
  * nothing is saved, `rememberSaveable` rebuilds `pendingIds` from `data.baseArrangement`, so the
  * items that the user switched off are shown as selected again.
@@ -511,7 +521,7 @@ private fun CustomiseNavigationScreenDefaultPreview() {
     AndroidThemeForPreviews {
         CustomiseNavigationScreen(
             state = previewData(
-                selected = listOf(previewHome, previewDrive, previewMedia),
+                selected = listOf(previewDrive, previewMedia),
                 available = listOf(previewChat, previewShares),
             ),
             onBackPressed = {},
@@ -526,7 +536,7 @@ private fun CustomiseNavigationScreenFullSelectionPreview() {
     AndroidThemeForPreviews {
         CustomiseNavigationScreen(
             state = previewData(
-                selected = listOf(previewChat, previewDrive, previewMedia, previewHome),
+                selected = listOf(previewChat, previewDrive, previewMedia),
                 available = listOf(previewShares),
             ),
             onBackPressed = {},
@@ -590,7 +600,8 @@ private fun previewData(
 ) = CustomiseNavigationUiState.Data(
     baseArrangement = selected,
     availableItems = available,
+    firstItem = previewHome,
     menuItem = previewMenu,
-    defaultArrangementIds = listOf("home", "drive", "media"),
+    defaultArrangementIds = listOf("drive", "media"),
     savedEvent = consumed,
 )

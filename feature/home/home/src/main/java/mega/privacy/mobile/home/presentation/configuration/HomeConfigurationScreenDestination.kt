@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
+import mega.privacy.android.navigation.destination.CustomiseNavigationNavKey
 import mega.privacy.android.navigation.destination.StartScreenPreferenceNavKey
 
 @Serializable
@@ -37,7 +38,10 @@ fun EntryProviderScope<NavKey>.homeConfigurationScreen(
             },
             onChooseDefaultStartScreen = {
                 navigationHandler.navigate(StartScreenPreferenceNavKey)
-            }
+            },
+            onCustomiseNavigation = {
+                navigationHandler.navigate(CustomiseNavigationNavKey())
+            },
         )
     }
 }

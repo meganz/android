@@ -18,6 +18,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.WidgetCustomisationChooseDefaultStartScreenMenuItemEvent
+import mega.privacy.mobile.analytics.event.WidgetCustomisationCustomiseNavigationMenuItemEvent
 import mega.privacy.mobile.analytics.event.WidgetCustomisationLastWidgetSnackbarDisplayedEvent
 import mega.privacy.mobile.analytics.event.WidgetCustomisationMoreMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.WidgetCustomisationResetToDefaultMenuItemEvent
@@ -78,6 +79,7 @@ class HomeConfigurationScreenTest {
         onBack: () -> Unit = {},
         onResetToDefault: () -> Unit = {},
         onChooseDefaultStartScreen: () -> Unit = {},
+        onCustomiseNavigation: () -> Unit = {},
     ) {
         composeRule.setContent {
             AndroidThemeForPreviews {
@@ -89,6 +91,7 @@ class HomeConfigurationScreenTest {
                     onBack = onBack,
                     onResetToDefault = onResetToDefault,
                     onChooseDefaultStartScreen = onChooseDefaultStartScreen,
+                    onCustomiseNavigation = onCustomiseNavigation,
                 )
             }
         }
@@ -130,6 +133,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(widgetA, widgetB),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -144,6 +148,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(widgetA, widgetB),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -166,6 +171,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(widgetA, widgetB),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -186,6 +192,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(widgetA),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -215,6 +222,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(widgetA),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             ),
             onWidgetEnabledChange = onWidgetEnabledChange,
         )
@@ -235,6 +243,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = false,
                 draggableWidgets = listOf(widgetB),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             ),
             onWidgetEnabledChange = onWidgetEnabledChange,
         )
@@ -255,6 +264,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = false,
                 draggableWidgets = listOf(widgetA),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             ),
             onWidgetEnabledChange = onWidgetEnabledChange,
         )
@@ -275,6 +285,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = false,
                 draggableWidgets = listOf(widgetA),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             ),
             showSnackbarMessage = showSnackbarMessage,
         )
@@ -297,6 +308,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(widgetA),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             ),
             showSnackbarMessage = showSnackbarMessage,
         )
@@ -316,6 +328,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(widgetA),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -327,6 +340,70 @@ class HomeConfigurationScreenTest {
             .assertIsDisplayed()
         composeRule.onNodeWithTag(TEST_TAG_MENU_CHOOSE_DEFAULT_START_SCREEN, useUnmergedTree = true)
             .assertIsDisplayed()
+        composeRule.onNodeWithTag(TEST_TAG_MENU_CUSTOMISE_NAVIGATION, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that customise navigation replaces choose default start screen when customise navigation is enabled`() {
+        setDataContent(draggableWidgets = listOf(widgetA), isCustomiseNavigationEnabled = true)
+        openMoreMenu()
+
+        composeRule.onNodeWithTag(TEST_TAG_MENU_CUSTOMISE_NAVIGATION, useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.getString(sharedR.string.settings_customise_navigation_title)
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag(TEST_TAG_MENU_CHOOSE_DEFAULT_START_SCREEN, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that onCustomiseNavigation is invoked when customise navigation is clicked`() {
+        val onCustomiseNavigation = mock<() -> Unit>()
+        val onChooseDefaultStartScreen = mock<() -> Unit>()
+        setDataContent(
+            draggableWidgets = listOf(widgetA),
+            isCustomiseNavigationEnabled = true,
+            onCustomiseNavigation = onCustomiseNavigation,
+            onChooseDefaultStartScreen = onChooseDefaultStartScreen,
+        )
+        openMoreMenu()
+
+        composeRule.onNodeWithTag(TEST_TAG_MENU_CUSTOMISE_NAVIGATION, useUnmergedTree = true)
+            .performClick()
+        composeRule.waitForIdle()
+
+        verify(onCustomiseNavigation).invoke()
+        verifyNoInteractions(onChooseDefaultStartScreen)
+    }
+
+    @Test
+    fun `test that onChooseDefaultStartScreen is invoked when choose default start screen is clicked`() {
+        val onChooseDefaultStartScreen = mock<() -> Unit>()
+        setDataContent(
+            draggableWidgets = listOf(widgetA),
+            onChooseDefaultStartScreen = onChooseDefaultStartScreen,
+        )
+        openMoreMenu()
+
+        composeRule.onNodeWithTag(TEST_TAG_MENU_CHOOSE_DEFAULT_START_SCREEN, useUnmergedTree = true)
+            .performClick()
+        composeRule.waitForIdle()
+
+        verify(onChooseDefaultStartScreen).invoke()
+    }
+
+    @Test
+    fun `test that customise navigation menu item event is tracked when customise navigation is clicked`() {
+        setDataContent(draggableWidgets = listOf(widgetA), isCustomiseNavigationEnabled = true)
+        openMoreMenu()
+
+        composeRule.onNodeWithTag(TEST_TAG_MENU_CUSTOMISE_NAVIGATION, useUnmergedTree = true)
+            .performClick()
+
+        assertThat(analyticsRule.events)
+            .containsExactly(WidgetCustomisationCustomiseNavigationMenuItemEvent)
     }
 
     @Test
@@ -337,6 +414,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(nonConfigurableWidget),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -353,6 +431,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = listOf(widgetA),
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -368,6 +447,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = emptyList(),
                 fixedWidgets = listOf(nonDraggableWidget),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -387,6 +467,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = emptyList(),
                 fixedWidgets = listOf(fixedWidget),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -405,6 +486,7 @@ class HomeConfigurationScreenTest {
                 allowRemoval = true,
                 draggableWidgets = emptyList(),
                 fixedWidgets = listOf(nonConfigurableFixedWidget),
+                isCustomiseNavigationEnabled = false,
             )
         )
 
@@ -544,15 +626,21 @@ class HomeConfigurationScreenTest {
     private fun setDataContent(
         draggableWidgets: List<WidgetConfigurationItem>,
         allowRemoval: Boolean = true,
+        isCustomiseNavigationEnabled: Boolean = false,
         onWidgetOrderChange: (List<WidgetConfigurationItem>) -> Unit = {},
+        onChooseDefaultStartScreen: () -> Unit = {},
+        onCustomiseNavigation: () -> Unit = {},
     ) {
         setContent(
             state = HomeConfigurationUiState.Data(
                 allowRemoval = allowRemoval,
                 draggableWidgets = draggableWidgets,
                 fixedWidgets = emptyList(),
+                isCustomiseNavigationEnabled = isCustomiseNavigationEnabled,
             ),
             onWidgetOrderChange = onWidgetOrderChange,
+            onChooseDefaultStartScreen = onChooseDefaultStartScreen,
+            onCustomiseNavigation = onCustomiseNavigation,
         )
         composeRule.waitForIdle()
         analyticsRule.events.clear()

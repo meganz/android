@@ -15,16 +15,14 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.CustomiseNavigationUiState
-import mega.privacy.android.app.presentation.settings.customisenavigation.model.MaxSelectableNavigationItems
-import mega.privacy.android.app.presentation.settings.customisenavigation.model.MinSelectableNavigationItems
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.NavigationItemUiModel
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Baselines for [CustomiseNavigationScreen]: the default arrangement, the full
- * selection with the counter in its error state, and the max/min-items snackbars
- * shown when saving an invalid selection.
+ * selection, and the max-items snackbar with the counter in its error state, shown when saving
+ * a selection with too many items.
  */
 class CustomiseNavigationScreenScreenshotTest {
 
@@ -35,7 +33,7 @@ class CustomiseNavigationScreenScreenshotTest {
         AndroidThemeForPreviews {
             CustomiseNavigationScreen(
                 state = data(
-                    selected = listOf(home, drive, media),
+                    selected = listOf(drive, media),
                     available = listOf(chat, shares),
                 ),
                 onBackPressed = {},
@@ -51,7 +49,7 @@ class CustomiseNavigationScreenScreenshotTest {
         AndroidThemeForPreviews {
             CustomiseNavigationScreen(
                 state = data(
-                    selected = listOf(chat, drive, media, home),
+                    selected = listOf(chat, drive, media),
                     available = listOf(shares),
                 ),
                 onBackPressed = {},
@@ -68,36 +66,13 @@ class CustomiseNavigationScreenScreenshotTest {
             ScreenWithSnackbar(
                 message = stringResource(
                     sharedR.string.settings_customise_navigation_max_items_snackbar,
-                    MaxSelectableNavigationItems,
+                    MAX_NAVIGATION_BAR_ITEMS,
                 ),
             ) {
                 CustomiseNavigationScreen(
                     state = data(
-                        selected = listOf(home, drive, media, chat, shares),
+                        selected = listOf(drive, media, chat, shares),
                         available = emptyList(),
-                    ),
-                    onBackPressed = {},
-                    onSave = {},
-                )
-            }
-        }
-    }
-
-    @PreviewTest
-    @CombinedThemePreviews
-    @Composable
-    fun CustomiseNavigationScreenMinItemsSnackbar() {
-        AndroidThemeForPreviews {
-            ScreenWithSnackbar(
-                message = stringResource(
-                    sharedR.string.settings_customise_navigation_min_items_snackbar,
-                    MinSelectableNavigationItems,
-                ),
-            ) {
-                CustomiseNavigationScreen(
-                    state = data(
-                        selected = listOf(home, drive),
-                        available = listOf(media, chat, shares),
                     ),
                     onBackPressed = {},
                     onSave = {},
@@ -143,8 +118,9 @@ class CustomiseNavigationScreenScreenshotTest {
     ) = CustomiseNavigationUiState.Data(
         baseArrangement = selected,
         availableItems = available,
+        firstItem = home,
         menuItem = menu,
-        defaultArrangementIds = listOf("home", "drive", "media"),
+        defaultArrangementIds = listOf("drive", "media"),
         savedEvent = consumed,
     )
 
@@ -184,4 +160,8 @@ class CustomiseNavigationScreenScreenshotTest {
         title = sharedR.string.general_menu,
         icon = IconPack.Medium.Thin.Outline.Menu01,
     )
+
+    private companion object {
+        const val MAX_NAVIGATION_BAR_ITEMS = 5
+    }
 }

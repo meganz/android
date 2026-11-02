@@ -26,10 +26,12 @@ import mega.privacy.android.app.main.dialog.newfolder.NewFolderDialogDestination
 import mega.privacy.android.app.myAccount.navigation.MyAccountDeepLinkHandler
 import mega.privacy.android.app.nav.MegaActivityResultContractImpl
 import mega.privacy.android.app.nav.MegaNavigatorImpl
+import mega.privacy.android.app.presentation.achievements.navigation.AchievementsNavItem
 import mega.privacy.android.app.presentation.business.BusinessAccountExpiredDialogDestinations
 import mega.privacy.android.app.presentation.business.BusinessGraceDialogDestinations
 import mega.privacy.android.app.presentation.contact.link.dialog.ContactLinkDialogDestinations
 import mega.privacy.android.app.presentation.contact.navigation.ContactsDeepLinkHandler
+import mega.privacy.android.app.presentation.contact.navigation.ContactsNavItem
 import mega.privacy.android.app.presentation.container.MegaAppContainerProvider
 import mega.privacy.android.app.presentation.documentscanner.dialogs.DiscardScanWarningDialogDestinations
 import mega.privacy.android.app.presentation.filelink.FileLinkDeepLinkHandler
@@ -56,6 +58,8 @@ import mega.privacy.android.data.filewrapper.FileWrapper
 import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.data.qualifier.MegaApiFolder
+import mega.privacy.android.domain.usecase.account.IsAchievementsEnabledUseCase
+import mega.privacy.android.domain.usecase.account.contactrequest.MonitorContactRequestsUseCase
 import mega.privacy.android.domain.usecase.login.DisableChatApiUseCase
 import mega.privacy.android.feature.chat.navigation.ChatDialogDestinations
 import mega.privacy.android.navigation.MegaActivityResultContract
@@ -129,6 +133,18 @@ internal class AppModule {
     @Provides
     @IntoSet
     fun provideTransfersNavItem(): MainNavItem = TransfersNavItem()
+
+    @Provides
+    @IntoSet
+    fun provideContactsNavItem(
+        monitorContactRequestsUseCase: MonitorContactRequestsUseCase,
+    ): MainNavItem = ContactsNavItem(monitorContactRequestsUseCase)
+
+    @Provides
+    @IntoSet
+    fun provideAchievementsNavItem(
+        isAchievementsEnabledUseCase: IsAchievementsEnabledUseCase,
+    ): MainNavItem = AchievementsNavItem(isAchievementsEnabledUseCase)
 
     @Provides
     @IntoSet

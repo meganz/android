@@ -58,10 +58,9 @@ import mega.privacy.android.domain.usecase.setting.SetShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.setting.SetSubFolderMediaDiscoveryEnabledUseCase
 import mega.privacy.android.domain.usecase.setting.ToggleContactLinksOptionUseCase
 import mega.privacy.android.navigation.contract.MainNavItem
-import mega.privacy.android.navigation.contract.PreferredSlot
+import mega.privacy.android.navigation.contract.MainNavigationBarReconciler
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.android.navigation.contract.qualifier.DefaultStartScreen
-import mega.privacy.android.navigation.contract.sortedByPreferredSlot
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -100,6 +99,7 @@ class SettingsViewModel @Inject constructor(
     @DefaultStartScreen private val defaultStartScreen: MainNavItemNavKey,
     private val getEnabledFlaggedItemsUseCase: GetEnabledFlaggedItemsUseCase,
     private val monitorNavigationItemsPreferenceUseCase: MonitorNavigationItemsPreferenceUseCase,
+    private val mainNavigationBarReconciler: MainNavigationBarReconciler,
 ) : ViewModel() {
     private val state = MutableStateFlow(initialiseState())
     val uiState: StateFlow<SettingsState> = state
@@ -253,13 +253,17 @@ class SettingsViewModel @Inject constructor(
             getEnabledFlaggedItemsUseCase(mainDestinations),
             monitorNavigationItemsPreferenceUseCase(),
         ) { enabledItems, preference ->
-            val orderableItems = enabledItems.filterNot { it.preferredSlot is PreferredSlot.Last }
-            val orderableIds = orderableItems.map { it.id }.toSet()
-            val defaultIds = orderableItems.sortedByPreferredSlot().map { it.id }
-            val visibleIds = preference?.orderedVisibleItemIds
-                ?.filter { it in orderableIds }
-                .orEmpty()
-            val customised = visibleIds.isNotEmpty() && visibleIds != defaultIds
+            val bar = mainNavigationBarReconciler(
+                enabledItems = enabledItems,
+                savedItemIds = preference?.orderedVisibleItemIds,
+                isCustomisationEnabled = true,
+            )
+            val defaultBar = mainNavigationBarReconciler(
+                enabledItems = enabledItems,
+                savedItemIds = null,
+                isCustomisationEnabled = true,
+            )
+            val customised = bar.isCustomised && bar.items != defaultBar.items
             { state: SettingsState ->
                 state.copy(
                     navigationEntry = NavigationSettingsEntry.CustomiseNavigation(customised)

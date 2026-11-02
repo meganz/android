@@ -36,7 +36,6 @@ import mega.privacy.mobile.analytics.event.CustomiseNavigationItemAddedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemRemovedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemsReorderedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationMaxItemsSnackbarDisplayedEvent
-import mega.privacy.mobile.analytics.event.CustomiseNavigationMinItemsSnackbarDisplayedEvent
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -134,7 +133,7 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
-    fun `test that items counter shows the selected count including menu without error when within limits`() {
+    fun `test that items counter shows the selected count including the pinned items`() {
         setScreenContent()
 
         composeTestRule.onNodeWithTag(
@@ -144,9 +143,9 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
-    fun `test that items counter shows 5 out of 5 when four items and the menu are selected`() {
+    fun `test that items counter shows 5 out of 5 when three items are selected between the pinned items`() {
         setScreenContent(
-            selected = listOf(homeItem, driveItem, mediaItem, chatItem),
+            selected = listOf(driveItem, mediaItem, chatItem),
             available = listOf(sharesItem),
         )
 
@@ -157,9 +156,9 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
-    fun `test that items counter exceeds the maximum when a fifth item is added`() {
+    fun `test that items counter exceeds the maximum when a fourth item is added between the pinned items`() {
         setScreenContent(
-            selected = listOf(homeItem, driveItem, mediaItem, chatItem),
+            selected = listOf(driveItem, mediaItem, chatItem),
             available = listOf(sharesItem),
         )
 
@@ -172,10 +171,10 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
-    fun `test that max items snackbar is shown and onSave is not invoked when saving with five items selected`() {
+    fun `test that max items snackbar is shown and onSave is not invoked when saving with six items in the bar`() {
         val savedIds = mutableListOf<List<String>>()
         setScreenContent(
-            selected = listOf(homeItem, driveItem, mediaItem, chatItem),
+            selected = listOf(driveItem, mediaItem, chatItem),
             available = listOf(sharesItem),
             onSave = { savedIds += it },
         )
@@ -187,7 +186,7 @@ class CustomiseNavigationScreenTest {
         composeTestRule.onNodeWithText(
             composeTestRule.activity.getString(
                 sharedR.string.settings_customise_navigation_max_items_snackbar,
-                4,
+                5,
             )
         ).assertIsDisplayed()
         assertThat(savedIds).isEmpty()
@@ -195,37 +194,38 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
-    fun `test that min items snackbar is shown and onSave is not invoked when saving with fewer than three items`() {
+    fun `test that onSave is invoked when saving with only the pinned items`() {
         val savedIds = mutableListOf<List<String>>()
         setScreenContent(onSave = { savedIds += it })
 
+        toggleFor(driveItem.id).performScrollTo().performClick()
         toggleFor(mediaItem.id).performScrollTo().performClick()
         composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON)
             .performClick()
 
-        composeTestRule.onNodeWithText(
-            composeTestRule.activity.getString(
-                sharedR.string.settings_customise_navigation_min_items_snackbar,
-                3,
-            )
-        ).assertIsDisplayed()
-        assertThat(savedIds).isEmpty()
-        verify(analyticsTracker).trackEvent(CustomiseNavigationMinItemsSnackbarDisplayedEvent)
+        assertThat(savedIds).containsExactly(emptyList<String>())
+        composeTestRule.onNodeWithTag(
+            CustomiseNavigationScreenTestTags.ITEMS_COUNTER,
+            useUnmergedTree = true,
+        ).assertTextEquals("2 out of 5")
     }
 
     @Test
     fun `test that snackbar is shown above the save button when saving an invalid selection`() {
-        setScreenContent()
+        setScreenContent(
+            selected = listOf(driveItem, mediaItem, chatItem),
+            available = listOf(sharesItem),
+        )
 
-        toggleFor(mediaItem.id).performScrollTo().performClick()
+        toggleFor(sharesItem.id).performScrollTo().performClick()
         val saveButton =
             composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON)
         saveButton.performClick()
 
         val snackbarBottom = composeTestRule.onNodeWithText(
             composeTestRule.activity.getString(
-                sharedR.string.settings_customise_navigation_min_items_snackbar,
-                3,
+                sharedR.string.settings_customise_navigation_max_items_snackbar,
+                5,
             )
         ).getUnclippedBoundsInRoot().bottom
         assertThat(snackbarBottom).isAtMost(saveButton.getUnclippedBoundsInRoot().top)
@@ -235,9 +235,25 @@ class CustomiseNavigationScreenTest {
     fun `test that dragging a row down one position reorders the pending arrangement`() {
         setScreenContent()
 
-        rowFor(homeItem.id).performScrollTo().performDragDownByRows(1f)
+        rowFor(driveItem.id).performScrollTo().performDragDownByRows(1f)
 
-        assertYourNavigationOrder(driveItem.id, homeItem.id, mediaItem.id, menuItem.id)
+        assertYourNavigationOrder(homeItem.id, mediaItem.id, driveItem.id, menuItem.id)
+    }
+
+    @Test
+    fun `test that the first row is not reorderable and its toggle is disabled`() {
+        setScreenContent()
+
+        composeTestRule.onNode(
+            isToggleable() and hasAnyAncestor(
+                hasTestTag(CustomiseNavigationScreenTestTags.navigationItemRow(homeItem.id))
+            ),
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
+
+        rowFor(homeItem.id).performScrollTo().performDragDownByRows(2f)
+
+        assertYourNavigationOrder(homeItem.id, driveItem.id, mediaItem.id, menuItem.id)
     }
 
     @Test
@@ -277,24 +293,24 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
-    fun `test that start screen subtitle moves to the new first row when reordered`() {
+    fun `test that start screen subtitle stays on the first row when the other rows are reordered`() {
         setScreenContent()
 
-        rowFor(homeItem.id).performScrollTo().performDragDownByRows(1f)
+        rowFor(driveItem.id).performScrollTo().performDragDownByRows(1f)
 
         val startScreen =
             composeTestRule.activity.getString(sharedR.string.settings_customise_navigation_start_screen)
-        rowFor(driveItem.id).assert(hasAnyDescendant(hasText(startScreen)))
+        rowFor(homeItem.id).assert(hasAnyDescendant(hasText(startScreen)))
         composeTestRule.onNode(
             hasText(startScreen) and hasAnyAncestor(
-                hasTestTag(CustomiseNavigationScreenTestTags.navigationItemRow(homeItem.id))
+                hasTestTag(CustomiseNavigationScreenTestTags.navigationItemRow(mediaItem.id))
             ),
             useUnmergedTree = true,
         ).assertDoesNotExist()
     }
 
     @Test
-    fun `test that preview bar shows the pending items in order with the menu item last`() {
+    fun `test that preview bar shows the pending items between the first item and the menu item`() {
         setScreenContent()
 
         assertPreviewBarOrder(homeItem.id, driveItem.id, mediaItem.id, menuItem.id)
@@ -304,7 +320,7 @@ class CustomiseNavigationScreenTest {
     @Test
     fun `test that rows show the title and the preview bar shows the label`() {
         setScreenContent(
-            selected = listOf(homeItem, driveItem, sharesItem),
+            selected = listOf(driveItem, sharesItem),
             available = listOf(chatItem, mediaItem),
         )
         val title = composeTestRule.activity.getString(sharesItem.title)
@@ -333,9 +349,9 @@ class CustomiseNavigationScreenTest {
     fun `test that preview bar reflects the pending order when a row is reordered`() {
         setScreenContent()
 
-        rowFor(homeItem.id).performScrollTo().performDragDownByRows(1f)
+        rowFor(driveItem.id).performScrollTo().performDragDownByRows(1f)
 
-        assertPreviewBarOrder(driveItem.id, homeItem.id, mediaItem.id, menuItem.id)
+        assertPreviewBarOrder(homeItem.id, mediaItem.id, driveItem.id, menuItem.id)
     }
 
     @Test
@@ -357,7 +373,7 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
-    fun `test that onSave is invoked with the pending ordered ids excluding menu when save is clicked`() {
+    fun `test that onSave is invoked with the pending ordered ids excluding the pinned items when save is clicked`() {
         val savedIds = mutableListOf<List<String>>()
         setScreenContent(onSave = { savedIds += it })
 
@@ -366,7 +382,7 @@ class CustomiseNavigationScreenTest {
             .performClick()
 
         assertThat(savedIds).containsExactly(
-            listOf(homeItem.id, driveItem.id, mediaItem.id, chatItem.id)
+            listOf(driveItem.id, mediaItem.id, chatItem.id)
         )
     }
 
@@ -426,17 +442,18 @@ class CustomiseNavigationScreenTest {
                 )
             }
         }
-        listOf(homeItem, driveItem, mediaItem).forEach {
+        listOf(driveItem, mediaItem).forEach {
             toggleFor(it.id).performScrollTo().performClick()
         }
 
         restorationTester.emulateSavedInstanceStateRestore()
 
-        listOf(homeItem, driveItem, mediaItem).forEach {
+        listOf(driveItem, mediaItem).forEach {
             rowIn(CustomiseNavigationScreenTestTags.AVAILABLE_TO_ADD_CARD, it.id).assertExists()
             rowIn(CustomiseNavigationScreenTestTags.YOUR_NAVIGATION_CARD, it.id)
                 .assertDoesNotExist()
         }
+        rowIn(CustomiseNavigationScreenTestTags.YOUR_NAVIGATION_CARD, homeItem.id).assertExists()
     }
 
     @Test
@@ -479,7 +496,7 @@ class CustomiseNavigationScreenTest {
     fun `test that a reordered event is tracked once when a drag changes the order`() {
         setScreenContent()
 
-        rowFor(homeItem.id).performScrollTo().performDragDownByRows(1f)
+        rowFor(driveItem.id).performScrollTo().performDragDownByRows(1f)
 
         verify(analyticsTracker, times(1)).trackEvent(CustomiseNavigationItemsReorderedEvent)
     }
@@ -488,7 +505,7 @@ class CustomiseNavigationScreenTest {
     fun `test that no reordered event is tracked when a drag does not change the order`() {
         setScreenContent()
 
-        rowFor(homeItem.id).performScrollTo().performTouchInput {
+        rowFor(driveItem.id).performScrollTo().performTouchInput {
             down(center)
             advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
             up()
@@ -503,18 +520,19 @@ class CustomiseNavigationScreenTest {
     }
 
     private fun dataState(
-        selected: List<NavigationItemUiModel> = listOf(homeItem, driveItem, mediaItem),
+        selected: List<NavigationItemUiModel> = listOf(driveItem, mediaItem),
         available: List<NavigationItemUiModel> = listOf(chatItem, sharesItem),
     ) = CustomiseNavigationUiState.Data(
         baseArrangement = selected,
         availableItems = available,
+        firstItem = homeItem,
         menuItem = menuItem,
         defaultArrangementIds = selected.map { it.id },
         savedEvent = consumed,
     )
 
     private fun setScreenContent(
-        selected: List<NavigationItemUiModel> = listOf(homeItem, driveItem, mediaItem),
+        selected: List<NavigationItemUiModel> = listOf(driveItem, mediaItem),
         available: List<NavigationItemUiModel> = listOf(chatItem, sharesItem),
         onSave: (List<String>) -> Unit = {},
     ) {

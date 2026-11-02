@@ -6,13 +6,17 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.entity.home.HomeWidgetConfiguration
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.home.MonitorHomeWidgetConfigurationUseCase
 import mega.privacy.android.domain.usecase.home.ResetHomeWidgetConfigurationsUseCase
 import mega.privacy.android.domain.usecase.home.UpdateWidgetConfigurationsUseCase
@@ -32,13 +36,14 @@ class HomeConfigurationViewModel @Inject constructor(
     private val updateWidgetConfigurationsUseCase: UpdateWidgetConfigurationsUseCase,
     private val getEnabledFlaggedItemsUseCase: GetEnabledFlaggedItemsUseCase,
     private val resetHomeWidgetConfigurationsUseCase: ResetHomeWidgetConfigurationsUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
     val state: StateFlow<HomeConfigurationUiState> by lazy {
         monitorHomeWidgetConfigurationUseCase()
             .onEach { Timber.d("Widget configurations: \n ${it.joinToString("\n")}") }
-            .map { list ->
+            .combine(isCustomiseNavigationEnabled()) { list, isCustomiseNavigationEnabled ->
                 val configuration = list.associateBy { config -> config.widgetIdentifier }
                 val items = widgetProviders
                     .flatMap { provider ->
@@ -58,7 +63,8 @@ class HomeConfigurationViewModel @Inject constructor(
                 HomeConfigurationUiState.Data(
                     allowRemoval = allowRemoval,
                     draggableWidgets = draggableWidgets,
-                    fixedWidgets = fixedWidgets
+                    fixedWidgets = fixedWidgets,
+                    isCustomiseNavigationEnabled = isCustomiseNavigationEnabled,
                 )
 
             }.catch { e ->
@@ -67,6 +73,13 @@ class HomeConfigurationViewModel @Inject constructor(
                 viewModelScope,
                 HomeConfigurationUiState.Loading,
             )
+    }
+
+    private fun isCustomiseNavigationEnabled() = flow {
+        emit(getFeatureFlagValueUseCase(ApiFeatures.CustomisableBottomNavigation))
+    }.catch {
+        Timber.e(it, "Failed to get the customisable bottom navigation flag")
+        emit(false)
     }
 
     fun updateEnabledState(item: WidgetConfigurationItem, enabled: Boolean) {

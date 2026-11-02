@@ -41,7 +41,9 @@ import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.Clea
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.RubbishBinAppBarAction
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.state.isMainNavBarRoot
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
+import mega.privacy.android.navigation.destination.RubbishBinNavKey
 import mega.privacy.android.navigation.destination.SearchNavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
@@ -122,7 +124,11 @@ internal fun RubbishBinBrowserScreen(
                 } else {
                     MegaTopAppBar(
                         modifier = Modifier.testTag(RUBBISH_BIN_BROWSER_MAIN_APP_BAR_TAG),
-                        navigationType = AppBarNavigationType.Back(navigationHandler::back),
+                        navigationType = if (isRootDirectory && isMainNavBarRoot(RubbishBinNavKey::class)) {
+                            AppBarNavigationType.None
+                        } else {
+                            AppBarNavigationType.Back(navigationHandler::back)
+                        },
                         title = if (isRootDirectory) {
                             stringResource(sharedR.string.general_section_rubbish_bin)
                         } else {

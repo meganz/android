@@ -29,6 +29,7 @@ import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
  * @param elevation if true, Toolbar elevation is added. Otherwise, no elevation is added
  * @param modifier The [Modifier] class
  * @param isEnabled if true, enables the Back Button. Otherwise, it is disabled
+ * @param showBackButton if true, shows the Back Button. Otherwise, no navigation icon is shown
  * @param onBackPressed Lambda that performs a specific action when a Back Press event is detected
  */
 @Composable
@@ -37,6 +38,7 @@ fun SimpleTopAppBar(
     elevation: Boolean,
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
+    showBackButton: Boolean = true,
     onBackPressed: () -> Unit,
 ) {
     SimpleTopAppBar(
@@ -44,6 +46,7 @@ fun SimpleTopAppBar(
         elevation = elevation,
         modifier = modifier,
         isEnabled = isEnabled,
+        showBackButton = showBackButton,
         onBackPressed = onBackPressed,
     )
 }
@@ -56,6 +59,7 @@ fun SimpleTopAppBar(
  * @param elevation if true, Toolbar elevation is added. Otherwise, no elevation is added
  * @param modifier The [Modifier] class
  * @param isEnabled if true, enables the Back Button. Otherwise, it is disabled
+ * @param showBackButton if true, shows the Back Button. Otherwise, no navigation icon is shown
  * @param onBackPressed Lambda that performs a specific action when a Back Press event is detected
  */
 @Composable
@@ -68,6 +72,7 @@ fun SimpleTopAppBar(
     elevation: Boolean,
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
+    showBackButton: Boolean = true,
     onBackPressed: () -> Unit,
 ) {
     TopAppBar(
@@ -82,14 +87,18 @@ fun SimpleTopAppBar(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        navigationIcon = {
-            IconButton(onClick = onBackPressed, enabled = isEnabled) {
-                Icon(
-                    imageVector = Icons.Filled.ArrowBack,
-                    contentDescription = "Back button",
-                    tint = if (MaterialTheme.colors.isLight) Color.Black else Color.White
-                )
+        navigationIcon = if (showBackButton) {
+            {
+                IconButton(onClick = onBackPressed, enabled = isEnabled) {
+                    Icon(
+                        imageVector = Icons.Filled.ArrowBack,
+                        contentDescription = "Back button",
+                        tint = if (MaterialTheme.colors.isLight) Color.Black else Color.White
+                    )
+                }
             }
+        } else {
+            null
         },
         backgroundColor = MaterialTheme.colors.surface,
         elevation = if (elevation) AppBarDefaults.TopAppBarElevation else 0.dp

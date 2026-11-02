@@ -9,7 +9,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Test
 
 /**
- * Saving a selection with fewer than the minimum items shows a snackbar. The snackbar must be
+ * Saving a selection with more than the maximum items shows a snackbar. The snackbar must be
  * shown above the save button, so that the user can still see and tap the button.
  */
 @HiltAndroidTest
@@ -21,27 +21,28 @@ class CustomiseNavigationSnackbarTest : BottomNavigationTestBase() {
     }
 
     @Test
-    fun minItemsSnackbarIsShownAboveSaveButton() {
+    fun maxItemsSnackbarIsShownAboveSaveButton() {
         launchCustomiseNavigationScreen()
 
-        toggleNavigationItem(MEDIA_ID)
+        toggleNavigationItem(CHAT_ID)
+        toggleNavigationItem(FAVOURITES_ID)
         click(CUSTOMISE_SAVE_BUTTON_TAG, "save-button")
 
         val snackbar = awaitObject(
             By.text(
                 targetContext.getString(
-                    sharedR.string.settings_customise_navigation_min_items_snackbar,
-                    MIN_ITEMS,
+                    sharedR.string.settings_customise_navigation_max_items_snackbar,
+                    MAX_ITEMS,
                 )
             ),
             LOAD_TIMEOUT,
-            "min-items-snackbar",
+            "max-items-snackbar",
         )
         val saveButton = awaitObject(By.res(CUSTOMISE_SAVE_BUTTON_TAG), LOAD_TIMEOUT, "save-button")
         assertThat(snackbar.visibleBounds.bottom).isAtMost(saveButton.visibleBounds.top)
     }
 
     private companion object {
-        const val MIN_ITEMS = 3
+        const val MAX_ITEMS = 5
     }
 }

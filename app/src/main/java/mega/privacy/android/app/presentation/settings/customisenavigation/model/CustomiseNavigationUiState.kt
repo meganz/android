@@ -19,10 +19,13 @@ sealed interface CustomiseNavigationUiState {
     /**
      * Loaded state.
      *
-     * @property baseArrangement the persisted selection reconciled against the enabled items,
-     * falling back to the default bar when no persisted id matches. Excludes the pinned Menu item.
+     * @property baseArrangement the items between the pinned items of the navigation bar: the
+     * persisted selection reconciled against the enabled items, falling back to the default bar
+     * when no persisted id matches
      * @property availableItems the enabled items not part of [baseArrangement], excluding the
-     * pinned Menu item
+     * pinned items
+     * @property firstItem the pinned first item, always shown first, the start screen and never
+     * persisted
      * @property menuItem the pinned Menu item, always shown last and never persisted
      * @property defaultArrangementIds the ids of the default bar items, used to reset the
      * pending selection
@@ -31,6 +34,7 @@ sealed interface CustomiseNavigationUiState {
     data class Data(
         val baseArrangement: List<NavigationItemUiModel>,
         val availableItems: List<NavigationItemUiModel>,
+        val firstItem: NavigationItemUiModel,
         val menuItem: NavigationItemUiModel,
         val defaultArrangementIds: List<String>,
         val savedEvent: StateEvent,

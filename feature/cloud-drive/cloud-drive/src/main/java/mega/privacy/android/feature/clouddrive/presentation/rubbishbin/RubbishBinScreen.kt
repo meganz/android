@@ -59,7 +59,9 @@ import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.Clea
 import mega.privacy.android.feature.clouddrive.presentation.rubbishbin.view.RubbishBinAppBarAction
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.state.isMainNavBarRoot
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
+import mega.privacy.android.navigation.destination.RubbishBinNavKey
 import mega.privacy.android.navigation.destination.SearchNavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.shared.account.overquota.OverQuotaStatusViewModel
@@ -158,11 +160,15 @@ internal fun RubbishBinScreen(
                 } else {
                     MegaTopAppBar(
                         modifier = Modifier.testTag(RUBBISH_BIN_MAIN_APP_BAR_TAG),
-                        navigationType = AppBarNavigationType.Back(
-                            onNavigationIconClicked = {
-                                onBackPressedDispatcher?.onBackPressed()
-                            }
-                        ),
+                        navigationType = if (isRootDirectory && isMainNavBarRoot(RubbishBinNavKey::class)) {
+                            AppBarNavigationType.None
+                        } else {
+                            AppBarNavigationType.Back(
+                                onNavigationIconClicked = {
+                                    onBackPressedDispatcher?.onBackPressed()
+                                }
+                            )
+                        },
                         title = uiState.title.text,
                         maxActionsToShow = if (isRootDirectory) 1 else 2,
                         actions = if (uiState.items.isNotEmpty()) {

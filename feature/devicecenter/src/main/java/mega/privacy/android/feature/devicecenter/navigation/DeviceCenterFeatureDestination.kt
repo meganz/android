@@ -13,29 +13,36 @@ import mega.privacy.android.navigation.destination.SyncNewFolderNavKey
 
 class DeviceCenterFeatureDestination : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit =
-        { navigationHandler, transferHandler ->
-            deviceCenterScreen(
-                navigationHandler = navigationHandler,
-                onNavigateToBackupFolder = { handle, errorMessage ->
-                    navigationHandler.navigate(CloudDriveNavKey(handle))
-                },
-                onNavigateToNonBackupFolder = { handle, errorMessage ->
-                    navigationHandler.navigate(CloudDriveNavKey(handle))
-                },
-                onNavigateToSyncs = {
-                    navigationHandler.navigate(SyncListNavKey())
-                },
-                onNavigateToNewSync = { syncType: SyncType ->
-                    navigationHandler.navigate(
-                        SyncNewFolderNavKey(
-                            syncType = syncType,
-                            isFromDeviceCenter = true
-                        )
-                    )
-                },
-                onNavigateToCameraUploads = {
-                    navigationHandler.navigate(SettingsCameraUploadsNavKey)
-                }
-            )
+        { navigationHandler, _ ->
+            deviceCenterGraph(navigationHandler)
         }
+}
+
+/**
+ * Registers the Device centre entry with the destinations that it opens.
+ */
+internal fun EntryProviderScope<NavKey>.deviceCenterGraph(navigationHandler: NavigationHandler) {
+    deviceCenterScreen(
+        navigationHandler = navigationHandler,
+        onNavigateToBackupFolder = { handle, errorMessage ->
+            navigationHandler.navigate(CloudDriveNavKey(handle))
+        },
+        onNavigateToNonBackupFolder = { handle, errorMessage ->
+            navigationHandler.navigate(CloudDriveNavKey(handle))
+        },
+        onNavigateToSyncs = {
+            navigationHandler.navigate(SyncListNavKey())
+        },
+        onNavigateToNewSync = { syncType: SyncType ->
+            navigationHandler.navigate(
+                SyncNewFolderNavKey(
+                    syncType = syncType,
+                    isFromDeviceCenter = true
+                )
+            )
+        },
+        onNavigateToCameraUploads = {
+            navigationHandler.navigate(SettingsCameraUploadsNavKey)
+        }
+    )
 }

@@ -35,6 +35,8 @@ import mega.privacy.android.feature.myaccount.presentation.achievements.util.toS
 import mega.privacy.android.feature.myaccount.presentation.achievements.util.toUnitString
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.legacy.core.ui.controls.appbar.SimpleTopAppBar
+import mega.privacy.android.navigation.contract.state.isMainNavBarRoot
+import mega.privacy.android.navigation.destination.AchievementNavKey
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_020_dark_grey
 import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_012_white_alpha_012
@@ -80,6 +82,7 @@ fun AchievementsOverviewView(
                 modifier = Modifier.testTag(AchievementsOverviewViewTestTags.TOOLBAR),
                 titleId = sharedR.string.general_section_achievements,
                 elevation = scrollState.value > 0,
+                showBackButton = !isMainNavBarRoot(AchievementNavKey::class),
                 onBackPressed = {
                     onBackPressedDispatcher?.onBackPressed()
                 }

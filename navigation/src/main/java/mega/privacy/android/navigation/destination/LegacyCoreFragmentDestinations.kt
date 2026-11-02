@@ -2,6 +2,7 @@ package mega.privacy.android.navigation.destination
 
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
+import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 
 /**
@@ -12,7 +13,7 @@ import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 data class RubbishBinNavKey(
     val handle: Long? = null,
     val highlightedNodeHandle: Long? = null,
-) : NoNodeNavKey
+) : NoNodeNavKey, MainNavItemNavKey
 
 @Serializable
 data object NotificationsNavKey : NavKey

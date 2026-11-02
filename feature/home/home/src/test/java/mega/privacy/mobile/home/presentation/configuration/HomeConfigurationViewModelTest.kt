@@ -10,7 +10,9 @@ import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.home.HomeWidgetConfiguration
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.home.MonitorHomeWidgetConfigurationUseCase
 import mega.privacy.android.domain.usecase.home.ResetHomeWidgetConfigurationsUseCase
 import mega.privacy.android.domain.usecase.home.UpdateWidgetConfigurationsUseCase
@@ -23,8 +25,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
@@ -46,9 +51,11 @@ class HomeConfigurationViewModelTest {
     private val updateWidgetConfigurationsUseCase = mock<UpdateWidgetConfigurationsUseCase>()
     private val getEnabledFlaggedItemsUseCase = mock<GetEnabledFlaggedItemsUseCase>()
     private val resetHomeWidgetConfigurationsUseCase = mock<ResetHomeWidgetConfigurationsUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
 
     @BeforeEach
     fun setUp() {
+        stubCustomisableBottomNavigationFlag(false)
         underTest = HomeConfigurationViewModel(
             widgetProviders = homeWidgetProviders,
             monitorHomeWidgetConfigurationUseCase = monitorHomeWidgetConfigurationUseCase,
@@ -56,6 +63,7 @@ class HomeConfigurationViewModelTest {
             updateWidgetConfigurationsUseCase = updateWidgetConfigurationsUseCase,
             getEnabledFlaggedItemsUseCase = getEnabledFlaggedItemsUseCase,
             resetHomeWidgetConfigurationsUseCase = resetHomeWidgetConfigurationsUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
     }
@@ -69,6 +77,7 @@ class HomeConfigurationViewModelTest {
             updateWidgetConfigurationsUseCase,
             getEnabledFlaggedItemsUseCase,
             resetHomeWidgetConfigurationsUseCase,
+            getFeatureFlagValueUseCase,
         )
     }
 
@@ -548,6 +557,52 @@ class HomeConfigurationViewModelTest {
 
             verifyNoInteractions(updateWidgetConfigurationsUseCase)
         }
+
+    @ParameterizedTest(name = "flag enabled: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that state isCustomiseNavigationEnabled matches the customisable bottom navigation flag`(
+        isEnabled: Boolean,
+    ) = runTest {
+        stubCustomisableBottomNavigationFlag(isEnabled)
+        stubEmptyConfigurations()
+        stubEmptyWidgetProviders()
+
+        underTest.state.test {
+            val actual = awaitItem() as HomeConfigurationUiState.Data
+            assertThat(actual.isCustomiseNavigationEnabled).isEqualTo(isEnabled)
+        }
+    }
+
+    @Test
+    fun `test that state isCustomiseNavigationEnabled is false when getting the flag fails`() =
+        runTest {
+            getFeatureFlagValueUseCase.stub {
+                onBlocking { invoke(ApiFeatures.CustomisableBottomNavigation) } doThrow
+                    RuntimeException("Flag failure")
+            }
+            stubEmptyConfigurations()
+            stubEmptyWidgetProviders()
+
+            underTest.state.test {
+                val actual = awaitItem() as HomeConfigurationUiState.Data
+                assertThat(actual.isCustomiseNavigationEnabled).isFalse()
+            }
+        }
+
+    private fun stubCustomisableBottomNavigationFlag(isEnabled: Boolean) {
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.CustomisableBottomNavigation) } doReturn isEnabled
+        }
+    }
+
+    private fun stubEmptyConfigurations() {
+        monitorHomeWidgetConfigurationUseCase.stub {
+            on { invoke() } doReturn flow {
+                emit(emptyList())
+                awaitCancellation()
+            }
+        }
+    }
 
     private fun stubWidget(
         identifier: String,

@@ -190,9 +190,7 @@ class MenuHiddenSectionsTest {
 
     @Test
     fun sectionRemovedFromTheNavigationBarViaCustomiseNavigationMovesToTheMenu() {
-        // The saved arrangement includes Media, so it starts on the bar. Four items are
-        // selected so that removing one keeps the selection at the allowed minimum of
-        // MinSelectableNavigationItems.
+        // The saved arrangement includes Media, so it starts on the bar.
         runBlocking {
             setNavigationItemsPreferenceUseCase(
                 NavigationItemsPreference(

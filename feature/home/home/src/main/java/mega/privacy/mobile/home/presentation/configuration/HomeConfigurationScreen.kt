@@ -43,6 +43,7 @@ import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.WidgetCustomisationChooseDefaultStartScreenMenuItemEvent
+import mega.privacy.mobile.analytics.event.WidgetCustomisationCustomiseNavigationMenuItemEvent
 import mega.privacy.mobile.analytics.event.WidgetCustomisationLastWidgetSnackbarDisplayedEvent
 import mega.privacy.mobile.analytics.event.WidgetCustomisationMoreMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.WidgetCustomisationResetToDefaultMenuItemEvent
@@ -63,6 +64,7 @@ fun HomeConfigurationScreen(
     onBack: () -> Unit,
     onResetToDefault: () -> Unit,
     onChooseDefaultStartScreen: () -> Unit,
+    onCustomiseNavigation: () -> Unit,
 ) {
     var showMenuBottomSheet by rememberSaveable { mutableStateOf(false) }
     val menuSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -134,16 +136,29 @@ fun HomeConfigurationScreen(
                                 dismissSheet(onResetToDefault)
                             },
                         )
-                        OneLineListItem(
-                            modifier = Modifier.testTag(TEST_TAG_MENU_CHOOSE_DEFAULT_START_SCREEN),
-                            text = stringResource(sharedR.string.home_configuration_screen_menu_choose_default_start_screen),
-                            onClickListener = {
-                                Analytics.tracker.trackEvent(
-                                    WidgetCustomisationChooseDefaultStartScreenMenuItemEvent
-                                )
-                                dismissSheet(onChooseDefaultStartScreen)
-                            },
-                        )
+                        if (state.isCustomiseNavigationEnabled) {
+                            OneLineListItem(
+                                modifier = Modifier.testTag(TEST_TAG_MENU_CUSTOMISE_NAVIGATION),
+                                text = stringResource(sharedR.string.settings_customise_navigation_title),
+                                onClickListener = {
+                                    Analytics.tracker.trackEvent(
+                                        WidgetCustomisationCustomiseNavigationMenuItemEvent
+                                    )
+                                    dismissSheet(onCustomiseNavigation)
+                                },
+                            )
+                        } else {
+                            OneLineListItem(
+                                modifier = Modifier.testTag(TEST_TAG_MENU_CHOOSE_DEFAULT_START_SCREEN),
+                                text = stringResource(sharedR.string.home_configuration_screen_menu_choose_default_start_screen),
+                                onClickListener = {
+                                    Analytics.tracker.trackEvent(
+                                        WidgetCustomisationChooseDefaultStartScreenMenuItemEvent
+                                    )
+                                    dismissSheet(onChooseDefaultStartScreen)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -265,3 +280,5 @@ const val TEST_TAG_WIDGET_CONFIGURATION_ITEM_TOGGLE = "widget_configuration:togg
 const val TEST_TAG_MENU_RESET_TO_DEFAULT = "widget_configuration:menu_reset_to_default"
 const val TEST_TAG_MENU_CHOOSE_DEFAULT_START_SCREEN =
     "widget_configuration:menu_choose_default_start_screen"
+const val TEST_TAG_MENU_CUSTOMISE_NAVIGATION =
+    "widget_configuration:menu_customise_navigation"

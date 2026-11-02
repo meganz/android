@@ -56,6 +56,7 @@ import mega.privacy.android.domain.usecase.setting.SetHideRecentActivityUseCase
 import mega.privacy.android.domain.usecase.setting.SetSubFolderMediaDiscoveryEnabledUseCase
 import mega.privacy.android.domain.usecase.setting.ToggleContactLinksOptionUseCase
 import mega.privacy.android.navigation.contract.MainNavItem
+import mega.privacy.android.navigation.contract.MainNavigationBarReconciler
 import mega.privacy.android.navigation.contract.PreferredSlot
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import org.junit.jupiter.api.AfterEach
@@ -221,6 +222,7 @@ class SettingsViewModelTest {
             defaultStartScreen = defaultStartScreen,
             getEnabledFlaggedItemsUseCase = getEnabledFlaggedItemsUseCase,
             monitorNavigationItemsPreferenceUseCase = monitorNavigationItemsPreferenceUseCase,
+            mainNavigationBarReconciler = MainNavigationBarReconciler(),
         )
     }
 
@@ -753,7 +755,7 @@ class SettingsViewModelTest {
     fun `test that customise navigation entry is not customised when the saved arrangement equals the default`() =
         runTest {
             stubCustomisableNavigation(
-                preference = NavigationItemsPreference(listOf("home", "drive"))
+                preference = NavigationItemsPreference(listOf("drive", "media"))
             )
 
             initViewModel(customisableNavItems)
@@ -769,8 +771,38 @@ class SettingsViewModelTest {
     fun `test that customise navigation entry is customised when the saved arrangement differs from the default`() =
         runTest {
             stubCustomisableNavigation(
-                preference = NavigationItemsPreference(listOf("drive", "home"))
+                preference = NavigationItemsPreference(listOf("media", "drive"))
             )
+
+            initViewModel(customisableNavItems)
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().navigationEntry)
+                    .isEqualTo(NavigationSettingsEntry.CustomiseNavigation(customised = true))
+            }
+        }
+
+    @Test
+    fun `test that customise navigation entry is not customised when the saved arrangement adds the pinned items to the default`() =
+        runTest {
+            stubCustomisableNavigation(
+                preference = NavigationItemsPreference(listOf("home", "drive", "media", "menu"))
+            )
+
+            initViewModel(customisableNavItems)
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().navigationEntry)
+                    .isEqualTo(NavigationSettingsEntry.CustomiseNavigation(customised = false))
+            }
+        }
+
+    @Test
+    fun `test that customise navigation entry is customised when the saved arrangement has only the pinned items`() =
+        runTest {
+            stubCustomisableNavigation(preference = NavigationItemsPreference(emptyList()))
 
             initViewModel(customisableNavItems)
             advanceUntilIdle()
@@ -815,8 +847,9 @@ class SettingsViewModelTest {
         }
 
     private val customisableNavItems = setOf(
-        navItem(itemId = "home", slot = PreferredSlot.Ordered(1)),
-        navItem(itemId = "drive", slot = PreferredSlot.Ordered(2)),
+        navItem(itemId = "home", slot = PreferredSlot.First),
+        navItem(itemId = "drive", slot = PreferredSlot.Ordered(1)),
+        navItem(itemId = "media", slot = PreferredSlot.Ordered(2)),
         navItem(itemId = "menu", slot = PreferredSlot.Last),
     )
 

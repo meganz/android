@@ -22,6 +22,8 @@ import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUse
 import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPreferenceUseCase
 import mega.privacy.android.domain.usecase.preference.SetNavigationItemsPreferenceUseCase
 import mega.privacy.android.navigation.contract.MainNavItem
+import mega.privacy.android.navigation.contract.MainNavigationBarReconciler
+import mega.privacy.android.navigation.contract.MaxOrderableMainNavItems
 import mega.privacy.android.navigation.contract.PreferredSlot
 import mega.privacy.android.navigation.contract.sortedByPreferredSlot
 import timber.log.Timber
@@ -39,10 +41,11 @@ internal class CustomiseNavigationViewModel @Inject constructor(
     getEnabledFlaggedItemsUseCase: GetEnabledFlaggedItemsUseCase,
     monitorNavigationItemsPreferenceUseCase: MonitorNavigationItemsPreferenceUseCase,
     private val setNavigationItemsPreferenceUseCase: SetNavigationItemsPreferenceUseCase,
+    private val mainNavigationBarReconciler: MainNavigationBarReconciler,
 ) : ViewModel() {
 
-    private val menuItemIds = mainNavItems
-        .filter { it.preferredSlot is PreferredSlot.Last }
+    private val pinnedItemIds = mainNavItems
+        .filter { it.preferredSlot.isPinned }
         .map { it.id }
         .toSet()
 
@@ -73,18 +76,23 @@ internal class CustomiseNavigationViewModel @Inject constructor(
         preference: NavigationItemsPreference?,
         savedEvent: StateEvent,
     ): CustomiseNavigationUiState.Data? {
-        val (lastItems, orderableItems) = enabledItems
-            .partition { it.preferredSlot is PreferredSlot.Last }
-        val menuItem = lastItems.firstOrNull() ?: run {
-            Timber.w("No pinned last navigation item found")
-            return null
-        }
-        val defaultItems = orderableItems.sortedByPreferredSlot()
-        val itemsById = orderableItems.associateBy { it.id }
-        val baseItems = preference?.orderedVisibleItemIds
-            ?.mapNotNull { itemsById[it] }
-            .orEmpty()
-            .ifEmpty { defaultItems }
+        val firstItem = enabledItems.firstOrNull { it.preferredSlot is PreferredSlot.First }
+            ?: run {
+                Timber.w("No pinned first navigation item found")
+                return null
+            }
+        val menuItem = enabledItems.firstOrNull { it.preferredSlot is PreferredSlot.Last }
+            ?: run {
+                Timber.w("No pinned last navigation item found")
+                return null
+            }
+        val orderableItems = enabledItems.filterNot { it.preferredSlot.isPinned }
+        val defaultItems = orderableItems.sortedByPreferredSlot().take(MaxOrderableMainNavItems)
+        val baseItems = mainNavigationBarReconciler(
+            enabledItems = enabledItems,
+            savedItemIds = preference?.orderedVisibleItemIds,
+            isCustomisationEnabled = true,
+        ).items.filterNot { it.preferredSlot.isPinned }
         val availableItems = (orderableItems - baseItems.toSet())
             .sortedWith(
                 compareBy(
@@ -95,6 +103,7 @@ internal class CustomiseNavigationViewModel @Inject constructor(
         return CustomiseNavigationUiState.Data(
             baseArrangement = baseItems.map { it.toUiModel() },
             availableItems = availableItems.map { it.toUiModel() },
+            firstItem = firstItem.toUiModel(),
             menuItem = menuItem.toUiModel(),
             defaultArrangementIds = defaultItems.map { it.id },
             savedEvent = savedEvent,
@@ -104,13 +113,13 @@ internal class CustomiseNavigationViewModel @Inject constructor(
     /**
      * Persists [orderedIds] as the navigation items preference.
      *
-     * The pinned Menu item is never persisted; the first id is the start screen.
+     * The pinned items are never persisted, because the navigation bar always shows them.
      */
     fun save(orderedIds: List<String>) {
         viewModelScope.launch {
             runCatching {
                 setNavigationItemsPreferenceUseCase(
-                    NavigationItemsPreference(orderedIds.filterNot { it in menuItemIds })
+                    NavigationItemsPreference(orderedIds.filterNot { it in pinnedItemIds })
                 )
             }.onSuccess {
                 savedEventChannel.send(triggered)

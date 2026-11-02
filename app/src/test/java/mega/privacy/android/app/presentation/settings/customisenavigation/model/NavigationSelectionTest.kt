@@ -34,10 +34,10 @@ class NavigationSelectionTest {
     }
 
     @Test
-    fun `test that removeNavigationItem removes the id even when at the minimum`() {
-        val actual = listOf("home", "drive", "media").removeNavigationItem("drive")
+    fun `test that removeNavigationItem removes the last id`() {
+        val actual = listOf("drive").removeNavigationItem("drive")
 
-        assertThat(actual).isEqualTo(listOf("home", "media"))
+        assertThat(actual).isEmpty()
     }
 
     @Test
@@ -48,23 +48,14 @@ class NavigationSelectionTest {
     }
 
     @Test
-    fun `test that navigationSelectionError returns TooFewItems when below the minimum`() {
-        val actual = listOf("home", "drive").navigationSelectionError()
-
-        assertThat(actual).isEqualTo(NavigationSelectionError.TooFewItems)
+    fun `test that isOverMaxNavigationItems returns true when above the maximum`() {
+        assertThat(isOverMaxNavigationItems(listOf("drive", "media", "chat", "offline"))).isTrue()
     }
 
     @Test
-    fun `test that navigationSelectionError returns TooManyItems when above the maximum`() {
-        val actual = listOf("home", "drive", "media", "chat", "offline").navigationSelectionError()
-
-        assertThat(actual).isEqualTo(NavigationSelectionError.TooManyItems)
-    }
-
-    @Test
-    fun `test that navigationSelectionError returns null when within the allowed range`() {
-        assertThat(listOf("home", "drive", "media").navigationSelectionError()).isNull()
-        assertThat(listOf("home", "drive", "media", "chat").navigationSelectionError()).isNull()
+    fun `test that isOverMaxNavigationItems returns false when at or below the maximum`() {
+        assertThat(isOverMaxNavigationItems(emptyList())).isFalse()
+        assertThat(isOverMaxNavigationItems(listOf("drive", "media", "chat"))).isFalse()
     }
 
     @Test

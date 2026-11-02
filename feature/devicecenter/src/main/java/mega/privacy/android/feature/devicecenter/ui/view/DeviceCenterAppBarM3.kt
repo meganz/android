@@ -12,6 +12,8 @@ import mega.privacy.android.feature.devicecenter.ui.model.DeviceCenterUiState
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceMenuAction
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceUINode
 import mega.privacy.android.feature.devicecenter.ui.model.OwnDeviceUINode
+import mega.privacy.android.navigation.contract.state.isMainNavBarRoot
+import mega.privacy.android.navigation.destination.DeviceCenterNavKey
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -46,9 +48,13 @@ internal fun DeviceCenterAppBarM3(
     } else {
         // Otherwise, use search-enabled AppBar
         MegaSearchTopAppBar(
-            navigationType = AppBarNavigationType.Back(
-                onNavigationIconClicked = onBackPressed
-            ),
+            navigationType = if (selectedDevice == null && isMainNavBarRoot(DeviceCenterNavKey::class)) {
+                AppBarNavigationType.None
+            } else {
+                AppBarNavigationType.Back(
+                    onNavigationIconClicked = onBackPressed
+                )
+            },
             title = selectedDevice?.name
                 ?: stringResource(R.string.device_center_top_app_bar_title),
             query = uiState.searchQuery,
