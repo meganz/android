@@ -47,13 +47,16 @@ import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.MoveDeconfiguredBackupNodesUseCase
 import mega.privacy.android.domain.usecase.node.RemoveDeconfiguredBackupNodesUseCase
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncCardProgressUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.ChangeSyncLocalRootUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncsUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.PauseSyncByUserUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.PauseSyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.RefreshSyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.RemoveFolderPairUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.ResumeSyncByUserUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.ResumeSyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.ClearSelectedMegaFolderUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.MonitorSelectedMegaFolderUseCase
@@ -106,6 +109,8 @@ internal class SyncFoldersViewModel @Inject constructor(
     private val clearSelectedMegaFolderUseCase: ClearSelectedMegaFolderUseCase,
     private val monitorSyncPauseReasonUseCase: MonitorSyncPauseReasonUseCase,
     private val monitorSyncCardProgressUseCase: MonitorSyncCardProgressUseCase,
+    private val pauseSyncByUserUseCase: PauseSyncByUserUseCase,
+    private val resumeSyncByUserUseCase: ResumeSyncByUserUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SyncFoldersUiState(persistentListOf()))
@@ -198,6 +203,13 @@ internal class SyncFoldersViewModel @Inject constructor(
                 .onFailure { Timber.e(it) }
                 .getOrDefault(false)
             _uiState.update { state -> state.copy(isExclusionsEnabled = value) }
+        }
+
+        viewModelScope.launch {
+            val value = runCatching { getFeatureFlagValueUseCase(ApiFeatures.SyncProgress) }
+                .onFailure { Timber.e(it) }
+                .getOrDefault(false)
+            _uiState.update { state -> state.copy(isSyncProgressEnabled = value) }
         }
 
         viewModelScope.launch {
@@ -473,18 +485,16 @@ internal class SyncFoldersViewModel @Inject constructor(
             }
 
             is SyncFoldersAction.PauseRunClicked -> {
+                // Read before the launch, so that the tap acts on the action that the card
+                // label showed and not on a later map.
+                val pauseAction =
+                    _uiState.value.visibleCardProgress.progressOf(action.syncUiItem)?.pauseAction
                 viewModelScope.launch {
                     runCatching {
-                        if (action.syncUiItem.status in arrayOf(
-                                SyncStatus.SYNCING,
-                                SyncStatus.SYNCED,
-                            )
-                        ) {
-                            pauseSyncUseCase(action.syncUiItem.id)
-                            setUserPausedSyncsUseCase(action.syncUiItem.id, true)
-                        } else {
-                            resumeSyncUseCase(action.syncUiItem.id)
-                            setUserPausedSyncsUseCase(action.syncUiItem.id, false)
+                        when (pauseAction) {
+                            SyncPauseAction.Pause -> pauseSyncByUserUseCase(action.syncUiItem.id)
+                            SyncPauseAction.Resume -> resumeSyncByUserUseCase(action.syncUiItem.id)
+                            null -> pauseOrResumeBySyncStatus(action.syncUiItem)
                         }
                     }.onFailure {
                         Timber.e(it)
@@ -512,6 +522,20 @@ internal class SyncFoldersViewModel @Inject constructor(
                 }
             }
 
+        }
+    }
+
+    private suspend fun pauseOrResumeBySyncStatus(syncUiItem: SyncUiItem) {
+        if (syncUiItem.status in arrayOf(
+                SyncStatus.SYNCING,
+                SyncStatus.SYNCED,
+            )
+        ) {
+            pauseSyncUseCase(syncUiItem.id)
+            setUserPausedSyncsUseCase(syncUiItem.id, true)
+        } else {
+            resumeSyncUseCase(syncUiItem.id)
+            setUserPausedSyncsUseCase(syncUiItem.id, false)
         }
     }
 

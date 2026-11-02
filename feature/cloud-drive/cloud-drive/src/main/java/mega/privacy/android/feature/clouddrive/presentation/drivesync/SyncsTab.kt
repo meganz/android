@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.feature.sync.navigation.ManageSyncExclusionsNavKey
+import mega.privacy.android.feature.sync.navigation.SyncProgressNavKey
 import mega.privacy.android.feature.sync.ui.synclist.SyncListFabState
 import mega.privacy.android.feature.sync.ui.synclist.SyncListRoute
 import mega.privacy.android.feature_flags.AppFeatures
@@ -61,6 +62,9 @@ internal fun SyncsTab(
         },
         onExclusionsClicked = { syncId, localRoot ->
             navigationHandler.navigate(ManageSyncExclusionsNavKey(syncId, localRoot))
+        },
+        onOpenSyncProgress = { syncId, initialTab ->
+            navigationHandler.navigate(SyncProgressNavKey(syncId, initialTab))
         },
         onCameraUploadsSettingsClicked = {
             navigationHandler.navigate(SettingsCameraUploadsNavKey)

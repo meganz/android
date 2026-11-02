@@ -40,7 +40,11 @@ import mega.privacy.android.feature.sync.R
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
+import mega.privacy.android.feature.sync.navigation.SyncProgressInitialTab
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 import mega.privacy.android.feature.sync.ui.synclist.BOTTOM_PADDING
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersAction.CardExpanded
@@ -73,6 +77,9 @@ internal fun SyncFoldersScreen(
     onLocalFolderSelected: (SyncUiItem, Uri) -> Unit = { _, _ -> },
     isExclusionsEnabled: Boolean = false,
     onExclusionsClicked: (SyncUiItem) -> Unit = {},
+    cardProgress: ImmutableMap<Long, SyncCardProgress> = persistentMapOf(),
+    isSyncProgressEnabled: Boolean = false,
+    onOpenSyncProgress: (syncId: Long, initialTab: SyncProgressInitialTab) -> Unit = { _, _ -> },
 ) {
     Box(
         modifier = modifier.fillMaxSize()
@@ -128,6 +135,14 @@ internal fun SyncFoldersScreen(
                         onLocalFolderSelected = onLocalFolderSelected,
                         isExclusionsEnabled = isExclusionsEnabled,
                         onExclusionsClicked = onExclusionsClicked,
+                        progress = cardProgress.progressOf(syncUiItems[itemIndex]),
+                        isSyncProgressEnabled = isSyncProgressEnabled,
+                        onProgressPanelClicked = {
+                            onOpenSyncProgress(it.id, SyncProgressInitialTab.Active)
+                        },
+                        onReviewIssuesClicked = {
+                            onOpenSyncProgress(it.id, SyncProgressInitialTab.Issues)
+                        },
                     )
                 }
             }

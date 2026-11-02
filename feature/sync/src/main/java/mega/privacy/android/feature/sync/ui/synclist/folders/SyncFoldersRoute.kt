@@ -14,6 +14,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.feature.sync.navigation.SyncProgressInitialTab
 import mega.privacy.android.feature.sync.ui.stopbackup.StopBackupConfirmationDialog
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersAction.OnRemoveFolderDialogDismissed
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersAction.OnRemoveSyncFolderDialogConfirmed
@@ -35,6 +36,7 @@ internal fun SyncFoldersRoute(
     issuesInfoClicked: () -> Unit,
     onOpenMegaFolderClicked: (handle: Long) -> Unit,
     onExclusionsClicked: (syncId: Long, localRoot: UriPath) -> Unit,
+    onOpenSyncProgress: (syncId: Long, initialTab: SyncProgressInitialTab) -> Unit,
     onCameraUploadsSettingsClicked: () -> Unit,
     onAction: (SyncFoldersAction) -> Unit,
     uiState: SyncFoldersUiState,
@@ -88,6 +90,9 @@ internal fun SyncFoldersRoute(
         onExclusionsClicked = { sync ->
             onExclusionsClicked(sync.id, sync.uriPath)
         },
+        cardProgress = uiState.visibleCardProgress,
+        isSyncProgressEnabled = uiState.isSyncProgressEnabled,
+        onOpenSyncProgress = onOpenSyncProgress,
     )
 
     uiState.syncUiItemToRemove?.let { syncUiItemToRemove ->

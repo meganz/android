@@ -53,13 +53,16 @@ import mega.privacy.android.feature.sync.domain.entity.SyncStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncCardProgressUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.ChangeSyncLocalRootUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncsUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.PauseSyncByUserUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.PauseSyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.RefreshSyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.RemoveFolderPairUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.ResumeSyncByUserUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.ResumeSyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.ClearSelectedMegaFolderUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.MonitorSelectedMegaFolderUseCase
@@ -83,6 +86,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -130,6 +134,8 @@ internal class SyncFoldersViewModelTest {
     private val clearSelectedMegaFolderUseCase: ClearSelectedMegaFolderUseCase = mock()
     private val monitorSyncPauseReasonUseCase: MonitorSyncPauseReasonUseCase = mock()
     private val monitorSyncCardProgressUseCase: MonitorSyncCardProgressUseCase = mock()
+    private val pauseSyncByUserUseCase: PauseSyncByUserUseCase = mock()
+    private val resumeSyncByUserUseCase: ResumeSyncByUserUseCase = mock()
     private lateinit var underTest: SyncFoldersViewModel
 
     private val folderPairs = listOf(
@@ -250,6 +256,8 @@ internal class SyncFoldersViewModelTest {
             monitorSyncPauseReasonUseCase,
             getFeatureFlagValueUseCase,
             monitorSyncCardProgressUseCase,
+            pauseSyncByUserUseCase,
+            resumeSyncByUserUseCase,
         )
     }
 
@@ -809,13 +817,191 @@ internal class SyncFoldersViewModelTest {
             assertThat(state.syncUiItems).isEqualTo(syncUiItems)
         }
 
-    private fun cardProgress() = SyncCardProgress(
-        status = SyncCardStatus.Updating,
+    @Test
+    fun `test that init enables the sync progress cards when the SyncProgress flag is on`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SyncProgress)).thenReturn(true)
+            initViewModel()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().isSyncProgressEnabled).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that init hides the sync progress cards when the SyncProgress flag is off`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SyncProgress)).thenReturn(false)
+            initViewModel()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().isSyncProgressEnabled).isFalse()
+            }
+        }
+
+    @Test
+    fun `test that init hides the sync progress cards when the SyncProgress flag read throws`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SyncProgress))
+                .thenThrow(RuntimeException("flag unavailable"))
+            initViewModel()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.isSyncProgressEnabled).isFalse()
+                assertThat(state.syncUiItems).isEqualTo(syncUiItems)
+            }
+        }
+
+    @Test
+    fun `test that pause run clicked pauses a sync through the user pause use case when the card offers pause`() =
+        runTest {
+            stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(pauseSyncByUserUseCase(3L)).thenReturn(true)
+            initViewModel()
+
+            underTest.handleAction(
+                SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING))
+            )
+
+            verify(pauseSyncByUserUseCase).invoke(3L)
+            verifyNoInteractions(pauseSyncUseCase, setUserPausedSyncsUseCase, resumeSyncByUserUseCase)
+        }
+
+    @Test
+    fun `test that pause run clicked resumes a sync through the user resume use case when the card offers resume`() =
+        runTest {
+            stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Resume)))
+            whenever(resumeSyncByUserUseCase(3L)).thenReturn(true)
+            initViewModel()
+
+            underTest.handleAction(
+                SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.PAUSED))
+            )
+
+            verify(resumeSyncByUserUseCase).invoke(3L)
+            verifyNoInteractions(resumeSyncUseCase, setUserPausedSyncsUseCase, pauseSyncByUserUseCase)
+        }
+
+    @Test
+    fun `test that pause run clicked marks a sync that only a condition pauses instead of resuming it`() =
+        runTest {
+            stubSyncProgress(
+                mapOf(
+                    3L to cardProgress(
+                        action = SyncPauseAction.Pause,
+                        status = SyncCardStatus.Paused(
+                            SyncPauseCause.Condition(SyncPauseReason.NoWifi)
+                        ),
+                    )
+                )
+            )
+            whenever(pauseSyncByUserUseCase(3L)).thenReturn(true)
+            initViewModel()
+
+            underTest.handleAction(
+                SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.PAUSED))
+            )
+
+            verify(pauseSyncByUserUseCase).invoke(3L)
+            verify(resumeSyncUseCase, never()).invoke(any())
+            verify(resumeSyncByUserUseCase, never()).invoke(any())
+        }
+
+    @Test
+    fun `test that pause run clicked uses the old rule when the flag is off`() = runTest {
+        stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Resume)), isEnabled = false)
+        initViewModel()
+
+        underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+
+        verify(pauseSyncUseCase).invoke(3L)
+        verify(setUserPausedSyncsUseCase).invoke(3L, true)
+        verifyNoInteractions(pauseSyncByUserUseCase, resumeSyncByUserUseCase)
+    }
+
+    @Test
+    fun `test that pause run clicked uses the old rule when the card has no progress yet`() =
+        runTest {
+            stubSyncProgress(emptyMap())
+            initViewModel()
+
+            underTest.handleAction(
+                SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.PAUSED))
+            )
+
+            verify(resumeSyncUseCase).invoke(3L)
+            verify(setUserPausedSyncsUseCase).invoke(3L, false)
+            verifyNoInteractions(pauseSyncByUserUseCase, resumeSyncByUserUseCase)
+        }
+
+    @Test
+    fun `test that pause run clicked uses the old rule when only another sync has progress`() =
+        runTest {
+            stubSyncProgress(mapOf(4L to cardProgress(SyncPauseAction.Resume)))
+            initViewModel()
+
+            underTest.handleAction(
+                SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING))
+            )
+
+            verify(pauseSyncUseCase).invoke(3L)
+            verify(setUserPausedSyncsUseCase).invoke(3L, true)
+            verifyNoInteractions(pauseSyncByUserUseCase, resumeSyncByUserUseCase)
+        }
+
+    @Test
+    fun `test that pause run clicked keeps the state when the user pause use case throws`() =
+        runTest {
+            stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(pauseSyncByUserUseCase(3L)).thenThrow(RuntimeException("pause failed"))
+            initViewModel()
+            val before = underTest.uiState.value.syncUiItems
+
+            underTest.handleAction(
+                SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING))
+            )
+
+            verify(pauseSyncByUserUseCase).invoke(3L)
+            assertThat(underTest.uiState.value.syncUiItems).isEqualTo(before)
+        }
+
+    @Test
+    fun `test that card expanded still expands the card when the sync progress flag is on`() =
+        runTest {
+            stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            initViewModel()
+
+            underTest.handleAction(SyncFoldersAction.CardExpanded(syncUiItems.first(), true))
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.isSyncProgressEnabled).isTrue()
+                assertThat(state.syncUiItems.first { it.id == 3L }.expanded).isTrue()
+            }
+        }
+
+    private suspend fun stubSyncProgress(
+        cardProgress: Map<Long, SyncCardProgress>,
+        isEnabled: Boolean = true,
+    ) {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SyncProgress)).thenReturn(isEnabled)
+        whenever(monitorSyncCardProgressUseCase()).thenReturn(flow {
+            emit(cardProgress)
+            awaitCancellation()
+        })
+    }
+
+    private fun cardProgress(
+        action: SyncPauseAction = SyncPauseAction.Pause,
+        status: SyncCardStatus = SyncCardStatus.Updating,
+    ) = SyncCardProgress(
+        status = status,
         percent = 42,
         itemsLeft = 7,
         uploadSpeed = 300L,
         downloadSpeed = null,
-        pauseAction = SyncPauseAction.Pause,
+        pauseAction = action,
     )
 
     private fun getSyncUiItem(status: SyncStatus): SyncUiItem = SyncUiItem(
@@ -869,6 +1055,8 @@ internal class SyncFoldersViewModelTest {
             clearSelectedMegaFolderUseCase = clearSelectedMegaFolderUseCase,
             monitorSyncPauseReasonUseCase = monitorSyncPauseReasonUseCase,
             monitorSyncCardProgressUseCase = monitorSyncCardProgressUseCase,
+            pauseSyncByUserUseCase = pauseSyncByUserUseCase,
+            resumeSyncByUserUseCase = resumeSyncByUserUseCase,
         )
     }
 }

@@ -14,6 +14,7 @@ import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.feature.sync.navigation.SyncProgressInitialTab
 import mega.privacy.android.feature.sync.ui.SyncIssueNotificationViewModel
 import mega.privacy.android.feature.sync.ui.model.StalledIssueUiItem
 import mega.privacy.android.feature.sync.ui.synclist.SyncChip.SOLVED_ISSUES
@@ -51,6 +52,8 @@ import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
  * @param onOpenMegaFolderClicked Callback invoked when the user clicks to open a specific Mega folder.
  * @param onExclusionsClicked Callback invoked when the user opens the exclusions of a specific sync.
  * @param onStalledIssueMoreClicked Callback invoked with the id of the stalled issue whose resolution options were requested.
+ * @param onOpenSyncProgress Callback invoked with the sync id and the tab to open when the user
+ * taps the progress panel (Active) or "Review issues" (Issues) of a sync card.
  * @param fabState Shared with the [SyncListTabFab] the host places in its scaffold when [isInCloudDrive] is true.
  */
 @Composable
@@ -64,6 +67,7 @@ fun SyncListRoute(
     onOpenMegaFolderClicked: (Long) -> Unit,
     onExclusionsClicked: (syncId: Long, localRoot: UriPath) -> Unit,
     onStalledIssueMoreClicked: (issueId: String) -> Unit,
+    onOpenSyncProgress: (syncId: Long, initialTab: SyncProgressInitialTab) -> Unit,
     isInCloudDrive: Boolean = false,
     onSyncSettingsClicked: (() -> Unit)? = null,
     selectedChip: SyncChip = SyncChip.SYNC_FOLDERS,
@@ -92,6 +96,7 @@ fun SyncListRoute(
         fabState = fabState,
         onFabExpanded = onFabExpanded,
         onStalledIssueMoreClicked = onStalledIssueMoreClicked,
+        onOpenSyncProgress = onOpenSyncProgress,
     )
 }
 
@@ -119,6 +124,7 @@ internal fun SyncListRoute(
     syncSolvedIssuesViewModel: SyncSolvedIssuesViewModel,
     syncIssueNotificationViewModel: SyncIssueNotificationViewModel,
     onStalledIssueMoreClicked: (issueId: String) -> Unit,
+    onOpenSyncProgress: (syncId: Long, initialTab: SyncProgressInitialTab) -> Unit,
     onSyncSettingsClicked: (() -> Unit)? = null,
     isInCloudDrive: Boolean = false,
     viewModel: SyncListViewModel = hiltViewModel(),
@@ -139,6 +145,7 @@ internal fun SyncListRoute(
             onSelectStopBackupDestinationClicked = onSelectStopBackupDestinationClicked,
             onOpenMegaFolderClicked = onOpenMegaFolderClicked,
             onExclusionsClicked = onExclusionsClicked,
+            onOpenSyncProgress = onOpenSyncProgress,
             onCameraUploadsSettingsClicked = onCameraUploadsSettingsClicked,
             moreClicked = { stalledIssueItem -> onStalledIssueMoreClicked(stalledIssueItem.id) },
             issuesInfoClicked = onIssuesInfoClicked,
@@ -216,6 +223,7 @@ private fun SelectedChipScreen(
     onSelectStopBackupDestinationClicked: (String?) -> Unit,
     onOpenMegaFolderClicked: (handle: Long) -> Unit,
     onExclusionsClicked: (syncId: Long, localRoot: UriPath) -> Unit,
+    onOpenSyncProgress: (syncId: Long, initialTab: SyncProgressInitialTab) -> Unit,
     onCameraUploadsSettingsClicked: () -> Unit,
     moreClicked: (StalledIssueUiItem) -> Unit,
     issuesInfoClicked: () -> Unit,
@@ -238,6 +246,7 @@ private fun SelectedChipScreen(
                 deviceName = deviceName,
                 onOpenMegaFolderClicked = onOpenMegaFolderClicked,
                 onExclusionsClicked = onExclusionsClicked,
+                onOpenSyncProgress = onOpenSyncProgress,
                 onCameraUploadsSettingsClicked = onCameraUploadsSettingsClicked,
             )
         }

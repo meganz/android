@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.ui
 
 import androidx.activity.ComponentActivity
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
@@ -30,6 +31,10 @@ import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.sync.R
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
+import mega.privacy.android.feature.sync.navigation.SyncProgressInitialTab
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 import mega.privacy.android.feature.sync.ui.synclist.SOLVED_ISSUES_CHIP_TEST_TAG
 import mega.privacy.android.feature.sync.ui.synclist.STALLED_ISSUES_CHIP_TEST_TAG
@@ -45,6 +50,8 @@ import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersUiState
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersViewModel
 import mega.privacy.android.feature.sync.ui.synclist.folders.TEST_TAG_SYNC_LIST_SCREEN_FAB
 import mega.privacy.android.feature.sync.ui.synclist.solvedissues.SyncSolvedIssuesState
+import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_CARD_PROGRESS_PANEL
+import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_CARD_REVIEW_ISSUES
 import mega.privacy.android.feature.sync.ui.synclist.solvedissues.SyncSolvedIssuesViewModel
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIssuesState
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIssuesViewModel
@@ -124,7 +131,9 @@ internal class SyncListRouteTest {
         whenever(syncIssueNotificationViewModel.state).thenReturn(syncMonitorState)
     }
 
-    private fun setComposeContent() {
+    private fun setComposeContent(
+        onOpenSyncProgress: (Long, SyncProgressInitialTab) -> Unit = { _, _ -> },
+    ) {
         composeTestRule.setContent {
             SyncListRoute(
                 viewModel = viewModel,
@@ -140,6 +149,7 @@ internal class SyncListRouteTest {
                 onSyncSettingsClicked = {},
                 onOpenMegaFolderClicked = {},
                 onExclusionsClicked = { _, _ -> },
+                onOpenSyncProgress = onOpenSyncProgress,
                 onCameraUploadsSettingsClicked = {},
                 onStalledIssueMoreClicked = {},
             )
@@ -260,6 +270,7 @@ internal class SyncListRouteTest {
                     onSyncSettingsClicked = {},
                     onOpenMegaFolderClicked = {},
                     onExclusionsClicked = { _, _ -> },
+                    onOpenSyncProgress = { _, _ -> },
                     onCameraUploadsSettingsClicked = {},
                     onStalledIssueMoreClicked = {},
                 )
@@ -351,6 +362,7 @@ internal class SyncListRouteTest {
                         onSyncSettingsClicked = {},
                         onOpenMegaFolderClicked = {},
                         onExclusionsClicked = { _, _ -> },
+                        onOpenSyncProgress = { _, _ -> },
                         onCameraUploadsSettingsClicked = {},
                         onStalledIssueMoreClicked = {},
                         fabState = fabState,
@@ -475,6 +487,47 @@ internal class SyncListRouteTest {
         assertThat(snackbar.bottom.value).isAtMost(fab.top.value)
     }
 
+    @Test
+    fun `test that the list route reports the sync id and the Active tab when the progress panel is tapped`() {
+        stubProgressCard(SyncCardStatus.Updating)
+        val opened = mutableListOf<Pair<Long, SyncProgressInitialTab>>()
+        setComposeContent(onOpenSyncProgress = { syncId, tab -> opened += syncId to tab })
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_PROGRESS_PANEL).performClick()
+
+        assertThat(opened).containsExactly(1L to SyncProgressInitialTab.Active)
+    }
+
+    @Test
+    fun `test that the list route reports the sync id and the Issues tab when review issues is tapped`() {
+        stubProgressCard(SyncCardStatus.CantSync(3))
+        val opened = mutableListOf<Pair<Long, SyncProgressInitialTab>>()
+        setComposeContent(onOpenSyncProgress = { syncId, tab -> opened += syncId to tab })
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_REVIEW_ISSUES).performClick()
+
+        assertThat(opened).containsExactly(1L to SyncProgressInitialTab.Issues)
+    }
+
+    private fun stubProgressCard(status: SyncCardStatus) {
+        whenever(syncFoldersUiState.value).thenReturn(
+            SyncFoldersUiState(
+                syncUiItems = synUiItems.toImmutableList(),
+                isSyncProgressEnabled = true,
+                cardProgress = persistentMapOf(
+                    1L to SyncCardProgress(
+                        status = status,
+                        percent = 42,
+                        itemsLeft = 172,
+                        uploadSpeed = null,
+                        downloadSpeed = null,
+                        pauseAction = SyncPauseAction.Pause,
+                    )
+                ),
+            )
+        )
+    }
+
     private fun setComposeContentWithDisposeSwitch() = mutableStateOf(true).also { switch ->
         composeTestRule.setContent {
             if (switch.value) {
@@ -492,6 +545,7 @@ internal class SyncListRouteTest {
                     onSyncSettingsClicked = {},
                     onOpenMegaFolderClicked = {},
                     onExclusionsClicked = { _, _ -> },
+                    onOpenSyncProgress = { _, _ -> },
                     onCameraUploadsSettingsClicked = {},
                     onStalledIssueMoreClicked = {},
                 )

@@ -99,6 +99,9 @@ fun EntryProviderScope<NavKey>.syncScreens(
                 onExclusionsClicked = { syncId, localRoot ->
                     navigationHandler.navigate(ManageSyncExclusionsNavKey(syncId, localRoot))
                 },
+                onOpenSyncProgress = { syncId, initialTab ->
+                    navigationHandler.navigate(SyncProgressNavKey(syncId, initialTab))
+                },
                 onCameraUploadsSettingsClicked = {
                     navigationHandler.navigate(SettingsCameraUploadsNavKey)
                 },

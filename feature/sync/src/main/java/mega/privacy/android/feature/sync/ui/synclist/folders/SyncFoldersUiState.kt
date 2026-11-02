@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
+import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
@@ -26,7 +27,22 @@ internal data class SyncFoldersUiState(
      * The card progress by sync id; a sync without an entry keeps the status of its [SyncUiItem].
      */
     val cardProgress: ImmutableMap<Long, SyncCardProgress> = persistentMapOf(),
+    val isSyncProgressEnabled: Boolean = false,
 ) {
     val isWarningBannerDisplayed =
         (syncUiItems.isNotEmpty() && isLowBatteryLevel) || isStorageOverQuota
+
+    /** The card progress that the cards may draw. It is empty while the flag is off. */
+    val visibleCardProgress: ImmutableMap<Long, SyncCardProgress>
+        get() = if (isSyncProgressEnabled) cardProgress else persistentMapOf()
 }
+
+/**
+ * Returns the progress of [sync], or null when its card keeps the old status and pause rule. The
+ * map holds SDK syncs only, so a Camera Uploads or Media Uploads card has no entry. The type check
+ * keeps that true if the SDK list ever includes such a backup.
+ */
+internal fun Map<Long, SyncCardProgress>.progressOf(sync: SyncUiItem): SyncCardProgress? =
+    this[sync.id].takeIf {
+        sync.syncType == SyncType.TYPE_TWOWAY || sync.syncType == SyncType.TYPE_BACKUP
+    }

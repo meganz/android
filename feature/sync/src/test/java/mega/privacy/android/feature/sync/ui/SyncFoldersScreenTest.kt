@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.sync.ui
 
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -20,10 +22,15 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
+import mega.privacy.android.feature.sync.navigation.SyncProgressInitialTab
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 import mega.privacy.android.feature.sync.ui.stopbackup.STOP_BACKUP_CONFIRMATION_DIALOG_BODY_TEST_TAG
 import mega.privacy.android.feature.sync.ui.stopbackup.StopBackupConfirmationDialogBody
 import mega.privacy.android.feature.sync.ui.synclist.folders.STOP_SYNC_CONFIRM_DIALOG_TEST_TAG
+import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersAction
 import mega.privacy.android.feature.sync.ui.synclist.folders.StopSyncConfirmDialog
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersRoute
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersScreen
@@ -35,6 +42,8 @@ import mega.privacy.android.feature.sync.ui.synclist.folders.TEST_TAG_SYNC_LIST_
 import mega.privacy.android.feature.sync.ui.synclist.folders.TEST_TAG_SYNC_LIST_SCREEN_LOADING_STATE
 import mega.privacy.android.feature.sync.ui.views.TAG_SYNC_LIST_SCREEN_NO_ITEMS
 import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_CARD_EXCLUSIONS
+import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_CARD_PROGRESS_PANEL
+import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_CARD_REVIEW_ISSUES
 import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_ITEM_VIEW
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.resources.R as sharedResR
@@ -93,6 +102,7 @@ class SyncFoldersScreenTest {
                 issuesInfoClicked = {},
                 onOpenMegaFolderClicked = {},
                 onExclusionsClicked = { _, _ -> },
+                onOpenSyncProgress = { _, _ -> },
                 onCameraUploadsSettingsClicked = {},
                 uiState = syncFoldersUiState,
                 deviceName = "Device Name",
@@ -121,6 +131,7 @@ class SyncFoldersScreenTest {
                 deviceName = "Device Name",
                 onOpenMegaFolderClicked = {},
                 onExclusionsClicked = { _, _ -> },
+                onOpenSyncProgress = { _, _ -> },
                 onCameraUploadsSettingsClicked = {},
             )
         }
@@ -154,6 +165,7 @@ class SyncFoldersScreenTest {
                 deviceName = "Device Name",
                 onOpenMegaFolderClicked = {},
                 onExclusionsClicked = { _, _ -> },
+                onOpenSyncProgress = { _, _ -> },
                 onCameraUploadsSettingsClicked = {},
             )
         }
@@ -391,38 +403,139 @@ class SyncFoldersScreenTest {
         assertThat(reported).isEqualTo(EXCLUSIONS_SYNC_ID to UriPath(EXCLUSIONS_LOCAL_ROOT))
     }
 
+    @Test
+    fun `test that the route opens the progress screen on the Active tab when the progress panel is tapped`() {
+        val opened = mutableListOf<Pair<Long, SyncProgressInitialTab>>()
+        setRouteContent(
+            isSyncProgressEnabled = true,
+            cardProgress = persistentMapOf(EXCLUSIONS_SYNC_ID to progress(SyncCardStatus.Updating)),
+            onOpenSyncProgress = { syncId, tab -> opened += syncId to tab },
+        )
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_PROGRESS_PANEL).performClick()
+
+        assertThat(opened).containsExactly(EXCLUSIONS_SYNC_ID to SyncProgressInitialTab.Active)
+    }
+
+    @Test
+    fun `test that the route opens the progress screen on the Issues tab when review issues is tapped`() {
+        val opened = mutableListOf<Pair<Long, SyncProgressInitialTab>>()
+        setRouteContent(
+            isSyncProgressEnabled = true,
+            cardProgress = persistentMapOf(EXCLUSIONS_SYNC_ID to progress(SyncCardStatus.CantSync(3))),
+            onOpenSyncProgress = { syncId, tab -> opened += syncId to tab },
+        )
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_REVIEW_ISSUES).performClick()
+
+        assertThat(opened).containsExactly(EXCLUSIONS_SYNC_ID to SyncProgressInitialTab.Issues)
+    }
+
+    @Test
+    fun `test that the route draws no progress panel when the sync progress flag is off`() {
+        setRouteContent(
+            isSyncProgressEnabled = false,
+            cardProgress = persistentMapOf(EXCLUSIONS_SYNC_ID to progress(SyncCardStatus.CantSync(3))),
+        )
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_PROGRESS_PANEL).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_REVIEW_ISSUES).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the route draws no progress panel for a card without a progress entry`() {
+        val opened = mutableListOf<Pair<Long, SyncProgressInitialTab>>()
+        setRouteContent(
+            isSyncProgressEnabled = true,
+            onOpenSyncProgress = { syncId, tab -> opened += syncId to tab },
+        )
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_PROGRESS_PANEL).assertDoesNotExist()
+        assertThat(opened).isEmpty()
+    }
+
+    @Test
+    fun `test that the route draws no progress panel for a camera uploads card`() {
+        setRouteContent(
+            isSyncProgressEnabled = true,
+            cardProgress = persistentMapOf(EXCLUSIONS_SYNC_ID to progress(SyncCardStatus.Updating)),
+            syncType = SyncType.TYPE_CAMERA_UPLOADS,
+        )
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_PROGRESS_PANEL).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that tapping the card name still expands the card when the progress panel is drawn`() {
+        val actions = mutableListOf<SyncFoldersAction>()
+        val opened = mutableListOf<Pair<Long, SyncProgressInitialTab>>()
+        setRouteContent(
+            isSyncProgressEnabled = true,
+            cardProgress = persistentMapOf(EXCLUSIONS_SYNC_ID to progress(SyncCardStatus.Updating)),
+            expanded = false,
+            onOpenSyncProgress = { syncId, tab -> opened += syncId to tab },
+            onAction = { actions += it },
+        )
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_PROGRESS_PANEL).assertExists()
+
+        composeTestRule.onNodeWithText("Folder name", useUnmergedTree = true).performClick()
+
+        val expanded = actions.filterIsInstance<SyncFoldersAction.CardExpanded>().single()
+        assertThat(expanded.syncUiItem.id).isEqualTo(EXCLUSIONS_SYNC_ID)
+        assertThat(expanded.expanded).isTrue()
+        assertThat(opened).isEmpty()
+    }
+
+    private fun progress(status: SyncCardStatus) = SyncCardProgress(
+        status = status,
+        percent = 42,
+        itemsLeft = 172,
+        uploadSpeed = 4_404_019L,
+        downloadSpeed = null,
+        pauseAction = SyncPauseAction.Pause,
+    )
+
     private fun setRouteContent(
-        isExclusionsEnabled: Boolean,
+        isExclusionsEnabled: Boolean = false,
         onExclusionsClicked: (Long, UriPath) -> Unit = { _, _ -> },
+        isSyncProgressEnabled: Boolean = false,
+        cardProgress: ImmutableMap<Long, SyncCardProgress> = persistentMapOf(),
+        syncType: SyncType = SyncType.TYPE_TWOWAY,
+        expanded: Boolean = true,
+        onOpenSyncProgress: (Long, SyncProgressInitialTab) -> Unit = { _, _ -> },
+        onAction: (SyncFoldersAction) -> Unit = viewModel::handleAction,
     ) {
         val uiState = SyncFoldersUiState(
             syncUiItems = persistentListOf(
                 SyncUiItem(
                     id = EXCLUSIONS_SYNC_ID,
-                    syncType = SyncType.TYPE_TWOWAY,
+                    syncType = syncType,
                     folderPairName = "Folder name",
                     status = SyncStatus.SYNCING,
                     hasStalledIssues = false,
                     deviceStoragePath = "Folder name",
                     megaStoragePath = "Folder name",
                     megaStorageNodeId = NodeId(9999L),
-                    expanded = true,
+                    expanded = expanded,
                     uriPath = UriPath(EXCLUSIONS_LOCAL_ROOT),
                 )
             ),
             isExclusionsEnabled = isExclusionsEnabled,
+            cardProgress = cardProgress,
+            isSyncProgressEnabled = isSyncProgressEnabled,
         )
         whenever(state.value).thenReturn(uiState)
         whenever(viewModel.uiState).thenReturn(state)
         composeTestRule.setContent {
             SyncFoldersRoute(
-                onAction = viewModel::handleAction,
+                onAction = onAction,
                 onSelectStopBackupDestinationClicked = {},
                 onAddNewSyncClicked = {},
                 onAddNewBackupClicked = {},
                 issuesInfoClicked = {},
                 onOpenMegaFolderClicked = {},
                 onExclusionsClicked = onExclusionsClicked,
+                onOpenSyncProgress = onOpenSyncProgress,
                 onCameraUploadsSettingsClicked = {},
                 uiState = uiState,
                 deviceName = "Device Name",
