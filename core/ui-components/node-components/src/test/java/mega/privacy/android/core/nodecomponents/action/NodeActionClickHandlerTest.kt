@@ -49,13 +49,17 @@ import mega.privacy.android.core.nodecomponents.action.clickhandler.UnhideAction
 import mega.privacy.android.core.nodecomponents.action.clickhandler.VerifyActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.VersionsActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.ViewInFolderActionClickHandler
+import mega.privacy.android.core.nodecomponents.action.download.CloudNodeDownloadStrategy
 import mega.privacy.android.core.nodecomponents.action.info.FileNodeInfoOpener
 import mega.privacy.android.core.nodecomponents.action.info.OfflineNodeInfoOpener
+import mega.privacy.android.core.nodecomponents.action.savetomega.CloudNodeSaveToMegaStrategy
 import mega.privacy.android.core.nodecomponents.action.share.CloudNodeShareStrategy
 import mega.privacy.android.core.nodecomponents.action.share.OfflineNodeShareStrategy
 import mega.privacy.android.core.nodecomponents.action.share.ShareIntentLauncher
 import mega.privacy.android.core.nodecomponents.action.share.ZipFileNodeShareStrategy
+import mega.privacy.android.core.nodecomponents.di.NodeDownloadStrategyModule
 import mega.privacy.android.core.nodecomponents.di.NodeInfoOpenerModule
+import mega.privacy.android.core.nodecomponents.di.NodeSaveToMegaStrategyModule
 import mega.privacy.android.core.nodecomponents.di.NodeShareStrategyModule
 import mega.privacy.android.core.nodecomponents.dialog.delete.MoveToRubbishOrDeleteDialogArgs
 import mega.privacy.android.core.nodecomponents.dialog.leaveshare.LeaveShareDialogNavKey
@@ -544,7 +548,7 @@ class NodeActionClickHandlerTest {
         whenever(mockViewModel.uiState).thenReturn(
             MutableStateFlow(NodeActionState(isLoggedIn = true, isCloudExplorerAvailable = true))
         )
-        val action = SaveToMegaActionClickHandler()
+        val action = saveToMegaActionClickHandler()
         val menuAction = mock<SaveToMegaMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
@@ -558,7 +562,7 @@ class NodeActionClickHandlerTest {
         whenever(mockViewModel.uiState).thenReturn(
             MutableStateFlow(NodeActionState(isLoggedIn = true, isCloudExplorerAvailable = true))
         )
-        val action = SaveToMegaActionClickHandler()
+        val action = saveToMegaActionClickHandler()
         val menuAction = mock<SaveToMegaMenuAction>()
         val nodes = listOf(mockFileNode, mockFolderNode)
 
@@ -572,7 +576,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test SaveToMegaAction canHandle returns true for SaveToMegaMenuAction`() {
-        val action = SaveToMegaActionClickHandler()
+        val action = saveToMegaActionClickHandler()
         val menuAction = mock<SaveToMegaMenuAction>()
 
         assertThat(action.canHandle(menuAction)).isTrue()
@@ -583,7 +587,7 @@ class NodeActionClickHandlerTest {
         whenever(mockViewModel.uiState).thenReturn(
             MutableStateFlow(NodeActionState(isLoggedIn = true))
         )
-        val action = SaveToMegaActionClickHandler()
+        val action = saveToMegaActionClickHandler()
         val menuAction = mock<SaveToMegaMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
@@ -597,7 +601,7 @@ class NodeActionClickHandlerTest {
         whenever(mockViewModel.uiState).thenReturn(
             MutableStateFlow(NodeActionState(isLoggedIn = false))
         )
-        val action = SaveToMegaActionClickHandler()
+        val action = saveToMegaActionClickHandler()
         val menuAction = mock<SaveToMegaMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
@@ -612,7 +616,7 @@ class NodeActionClickHandlerTest {
         whenever(mockViewModel.uiState).thenReturn(
             MutableStateFlow(NodeActionState(isLoggedIn = true))
         )
-        val action = SaveToMegaActionClickHandler()
+        val action = saveToMegaActionClickHandler()
         val menuAction = mock<SaveToMegaMenuAction>()
         val publicNode = mock<PublicLinkFile> {
             on { id } doReturn NodeId(789L)
@@ -633,7 +637,7 @@ class NodeActionClickHandlerTest {
         whenever(mockViewModel.uiState).thenReturn(
             MutableStateFlow(NodeActionState(isLoggedIn = true))
         )
-        val action = SaveToMegaActionClickHandler()
+        val action = saveToMegaActionClickHandler()
         val menuAction = mock<SaveToMegaMenuAction>()
         val publicNode = mock<PublicLinkFile> {
             on { id } doReturn NodeId(789L)
@@ -868,7 +872,7 @@ class NodeActionClickHandlerTest {
     // DownloadAction Tests
     @Test
     fun `test DownloadAction canHandle returns true for DownloadMenuAction`() {
-        val action = DownloadActionClickHandler()
+        val action = downloadActionClickHandler()
         val menuAction = mock<DownloadMenuAction>()
 
         assertThat(action.canHandle(menuAction)).isTrue()
@@ -876,7 +880,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test DownloadAction single node handle calls downloadNode`() {
-        val action = DownloadActionClickHandler()
+        val action = downloadActionClickHandler()
         val menuAction = mock<DownloadMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
@@ -886,7 +890,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test that DownloadAction single node handle calls downloadZipFile when the node is a zip file node`() {
-        val action = DownloadActionClickHandler()
+        val action = downloadActionClickHandler()
         val menuAction = mock<DownloadMenuAction>()
         val zipNode = ZipFileTypedNode(File("archive.zip"))
 
@@ -910,7 +914,7 @@ class NodeActionClickHandlerTest {
     fun `test that DownloadAction single node handle calls downloadZipFile when the node is a zip file node from any node source`(
         source: NodeSourceType?,
     ) {
-        val action = DownloadActionClickHandler()
+        val action = downloadActionClickHandler()
         val menuAction = mock<DownloadMenuAction>()
         val zipNode = ZipFileTypedNode(File("archive.zip"))
         whenever(mockViewModel.getNodeSourceType()).thenReturn(source)
@@ -923,7 +927,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test that DownloadAction single node handle calls downloadNode when the zip file source node is not a zip file node`() {
-        val action = DownloadActionClickHandler()
+        val action = downloadActionClickHandler()
         val menuAction = mock<DownloadMenuAction>()
         whenever(mockViewModel.getNodeSourceType()).thenReturn(NodeSourceType.MEDIA_PLAYER_ZIP_FILE)
 
@@ -935,7 +939,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test DownloadAction multiple nodes handle calls downloadNode`() {
-        val action = DownloadActionClickHandler()
+        val action = downloadActionClickHandler()
         val menuAction = mock<DownloadMenuAction>()
         val nodes = listOf(mockFileNode, mockFolderNode)
 
@@ -1575,6 +1579,30 @@ class NodeActionClickHandlerTest {
         verify(mockGetNodeShareDataUseCase).invoke(mockFileNode)
         verify(mockNavigationHandler, never()).navigate(any<NavKey>(), anyOrNull())
         verify(mockMegaNavigator, never()).openAuthenticityCredentialsActivity(any(), any(), any())
+    }
+
+    private fun downloadActionClickHandler(): DownloadActionClickHandler {
+        val cloudNodeDownloadStrategy = CloudNodeDownloadStrategy(
+            supportedSourceTypes = NodeDownloadStrategyModule.provideCloudNodeDownloadSources(),
+        )
+        return DownloadActionClickHandler(
+            strategies = NodeDownloadStrategyModule.provideNodeDownloadStrategies(
+                cloudNodeDownloadStrategy = cloudNodeDownloadStrategy,
+            ),
+            cloudNodeDownloadStrategy = cloudNodeDownloadStrategy,
+        )
+    }
+
+    private fun saveToMegaActionClickHandler(): SaveToMegaActionClickHandler {
+        val cloudNodeSaveToMegaStrategy = CloudNodeSaveToMegaStrategy(
+            supportedSourceTypes = NodeSaveToMegaStrategyModule.provideCloudNodeSaveToMegaSources(),
+        )
+        return SaveToMegaActionClickHandler(
+            strategies = NodeSaveToMegaStrategyModule.provideNodeSaveToMegaStrategies(
+                cloudNodeSaveToMegaStrategy = cloudNodeSaveToMegaStrategy,
+            ),
+            cloudNodeSaveToMegaStrategy = cloudNodeSaveToMegaStrategy,
+        )
     }
 
     private fun shareActionClickHandler(): ShareActionClickHandler {
@@ -2218,7 +2246,7 @@ class NodeActionClickHandlerTest {
                 mockGetStreamingUriStringForNode
             ).canHandle(wrongAction)
         ).isFalse()
-        assertThat(DownloadActionClickHandler().canHandle(wrongAction)).isFalse()
+        assertThat(downloadActionClickHandler().canHandle(wrongAction)).isFalse()
         assertThat(AvailableOfflineActionClickHandler().canHandle(wrongAction)).isFalse()
         assertThat(HideActionClickHandler(mockIsHiddenNodesOnboardedUseCase).canHandle(wrongAction)).isFalse()
         assertThat(RenameNodeActionClickHandler().canHandle(wrongAction)).isFalse()

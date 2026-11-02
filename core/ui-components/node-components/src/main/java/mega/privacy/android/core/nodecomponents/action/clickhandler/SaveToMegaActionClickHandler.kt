@@ -3,13 +3,21 @@ package mega.privacy.android.core.nodecomponents.action.clickhandler
 import mega.android.core.ui.model.menu.MenuAction
 import mega.privacy.android.core.nodecomponents.action.MultipleNodesActionProvider
 import mega.privacy.android.core.nodecomponents.action.SingleNodeActionProvider
+import mega.privacy.android.core.nodecomponents.action.savetomega.CloudNodeSaveToMegaStrategy
+import mega.privacy.android.core.nodecomponents.action.savetomega.NodeSaveToMegaStrategy
 import mega.privacy.android.core.nodecomponents.menu.menuaction.SaveToMegaMenuAction
+import mega.privacy.android.core.nodecomponents.sourcestrategy.NodeSourceStrategies
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
-import mega.privacy.android.navigation.destination.ImportNavKey
 import javax.inject.Inject
 
-class SaveToMegaActionClickHandler @Inject constructor() : SingleNodeAction, MultiNodeAction {
+class SaveToMegaActionClickHandler @Inject constructor(
+    strategies: Set<@JvmSuppressWildcards NodeSaveToMegaStrategy>,
+    private val cloudNodeSaveToMegaStrategy: CloudNodeSaveToMegaStrategy,
+) : SingleNodeAction, MultiNodeAction {
+
+    private val strategies = NodeSourceStrategies(strategies, "NodeSaveToMegaStrategy")
+
     override fun canHandle(action: MenuAction): Boolean = action is SaveToMegaMenuAction
 
     override fun handle(
@@ -21,15 +29,7 @@ class SaveToMegaActionClickHandler @Inject constructor() : SingleNodeAction, Mul
             provider.viewModel.triggerLoginRequiredEvent()
             return
         }
-
-        val navigationHandler = provider.navigationHandler
-        if (navigationHandler != null && provider.viewModel.uiState.value.isCloudExplorerAvailable) {
-            navigationHandler.navigate(ImportNavKey(nodeIds = listOf(node.id)))
-        } else if (node is PublicLinkFile) {
-            provider.publicCopyLauncher.launch(longArrayOf(node.id.longValue))
-        } else {
-            provider.copyLauncher.launch(longArrayOf(node.id.longValue))
-        }
+        strategyFor(provider.viewModel.getNodeSourceType()).saveToMega(node, provider)
     }
 
     override fun handle(
@@ -41,11 +41,11 @@ class SaveToMegaActionClickHandler @Inject constructor() : SingleNodeAction, Mul
             provider.viewModel.triggerLoginRequiredEvent()
             return
         }
-        val navigationHandler = provider.navigationHandler
-        if (navigationHandler != null && provider.viewModel.uiState.value.isCloudExplorerAvailable) {
-            navigationHandler.navigate(ImportNavKey(nodeIds = nodes.map { it.id }))
-        } else {
-            provider.copyLauncher.launch(nodes.map { it.id.longValue }.toLongArray())
-        }
+        strategyFor(provider.viewModel.getNodeSourceType()).saveToMega(nodes, provider)
     }
+
+    // A null source type uses the cloud strategy, because callers without a node source
+    // always imported their nodes as cloud nodes.
+    private fun strategyFor(nodeSourceType: NodeSourceType?): NodeSaveToMegaStrategy =
+        nodeSourceType?.let { strategies[it] } ?: cloudNodeSaveToMegaStrategy
 }

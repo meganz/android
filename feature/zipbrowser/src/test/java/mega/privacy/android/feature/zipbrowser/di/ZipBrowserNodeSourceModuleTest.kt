@@ -2,16 +2,22 @@ package mega.privacy.android.feature.zipbrowser.di
 
 import com.google.common.truth.Truth.assertThat
 import dagger.Lazy
+import mega.privacy.android.core.nodecomponents.action.download.CloudNodeDownloadStrategy
+import mega.privacy.android.core.nodecomponents.action.download.NodeDownloadStrategy
 import mega.privacy.android.core.nodecomponents.action.info.FileNodeInfoOpener
 import mega.privacy.android.core.nodecomponents.action.info.NodeInfoOpener
 import mega.privacy.android.core.nodecomponents.action.info.OfflineNodeInfoOpener
+import mega.privacy.android.core.nodecomponents.action.savetomega.CloudNodeSaveToMegaStrategy
+import mega.privacy.android.core.nodecomponents.action.savetomega.NodeSaveToMegaStrategy
 import mega.privacy.android.core.nodecomponents.action.share.CloudNodeShareStrategy
 import mega.privacy.android.core.nodecomponents.action.share.NodeShareStrategy
 import mega.privacy.android.core.nodecomponents.action.share.OfflineNodeShareStrategy
 import mega.privacy.android.core.nodecomponents.action.share.ZipFileNodeShareStrategy
+import mega.privacy.android.core.nodecomponents.di.NodeDownloadStrategyModule
 import mega.privacy.android.core.nodecomponents.di.NodeInfoOpenerModule
 import mega.privacy.android.core.nodecomponents.di.NodeOptionsModule
 import mega.privacy.android.core.nodecomponents.di.NodeOptionsNodeLoaderModule
+import mega.privacy.android.core.nodecomponents.di.NodeSaveToMegaStrategyModule
 import mega.privacy.android.core.nodecomponents.di.NodeShareStrategyModule
 import mega.privacy.android.core.nodecomponents.menu.menuitem.DownloadBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.provider.NodeMenuOptionsProvider
@@ -103,6 +109,42 @@ class ZipBrowserNodeSourceModuleTest {
         )
 
         assertThat(underTest[NodeSourceType.ZIP_BROWSER]).isSameInstanceAs(cloudNodeShareStrategy)
+    }
+
+    @Test
+    fun `test that the node download strategy family resolves the cloud strategy for ZIP_BROWSER`() {
+        val cloudNodeDownloadStrategy = create(
+            CloudNodeDownloadStrategy::class.java,
+            NodeDownloadStrategyModule.provideCloudNodeDownloadSources() +
+                    ZipBrowserNodeSourceModule.provideZipBrowserCloudNodeDownloadSource(),
+        )
+
+        val underTest = NodeSourceStrategies<NodeDownloadStrategy>(
+            NodeDownloadStrategyModule.provideNodeDownloadStrategies(
+                cloudNodeDownloadStrategy = cloudNodeDownloadStrategy,
+            ),
+            "NodeDownloadStrategy",
+        )
+
+        assertThat(underTest[NodeSourceType.ZIP_BROWSER]).isSameInstanceAs(cloudNodeDownloadStrategy)
+    }
+
+    @Test
+    fun `test that the node save to mega strategy family resolves the cloud strategy for ZIP_BROWSER`() {
+        val cloudNodeSaveToMegaStrategy = create(
+            CloudNodeSaveToMegaStrategy::class.java,
+            NodeSaveToMegaStrategyModule.provideCloudNodeSaveToMegaSources() +
+                    ZipBrowserNodeSourceModule.provideZipBrowserCloudNodeSaveToMegaSource(),
+        )
+
+        val underTest = NodeSourceStrategies<NodeSaveToMegaStrategy>(
+            NodeSaveToMegaStrategyModule.provideNodeSaveToMegaStrategies(
+                cloudNodeSaveToMegaStrategy = cloudNodeSaveToMegaStrategy,
+            ),
+            "NodeSaveToMegaStrategy",
+        )
+
+        assertThat(underTest[NodeSourceType.ZIP_BROWSER]).isSameInstanceAs(cloudNodeSaveToMegaStrategy)
     }
 
     @Test

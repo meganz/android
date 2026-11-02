@@ -5,8 +5,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeDownloadSources
 import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeInfoSources
 import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeOptionsNodeLoaderSources
+import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeSaveToMegaSources
 import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeShareSources
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
@@ -63,6 +65,22 @@ object ZipBrowserNodeSourceModule {
     @IntoSet
     @CloudNodeShareSources
     fun provideZipBrowserCloudNodeShareSource(): NodeSourceType = NodeSourceType.ZIP_BROWSER
+
+    /**
+     * Claims the cloud download strategy for the zip browser source.
+     */
+    @Provides
+    @IntoSet
+    @CloudNodeDownloadSources
+    fun provideZipBrowserCloudNodeDownloadSource(): NodeSourceType = NodeSourceType.ZIP_BROWSER
+
+    /**
+     * Claims the cloud Save to MEGA strategy for the zip browser source.
+     */
+    @Provides
+    @IntoSet
+    @CloudNodeSaveToMegaSources
+    fun provideZipBrowserCloudNodeSaveToMegaSource(): NodeSourceType = NodeSourceType.ZIP_BROWSER
 
     /**
      * Claims the cloud node options node loader for the zip browser source.
