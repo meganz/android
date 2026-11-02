@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.login.view
+package mega.privacy.android.feature.auth.presentation.login.view
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
@@ -23,8 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -44,13 +44,11 @@ import mega.android.core.ui.theme.devicetype.DeviceType
 import mega.android.core.ui.theme.devicetype.LocalDeviceType
 import mega.android.core.ui.theme.values.IconColor
 import mega.privacy.android.analytics.Analytics
-import mega.privacy.android.app.presentation.apiserver.view.NewChangeApiServerDialog
-import mega.privacy.android.app.presentation.login.model.LoginError
-import mega.privacy.android.app.presentation.login.model.LoginViewState
 import mega.privacy.android.domain.entity.account.AccountSession
-import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
-import mega.privacy.android.feature.auth.presentation.login.view.NewTwoFactorAuthentication
 import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.feature.auth.presentation.login.model.LoginError
+import mega.privacy.android.feature.auth.presentation.login.model.LoginViewState
+import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.LoginHelpButtonPressedEvent
 
@@ -63,11 +61,13 @@ import mega.privacy.mobile.analytics.event.LoginHelpButtonPressedEvent
  * @param onLoginClicked            Action when Login is pressed.
  * @param onForgotPassword          Action when Forgot password is pressed.
  * @param onCreateAccount           Action when Create account is pressed.
+ * @param onChangeApiServer         Action when the title is long pressed to change the API server.
  * @param onSnackbarMessageConsumed Action when the snackbar message was consumed.
  * @param on2FAChanged              Action when a 2FA code was pasted.
  * @param onLostAuthenticatorDevice Action when Lost authenticator device is pressed.
  * @param onBackPressed             Action when back is pressed.
  * @param modifier                  [Modifier]
+ * @param googleSignInButton        Google sign-in button below the login button, or null for no Google section.
  */
 @Composable
 fun NewLoginView(
@@ -77,6 +77,7 @@ fun NewLoginView(
     onLoginClicked: () -> Unit,
     onForgotPassword: () -> Unit,
     onCreateAccount: () -> Unit,
+    onChangeApiServer: () -> Unit,
     onSnackbarMessageConsumed: () -> Unit,
     on2FAChanged: (String) -> Unit,
     onLostAuthenticatorDevice: () -> Unit,
@@ -86,13 +87,12 @@ fun NewLoginView(
     onResendVerificationEmail: () -> Unit,
     onResetResendVerificationEmailEvent: () -> Unit,
     stopLogin: () -> Unit,
-    onGoogleSignInClicked: () -> Unit = {},
     modifier: Modifier = Modifier,
+    googleSignInButton: (@Composable (Modifier) -> Unit)? = null,
     onLoginExceptionConsumed: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val snackbarHostState = LocalSnackBarHostState.current ?: remember { SnackbarHostState() }
-    var showChangeApiServerDialog by rememberSaveable { mutableStateOf(false) }
     val orientation = LocalConfiguration.current.orientation
     val isTablet = LocalDeviceType.current == DeviceType.Tablet
     val isPhoneLandscape =
@@ -160,24 +160,24 @@ fun NewLoginView(
             when {
                 isLoginRequired -> RequireLogin(
                     state = this,
-                    paddingValues = paddingValues,
                     snackbarHostState = snackbarHostState,
                     onEmailChanged = onEmailChanged,
                     onPasswordChanged = onPasswordChanged,
                     onLoginClicked = onLoginClicked,
                     onForgotPassword = onForgotPassword,
                     onCreateAccount = onCreateAccount,
-                    onChangeApiServer = { showChangeApiServerDialog = true },
-                    onToggleTitle = { isHidden ->
-                        loginTopBarTitle = if (isHidden) loginText else ""
-                    },
-                    scrollState = requiredLoginScrollState,
-                    onLoginExceptionConsumed = onLoginExceptionConsumed,
+                    onChangeApiServer = onChangeApiServer,
                     onResendVerificationEmail = onResendVerificationEmail,
                     onResetAccountBlockedEvent = onResetAccountBlockedEvent,
                     onResetResendVerificationEmailEvent = onResetResendVerificationEmailEvent,
                     stopLogin = stopLogin,
-                    onGoogleSignInClicked = onGoogleSignInClicked,
+                    onToggleTitle = { isHidden ->
+                        loginTopBarTitle = if (isHidden) loginText else ""
+                    },
+                    googleSignInButton = googleSignInButton,
+                    scrollState = requiredLoginScrollState,
+                    paddingValues = paddingValues,
+                    onLoginExceptionConsumed = onLoginExceptionConsumed,
                 )
 
                 is2FARequired || multiFactorAuthState != null -> NewTwoFactorAuthentication(
@@ -191,20 +191,16 @@ fun NewLoginView(
             }
         }
 
-        val context = LocalContext.current
+        val resources = LocalResources.current
 
         EventEffect(
             event = state.snackbarMessage,
             onConsumed = onSnackbarMessageConsumed
         ) {
             snackbarHostState.showSnackbar(
-                message = context.getString(it),
+                message = resources.getString(it),
                 duration = SnackbarDuration.Short
             )
-        }
-
-        if (showChangeApiServerDialog) {
-            NewChangeApiServerDialog(onDismissRequest = { showChangeApiServerDialog = false })
         }
     }
 }
@@ -234,17 +230,16 @@ private fun EmptyLoginViewPreview() {
             onEmailChanged = {
                 state = state.copy(accountSession = AccountSession(email = it))
             },
-            onToggleTitle = {},
             onPasswordChanged = { state = state.copy(password = it) },
             onLoginClicked = {},
             onForgotPassword = {},
             onCreateAccount = {},
             onChangeApiServer = {},
-            onResetAccountBlockedEvent = {},
             onResendVerificationEmail = {},
-            onLoginExceptionConsumed = {},
+            onResetAccountBlockedEvent = {},
             onResetResendVerificationEmailEvent = {},
-            stopLogin = {}
+            stopLogin = {},
+            onToggleTitle = {}
         )
     }
 }
@@ -262,6 +257,7 @@ private fun LoginViewPreview(
             onLoginClicked = {},
             onForgotPassword = {},
             onCreateAccount = {},
+            onChangeApiServer = {},
             onSnackbarMessageConsumed = {},
             on2FAChanged = {},
             onLostAuthenticatorDevice = {},
@@ -288,6 +284,7 @@ private fun LandscapeLoginViewPreview(
             onLoginClicked = {},
             onForgotPassword = {},
             onCreateAccount = {},
+            onChangeApiServer = {},
             onSnackbarMessageConsumed = {},
             on2FAChanged = {},
             onLostAuthenticatorDevice = {},

@@ -12,8 +12,9 @@ Authentication UI:
 ## Layout
 Under `mega.privacy.android.feature.auth`, the same layout as the other feature modules:
 `presentation/<sub-feature>/{view,model}`, and `navigation/` and `di/` next to `presentation/`.
-- `presentation/login/view/` — stateless login views, for example `NewTwoFactorAuthentication`, the 2FA step of the login.
-- `presentation/login/model/` — UI models of the login views, for example `MultiFactorAuthState`.
+- `presentation/login/view/` — stateless login views: `NewLoginView`, the login form `RequireLogin` and the 2FA step `NewTwoFactorAuthentication`.
+- `presentation/login/model/` — UI models of the login views: `LoginViewState`, `LoginError` and `MultiFactorAuthState`.
+- `presentation/login/extensions/` — the string resource of each `LoginError`.
 - `presentation/accountswitch/view/` — `SwitchAccountBottomSheet`, a stateless sheet that receives the accounts, the current account handle and the callbacks as parameters.
 - `presentation/accountswitch/model/` — `RegisteredAccountItem`, the UI model of one account row.
 

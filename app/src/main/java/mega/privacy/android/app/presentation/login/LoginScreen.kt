@@ -20,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
+import mega.privacy.android.app.presentation.apiserver.view.NewChangeApiServerDialog
+import mega.privacy.android.feature.signin.external.ui.GoogleSignInButton
 import mega.privacy.android.feature.signin.external.ui.rememberGoogleSignInLauncher
 import mega.android.core.ui.components.dialogs.BasicDialog
 import mega.android.core.ui.components.dialogs.BasicInputDialog
@@ -29,9 +31,9 @@ import mega.privacy.android.app.constants.IntentConstants
 import mega.privacy.android.app.extensions.launchUrl
 import mega.privacy.android.app.presentation.changepassword.ChangePasswordActivity
 import mega.privacy.android.app.presentation.login.model.LoginScreen
-import mega.privacy.android.app.presentation.login.view.NewLoginView
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.exception.MegaException
+import mega.privacy.android.feature.auth.presentation.login.view.NewLoginView
 import mega.privacy.android.feature.payment.presentation.billing.BillingViewModel
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.LoginScreenEvent
@@ -60,6 +62,7 @@ fun LoginScreen(
     val onGoogleSignInClicked = remember(googleSignInLauncher) { googleSignInLauncher::invoke }
     val keyboardController = LocalSoftwareKeyboardController.current
     var showIncorrectRkDialog by rememberSaveable { mutableStateOf(false) }
+    var showChangeApiServerDialog by rememberSaveable { mutableStateOf(false) }
     var recoveryKeyInput by rememberSaveable(uiState.recoveryKeyLink) { mutableStateOf("") }
     var recoveryKeyError by rememberSaveable(uiState.recoveryKeyLink) {
         mutableStateOf<String?>(null)
@@ -126,6 +129,7 @@ fun LoginScreen(
         onCreateAccount = {
             viewModel.setPendingFragmentToShow(LoginScreen.CreateAccount)
         },
+        onChangeApiServer = { showChangeApiServerDialog = true },
         onSnackbarMessageConsumed = viewModel::onSnackbarMessageConsumed,
         on2FAChanged = viewModel::on2FAChanged,
         onLostAuthenticatorDevice = viewModel::onLostAuthenticationDevice,
@@ -140,8 +144,18 @@ fun LoginScreen(
         onResendVerificationEmail = viewModel::resendVerificationEmail,
         onResetResendVerificationEmailEvent = viewModel::resetResendVerificationEmailEvent,
         stopLogin = viewModel::stopLogin,
-        onGoogleSignInClicked = onGoogleSignInClicked,
+        googleSignInButton = { modifier ->
+            GoogleSignInButton(
+                onClick = onGoogleSignInClicked,
+                isLoading = uiState.viewState.isLoginInProgress,
+                modifier = modifier,
+            )
+        },
     )
+
+    if (showChangeApiServerDialog) {
+        NewChangeApiServerDialog(onDismissRequest = { showChangeApiServerDialog = false })
+    }
 
     if (uiState.ongoingTransfersExist == true) {
         BasicDialog(

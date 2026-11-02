@@ -3,6 +3,7 @@ package mega.privacy.android.app.presentation.login.model
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.ThemeMode
+import mega.privacy.android.feature.auth.presentation.login.model.LoginViewState
 
 
 /**

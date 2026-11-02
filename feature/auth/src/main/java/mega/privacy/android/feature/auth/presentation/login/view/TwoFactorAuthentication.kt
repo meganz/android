@@ -49,7 +49,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param modifier Modifier.
  */
 @Composable
-fun NewTwoFactorAuthentication(
+internal fun NewTwoFactorAuthentication(
     multiFactorAuthState: MultiFactorAuthState?,
     on2FAChanged: (String) -> Unit,
     onLostAuthenticatorDevice: () -> Unit,

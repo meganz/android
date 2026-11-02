@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.login.model
+package mega.privacy.android.feature.auth.presentation.login.model
 
 import android.os.Parcelable
 import de.palm.composestateevents.StateEventWithContent
@@ -7,7 +7,6 @@ import kotlinx.parcelize.Parcelize
 import mega.privacy.android.domain.entity.account.AccountBlockedType
 import mega.privacy.android.domain.entity.account.AccountSession
 import mega.privacy.android.domain.exception.LoginException
-import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
 
 /**
  * State of the login view.

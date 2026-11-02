@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.login.view
+package mega.privacy.android.feature.auth.presentation.login.view
 
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -79,23 +81,22 @@ import mega.android.core.ui.theme.devicetype.LocalDeviceType
 import mega.android.core.ui.theme.values.LinkColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
-import mega.privacy.android.app.presentation.extensions.login.newError
-import mega.privacy.android.app.presentation.login.model.AccountBlockedUiState
-import mega.privacy.android.app.presentation.login.model.LoginViewState
 import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
 import mega.privacy.android.domain.entity.account.AccountBlockedType
 import mega.privacy.android.domain.exception.LoginTooManyAttempts
 import mega.privacy.android.domain.exception.LoginWrongEmailOrPassword
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.feature.signin.external.ui.GoogleSignInButton
-import mega.privacy.android.legacy.core.ui.controls.keyboard.keyboardAsState
+import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
-import mega.privacy.android.shared.original.core.ui.model.KeyboardState
+import mega.privacy.android.feature.auth.presentation.login.extensions.newError
+import mega.privacy.android.feature.auth.presentation.login.model.AccountBlockedUiState
+import mega.privacy.android.feature.auth.presentation.login.model.LoginViewState
 import mega.privacy.android.shared.resources.R
 import mega.privacy.mobile.analytics.event.ForgotPasswordButtonPressedEvent
 import mega.privacy.mobile.analytics.event.LoginButtonPressedEvent
 import mega.privacy.mobile.analytics.event.SignUpButtonOnLoginPagePressedEvent
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RequireLogin(
     state: LoginViewState,
@@ -111,8 +112,8 @@ fun RequireLogin(
     onResetResendVerificationEmailEvent: () -> Unit,
     stopLogin: () -> Unit,
     onToggleTitle: (Boolean) -> Unit,
-    onGoogleSignInClicked: () -> Unit = {},
     modifier: Modifier = Modifier,
+    googleSignInButton: (@Composable (Modifier) -> Unit)? = null,
     scrollState: ScrollState = rememberScrollState(),
     paddingValues: PaddingValues = PaddingValues(0.dp),
     onLoginExceptionConsumed: () -> Unit = {},
@@ -121,7 +122,7 @@ fun RequireLogin(
     val orientation = LocalConfiguration.current.orientation
     val isTablet = LocalDeviceType.current == DeviceType.Tablet
     val isPhoneLandscape = orientation == Configuration.ORIENTATION_LANDSCAPE && !isTablet
-    val keyboardState by keyboardAsState()
+    val isImeVisible = WindowInsets.isImeVisible
     val emailRequester = remember { FocusRequester() }
     val passwordRequester = remember { FocusRequester() }
     var wrongCredentials by remember { mutableStateOf(false) }
@@ -145,8 +146,8 @@ fun RequireLogin(
         emailRequester.requestFocus()
     }
 
-    LaunchedEffect(isEmailFieldFocused, keyboardState) {
-        if (isEmailFieldFocused && keyboardState == KeyboardState.Opened) {
+    LaunchedEffect(isEmailFieldFocused, isImeVisible) {
+        if (isEmailFieldFocused && isImeVisible) {
             scrollState.animateScrollTo(emailFieldOffset)
         }
     }
@@ -218,7 +219,7 @@ fun RequireLogin(
                 modifier = Modifier
                     .size(80.dp)
                     .align(Alignment.CenterHorizontally),
-                painter = painterResource(id = mega.privacy.android.app.R.drawable.ic_mega_login),
+                painter = painterResource(id = IconPackR.drawable.ic_mega_login),
                 contentDescription = "Login Icon"
             )
 
@@ -362,19 +363,17 @@ fun RequireLogin(
             // Google Sign-In section — gated by feature flag. No loading content, so the
             // login screen renders nothing while the flag resolves instead of a shimmer
             // placeholder that lingers (e.g. after logout). AND-23890.
-            FeatureFlagGate(
-                feature = ApiFeatures.GoogleSignIn,
-            ) {
-                Spacer(modifier = Modifier.height(8.dp))
-                OrDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                GoogleSignInButton(
-                    onClick = onGoogleSignInClicked,
-                    isLoading = state.isLoginInProgress,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+            googleSignInButton?.let { button ->
+                FeatureFlagGate(
+                    feature = ApiFeatures.GoogleSignIn,
+                ) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OrDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    button(Modifier.padding(horizontal = 16.dp))
+                }
             }
 
             TextOnlyButton(

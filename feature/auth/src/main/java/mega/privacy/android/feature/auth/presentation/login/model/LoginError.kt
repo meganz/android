@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.login.model
+package mega.privacy.android.feature.auth.presentation.login.model
 
 /**
  * Enum class defining the possible errors trying to Login.

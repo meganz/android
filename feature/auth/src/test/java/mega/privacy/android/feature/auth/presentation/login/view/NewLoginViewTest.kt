@@ -1,4 +1,4 @@
-package test.mega.privacy.android.app.presentation.login.view
+package mega.privacy.android.feature.auth.presentation.login.view
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -6,14 +6,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.palm.composestateevents.triggered
 import mega.privacy.android.core.ui.test.fromId
-import mega.privacy.android.app.presentation.login.model.AccountBlockedUiState
-import mega.privacy.android.app.presentation.login.model.LoginError
-import mega.privacy.android.app.presentation.login.model.LoginViewState
-import mega.privacy.android.app.presentation.login.view.LoginTestTags
-import mega.privacy.android.app.presentation.login.view.NewLoginView
 import mega.privacy.android.domain.entity.account.AccountBlockedType
 import mega.privacy.android.domain.exception.LoginTooManyAttempts
 import mega.privacy.android.domain.exception.LoginWrongEmailOrPassword
+import mega.privacy.android.feature.auth.presentation.login.model.AccountBlockedUiState
+import mega.privacy.android.feature.auth.presentation.login.model.LoginError
+import mega.privacy.android.feature.auth.presentation.login.model.LoginViewState
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +41,7 @@ class NewLoginViewTest {
                 onLoginClicked = onLoginClicked,
                 onForgotPassword = onForgotPassword,
                 onCreateAccount = {},
+                onChangeApiServer = {},
                 onSnackbarMessageConsumed = {},
                 on2FAChanged = {},
                 onLostAuthenticatorDevice = {},

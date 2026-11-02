@@ -25,8 +25,6 @@ import mega.privacy.android.app.R
 import mega.privacy.android.app.middlelayer.installreferrer.InstallReferrerDetails
 import mega.privacy.android.app.middlelayer.installreferrer.InstallReferrerHandler
 import mega.privacy.android.app.presentation.login.mapper.AccountBlockedTypeStringMapper
-import mega.privacy.android.app.presentation.login.model.AccountBlockedUiState
-import mega.privacy.android.app.presentation.login.model.LoginError
 import mega.privacy.android.app.presentation.login.model.LoginScreen
 import mega.privacy.android.app.presentation.login.model.PasswordCredential
 import mega.privacy.android.app.presentation.login.model.RkLink
@@ -75,6 +73,8 @@ import mega.privacy.android.domain.usecase.setting.ResetChatSettingsUseCase
 import mega.privacy.android.domain.usecase.transfers.CancelTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.OngoingTransfersExistUseCase
 import mega.privacy.android.domain.usecase.transfers.ResumeTransfersForNotLoggedInInstanceUseCase
+import mega.privacy.android.feature.auth.presentation.login.model.AccountBlockedUiState
+import mega.privacy.android.feature.auth.presentation.login.model.LoginError
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
