@@ -45,6 +45,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
 import mega.privacy.android.app.appstate.MegaActivity
@@ -279,6 +281,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
      */
     private var previousErrorWasUnreadableStream = false
     private var retryJob: Job? = null
+    private var blockedCheckJob: Job? = null
     private var absorbJob: Job? = null
     private var pausedByExternalCommand = false
 
@@ -678,6 +681,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             // fresh count — the blocked node, and the one retry an unreadable stream is given
             // — would be skipped for it.
             resetRetryBudget()
+            startBlockedNodeCheck()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -760,6 +764,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                     // Pressing play after a terminal error is a deliberate action: grant a
                     // fresh retry budget instead of failing immediately at the exhausted count.
                     resetRetryBudget()
+                    startBlockedNodeCheck()
                     player?.prepare()
                 }
             }
@@ -767,6 +772,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
 
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_READY) {
+                blockedCheckJob?.cancel()
                 resetRetryBudget()
                 audioPlaybackRetryState.setRetrying(false)
             }
@@ -854,10 +860,41 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         }
     }
 
+    /**
+     * Asks whether the track is taken down once it has been buffering for
+     * [BLOCKED_NODE_PRECHECK_DELAY]. A blocked node is not refused by the streaming server, so
+     * the player would otherwise only fail after its own read timeouts, about seventeen
+     * seconds in.
+     */
+    private fun startBlockedNodeCheck() {
+        blockedCheckJob?.cancel()
+        blockedCheckJob = lifecycleScope.launch {
+            delay(BLOCKED_NODE_PRECHECK_DELAY)
+            // Any other state means the track plays, or the error and over-quota paths have
+            // already answered for it.
+            if (player?.playbackState != Player.STATE_BUFFERING) return@launch
+            // The quota flag and the playback state are read again after the query, which
+            // can suspend for seconds.
+            if (!isCurrentNodeBlocked() || isTransferOverQuota) return@launch
+            if (player?.playbackState != Player.STATE_BUFFERING) return@launch
+            cancelRetry()
+            enterPlaybackErrorState(AudioPlayerError.NodeBlocked)
+        }
+    }
+
     private suspend fun isCurrentNodeBlocked(): Boolean {
         val handle = player?.currentMediaItem?.mediaId
             ?.let { mediaHandleStore.getHandle(it) } ?: return false
-        return runCatching { checkNodeAccessibilityUseCase(NodeId(handle)) }
+        // The SDK retries this request for as long as its API is unreachable, so an unbounded
+        // call would park the caller for good. A timeout answers "not blocked" instead.
+        return runCatching {
+            withTimeoutOrNull(BLOCKED_NODE_CHECK_TIMEOUT) {
+                checkNodeAccessibilityUseCase(NodeId(handle))
+            }
+        }
+            // runCatching also catches the cancellation of this coroutine, which must keep
+            // propagating so a superseded attempt cannot run on to a terminal error.
+            .onFailure { if (it is CancellationException) throw it }
             .exceptionOrNull() is BlockedMegaException
     }
 
@@ -1530,6 +1567,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         playQueueBuildJob?.cancel()
         queueMoveRebuildJob?.cancel()
         cancelRetry()
+        blockedCheckJob?.cancel()
         absorbJob?.cancel()
         forceSaveCurrentPlaybackInfo()
         MiniAudioPlayerController.notifyV2AudioPlayerPlaying(false)
@@ -1646,6 +1684,15 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             @VisibleForTesting internal set
 
         private const val MAX_PLAYBACK_RETRIES = 6
+
+        /**
+         * How long a track may buffer before it is checked for a takedown. Measured on device,
+         * a healthy track reaches [Player.STATE_READY] within 3 seconds.
+         */
+        private val BLOCKED_NODE_PRECHECK_DELAY = 5.seconds
+
+        /** Upper bound for the takedown check, which the SDK retries until its API answers. */
+        private val BLOCKED_NODE_CHECK_TIMEOUT = 5.seconds
 
         /** Distinct from Media3's own notification id so the two never overwrite each other. */
         private const val PLACEHOLDER_NOTIFICATION_ID = 1002

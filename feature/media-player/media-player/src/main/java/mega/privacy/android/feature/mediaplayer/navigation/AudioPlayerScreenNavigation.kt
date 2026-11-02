@@ -145,9 +145,7 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
             AudioPlayerErrorDialog(
                 error = error,
                 onDismiss = {
-                    viewModel.onPlaybackErrorConsumed()
-                    viewModel.endSession()
-                    navigationHandler.back()
+                    if (!viewModel.onPlaybackErrorAcknowledged()) navigationHandler.back()
                 },
             )
         }

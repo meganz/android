@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -188,7 +189,7 @@ class AudioPlayerViewModel @Inject constructor(
 
     private val _playbackError = MutableStateFlow<AudioPlayerError?>(null)
 
-    /** Terminal playback error waiting to be announced, cleared via [onPlaybackErrorConsumed]. */
+    /** Terminal playback error waiting to be announced, cleared via [onPlaybackErrorAcknowledged]. */
     val playbackError: StateFlow<AudioPlayerError?> = _playbackError.asStateFlow()
 
     /**
@@ -341,9 +342,26 @@ class AudioPlayerViewModel @Inject constructor(
         }
     }
 
-    /** Marks the pending playback error as shown so the dialog is not repeated. */
-    fun onPlaybackErrorConsumed() {
-        _playbackError.value = null
+    /**
+     * Marks the pending playback error as shown and reports whether playback goes on.
+     *
+     * A taken-down track is one item of a queue whose other items still play, so the queue moves
+     * on to the next one. Every other error ends the session.
+     */
+    fun onPlaybackErrorAcknowledged(): Boolean {
+        // A second press before the dialog leaves the composition must not undo the first one.
+        val error = _playbackError.getAndUpdate { null } ?: return true
+        val state = currentControllerState
+        val hasOtherItem = state != null && state.mediaItemCount > 1 && state.hasNext
+        if (error !is AudioPlayerError.NodeBlocked || !hasOtherItem) {
+            endSession()
+            return false
+        }
+        gateway.skipToNext()
+        // The service stopped the player to end the failed load, so playWhenReady must be set
+        // again for the next item to be prepared.
+        gateway.play()
+        return true
     }
 
     /** Marks the session-ended signal as handled so it fires at most once per session. */
@@ -1068,13 +1086,13 @@ class AudioPlayerViewModel @Inject constructor(
     }
 
     /**
-     * Finishes playback for good, as confirming the error dialog does.
+     * Finishes playback for good, as confirming an error the queue cannot move past does.
      *
      * [AudioMediaControllerGateway.stop] is not enough here: it keeps the queue and the session,
      * so the mini player stays on screen pointing at a file the user has just been told cannot
      * be opened.
      */
-    fun endSession() {
+    private fun endSession() {
         gateway.endSession()
     }
 

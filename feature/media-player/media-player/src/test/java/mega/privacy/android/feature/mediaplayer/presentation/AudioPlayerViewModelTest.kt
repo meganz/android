@@ -286,14 +286,6 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that endSession ends the session rather than only stopping playback`() = runTest {
-        underTest.endSession()
-
-        verify(gateway).endSession()
-        verify(gateway, never()).stop()
-    }
-
-    @Test
     fun `test that skipToNext calls skipToNext on gateway`() = runTest {
         underTest.skipToNext()
         verify(gateway).skipToNext()
@@ -1982,17 +1974,94 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that onPlaybackErrorConsumed clears playbackError`() = runTest {
+    fun `test that onPlaybackErrorAcknowledged clears playbackError`() = runTest {
         underTest.playbackError.test {
             assertThat(awaitItem()).isNull()
             audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
             assertThat(awaitItem()).isEqualTo(AudioPlayerError.NodeBlocked)
 
-            underTest.onPlaybackErrorConsumed()
+            underTest.onPlaybackErrorAcknowledged()
 
             assertThat(awaitItem()).isNull()
         }
     }
+
+    @Test
+    fun `test that onPlaybackErrorAcknowledged skips to the next item when a taken down track leaves others in the queue`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState(mediaItemCount = 2, hasNext = true))
+                awaitItem() // Data
+                audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+                advanceUntilIdle()
+
+                val continues = underTest.onPlaybackErrorAcknowledged()
+
+                assertThat(continues).isTrue()
+                verify(gateway).skipToNext()
+                verify(gateway).play()
+                verify(gateway, never()).endSession()
+            }
+        }
+
+    @Test
+    fun `test that onPlaybackErrorAcknowledged keeps playback going when it is called twice`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState(mediaItemCount = 2, hasNext = true))
+                awaitItem() // Data
+                audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+                advanceUntilIdle()
+                underTest.onPlaybackErrorAcknowledged()
+
+                val continues = underTest.onPlaybackErrorAcknowledged()
+
+                assertThat(continues).isTrue()
+                verify(gateway, never()).endSession()
+                verify(gateway, times(1)).skipToNext()
+            }
+        }
+
+    @Test
+    fun `test that onPlaybackErrorAcknowledged ends the session when the taken down track is the only item`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState(mediaItemCount = 1, hasNext = false))
+                awaitItem() // Data
+                audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+                advanceUntilIdle()
+
+                val continues = underTest.onPlaybackErrorAcknowledged()
+
+                assertThat(continues).isFalse()
+                verify(gateway).endSession()
+                verify(gateway, never()).skipToNext()
+            }
+        }
+
+    @Test
+    fun `test that onPlaybackErrorAcknowledged ends the session when the error is not a takedown`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState(mediaItemCount = 2, hasNext = true))
+                awaitItem() // Data
+                audioPlayerErrorEventQueue.emit(
+                    AudioPlayerError.RetryExhausted(isNetworkAvailable = true)
+                )
+                advanceUntilIdle()
+
+                val continues = underTest.onPlaybackErrorAcknowledged()
+
+                assertThat(continues).isFalse()
+                verify(gateway).endSession()
+                verify(gateway, never()).skipToNext()
+                verify(gateway, never()).stop()
+            }
+        }
 
     @Test
     fun `test that a rename of the playing node refreshes currentPlayingItemName`() = runTest {
