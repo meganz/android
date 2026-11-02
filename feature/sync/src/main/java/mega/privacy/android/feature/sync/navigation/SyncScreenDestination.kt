@@ -285,6 +285,7 @@ fun EntryProviderScope<NavKey>.syncScreens(
     }
 
     syncExclusionScreens(navigationHandler)
+    syncProgressScreen(navigationHandler, openUpgradeAccountPage)
 }
 
 /**
