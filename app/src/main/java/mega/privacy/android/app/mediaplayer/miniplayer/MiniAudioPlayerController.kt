@@ -78,6 +78,7 @@ class MiniAudioPlayerController(
     private var v2MediaController: MediaController? = null
     private var v2ControllerFuture: ListenableFuture<MediaController>? = null
     private var isV2NotificationDismissed = false
+    private var isV2Retrying = false
 
     private val instanceScope = CoroutineScope(SupervisorJob() + mainDispatcher)
 
@@ -184,6 +185,12 @@ class MiniAudioPlayerController(
         updateUIRegardingPlayback(state)
     }
 
+    private fun onV2RetryingChanged(retrying: Boolean) {
+        isV2Retrying = retrying
+        val state = v2MediaController?.playbackState ?: return
+        updateUIRegardingPlayback(state)
+    }
+
     init {
         instanceScope.launch {
             audioPlayerPlaying.filterNotNull()
@@ -199,6 +206,11 @@ class MiniAudioPlayerController(
             v2NotificationDismissed.filterNotNull()
                 .catch { Timber.e(it, "Failed to collect v2NotificationDismissed") }
                 .collect { onV2NotificationDismissedChanged(it) }
+        }
+        instanceScope.launch {
+            v2Retrying.filterNotNull()
+                .catch { Timber.e(it, "Failed to collect v2Retrying") }
+                .collect { onV2RetryingChanged(it) }
         }
 
         playerView.findViewById<ImageButton>(R.id.close)?.let {
@@ -414,13 +426,11 @@ class MiniAudioPlayerController(
     }
 
     private fun updateUIRegardingPlayback(state: Int) {
+        val control = miniPlayerControlFor(state, isV2Retrying, isV2NotificationDismissed)
         playerView.findViewById<View>(R.id.loading_mini_audio_player).isVisible =
-            state == Player.STATE_BUFFERING && !isV2NotificationDismissed
+            control == MiniPlayerControl.Loading
         playerView.findViewById<View>(R.id.play_pause_placeholder).visibility =
-            if (state > Player.STATE_BUFFERING || isV2NotificationDismissed)
-                View.VISIBLE
-            else
-                View.INVISIBLE
+            if (control == MiniPlayerControl.PlayPause) View.VISIBLE else View.INVISIBLE
     }
 
     private fun applyTintToPlayPauseButton() {
@@ -432,6 +442,7 @@ class MiniAudioPlayerController(
         private val audioPlayerPlaying = MutableStateFlow<Boolean?>(null)
         private val v2AudioPlayerPlaying = MutableStateFlow<Boolean?>(null)
         private val v2NotificationDismissed = MutableStateFlow<Boolean?>(null)
+        private val v2Retrying = MutableStateFlow<Boolean?>(null)
 
         /**
          * Notify if the legacy audio player is playing or closed.
@@ -459,6 +470,15 @@ class MiniAudioPlayerController(
          */
         fun notifyV2NotificationDismissed(dismissed: Boolean) {
             v2NotificationDismissed.value = dismissed
+        }
+
+        /**
+         * Notify whether the V2 audio player service is retrying a track that failed to play.
+         *
+         * @param retrying true while an attempt has failed and another is coming
+         */
+        fun notifyV2Retrying(retrying: Boolean) {
+            v2Retrying.value = retrying
         }
     }
 }

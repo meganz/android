@@ -311,6 +311,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         observeHiddenNodeSettingChanges()
         observeQueueNodeMoves()
         observeTransferOverQuota()
+        observePlaybackRetryState()
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 
@@ -614,6 +615,18 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                     isTransferOverQuota = true
                     enterOverQuotaPausedState()
                 }
+        }
+    }
+
+    /**
+     * Mirrors the retry state to the mini player, which reads the Media3 controller only and
+     * cannot tell an idle gap between attempts from a player that has stopped.
+     */
+    private fun observePlaybackRetryState() {
+        lifecycleScope.launch {
+            audioPlaybackRetryState.isRetrying
+                .catch { Timber.e(it, "Failed to monitor the playback retry state") }
+                .collect { MiniAudioPlayerController.notifyV2Retrying(it) }
         }
     }
 
