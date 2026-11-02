@@ -2474,6 +2474,86 @@ internal class FileFacadeTest {
         }
 
     @Test
+    fun `test that getChildrenWithMetadataSync returns null when the content folder cannot be listed on disk`() =
+        runTest {
+            mockStatic(DocumentsContract::class.java).use {
+                val parentUri = stubEmptyContentFolder(relativePath = "unlistable")
+
+                val actual = underTest.getChildrenWithMetadataSync(parentUri)
+
+                assertThat(actual).isNull()
+            }
+        }
+
+    @Test
+    fun `test that getChildrenWithMetadataSync returns an empty list when the content folder is empty on disk`() =
+        runTest {
+            mockStatic(DocumentsContract::class.java).use {
+                File(temporaryFolder, "reallyEmpty").mkdir()
+                val parentUri = stubEmptyContentFolder(relativePath = "reallyEmpty")
+
+                val actual = underTest.getChildrenWithMetadataSync(parentUri)
+
+                assertThat(actual).isEmpty()
+            }
+        }
+
+    @Test
+    fun `test that getChildrenWithMetadataSync returns an empty list when neither the content folder nor its parent can be listed on disk`() =
+        runTest {
+            mockStatic(DocumentsContract::class.java).use {
+                val parentUri = stubEmptyContentFolder(relativePath = "noAccess/unlistable")
+
+                val actual = underTest.getChildrenWithMetadataSync(parentUri)
+
+                assertThat(actual).isEmpty()
+            }
+        }
+
+    @Test
+    fun `test that getChildrenWithMetadataSync returns an empty list when the content uri is not a directory`() =
+        runTest {
+            mockStatic(DocumentsContract::class.java).use {
+                val parentUri =
+                    stubEmptyContentFolder(relativePath = "unlistable", isDirectory = false)
+
+                val actual = underTest.getChildrenWithMetadataSync(parentUri)
+
+                assertThat(actual).isEmpty()
+            }
+        }
+
+    private fun stubEmptyContentFolder(relativePath: String, isDirectory: Boolean = true): Uri {
+        val docId = "primary:$relativePath"
+        val parentUri = mock<Uri> {
+            on { scheme } doReturn "content"
+            on { authority } doReturn "com.android.externalstorage.documents"
+        }
+        val childrenUri = mock<Uri>()
+        val doc = mock<DocumentFile> {
+            on { uri } doReturn parentUri
+            on { this.isDirectory } doReturn isDirectory
+            on { canWrite() } doReturn true
+        }
+        whenever(Environment.getExternalStorageDirectory()) doReturn temporaryFolder
+        whenever(documentFileWrapper.fromUri(parentUri)) doReturn doc
+        whenever(DocumentsContract.isDocumentUri(context, parentUri)) doReturn true
+        whenever(DocumentsContract.getDocumentId(parentUri)) doReturn docId
+        whenever(
+            DocumentsContract.buildChildDocumentsUriUsingTree(parentUri, docId)
+        ) doReturn childrenUri
+        val contentResolver = mock<ContentResolver>()
+        val cursor = mock<Cursor> {
+            on { moveToNext() } doReturn false
+        }
+        whenever(context.contentResolver) doReturn contentResolver
+        whenever(
+            contentResolver.query(eq(childrenUri), any<Array<String>>(), isNull(), isNull(), isNull())
+        ) doReturn cursor
+        return parentUri
+    }
+
+    @Test
     fun `test that moveDocumentSync returns moved UriPath when DocumentsContract moveDocument succeeds`() =
         runTest {
             mockStatic(Uri::class.java).use {

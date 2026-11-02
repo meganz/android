@@ -33,9 +33,11 @@ class FileWrapper(
         lastAsFolder: Boolean,
     ) -> String?,
     // Batch metadata for directory scanning — replaces N per-child getPath() + fromUri() calls.
-    // Returns null on failure (e.g. SAF query failure or unresolvable parent), which the JNI
-    // side propagates to directoryScan as SCAN_INACCESSIBLE. Empty list means "directory really
-    // has zero children" (or this wrapper is a non-folder) and is a successful result.
+    // Returns null on failure (e.g. SAF query failure, unresolvable parent, or an empty SAF
+    // listing of a directory that cannot be opened through its path, because a directory without
+    // read permission lists as empty), which the JNI side propagates to directoryScan as
+    // SCAN_INACCESSIBLE. Empty list means "directory really has zero children" (or this wrapper
+    // is a non-folder) and is a successful result.
     private val getChildrenWithMetadataFunction: () -> List<ChildMetadata>?,
 ) {
 

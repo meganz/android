@@ -1113,10 +1113,33 @@ internal class FileFacade @Inject constructor(
         // to). null lets the C++ side return SCAN_INACCESSIBLE and retry instead
         // of treating a transient provider failure as "directory is empty" and
         // deleting every cached child.
-        queryTreeChildren(doc.uri, toMeta)
+        val children = queryTreeChildren(doc.uri, toMeta)
+        if (children?.isEmpty() == true && doc.isDirectory && isUnreadableOnDisk(doc.uri, parentUri)) {
+            Timber.w("getChildrenWithMetadataSync: $parentUri lists as empty but cannot be opened")
+            return@runCatching null
+        }
+        children
     }.onFailure {
         Timber.e(it, "getChildrenWithMetadataSync FAILED for $parentUri — sync will stall")
     }.getOrNull()
+
+    /**
+     * Whether the directory of a SAF [documentUri] cannot be opened through its path.
+     *
+     * The provider lists a directory without read permission as empty with no error, and its
+     * flags and stat() still report the directory as readable and writable. Only opening the
+     * directory fails. The parent is checked too, because an app without storage access cannot
+     * open any path, and then the result is not known.
+     */
+    private fun isUnreadableOnDisk(documentUri: Uri, parentUri: Uri): Boolean {
+        val docId = if (DocumentsContract.isDocumentUri(context, documentUri)) {
+            DocumentsContract.getDocumentId(documentUri)
+        } else {
+            DocumentsContract.getTreeDocumentId(documentUri)
+        }
+        val directory = resolvePathFromDocumentId(docId, parentUri)?.let(::File) ?: return false
+        return directory.list() == null && directory.parentFile?.list() != null
+    }
 
 
     /**
