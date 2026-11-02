@@ -1,7 +1,11 @@
 package mega.privacy.mobile.home.presentation.home.widget.recents
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -10,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -23,10 +28,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.model.LocalizedText
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.values.IconColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.action.HandleNodeAction3
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
@@ -39,6 +46,7 @@ import mega.privacy.android.domain.entity.RecentActionBucket
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
@@ -51,7 +59,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.RecentsChildNodeMoreButtonPressedEvent
 import mega.privacy.mobile.analytics.event.RecentsViewAllButtonPressedEvent
 import mega.privacy.mobile.home.presentation.home.rememberNoConnectionSnackbar
-import mega.privacy.mobile.home.presentation.home.widget.recents.view.RecentsWidgetHeader
+import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetHeader
 import mega.privacy.mobile.home.presentation.recents.RecentsViewModel
 import mega.privacy.mobile.home.presentation.recents.RecentsWidgetConstants
 import mega.privacy.mobile.home.presentation.recents.model.RecentActionTitleText
@@ -184,9 +192,11 @@ fun RecentsView(
     onViewAllClicked: () -> Unit,
 ) {
     Column(modifier = modifier) {
-        RecentsWidgetHeader(
-            modifier = Modifier,
-            onOptionsClicked = onWidgetOptionsClicked
+        HomeWidgetHeader(
+            title = stringResource(sharedR.string.section_recents),
+            showChevron = false,
+            onClick = {},
+            trailingContent = { RecentsOptionsButton(onClick = onWidgetOptionsClicked) },
         )
         when {
             uiState.isHideRecentsEnabled -> {
@@ -262,6 +272,34 @@ fun RecentsView(
 
 internal const val RECENTS_VIEW_ALL_BUTTON_TEST_TAG = "recents_widget:view_all_button"
 
+
+/**
+ * The three-dot button in the Recents header that opens the widget options sheet.
+ */
+@Composable
+private fun RecentsOptionsButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(16.dp)
+            .wrapContentSize(unbounded = true, align = Alignment.Center)
+            .size(48.dp)
+            .clickable { onClick() }
+            .testTag(RECENTS_MENU_TEST_TAG),
+        contentAlignment = Alignment.Center,
+    ) {
+        MegaIcon(
+            imageVector = IconPack.Medium.Thin.Outline.MoreVertical,
+            contentDescription = "3 dots",
+            tint = IconColor.Secondary,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+internal const val RECENTS_MENU_TEST_TAG = "recents_widget:menu"
 
 @CombinedThemePreviews
 @Composable

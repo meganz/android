@@ -28,6 +28,8 @@ import mega.privacy.android.icon.pack.IconPack
  * @param title Section title
  * @param showChevron Whether the section has more content than the widget shows
  * @param onClick Called when the header is tapped while [showChevron] is true
+ * @param trailingContent Content after the title and the chevron, for a section with its own
+ * control there, such as the Recents options button
  */
 @Composable
 internal fun HomeWidgetHeader(
@@ -35,6 +37,7 @@ internal fun HomeWidgetHeader(
     showChevron: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    trailingContent: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = modifier
@@ -68,6 +71,7 @@ internal fun HomeWidgetHeader(
                 )
             }
         }
+        trailingContent()
     }
 }
 

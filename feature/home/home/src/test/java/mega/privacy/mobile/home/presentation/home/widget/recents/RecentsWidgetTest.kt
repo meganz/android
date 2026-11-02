@@ -20,8 +20,10 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.mobile.analytics.event.RecentsChildNodeMoreButtonPressedEvent
-import mega.privacy.mobile.home.presentation.home.widget.recents.view.RECENTS_MENU_TEST_TAG
-import mega.privacy.mobile.home.presentation.home.widget.recents.view.TITLE_TEST_TAG
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_EMPTY_ACTION_TEST_TAG
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_EMPTY_TEXT_TEST_TAG
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_HEADER_TITLE_TEST_TAG
+import mega.privacy.mobile.home.presentation.home.widget.recents.RECENTS_MENU_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.RecentsWidgetConstants.WIDGET_MAX_BUCKETS
 import mega.privacy.mobile.home.presentation.recents.model.RecentActionTitleText
 import mega.privacy.mobile.home.presentation.recents.model.RecentsUiItem
@@ -29,11 +31,9 @@ import mega.privacy.mobile.home.presentation.recents.model.RecentsUiState
 import mega.privacy.mobile.home.presentation.recents.view.DATE_HEADER_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.FIRST_LINE_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.MENU_TEST_TAG
-import mega.privacy.mobile.home.presentation.recents.view.RECENTS_EMPTY_TEXT_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.RECENTS_HIDDEN_BUTTON_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.RECENTS_HIDDEN_TEXT_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.RECENTS_LOADING_TEST_TAG
-import mega.privacy.mobile.home.presentation.recents.view.RECENTS_UPLOAD_BUTTON_TEST_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -72,7 +72,7 @@ class RecentsWidgetTest {
             }
         }
 
-        composeRule.onNodeWithTag(TITLE_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_TITLE_TEST_TAG, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -882,9 +882,9 @@ class RecentsWidgetTest {
             }
         }
 
-        composeRule.onNodeWithTag(RECENTS_EMPTY_TEXT_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
-        composeRule.onNodeWithTag(RECENTS_UPLOAD_BUTTON_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_ACTION_TEST_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
     }
 
@@ -908,7 +908,7 @@ class RecentsWidgetTest {
             }
         }
 
-        composeRule.onAllNodesWithTag(RECENTS_EMPTY_TEXT_TEST_TAG)
+        composeRule.onAllNodesWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG)
             .assertCountEquals(0)
     }
 
@@ -940,7 +940,7 @@ class RecentsWidgetTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag(RECENTS_EMPTY_TEXT_TEST_TAG)
+        composeRule.onAllNodesWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG)
             .assertCountEquals(0)
     }
 
@@ -966,7 +966,7 @@ class RecentsWidgetTest {
             }
         }
 
-        composeRule.onNodeWithTag(RECENTS_UPLOAD_BUTTON_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_ACTION_TEST_TAG, useUnmergedTree = true)
             .performClick()
 
         assertThat(uploadClicked).isTrue()
@@ -993,7 +993,7 @@ class RecentsWidgetTest {
             }
         }
 
-        composeRule.onAllNodesWithTag(RECENTS_EMPTY_TEXT_TEST_TAG)
+        composeRule.onAllNodesWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG)
             .assertCountEquals(0)
     }
 

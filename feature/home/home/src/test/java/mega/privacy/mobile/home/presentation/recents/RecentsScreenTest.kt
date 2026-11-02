@@ -22,12 +22,12 @@ import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.mobile.home.presentation.recents.model.RecentActionTitleText
 import mega.privacy.mobile.home.presentation.recents.model.RecentsUiItem
 import mega.privacy.mobile.home.presentation.recents.model.RecentsUiState
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_EMPTY_ACTION_TEST_TAG
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_EMPTY_TEXT_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.FIRST_LINE_TEST_TAG
-import mega.privacy.mobile.home.presentation.recents.view.RECENTS_EMPTY_TEXT_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.RECENTS_HIDDEN_BUTTON_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.RECENTS_HIDDEN_TEXT_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.view.RECENTS_LOADING_TEST_TAG
-import mega.privacy.mobile.home.presentation.recents.view.RECENTS_UPLOAD_BUTTON_TEST_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -158,9 +158,9 @@ class RecentsScreenTest {
             }
         }
 
-        composeRule.onNodeWithTag(RECENTS_EMPTY_TEXT_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
-        composeRule.onNodeWithTag(RECENTS_UPLOAD_BUTTON_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_ACTION_TEST_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
     }
 
@@ -183,7 +183,7 @@ class RecentsScreenTest {
             }
         }
 
-        composeRule.onAllNodesWithTag(RECENTS_EMPTY_TEXT_TEST_TAG)
+        composeRule.onAllNodesWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG)
             .assertCountEquals(0)
     }
 
@@ -214,7 +214,7 @@ class RecentsScreenTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag(RECENTS_EMPTY_TEXT_TEST_TAG)
+        composeRule.onAllNodesWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG)
             .assertCountEquals(0)
     }
 
@@ -285,7 +285,7 @@ class RecentsScreenTest {
             }
         }
 
-        composeRule.onNodeWithTag(RECENTS_UPLOAD_BUTTON_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_ACTION_TEST_TAG, useUnmergedTree = true)
             .performClick()
 
         assertThat(uploadClicked).isTrue()

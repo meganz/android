@@ -9,6 +9,8 @@ import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.mobile.analytics.event.RecentsEmptyStateUploadButtonPressedEvent
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_EMPTY_ACTION_TEST_TAG
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_EMPTY_TEXT_TEST_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -34,7 +36,7 @@ class RecentsEmptyViewTest {
             }
         }
 
-        composeRule.onNodeWithTag(RECENTS_EMPTY_TEXT_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
     }
 
@@ -48,7 +50,7 @@ class RecentsEmptyViewTest {
             }
         }
 
-        composeRule.onNodeWithTag(RECENTS_UPLOAD_BUTTON_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_ACTION_TEST_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
     }
 
@@ -64,7 +66,7 @@ class RecentsEmptyViewTest {
             }
         }
 
-        composeRule.onNodeWithTag(RECENTS_UPLOAD_BUTTON_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_ACTION_TEST_TAG, useUnmergedTree = true)
             .performClick()
 
         assertThat(clicked).isTrue()
@@ -82,7 +84,7 @@ class RecentsEmptyViewTest {
 
         analyticsRule.events.clear()
 
-        composeRule.onNodeWithTag(RECENTS_UPLOAD_BUTTON_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_ACTION_TEST_TAG, useUnmergedTree = true)
             .performClick()
 
         assertThat(analyticsRule.events).contains(RecentsEmptyStateUploadButtonPressedEvent)
@@ -109,7 +111,7 @@ class RecentsEmptyViewTest {
 
         analyticsRule.events.clear()
 
-        composeRule.onNodeWithTag(RECENTS_UPLOAD_BUTTON_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_ACTION_TEST_TAG, useUnmergedTree = true)
             .performClick()
 
         assertThat(uploadClickedCalled).isTrue()
