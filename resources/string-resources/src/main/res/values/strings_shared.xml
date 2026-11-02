@@ -4837,6 +4837,14 @@
     <string name="home_pinned_move_up_action">Move up</string>
     <!-- Accessibility action on a row of the Pinned items page in edit mode that moves the item one position down without dragging -->
     <string name="home_pinned_move_down_action">Move down</string>
+    <!-- Title of the dialog shown when the user taps a pinned item that was deleted or is no longer shared with them -->
+    <string name="home_pinned_unavailable_dialog_title">Item no longer available</string>
+    <!-- Body of the dialog shown when the user taps a pinned item that was deleted or is no longer shared with them -->
+    <string name="home_pinned_unavailable_dialog_message">It was deleted or is no longer shared with you</string>
+    <!-- Button of the dialog for an unavailable pinned item that removes the item from the pinned items -->
+    <string name="home_pinned_unpin_button">Unpin</string>
+    <!-- Title of a pinned item row, on Home and on the Pinned items page, when the item was deleted, is in the Rubbish bin or is no longer shared with the user; the row shows this instead of the item name -->
+    <string name="home_pinned_unavailable_item_title">Unavailable item</string>
     <!-- Edit profile screen: title of the section where the user can back up the recovery key -->
     <string name="edit_profile_recovery_key_title">Recovery key</string>
     <!-- Edit profile screen: text below the recovery key title. It reminds the user that MEGA cannot reset a forgotten password, so the user must back up the recovery key -->

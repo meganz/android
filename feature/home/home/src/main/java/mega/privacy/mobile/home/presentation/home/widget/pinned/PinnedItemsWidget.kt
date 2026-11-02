@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,6 +23,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.model.SnackbarAttributes
 import mega.android.core.ui.components.list.GenericListItem
 import mega.android.core.ui.model.LocalizedText
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -53,10 +56,12 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyAction
 import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyView
 import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetHeader
+import mega.privacy.mobile.home.presentation.pinned.UnavailablePinnedItemDialog
 import javax.inject.Inject
 
 /**
- * Home widget that displays the files and folders the user pinned to Home.
+ * Home widget that displays the files and folders the user pinned to Home. An item the account
+ * can no longer reach reads "Unavailable item" and is dimmed; a tap on it offers to unpin it.
  */
 class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
     override val identifier: String = "PinnedItemsWidget"
@@ -117,6 +122,31 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
             )
         }
 
+        EventEffect(
+            event = uiState.itemUnpinnedEvent,
+            onConsumed = viewModel::onItemUnpinnedEventConsumed,
+        ) { unpinned ->
+            snackbarEventQueue.queueMessage(
+                SnackbarAttributes(
+                    message = resources.getQuantityString(sharedR.plurals.home_pinned_items_unpinned, 1, 1),
+                    action = resources.getString(sharedR.string.general_undo),
+                    actionClick = { viewModel.undoUnpin(unpinned) },
+                )
+            )
+        }
+
+        // The id survives rotation; the dialog closes on its own if the item is gone by then.
+        var unavailableNodeHandle by rememberSaveable { mutableLongStateOf(NO_NODE) }
+        uiState.items.firstOrNull { it.nodeId.longValue == unavailableNodeHandle }?.let { item ->
+            UnavailablePinnedItemDialog(
+                onUnpin = {
+                    unavailableNodeHandle = NO_NODE
+                    viewModel.unpin(item.nodeId)
+                },
+                onDismiss = { unavailableNodeHandle = NO_NODE },
+            )
+        }
+
         PinnedItemsView(
             uiState = uiState,
             onChooseItemsClicked = {
@@ -133,6 +163,7 @@ class PinnedItemsWidget @Inject constructor() : HomeWidget, Flagged {
                     else -> Unit
                 }
             },
+            onUnavailableItemClicked = { item -> unavailableNodeHandle = item.nodeId.longValue },
             modifier = modifier,
         )
 
@@ -155,6 +186,7 @@ internal fun PinnedItemsView(
     onChooseItemsClicked: () -> Unit,
     onViewAllClicked: () -> Unit,
     onItemClicked: (PinnedItemUiItem) -> Unit,
+    onUnavailableItemClicked: (PinnedItemUiItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -194,14 +226,17 @@ internal fun PinnedItemsView(
                     },
                     title = {
                         MegaText(
-                            text = item.node.name,
+                            text = item.node?.name
+                                ?: stringResource(sharedR.string.home_pinned_unavailable_item_title),
                             overflow = TextOverflow.MiddleEllipsis,
                             maxLines = 1,
                             style = AppTheme.typography.bodyMedium,
                         )
                     },
                     subtitle = {},
-                    onClickListener = { if (item.isAccessible) onItemClicked(item) },
+                    onClickListener = {
+                        if (item.isAccessible) onItemClicked(item) else onUnavailableItemClicked(item)
+                    },
                 )
             }
         }
@@ -209,6 +244,7 @@ internal fun PinnedItemsView(
 }
 
 private const val DISABLED_ALPHA = 0.38f
+private const val NO_NODE = -1L
 
 internal const val PINNED_ITEMS_EMPTY_TEST_TAG = "pinned_items_widget:empty"
 internal const val PINNED_ITEMS_ITEM_TEST_TAG = "pinned_items_widget:item"
@@ -224,7 +260,6 @@ private fun PinnedItemsViewPreview() {
                         nodeId = NodeId(1L),
                         node = previewTypedFolderNode(id = 1L, name = "Clients"),
                         iconRes = IconPackR.drawable.ic_folder_medium_solid,
-                        isAccessible = true,
                     ),
                 ),
                 isLoading = false,
@@ -232,6 +267,7 @@ private fun PinnedItemsViewPreview() {
             onChooseItemsClicked = {},
             onViewAllClicked = {},
             onItemClicked = {},
+            onUnavailableItemClicked = {},
         )
     }
 }

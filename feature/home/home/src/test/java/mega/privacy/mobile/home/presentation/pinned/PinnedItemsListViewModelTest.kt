@@ -5,9 +5,12 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
@@ -15,6 +18,7 @@ import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFolderNode
+import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.domain.usecase.GetParentNodeUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
@@ -36,6 +40,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 class PinnedItemsListViewModelTest {
     private lateinit var underTest: PinnedItemsListViewModel
@@ -72,6 +77,7 @@ class PinnedItemsListViewModelTest {
             getRootNodeUseCase = getRootNodeUseCase,
             pinnedItemLocationMapper = PinnedItemLocationMapper(),
             fileTypeIconMapper = fileTypeIconMapper,
+            applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
     }
 
@@ -96,27 +102,29 @@ class PinnedItemsListViewModelTest {
     @Test
     fun `test that uiState keeps the order the use case emits`() = runTest {
         underTest.uiState.test {
-            assertThat(awaitLoaded().items.map { it.node.name })
+            assertThat(awaitLoaded().items.map { it.node?.name })
                 .containsExactly("Clients", "Billing Invoices").inOrder()
         }
     }
 
     @Test
-    fun `test that uiState drops items without a node and keeps accessibility`() = runTest {
-        // Build the items before stubbing because Mockito throws UnfinishedStubbingException
-        // when a mock is created inside thenReturn().
-        val items = listOf(
-            pinnedItem(1L, "Clients", isAccessible = false),
-            PinnedHomeItem(NodeId(2L), 1, 200L, isAccessible = true, node = null),
-        )
-        whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flowOf(items))
+    fun `test that uiState shows an inaccessible item and one without a node as unavailable`() =
+        runTest {
+            // Build the items before stubbing because Mockito throws UnfinishedStubbingException
+            // when a mock is created inside thenReturn().
+            val items = listOf(
+                pinnedItem(1L, "Clients", isAccessible = false),
+                PinnedHomeItem(NodeId(2L), 1, 200L, isAccessible = true, node = null),
+            )
+            whenever(monitorPinnedHomeItemsUseCase()).thenReturn(flowOf(items))
 
-        underTest.uiState.test {
-            val state = awaitLoaded()
-            assertThat(state.items.map { it.nodeId }).containsExactly(NodeId(1L))
-            assertThat(state.items.single().isAccessible).isFalse()
+            underTest.uiState.test {
+                assertThat(awaitLoaded().items).containsExactly(
+                    unavailableItem(NodeId(1L)),
+                    unavailableItem(NodeId(2L)),
+                ).inOrder()
+            }
         }
-    }
 
     @Test
     fun `test that uiState shows the parent folder name as the location`() = runTest {
@@ -303,6 +311,13 @@ class PinnedItemsListViewModelTest {
         on { this.id } doReturn NodeId(handle)
         on { this.name } doReturn name
     }
+
+    private fun unavailableItem(nodeId: NodeId) = PinnedItemsListItem(
+        nodeId = nodeId,
+        node = null,
+        iconRes = IconPackR.drawable.ic_generic_medium_solid,
+        location = null,
+    )
 
     private fun pinnedItem(
         handle: Long,

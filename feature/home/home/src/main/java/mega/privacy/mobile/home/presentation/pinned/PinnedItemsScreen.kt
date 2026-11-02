@@ -18,8 +18,10 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +68,9 @@ import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.view.Viewed
 /**
  * Lists every file and folder pinned to Home in the order the user arranged them, each with
  * the folder it is in. "Add pin" opens the picker, or tells the user the limit is reached. The
- * pen icon opens Edit mode, where the user drags rows to reorder them and unpins them.
+ * pen icon opens Edit mode, where the user drags rows to reorder them and unpins them. An item
+ * the account can no longer reach reads "Unavailable item" and is dimmed; a tap on it offers to
+ * unpin it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +85,19 @@ internal fun PinnedItemsScreen(
     onBack: () -> Unit,
 ) {
     BackHandler(enabled = uiState.isEditMode) { onExitEditMode() }
+    // The id survives rotation; the dialog closes on its own if the item is gone by then.
+    var unavailableNodeHandle by rememberSaveable { mutableLongStateOf(NO_NODE) }
+    val unavailableItem = uiState.items.firstOrNull { it.nodeId.longValue == unavailableNodeHandle }
+
+    unavailableItem?.let { item ->
+        UnavailablePinnedItemDialog(
+            onUnpin = {
+                unavailableNodeHandle = NO_NODE
+                onUnpin(item.nodeId)
+            },
+            onDismiss = { unavailableNodeHandle = NO_NODE },
+        )
+    }
 
     MegaScaffoldWithTopAppBarScrollBehavior(
         topBar = {
@@ -127,6 +144,7 @@ internal fun PinnedItemsScreen(
 
             uiState.isEditMode -> PinnedItemsEditList(
                 items = uiState.items,
+                resetKey = uiState.reorderFailedEvent,
                 onReorder = onReorder,
                 onUnpin = onUnpin,
                 modifier = modifier,
@@ -136,7 +154,13 @@ internal fun PinnedItemsScreen(
                 items(items = uiState.items, key = { it.nodeId.longValue }) { item ->
                     PinnedItemRow(
                         item = item,
-                        onClick = { onItemClicked(item) },
+                        onClick = {
+                            if (item.isAccessible) {
+                                onItemClicked(item)
+                            } else {
+                                unavailableNodeHandle = item.nodeId.longValue
+                            }
+                        },
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -149,15 +173,19 @@ internal fun PinnedItemsScreen(
  * The rows in Edit mode. A drag reorders a local copy of [items] so every step shows at once,
  * and the order is stored when the drag ends. Each row also offers "Move up" and "Move down" as
  * accessibility actions, so reordering works without dragging.
+ *
+ * @param resetKey Changes when a store failed; the copy then falls back to [items], which is
+ * still the stored order because nothing was emitted
  */
 @Composable
 private fun PinnedItemsEditList(
     items: List<PinnedItemsListItem>,
+    resetKey: Any,
     onReorder: (List<NodeId>) -> Unit,
     onUnpin: (NodeId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var localItems by remember(items) { mutableStateOf(items) }
+    var localItems by remember(items, resetKey) { mutableStateOf(items) }
     val moveBy: (NodeId, Int) -> Unit = { nodeId, offset ->
         val from = localItems.indexOfFirst { it.nodeId == nodeId }
         val to = from + offset
@@ -197,7 +225,7 @@ private fun PinnedItemEditRow(
     onMoveDown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val name = item.node.name
+    val name = item.title()
     val moveUpLabel = stringResource(sharedR.string.home_pinned_move_up_action)
     val moveDownLabel = stringResource(sharedR.string.home_pinned_move_down_action)
     Row(
@@ -248,13 +276,15 @@ private fun PinnedItemEditRow(
                 maxLines = 1,
                 style = AppTheme.typography.bodyLarge,
             )
-            MegaText(
-                text = item.location.text,
-                textColor = TextColor.Secondary,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-                style = AppTheme.typography.bodySmall,
-            )
+            item.subtitle()?.let { subtitle ->
+                MegaText(
+                    text = subtitle,
+                    textColor = TextColor.Secondary,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = AppTheme.typography.bodySmall,
+                )
+            }
         }
         IconButton(
             onClick = onUnpin,
@@ -326,24 +356,33 @@ private fun PinnedItemRow(
         },
         title = {
             MegaText(
-                text = item.node.name,
+                text = item.title(),
                 overflow = TextOverflow.MiddleEllipsis,
                 maxLines = 1,
                 style = AppTheme.typography.bodyLarge,
             )
         },
         subtitle = {
-            MegaText(
-                text = item.location.text,
-                textColor = TextColor.Secondary,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-                style = AppTheme.typography.bodySmall,
-            )
+            item.subtitle()?.let { subtitle ->
+                MegaText(
+                    text = subtitle,
+                    textColor = TextColor.Secondary,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = AppTheme.typography.bodySmall,
+                )
+            }
         },
-        onClickListener = { if (item.isAccessible) onClick() },
+        onClickListener = onClick,
     )
 }
+
+@Composable
+private fun PinnedItemsListItem.title(): String =
+    node?.name ?: stringResource(sharedR.string.home_pinned_unavailable_item_title)
+
+@Composable
+private fun PinnedItemsListItem.subtitle(): String? = location?.text
 
 /**
  * The pen icon in the top bar that opens Edit mode.
@@ -365,6 +404,7 @@ private fun PinnedItemsListItem.thumbnailData() =
 
 private const val DISABLED_ALPHA = 0.38f
 private const val LOADING_PLACEHOLDER_COUNT = 6
+private const val NO_NODE = -1L
 
 internal const val PINNED_ITEMS_LIST_ITEM_TEST_TAG = "pinned_items:list_item"
 internal const val PINNED_ITEMS_EMPTY_TEST_TAG = "pinned_items:empty"
@@ -387,17 +427,21 @@ private fun PinnedItemsScreenPreview() {
                         node = previewTypedFolderNode(id = 1L, name = "Clients"),
                         iconRes = IconPackR.drawable.ic_folder_medium_solid,
                         location = LocalizedText.StringRes(sharedR.string.general_section_cloud_drive),
-                        isAccessible = true,
                     ),
                     PinnedItemsListItem(
                         nodeId = NodeId(2L),
                         node = previewTypedFolderNode(id = 2L, name = "Billing Invoices"),
                         iconRes = IconPackR.drawable.ic_folder_medium_solid,
                         location = LocalizedText.StringRes(sharedR.string.general_title_incoming_shares),
-                        isAccessible = true,
+                    ),
+                    PinnedItemsListItem(
+                        nodeId = NodeId(3L),
+                        node = null,
+                        iconRes = IconPackR.drawable.ic_generic_medium_solid,
+                        location = null,
                     ),
                 ),
-                pinnedNodeIds = listOf(NodeId(1L), NodeId(2L)),
+                pinnedNodeIds = listOf(NodeId(1L), NodeId(2L), NodeId(3L)),
                 isLoading = false,
             ),
             onItemClicked = {},

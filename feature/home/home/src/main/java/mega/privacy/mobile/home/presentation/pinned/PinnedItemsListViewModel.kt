@@ -7,6 +7,7 @@ import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,12 +20,14 @@ import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetParentNodeUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.home.AddPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.RemovePinnedHomeItemUseCase
 import mega.privacy.android.domain.usecase.home.ReorderPinnedHomeItemsUseCase
+import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.extension.getIcon
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.mobile.home.presentation.pinned.mapper.PinnedItemLocationMapper
@@ -41,6 +44,7 @@ internal class PinnedItemsListViewModel @Inject constructor(
     private val getRootNodeUseCase: GetRootNodeUseCase,
     private val pinnedItemLocationMapper: PinnedItemLocationMapper,
     private val fileTypeIconMapper: FileTypeIconMapper,
+    @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
     private val isEditMode = MutableStateFlow(false)
@@ -134,9 +138,10 @@ internal class PinnedItemsListViewModel @Inject constructor(
 
     /**
      * Pin [unpinned] again and restore the order it had, because a new pin goes to the end.
+     * Runs on the application scope because the Undo snackbar outlives this screen.
      */
     fun undoUnpin(unpinned: UnpinnedItem) {
-        viewModelScope.launch {
+        applicationScope.launch {
             runCatching {
                 addPinnedHomeItemsUseCase(listOf(unpinned.nodeId))
                 reorderPinnedHomeItemsUseCase(unpinned.previousOrder)
@@ -148,21 +153,22 @@ internal class PinnedItemsListViewModel @Inject constructor(
         val rootNodeId = runCatching { getRootNodeUseCase()?.id }
             .onFailure { Timber.e(it, "Failed to read the root node") }
             .getOrNull()
-        // Drop an item whose node is null because the name and icon come from the node.
-        return mapNotNull { item ->
-            item.node?.let { node ->
-                PinnedItemsListItem(
-                    nodeId = item.nodeId,
-                    node = node,
-                    iconRes = node.getIcon(fileTypeIconMapper),
-                    location = pinnedItemLocationMapper(
-                        node = node,
+        return map { item ->
+            // An unreachable node shows nothing of itself, so its snapshot is dropped.
+            val node = item.node?.takeIf { item.isAccessible }
+            PinnedItemsListItem(
+                nodeId = item.nodeId,
+                node = node,
+                iconRes = node?.getIcon(fileTypeIconMapper)
+                    ?: IconPackR.drawable.ic_generic_medium_solid,
+                location = node?.let {
+                    pinnedItemLocationMapper(
+                        node = it,
                         parent = getParentNode(item.nodeId),
                         rootNodeId = rootNodeId,
-                    ),
-                    isAccessible = item.isAccessible,
-                )
-            }
+                    )
+                },
+            )
         }
     }
 

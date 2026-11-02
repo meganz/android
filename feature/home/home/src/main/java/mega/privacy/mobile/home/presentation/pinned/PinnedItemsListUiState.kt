@@ -43,17 +43,23 @@ internal data class PinnedItemsListUiState(
 /**
  * A row of the pinned items list.
  *
- * @property location Where the item is: its parent folder, or the section root it sits in
- * @property isAccessible False when the account can no longer reach the node; the row is dimmed
- * and cannot be opened, but it stays listed so the user can unpin it
+ * @property node The pinned node, or null when the account can no longer reach it because it was
+ * deleted, moved to the Rubbish bin or is no longer shared; the row then reads "Unavailable item"
+ * @property location Where the item is: its parent folder, or the section root it sits in; null
+ * when there is no node to locate
  */
 internal data class PinnedItemsListItem(
     val nodeId: NodeId,
-    val node: TypedNode,
+    val node: TypedNode?,
     @DrawableRes val iconRes: Int,
-    val location: LocalizedText,
-    val isAccessible: Boolean,
-)
+    val location: LocalizedText?,
+) {
+    /**
+     * False when the row cannot be opened; it is dimmed but stays listed so the user can unpin it.
+     */
+    val isAccessible: Boolean
+        get() = node != null
+}
 
 /**
  * An item the user unpinned, with everything an undo needs to put it back where it was.

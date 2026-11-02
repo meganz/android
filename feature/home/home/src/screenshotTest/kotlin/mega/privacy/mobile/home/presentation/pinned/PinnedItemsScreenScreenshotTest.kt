@@ -11,7 +11,7 @@ import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFold
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
- * Screenshot tests for the pinned items screen: the list with an inaccessible row and the
+ * Screenshot tests for the pinned items screen: the list with an unavailable row and the
  * "Add pin" FAB, Edit mode, the empty state, and the loading skeleton.
  */
 class PinnedItemsScreenScreenshotTest {
@@ -27,9 +27,10 @@ class PinnedItemsScreenScreenshotTest {
                         item(1L, "Clients", LocalizedText.StringRes(sharedR.string.general_section_cloud_drive)),
                         item(2L, "Billing Invoices", LocalizedText.StringRes(sharedR.string.general_title_incoming_shares)),
                         item(3L, "Yūko Tsushima - Territory of light", LocalizedText.Literal("Books")),
-                        item(4L, "Expenses Archive", LocalizedText.Literal("Documents"), isAccessible = false),
+                        unavailableItem(4L),
+                        item(5L, "Holiday photos", LocalizedText.StringRes(sharedR.string.general_section_cloud_drive)),
                     ),
-                    pinnedNodeIds = (1L..4L).map { NodeId(it) },
+                    pinnedNodeIds = (1L..5L).map { NodeId(it) },
                     isLoading = false,
                 ),
                 onItemClicked = {},
@@ -54,8 +55,9 @@ class PinnedItemsScreenScreenshotTest {
                         item(1L, "Clients", LocalizedText.StringRes(sharedR.string.general_section_cloud_drive)),
                         item(2L, "Billing Invoices", LocalizedText.StringRes(sharedR.string.general_title_incoming_shares)),
                         item(3L, "Yūko Tsushima - Territory of light", LocalizedText.Literal("Books")),
+                        unavailableItem(4L),
                     ),
-                    pinnedNodeIds = (1L..3L).map { NodeId(it) },
+                    pinnedNodeIds = (1L..4L).map { NodeId(it) },
                     isLoading = false,
                     isEditMode = true,
                 ),
@@ -106,16 +108,17 @@ class PinnedItemsScreenScreenshotTest {
         }
     }
 
-    private fun item(
-        id: Long,
-        name: String,
-        location: LocalizedText,
-        isAccessible: Boolean = true,
-    ) = PinnedItemsListItem(
+    private fun item(id: Long, name: String, location: LocalizedText) = PinnedItemsListItem(
         nodeId = NodeId(id),
         node = previewTypedFolderNode(id = id, name = name),
         iconRes = IconPackR.drawable.ic_folder_medium_solid,
         location = location,
-        isAccessible = isAccessible,
+    )
+
+    private fun unavailableItem(id: Long) = PinnedItemsListItem(
+        nodeId = NodeId(id),
+        node = null,
+        iconRes = IconPackR.drawable.ic_generic_medium_solid,
+        location = null,
     )
 }

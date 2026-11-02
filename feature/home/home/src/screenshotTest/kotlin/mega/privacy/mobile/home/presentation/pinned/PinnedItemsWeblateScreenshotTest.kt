@@ -188,6 +188,39 @@ class PinnedItemsWeblateScreenshotTest {
         }
     }
 
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun UnavailableItemDialog() {
+        AndroidThemeForPreviews {
+            Box(modifier = Modifier.fillMaxSize()) {
+                PinnedItemsScreen(
+                    uiState = state(itemCount = 2).let { state ->
+                        state.copy(items = state.items.mapIndexed { index, item ->
+                            if (index == 1) {
+                                item.copy(
+                                    node = null,
+                                    iconRes = IconPackR.drawable.ic_generic_medium_solid,
+                                    location = null,
+                                )
+                            } else {
+                                item
+                            }
+                        })
+                    },
+                    onItemClicked = {},
+                    onAddPinClicked = {},
+                    onEnterEditMode = {},
+                    onExitEditMode = {},
+                    onReorder = {},
+                    onUnpin = {},
+                    onBack = {},
+                )
+                UnavailablePinnedItemDialog(onUnpin = {}, onDismiss = {})
+            }
+        }
+    }
+
     @Composable
     private fun EditModeScreen() {
         PinnedItemsScreen(
@@ -209,7 +242,6 @@ class PinnedItemsWeblateScreenshotTest {
                 node = previewTypedFolderNode(id = index.toLong(), name = "Folder $index"),
                 iconRes = IconPackR.drawable.ic_folder_medium_solid,
                 location = LocalizedText.StringRes(sharedR.string.general_section_cloud_drive),
-                isAccessible = true,
             )
         },
         pinnedNodeIds = (1..itemCount).map { NodeId(it.toLong()) },
