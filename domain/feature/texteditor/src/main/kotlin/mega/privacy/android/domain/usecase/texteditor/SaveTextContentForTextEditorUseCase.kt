@@ -16,6 +16,7 @@ import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.cache.GetCacheFileUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetNodeAccessUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionRenameNameUseCase
+import java.io.File
 import javax.inject.Inject
 
 /**
@@ -62,8 +63,13 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
     ): TextEditorSaveResult = withContext(ioDispatcher) {
         val parentHandle = resolveParentHandle(nodeHandle, mode)
             ?: throw IllegalStateException("Could not resolve parent handle")
-        val baseFileName = fileName.ifEmpty { "untitled.txt" }
-        val keepOriginalName = mode == TextEditorMode.Edit && canCreateVersion(nodeHandle)
+        val requestedName = fileName.ifEmpty { DEFAULT_FILE_NAME }
+        val baseFileName = asPlainFileName(requestedName)
+        // A rewritten name can match another node in the parent, and the upload then adds a
+        // version to that node, so the name is kept only when asPlainFileName did not change it.
+        val keepOriginalName = baseFileName == requestedName &&
+            mode == TextEditorMode.Edit &&
+            canCreateVersion(nodeHandle)
         val fileNameToUse = when {
             keepOriginalName -> baseFileName
             else -> getUniqueFileName(baseFileName, parentHandle)
@@ -106,6 +112,15 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
                 -> true
         }
 
+    /**
+     * Reduce a node name to one path segment via [File.getName], mapping an empty, "." or ".."
+     * result to [DEFAULT_FILE_NAME], so the destination cannot leave the temporary root.
+     */
+    private fun asPlainFileName(name: String): String {
+        val segment = File(name).name
+        return segment.takeUnless { it.isEmpty() || it == "." || it == ".." } ?: DEFAULT_FILE_NAME
+    }
+
     private suspend fun getUniqueFileName(name: String, parentHandle: Long): String =
         getNodeNameCollisionRenameNameUseCase(
             FileNameCollision(
@@ -137,5 +152,9 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
         }
 
         TextEditorMode.View -> null
+    }
+
+    private companion object {
+        const val DEFAULT_FILE_NAME = "untitled.txt"
     }
 }

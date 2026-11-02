@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.entity.node.FileNameCollision
 import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
@@ -25,8 +26,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -328,6 +332,114 @@ internal class SaveTextContentForTextEditorUseCaseTest {
 
         verifyNoInteractions(getNodeNameCollisionRenameNameUseCase)
     }
+
+    @Test
+    fun `test that save uses a unique name when path traversal components are stripped from the file name`() =
+        runTest {
+            val parentHandle = 100L
+            val nodeHandle = 99L
+            val node = mock<TypedFileNode> {
+                on { id } doReturn NodeId(nodeHandle)
+                on { parentId } doReturn NodeId(parentHandle)
+            }
+            val tempFile = File(tempDir, "evil.txt")
+            whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
+            whenever(getNodeAccessUseCase(NodeId(nodeHandle))).thenReturn(AccessPermission.FULL)
+            whenever(getNodeNameCollisionRenameNameUseCase(any())).thenReturn("evil.txt")
+            whenever(getCacheFileUseCase(any(), any())).thenReturn(tempFile)
+
+            underTest(
+                nodeHandle = nodeHandle,
+                text = "content",
+                fileName = "../../files/evil.txt",
+                mode = TextEditorMode.Edit,
+            )
+
+            val collision = argumentCaptor<FileNameCollision>()
+            verify(getNodeNameCollisionRenameNameUseCase).invoke(collision.capture())
+            assertThat(collision.firstValue.name).isEqualTo("evil.txt")
+            verify(getCacheFileUseCase).invoke(eq(TEXT_EDITOR_TEMP_FOLDER), eq("evil.txt"))
+        }
+
+    @Test
+    fun `test that save uses a unique name when the file name reduces to the default name`() =
+        runTest {
+            val parentHandle = 100L
+            val nodeHandle = 99L
+            val node = mock<TypedFileNode> {
+                on { id } doReturn NodeId(nodeHandle)
+                on { parentId } doReturn NodeId(parentHandle)
+            }
+            val tempFile = File(tempDir, "untitled.txt")
+            whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
+            whenever(getNodeAccessUseCase(NodeId(nodeHandle))).thenReturn(AccessPermission.FULL)
+            whenever(getNodeNameCollisionRenameNameUseCase(any())).thenReturn("untitled.txt")
+            whenever(getCacheFileUseCase(any(), any())).thenReturn(tempFile)
+
+            underTest(
+                nodeHandle = nodeHandle,
+                text = "content",
+                fileName = "../..",
+                mode = TextEditorMode.Edit,
+            )
+
+            val collision = argumentCaptor<FileNameCollision>()
+            verify(getNodeNameCollisionRenameNameUseCase).invoke(collision.capture())
+            assertThat(collision.firstValue.name).isEqualTo("untitled.txt")
+            verify(getCacheFileUseCase).invoke(eq(TEXT_EDITOR_TEMP_FOLDER), eq("untitled.txt"))
+        }
+
+    @Test
+    fun `test that save does not delete a cache directory when path traversal components are stripped`() =
+        runTest {
+            val parentHandle = 100L
+            val nodeHandle = 99L
+            val node = mock<TypedFileNode> {
+                on { id } doReturn NodeId(nodeHandle)
+                on { parentId } doReturn NodeId(parentHandle)
+            }
+            val dirInRoot = File(tempDir, "MEGA Offline").apply { mkdirs() }
+            whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
+            whenever(getNodeAccessUseCase(NodeId(nodeHandle))).thenReturn(AccessPermission.FULL)
+            whenever(getNodeNameCollisionRenameNameUseCase(any()))
+                .thenReturn("MEGA Offline", "MEGA Offline (1)")
+            whenever(getCacheFileUseCase(any(), any()))
+                .thenReturn(dirInRoot, File(tempDir, "MEGA Offline (1)"))
+
+            underTest(
+                nodeHandle = nodeHandle,
+                text = "content",
+                fileName = "../../files/MEGA Offline",
+                mode = TextEditorMode.Edit,
+            )
+
+            verify(fileSystemRepository, never()).deleteFolderAndItsFiles(any())
+        }
+
+    @Test
+    fun `test that save keeps the original name when the file name contains a backslash`() =
+        runTest {
+            val parentHandle = 100L
+            val nodeHandle = 99L
+            val node = mock<TypedFileNode> {
+                on { id } doReturn NodeId(nodeHandle)
+                on { parentId } doReturn NodeId(parentHandle)
+            }
+            val tempFile = File(tempDir, "a\\b.txt")
+            whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
+            whenever(getNodeAccessUseCase(NodeId(nodeHandle))).thenReturn(AccessPermission.FULL)
+            whenever(getCacheFileUseCase(any(), any())).thenReturn(tempFile)
+
+            underTest(
+                nodeHandle = nodeHandle,
+                text = "content",
+                fileName = "a\\b.txt",
+                mode = TextEditorMode.Edit,
+            )
+
+            verify(getCacheFileUseCase).invoke(eq(TEXT_EDITOR_TEMP_FOLDER), eq("a\\b.txt"))
+            verifyNoInteractions(getNodeNameCollisionRenameNameUseCase)
+        }
 
     private fun provideAccessWithoutVersioningRight() = Stream.of(
         Arguments.of(AccessPermission.READ),
