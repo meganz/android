@@ -1,11 +1,16 @@
 package mega.privacy.android.feature.sync.ui.progress.item
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -55,6 +60,9 @@ import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIs
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIssuesViewModel
 import mega.privacy.android.feature.transfers.components.TEST_TAG_COMPLETED_TRANSFER_ITEM
 import mega.privacy.android.icon.pack.R as IconPackR
+import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.state.CompletedTransferActionsSheetSlot
+import mega.privacy.android.navigation.contract.state.LocalCompletedTransferActionsSheet
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
@@ -280,6 +288,44 @@ internal class SyncItemProgressRouteTest {
     }
 
     @Test
+    fun `test that the route fills the completed row actions with the clear action of the row`() {
+        state.value = SyncItemProgressUiState(
+            selectedTab = SyncItemProgressTab.Completed,
+            completedBody = SyncItemCompletedBody.Days(
+                persistentListOf(
+                    SyncItemCompletedDay(
+                        day = SyncCompletedDay.Today,
+                        items = persistentListOf(completedRow(5)),
+                    ),
+                ),
+            ),
+        )
+        val navigationHandler = mock<NavigationHandler>()
+        val shownNavigationHandlers = mutableListOf<NavigationHandler?>()
+        setRoute(
+            completedActionsNavigationHandler = navigationHandler,
+            completedActionsSheet = { _, _, _, sheetNavigationHandler, onClear, _ ->
+                shownNavigationHandlers.add(sheetNavigationHandler)
+                BasicText(
+                    text = "Clear",
+                    modifier = Modifier
+                        .testTag(FAKE_SHEET_CLEAR_TAG)
+                        .clickable { onClear() },
+                )
+            },
+        )
+
+        composeTestRule.onNode(
+            hasAnyAncestor(hasTestTag(completedRowTestTag(5))) and hasClickAction(),
+            useUnmergedTree = true,
+        ).performClick()
+        composeTestRule.onNodeWithTag(FAKE_SHEET_CLEAR_TAG).performClick()
+
+        verify(viewModel, times(1)).handleAction(SyncItemProgressAction.ClearCompletedRow(5))
+        assertThat(shownNavigationHandlers.distinct()).containsExactly(navigationHandler)
+    }
+
+    @Test
     fun `test that the route sends open issue with its id when a needs attention row is clicked`() {
         setIssuesState()
         setRoute()
@@ -326,22 +372,29 @@ internal class SyncItemProgressRouteTest {
         onOpenUpgrade: () -> Unit = {},
         onClosed: () -> Unit = {},
         snackbarHostState: SnackbarHostState? = null,
+        completedActionsSheet: CompletedTransferActionsSheetSlot = { _, _, _, _, _, _ -> },
+        completedActionsNavigationHandler: NavigationHandler? = null,
     ) {
         composeTestRule.setContent {
             val route: @Composable () -> Unit = {
                 AndroidThemeForPreviews {
-                    SyncItemProgressRoute(
-                        syncId = SYNC_ID,
-                        initialTab = initialTab,
-                        onNavigateUp = onNavigateUp,
-                        onOpenIssue = onOpenIssue,
-                        onOpenSettings = onOpenSettings,
-                        onOpenUpgrade = onOpenUpgrade,
-                        onClosed = onClosed,
-                        viewModel = viewModel,
-                        stalledIssuesViewModel = stalledIssuesViewModel,
-                        solvedIssuesViewModel = solvedIssuesViewModel,
-                    )
+                    CompositionLocalProvider(
+                        LocalCompletedTransferActionsSheet provides completedActionsSheet,
+                    ) {
+                        SyncItemProgressRoute(
+                            syncId = SYNC_ID,
+                            initialTab = initialTab,
+                            onNavigateUp = onNavigateUp,
+                            onOpenIssue = onOpenIssue,
+                            onOpenSettings = onOpenSettings,
+                            onOpenUpgrade = onOpenUpgrade,
+                            onClosed = onClosed,
+                            completedActionsNavigationHandler = completedActionsNavigationHandler,
+                            viewModel = viewModel,
+                            stalledIssuesViewModel = stalledIssuesViewModel,
+                            solvedIssuesViewModel = solvedIssuesViewModel,
+                        )
+                    }
                 }
             }
             if (snackbarHostState == null) {
@@ -435,5 +488,6 @@ internal class SyncItemProgressRouteTest {
         const val SYNC_ID = 7L
         const val FINISHED_AT_MILLIS = 1_760_538_420_000L
         const val NAVIGATION_ICON = "Navigation Icon"
+        const val FAKE_SHEET_CLEAR_TAG = "sync_item_progress_route_test:sheet_clear"
     }
 }

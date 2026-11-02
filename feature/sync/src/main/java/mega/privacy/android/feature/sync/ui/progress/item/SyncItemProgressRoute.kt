@@ -25,12 +25,17 @@ import mega.privacy.android.feature.sync.ui.synclist.SyncListAction
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIssuesViewModel
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.hiltSyncStalledIssuesViewModel
 import mega.privacy.android.feature.sync.ui.synclist.syncListViewModelStoreOwner
+import mega.privacy.android.navigation.contract.NavigationHandler
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Key of the [SyncItemProgressViewModel] of one sync, so no other owner can hand out another sync's instance. */
 internal fun syncItemProgressViewModelKey(syncId: Long): String = "SyncItemProgress-$syncId"
 
-/** Binds the sync progress screen to the ViewModel of [syncId] and hands its events to the callbacks. */
+/**
+ * Binds the sync progress screen to the ViewModel of [syncId] and hands its events to the callbacks.
+ *
+ * @param completedActionsNavigationHandler navigates for the actions sheet of a completed row
+ */
 @Composable
 internal fun SyncItemProgressRoute(
     syncId: Long,
@@ -40,6 +45,7 @@ internal fun SyncItemProgressRoute(
     onOpenSettings: () -> Unit,
     onOpenUpgrade: () -> Unit,
     onClosed: () -> Unit,
+    completedActionsNavigationHandler: NavigationHandler?,
     modifier: Modifier = Modifier,
     viewModel: SyncItemProgressViewModel =
         hiltViewModel<SyncItemProgressViewModel, SyncItemProgressViewModel.Factory>(
@@ -80,7 +86,11 @@ internal fun SyncItemProgressRoute(
         onConsumed = { viewModel.handleAction(SyncItemProgressAction.ClosedEventConsumed) },
     ) { onClosed() }
 
-    val slots = remember(stalledIssuesViewModel, solvedIssuesViewModel) {
+    val slots = remember(
+        stalledIssuesViewModel,
+        solvedIssuesViewModel,
+        completedActionsNavigationHandler,
+    ) {
         SyncItemProgressSlots(
             banner = { banner, pauseAction, onAction, slotModifier ->
                 SyncItemProgressBanner(banner, pauseAction, onAction, slotModifier)
@@ -95,7 +105,21 @@ internal fun SyncItemProgressRoute(
             },
             activeState = { body, slotModifier -> SyncActiveStateBody(body, slotModifier) },
             completed = { body, onAction, slotModifier ->
-                SyncItemCompletedList(body, onAction, slotModifier)
+                SyncItemCompletedList(
+                    body = body,
+                    onAction = onAction,
+                    rowActions = { row, dismiss ->
+                        SyncCompletedRowActions(
+                            row = row,
+                            navigationHandler = completedActionsNavigationHandler,
+                            onClear = { tag ->
+                                onAction(SyncItemProgressAction.ClearCompletedRow(tag))
+                            },
+                            onDismiss = dismiss,
+                        )
+                    },
+                    modifier = slotModifier,
+                )
             },
             issues = { body, onAction, slotModifier ->
                 val stalledState by stalledIssuesViewModel.state.collectAsStateWithLifecycle()

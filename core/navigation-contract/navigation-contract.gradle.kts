@@ -12,6 +12,7 @@ android {
 
 dependencies {
     implementation(project(":domain:core:common"))
+    implementation(project(":domain:core:shared"))
     implementation(project(":resources:string-resources"))
     implementation(project(":resources:icon-pack"))
 

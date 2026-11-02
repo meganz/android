@@ -34,6 +34,7 @@ internal fun EntryProviderScope<NavKey>.syncProgressScreen(
             onOpenSettings = navigator::openSettings,
             onOpenUpgrade = navigator::openUpgrade,
             onClosed = navigator::closed,
+            completedActionsNavigationHandler = navigationHandler,
             modifier = Modifier.fillMaxSize(),
         )
     },

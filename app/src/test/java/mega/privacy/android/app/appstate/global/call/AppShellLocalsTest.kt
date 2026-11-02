@@ -16,20 +16,35 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.palm.composestateevents.triggered
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import mega.android.core.ui.components.LocalMegaScaffoldTopBanner
 import mega.android.core.ui.components.MegaScaffold
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.app.presentation.transfers.model.completed.CompletedTransferActionsUiState
+import mega.privacy.android.app.presentation.transfers.model.completed.CompletedTransferActionsViewModel
+import mega.privacy.android.app.presentation.transfers.model.completed.ViewInFolderEvent
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.call.ChatCall
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.transfer.CompletedTransfer
+import mega.privacy.android.domain.entity.transfer.TransferState
+import mega.privacy.android.domain.entity.transfer.TransferType
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorOngoingCallUseCase
 import mega.privacy.android.feature.chat.components.RETURN_TO_CALL_BANNER_TAG
+import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.state.LocalCompletedTransferActionsSheet
 import mega.privacy.android.navigation.contract.state.LocalMiniAudioPlayer
+import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /**
@@ -72,6 +87,83 @@ class AppShellLocalsTest {
 
         composeRule.onNodeWithTag(BANNER_TAG).assertDoesNotExist()
         composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertExists()
+    }
+
+    @Test
+    fun `test that content sees the provided completed transfer actions sheet`() {
+        composeRule.setContent {
+            ProvideAppShellLocals(
+                topBanner = null,
+                miniAudioPlayer = { _, _ -> },
+                completedTransferActionsSheet = { _, _, _, _, _, _ ->
+                    Box(Modifier.testTag(COMPLETED_TRANSFER_ACTIONS_SHEET_TAG))
+                },
+            ) {
+                LocalCompletedTransferActionsSheet.current(
+                    completedTransfer(),
+                    null,
+                    null,
+                    null,
+                    {},
+                    {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(COMPLETED_TRANSFER_ACTIONS_SHEET_TAG).assertExists()
+    }
+
+    @Test
+    fun `test that the shell provides the transfers actions sheet host with the navigation handler`() {
+        val transfer = completedTransfer()
+        val viewModel = mock<CompletedTransferActionsViewModel> {
+            on { uiState } doReturn MutableStateFlow(
+                CompletedTransferActionsUiState(
+                    completedTransfer = transfer,
+                    viewInFolderEvent = triggered(
+                        ViewInFolderEvent.Upload(
+                            fileName = transfer.fileName,
+                            parentNodeId = NodeId(11L),
+                        ),
+                    ),
+                ),
+            )
+        }
+        val viewModelStore = mock<ViewModelStore> {
+            on {
+                get(argThat<String> {
+                    contains(CompletedTransferActionsViewModel::class.java.canonicalName.orEmpty())
+                })
+            } doReturn viewModel
+        }
+        val viewModelStoreOwner = mock<ViewModelStoreOwner> {
+            on { this.viewModelStore } doReturn viewModelStore
+        }
+        val navigationHandler = mock<NavigationHandler>()
+
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelStoreOwner) {
+                    ProvideAppShellLocals(showTopBanner = false) {
+                        LocalCompletedTransferActionsSheet.current(
+                            transfer,
+                            null,
+                            null,
+                            navigationHandler,
+                            {},
+                            {},
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        verify(viewModel).checkCompletedTransferActions(transfer)
+        verify(navigationHandler).navigate(
+            CloudDriveNavKey(nodeHandle = 11L, highlightedNodeNames = listOf(transfer.fileName)),
+            null,
+        )
     }
 
     @Test
@@ -166,8 +258,28 @@ class AppShellLocalsTest {
             .assertIsDisplayed()
     }
 
+    private fun completedTransfer() = CompletedTransfer(
+        id = 1,
+        fileName = "IMG_1.jpg",
+        type = TransferType.DOWNLOAD,
+        state = TransferState.STATE_COMPLETED,
+        size = "2 KB",
+        handle = -1L,
+        path = "/storage/emulated/0/Sync",
+        displayPath = null,
+        isOffline = false,
+        timestamp = 0L,
+        error = null,
+        errorCode = null,
+        originalPath = "/storage/emulated/0/Sync/IMG_1.jpg",
+        parentHandle = -1L,
+        appData = emptyList(),
+    )
+
     private companion object {
         const val BANNER_TAG = "app_shell_locals_test:banner"
         const val MINI_PLAYER_TAG = "app_shell_locals_test:mini_player"
+        const val COMPLETED_TRANSFER_ACTIONS_SHEET_TAG =
+            "app_shell_locals_test:completed_transfer_actions_sheet"
     }
 }
