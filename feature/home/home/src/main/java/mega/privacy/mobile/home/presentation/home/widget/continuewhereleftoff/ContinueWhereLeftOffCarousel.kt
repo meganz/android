@@ -1,6 +1,5 @@
 package mega.privacy.mobile.home.presentation.home.widget.continuewhereleftoff
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,13 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.surface.BoxSurface
@@ -45,7 +41,6 @@ import mega.android.core.ui.modifiers.shimmerEffect
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
-import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.SupportColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
@@ -55,7 +50,6 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.feature.home.R
 import mega.privacy.android.icon.pack.IconPack
-import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.components.NodeThumbnailView
 import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
 import mega.privacy.android.shared.nodes.dialog.TakeDownDialog
@@ -65,6 +59,8 @@ import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffWidgetDisplayedEv
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffWidgetItemPressedEvent
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffWidgetMoreCardPressedEvent
 import mega.privacy.mobile.home.presentation.continuewhereleftoff.DurationBadge
+import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyView
+import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetHeader
 import mega.privacy.mobile.home.presentation.continuewhereleftoff.iconForType
 
 @Composable
@@ -78,9 +74,13 @@ internal fun ContinueWhereLeftOffCarousel(
     var showTakenDownDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = modifier) {
-        ContinueWhereLeftOffHeader(
-            onViewAllClick = onViewAllClick,
+        HomeWidgetHeader(
+            title = stringResource(sharedR.string.home_widget_continue_where_left_off),
             showChevron = items.isNotEmpty(),
+            onClick = {
+                Analytics.tracker.trackEvent(ContinueWhereLeftOffViewAllButtonPressedEvent)
+                onViewAllClick()
+            },
         )
         if (isLoading) {
             // Show skeleton cards until the first batch is computed and the hidden-nodes state is
@@ -88,7 +88,10 @@ internal fun ContinueWhereLeftOffCarousel(
             // items are never shown unblurred before their blur is applied (AND-24162).
             ContinueWhereLeftOffLoadingView()
         } else if (items.isEmpty()) {
-            ContinueWhereLeftOffEmptyView()
+            HomeWidgetEmptyView(
+                text = stringResource(sharedR.string.home_cwlo_empty_state),
+                illustration = R.drawable.ic_cwlo_empty_state,
+            )
         } else {
             // Once per process: the widget leaves and re-enters composition whenever Home is
             // scrolled past it or navigated away from, which would otherwise inflate the count.
@@ -158,75 +161,6 @@ internal fun ContinueWhereLeftOffCarousel(
         TakeDownDialog(
             isFolder = false,
             onDismiss = { showTakenDownDialog = false },
-        )
-    }
-}
-
-@Composable
-private fun ContinueWhereLeftOffHeader(
-    onViewAllClick: () -> Unit,
-    showChevron: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MegaText(
-            text = stringResource(sharedR.string.home_widget_continue_where_left_off),
-            style = AppTheme.typography.titleMedium.copy(fontSize = 18.sp),
-            textColor = TextColor.Primary,
-            modifier = Modifier.weight(1f),
-        )
-        if (showChevron) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .wrapContentSize(unbounded = true, align = Alignment.Center)
-                    .size(48.dp)
-                    .testTag(CONTINUE_WHERE_LEFT_OFF_CHEVRON_TEST_TAG)
-                    .clickable {
-                        Analytics.tracker.trackEvent(ContinueWhereLeftOffViewAllButtonPressedEvent)
-                        onViewAllClick()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                MegaIcon(
-                    imageVector = IconPack.Medium.Thin.Outline.ChevronRight,
-                    contentDescription = null,
-                    tint = IconColor.Secondary,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContinueWhereLeftOffEmptyView(
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MegaText(
-            text = stringResource(sharedR.string.home_cwlo_empty_state),
-            style = AppTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal),
-            textColor = TextColor.Secondary,
-            modifier = Modifier
-                .weight(1f)
-                .testTag(CONTINUE_WHERE_LEFT_OFF_EMPTY_TEXT_TEST_TAG),
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Image(
-            painter = painterResource(R.drawable.ic_cwlo_empty_state),
-            contentDescription = null,
-            modifier = Modifier.size(60.dp),
         )
     }
 }
@@ -477,13 +411,9 @@ private const val CAROUSEL_MAX_VISIBLE_ITEMS = 8
 // Number of skeleton cards shown while the first batch of items loads.
 private const val CAROUSEL_SKELETON_ITEMS = 4
 
-internal const val CONTINUE_WHERE_LEFT_OFF_EMPTY_TEXT_TEST_TAG =
-    "continue_where_left_off_widget:empty_text"
 internal const val CONTINUE_WHERE_LEFT_OFF_LOADING_TEST_TAG =
     "continue_where_left_off_widget:loading"
 internal const val CONTINUE_WHERE_LEFT_OFF_LIST_TEST_TAG =
     "continue_where_left_off_widget:list"
-internal const val CONTINUE_WHERE_LEFT_OFF_CHEVRON_TEST_TAG =
-    "continue_where_left_off_widget:chevron"
 internal const val CONTINUE_WHERE_LEFT_OFF_MORE_TEST_TAG =
     "continue_where_left_off_widget:more"

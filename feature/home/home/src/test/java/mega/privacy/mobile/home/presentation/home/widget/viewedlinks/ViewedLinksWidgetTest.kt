@@ -21,6 +21,7 @@ import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.mobile.analytics.event.ViewedLinksViewAllButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ViewedLinksWidgetFileLinkItemSelectedEvent
 import mega.privacy.mobile.analytics.event.ViewedLinksWidgetFolderLinkItemSelectedEvent
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_HEADER_TITLE_TEST_TAG
 import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.view.VIEWED_LINK_LOADING_ITEM_TEST_TAG
 import org.junit.Rule
 import org.junit.Test
@@ -88,7 +89,7 @@ class ViewedLinksWidgetTest {
         )
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(VIEWED_LINKS_TITLE_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_TITLE_TEST_TAG, useUnmergedTree = true)
             .performClick()
 
         assertThat(viewAllClicked).isTrue()
@@ -104,7 +105,7 @@ class ViewedLinksWidgetTest {
         )
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(VIEWED_LINKS_TITLE_TEST_TAG, useUnmergedTree = true)
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_TITLE_TEST_TAG, useUnmergedTree = true)
             .performClick()
 
         assertThat(viewAllClicked).isFalse()

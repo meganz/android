@@ -21,6 +21,8 @@ import mega.privacy.android.domain.entity.continuewhereleftoff.ContinueWhereLeft
 import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffViewAllButtonPressedEvent
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_EMPTY_TEXT_TEST_TAG
+import mega.privacy.mobile.home.presentation.home.widget.common.HOME_WIDGET_HEADER_CHEVRON_TEST_TAG
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffWidgetDisplayedEvent
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffWidgetItemPressedEvent
 import mega.privacy.mobile.analytics.event.ContinueWhereLeftOffWidgetMoreCardPressedEvent
@@ -150,7 +152,7 @@ class ContinueWhereLeftOffCarouselTest {
     fun `test that empty view is displayed when items is empty`() {
         setContent(items = emptyList())
 
-        composeRule.onNodeWithTag(CONTINUE_WHERE_LEFT_OFF_EMPTY_TEXT_TEST_TAG)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG)
             .assertIsDisplayed()
     }
 
@@ -158,7 +160,7 @@ class ContinueWhereLeftOffCarouselTest {
     fun `test that empty view is not displayed when items is not empty`() {
         setContent(items = listOf(pdfItem))
 
-        composeRule.onNodeWithTag(CONTINUE_WHERE_LEFT_OFF_EMPTY_TEXT_TEST_TAG)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG)
             .assertIsNotDisplayed()
     }
 
@@ -174,7 +176,7 @@ class ContinueWhereLeftOffCarouselTest {
     fun `test that empty view is not displayed when isLoading is true`() {
         setContent(items = emptyList(), isLoading = true)
 
-        composeRule.onNodeWithTag(CONTINUE_WHERE_LEFT_OFF_EMPTY_TEXT_TEST_TAG)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG)
             .assertIsNotDisplayed()
     }
 
@@ -190,7 +192,7 @@ class ContinueWhereLeftOffCarouselTest {
     fun `test that chevron is hidden when items is empty`() {
         setContent(items = emptyList())
 
-        composeRule.onNodeWithTag(CONTINUE_WHERE_LEFT_OFF_CHEVRON_TEST_TAG)
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_CHEVRON_TEST_TAG, useUnmergedTree = true)
             .assertIsNotDisplayed()
     }
 
@@ -198,7 +200,7 @@ class ContinueWhereLeftOffCarouselTest {
     fun `test that chevron is displayed when items is not empty`() {
         setContent(items = listOf(pdfItem))
 
-        composeRule.onNodeWithTag(CONTINUE_WHERE_LEFT_OFF_CHEVRON_TEST_TAG)
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_CHEVRON_TEST_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
     }
 
@@ -210,7 +212,7 @@ class ContinueWhereLeftOffCarouselTest {
             onViewAllClick = { viewAllClicked = true },
         )
 
-        composeRule.onNodeWithTag(CONTINUE_WHERE_LEFT_OFF_CHEVRON_TEST_TAG).performClick()
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_CHEVRON_TEST_TAG, useUnmergedTree = true).performClick()
 
         assertThat(viewAllClicked).isTrue()
     }
@@ -219,7 +221,7 @@ class ContinueWhereLeftOffCarouselTest {
     fun `test that view all button pressed event is tracked when chevron is clicked`() {
         setContent(items = buildItems(count = 9))
 
-        composeRule.onNodeWithTag(CONTINUE_WHERE_LEFT_OFF_CHEVRON_TEST_TAG).performClick()
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_CHEVRON_TEST_TAG, useUnmergedTree = true).performClick()
 
         assertThat(analyticsRule.events).contains(ContinueWhereLeftOffViewAllButtonPressedEvent)
         assertThat(analyticsRule.events)

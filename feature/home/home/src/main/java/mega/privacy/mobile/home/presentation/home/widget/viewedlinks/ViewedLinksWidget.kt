@@ -1,28 +1,20 @@
 package mega.privacy.mobile.home.presentation.home.widget.viewedlinks
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -33,7 +25,6 @@ import mega.android.core.ui.components.list.GenericListItem
 import mega.android.core.ui.model.LocalizedText
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.IconColor
-import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.sheet.options.HandleNodeOptionsActionResult
@@ -56,6 +47,8 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ViewedLinksViewAllButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ViewedLinksWidgetFileLinkItemSelectedEvent
 import mega.privacy.mobile.analytics.event.ViewedLinksWidgetFolderLinkItemSelectedEvent
+import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyView
+import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetHeader
 import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.ViewedLinksViewModel.Companion.MAX_PREVIEW_COUNT
 import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.view.ViewedLinkListLoadingItem
 import javax.inject.Inject
@@ -127,9 +120,10 @@ internal fun ViewedLinksView(
         onViewAllClicked()
     }
     Column(modifier = modifier) {
-        ViewedLinksWidgetHeader(
-            onViewAllClicked = onViewAll,
-            showMoreButton = !isLoading && lazyItems.itemCount > MAX_PREVIEW_COUNT,
+        HomeWidgetHeader(
+            title = stringResource(sharedR.string.home_widget_viewed_links_section_header),
+            showChevron = !isLoading && lazyItems.itemCount > MAX_PREVIEW_COUNT,
+            onClick = onViewAll,
         )
 
         when {
@@ -144,7 +138,10 @@ internal fun ViewedLinksView(
                 }
             }
 
-            lazyItems.itemCount == 0 -> ViewedLinksEmptyView()
+            lazyItems.itemCount == 0 -> HomeWidgetEmptyView(
+                text = stringResource(sharedR.string.home_widget_viewed_links_empty_state),
+                illustration = R.drawable.illustration_mega_secondary_link,
+            )
 
             else -> {
                 val visibleCount = minOf(lazyItems.itemCount, MAX_PREVIEW_COUNT)
@@ -210,72 +207,4 @@ internal fun ViewedLinksView(
     }
 }
 
-@Composable
-internal fun ViewedLinksWidgetHeader(
-    onViewAllClicked: () -> Unit,
-    showMoreButton: Boolean = false,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = showMoreButton) { onViewAllClicked() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MegaText(
-            text = stringResource(sharedR.string.home_widget_viewed_links_section_header),
-            style = AppTheme.typography.titleMedium.copy(fontSize = 18.sp),
-            modifier = Modifier
-                .weight(1f)
-                .testTag(VIEWED_LINKS_TITLE_TEST_TAG),
-        )
-
-        if (showMoreButton) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .wrapContentSize(unbounded = true, align = Alignment.Center)
-                    .size(48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                MegaIcon(
-                    imageVector = IconPack.Medium.Thin.Outline.ChevronRight,
-                    contentDescription = null,
-                    tint = IconColor.Secondary,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ViewedLinksEmptyView(
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MegaText(
-            text = stringResource(sharedR.string.home_widget_viewed_links_empty_state),
-            style = AppTheme.typography.titleSmall,
-            textColor = TextColor.Secondary,
-            modifier = Modifier
-                .weight(1f)
-                .testTag(VIEWED_LINKS_EMPTY_TEXT_TEST_TAG),
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Image(
-            painter = painterResource(R.drawable.illustration_mega_secondary_link),
-            contentDescription = null,
-            modifier = Modifier.size(60.dp),
-        )
-    }
-}
-
-internal const val VIEWED_LINKS_TITLE_TEST_TAG = "viewed_links_widget:title"
-internal const val VIEWED_LINKS_EMPTY_TEXT_TEST_TAG = "viewed_links_widget:empty_text"
 internal const val VIEWED_LINKS_LINK_ICON_TEST_TAG = "viewed_links_widget:link_icon"
