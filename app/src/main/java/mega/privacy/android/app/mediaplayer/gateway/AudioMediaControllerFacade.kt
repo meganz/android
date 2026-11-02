@@ -36,6 +36,7 @@ import mega.privacy.android.feature.mediaplayer.data.MediaHandleStore
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
 import mega.privacy.android.feature.mediaplayer.data.model.AudioQueueItem
+import mega.privacy.android.feature.mediaplayer.data.model.EmbeddedArtwork
 import timber.log.Timber
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
@@ -173,6 +174,9 @@ internal class AudioMediaControllerFacade @Inject constructor(
     }
 
     private fun syncAndEmit(c: MediaController, suppressIdle: Boolean = false) {
+        val mediaId = c.currentMediaItem?.mediaId
+        val embeddedArtwork = mediaId?.let { currentState.embeddedArtworkFor(c.mediaMetadata, it) }
+
         // When suppressIdle is true the player may transiently report STATE_IDLE while the
         // service is setting up a new playlist. Suppressing it prevents a false-idle emission
         // from cancelling the sleep timer during an intentional track switch.
@@ -188,9 +192,10 @@ internal class AudioMediaControllerFacade @Inject constructor(
             title = AudioQueueItemFactory.resolveTitle(c.mediaMetadata),
             artist = c.mediaMetadata.artist?.toString(),
             artworkUri = c.mediaMetadata.artworkUri?.toString(),
-            currentMediaItemId = c.currentMediaItem?.mediaId,
+            embeddedArtwork = embeddedArtwork,
+            currentMediaItemId = mediaId,
             playbackSpeed = c.playbackParameters.speed,
-            currentMediaItemHandle = c.currentMediaItem?.mediaId?.let {
+            currentMediaItemHandle = mediaId?.let {
                 mediaHandleStore.getHandle(
                     it
                 )
@@ -201,6 +206,13 @@ internal class AudioMediaControllerFacade @Inject constructor(
         )
         _playerState.value = currentState
     }
+
+    private fun AudioControllerState.embeddedArtworkFor(
+        metadata: MediaMetadata,
+        mediaId: String,
+    ): EmbeddedArtwork? = metadata.artworkData?.takeIf { it.isNotEmpty() }
+        ?.let { EmbeddedArtwork(mediaId = mediaId, bytes = it) }
+        ?: embeddedArtwork?.takeIf { it.mediaId == mediaId }
 
     /**
      * Timeline indices in playback order. With shuffle off this is simply 0..n-1; with shuffle
@@ -263,6 +275,7 @@ internal class AudioMediaControllerFacade @Inject constructor(
                     title = AudioQueueItemFactory.resolveTitle(mediaMetadata),
                     artist = mediaMetadata.artist?.toString(),
                     artworkUri = mediaMetadata.artworkUri?.toString(),
+                    embeddedArtwork = mediaId?.let { embeddedArtworkFor(mediaMetadata, it) },
                     queueItems = newQueueItems ?: queueItems,
                 )
             }
@@ -275,6 +288,8 @@ internal class AudioMediaControllerFacade @Inject constructor(
             updateState {
                 copy(
                     currentMediaItemId = mediaItem?.mediaId,
+                    // Measured: the controller still reports the previous track's metadata here.
+                    embeddedArtwork = embeddedArtwork?.takeIf { it.mediaId == mediaItem?.mediaId },
                     currentMediaItemHandle = mediaItem?.mediaId?.let { mediaHandleStore.getHandle(it) },
                     currentQueueIndex = ctrl.displayQueueIndex(),
                     currentPositionMs = ctrl.currentPosition.coerceAtLeast(0L),

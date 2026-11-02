@@ -19,6 +19,7 @@ import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.feature.mediaplayer.data.AudioQueueItemFactory
 import mega.privacy.android.feature.mediaplayer.data.MediaHandleStore
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
+import mega.privacy.android.feature.mediaplayer.data.model.EmbeddedArtwork
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -27,11 +28,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
-import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import java.util.stream.Stream
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,26 +40,28 @@ import java.util.stream.Stream
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class AudioMediaControllerFacadeTest {
 
-    private val context = mock<Context>()
-    private val mediaHandleStore = mock<MediaHandleStore>()
-    private val audioQueueItemFactory = mock<AudioQueueItemFactory>()
-    private val controller = mock<MediaController> {
-        on { currentTimeline } doReturn Timeline.EMPTY
-        on { currentMediaItemIndex } doReturn 0
-        on { currentPosition } doReturn 0L
-        on { duration } doReturn 0L
-        on { mediaMetadata } doReturn MediaMetadata.EMPTY
-        on { playbackParameters } doReturn PlaybackParameters.DEFAULT
-        on { playbackState } doReturn Player.STATE_IDLE
-    }
+    private lateinit var context: Context
+    private lateinit var mediaHandleStore: MediaHandleStore
+    private lateinit var audioQueueItemFactory: AudioQueueItemFactory
+    private lateinit var controller: MediaController
 
     private lateinit var underTest: AudioMediaControllerFacade
 
     @BeforeEach
     fun setUp() {
-        // The class is PER_CLASS, so these mocks are shared and their invocations would
-        // otherwise accumulate across tests. clearInvocations keeps the stubbing.
-        clearInvocations(context, mediaHandleStore, audioQueueItemFactory, controller)
+        // Rebuilt per test: PER_CLASS would otherwise carry one test's stubs into the next.
+        context = mock()
+        mediaHandleStore = mock()
+        audioQueueItemFactory = mock()
+        controller = mock<MediaController> {
+            on { currentTimeline } doReturn Timeline.EMPTY
+            on { currentMediaItemIndex } doReturn 0
+            on { currentPosition } doReturn 0L
+            on { duration } doReturn 0L
+            on { mediaMetadata } doReturn MediaMetadata.EMPTY
+            on { playbackParameters } doReturn PlaybackParameters.DEFAULT
+            on { playbackState } doReturn Player.STATE_IDLE
+        }
         underTest = AudioMediaControllerFacade(
             context = context,
             mainDispatcher = UnconfinedTestDispatcher(),
@@ -107,6 +110,245 @@ internal class AudioMediaControllerFacadeTest {
             assertThat(state.lastItemTransitionWasAuto).isEqualTo(expected)
         }
     }
+
+    @Test
+    fun `test that onMediaMetadataChanged emits the embedded artwork of the current track`() =
+        runTest {
+            val bytes = byteArrayOf(1, 2, 3)
+            stubCurrentMediaItem("media-id")
+
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(bytes))
+
+            underTest.playerState.test {
+                val artwork = awaitItem().embeddedArtwork
+                assertThat(artwork?.mediaId).isEqualTo("media-id")
+                assertThat(artwork?.bytes).isEqualTo(bytes)
+            }
+        }
+
+    @Test
+    fun `test that onMediaMetadataChanged replaces the artwork when the tags arrive again`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1)))
+
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(2)))
+
+            underTest.playerState.test {
+                assertArtwork(awaitItem().embeddedArtwork, "media-id", byteArrayOf(2))
+            }
+        }
+
+    @ParameterizedTest(name = "later update carries {0}")
+    @MethodSource("metadataWithoutUsableArtwork")
+    fun `test that onMediaMetadataChanged keeps the artwork when a later update carries no usable artwork`(
+        @Suppress("UNUSED_PARAMETER") case: String,
+        later: MediaMetadata,
+    ) = runTest {
+        val bytes = byteArrayOf(1, 2, 3)
+        stubCurrentMediaItem("media-id")
+        underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(bytes))
+
+        underTest.playerListener.onMediaMetadataChanged(later)
+
+        underTest.playerState.test {
+            assertArtwork(awaitItem().embeddedArtwork, "media-id", bytes)
+        }
+    }
+
+    @Test
+    fun `test that onMediaMetadataChanged drops a held artwork of another track`() = runTest {
+        stubCurrentMediaItem("media-id")
+        underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2)))
+        stubCurrentMediaItem("next-media-id")
+
+        underTest.playerListener.onMediaMetadataChanged(MediaMetadata.EMPTY)
+
+        underTest.playerState.test {
+            assertThat(awaitItem().embeddedArtwork).isNull()
+        }
+    }
+
+    @Test
+    fun `test that onControllerConnected drops the artwork when there is no current track`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2)))
+            whenever(controller.currentMediaItem) doReturn null
+            val future = mock<ListenableFuture<MediaController>>()
+            underTest.controllerFuture = future
+
+            underTest.onControllerConnected(future, controller)
+
+            try {
+                underTest.playerState.test {
+                    assertThat(awaitItem().embeddedArtwork).isNull()
+                }
+            } finally {
+                underTest.releaseController()
+            }
+        }
+
+    @Test
+    fun `test that onMediaItemTransition drops the artwork of the previous track`() = runTest {
+        stubCurrentMediaItem("media-id")
+        underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2, 3)))
+
+        underTest.playerListener.onMediaItemTransition(
+            MediaItem.Builder().setMediaId("next-media-id").build(),
+            Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+        )
+
+        underTest.playerState.test {
+            assertThat(awaitItem().embeddedArtwork).isNull()
+        }
+    }
+
+    @Test
+    fun `test that onMediaItemTransition keeps the artwork when the track repeats`() = runTest {
+        stubCurrentMediaItem("media-id")
+        underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2, 3)))
+
+        underTest.playerListener.onMediaItemTransition(
+            MediaItem.Builder().setMediaId("media-id").build(),
+            Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
+        )
+
+        underTest.playerState.test {
+            assertArtwork(awaitItem().embeddedArtwork, "media-id", byteArrayOf(1, 2, 3))
+        }
+    }
+
+    @Test
+    fun `test that onMediaMetadataChanged drops the artwork when there is no current track`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2)))
+            whenever(controller.currentMediaItem) doReturn null
+
+            underTest.playerListener.onMediaMetadataChanged(MediaMetadata.EMPTY)
+
+            underTest.playerState.test {
+                assertThat(awaitItem().embeddedArtwork).isNull()
+            }
+        }
+
+    @Test
+    fun `test that onControllerConnected keeps the artwork of the track it reconnects to`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2)))
+            val future = mock<ListenableFuture<MediaController>>()
+            underTest.controllerFuture = future
+
+            underTest.onControllerConnected(future, controller)
+
+            try {
+                underTest.playerState.test {
+                    assertArtwork(awaitItem().embeddedArtwork, "media-id", byteArrayOf(1, 2))
+                }
+            } finally {
+                underTest.releaseController()
+            }
+        }
+
+    @Test
+    fun `test that onControllerConnected drops the artwork when it reconnects to another track`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2)))
+            stubCurrentMediaItem("next-media-id")
+            val future = mock<ListenableFuture<MediaController>>()
+            underTest.controllerFuture = future
+
+            underTest.onControllerConnected(future, controller)
+
+            try {
+                underTest.playerState.test {
+                    assertThat(awaitItem().embeddedArtwork).isNull()
+                }
+            } finally {
+                underTest.releaseController()
+            }
+        }
+
+    @Test
+    fun `test that onControllerConnected prefers the artwork the session carries over the held one`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1)))
+            whenever(controller.mediaMetadata) doReturn metadataWithArtwork(byteArrayOf(9))
+            val future = mock<ListenableFuture<MediaController>>()
+            underTest.controllerFuture = future
+
+            underTest.onControllerConnected(future, controller)
+
+            try {
+                underTest.playerState.test {
+                    assertArtwork(awaitItem().embeddedArtwork, "media-id", byteArrayOf(9))
+                }
+            } finally {
+                underTest.releaseController()
+            }
+        }
+
+    @Test
+    fun `test that onMediaItemTransition clears the artwork when there is no next track`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2)))
+
+            underTest.playerListener.onMediaItemTransition(
+                null,
+                Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
+            )
+
+            underTest.playerState.test {
+                val state = awaitItem()
+                assertThat(state.embeddedArtwork).isNull()
+                assertThat(state.currentMediaItemId).isNull()
+            }
+        }
+
+    /** Measured: inside this callback the controller still reports the previous track's metadata. */
+    @Test
+    fun `test that onMediaItemTransition ignores the metadata the controller still holds`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1, 2)))
+            whenever(controller.mediaMetadata) doReturn metadataWithArtwork(byteArrayOf(1, 2))
+
+            underTest.playerListener.onMediaItemTransition(
+                MediaItem.Builder().setMediaId("next-media-id").build(),
+                Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+            )
+
+            underTest.playerState.test {
+                assertThat(awaitItem().embeddedArtwork).isNull()
+            }
+        }
+
+    /** The callback sequence a real track change produces, measured on a device. */
+    @Test
+    fun `test that a track change replaces the artwork over the callbacks it really produces`() =
+        runTest {
+            stubCurrentMediaItem("media-id")
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(1)))
+
+            stubCurrentMediaItem("next-media-id")
+            underTest.playerListener.onMediaItemTransition(
+                MediaItem.Builder().setMediaId("next-media-id").build(),
+                Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+            )
+            underTest.playerListener.onMediaMetadataChanged(MediaMetadata.EMPTY)
+            underTest.playerListener.onMediaMetadataChanged(metadataWithArtwork(byteArrayOf(9)))
+
+            underTest.playerState.test {
+                val state = awaitItem()
+                assertThat(state.currentMediaItemId).isEqualTo("next-media-id")
+                assertArtwork(state.embeddedArtwork, "next-media-id", byteArrayOf(9))
+            }
+        }
 
     @Test
     fun `test that onAvailableCommandsChanged emits hasNext true when seek to next is available`() =
@@ -247,6 +489,10 @@ internal class AudioMediaControllerFacadeTest {
                     .isEqualTo(AudioControllerState(isIdle = true, isSessionEnded = true))
             }
         }
+    private fun metadataWithoutUsableArtwork(): Stream<Arguments> = Stream.of(
+        Arguments.of("no artwork at all", MediaMetadata.EMPTY),
+        Arguments.of("a zero-length array", metadataWithArtwork(byteArrayOf())),
+    )
 
     private fun transitionReasons(): Stream<Arguments> = Stream.of(
         Arguments.of(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO, true),
@@ -254,4 +500,19 @@ internal class AudioMediaControllerFacadeTest {
         Arguments.of(Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED, false),
         Arguments.of(Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT, false),
     )
+
+    private fun stubCurrentMediaItem(mediaId: String) {
+        whenever(controller.currentMediaItem) doReturn MediaItem.Builder()
+            .setMediaId(mediaId)
+            .build()
+    }
+
+    private fun metadataWithArtwork(bytes: ByteArray) = MediaMetadata.Builder()
+        .setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+        .build()
+
+    private fun assertArtwork(artwork: EmbeddedArtwork?, mediaId: String, bytes: ByteArray) {
+        assertThat(artwork?.mediaId).isEqualTo(mediaId)
+        assertThat(artwork?.bytes).isEqualTo(bytes)
+    }
 }

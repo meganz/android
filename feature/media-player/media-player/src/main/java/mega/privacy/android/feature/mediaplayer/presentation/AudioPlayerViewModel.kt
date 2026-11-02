@@ -484,6 +484,7 @@ class AudioPlayerViewModel @Inject constructor(
             artworkUri = null,
             thumbnailData = item.handle?.let { ThumbnailRequest.fromHandle(it) },
             previewData = item.handle?.let { PreviewRequest.fromHandle(it, isPublicNode()) },
+            embeddedArtwork = null,
         )
     }
 
@@ -501,6 +502,9 @@ class AudioPlayerViewModel @Inject constructor(
             previewData = currentMediaItemHandle?.let {
                 PreviewRequest.fromHandle(it, isPublicNode())
             },
+            // The metadata callback stamps the cover with the controller's current id without
+            // moving currentMediaItemId, so the two can describe different tracks for a moment.
+            embeddedArtwork = embeddedArtwork?.takeIf { it.mediaId == currentMediaItemId },
         )
 
     /**

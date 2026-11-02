@@ -21,6 +21,8 @@ import androidx.media3.common.Player
  * @property title Title of the current media item from its [androidx.media3.common.MediaMetadata].
  * @property artist Artist of the current media item from its [androidx.media3.common.MediaMetadata].
  * @property artworkUri Artwork URI of the current media item from its [androidx.media3.common.MediaMetadata].
+ * @property embeddedArtwork Cover art from the current media item's own tags, which Media3
+ * delivers as bytes separately from [artworkUri].
  * @property currentMediaItemId Opaque UUID assigned to the current [androidx.media3.common.MediaItem].
  * @property playbackSpeed Current playback speed multiplier; `1.0` = normal speed.
  * @property currentMediaItemHandle MEGA node handle for the current media item, resolved via [mega.privacy.android.feature.mediaplayer.data.MediaHandleStore].
@@ -42,6 +44,7 @@ data class AudioControllerState(
     val title: String? = null,
     val artist: String? = null,
     val artworkUri: String? = null,
+    val embeddedArtwork: EmbeddedArtwork? = null,
     val currentMediaItemId: String? = null,
     val playbackSpeed: Float = 1f,
     val currentMediaItemHandle: Long? = null,

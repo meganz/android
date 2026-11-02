@@ -51,6 +51,7 @@ import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControlle
 import mega.privacy.android.feature.mediaplayer.data.mapper.RepeatToggleModeByExoPlayerMapper
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
 import mega.privacy.android.feature.mediaplayer.data.model.AudioQueueItem
+import mega.privacy.android.feature.mediaplayer.data.model.EmbeddedArtwork
 import mega.privacy.android.feature.mediaplayer.presentation.mapper.ArtworkGlowColorMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
 import mega.privacy.android.feature.mediaplayer.presentation.model.PlaybackSpeedSource
@@ -453,6 +454,8 @@ class AudioPlayerViewModelTest {
                             AudioQueueItem(mediaId = "b", title = "B", artist = null, handle = 7L),
                         ),
                         currentQueueIndex = 0,
+                        currentMediaItemId = "a",
+                        embeddedArtwork = EmbeddedArtwork(mediaId = "a", bytes = byteArrayOf(1)),
                     )
                 )
                 val state = awaitItem() as AudioPlayerUiState.Data
@@ -460,6 +463,8 @@ class AudioPlayerViewModelTest {
                 assertThat(state.nextArtwork?.thumbnailData)
                     .isEqualTo(ThumbnailRequest.fromHandle(7L))
                 assertThat(state.nextArtwork?.previewData).isEqualTo(PreviewRequest(NodeId(7L)))
+                // The tag cover belongs to the playing track alone; a neighbour must not show it.
+                assertThat(state.nextArtwork?.embeddedArtwork).isNull()
             }
         }
 
@@ -484,6 +489,52 @@ class AudioPlayerViewModelTest {
                 assertThat(state.nextArtwork?.artworkUri).isNull()
                 assertThat(state.nextArtwork?.thumbnailData).isNull()
                 assertThat(state.nextArtwork?.previewData).isNull()
+            }
+        }
+
+    @Test
+    fun `test that the tag cover is given to the card when it belongs to the playing track`() =
+        runTest {
+            val cover = EmbeddedArtwork(mediaId = "b", bytes = byteArrayOf(1, 2))
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(
+                    audioControllerState(
+                        queueItems = threeTrackQueue(),
+                        currentQueueIndex = 1,
+                        currentMediaItemId = "b",
+                        currentMediaItemHandle = 2L,
+                        embeddedArtwork = cover,
+                    )
+                )
+                val state = awaitItem() as AudioPlayerUiState.Data
+                assertThat(state.artwork?.embeddedArtwork).isSameInstanceAs(cover)
+            }
+        }
+
+    /**
+     * The metadata callback stamps the cover with the controller's current id without moving
+     * currentMediaItemId, so the two can describe different tracks for a moment.
+     */
+    @Test
+    fun `test that a tag cover of another track is not given to the card`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(
+                    audioControllerState(
+                        queueItems = threeTrackQueue(),
+                        currentQueueIndex = 1,
+                        currentMediaItemId = "b",
+                        currentMediaItemHandle = 2L,
+                        embeddedArtwork = EmbeddedArtwork(
+                            mediaId = "c",
+                            bytes = byteArrayOf(1, 2),
+                        ),
+                    )
+                )
+                val state = awaitItem() as AudioPlayerUiState.Data
+                assertThat(state.artwork?.embeddedArtwork).isNull()
             }
         }
 
@@ -2698,6 +2749,7 @@ private fun audioControllerState(
     lastItemTransitionWasAuto: Boolean = false,
     hasNext: Boolean = false,
     queueItems: List<AudioQueueItem> = emptyList(),
+    embeddedArtwork: EmbeddedArtwork? = null,
 ): AudioControllerState = AudioControllerState(
     isPlaying = isPlaying,
     currentPositionMs = currentPositionMs,
@@ -2718,6 +2770,7 @@ private fun audioControllerState(
     lastItemTransitionWasAuto = lastItemTransitionWasAuto,
     hasNext = hasNext,
     queueItems = queueItems,
+    embeddedArtwork = embeddedArtwork,
 )
 
 private fun threeTrackQueue() = listOf(

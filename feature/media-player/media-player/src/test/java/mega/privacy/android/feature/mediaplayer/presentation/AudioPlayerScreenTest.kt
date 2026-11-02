@@ -109,7 +109,12 @@ class AudioPlayerScreenTest {
      * show, so a swipe test needs one on the side it swipes towards.
      */
     private fun neighbourArtwork() =
-        TrackArtwork(artworkUri = "file:///neighbour.jpg", thumbnailData = null, previewData = null)
+        TrackArtwork(
+            artworkUri = "file:///neighbour.jpg",
+            thumbnailData = null,
+            previewData = null,
+            embeddedArtwork = null,
+        )
 
     private fun setContent(
         uiState: AudioPlayerUiState = defaultData(),

@@ -31,11 +31,12 @@ import mega.privacy.android.icon.pack.R as iconPackR
 /**
  * One square artwork card.
  *
- * Draws the embedded artwork when the track has it, otherwise the node preview, over the node
- * thumbnail and the audio placeholder icon. The thumbnail is already in the image cache from the
- * screen the player was opened from, so it fills the card while the preview is still being
- * fetched; the preview then covers it at the resolution the card is actually drawn at. The
- * placeholder shows through while neither image has loaded, and alone when the track has none.
+ * Draws the node preview over the node thumbnail and the audio placeholder icon, and the cover
+ * from the track's own tags in the preview's place when the preview does not arrive. The
+ * thumbnail is already in the image cache from the screen the player was opened from, so it
+ * fills the card while the preview is still being fetched; the preview then covers it at the
+ * resolution the card is actually drawn at. The placeholder shows through while neither image
+ * has loaded, and alone when the track has none.
  *
  * @param artwork What to draw, or `null` to draw the placeholder icon alone.
  * @param isPhaseTwoEnabled Whether the second phase of the revamped player is on. The card
@@ -59,19 +60,36 @@ internal fun AudioArtworkCard(
     // track-wide key would clear a result that nothing will report again.
     var topBitmap by remember(topModel) { mutableStateOf<Bitmap?>(null) }
     var topSettled by remember(topModel) { mutableStateOf(topModel == null) }
+    // Separate from topBitmap, which is null for anything the loader did not decode into a
+    // bitmap. That is still a loaded image, and the tag cover must not be drawn over it.
+    var topLoaded by remember(topModel) { mutableStateOf(false) }
 
     var thumbnailBitmap by remember(thumbnailModel) { mutableStateOf<Bitmap?>(null) }
     var thumbnailSettled by remember(thumbnailModel) { mutableStateOf(thumbnailModel == null) }
 
+    val embeddedModel = embeddedCoverToDraw(
+        embeddedArtwork = artwork?.embeddedArtwork,
+        hasTopImage = topModel != null,
+        topSettled = topSettled,
+        topLoaded = topLoaded,
+    )
+
+    // Hashing the whole cover on every recomposition would run twice a second while playing.
+    val embeddedCacheKey = remember(embeddedModel) { embeddedModel?.memoryCacheKey() }
+
+    var embeddedBitmap by remember(embeddedModel) { mutableStateOf<Bitmap?>(null) }
+    var embeddedSettled by remember(embeddedModel) { mutableStateOf(embeddedModel == null) }
+
     // The sharper image wins once it arrives. A preview and a thumbnail are the same picture at
     // different sizes, so the colour taken from the thumbnail holds when the preview replaces it;
     // embedded artwork is a different image, and the colour can change with it.
-    val loadedArtwork = topBitmap ?: thumbnailBitmap
+    val loadedArtwork = embeddedBitmap ?: topBitmap ?: thumbnailBitmap
 
     // A track reports as soon as either image lands, so the colour does not wait for the preview
     // fetch. A track that reports no bitmap waits for both to finish, so the colour of the
     // previous track stays up rather than dropping to the plain gradient and coming back.
-    val artworkSettled = loadedArtwork != null || (topSettled && thumbnailSettled)
+    val artworkSettled =
+        loadedArtwork != null || (topSettled && thumbnailSettled && embeddedSettled)
 
     if (onArtworkLoaded != null) {
         // Reporting from an effect rather than from onSuccess covers the track whose artwork
@@ -134,11 +152,38 @@ internal fun AudioArtworkCard(
                 contentScale = ContentScale.Crop,
                 onSuccess = { state ->
                     topBitmap = (state.result.image as? BitmapImage)?.bitmap
+                    topLoaded = true
                     topSettled = true
                 },
                 onError = {
                     topBitmap = null
+                    topLoaded = false
                     topSettled = true
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+        }
+
+        if (embeddedModel != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(embeddedModel.bytes)
+                    // Coil has no key for a ByteArray, so without this the cover is decoded
+                    // again on every request.
+                    .memoryCacheKey(embeddedCacheKey)
+                    .crossfade(false)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onSuccess = { state ->
+                    embeddedBitmap = (state.result.image as? BitmapImage)?.bitmap
+                    embeddedSettled = true
+                },
+                onError = {
+                    embeddedBitmap = null
+                    embeddedSettled = true
                 },
                 modifier = Modifier
                     .fillMaxSize()

@@ -559,6 +559,7 @@ private fun AudioPlayerContent(
             artworkUri = artworkUri,
             thumbnailData = thumbnailData,
             previewData = previewData,
+            embeddedArtwork = artwork?.embeddedArtwork,
             repeatMode = repeatMode,
             shuffleEnabled = shuffleEnabled,
             isPodcastMode = isPodcastMode,

@@ -32,13 +32,15 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
+import mega.privacy.android.feature.mediaplayer.data.model.EmbeddedArtwork
 import mega.privacy.android.icon.pack.R as iconPackR
 
 /**
  * Landscape layout for the audio player.
  *
- * When [artworkUri], [previewData] or [thumbnailData] is available the image fills the entire
- * screen as a backdrop with a dark gradient overlay so the controls remain readable. The
+ * When [artworkUri], [previewData], [embeddedArtwork] or [thumbnailData] is available the
+ * image fills the entire screen as a backdrop with a dark gradient overlay so the controls
+ * remain readable. The
  * thumbnail is drawn first because it is already cached, and the sharper image covers it once it
  * loads. When none is available the standard gradient background is used and the default audio
  * icon is centred above the controls.
@@ -59,6 +61,7 @@ fun AudioPlayerLandscapeContent(
     artworkUri: String?,
     thumbnailData: ThumbnailData?,
     previewData: ThumbnailData?,
+    embeddedArtwork: EmbeddedArtwork?,
     repeatMode: Int,
     shuffleEnabled: Boolean,
     isPodcastMode: Boolean,
@@ -87,7 +90,20 @@ fun AudioPlayerLandscapeContent(
     // Both start false so the default icon shows immediately.
     var thumbnailLoaded by remember(thumbnailData) { mutableStateOf(false) }
     var topLoaded by remember(topModel) { mutableStateOf(false) }
-    val backgroundLoaded = thumbnailLoaded || topLoaded
+    var topSettled by remember(topModel) { mutableStateOf(topModel == null) }
+
+    val embeddedModel = embeddedCoverToDraw(
+        embeddedArtwork = embeddedArtwork,
+        hasTopImage = topModel != null,
+        topSettled = topSettled,
+        topLoaded = topLoaded,
+    )
+    // Hashing the whole cover on every recomposition would run twice a second while playing.
+    val embeddedCacheKey = remember(embeddedModel) { embeddedModel?.memoryCacheKey() }
+
+    var embeddedLoaded by remember(embeddedModel) { mutableStateOf(false) }
+
+    val backgroundLoaded = thumbnailLoaded || topLoaded || embeddedLoaded
 
     Box(modifier = modifier.fillMaxSize()) {
         AudioPlayerGradientBackground(modifier = Modifier.fillMaxSize())
@@ -115,8 +131,31 @@ fun AudioPlayerLandscapeContent(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                onSuccess = { topLoaded = true },
-                onError = { topLoaded = false },
+                onSuccess = {
+                    topLoaded = true
+                    topSettled = true
+                },
+                onError = {
+                    topLoaded = false
+                    topSettled = true
+                },
+            )
+        }
+
+        if (embeddedModel != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(embeddedModel.bytes)
+                    // Coil has no key for a ByteArray, so without this the cover is decoded
+                    // again on every request.
+                    .memoryCacheKey(embeddedCacheKey)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                onSuccess = { embeddedLoaded = true },
+                onError = { embeddedLoaded = false },
             )
         }
 
@@ -230,6 +269,7 @@ private fun PreviewAudioPlayerLandscapeContent() {
             artworkUri = null,
             thumbnailData = null,
             previewData = null,
+            embeddedArtwork = null,
             repeatMode = Player.REPEAT_MODE_OFF,
             shuffleEnabled = false,
             isPodcastMode = false,

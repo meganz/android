@@ -16,14 +16,17 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.asImage
+import coil3.decode.DataSource
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import coil3.request.SuccessResult
 import coil3.test.FakeImageLoaderEngine
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.thumbnail.PreviewRequest
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
+import mega.privacy.android.feature.mediaplayer.data.model.EmbeddedArtwork
 import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 import org.junit.After
 import org.junit.Rule
@@ -49,9 +52,15 @@ class AudioArtworkCardTest {
 
     private val thumbnailBitmap = bitmap(10)
     private val previewBitmap = bitmap(20)
+    private val embeddedBitmap = bitmap(30)
+
+    private val embeddedBytes = byteArrayOf(1, 2, 3)
+    private val embeddedArtwork = EmbeddedArtwork(mediaId = "1", bytes = embeddedBytes)
 
     private val reported = mutableListOf<Bitmap?>()
     private var artworkUriRequested = false
+    private var embeddedRequested = false
+    private var embeddedCacheKey: String? = null
 
     @After
     fun resetImageLoader() {
@@ -123,7 +132,12 @@ class AudioArtworkCardTest {
         val reportsBefore = reported.size
 
         composeTestRule.runOnIdle {
-            state.value = TrackArtwork(artworkUri = null, thumbnailData = null, previewData = null)
+            state.value = TrackArtwork(
+                artworkUri = null,
+                thumbnailData = null,
+                previewData = null,
+                embeddedArtwork = null,
+            )
             Snapshot.sendApplyNotifications()
         }
 
@@ -132,10 +146,94 @@ class AudioArtworkCardTest {
         }
     }
 
-    private fun artwork(artworkUri: String?) = TrackArtwork(
+    /**
+     * The embedded cover is the same size as the preview, so loading it when the preview is
+     * going to arrive would fetch a second image for no gain.
+     */
+    @Test
+    fun `test that the card does not request the embedded cover when the preview loads`() {
+        installImageLoader()
+
+        setContent(mutableStateOf(artwork(embeddedArtwork = embeddedArtwork)))
+
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === previewBitmap }
+        composeTestRule.waitForIdle()
+        assertThat(embeddedRequested).isFalse()
+    }
+
+    @Test
+    fun `test that the card draws the embedded cover when the preview fails`() {
+        installImageLoader(previewLoads = false)
+
+        setContent(mutableStateOf(artwork(embeddedArtwork = embeddedArtwork)))
+
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === embeddedBitmap }
+    }
+
+    /**
+     * The next track has no tag cover, so the one this card drew must not stay up as its colour.
+     */
+    @Test
+    fun `test that the card drops the embedded cover when the next track has none`() {
+        installImageLoader(previewLoads = false)
+        val state = mutableStateOf<TrackArtwork?>(artwork(embeddedArtwork = embeddedArtwork))
+        setContent(state)
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === embeddedBitmap }
+
+        composeTestRule.runOnIdle {
+            state.value = artwork(embeddedArtwork = null)
+            Snapshot.sendApplyNotifications()
+        }
+
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === thumbnailBitmap }
+    }
+
+    /**
+     * Coil has no key for a ByteArray, so a request without an explicit one never reaches the
+     * memory cache and the cover is decoded again every time.
+     */
+    @Test
+    fun `test that the embedded cover request carries a memory cache key`() {
+        installImageLoader(previewLoads = false)
+
+        setContent(mutableStateOf(artwork(embeddedArtwork = embeddedArtwork)))
+
+        composeTestRule.waitUntil(WAIT_MS) { reported.lastOrNull() === embeddedBitmap }
+        assertThat(embeddedCacheKey).isEqualTo(embeddedArtwork.memoryCacheKey())
+    }
+
+    /**
+     * A track with no MEGA node has neither thumbnail nor preview, so the colour has to wait for
+     * the tag cover rather than report none and change again once it lands.
+     */
+    @Test
+    fun `test that the card waits for the embedded cover when it is the only image`() {
+        installImageLoader(previewLoads = false)
+
+        setContent(
+            mutableStateOf(
+                artwork(
+                    thumbnailData = null,
+                    previewData = null,
+                    embeddedArtwork = embeddedArtwork,
+                )
+            )
+        )
+
+        composeTestRule.waitUntil(WAIT_MS) { reported.isNotEmpty() }
+        assertThat(reported.first()).isSameInstanceAs(embeddedBitmap)
+    }
+
+    private fun artwork(
+        artworkUri: String? = null,
+        thumbnailData: ThumbnailRequest? = this.thumbnailData,
+        previewData: PreviewRequest? = this.previewData,
+        embeddedArtwork: EmbeddedArtwork? = null,
+    ) = TrackArtwork(
         artworkUri = artworkUri,
         thumbnailData = thumbnailData,
         previewData = previewData,
+        embeddedArtwork = embeddedArtwork,
     )
 
     private fun setContent(artwork: MutableState<TrackArtwork?>) {
@@ -168,6 +266,18 @@ class AudioArtworkCardTest {
                 interceptor = { chain ->
                     artworkUriRequested = true
                     failure(chain)
+                },
+            )
+            .intercept(
+                predicate = { it == embeddedBytes },
+                interceptor = { chain ->
+                    embeddedRequested = true
+                    embeddedCacheKey = chain.request.memoryCacheKey
+                    SuccessResult(
+                        image = embeddedBitmap.asImage(),
+                        request = chain.request,
+                        dataSource = DataSource.MEMORY,
+                    )
                 },
             )
             .build()
