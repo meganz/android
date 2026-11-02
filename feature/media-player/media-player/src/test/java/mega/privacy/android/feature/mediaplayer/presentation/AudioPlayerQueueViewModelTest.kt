@@ -445,8 +445,8 @@ class AudioPlayerQueueViewModelTest {
                 )
             )
 
-            awaitDataState() // state update with null playingFromName (immediate from flatMapLatest)
-            val state = awaitDataState() // playingFromName resolved
+            // The first track has no earlier name to keep, so the header starts empty.
+            val state = awaitDataStateUntil { it.playingFromName != null }
             assertThat(state.playingFromName).isEqualTo("My Music")
             assertThat(state.playingFromSection).isNull()
         }
@@ -471,7 +471,6 @@ class AudioPlayerQueueViewModelTest {
                         currentMediaItemHandle = 1L
                     )
                 )
-                awaitDataState() // state update with null playingFromName
                 awaitDataState() // playingFromName resolved
 
                 // Emit the same handle again with an unrelated field changed: currentQueueIndex
@@ -544,6 +543,41 @@ class AudioPlayerQueueViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `test that uiState keeps the previous playingFromName until the next one resolves`() =
+        runTest {
+            val parentA = mock<FileNode> { on { name }.thenReturn("Folder A") }
+            val nodeA = mock<FileNode> { on { parentId }.thenReturn(NodeId(10L)) }
+            val parentB = mock<FileNode> { on { name }.thenReturn("Folder B") }
+            val nodeB = mock<FileNode> { on { parentId }.thenReturn(NodeId(20L)) }
+            whenever(getNodeByHandleUseCase(1L)).thenReturn(nodeA)
+            whenever(getNodeByHandleUseCase(10L)).thenReturn(parentA)
+            whenever(getNodeByHandleUseCase(2L)).thenReturn(nodeB)
+            whenever(getNodeByHandleUseCase(20L)).thenReturn(parentB)
+
+            underTest.uiState.test {
+                awaitItem() // Loading state
+
+                playerStateFlow.emit(
+                    AudioControllerState(currentMediaItemId = "a", currentMediaItemHandle = 1L)
+                )
+                awaitDataStateUntil { it.playingFromName == "Folder A" }
+
+                playerStateFlow.emit(
+                    AudioControllerState(currentMediaItemId = "b", currentMediaItemHandle = 2L)
+                )
+                // Every state before "Folder B" resolves must still carry the previous name;
+                // a null one means the header blanked out.
+                var state = awaitDataState()
+                while (state.playingFromName != "Folder B") {
+                    assertThat(state.playingFromName).isEqualTo("Folder A")
+                    state = awaitDataState()
+                }
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 
     @Test
     fun `test that isShuffleEnabled in uiState reflects the player shuffle state`() = runTest {

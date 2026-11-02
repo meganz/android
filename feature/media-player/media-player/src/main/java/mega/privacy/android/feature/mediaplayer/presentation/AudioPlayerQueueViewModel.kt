@@ -96,7 +96,8 @@ internal class AudioPlayerQueueViewModel @Inject constructor(
                     flowOf(PlayingFrom())
                 } else {
                     flow {
-                        emit(PlayingFrom())
+                        // combine keeps the previous name while the lookup runs, so the header
+                        // does not blank out on every track change.
                         emit(
                             runCatching { resolvePlayingFrom(handle) }
                                 .onFailure {
@@ -111,6 +112,7 @@ internal class AudioPlayerQueueViewModel @Inject constructor(
                 Timber.e(it, "Failed to fetch playing-from name")
                 emit(PlayingFrom())
             }
+            .onStart { emit(PlayingFrom()) }
 
         val continuousPlaybackFlow = monitorAudioContinuousPlaybackEnabledUseCase()
             .catch {
