@@ -31,6 +31,7 @@ import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueu
 import mega.privacy.android.navigation.destination.ChatListNavKey
 import mega.privacy.android.navigation.destination.ChatNavKey
 import mega.privacy.android.navigation.destination.DeepLinksAfterFetchNodesDialogNavKey
+import mega.privacy.android.navigation.destination.JoinMeetingAsGuestNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
@@ -508,12 +509,10 @@ class ChatsDeepLinkHandlerTest {
                 }
                 val chatId = 123L
                 val meetingLink = createMeetingLink(chatHandle = chatId)
-                val expectedNavKey = LegacyMeetingNavKey(
+                val expectedNavKey = JoinMeetingAsGuestNavKey(
                     chatId = chatId,
-                    meetingInfo = MeetingNavKeyInfo.JoinAsGuest(
-                        meetingName = "Test Meeting",
-                        link = uriString,
-                    ),
+                    meetingName = "Test Meeting",
+                    link = uriString,
                 )
 
                 whenever(getChatLinkContentUseCase(uriString)).thenReturn(meetingLink)

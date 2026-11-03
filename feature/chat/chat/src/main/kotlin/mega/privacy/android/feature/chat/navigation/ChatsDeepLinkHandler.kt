@@ -25,6 +25,7 @@ import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueu
 import mega.privacy.android.navigation.destination.ChatListNavKey
 import mega.privacy.android.navigation.destination.ChatNavKey
 import mega.privacy.android.navigation.destination.DeepLinksAfterFetchNodesDialogNavKey
+import mega.privacy.android.navigation.destination.JoinMeetingAsGuestNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
@@ -246,7 +247,7 @@ class ChatsDeepLinkHandler @Inject constructor(
         if (isWaitingRoom) {
             LegacyWaitingRoomNavKey(chatId, WaitingRoomNavKeyInfo.JoinAsGuest(link))
         } else {
-            LegacyMeetingNavKey(chatId, MeetingNavKeyInfo.JoinAsGuest(meetingName, link))
+            JoinMeetingAsGuestNavKey(chatId = chatId, meetingName = meetingName, link = link)
         }
     )
 }

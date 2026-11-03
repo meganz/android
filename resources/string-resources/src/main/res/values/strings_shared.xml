@@ -2300,6 +2300,8 @@
     <string name="general_first_name">First name</string>
     <!-- Label for Last name -->
     <string name="general_last_name">Last name</string>
+    <!-- Button that joins a meeting as a guest without an account, after the user types a first name and a last name -->
+    <string name="btn_join_meeting_as_guest">Join as a guest</string>
     <!-- Title of the call recording consent dialog -->
     <string name="meetings_call_recording_consent_dialog_title">This call is being recorded</string>
     <!-- Message of the call recording consent dialog -->

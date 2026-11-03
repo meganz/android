@@ -11,6 +11,7 @@ import mega.privacy.android.app.mediaplayer.Nav3AudioPlayerRouteLauncher
 import mega.privacy.android.app.mediaplayer.legacyMediaPlayerScreen
 import mega.privacy.android.app.meeting.activity.createMeetingScreen
 import mega.privacy.android.app.meeting.activity.createScheduledMeetingScreen
+import mega.privacy.android.app.meeting.activity.joinMeetingAsGuestScreen
 import mega.privacy.android.app.meeting.activity.legacyMeetingScreen
 import mega.privacy.android.app.meeting.activity.legacyWaitingRoomScreen
 import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
@@ -174,6 +175,11 @@ class LegacyCoreActivityFeatureGraph(
             contactAttachmentDestination(navigationHandler = navigationHandler)
             businessExpiredAlertLegacyDestination(navigationHandler::back)
             leftMeetingDestination(navigationHandler = navigationHandler)
+            joinMeetingAsGuestScreen(
+                navigationHandler = navigationHandler,
+                megaChatRequestHandler = megaChatRequestHandler,
+                chatManagement = chatManagement,
+            )
             fileExplorer(
                 removeDestination = navigationHandler::remove,
                 returnResult = navigationHandler::returnResult,

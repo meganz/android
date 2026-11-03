@@ -128,6 +128,7 @@ class NavKeyToStringTest {
             chatId = 1L,
             waitingRoomInfo = WaitingRoomNavKeyInfo.JoinWaitingRoom(link = SENSITIVE),
         ),
+        JoinMeetingAsGuestNavKey(chatId = 1L, meetingName = SENSITIVE, link = SENSITIVE),
         SelectVideosForPlaylistNavKey(nodeName = SENSITIVE),
         AlbumImportNavKey(link = SENSITIVE),
         SelectVideosSearchNavKey(nodeName = SENSITIVE),

@@ -26,7 +26,6 @@ import dagger.hilt.components.SingletonComponent
 import mega.privacy.android.app.R
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.di.MegaApiEntryPoint
-import mega.privacy.android.app.globalmanagement.MegaChatRequestHandler
 import mega.privacy.android.app.main.controllers.ChatController
 import mega.privacy.android.app.main.legacycontact.AddContactActivity
 import mega.privacy.android.app.meeting.CallServiceStarterEntryPoint
@@ -218,45 +217,6 @@ object CallUtil {
         meetingIntent.putExtra(MeetingActivity.MEETING_AUDIO_ENABLE, isAudioEnable)
         meetingIntent.putExtra(MeetingActivity.MEETING_VIDEO_ENABLE, isVideoEnable)
         context.startActivity(meetingIntent)
-    }
-
-    /**
-     * Method for opening the Meeting Activity in guest mode
-     *
-     * @param context            Context
-     * @param meetingName        Meeting Name
-     * @param chatId             chat ID
-     * @param link               Meeting's link
-     */
-    @JvmStatic
-    fun openMeetingGuestMode(
-        context: Context,
-        meetingName: String?,
-        chatId: Long,
-        link: String?,
-        chatRequestHandler: MegaChatRequestHandler,
-        isWaitingRoom: Boolean,
-    ) {
-        Timber.d("Open meeting in guest mode. Chat id is %s", chatId)
-        chatManagement().setOpeningMeetingLink(chatId, true)
-        chatRequestHandler.setIsLoginRunning(true)
-        val intent: Intent
-        if (isWaitingRoom) {
-            intent = Intent(context, WaitingRoomActivity::class.java)
-            intent.putExtra(WaitingRoomActivity.EXTRA_CHAT_ID, chatId)
-            intent.putExtra(WaitingRoomActivity.EXTRA_CHAT_LINK, link)
-        } else {
-            intent = Intent(context, MeetingActivity::class.java)
-            intent.action = MeetingActivity.MEETING_ACTION_GUEST
-            if (!meetingName.isNullOrBlank()) {
-                intent.putExtra(MeetingActivity.MEETING_NAME, meetingName)
-            }
-            intent.putExtra(MeetingActivity.MEETING_CHAT_ID, chatId)
-            intent.putExtra(MeetingActivity.MEETING_IS_GUEST, true)
-            intent.data = Uri.parse(link)
-        }
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        context.startActivity(intent)
     }
 
     /**

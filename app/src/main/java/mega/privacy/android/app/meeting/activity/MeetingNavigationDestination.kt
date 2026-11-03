@@ -23,6 +23,8 @@ import mega.privacy.android.app.utils.CallUtil
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.feature.chat.navigation.CreateMeetingEntry
+import mega.privacy.android.feature.chat.navigation.JoinMeetingAsGuestEntry
+import mega.privacy.android.feature.chat.navigation.MeetingHasEndedDialogNavKey
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.contract.navOptions
@@ -30,6 +32,7 @@ import mega.privacy.android.navigation.contract.transparent.transparentMetadata
 import mega.privacy.android.navigation.destination.CallStartSettings
 import mega.privacy.android.navigation.destination.CreateMeetingNavKey
 import mega.privacy.android.navigation.destination.CreateScheduledMeetingNavKey
+import mega.privacy.android.navigation.destination.JoinMeetingAsGuestNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
@@ -295,3 +298,100 @@ private fun initGuestMeeting(
     megaChatRequestHandler.setIsLoginRunning(true)
 }
 
+/**
+ * Registers the [JoinMeetingAsGuestNavKey] destination. Behind
+ * [ApiFeatures.MeetingComposeFeature] either renders the Compose [JoinMeetingAsGuestEntry] screen
+ * (flag on) or launches the legacy [MeetingActivity] join as guest screen and pops the entry
+ * (flag off).
+ *
+ * When the guest joins on the Compose screen, the entry is replaced by a [LegacyMeetingNavKey]
+ * with [MeetingNavKeyInfo.JoinAsGuest], which opens the in-call screen of [MeetingActivity]. The
+ * in-call screen creates the guest account and joins the call. When the meeting has ended, the
+ * entry is replaced by the [MeetingHasEndedDialogNavKey] dialog.
+ *
+ * Guests have no session, so the flag comes from the miscellaneous flags that the app fetches at
+ * start when no user is logged in. If the server does not send the flag, the default value
+ * applies and the legacy screen opens.
+ *
+ * @param navigationHandler Navigation handler of the host.
+ * @param megaChatRequestHandler [MegaChatRequestHandler] for the legacy screen.
+ * @param chatManagement [ChatManagement] for the legacy screen.
+ */
+fun EntryProviderScope<NavKey>.joinMeetingAsGuestScreen(
+    navigationHandler: NavigationHandler,
+    megaChatRequestHandler: Lazy<MegaChatRequestHandler>,
+    chatManagement: Lazy<ChatManagement>,
+) {
+    entry<JoinMeetingAsGuestNavKey> { key ->
+        FeatureFlagGate(
+            feature = ApiFeatures.MeetingComposeFeature,
+            disabled = {
+                LegacyJoinMeetingAsGuestEntry(
+                    key = key,
+                    megaChatRequestHandler = megaChatRequestHandler,
+                    chatManagement = chatManagement,
+                    removeDestination = navigationHandler::back,
+                )
+            },
+            enabled = {
+                val replaceEntry = navOptions {
+                    popUpTo<JoinMeetingAsGuestNavKey> { inclusive = true }
+                }
+                JoinMeetingAsGuestEntry(
+                    meetingName = key.meetingName,
+                    meetingLink = key.link,
+                    onClose = navigationHandler::back,
+                    onMeetingEnded = {
+                        navigationHandler.navigate(
+                            destination = MeetingHasEndedDialogNavKey(chatId = null),
+                            navOptions = replaceEntry,
+                        )
+                    },
+                    onJoinMeeting = { firstName, lastName, callStartSettings ->
+                        navigationHandler.navigate(
+                            destination = LegacyMeetingNavKey(
+                                chatId = key.chatId,
+                                meetingInfo = MeetingNavKeyInfo.JoinAsGuest(
+                                    meetingName = key.meetingName,
+                                    link = key.link,
+                                    guestFirstName = firstName,
+                                    guestLastName = lastName,
+                                    callStartSettings = callStartSettings,
+                                ),
+                            ),
+                            navOptions = replaceEntry,
+                        )
+                    },
+                )
+            },
+        )
+    }
+}
+
+/**
+ * Launches the legacy [MeetingActivity] join as guest screen and pops the entry.
+ */
+@Composable
+private fun LegacyJoinMeetingAsGuestEntry(
+    key: JoinMeetingAsGuestNavKey,
+    megaChatRequestHandler: Lazy<MegaChatRequestHandler>,
+    chatManagement: Lazy<ChatManagement>,
+    removeDestination: () -> Unit,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        initGuestMeeting(key.chatId, megaChatRequestHandler.get(), chatManagement.get())
+        context.startActivity(
+            Intent(context, MeetingActivity::class.java).apply {
+                action = MeetingActivity.MEETING_ACTION_GUEST
+                putExtra(MeetingActivity.MEETING_CHAT_ID, key.chatId)
+                putExtra(MeetingActivity.MEETING_IS_GUEST, true)
+                putExtra(MeetingActivity.MEETING_NAME, key.meetingName)
+                putExtra(MeetingActivity.MEETING_LINK, key.link)
+                data = key.link.toUri()
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+        )
+        removeDestination()
+    }
+}

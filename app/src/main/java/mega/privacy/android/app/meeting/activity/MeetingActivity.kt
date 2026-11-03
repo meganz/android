@@ -622,6 +622,21 @@ class MeetingActivity : PasscodeActivity() {
             bundle.putAll(InMeetingFragmentArgs(action = MEETING_ACTION_CREATE).toBundle())
         }
 
+        // A guest launch that brings the call settings comes from the Compose join as guest
+        // screen, which already ran the onboarding and checked the link. The in-call screen
+        // creates the guest account and joins the call.
+        val joinsAsGuest =
+            meetingAction == MEETING_ACTION_GUEST && intent.hasExtra(MEETING_AUDIO_ENABLE)
+        if (joinsAsGuest) {
+            bundle.putAll(
+                InMeetingFragmentArgs(
+                    action = MEETING_ACTION_GUEST,
+                    chatId = meetingViewModel.state.value.chatId,
+                    publicChatHandle = MEGACHAT_INVALID_HANDLE,
+                ).toBundle()
+            )
+        }
+
         navGraph?.apply {
             val startDestination = when (meetingAction) {
                 MEETING_ACTION_CREATE -> if (startsCreatedMeeting) {
@@ -631,7 +646,12 @@ class MeetingActivity : PasscodeActivity() {
                 }
 
                 MEETING_ACTION_JOIN, MEETING_ACTION_REJOIN -> R.id.joinMeetingFragment
-                MEETING_ACTION_GUEST -> R.id.joinMeetingAsGuestFragment
+                MEETING_ACTION_GUEST -> if (joinsAsGuest) {
+                    R.id.inMeetingFragment
+                } else {
+                    R.id.joinMeetingAsGuestFragment
+                }
+
                 MEETING_ACTION_START, MEETING_ACTION_IN -> R.id.inMeetingFragment
                 MEETING_ACTION_RINGING -> R.id.ringingMeetingFragment
                 MEETING_ACTION_MAKE_MODERATOR -> R.id.makeModeratorFragment
