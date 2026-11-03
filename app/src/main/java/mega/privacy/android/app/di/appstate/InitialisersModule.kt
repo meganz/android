@@ -29,6 +29,7 @@ import mega.privacy.android.app.appstate.global.initialisation.postlogin.PsaInit
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.PurchaseResultInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.PurchaseReviewInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.PushTokenPostLoginInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.postlogin.RefreshChangedThumbnailsInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.ReloadContactDatabaseInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.SecurityUpgradeInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.StartCameraUploadsAfterStorageStateEventInitializer
@@ -231,6 +232,11 @@ class InitialisersModule {
     @Provides
     @IntoSet
     fun provideClearCompletedTransfersCacheInitializer(initialiser: ClearCompletedTransfersCacheInitializer): PostLoginInitialiser =
+        initialiser
+
+    @Provides
+    @IntoSet
+    fun provideRefreshChangedThumbnailsInitialiser(initialiser: RefreshChangedThumbnailsInitialiser): PostLoginInitialiser =
         initialiser
 
     @Provides
