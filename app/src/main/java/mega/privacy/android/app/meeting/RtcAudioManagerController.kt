@@ -5,20 +5,31 @@ import android.os.Looper
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
+import mega.privacy.android.domain.entity.chat.ProximitySensorState
+import mega.privacy.android.domain.usecase.call.RouteCallAudioByProximityUseCase
+import mega.privacy.android.domain.usecase.proximity.KeepScreenOffWhileNearUseCase
+import mega.privacy.android.domain.usecase.proximity.MonitorProximityUseCase
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Coordinates the call audio-manager lifecycle: starts the local-video screen-lock monitoring,
- * creates or updates the RTC audio manager on the main thread, and routes proximity changes to
- * [CallLocalVideoController].
+ * creates or updates the RTC audio manager on the main thread, and applies the proximity of the
+ * phone to the call while the in-call screen is resumed.
  */
 @Singleton
 class RtcAudioManagerController @Inject constructor(
     private val rtcAudioManagerGateway: RTCAudioManagerGateway,
     private val callLocalVideoController: CallLocalVideoController,
+    private val monitorProximityUseCase: MonitorProximityUseCase,
+    private val keepScreenOffWhileNearUseCase: KeepScreenOffWhileNearUseCase,
+    private val routeCallAudioByProximityUseCase: RouteCallAudioByProximityUseCase,
 ) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -46,10 +57,28 @@ class RtcAudioManagerController @Inject constructor(
     fun stopIncomingCallAlert(chatId: Long) = rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
 
     /**
-     * Activate the proximity sensor, routing proximity changes to [CallLocalVideoController].
+     * Applies the proximity of the phone to the call until the calling coroutine is cancelled: the
+     * screen turns off near the ear, the call audio moves from the speaker to the earpiece, and
+     * [CallLocalVideoController] receives each proximity change. The proximity sensor runs only
+     * while this function runs, so the caller must call it only while the in-call screen is
+     * resumed.
      */
-    fun startProximitySensor() = rtcAudioManagerGateway.startProximitySensor { isNear ->
-        callLocalVideoController.onProximityChanged(isNear)
+    suspend fun monitorProximity() = coroutineScope {
+        launch { runLogged("Proximity screen off failed") { keepScreenOffWhileNearUseCase() } }
+        launch { runLogged("Proximity routing failed") { routeCallAudioByProximityUseCase() } }
+        monitorProximityUseCase()
+            .catch { Timber.e(it, "Proximity monitoring failed") }
+            .collect { callLocalVideoController.onProximityChanged(it == ProximitySensorState.Near) }
+    }
+
+    private suspend fun runLogged(message: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.e(e, message)
+        }
     }
 }
 

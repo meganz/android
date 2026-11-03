@@ -427,7 +427,6 @@ object Constants {
     const val ALPHA_VIEW_DISABLED: Float = 0.3f
     const val ALPHA_VIEW_ENABLED: Float = 1.0f
 
-    const val AUDIO_MANAGER_PLAY_VOICE_CLIP: Int = 0
     const val AUDIO_MANAGER_CALL_IN_PROGRESS: Int = 2
     const val AUDIO_MANAGER_CALL_OUTGOING: Int = 3
     const val AUDIO_MANAGER_CREATING_JOINING_MEETING: Int = 4

@@ -1,6 +1,5 @@
 package mega.privacy.android.app.meeting.gateway
 
-import mega.privacy.android.app.interfaces.OnProximitySensorListener
 import mega.privacy.android.app.main.megachat.AppRTCAudioManager
 
 /**
@@ -37,16 +36,6 @@ interface RTCAudioManagerGateway {
      * Remove the ongoing call AppRTCAudioManager.
      */
     fun removeRTCAudioManager()
-
-    /**
-     * Activate the proximity sensor.
-     */
-    fun startProximitySensor(listener: OnProximitySensorListener)
-
-    /**
-     * Deactivates the proximity sensor
-     */
-    fun unregisterProximitySensor()
 
     /**
      * Stops the outgoing call sound. The incoming call alert is stopped with

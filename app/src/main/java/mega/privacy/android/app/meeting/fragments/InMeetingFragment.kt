@@ -32,6 +32,8 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
@@ -44,6 +46,7 @@ import de.palm.composestateevents.consumed
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
 import mega.privacy.android.app.arch.extensions.collectFlow
 import mega.privacy.android.app.components.ChatManagement
@@ -446,6 +449,14 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
         orientation = resources.configuration.orientation
     }
 
+    private fun monitorProximityWhileResumed() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                rtcAudioManagerController.monitorProximity()
+            }
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         Timber.d("In the meeting fragment")
@@ -454,7 +465,7 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
         blink = AnimationUtils.loadAnimation(requireContext(), R.anim.blink)
 
         initViewModel()
-        rtcAudioManagerController.startProximitySensor()
+        monitorProximityWhileResumed()
         initToolbar()
         initFloatingWindowContainerDragListener(view)
         initFloatingPanel()
@@ -2841,14 +2852,8 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
 
     override fun onResume() {
         super.onResume()
-        rtcAudioManagerController.startProximitySensor()
         checkChildFragments()
         inMeetingViewModel.checkParticipantsList()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        rtcAudioManagerGateway.unregisterProximitySensor()
     }
 
     override fun onStop() {

@@ -1,11 +1,8 @@
 package mega.privacy.android.app.meeting.facade
 
 import android.app.Application
-import dagger.Lazy
-import mega.privacy.android.app.interfaces.OnProximitySensorListener
 import mega.privacy.android.app.main.megachat.AppRTCAudioManager
 import mega.privacy.android.app.meeting.CallAudioRoutingController
-import mega.privacy.android.app.meeting.RtcAudioManagerController
 import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.entity.call.CallAudioScenario
@@ -24,7 +21,6 @@ import javax.inject.Inject
  */
 class RTCAudioManagerFacade @Inject constructor(
     private val application: Application,
-    private val rtcAudioManagerController: Lazy<RtcAudioManagerController>,
     private val callAudioRoutingController: CallAudioRoutingController,
     private val silenceIncomingCallAlertUseCase: SilenceIncomingCallAlertUseCase,
     private val stopIncomingCallAlertUseCase: StopIncomingCallAlertUseCase,
@@ -53,16 +49,9 @@ class RTCAudioManagerFacade @Inject constructor(
                 else -> CallAudioScenario.AudioCall
             }
         )
-        rtcAudioManager = AppRTCAudioManager.create(
-            application,
-            type,
-            ::onProximityChanged,
-        )
+        rtcAudioManager = AppRTCAudioManager.create(application, type)
         if (type == Constants.AUDIO_MANAGER_CALL_OUTGOING) {
             startCallRingbackUseCase()
-        }
-        if (type != Constants.AUDIO_MANAGER_CREATING_JOINING_MEETING && type != Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP) {
-            rtcAudioManagerController.get().startProximitySensor()
         }
     }
 
@@ -83,29 +72,6 @@ class RTCAudioManagerFacade @Inject constructor(
         }
         stopCallRingbackUseCase()
         callAudioRoutingController.stop()
-    }
-
-    private fun onProximityChanged(isNear: Boolean) {
-        val type = rtcAudioManager?.typeAudioManager ?: return
-        callAudioRoutingController.onProximityChanged(
-            isNear = isNear,
-            restoreSpeakerWhenFar = type != Constants.AUDIO_MANAGER_PLAY_VOICE_CLIP,
-        )
-    }
-
-    /**
-     * Activate the proximity sensor.
-     */
-    override fun startProximitySensor(listener: OnProximitySensorListener) {
-        rtcAudioManager?.apply {
-            if (startProximitySensor()) {
-                proximitySensorListener = listener
-            }
-        }
-    }
-
-    override fun unregisterProximitySensor() {
-        rtcAudioManager?.unregisterProximitySensor()
     }
 
     override fun silenceIncomingCallAlert() {

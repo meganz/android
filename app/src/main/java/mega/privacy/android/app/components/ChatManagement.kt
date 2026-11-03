@@ -428,10 +428,6 @@ class ChatManagement @Inject constructor(
      * @param chatId Chat ID
      */
     fun controlCallFinished(callId: Long, chatId: Long) {
-        val listCalls = CallUtil.getCallsParticipating()
-        if (listCalls == null || listCalls.isEmpty()) {
-            rtcAudioManagerGateway.unregisterProximitySensor()
-        }
         CallUtil.clearIncomingCallNotification(callId)
         removeValues(chatId)
         removeStatusVideoAndSpeaker(chatId)
