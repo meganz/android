@@ -32,6 +32,7 @@ import mega.privacy.android.domain.usecase.chat.EnableGeolocationUseCase
 import mega.privacy.android.domain.usecase.chat.GetChatMessageUseCase
 import mega.privacy.android.domain.usecase.chat.IsGeolocationEnabledUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorChatPendingChangesUseCase
+import mega.privacy.android.domain.usecase.chat.MonitorChatRoomConnectedUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorChatRoomUpdatesUseCase
 import mega.privacy.android.domain.usecase.chat.RecordAudioUseCase
 import mega.privacy.android.domain.usecase.chat.SetChatDraftMessageUseCase
@@ -46,7 +47,6 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFirstNameUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.DeleteFileUseCase
-import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.composer.recorder.VoiceClipRecordEvent
@@ -82,7 +82,7 @@ class ChatComposerViewModelTest {
     private lateinit var chatRoomUpdates: MutableSharedFlow<ChatRoom>
     private lateinit var pendingChanges: MutableSharedFlow<ChatPendingChanges>
     private lateinit var pausedTransfers: MutableStateFlow<Boolean>
-    private lateinit var isOffline: MutableStateFlow<Boolean>
+    private lateinit var isConnected: MutableStateFlow<Boolean>
 
     private val getChatRoomUseCase = mock<GetChatRoomUseCase>()
     private val monitorChatRoomUpdatesUseCase = mock<MonitorChatRoomUpdatesUseCase>()
@@ -104,7 +104,7 @@ class ChatComposerViewModelTest {
     private val deleteFileUseCase = mock<DeleteFileUseCase>()
     private val monitorPausedTransfersUseCase = mock<MonitorPausedTransfersUseCase>()
     private val pauseTransfersQueueUseCase = mock<PauseTransfersQueueUseCase>()
-    private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
+    private val monitorChatRoomConnectedUseCase = mock<MonitorChatRoomConnectedUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
 
     @BeforeEach
@@ -113,14 +113,14 @@ class ChatComposerViewModelTest {
         chatRoomUpdates = MutableSharedFlow()
         pendingChanges = MutableSharedFlow(replay = 1)
         pausedTransfers = MutableStateFlow(false)
-        isOffline = MutableStateFlow(false)
+        isConnected = MutableStateFlow(true)
         stubChatRoom(chatRoom())
         monitorChatRoomUpdatesUseCase.stub { on { invoke(CHAT_ID) } doReturn chatRoomUpdates }
         getMyUserHandleUseCase.stub { onBlocking { invoke() } doReturn MY_HANDLE }
         monitorChatPendingChangesUseCase.stub { on { invoke(CHAT_ID) } doReturn pendingChanges }
         isGeolocationEnabledUseCase.stub { onBlocking { invoke() } doReturn false }
         monitorPausedTransfersUseCase.stub { on { invoke() } doReturn pausedTransfers }
-        monitorOfflineModeUseCase.stub { on { invoke() } doReturn isOffline }
+        monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn isConnected }
         getFeatureFlagValueUseCase.stub {
             onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doReturn false
         }
@@ -146,7 +146,7 @@ class ChatComposerViewModelTest {
             deleteFileUseCase = deleteFileUseCase,
             monitorPausedTransfersUseCase = monitorPausedTransfersUseCase,
             pauseTransfersQueueUseCase = pauseTransfersQueueUseCase,
-            monitorOfflineModeUseCase = monitorOfflineModeUseCase,
+            monitorChatRoomConnectedUseCase = monitorChatRoomConnectedUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             applicationScope = applicationScope,
             chatId = CHAT_ID,
@@ -177,7 +177,7 @@ class ChatComposerViewModelTest {
             deleteFileUseCase,
             monitorPausedTransfersUseCase,
             pauseTransfersQueueUseCase,
-            monitorOfflineModeUseCase,
+            monitorChatRoomConnectedUseCase,
             getFeatureFlagValueUseCase,
         )
     }
@@ -235,17 +235,17 @@ class ChatComposerViewModelTest {
         }
     }
 
-    @ParameterizedTest(name = "offline mode flag {0}, offline {1}")
-    @CsvSource("false,false,true", "false,true,true", "true,false,true", "true,true,false")
-    fun `test that canWrite depends on the offline mode when the user has the permission to write`(
+    @ParameterizedTest(name = "offline mode flag {0}, chat room connected {1}")
+    @CsvSource("false,true,true", "false,false,true", "true,true,true", "true,false,false")
+    fun `test that canWrite depends on the chat connection when the user has the permission to write`(
         isOfflineModeEnabled: Boolean,
-        isAppOffline: Boolean,
+        isChatRoomConnected: Boolean,
         expected: Boolean,
     ) = runTest {
         getFeatureFlagValueUseCase.stub {
             onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doReturn isOfflineModeEnabled
         }
-        isOffline.value = isAppOffline
+        isConnected.value = isChatRoomConnected
 
         underTest.uiState.test {
             assertThat(awaitDataState().canWrite).isEqualTo(expected)
@@ -253,7 +253,7 @@ class ChatComposerViewModelTest {
     }
 
     @Test
-    fun `test that canWrite changes when the app goes offline and the offline mode flag is on`() =
+    fun `test that canWrite changes when the chat connection changes and the offline mode flag is on`() =
         runTest {
             getFeatureFlagValueUseCase.stub {
                 onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doReturn true
@@ -262,21 +262,21 @@ class ChatComposerViewModelTest {
             underTest.uiState.test {
                 assertThat(awaitDataState().canWrite).isTrue()
 
-                isOffline.value = true
+                isConnected.value = false
                 assertThat(awaitDataState { !it.canWrite }.canWrite).isFalse()
 
-                isOffline.value = false
+                isConnected.value = true
                 assertThat(awaitDataState { it.canWrite }.canWrite).isTrue()
             }
         }
 
     @Test
-    fun `test that canWrite is true when the offline mode flag fails to load and the app is offline`() =
+    fun `test that canWrite is true when the offline mode flag fails to load and the chat room is not connected`() =
         runTest {
             getFeatureFlagValueUseCase.stub {
                 onBlocking { invoke(ApiFeatures.OfflineModePhase1) } doThrow RuntimeException()
             }
-            isOffline.value = true
+            isConnected.value = false
 
             underTest.uiState.test {
                 assertThat(awaitDataState().canWrite).isTrue()

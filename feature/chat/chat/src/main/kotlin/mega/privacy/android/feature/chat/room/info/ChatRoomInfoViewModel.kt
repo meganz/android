@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -45,7 +44,6 @@ import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.domain.entity.call.ChatCallChanges
 import mega.privacy.android.domain.entity.call.ChatCallStatus
 import mega.privacy.android.domain.entity.call.ChatCallTermCodeType
-import mega.privacy.android.domain.entity.chat.ChatConnectionStatus
 import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.chat.ChatScheduledMeeting
@@ -58,7 +56,6 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
-import mega.privacy.android.domain.usecase.call.IsChatStatusConnectedForCallUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
 import mega.privacy.android.domain.usecase.call.StartChatCallNoRingingUseCase
 import mega.privacy.android.domain.usecase.chat.EndCallUseCase
@@ -85,7 +82,7 @@ import mega.privacy.android.domain.usecase.chat.GetCustomSubtitleListUseCase
 import mega.privacy.android.domain.usecase.chat.InviteToChatUseCase
 import mega.privacy.android.domain.usecase.chat.IsAnonymousModeUseCase
 import mega.privacy.android.domain.usecase.chat.IsChatNotificationMuteUseCase
-import mega.privacy.android.domain.usecase.chat.MonitorChatConnectionStateUseCase
+import mega.privacy.android.domain.usecase.chat.MonitorChatRoomConnectedUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorChatRoomUpdatesUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorLeavingChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorUserChatStatusByHandleUseCase
@@ -99,7 +96,6 @@ import mega.privacy.android.domain.usecase.contact.MonitorAllContactParticipants
 import mega.privacy.android.domain.usecase.contact.MonitorHasAnyContactUseCase
 import mega.privacy.android.domain.usecase.contact.MonitorUserLastGreenUpdatesUseCase
 import mega.privacy.android.domain.usecase.contact.RequestUserLastGreenUseCase
-import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorUpdatePushNotificationSettingsUseCase
 import mega.privacy.android.feature.chat.room.info.mapper.InviteParticipantResultMapper
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoMessage
@@ -125,9 +121,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private val monitorJoiningChatUseCase: MonitorJoiningChatUseCase,
     private val monitorLeavingChatUseCase: MonitorLeavingChatUseCase,
     private val isAnonymousModeUseCase: IsAnonymousModeUseCase,
-    private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
-    private val monitorChatConnectionStateUseCase: MonitorChatConnectionStateUseCase,
-    private val isChatStatusConnectedForCallUseCase: IsChatStatusConnectedForCallUseCase,
+    private val monitorChatRoomConnectedUseCase: MonitorChatRoomConnectedUseCase,
     private val isChatNotificationMuteUseCase: IsChatNotificationMuteUseCase,
     private val monitorUpdatePushNotificationSettingsUseCase: MonitorUpdatePushNotificationSettingsUseCase,
     private val getCustomSubtitleListUseCase: GetCustomSubtitleListUseCase,
@@ -438,25 +432,13 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private fun monitorIsConnected(): Flow<Boolean> = monitorLoadedChatRoom()
         .map { it.isPreview }
         .distinctUntilChanged()
-        .flatMapLatest {
-            merge(
-                monitorConnectivityUseCase().map { isOnline -> isOnline && isChatConnected() },
-                monitorChatConnectionStateUseCase()
-                    .filter { it.chatId == chatId }
-                    .map { it.chatConnectionStatus == ChatConnectionStatus.Online && isChatConnected() },
-            ).onStart { emit(isChatConnected()) }
-        }
+        .flatMapLatest { monitorChatRoomConnectedUseCase(chatId) }
         .catch {
             Timber.e(it, "Failed to monitor the chat connection")
             emit(false)
         }
         .onStart { emit(false) }
         .distinctUntilChanged()
-
-    private suspend fun isChatConnected() =
-        runCatchingCancellable { isChatStatusConnectedForCallUseCase(chatId = chatId) }
-            .onFailure { Timber.e(it, "Failed to get the chat connection state") }
-            .getOrDefault(false)
 
     private fun monitorNotificationMute(): Flow<Boolean> = flow {
         emit(Unit)

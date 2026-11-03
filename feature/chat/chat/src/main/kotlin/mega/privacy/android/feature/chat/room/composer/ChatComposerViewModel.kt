@@ -48,6 +48,7 @@ import mega.privacy.android.domain.usecase.chat.EnableGeolocationUseCase
 import mega.privacy.android.domain.usecase.chat.GetChatMessageUseCase
 import mega.privacy.android.domain.usecase.chat.IsGeolocationEnabledUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorChatPendingChangesUseCase
+import mega.privacy.android.domain.usecase.chat.MonitorChatRoomConnectedUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorChatRoomUpdatesUseCase
 import mega.privacy.android.domain.usecase.chat.RecordAudioUseCase
 import mega.privacy.android.domain.usecase.chat.SetChatDraftMessageUseCase
@@ -62,7 +63,6 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFirstNameUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.DeleteFileUseCase
-import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.composer.recorder.VoiceClipRecordEvent
@@ -106,7 +106,7 @@ class ChatComposerViewModel @AssistedInject constructor(
     private val deleteFileUseCase: DeleteFileUseCase,
     private val monitorPausedTransfersUseCase: MonitorPausedTransfersUseCase,
     private val pauseTransfersQueueUseCase: PauseTransfersQueueUseCase,
-    private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
+    private val monitorChatRoomConnectedUseCase: MonitorChatRoomConnectedUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val chatId: Long,
@@ -281,8 +281,10 @@ class ChatComposerViewModel @AssistedInject constructor(
     }
 
     /**
-     * Emits true while the app is offline and Offline Mode is enabled. When the flag is off, the
-     * composer must stay as before, so the app is never in Offline Mode then.
+     * Emits true while the chat room is not connected and Offline Mode is enabled. The chat
+     * connection is used instead of the network state, because the chat room cannot send messages
+     * while the chat connection is not online, also when the network is available. When the flag
+     * is off, the composer must stay as before, so the app is never in Offline Mode then.
      */
     private fun monitorOfflineMode(): Flow<Boolean> = combine(
         flow {
@@ -292,12 +294,12 @@ class ChatComposerViewModel @AssistedInject constructor(
                     .getOrDefault(false)
             )
         },
-        monitorOfflineModeUseCase()
+        monitorChatRoomConnectedUseCase(chatId)
             .catch {
-                Timber.e(it, "Failed to monitor the offline mode")
+                Timber.e(it, "Failed to monitor the chat connection")
                 emit(false)
             },
-    ) { isOfflineModeEnabled, isOffline -> isOfflineModeEnabled && isOffline }
+    ) { isOfflineModeEnabled, isConnected -> isOfflineModeEnabled && !isConnected }
         .distinctUntilChanged()
 
     private fun monitorEvents(): Flow<Events> = combine(

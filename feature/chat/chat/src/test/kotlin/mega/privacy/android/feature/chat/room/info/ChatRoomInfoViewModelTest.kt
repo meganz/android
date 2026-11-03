@@ -21,8 +21,6 @@ import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.domain.entity.call.ChatCallChanges
 import mega.privacy.android.domain.entity.call.ChatCallStatus
 import mega.privacy.android.domain.entity.call.ChatCallTermCodeType
-import mega.privacy.android.domain.entity.chat.ChatConnectionState
-import mega.privacy.android.domain.entity.chat.ChatConnectionStatus
 import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.chat.ChatScheduledMeeting
@@ -33,7 +31,6 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
-import mega.privacy.android.domain.usecase.call.IsChatStatusConnectedForCallUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
 import mega.privacy.android.domain.usecase.call.StartChatCallNoRingingUseCase
 import mega.privacy.android.domain.usecase.chat.EndCallUseCase
@@ -58,7 +55,7 @@ import mega.privacy.android.domain.usecase.chat.GetCustomSubtitleListUseCase
 import mega.privacy.android.domain.usecase.chat.InviteToChatUseCase
 import mega.privacy.android.domain.usecase.chat.IsAnonymousModeUseCase
 import mega.privacy.android.domain.usecase.chat.IsChatNotificationMuteUseCase
-import mega.privacy.android.domain.usecase.chat.MonitorChatConnectionStateUseCase
+import mega.privacy.android.domain.usecase.chat.MonitorChatRoomConnectedUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorChatRoomUpdatesUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorLeavingChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorUserChatStatusByHandleUseCase
@@ -72,7 +69,6 @@ import mega.privacy.android.domain.usecase.contact.MonitorAllContactParticipants
 import mega.privacy.android.domain.usecase.contact.MonitorHasAnyContactUseCase
 import mega.privacy.android.domain.usecase.contact.MonitorUserLastGreenUpdatesUseCase
 import mega.privacy.android.domain.usecase.contact.RequestUserLastGreenUseCase
-import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorUpdatePushNotificationSettingsUseCase
 import mega.privacy.android.feature.chat.room.info.mapper.InviteParticipantResultMapper
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoMessage
@@ -108,9 +104,7 @@ class ChatRoomInfoViewModelTest {
     private val monitorJoiningChatUseCase = mock<MonitorJoiningChatUseCase>()
     private val monitorLeavingChatUseCase = mock<MonitorLeavingChatUseCase>()
     private val isAnonymousModeUseCase = mock<IsAnonymousModeUseCase>()
-    private val monitorConnectivityUseCase = mock<MonitorConnectivityUseCase>()
-    private val monitorChatConnectionStateUseCase = mock<MonitorChatConnectionStateUseCase>()
-    private val isChatStatusConnectedForCallUseCase = mock<IsChatStatusConnectedForCallUseCase>()
+    private val monitorChatRoomConnectedUseCase = mock<MonitorChatRoomConnectedUseCase>()
     private val isChatNotificationMuteUseCase = mock<IsChatNotificationMuteUseCase>()
     private val monitorUpdatePushNotificationSettingsUseCase =
         mock<MonitorUpdatePushNotificationSettingsUseCase>()
@@ -157,8 +151,7 @@ class ChatRoomInfoViewModelTest {
         monitorChatRoomUpdatesUseCase.stub { on { invoke(CHAT_ID) } doReturn chatRoomUpdates }
         monitorJoiningChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
         monitorLeavingChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
-        monitorConnectivityUseCase.stub { on { invoke() } doReturn MutableStateFlow(true) }
-        monitorChatConnectionStateUseCase.stub { on { invoke() } doReturn neverEnding() }
+        monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(true) }
         monitorUpdatePushNotificationSettingsUseCase.stub { on { invoke() } doReturn neverEnding() }
         monitorUserChatStatusByHandleUseCase.stub { on { invoke(any()) } doReturn neverEnding() }
         monitorUserLastGreenUpdatesUseCase.stub { on { invoke(any()) } doReturn neverEnding() }
@@ -166,7 +159,6 @@ class ChatRoomInfoViewModelTest {
         monitorAllContactParticipantsInChatUseCase.stub {
             on { invoke(any()) } doReturn MutableStateFlow(false)
         }
-        whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn true
         whenever { isChatNotificationMuteUseCase(CHAT_ID) } doReturn false
         whenever { isAnonymousModeUseCase() } doReturn false
         monitorCallInChatUseCase.stub { on { invoke(CHAT_ID) } doReturn callUpdates }
@@ -192,9 +184,7 @@ class ChatRoomInfoViewModelTest {
             monitorJoiningChatUseCase,
             monitorLeavingChatUseCase,
             isAnonymousModeUseCase,
-            monitorConnectivityUseCase,
-            monitorChatConnectionStateUseCase,
-            isChatStatusConnectedForCallUseCase,
+            monitorChatRoomConnectedUseCase,
             isChatNotificationMuteUseCase,
             monitorUpdatePushNotificationSettingsUseCase,
             getCustomSubtitleListUseCase,
@@ -407,28 +397,14 @@ class ChatRoomInfoViewModelTest {
     }
 
     @Test
-    fun `test that isConnected is false when the network is not available`() = runTest {
-        val connectivity = MutableStateFlow(true)
-        monitorConnectivityUseCase.stub { on { invoke() } doReturn connectivity }
+    fun `test that isConnected is false when the chat room loses the connection`() = runTest {
+        val isConnected = MutableStateFlow(true)
+        monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn isConnected }
         stubChatRoom(chatRoom())
 
         createViewModel().uiState.test {
             awaitData { it.isConnected }
-            connectivity.value = false
-            assertThat(awaitData { !it.isConnected }.isConnected).isFalse()
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that isConnected is false when the chat connection is not online`() = runTest {
-        val connectionStates = MutableSharedFlow<ChatConnectionState>()
-        monitorChatConnectionStateUseCase.stub { on { invoke() } doReturn connectionStates }
-        stubChatRoom(chatRoom())
-
-        createViewModel().uiState.test {
-            awaitData { it.isConnected }
-            connectionStates.emit(ChatConnectionState(CHAT_ID, ChatConnectionStatus.Offline))
+            isConnected.value = false
             assertThat(awaitData { !it.isConnected }.isConnected).isFalse()
             cancelAndIgnoreRemainingEvents()
         }
@@ -728,7 +704,7 @@ class ChatRoomInfoViewModelTest {
 
     @Test
     fun `test that menuOptions is empty when the chat room is not connected`() = runTest {
-        whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+        monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
         stubChatRoom(chatRoom(isGroup = true))
 
         createViewModel().uiState.test {
@@ -740,7 +716,7 @@ class ChatRoomInfoViewModelTest {
     @Test
     fun `test that isOfflineMode is false when the chat room is not connected and the offline mode flag is off`() =
         runTest {
-            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
             stubChatRoom(chatRoom(isGroup = true))
 
             createViewModel().uiState.test {
@@ -782,7 +758,7 @@ class ChatRoomInfoViewModelTest {
     fun `test that menuOptions keeps the options listed when the chat room is not connected and the offline mode flag is on`() =
         runTest {
             whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
-            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
             stubChatRoom(
                 chatRoom(
                     isGroup = true,
@@ -809,7 +785,7 @@ class ChatRoomInfoViewModelTest {
     fun `test that menuOptions is empty when the chat room is a preview and the app is in offline mode`() =
         runTest {
             whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
-            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
             stubChatRoom(chatRoom(isGroup = true, isPreview = true))
 
             createViewModel().uiState.test {
@@ -822,7 +798,7 @@ class ChatRoomInfoViewModelTest {
     fun `test that menuOptions is empty when the user leaves the chat room and the app is in offline mode`() =
         runTest {
             whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
-            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
             monitorLeavingChatUseCase.stub { on { invoke(CHAT_ID) } doReturn flowOf(true) }
             stubChatRoom(chatRoom(isGroup = true))
 
@@ -836,7 +812,7 @@ class ChatRoomInfoViewModelTest {
     fun `test that menuOptions is empty when the user joins the chat room and the app is in offline mode`() =
         runTest {
             whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn true
-            whenever { isChatStatusConnectedForCallUseCase(CHAT_ID) } doReturn false
+            monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
             monitorJoiningChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(true) }
             stubChatRoom(chatRoom(isGroup = true))
 
@@ -1605,9 +1581,7 @@ class ChatRoomInfoViewModelTest {
         monitorJoiningChatUseCase = monitorJoiningChatUseCase,
         monitorLeavingChatUseCase = monitorLeavingChatUseCase,
         isAnonymousModeUseCase = isAnonymousModeUseCase,
-        monitorConnectivityUseCase = monitorConnectivityUseCase,
-        monitorChatConnectionStateUseCase = monitorChatConnectionStateUseCase,
-        isChatStatusConnectedForCallUseCase = isChatStatusConnectedForCallUseCase,
+        monitorChatRoomConnectedUseCase = monitorChatRoomConnectedUseCase,
         isChatNotificationMuteUseCase = isChatNotificationMuteUseCase,
         monitorUpdatePushNotificationSettingsUseCase = monitorUpdatePushNotificationSettingsUseCase,
         getCustomSubtitleListUseCase = getCustomSubtitleListUseCase,
