@@ -7,7 +7,9 @@ import android.view.TextureView
 import android.view.View
 import androidx.lifecycle.ViewModelStore
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Timeline
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.consumed
@@ -314,6 +316,7 @@ class VideoPlayerViewModelV2Test {
     private val expectedCollectionTitle = "collection title"
 
     private fun initViewModel() {
+        whenever(mediaPlayerGateway.addPlayerListener(any())).thenReturn(true)
         fakeMonitorTransferEventsFlow = MutableSharedFlow()
         whenever(monitorTransferEventsUseCase()).thenReturn(fakeMonitorTransferEventsFlow)
         underTest = VideoPlayerViewModelV2(
@@ -625,6 +628,253 @@ class VideoPlayerViewModelV2Test {
         // started even though the caller never passes a value in.
         underTest.uiState.test {
             assertThat(awaitItem().isShuffleEnabled).isFalse()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that toggleShuffleEnabled hands shuffle off to a player with no queue`() = runTest {
+        whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(emptyList())
+        whenever(mediaPlayerGateway.playerItemCount()).thenReturn(0)
+        initViewModel()
+
+        underTest.toggleShuffleEnabled()
+        underTest.toggleShuffleEnabled()
+
+        verify(mediaPlayerGateway).setShuffleEnabled(false)
+    }
+
+    @Test
+    fun `test that applyShuffleToPlayer shows the queue in the order the player will play it`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 0, 1))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+            initViewModel()
+
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+
+            underTest.uiState.test {
+                val actual = awaitItem()
+                assertThat(actual.items.map { it.nodeHandle }).containsExactly(2L, 0L, 1L)
+                    .inOrder()
+                assertThat(actual.items.map { it.playerIndex }).containsExactly(2, 0, 1).inOrder()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that a change of the player timeline shows the queue in the new playback order`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1, 2))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+            initViewModel()
+            underTest.toggleShuffleEnabled()
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+            // The player draws a new order every time its media items change.
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 0, 1))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+
+            underTest.timelineListener.onTimelineChanged(
+                mock(),
+                Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED,
+            )
+
+            underTest.uiState.test {
+                assertThat(awaitItem().items.map { it.nodeHandle })
+                    .containsExactly(2L, 0L, 1L).inOrder()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that applyShuffleToPlayer puts the queue back in order when shuffle is turned off`() =
+        runTest {
+            // Shown shuffled, and the player is mid-rebuild so it answers with fewer items.
+            val testItems = listOf(
+                initVideoPlayerItem(2L, "2", playerIndex = 2),
+                initVideoPlayerItem(0L, "0", playerIndex = 0),
+                initVideoPlayerItem(1L, "1", playerIndex = 1),
+            )
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(2)
+            initViewModel()
+
+            underTest.applyShuffleToPlayer(enabled = false, items = testItems)
+
+            verify(mediaPlayerGateway).setShuffleEnabled(false)
+            underTest.uiState.test {
+                assertThat(awaitItem().items.map { it.nodeHandle }).containsExactly(0L, 1L, 2L)
+                    .inOrder()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the queue is left alone when the timeline changes without a new playlist`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1, 2))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+            initViewModel()
+            underTest.toggleShuffleEnabled()
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 0, 1))
+
+            underTest.timelineListener.onTimelineChanged(
+                mock(),
+                Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE,
+            )
+
+            underTest.uiState.test {
+                assertThat(awaitItem().items.map { it.nodeHandle }).containsExactly(0L, 1L, 2L)
+                    .inOrder()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that updateCurrentPlayingHandle keeps an order the queue took while it suspended`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            val timeline = mock<Timeline>()
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+            whenever(mediaPlayerGateway.playbackOrderIndices())
+                .thenReturn(listOf(0, 1, 2), listOf(2, 0, 1))
+            initViewModel()
+            underTest.toggleShuffleEnabled()
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+            whenever(savePlaybackTimesUseCase()).thenAnswer {
+                underTest.timelineListener.onTimelineChanged(
+                    timeline,
+                    Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED,
+                )
+            }
+
+            underTest.updateCurrentPlayingHandle(0L, false)
+            testScheduler.advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().items.map { it.nodeHandle }).containsExactly(2L, 0L, 1L)
+                    .inOrder()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the timeline listener is added again when the player was not ready`() = runTest {
+        whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(emptyList())
+        initViewModel()
+        // initViewModel stubs this as successful; this test needs the first one refused.
+        whenever(mediaPlayerGateway.addPlayerListener(any())).thenReturn(false, true)
+
+        underTest.applyShuffleToPlayer(enabled = true)
+        underTest.applyShuffleToPlayer(enabled = true)
+
+        // A registration the player refused must not be recorded as done.
+        verify(mediaPlayerGateway, times(2)).addPlayerListener(any())
+    }
+
+    @Test
+    fun `test that applyShuffleToPlayer refuses shuffle when the player holds fewer items`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(2)
+            initViewModel()
+
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+
+            verify(mediaPlayerGateway, never()).setShuffleEnabled(any())
+            underTest.uiState.test {
+                assertThat(awaitItem().items).isEmpty()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that applyShuffleToPlayer hands shuffle off to the player whatever the queue holds`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(2)
+            initViewModel()
+
+            underTest.applyShuffleToPlayer(enabled = false, items = testItems)
+
+            // Refusing this one would leave a shuffled player with no way back.
+            verify(mediaPlayerGateway).setShuffleEnabled(false)
+        }
+
+    @Test
+    fun `test that toggleShuffleEnabled keeps the setting when the player has no queue to shuffle`() =
+        runTest {
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(emptyList())
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(0)
+            initViewModel()
+
+            underTest.toggleShuffleEnabled()
+            testScheduler.advanceUntilIdle()
+
+            // A file-link launch has no queue; the setting is the user's either way.
+            verify(setVideoShuffleEnabledUseCase).invoke(true)
+            verify(mediaPlayerGateway, never()).setShuffleEnabled(true)
+            underTest.uiState.test {
+                assertThat(awaitItem().isShuffleEnabled).isTrue()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the saved shuffle state is not handed to the player before the queue is built`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+            whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(emptyList())
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(0)
+
+            initViewModel()
+            testScheduler.advanceUntilIdle()
+
+            // The player has no queue yet; its first timeline is where the setting takes effect.
+            verify(mediaPlayerGateway, never()).setShuffleEnabled(any())
+            verify(mediaPlayerGateway).addPlayerListener(any())
+        }
+
+    @Test
+    fun `test that the saved shuffle state reaches the player on its first timeline`() = runTest {
+        val testItems = (0..2).map {
+            initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+        }
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+        whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
+        whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(emptyList())
+        whenever(mediaPlayerGateway.playerItemCount()).thenReturn(0)
+        initViewModel()
+        testScheduler.advanceUntilIdle()
+        // The queue arrives, and with it an order the player can be shuffled against.
+        whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 0, 1))
+        whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+
+        underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+
+        verify(mediaPlayerGateway).setShuffleEnabled(true)
+        underTest.uiState.test {
+            assertThat(awaitItem().items.map { it.nodeHandle }).containsExactly(2L, 0L, 1L)
+                .inOrder()
             cancelAndConsumeRemainingEvents()
         }
     }
@@ -5076,6 +5326,78 @@ class VideoPlayerViewModelV2Test {
         verify(saveVideoPlaybackInfoUseCase).invoke(expected)
         verify(savePlaybackTimesUseCase).invoke()
     }
+
+    @Test
+    fun `test that turning shuffle off leaves a queue the player has no items for alone`() =
+        runTest {
+            // A node that builds no MediaItem still gets a row, and that row has no player index.
+            val testItems = listOf(
+                initVideoPlayerItem(0L, "0", playerIndex = 0),
+                initVideoPlayerItem(9L, "9", playerIndex = INVALID_VALUE),
+                initVideoPlayerItem(1L, "1", playerIndex = 1),
+            )
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(2)
+            initViewModel()
+
+            underTest.applyShuffleToPlayer(enabled = false, items = testItems)
+
+            verify(mediaPlayerGateway).setShuffleEnabled(false)
+            underTest.uiState.test {
+                assertThat(awaitItem().items).isEmpty()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that a timeline change is ignored while shuffle is off`() = runTest {
+        val testItems = (0..2).map {
+            initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+        }
+        whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1, 2))
+        whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+        initViewModel()
+        underTest.applyShuffleToPlayer(enabled = false, items = testItems)
+        whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 0, 1))
+
+        underTest.timelineListener.onTimelineChanged(
+            mock(),
+            Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED,
+        )
+
+        underTest.uiState.test {
+            assertThat(awaitItem().items.map { it.nodeHandle }).containsExactly(0L, 1L, 2L)
+                .inOrder()
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onCleared removes the timeline listener it registered`() = runTest {
+        whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(emptyList())
+        initViewModel()
+        underTest.applyShuffleToPlayer(enabled = true)
+        val viewModelStore = ViewModelStore().apply { put("underTest", underTest) }
+
+        viewModelStore.clear()
+        advanceUntilIdle()
+
+        verify(mediaPlayerGateway).removePlayerListener(underTest.timelineListener)
+    }
+
+    @Test
+    fun `test that onCleared leaves the player alone when no timeline listener was registered`() =
+        runTest {
+            initViewModel()
+            // initViewModel stubs this as successful; this test needs it refused.
+            whenever(mediaPlayerGateway.addPlayerListener(any())).thenReturn(false)
+            underTest.applyShuffleToPlayer(enabled = true)
+            val viewModelStore = ViewModelStore().apply { put("underTest", underTest) }
+
+            viewModelStore.clear()
+            advanceUntilIdle()
+
+            verify(mediaPlayerGateway, never()).removePlayerListener(any())
+        }
 
     companion object {
         @JvmField

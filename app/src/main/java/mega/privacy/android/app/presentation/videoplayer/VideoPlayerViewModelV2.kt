@@ -20,6 +20,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -347,6 +349,25 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private var posterLoadJob: Job? = null
     private var playbackSourcesJob: Job? = null
     private var saveShuffleJob: Job? = null
+    private var isTimelineListenerAdded = false
+    private var isShuffleAppliedToPlayer = false
+
+    /**
+     * The player draws a new shuffle order every time its media items change, so the queue is
+     * put back in playback order from the player itself rather than from whichever call site
+     * rebuilt it.
+     */
+    internal val timelineListener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            // A source update carries no new order; only a playlist change draws one.
+            if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+            if (!uiState.value.isShuffleEnabled) return
+            // A setting restored before the player held a queue has nothing to shuffle; the
+            // first timeline it does hold is where it takes effect.
+            if (isShuffleAppliedToPlayer) refreshQueueToPlaybackOrder()
+            else applyShuffleToPlayer(enabled = true)
+        }
+    }
 
     // Resolving a node's local path goes through MediaStore, and each query leaves an observer
     // registered inside MediaProvider until its cursor is released. The system kills a provider
@@ -536,12 +557,68 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         val enabled = uiState.updateAndGet {
             it.copy(isShuffleEnabled = !it.isShuffleEnabled)
         }.isShuffleEnabled
+        applyShuffleToPlayer(enabled)
         val previousSave = saveShuffleJob
         saveShuffleJob = applicationScope.launch {
             previousSave?.join()
             runCatching { setVideoShuffleEnabledUseCase(enabled) }
                 .onFailure { Timber.e(it, "Failed to save the video shuffle state") }
         }
+    }
+
+    /**
+     * Hands shuffle to the player and shows the queue in the order it will now play.
+     *
+     * Turning it off is always handed on, so a player that ended up shuffled can be put back.
+     * A launch with no queue keeps the setting and applies it once one is built.
+     */
+    internal fun applyShuffleToPlayer(
+        enabled: Boolean,
+        items: List<VideoPlayerItem> = uiState.value.items,
+    ) {
+        addTimelineListener()
+        val playerItemCount = mediaPlayerGateway.playerItemCount()
+        if (enabled && (items.isEmpty() || items.size != playerItemCount)) {
+            // Shuffling a queue the player does not hold item for item would leave the two in
+            // orders that cannot be matched up again.
+            Timber.d("Shuffle not applied: $playerItemCount player items for ${items.size} rows")
+            return
+        }
+        // Set before the player is told, because installing a shuffle order changes the
+        // timeline and calls the listener back; on that call this must already be true so it
+        // only refreshes the queue instead of setting the order again.
+        isShuffleAppliedToPlayer = enabled
+        mediaPlayerGateway.setShuffleEnabled(enabled)
+        if (enabled) {
+            refreshQueueToPlaybackOrder(items)
+        } else if (items.none { it.playerIndex == INVALID_VALUE }) {
+            // Asking the player is not safe here: a rebuild in progress answers with fewer
+            // items and the queue would be left shuffled with nothing to put it back. Rows the
+            // player has no item for are not sorted at all, because a queue holding one was
+            // never shuffled and sorting would move them to the front.
+            updatePlaybackStatus(
+                uiState.value.currentPlayingHandle,
+                items.sortedBy { it.playerIndex },
+            )
+        }
+    }
+
+    /** Added on every call; the player ignores a listener it already holds. */
+    private fun addTimelineListener() {
+        if (mediaPlayerGateway.addPlayerListener(timelineListener)) isTimelineListenerAdded = true
+    }
+
+    /** Shows the queue in the order the player will play it. */
+    private fun refreshQueueToPlaybackOrder(items: List<VideoPlayerItem> = uiState.value.items) {
+        // A rebuild passes through states where the player holds fewer items than the queue;
+        // the count is asked for first so those do not walk the whole timeline.
+        if (mediaPlayerGateway.playerItemCount() != items.size) return
+        val order = mediaPlayerGateway.playbackOrderIndices()
+        if (order.size != items.size) return
+        val itemsByPlayerIndex = items.associateBy { it.playerIndex }
+        val reordered = order.mapNotNull { itemsByPlayerIndex[it] }
+        if (reordered.size != items.size) return
+        updatePlaybackStatus(uiState.value.currentPlayingHandle, reordered)
     }
 
     /**
@@ -572,7 +649,11 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
      */
     private suspend fun restoreShuffleEnabled() {
         runCatching { monitorVideoShuffleEnabledUseCase().first() }
-            .onSuccess { enabled -> uiState.update { it.copy(isShuffleEnabled = enabled) } }
+            .onSuccess { enabled ->
+                uiState.update { it.copy(isShuffleEnabled = enabled) }
+                // The player applies it on its next timeline change, which the queue build is.
+                if (enabled) applyShuffleToPlayer(enabled = true)
+            }
             .onFailure { Timber.e(it, "Failed to read the saved video shuffle state") }
     }
 
@@ -899,6 +980,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private fun buildPlaybackSourcesForPlayer(mediaPlaySources: MediaPlaySources) =
         viewModelScope.launch(mainDispatcher) {
             Timber.d("Playback sources: ${mediaPlaySources.mediaItems.size} items")
+            if (uiState.value.isShuffleFeatureEnabled) addTimelineListener()
             with(mediaPlayerGateway) {
                 buildPlaySources(mediaPlaySources)
                 setPlayWhenReady(
@@ -1450,6 +1532,10 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
      * Clear the state and flying task of this class, should be called in onDestroy.
      */
     private fun clear() {
+        if (isTimelineListenerAdded) {
+            mediaPlayerGateway.removePlayerListener(timelineListener)
+            isTimelineListenerAdded = false
+        }
         searchJob?.cancel()
         saveRecentlyUsedItemIfQualifies()
         // Taken here rather than inside the coroutine: by the time that is scheduled the player
@@ -1581,12 +1667,14 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     internal fun updateCurrentPlayingHandle(
         handle: Long,
         isCheckPlaybackPosition: Boolean,
-        items: List<VideoPlayerItem> = uiState.value.items,
+        items: List<VideoPlayerItem>? = null,
     ) {
         viewModelScope.launch {
             savePlaybackTimesUseCase()
             handlePlaybackPositionAfterVideoTransition(handle, isCheckPlaybackPosition)
-            updatePlaybackStatus(handle, items)
+            // Read after the suspending calls: the queue can be reordered while they run, and
+            // a list taken before them would put the old order back.
+            updatePlaybackStatus(handle, items ?: uiState.value.items)
         }
     }
 

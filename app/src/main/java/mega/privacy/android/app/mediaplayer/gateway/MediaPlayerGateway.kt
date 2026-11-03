@@ -67,6 +67,25 @@ interface MediaPlayerGateway {
     fun setShuffleOrder(newShuffleOrder: ShuffleOrder)
 
     /**
+     * Turns shuffle on or off. Turning it on also installs a new random order, so the same
+     * order is not repeated when shuffle is turned off and on again. The media items are not
+     * moved; only the order the player walks them in changes.
+     *
+     * @param enabled true to play the media items in a random order
+     */
+    fun setShuffleEnabled(enabled: Boolean)
+
+    /**
+     * The media item indices in the order the player will play them, which is the shuffled
+     * order while shuffle is on and the queue order while it is off. Empty when no media items
+     * are loaded.
+     */
+    fun playbackOrderIndices(): List<Int>
+
+    /** How many media items the player holds, without walking them. */
+    fun playerItemCount(): Int
+
+    /**
      * Get the current position of playing item
      *
      * @return current position of playing item
@@ -185,8 +204,16 @@ interface MediaPlayerGateway {
      * Add the listener for player
      *
      * @param listener Player.Listener
+     * @return true when the listener was added, false when there is no player to add it to yet
      */
-    fun addPlayerListener(listener: Player.Listener)
+    fun addPlayerListener(listener: Player.Listener): Boolean
+
+    /**
+     * Remove a listener added by [addPlayerListener]
+     *
+     * @param listener Player.Listener
+     */
+    fun removePlayerListener(listener: Player.Listener)
 
     /**
      * Setup player view

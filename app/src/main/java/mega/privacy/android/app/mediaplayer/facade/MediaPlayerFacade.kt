@@ -447,6 +447,35 @@ class MediaPlayerFacade @Inject constructor(
         }
     }
 
+    override fun setShuffleEnabled(enabled: Boolean) {
+        if (!::exoPlayer.isInitialized) return
+        exoPlayer.shuffleModeEnabled = enabled
+        if (enabled) {
+            runCatching {
+                exoPlayer.shuffleOrder = ShuffleOrder.DefaultShuffleOrder(
+                    exoPlayer.mediaItemCount,
+                    System.currentTimeMillis()
+                )
+            }.onFailure { Timber.e(it, "Failed to install a shuffle order") }
+        }
+    }
+
+    override fun playerItemCount(): Int =
+        if (::exoPlayer.isInitialized) exoPlayer.mediaItemCount else 0
+
+    override fun playbackOrderIndices(): List<Int> = buildList {
+        if (!::exoPlayer.isInitialized) return@buildList
+        val timeline = exoPlayer.currentTimeline
+        if (timeline.isEmpty) return@buildList
+        val shuffled = exoPlayer.shuffleModeEnabled
+        var index = timeline.getFirstWindowIndex(shuffled)
+        // REPEAT_MODE_OFF whatever the player's own mode is, so the walk ends at the last item.
+        while (index != C.INDEX_UNSET) {
+            add(index)
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffled)
+        }
+    }
+
     override fun getCurrentPlayingPosition(): Long = exoPlayer.currentPosition
 
     override fun setPlayWhenReady(playWhenReady: Boolean) {
@@ -593,8 +622,17 @@ class MediaPlayerFacade @Inject constructor(
     private fun convertToRepeatMode(repeatToggleMode: RepeatToggleMode) =
         exoPlayerRepeatModeMapper(repeatToggleMode)
 
-    override fun addPlayerListener(listener: Player.Listener) {
-        player?.wrappedPlayer?.addListener(listener)
+    override fun addPlayerListener(listener: Player.Listener): Boolean {
+        val target = player?.wrappedPlayer ?: run {
+            Timber.d("Player listener not added: no player yet")
+            return false
+        }
+        target.addListener(listener)
+        return true
+    }
+
+    override fun removePlayerListener(listener: Player.Listener) {
+        player?.wrappedPlayer?.removeListener(listener)
     }
 
     override fun getPlaybackState() = player?.playbackState
