@@ -288,6 +288,47 @@ internal class TextEditorComposeViewModelTest {
     }
 
     @Test
+    fun `test that isCsv is true when the csv flag is enabled and the file is csv`() = runTest {
+        stubEmptyLoad()
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+        advanceUntilIdle()
+        val state = underTest.uiState.value
+        assertThat(state.isCsvEnabled).isTrue()
+        assertThat(state.isCsv).isTrue()
+        assertThat(state.isMarkdown).isFalse()
+    }
+
+    @Test
+    fun `test that isCsv is false when the csv flag is disabled`() = runTest {
+        stubEmptyLoad()
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(false)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+        advanceUntilIdle()
+        val state = underTest.uiState.value
+        assertThat(state.isCsvEnabled).isFalse()
+        assertThat(state.isCsv).isFalse()
+    }
+
+    @Test
+    fun `test that isCsv is false for a non csv file even when the csv flag is enabled`() =
+        runTest {
+            stubEmptyLoad()
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+            initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.isCsv).isFalse()
+        }
+
+    @Test
+    fun `test that the csv flag is resolved in Create mode`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        initUnderTest(mode = TextEditorMode.Create, fileName = "new.csv")
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.isCsv).isTrue()
+    }
+
+    @Test
     fun `test that isMarkdown is true when flag enabled and file is md`() = runTest {
         stubEmptyLoad()
         whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering))

@@ -284,7 +284,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         if (args.mode != TextEditorMode.Create) {
             startLoad()
         } else {
-            viewModelScope.launch { resolveMarkdownFlags() }
+            viewModelScope.launch { resolveRenderingFlags() }
             lastSavedContent = ""
             chunkTexts.add("")
             rebuildStartLineCache()
@@ -311,9 +311,9 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 return@launch
             }
             _uiState.update { it.copy(isFullyLoaded = false) }
-            // Resolved before content streams so the Markdown preview routing never
-            // flips mid-stream.
-            resolveMarkdownFlags()
+            // Resolved before the content streams so that the render path (Markdown preview, CSV
+            // table) does not change while the content loads.
+            resolveRenderingFlags()
             val chatId = args.chatId
             val messageId = args.messageId
             val publicUrl = args.publicUrl
@@ -666,18 +666,25 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         _uiState.update { it.copy(linkDialog = null) }
     }
 
-    /** Resolves the Markdown feature flags; also called in Create mode (new .md files). */
-    private suspend fun resolveMarkdownFlags() {
+    /**
+     * Resolves the flags that choose a file's render path (Markdown preview, WYSIWYG, CSV
+     * table); also called in Create mode (new .md / .csv files).
+     */
+    private suspend fun resolveRenderingFlags() {
         val markdownRenderingEnabled = runCatching {
             getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering)
         }.getOrDefault(false)
         val wysiwygEnabled = runCatching {
             getFeatureFlagValueUseCase(ApiFeatures.TextEditorWysiwyg)
         }.getOrDefault(false)
+        val csvEnabled = runCatching {
+            getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)
+        }.getOrDefault(false)
         _uiState.update {
             it.copy(
                 isMarkdownEnabled = markdownRenderingEnabled,
                 isWysiwygEnabled = wysiwygEnabled,
+                isCsvEnabled = csvEnabled,
             )
         }
     }

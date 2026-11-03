@@ -6,6 +6,7 @@ import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.extension.isCsvFileName
 import mega.privacy.android.domain.extension.isMarkdownFileName
 
 /** Same value as [nz.mega.sdk.MegaApiJava.INVALID_HANDLE]; avoids SDK dependency in the feature module. */
@@ -62,6 +63,8 @@ data class TextEditorComposeUiState(
     val isMarkdownEnabled: Boolean = false,
     /** True when the WYSIWYG Markdown editing feature flag is enabled for this session. */
     val isWysiwygEnabled: Boolean = false,
+    /** True when the CSV table feature flag is enabled for this session. */
+    val isCsvEnabled: Boolean = false,
     /**
      * True when the whole document fits in a single edit chunk (<= CHUNK_MAX_CHARS). WYSIWYG
      * editing is limited to single-chunk documents so live styling stays inside the proven
@@ -87,6 +90,12 @@ data class TextEditorComposeUiState(
      * Markdown files open in a rendered preview in View mode; Edit shows the raw source.
      */
     val isMarkdown: Boolean get() = isMarkdownEnabled && isMarkdownFileName(fileName)
+
+    /**
+     * True when the current file is shown as a table: [isCsvEnabled] is true AND the file name
+     * has a CSV extension. Derived so it tracks rename/chat/link updates, like [isMarkdown].
+     */
+    val isCsv: Boolean get() = isCsvEnabled && isCsvFileName(fileName)
 
     /**
      * True when WYSIWYG Markdown editing applies to the current document: the file is Markdown,

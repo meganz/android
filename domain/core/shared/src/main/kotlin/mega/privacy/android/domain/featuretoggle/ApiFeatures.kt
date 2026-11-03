@@ -383,6 +383,18 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Show CSV (.csv/.tsv) files in the Compose text editor as a table (AND-25842).
+     * When enabled, CSV files open in a table in View mode and the table is editable in Edit
+     * mode. When disabled, CSV files behave as plain text.
+     */
+    TextEditorCsv(
+        experimentName = "tecsv",
+        description = "Show CSV files in the text editor as an editable table",
+        singleCheckPerRun = true,
+        defaultValue = false,
+    ),
+
+    /**
      * Subscription page discount design revamp (AND-23922 / DSN-3131).
      * When enabled, the upgrade screen shows the new "no-offer" design: a "Why go Pro?" card,
      * a current plan card with renewal/expiry date, a billing-period segmented control, and
