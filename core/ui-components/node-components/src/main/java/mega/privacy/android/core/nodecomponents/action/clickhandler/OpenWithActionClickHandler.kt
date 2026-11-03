@@ -3,6 +3,7 @@ package mega.privacy.android.core.nodecomponents.action.clickhandler
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
@@ -107,7 +108,12 @@ class OpenWithActionClickHandler @Inject constructor(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 parentCoroutineScope.ensureActive()
-                context.startActivity(createOpenWithChooser(context, this))
+                startOpenWithChooser(
+                    context = context,
+                    intent = this,
+                    snackbarHandler = snackbarHandler,
+                    errorMessageId = sharedResR.string.intent_not_available_file,
+                )
             } else if (localFile == null) {
                 parentCoroutineScope.ensureActive()
                 openWithAction()
@@ -140,7 +146,12 @@ class OpenWithActionClickHandler @Inject constructor(
                 if (resolveActivity(context.packageManager) != null) {
                     flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
                     parentCoroutineScope.ensureActive()
-                    context.startActivity(createOpenWithChooser(context, this@apply))
+                    startOpenWithChooser(
+                        context = context,
+                        intent = this@apply,
+                        snackbarHandler = snackbarHandler,
+                        errorMessageId = sharedResR.string.intent_not_available,
+                    )
                 } else {
                     snackbarHandler(
                         SnackbarAttributes(
@@ -156,6 +167,24 @@ class OpenWithActionClickHandler @Inject constructor(
                 )
             }
         }
+    }
+
+    /**
+     * Starts the "Open with" chooser for [intent]. The system can cancel the start of a resolved
+     * intent, for example because of an OEM intent interceptor, so the error is shown instead of
+     * a crash.
+     */
+    private fun startOpenWithChooser(
+        context: Context,
+        intent: Intent,
+        snackbarHandler: (SnackbarAttributes) -> Unit,
+        @StringRes errorMessageId: Int,
+    ) {
+        runCatching { context.startActivity(createOpenWithChooser(context, intent)) }
+            .onFailure {
+                Timber.w(it, "Unable to open the file with a third party app")
+                snackbarHandler(SnackbarAttributes(message = context.getString(errorMessageId)))
+            }
     }
 
     private suspend fun getAudioOrVideoFileUri(
