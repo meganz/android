@@ -735,6 +735,36 @@ class ChatLastMessageFormatterTest {
     }
 
     @Test
+    fun `test that invoke formats a retention time change of one year`() = runTest {
+        stubManagementMessage(
+            type = ChatRoomLastMessage.SetRetentionTime,
+            message = managementMessage(
+                userHandle = ACTOR_HANDLE,
+                retentionTime = SECONDS_IN_YEAR,
+            ),
+        )
+        whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
+        whenever(getMessageSenderNameUseCase(ACTOR_HANDLE, CHAT_ID)) doReturn "Alice"
+
+        assertThat(underTest(CHAT_ID)).isEqualTo("Alice changed the message clearing time to 1 year")
+    }
+
+    @Test
+    fun `test that invoke formats a retention time change of several years`() = runTest {
+        stubManagementMessage(
+            type = ChatRoomLastMessage.SetRetentionTime,
+            message = managementMessage(
+                userHandle = ACTOR_HANDLE,
+                retentionTime = SECONDS_IN_YEAR * 3,
+            ),
+        )
+        whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
+        whenever(getMessageSenderNameUseCase(ACTOR_HANDLE, CHAT_ID)) doReturn "Alice"
+
+        assertThat(underTest(CHAT_ID)).isEqualTo("Alice changed the message clearing time to 3 years")
+    }
+
+    @Test
     fun `test that invoke formats a disabled retention time`() = runTest {
         stubManagementMessage(
             type = ChatRoomLastMessage.SetRetentionTime,
@@ -1212,5 +1242,6 @@ class ChatLastMessageFormatterTest {
         const val ACTOR_HANDLE = 300L
         const val TARGET_HANDLE = 400L
         const val SECONDS_IN_HOUR = 3600L
+        const val SECONDS_IN_YEAR = SECONDS_IN_HOUR * 24 * 365
     }
 }

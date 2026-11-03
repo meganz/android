@@ -122,7 +122,7 @@ class ChatLastMessagePreviewScreenshotTest {
             stringResource(
                 sharedR.string.retention_history_changed_by,
                 "Alice",
-                stringResource(sharedR.string.subtitle_properties_manage_chat_label_year),
+                pluralStringResource(sharedR.plurals.contact_info_retention_time_years, 1, 1),
             ),
         )
     }

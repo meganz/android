@@ -379,7 +379,13 @@ internal class ChatLastMessageFormatter @Inject constructor(
     private fun retentionDuration(retentionTimeInSeconds: Long): String? = when {
         retentionTimeInSeconds <= 0L -> null
         retentionTimeInSeconds % SECONDS_IN_YEAR == 0L ->
-            context.getString(sharedR.string.subtitle_properties_manage_chat_label_year)
+            (retentionTimeInSeconds / SECONDS_IN_YEAR).toInt().let { years ->
+                context.resources.getQuantityString(
+                    sharedR.plurals.contact_info_retention_time_years,
+                    years,
+                    years,
+                )
+            }
 
         retentionTimeInSeconds % SECONDS_IN_MONTH_30 == 0L ->
             (retentionTimeInSeconds / SECONDS_IN_MONTH_30).toInt().let { months ->

@@ -814,7 +814,8 @@ object ChatUtil {
         val years = seconds % Constants.SECONDS_IN_YEAR
 
         if (years == 0L) {
-            return context.resources.getString(R.string.subtitle_properties_manage_chat_label_year)
+            val year = (seconds / Constants.SECONDS_IN_YEAR).toInt()
+            return context.resources.getQuantityString(R.plurals.subtitle_properties_manage_chat_label_years, year, year)
         }
 
         if (months == 0L) {
