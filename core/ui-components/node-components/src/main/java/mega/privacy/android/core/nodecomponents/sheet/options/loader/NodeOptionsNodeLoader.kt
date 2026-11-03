@@ -26,6 +26,8 @@ interface NodeOptionsNodeLoader : NodeSourceStrategy {
  * @property publicLinkUrl The public link of the node, for a file link
  * @property localFilePath The local path of the file, for a file in a zip file
  * @property serializedData The serialized node, for a folder link
+ * @property zipFilePath The path of the zip file, for an entry in the zip browser
+ * @property zipEntryPath The path of the entry inside the zip file, for an entry in the zip browser
  */
 data class NodeOptionsNodeRequest(
     val nodeId: NodeId,
@@ -34,6 +36,8 @@ data class NodeOptionsNodeRequest(
     val publicLinkUrl: String?,
     val localFilePath: String?,
     val serializedData: String?,
+    val zipFilePath: String? = null,
+    val zipEntryPath: String? = null,
 )
 
 /**

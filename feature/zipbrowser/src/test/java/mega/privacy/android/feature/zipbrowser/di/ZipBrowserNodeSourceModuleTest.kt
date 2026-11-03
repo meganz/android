@@ -29,6 +29,10 @@ import mega.privacy.android.core.nodecomponents.sheet.options.loader.FolderLinkN
 import mega.privacy.android.core.nodecomponents.sheet.options.loader.NodeOptionsNodeLoader
 import mega.privacy.android.core.nodecomponents.sheet.options.loader.OfflineNodeOptionsNodeLoader
 import mega.privacy.android.core.nodecomponents.sheet.options.loader.ZipFileNodeOptionsNodeLoader
+import mega.privacy.android.feature.zipbrowser.action.ZipEntryDownloadStrategy
+import mega.privacy.android.feature.zipbrowser.action.ZipEntrySaveToMegaStrategy
+import mega.privacy.android.feature.zipbrowser.menu.CopyToMegaBottomSheetMenuItem
+import mega.privacy.android.feature.zipbrowser.options.ZipEntryNodeOptionsNodeLoader
 import mega.privacy.android.core.nodecomponents.sourcestrategy.NodeSourceStrategies
 import mega.privacy.android.domain.di.ZipBrowserNodeSourcePolicyModule
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -112,47 +116,47 @@ class ZipBrowserNodeSourceModuleTest {
     }
 
     @Test
-    fun `test that the node download strategy family resolves the cloud strategy for ZIP_BROWSER`() {
-        val cloudNodeDownloadStrategy = create(
-            CloudNodeDownloadStrategy::class.java,
-            NodeDownloadStrategyModule.provideCloudNodeDownloadSources() +
-                    ZipBrowserNodeSourceModule.provideZipBrowserCloudNodeDownloadSource(),
-        )
+    fun `test that the node download strategy family resolves the zip entry strategy for ZIP_BROWSER`() {
+        val zipEntryDownloadStrategy = create(ZipEntryDownloadStrategy::class.java)
 
         val underTest = NodeSourceStrategies<NodeDownloadStrategy>(
             NodeDownloadStrategyModule.provideNodeDownloadStrategies(
-                cloudNodeDownloadStrategy = cloudNodeDownloadStrategy,
-            ),
+                cloudNodeDownloadStrategy = create(
+                    CloudNodeDownloadStrategy::class.java,
+                    NodeDownloadStrategyModule.provideCloudNodeDownloadSources(),
+                ),
+            ) + ZipBrowserNodeSourceModule.provideZipEntryDownloadStrategy(zipEntryDownloadStrategy),
             "NodeDownloadStrategy",
         )
 
-        assertThat(underTest[NodeSourceType.ZIP_BROWSER]).isSameInstanceAs(cloudNodeDownloadStrategy)
+        assertThat(underTest[NodeSourceType.ZIP_BROWSER]).isSameInstanceAs(zipEntryDownloadStrategy)
     }
 
     @Test
-    fun `test that the node save to mega strategy family resolves the cloud strategy for ZIP_BROWSER`() {
-        val cloudNodeSaveToMegaStrategy = create(
-            CloudNodeSaveToMegaStrategy::class.java,
-            NodeSaveToMegaStrategyModule.provideCloudNodeSaveToMegaSources() +
-                    ZipBrowserNodeSourceModule.provideZipBrowserCloudNodeSaveToMegaSource(),
-        )
+    fun `test that the node save to mega strategy family resolves the zip entry strategy for ZIP_BROWSER`() {
+        val zipEntrySaveToMegaStrategy = create(ZipEntrySaveToMegaStrategy::class.java)
 
         val underTest = NodeSourceStrategies<NodeSaveToMegaStrategy>(
             NodeSaveToMegaStrategyModule.provideNodeSaveToMegaStrategies(
-                cloudNodeSaveToMegaStrategy = cloudNodeSaveToMegaStrategy,
+                cloudNodeSaveToMegaStrategy = create(
+                    CloudNodeSaveToMegaStrategy::class.java,
+                    NodeSaveToMegaStrategyModule.provideCloudNodeSaveToMegaSources(),
+                ),
+            ) + ZipBrowserNodeSourceModule.provideZipEntrySaveToMegaStrategy(
+                zipEntrySaveToMegaStrategy
             ),
             "NodeSaveToMegaStrategy",
         )
 
-        assertThat(underTest[NodeSourceType.ZIP_BROWSER]).isSameInstanceAs(cloudNodeSaveToMegaStrategy)
+        assertThat(underTest[NodeSourceType.ZIP_BROWSER]).isSameInstanceAs(zipEntrySaveToMegaStrategy)
     }
 
     @Test
-    fun `test that the node options node loader family resolves the cloud loader for ZIP_BROWSER`() {
+    fun `test that the node options node loader family resolves the zip entry loader for ZIP_BROWSER`() {
+        val zipEntryNodeOptionsNodeLoader = create(ZipEntryNodeOptionsNodeLoader::class.java)
         val cloudNodeOptionsNodeLoader = create(
             CloudNodeOptionsNodeLoader::class.java,
-            NodeOptionsNodeLoaderModule.provideCloudNodeOptionsNodeLoaderSources() +
-                    ZipBrowserNodeSourceModule.provideZipBrowserCloudNodeOptionsNodeLoaderSource(),
+            NodeOptionsNodeLoaderModule.provideCloudNodeOptionsNodeLoaderSources(),
         )
 
         val underTest = NodeSourceStrategies<NodeOptionsNodeLoader>(
@@ -163,18 +167,23 @@ class ZipBrowserNodeSourceModuleTest {
                 chat = create(ChatNodeOptionsNodeLoader::class.java),
                 offline = create(OfflineNodeOptionsNodeLoader::class.java),
                 zipFile = create(ZipFileNodeOptionsNodeLoader::class.java),
+            ) + ZipBrowserNodeSourceModule.provideZipEntryNodeOptionsNodeLoader(
+                zipEntryNodeOptionsNodeLoader
             ),
             "NodeOptionsNodeLoader",
         )
 
-        assertThat(underTest[NodeSourceType.ZIP_BROWSER]).isSameInstanceAs(cloudNodeOptionsNodeLoader)
+        assertThat(underTest[NodeSourceType.ZIP_BROWSER])
+            .isSameInstanceAs(zipEntryNodeOptionsNodeLoader)
     }
 
     @Test
     fun `test that the node menu provider registry returns the zip browser options for ZIP_BROWSER`() {
         val downloadMenuItem = mock<DownloadBottomSheetMenuItem>()
+        val copyToMegaMenuItem = mock<CopyToMegaBottomSheetMenuItem>()
         val zipBrowserMenuOptionsProvider = ZipBrowserMenuOptionsProvider(
             downloadMenuItem = Lazy { downloadMenuItem },
+            copyToMegaMenuItem = Lazy { copyToMegaMenuItem },
         )
 
         val underTest = NodeMenuProviderRegistryImpl(
@@ -182,7 +191,7 @@ class ZipBrowserNodeSourceModuleTest {
         )
 
         assertThat(underTest.getBottomSheetOptions(NodeSourceType.ZIP_BROWSER))
-            .containsExactly(downloadMenuItem)
+            .containsExactly(downloadMenuItem, copyToMegaMenuItem)
     }
 
     /**

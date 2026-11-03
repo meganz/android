@@ -26,6 +26,8 @@ data class NodeOptionsBottomSheetNavKey(
     val publicLinkUrl: String? = null,
     val localFilePath: String? = null,
     val serializedData: String? = null,
+    val zipFilePath: String? = null,
+    val zipEntryPath: String? = null,
 ) : NoSessionNavKey.Optional {
 
     override fun toString() = "NodeOptionsBottomSheetNavKey(nodeHandle=$nodeHandle, " +
@@ -56,6 +58,8 @@ data class DarkNodeOptionsBottomSheetNavKey(
     val publicLinkUrl: String? = null,
     val localFilePath: String? = null,
     val serializedData: String? = null,
+    val zipFilePath: String? = null,
+    val zipEntryPath: String? = null,
 ) : NoSessionNavKey.Optional {
     override fun toString() = "DarkNodeOptionsBottomSheetNavKey(nodeHandle=$nodeHandle, " +
             "nodeSourceType=$nodeSourceType, partiallyExpand=$partiallyExpand, chatId=$chatId, " +
@@ -98,6 +102,8 @@ internal fun EntryProviderScope<NavKey>.nodeOptionsBottomSheet(
             publicLinkUrl = navKey.publicLinkUrl,
             localFilePath = navKey.localFilePath,
             serializedData = navKey.serializedData,
+            zipFilePath = navKey.zipFilePath,
+            zipEntryPath = navKey.zipEntryPath,
             onDismiss = { navigationHandler.remove(navKey) },
             navigationHandler = navigationHandler,
             resultKey = NodeOptionsBottomSheetNavKey.RESULT,
@@ -116,6 +122,8 @@ internal fun EntryProviderScope<NavKey>.nodeOptionsBottomSheet(
             publicLinkUrl = navKey.publicLinkUrl,
             localFilePath = navKey.localFilePath,
             serializedData = navKey.serializedData,
+            zipFilePath = navKey.zipFilePath,
+            zipEntryPath = navKey.zipEntryPath,
             onDismiss = { navigationHandler.remove(navKey) },
             navigationHandler = navigationHandler,
             resultKey = DarkNodeOptionsBottomSheetNavKey.RESULT,
@@ -134,6 +142,8 @@ private fun NodeOptionsBottomSheetContent(
     publicLinkUrl: String?,
     localFilePath: String?,
     serializedData: String?,
+    zipFilePath: String?,
+    zipEntryPath: String?,
     onDismiss: () -> Unit,
     navigationHandler: NavigationHandler,
     resultKey: String,
@@ -153,6 +163,8 @@ private fun NodeOptionsBottomSheetContent(
                     publicLinkUrl = publicLinkUrl,
                     localFilePath = localFilePath,
                     serializedData = serializedData,
+                    zipFilePath = zipFilePath,
+                    zipEntryPath = zipEntryPath,
                     chatId = chatId,
                     msgId = msgId,
                 )

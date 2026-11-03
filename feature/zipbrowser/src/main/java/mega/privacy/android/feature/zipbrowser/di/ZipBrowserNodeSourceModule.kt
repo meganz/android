@@ -5,20 +5,25 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
-import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeDownloadSources
+import mega.privacy.android.core.nodecomponents.action.download.NodeDownloadStrategy
+import mega.privacy.android.core.nodecomponents.action.savetomega.NodeSaveToMegaStrategy
 import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeInfoSources
-import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeOptionsNodeLoaderSources
-import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeSaveToMegaSources
 import mega.privacy.android.core.nodecomponents.qualifier.CloudNodeShareSources
+import mega.privacy.android.core.nodecomponents.sheet.options.loader.NodeOptionsNodeLoader
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
+import mega.privacy.android.feature.zipbrowser.action.ZipEntryDownloadStrategy
+import mega.privacy.android.feature.zipbrowser.action.ZipEntrySaveToMegaStrategy
+import mega.privacy.android.feature.zipbrowser.options.ZipEntryNodeOptionsNodeLoader
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeSourceUiPolicy
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
- * Contributes the [NodeSourceUiPolicy] of [NodeSourceType.ZIP_BROWSER] and claims the cloud
- * strategy for it in each strategy family. [ZipBrowserModule] contributes its menu options.
+ * Contributes the [NodeSourceUiPolicy] of [NodeSourceType.ZIP_BROWSER] and claims a strategy for
+ * it in each strategy family. The node options node loader, the download and the Save to MEGA are
+ * the zip browser's own, because an entry of a zip file has no cloud node. [ZipBrowserModule]
+ * contributes its menu options.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -67,27 +72,29 @@ object ZipBrowserNodeSourceModule {
     fun provideZipBrowserCloudNodeShareSource(): NodeSourceType = NodeSourceType.ZIP_BROWSER
 
     /**
-     * Claims the cloud download strategy for the zip browser source.
+     * Provides the download strategy of the zip browser source.
      */
     @Provides
     @IntoSet
-    @CloudNodeDownloadSources
-    fun provideZipBrowserCloudNodeDownloadSource(): NodeSourceType = NodeSourceType.ZIP_BROWSER
+    fun provideZipEntryDownloadStrategy(
+        strategy: ZipEntryDownloadStrategy,
+    ): NodeDownloadStrategy = strategy
 
     /**
-     * Claims the cloud Save to MEGA strategy for the zip browser source.
+     * Provides the Save to MEGA strategy of the zip browser source.
      */
     @Provides
     @IntoSet
-    @CloudNodeSaveToMegaSources
-    fun provideZipBrowserCloudNodeSaveToMegaSource(): NodeSourceType = NodeSourceType.ZIP_BROWSER
+    fun provideZipEntrySaveToMegaStrategy(
+        strategy: ZipEntrySaveToMegaStrategy,
+    ): NodeSaveToMegaStrategy = strategy
 
     /**
-     * Claims the cloud node options node loader for the zip browser source.
+     * Provides the node options node loader of the zip browser source.
      */
     @Provides
     @IntoSet
-    @CloudNodeOptionsNodeLoaderSources
-    fun provideZipBrowserCloudNodeOptionsNodeLoaderSource(): NodeSourceType =
-        NodeSourceType.ZIP_BROWSER
+    fun provideZipEntryNodeOptionsNodeLoader(
+        loader: ZipEntryNodeOptionsNodeLoader,
+    ): NodeOptionsNodeLoader = loader
 }

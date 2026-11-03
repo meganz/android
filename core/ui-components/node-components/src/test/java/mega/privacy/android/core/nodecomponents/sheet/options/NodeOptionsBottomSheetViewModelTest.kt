@@ -137,6 +137,8 @@ class NodeOptionsBottomSheetViewModelTest {
         publicLinkUrl: String? = null,
         localFilePath: String? = null,
         serializedData: String? = null,
+        zipFilePath: String? = null,
+        zipEntryPath: String? = null,
     ) {
         viewModel = NodeOptionsBottomSheetViewModel(
             nodeBottomSheetActionMapper = nodeBottomSheetActionMapper,
@@ -163,6 +165,8 @@ class NodeOptionsBottomSheetViewModelTest {
             publicLinkUrl = publicLinkUrl,
             localFilePath = localFilePath,
             serializedData = serializedData,
+            zipFilePath = zipFilePath,
+            zipEntryPath = zipEntryPath,
         )
     }
 

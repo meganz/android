@@ -4857,4 +4857,6 @@
     <string name="edit_profile_logout_warning_transfers">When you log out, ongoing transfers will be cancelled.</string>
     <!-- Edit profile screen: warning below the "Log out" button when the user has files in the Offline section and transfers are in progress -->
     <string name="edit_profile_logout_warning_offline_and_transfers">When you log out, files from your Offline section will be deleted from your device and ongoing transfers will be cancelled.</string>
+    <!-- Option and selection toolbar action in the zip browser that uploads the chosen files from inside a zip file to the user’s MEGA account. -->
+    <string name="zip_browser_action_copy_to_mega">Copy to MEGA</string>
 </resources>

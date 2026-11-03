@@ -16,11 +16,12 @@ import javax.inject.Inject
  */
 class ZipBrowserMenuOptionsProvider @Inject constructor(
     private val downloadMenuItem: Lazy<DownloadBottomSheetMenuItem>,
+    private val copyToMegaMenuItem: Lazy<CopyToMegaBottomSheetMenuItem>,
 ) : NodeMenuOptionsProvider {
     override val supportedSourceType: NodeSourceType = NodeSourceType.ZIP_BROWSER
 
     override fun getBottomSheetOptions(): Set<@JvmSuppressWildcards NodeBottomSheetMenuItem<MenuActionWithIcon>> =
-        setOf(downloadMenuItem.get())
+        setOf(downloadMenuItem.get(), copyToMegaMenuItem.get())
 
     override fun getSelectionModeOptions(): Set<@JvmSuppressWildcards NodeSelectionMenuItem<MenuActionWithIcon>> =
         emptySet()

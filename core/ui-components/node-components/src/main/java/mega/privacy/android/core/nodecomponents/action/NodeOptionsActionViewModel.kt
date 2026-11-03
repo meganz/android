@@ -864,6 +864,19 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
     }
 
     /**
+     * Exposes a file the archive browser has taken out of an archive, so the screens that read it
+     * through the content resolver can open it.
+     */
+    fun localFileProviderUri(path: String): String? = runCatching {
+        FileProvider.getUriForFile(
+            applicationContext,
+            "${applicationContext.packageName}$FILE_PROVIDER_SUFFIX",
+            File(path),
+        ).toString()
+    }.onFailure { Timber.e(it, "Could not expose an extracted entry through the file provider") }
+        .getOrNull()
+
+    /**
      * Download a local zip file entry by sharing it via a content URI.
      * Triggers [mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent.CopyUri]
      * using a FileProvider URI for the local file.

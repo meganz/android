@@ -11,13 +11,16 @@ import org.mockito.kotlin.mock
 class ZipBrowserMenuOptionsProviderTest {
 
     private val downloadMenuItem = mock<DownloadBottomSheetMenuItem>()
+    private val copyToMegaMenuItem = mock<CopyToMegaBottomSheetMenuItem>()
 
     private val underTest = ZipBrowserMenuOptionsProvider(
         downloadMenuItem = Lazy { downloadMenuItem },
+        copyToMegaMenuItem = Lazy { copyToMegaMenuItem },
     )
 
     @Test
-    fun `test that getBottomSheetOptions returns download`() {
-        assertThat(underTest.getBottomSheetOptions()).containsExactly(downloadMenuItem)
+    fun `test that getBottomSheetOptions returns download and copy to MEGA`() {
+        assertThat(underTest.getBottomSheetOptions())
+            .containsExactly(downloadMenuItem, copyToMegaMenuItem)
     }
 }

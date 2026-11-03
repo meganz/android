@@ -10,7 +10,7 @@ import javax.inject.Inject
 /**
  * Save to MEGA (import) menu action, used in public link screens
  */
-class SaveToMegaMenuAction @Inject constructor() : DeferrableMenuAction {
+open class SaveToMegaMenuAction @Inject constructor() : DeferrableMenuAction {
 
     @Composable
     override fun getDescription() = stringResource(id = SharedResR.string.node_option_save_to_mega)

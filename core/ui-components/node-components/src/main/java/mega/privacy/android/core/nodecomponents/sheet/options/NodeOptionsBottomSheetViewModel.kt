@@ -91,6 +91,8 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
     @Assisted("publicLinkUrl") private val publicLinkUrl: String?,
     @Assisted("localFilePath") private val localFilePath: String?,
     @Assisted("serializedData") private val serializedData: String?,
+    @Assisted("zipFilePath") private val zipFilePath: String?,
+    @Assisted("zipEntryPath") private val zipEntryPath: String?,
 ) : ViewModel() {
 
     private val loaders = NodeSourceStrategies(nodeOptionsNodeLoaders, "NodeOptionsNodeLoader")
@@ -208,6 +210,8 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
                 publicLinkUrl = publicLinkUrl,
                 localFilePath = localFilePath,
                 serializedData = serializedData,
+                zipFilePath = zipFilePath,
+                zipEntryPath = zipEntryPath,
             )
         )
     }.getOrNull()
@@ -323,6 +327,8 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
             @Assisted("publicLinkUrl") publicLinkUrl: String?,
             @Assisted("localFilePath") localFilePath: String?,
             @Assisted("serializedData") serializedData: String?,
+            @Assisted("zipFilePath") zipFilePath: String?,
+            @Assisted("zipEntryPath") zipEntryPath: String?,
         ): NodeOptionsBottomSheetViewModel
     }
 }

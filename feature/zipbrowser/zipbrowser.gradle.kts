@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":resources:string-resources"))
     implementation(androidx.navigation3.runtime)
     implementation(lib.mega.core.ui)
+    implementation(lib.logging.timber)
     implementation(platform(androidx.compose.bom))
     implementation(androidx.bundles.compose.bom)
     implementation(androidx.material3)
