@@ -18,19 +18,26 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.triggered
 import mega.android.core.ui.model.LocalizedText
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFolderNode
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.PinnedItemsAddPinButtonPressedEvent
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PinnedItemsScreenTest {
 
+    private val composeRule = createComposeRule()
+
+    private val analyticsRule = AnalyticsTestRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeRule)
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -123,6 +130,24 @@ class PinnedItemsScreenTest {
         composeRule.onNodeWithTag(UNAVAILABLE_PINNED_ITEM_DIALOG_TEST_TAG).assertDoesNotExist()
     }
 
+    @Test
+    fun `test that the Add pin button tracks PinnedItemsAddPinButtonPressedEvent and calls back`() {
+        var addPinClicked = false
+        setContent(
+            PinnedItemsListUiState(
+                items = listOf(item(1L, "Here")),
+                pinnedNodeIds = listOf(NodeId(1L)),
+                isLoading = false,
+            ),
+            onAddPinClicked = { addPinClicked = true },
+        )
+
+        composeRule.onNodeWithTag(PINNED_ITEMS_ADD_PIN_TEST_TAG).performClick()
+
+        assertThat(addPinClicked).isTrue()
+        assertThat(analyticsRule.events).containsExactly(PinnedItemsAddPinButtonPressedEvent)
+    }
+
     private fun row(index: Int) =
         composeRule.onAllNodesWithTag(PINNED_ITEMS_EDIT_ITEM_TEST_TAG)[index]
 
@@ -138,13 +163,14 @@ class PinnedItemsScreenTest {
         onReorder: (List<NodeId>) -> Unit = {},
         onItemClicked: (PinnedItemsListItem) -> Unit = {},
         onUnpin: (NodeId) -> Unit = {},
+        onAddPinClicked: () -> Unit = {},
     ) {
         composeRule.setContent {
             AndroidThemeForPreviews {
                 PinnedItemsScreen(
                     uiState = uiState,
                     onItemClicked = onItemClicked,
-                    onAddPinClicked = {},
+                    onAddPinClicked = onAddPinClicked,
                     onEnterEditMode = {},
                     onExitEditMode = {},
                     onReorder = onReorder,

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
+import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.node.FolderNode
@@ -26,12 +27,16 @@ import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.RemovePinnedHomeItemUseCase
 import mega.privacy.android.domain.usecase.home.ReorderPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
+import mega.privacy.mobile.analytics.event.PinnedItemUnpinnedEvent
+import mega.privacy.mobile.analytics.event.PinnedItemsPinnedEvent
+import mega.privacy.mobile.analytics.event.PinnedItemsReorderedEvent
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.home.presentation.pinned.mapper.PinnedItemLocationMapper
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
@@ -193,6 +198,19 @@ class PinnedItemsListViewModelTest {
         }
 
     @Test
+    fun `test that onItemsPicked tracks PinnedItemsPinnedEvent with the count when pinning succeeds`() =
+        runTest {
+            underTest.uiState.test {
+                awaitLoaded()
+                underTest.onItemsPicked(listOf(NodeId(3L), NodeId(4L)))
+                awaitItem()
+            }
+
+            val event = analyticsExtension.events.single() as PinnedItemsPinnedEvent
+            assertThat(event.info).containsEntry("count", 2)
+        }
+
+    @Test
     fun `test that onItemsPicked does not trigger itemsPinnedEvent when pinning fails`() = runTest {
         whenever(addPinnedHomeItemsUseCase(any())).thenThrow(RuntimeException())
 
@@ -243,6 +261,16 @@ class PinnedItemsListViewModelTest {
         }
 
     @Test
+    fun `test that reorder tracks PinnedItemsReorderedEvent when storing the order succeeds`() =
+        runTest {
+            underTest.uiState.test { awaitLoaded() }
+
+            underTest.reorder(listOf(NodeId(2L), NodeId(1L)))
+
+            assertThat(analyticsExtension.events).containsExactly(PinnedItemsReorderedEvent)
+        }
+
+    @Test
     fun `test that reorder triggers reorderFailedEvent when storing the order fails`() = runTest {
         whenever(reorderPinnedHomeItemsUseCase(any())).thenThrow(RuntimeException())
 
@@ -266,6 +294,17 @@ class PinnedItemsListViewModelTest {
             }
             verify(removePinnedHomeItemUseCase).invoke(NodeId(1L))
         }
+
+    @Test
+    fun `test that unpin tracks PinnedItemUnpinnedEvent when removing succeeds`() = runTest {
+        underTest.uiState.test {
+            awaitLoaded()
+            underTest.unpin(NodeId(1L))
+            awaitItem()
+        }
+
+        assertThat(analyticsExtension.events).containsExactly(PinnedItemUnpinnedEvent)
+    }
 
     @Test
     fun `test that unpin does not trigger itemUnpinnedEvent when removing fails`() = runTest {
@@ -338,6 +377,10 @@ class PinnedItemsListViewModelTest {
     }
 
     companion object {
+        @JvmField
+        @RegisterExtension
+        val analyticsExtension = AnalyticsTestExtension()
+
         private const val ROOT_HANDLE = 10L
     }
 }

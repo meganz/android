@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
 import mega.privacy.android.domain.entity.node.NodeId
@@ -26,6 +27,8 @@ import mega.privacy.android.domain.usecase.home.ReorderPinnedHomeItemsUseCase
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.extension.getIcon
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
+import mega.privacy.mobile.analytics.event.PinnedItemUnpinnedEvent
+import mega.privacy.mobile.analytics.event.PinnedItemsPinnedEvent
 import mega.privacy.mobile.home.presentation.pinned.UnpinnedItem
 import timber.log.Timber
 import javax.inject.Inject
@@ -68,7 +71,10 @@ internal class PinnedItemsViewModel @Inject constructor(
     fun onItemsPicked(nodeIds: List<NodeId>) {
         viewModelScope.launch {
             runCatching { addPinnedHomeItemsUseCase(nodeIds) }
-                .onSuccess { itemsPinnedEventChannel.send(triggered(nodeIds.size)) }
+                .onSuccess {
+                    Analytics.tracker.trackEvent(PinnedItemsPinnedEvent(nodeIds.size))
+                    itemsPinnedEventChannel.send(triggered(nodeIds.size))
+                }
                 .onFailure { Timber.e(it, "Failed to pin items") }
         }
     }
@@ -82,6 +88,7 @@ internal class PinnedItemsViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { removePinnedHomeItemUseCase(nodeId) }
                 .onSuccess {
+                    Analytics.tracker.trackEvent(PinnedItemUnpinnedEvent)
                     itemUnpinnedEventChannel.send(triggered(UnpinnedItem(nodeId, previousOrder)))
                 }
                 .onFailure { Timber.e(it, "Failed to unpin item") }

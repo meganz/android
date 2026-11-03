@@ -23,6 +23,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.MegaText
+import mega.privacy.android.analytics.Analytics
 import mega.android.core.ui.model.SnackbarAttributes
 import mega.android.core.ui.components.list.GenericListItem
 import mega.android.core.ui.model.LocalizedText
@@ -53,6 +54,10 @@ import mega.privacy.android.shared.nodes.components.NodeThumbnailView
 import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
 import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFolderNode
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.PinnedItemsViewAllButtonPressedEvent
+import mega.privacy.mobile.analytics.event.PinnedItemsWidgetAddPinButtonPressedEvent
+import mega.privacy.mobile.analytics.event.PinnedItemsWidgetFileItemSelectedEvent
+import mega.privacy.mobile.analytics.event.PinnedItemsWidgetFolderItemSelectedEvent
 import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyAction
 import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyView
 import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetHeader
@@ -194,7 +199,10 @@ internal fun PinnedItemsView(
             title = stringResource(sharedR.string.home_widget_pinned_section_header),
             // View all is the only place to unpin, so it must be reachable whenever items exist.
             showChevron = uiState.items.isNotEmpty(),
-            onClick = onViewAllClicked,
+            onClick = {
+                Analytics.tracker.trackEvent(PinnedItemsViewAllButtonPressedEvent)
+                onViewAllClicked()
+            },
         )
 
         when {
@@ -204,7 +212,10 @@ internal fun PinnedItemsView(
                 illustration = R.drawable.illustration_pinned_items,
                 action = HomeWidgetEmptyAction(
                     text = stringResource(sharedR.string.home_pinned_add_pin),
-                    onClick = onChooseItemsClicked,
+                    onClick = {
+                        Analytics.tracker.trackEvent(PinnedItemsWidgetAddPinButtonPressedEvent)
+                        onChooseItemsClicked()
+                    },
                 ),
                 modifier = Modifier.testTag(PINNED_ITEMS_EMPTY_TEST_TAG),
             )
@@ -235,12 +246,24 @@ internal fun PinnedItemsView(
                     },
                     subtitle = {},
                     onClickListener = {
-                        if (item.isAccessible) onItemClicked(item) else onUnavailableItemClicked(item)
+                        if (item.isAccessible) {
+                            Analytics.tracker.trackEvent(item.selectedEvent())
+                            onItemClicked(item)
+                        } else {
+                            onUnavailableItemClicked(item)
+                        }
                     },
                 )
             }
         }
     }
+}
+
+// Split by type so the dashboard shows whether people pin folders as shortcuts or files.
+private fun PinnedItemUiItem.selectedEvent() = if (node is TypedFolderNode) {
+    PinnedItemsWidgetFolderItemSelectedEvent
+} else {
+    PinnedItemsWidgetFileItemSelectedEvent
 }
 
 private const val DISABLED_ALPHA = 0.38f

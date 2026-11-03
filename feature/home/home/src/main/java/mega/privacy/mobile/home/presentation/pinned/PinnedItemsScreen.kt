@@ -53,6 +53,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
@@ -63,6 +64,7 @@ import mega.privacy.android.shared.nodes.components.NodeThumbnailView
 import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
 import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFolderNode
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.PinnedItemsAddPinButtonPressedEvent
 import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.view.ViewedLinkListLoadingItem
 
 /**
@@ -121,7 +123,12 @@ internal fun PinnedItemsScreen(
         },
         floatingActionButton = {
             if (!uiState.isLoading && !uiState.isEditMode) {
-                AddPinFab(onClick = onAddPinClicked)
+                AddPinFab(
+                    onClick = {
+                        Analytics.tracker.trackEvent(PinnedItemsAddPinButtonPressedEvent)
+                        onAddPinClicked()
+                    },
+                )
             }
         },
     ) { paddingValues ->

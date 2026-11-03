@@ -10,6 +10,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
@@ -21,11 +22,14 @@ import mega.privacy.android.domain.usecase.home.MonitorPinnedHomeItemsUseCase
 import mega.privacy.android.domain.usecase.home.RemovePinnedHomeItemUseCase
 import mega.privacy.android.domain.usecase.home.ReorderPinnedHomeItemsUseCase
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
+import mega.privacy.mobile.analytics.event.PinnedItemUnpinnedEvent
+import mega.privacy.mobile.analytics.event.PinnedItemsPinnedEvent
 import mega.privacy.mobile.home.presentation.pinned.UnpinnedItem
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
@@ -85,6 +89,19 @@ class PinnedItemsViewModelTest {
             }
             verify(removePinnedHomeItemUseCase).invoke(NodeId(1L))
         }
+
+    @Test
+    fun `test that unpin tracks PinnedItemUnpinnedEvent when removing succeeds`() = runTest {
+        stubPinnedItems(listOf(pinnedItem(1L, node = fileNode(1L))))
+
+        underTest.uiState.test {
+            awaitLoaded()
+            underTest.unpin(NodeId(1L))
+            awaitItem()
+        }
+
+        assertThat(analyticsExtension.events).containsExactly(PinnedItemUnpinnedEvent)
+    }
 
     @Test
     fun `test that unpin does not trigger itemUnpinnedEvent when removing fails`() = runTest {
@@ -211,6 +228,21 @@ class PinnedItemsViewModelTest {
         }
 
     @Test
+    fun `test that onItemsPicked tracks PinnedItemsPinnedEvent with the count when pinning succeeds`() =
+        runTest {
+            stubPinnedItems(emptyList())
+
+            underTest.uiState.test {
+                awaitLoaded()
+                underTest.onItemsPicked(listOf(NodeId(1L), NodeId(2L), NodeId(3L)))
+                awaitItem()
+            }
+
+            val event = analyticsExtension.events.single() as PinnedItemsPinnedEvent
+            assertThat(event.info).containsEntry("count", 3)
+        }
+
+    @Test
     fun `test that onItemsPicked does not trigger itemsPinnedEvent when pinning fails`() = runTest {
         stubPinnedItems(emptyList())
         whenever(addPinnedHomeItemsUseCase(any())).thenThrow(RuntimeException())
@@ -268,5 +300,9 @@ class PinnedItemsViewModelTest {
 
     companion object {
         private const val ICON = 42
+
+        @JvmField
+        @RegisterExtension
+        val analyticsExtension = AnalyticsTestExtension()
     }
 }
