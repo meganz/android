@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.SortingPreference
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
@@ -23,8 +24,9 @@ class MonitorFolderSortOrderUseCase @Inject constructor(
     private val monitorFolderPreferenceUseCase: MonitorFolderPreferenceUseCase,
 ) {
     /**
-     * @param folderKey base64 node handle for cloud/shares, file path for offline; null when the
-     * list is not a folder, so there is no value to store and [orElse] applies
+     * @param folderKey base64 node handle for cloud/shares, [FolderPreferenceKeys.OFFLINE_ROOT] or
+     * [FolderPreferenceKeys.offlineFolder] for offline; null when the list is not a folder or the
+     * folder is not found, so there is no value to store and [orElse] applies
      * @param orElse the current global sort order flow, used when per-folder sorting is off
      */
     @OptIn(ExperimentalCoroutinesApi::class)

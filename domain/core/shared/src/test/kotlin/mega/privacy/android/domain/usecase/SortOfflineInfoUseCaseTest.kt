@@ -7,15 +7,12 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.entity.offline.OfflineNodeInformation
 import mega.privacy.android.domain.entity.offline.OtherOfflineNodeInformation
-import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.reset
-import org.mockito.kotlin.whenever
 import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -23,19 +20,11 @@ class SortOfflineInfoUseCaseTest {
 
     private lateinit var underTest: SortOfflineInfoUseCase
 
-    private val getOfflineSortOrder = mock<GetOfflineSortOrder>()
-
-    @BeforeEach
+    @BeforeAll
     fun setUp() {
         underTest = SortOfflineInfoUseCase(
-            getOfflineSortOrder = getOfflineSortOrder,
             ioDispatcher = Dispatchers.Unconfined,
         )
-    }
-
-    @BeforeEach
-    fun resetMocks() {
-        reset(getOfflineSortOrder)
     }
 
     @Test
@@ -47,9 +36,7 @@ class SortOfflineInfoUseCaseTest {
             createMockOfflineFileInformation(name = "folder2", isFolder = true),
         )
 
-        whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
-
-        val result = underTest(offlineInfoList)
+        val result = underTest(offlineInfoList, SortOrder.ORDER_DEFAULT_ASC)
 
         assertThat(result[0].isFolder).isTrue()
         assertThat(result[1].isFolder).isTrue()
@@ -77,9 +64,7 @@ class SortOfflineInfoUseCaseTest {
             ),
         )
 
-        whenever(getOfflineSortOrder()).thenReturn(sortOrder)
-
-        val result = underTest(offlineInfoList)
+        val result = underTest(offlineInfoList, sortOrder)
 
         assertThat(result[0].name).isEqualTo(expectedFirstItemName)
         assertThat(result[1].name).isEqualTo(expectedSecondItemName)
@@ -89,9 +74,7 @@ class SortOfflineInfoUseCaseTest {
     fun `test that empty list returns empty list`() = runTest {
         val emptyList = emptyList<OfflineFileInformation>()
 
-        whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
-
-        val result = underTest(emptyList)
+        val result = underTest(emptyList, SortOrder.ORDER_DEFAULT_ASC)
 
         assertThat(result).isEmpty()
     }
@@ -102,9 +85,7 @@ class SortOfflineInfoUseCaseTest {
             createMockOfflineFileInformation(name = "single_file.txt"),
         )
 
-        whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
-
-        val result = underTest(singleItemList)
+        val result = underTest(singleItemList, SortOrder.ORDER_DEFAULT_ASC)
 
         assertThat(result).hasSize(1)
         assertThat(result[0].name).isEqualTo("single_file.txt")
@@ -117,9 +98,7 @@ class SortOfflineInfoUseCaseTest {
             createMockOfflineFileInformation(name = "apple_folder", isFolder = true),
         )
 
-        whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
-
-        val result = underTest(offlineInfoList)
+        val result = underTest(offlineInfoList, SortOrder.ORDER_DEFAULT_ASC)
 
         assertThat(result[0].name).isEqualTo("apple_folder")
         assertThat(result[1].name).isEqualTo("zebra_folder")
@@ -132,9 +111,7 @@ class SortOfflineInfoUseCaseTest {
             createMockOfflineFileInformation(name = "zebra_folder", isFolder = true),
         )
 
-        whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_DEFAULT_DESC)
-
-        val result = underTest(offlineInfoList)
+        val result = underTest(offlineInfoList, SortOrder.ORDER_DEFAULT_DESC)
 
         assertThat(result[0].name).isEqualTo("zebra_folder")
         assertThat(result[1].name).isEqualTo("apple_folder")
@@ -155,9 +132,7 @@ class SortOfflineInfoUseCaseTest {
             ),
         )
 
-        whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_SIZE_ASC)
-
-        val result = underTest(offlineInfoList)
+        val result = underTest(offlineInfoList, SortOrder.ORDER_SIZE_ASC)
 
         assertThat(result[0].name).isEqualTo("small_file.txt")
         assertThat(result[1].name).isEqualTo("large_file.txt")
@@ -178,9 +153,7 @@ class SortOfflineInfoUseCaseTest {
             ),
         )
 
-        whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_SIZE_DESC)
-
-        val result = underTest(offlineInfoList)
+        val result = underTest(offlineInfoList, SortOrder.ORDER_SIZE_DESC)
 
         assertThat(result[0].name).isEqualTo("large_file.txt")
         assertThat(result[1].name).isEqualTo("small_file.txt")
@@ -202,9 +175,7 @@ class SortOfflineInfoUseCaseTest {
                 ),
             )
 
-            whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_MODIFICATION_ASC)
-
-            val result = underTest(offlineInfoList)
+            val result = underTest(offlineInfoList, SortOrder.ORDER_MODIFICATION_ASC)
 
             assertThat(result[0].name).isEqualTo("old_file.txt")
             assertThat(result[1].name).isEqualTo("new_file.txt")
@@ -226,9 +197,7 @@ class SortOfflineInfoUseCaseTest {
                 ),
             )
 
-            whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_MODIFICATION_DESC)
-
-            val result = underTest(offlineInfoList)
+            val result = underTest(offlineInfoList, SortOrder.ORDER_MODIFICATION_DESC)
 
             assertThat(result[0].name).isEqualTo("new_file.txt")
             assertThat(result[1].name).isEqualTo("old_file.txt")
@@ -241,9 +210,7 @@ class SortOfflineInfoUseCaseTest {
             createMockOfflineFileInformation(name = "apple.txt", isFolder = false),
         )
 
-        whenever(getOfflineSortOrder()).thenReturn(SortOrder.ORDER_LABEL_ASC)
-
-        val result = underTest(offlineInfoList)
+        val result = underTest(offlineInfoList, SortOrder.ORDER_LABEL_ASC)
 
         assertThat(result[0].name).isEqualTo("apple.txt")
         assertThat(result[1].name).isEqualTo("zebra.txt")

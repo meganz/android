@@ -3,6 +3,7 @@ package mega.privacy.android.domain.usecase.folderpreference
 import kotlinx.coroutines.flow.first
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.preference.FolderPreference
+import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.SortingPreference
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
@@ -20,8 +21,9 @@ class SetFolderSortOrderUseCase @Inject constructor(
     private val setFolderPreferenceUseCase: SetFolderPreferenceUseCase,
 ) {
     /**
-     * @param folderKey base64 node handle for cloud/shares, file path for offline; null when the
-     * list is not a folder, so there is no value to store and [orElse] applies
+     * @param folderKey base64 node handle for cloud/shares, [FolderPreferenceKeys.OFFLINE_ROOT] or
+     * [FolderPreferenceKeys.offlineFolder] for offline; null when the list is not a folder or the
+     * folder is not found, so there is no value to store and [orElse] applies
      * @param sortOrder the sort order to store
      * @param currentViewType the folder's current view type, kept alongside the sort order
      * @param orElse the current global sort order setter, used when per-folder sorting is off

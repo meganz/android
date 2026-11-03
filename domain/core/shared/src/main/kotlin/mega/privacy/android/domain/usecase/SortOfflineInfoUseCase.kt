@@ -11,23 +11,24 @@ import javax.inject.Inject
  * Use case to sort offline information
  */
 class SortOfflineInfoUseCase @Inject constructor(
-    private val getOfflineSortOrder: GetOfflineSortOrder,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
 
     /**
      * Invoke a sort operation on the given list of offline information. The sorting is done
      * based on whether the item is a folder or file (folders first), followed by the
-     * user-defined sort order.
+     * given sort order.
      *
      * @param offlineInfoList List of offline information to be sorted
+     * @param sortOrder Sort order to apply after the folders-first ordering
      * @return Sorted list of offline information
      */
     suspend operator fun invoke(
         offlineInfoList: List<OfflineFileInformation>,
+        sortOrder: SortOrder,
     ): List<OfflineFileInformation> = withContext(ioDispatcher) {
         offlineInfoList.sortedWith(
-            compareByDescending<OfflineFileInformation> { it.isFolder }.thenBy(getOfflineSortOrder())
+            compareByDescending<OfflineFileInformation> { it.isFolder }.thenBy(sortOrder)
         )
     }
 
