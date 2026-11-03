@@ -284,6 +284,8 @@ private fun SyncListContent(
     selectedChip: SyncChip = SYNC_FOLDERS,
 ) {
     var checkedChip by rememberSaveable { mutableStateOf(selectedChip) }
+    // Sync progress shows the issues of each sync on its own screen, so the list has no chips
+    val shownChip = if (syncFoldersUiState.isSyncProgressEnabled) SYNC_FOLDERS else checkedChip
 
     val isSyncNotEmpty = syncFoldersUiState.syncUiItems.isNotEmpty()
 
@@ -307,7 +309,9 @@ private fun SyncListContent(
                 )
             }
         }
-        if (checkedChip != SYNC_FOLDERS || syncStalledIssuesState.stalledIssues.isNotEmpty() || syncSolvedIssuesState.solvedIssues.isNotEmpty()) {
+        if (!syncFoldersUiState.isSyncProgressEnabled &&
+            (checkedChip != SYNC_FOLDERS || syncStalledIssuesState.stalledIssues.isNotEmpty() || syncSolvedIssuesState.solvedIssues.isNotEmpty())
+        ) {
             if (syncFoldersUiState.syncUiItems.isNotEmpty()) {
                 // deferred loading of HeaderChips to avoid showing chips first before sync items are loaded
                 HeaderChips(
@@ -324,7 +328,7 @@ private fun SyncListContent(
                 if (isSyncNotEmpty) onSyncRefresh()
             },
         ) {
-            chipContent(checkedChip) { checkedChip = STALLED_ISSUES }
+            chipContent(shownChip) { checkedChip = STALLED_ISSUES }
         }
     }
 }

@@ -39,6 +39,7 @@ import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 import mega.privacy.android.feature.sync.ui.synclist.SOLVED_ISSUES_CHIP_TEST_TAG
 import mega.privacy.android.feature.sync.ui.synclist.STALLED_ISSUES_CHIP_TEST_TAG
 import mega.privacy.android.feature.sync.ui.synclist.SYNC_FOLDERS_CHIP_TEST_TAG
+import mega.privacy.android.feature.sync.ui.synclist.SyncChip
 import mega.privacy.android.feature.sync.ui.synclist.SyncListAction
 import mega.privacy.android.feature.sync.ui.synclist.SyncListRoute
 import mega.privacy.android.feature.sync.ui.synclist.SyncListState
@@ -133,9 +134,11 @@ internal class SyncListRouteTest {
 
     private fun setComposeContent(
         onOpenSyncProgress: (Long, SyncProgressInitialTab) -> Unit = { _, _ -> },
+        selectedChip: SyncChip = SyncChip.SYNC_FOLDERS,
     ) {
         composeTestRule.setContent {
             SyncListRoute(
+                selectedChip = selectedChip,
                 viewModel = viewModel,
                 syncPermissionsManager = syncPermissionsManager,
                 onSyncFolderClicked = {},
@@ -507,6 +510,35 @@ internal class SyncListRouteTest {
         composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_REVIEW_ISSUES).performClick()
 
         assertThat(opened).containsExactly(1L to SyncProgressInitialTab.Issues)
+    }
+
+    @Test
+    fun `test that the chips are not shown when sync progress is enabled and issues exist`() {
+        stubProgressCard(SyncCardStatus.CantSync(3))
+        whenever(syncStalledIssuesState.value).thenReturn(SyncStalledIssuesState(listOf(mock())))
+
+        setComposeContent()
+
+        composeTestRule.onNodeWithTag(SYNC_FOLDERS_CHIP_TEST_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(STALLED_ISSUES_CHIP_TEST_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(SOLVED_ISSUES_CHIP_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the sync folders are shown when sync progress is enabled and the stalled issues chip is selected`() {
+        stubProgressCard(SyncCardStatus.CantSync(3))
+
+        setComposeContent(selectedChip = SyncChip.STALLED_ISSUES)
+
+        composeTestRule.onNodeWithText("Folder Name").assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the chips are shown when sync progress is disabled and the stalled issues chip is selected`() {
+        setComposeContent(selectedChip = SyncChip.STALLED_ISSUES)
+
+        composeTestRule.onNodeWithTag(STALLED_ISSUES_CHIP_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Folder Name").assertDoesNotExist()
     }
 
     private fun stubProgressCard(status: SyncCardStatus) {
