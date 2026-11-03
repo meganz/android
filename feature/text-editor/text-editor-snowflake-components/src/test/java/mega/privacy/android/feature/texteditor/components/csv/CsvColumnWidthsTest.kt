@@ -5,40 +5,52 @@ import org.junit.jupiter.api.Test
 
 class CsvColumnWidthsTest {
 
+    private fun document(vararg lines: String): GridDocument =
+        CsvDocumentState(CsvFixtures.parse(lines.toList()))
+
     @Test
-    fun `test that estimate scales each column by its longest sampled cell`() {
-        val document = CsvFixtures.parse("ab,abcdefghijklmnopqrst\nabcdefghij,x\n").document
+    fun `test that measurementCandidates keeps the longest distinct cells per column longest first`() {
+        val document = document("h1,h2", "a,bb", "ccc,dd", "ee,ffff", "a,g", "hhhh,bb")
 
-        val widths = CsvColumnWidths.estimate(document)
+        val candidates = CsvColumnWidths.measurementCandidates(document)
 
-        assertThat(widths.toList()).containsExactly(80, 160).inOrder()
+        assertThat(candidates[0]).containsExactly("hhhh", "ccc", "ee").inOrder()
+        assertThat(candidates[1]).containsExactly("ffff", "bb", "dd").inOrder()
     }
 
     @Test
-    fun `test that estimate clamps a short column to the minimum width`() {
-        val document = CsvFixtures.parse("a,\n1,\n").document
+    fun `test that measurementCandidates skips the header row and empty cells`() {
+        val document = document("a_very_long_header,b", ",x", "1,")
 
-        assertThat(CsvColumnWidths.estimate(document).toList()).containsExactly(72, 72).inOrder()
+        val candidates = CsvColumnWidths.measurementCandidates(document)
+
+        assertThat(candidates[0]).containsExactly("1")
+        assertThat(candidates[1]).containsExactly("x")
     }
 
     @Test
-    fun `test that estimate clamps a long column to the maximum width`() {
-        val document = CsvFixtures.parse("x".repeat(500) + "\n").document
+    fun `test that measurementCandidates ignores rows beyond the sample`() {
+        val document = document("h", "a", "bb", "x".repeat(30))
 
-        assertThat(CsvColumnWidths.estimate(document).toList()).containsExactly(240)
+        val candidates = CsvColumnWidths.measurementCandidates(document, sampleRows = 3)
+
+        assertThat(candidates[0]).containsExactly("bb", "a").inOrder()
     }
 
     @Test
-    fun `test that estimate ignores rows beyond the sample`() {
-        val document = CsvFixtures.parse("a\nbb\n" + "x".repeat(30) + "\n").document
+    fun `test that measurementCandidates returns an empty list per column for a header only file`() {
+        val document = document("a,b,c")
 
-        assertThat(CsvColumnWidths.estimate(document, sampleRows = 2).toList()).containsExactly(72)
+        val candidates = CsvColumnWidths.measurementCandidates(document)
+
+        assertThat(candidates).hasSize(3)
+        assertThat(candidates.flatten()).isEmpty()
     }
 
     @Test
-    fun `test that estimate returns no widths for an empty document`() {
-        val document = CsvFixtures.parse(emptyList()).document
+    fun `test that measurementCandidates returns no columns for an empty document`() {
+        val document = CsvDocumentState(CsvFixtures.parse(emptyList()))
 
-        assertThat(CsvColumnWidths.estimate(document)).isEmpty()
+        assertThat(CsvColumnWidths.measurementCandidates(document)).isEmpty()
     }
 }

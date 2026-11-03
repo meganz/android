@@ -1,0 +1,87 @@
+package mega.privacy.android.feature.texteditor.components.csv
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * The CSV document as the grid observes it: the latest parser snapshot plus the per-row cell
+ * cache that [GridDocument.rowCells] reads from. One instance is used in View and Edit mode.
+ *
+ * Cells of an unedited row are split from its source text on demand (see [CsvRow.Raw]), so the
+ * cells of the rows the grid shows are cached by row index and validated against the row
+ * instance, because a later parser snapshot or an edit replaces the instance.
+ */
+@Stable
+class CsvDocumentState(initial: CsvParseResult) : GridDocument {
+
+    var document: CsvDocument by mutableStateOf(initial.document)
+        private set
+
+    /** Problems the parser recovered from; the screen shows the first one in a banner. */
+    var diagnostics: List<CsvDiagnostic> by mutableStateOf(initial.diagnostics)
+        private set
+
+    override var firstRowIsHeader: Boolean by mutableStateOf(true)
+
+    override var contentGeneration: Int by mutableIntStateOf(0)
+        private set
+
+    override val rowCount: Int get() = document.rows.size
+
+    override val columnCount: Int get() = document.columnCount
+
+    private val cellsCache = object : LinkedHashMap<Int, CachedCells>(ROW_CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, CachedCells>): Boolean =
+            size > ROW_CACHE_SIZE
+    }
+
+    /**
+     * Applies the next parser snapshot. A snapshot from the same parser reuses the row instances of
+     * the previous snapshot, so the identity of the first row shows whether the parse is new, and
+     * only a new parse increments [contentGeneration].
+     */
+    fun replace(result: CsvParseResult) {
+        val sameParse = result.document.rows.firstOrNull() === document.rows.firstOrNull()
+        document = result.document
+        diagnostics = result.diagnostics
+        if (!sameParse) contentGeneration++
+    }
+
+    override fun rowCells(row: Int): List<String> {
+        val current = document.rows[row]
+        val columns = document.columnCount
+        cellsCache[row]?.let { cached ->
+            if (cached.row === current && cached.columnCount == columns) return cached.cells
+        }
+        val cells = document.cellsOf(row)
+        cellsCache[row] = CachedCells(current, columns, cells)
+        return cells
+    }
+
+    /** The 0-based source line that row [row] starts on. */
+    fun rowStartLine(row: Int): Int = document.rowStartLines.getOrElse(row) { 0 }
+
+    /** The row that contains source line [line]: the last row that starts at or before it. */
+    fun rowForLine(line: Int): Int {
+        val starts = document.rowStartLines
+        if (starts.isEmpty()) return 0
+        var low = 0
+        var high = starts.size - 1
+        while (low < high) {
+            val mid = (low + high + 1) ushr 1
+            if (starts[mid] <= line) low = mid else high = mid - 1
+        }
+        return low
+    }
+
+    private class CachedCells(val row: CsvRow, val columnCount: Int, val cells: List<String>)
+}
+
+/**
+ * How many rows the cell cache holds; a screen shows far fewer, so scrolling back does not split
+ * the same rows again.
+ */
+private const val ROW_CACHE_SIZE = 256

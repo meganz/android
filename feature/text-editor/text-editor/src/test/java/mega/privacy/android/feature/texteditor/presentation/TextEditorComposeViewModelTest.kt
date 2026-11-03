@@ -43,6 +43,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.PublicNodeException
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.feature.texteditor.components.csv.CsvDiagnostic
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.chat.AttachMultipleNodesUseCase
 import mega.privacy.android.domain.usecase.chat.Get1On1ChatIdUseCase
@@ -326,6 +327,95 @@ internal class TextEditorComposeViewModelTest {
         initUnderTest(mode = TextEditorMode.Create, fileName = "new.csv")
         advanceUntilIdle()
         assertThat(underTest.uiState.value.isCsv).isTrue()
+    }
+
+    @Test
+    fun `test that csvDocumentState holds the rows of every streamed chunk when the file is csv`() =
+        runTest {
+            stubLoad(listOf("a,b", "1,2"), listOf("3,4"))
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+            initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+            advanceUntilIdle()
+            val state = underTest.csvDocumentState.value
+            assertThat(state).isNotNull()
+            assertThat(state?.rowCount).isEqualTo(3)
+            assertThat(state?.columnCount).isEqualTo(2)
+            assertThat(state?.rowCells(2)).containsExactly("3", "4").inOrder()
+        }
+
+    @Test
+    fun `test that csvDocumentState is null when the file is not csv`() = runTest {
+        stubLoad(listOf("a,b", "1,2"))
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "notes.txt")
+        advanceUntilIdle()
+        assertThat(underTest.csvDocumentState.value).isNull()
+    }
+
+    @Test
+    fun `test that csvDocumentState is null when the csv flag is disabled`() = runTest {
+        stubLoad(listOf("a,b", "1,2"))
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(false)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+        advanceUntilIdle()
+        assertThat(underTest.csvDocumentState.value).isNull()
+    }
+
+    @Test
+    fun `test that csvDocumentState exposes the parser diagnostics`() = runTest {
+        stubLoad(listOf("a,b", "1,2,3"))
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+        advanceUntilIdle()
+        assertThat(underTest.csvDocumentState.value?.diagnostics)
+            .containsExactly(CsvDiagnostic.InconsistentColumns(1))
+    }
+
+    @Test
+    fun `test that retryLoad parses the reloaded content into a new csvDocumentState`() = runTest {
+        stubLoad(listOf("a,b"))
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+        advanceUntilIdle()
+        val first = underTest.csvDocumentState.value
+
+        stubLoad(listOf("a,b", "1,2", "3,4"))
+        underTest.retryLoad()
+        advanceUntilIdle()
+
+        val second = underTest.csvDocumentState.value
+        assertThat(second).isNotSameInstanceAs(first)
+        assertThat(second?.rowCount).isEqualTo(3)
+    }
+
+    @Test
+    fun `test that setViewMode parses the edited text into the csv table`() = runTest {
+        stubLoad(listOf("a,b", "1,2"))
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+        advanceUntilIdle()
+        underTest.setEditMode()
+        underTest.getOrCreateChunkState(0).edit { append("\n3,4") }
+
+        underTest.setViewMode()
+        advanceUntilIdle()
+
+        assertThat(underTest.csvDocumentState.value?.rowCount).isEqualTo(3)
+    }
+
+    @Test
+    fun `test that setViewMode restores the csv table to the line Edit left off`() = runTest {
+        stubLoad(listOf("a,b", "1,2", "3,4"))
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+        advanceUntilIdle()
+        underTest.setEditMode()
+        underTest.updateTopLine(2)
+
+        underTest.setViewMode()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.restorePreviewLine).isEqualTo(2)
     }
 
     @Test
@@ -700,6 +790,15 @@ internal class TextEditorComposeViewModelTest {
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
         advanceUntilIdle()
         assertThat(underTest.getMarkdownPreviewContent()).isEqualTo("# Title\nbody")
+    }
+
+    private fun stubLoad(vararg chunks: List<String>) {
+        doReturn(flowOf(*chunks)).whenever(getTextContentForTextEditorUseCase)
+            .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
+        runBlocking {
+            whenever(getNodeByIdUseCase(any())).thenReturn(null)
+            whenever(getNodeAccessUseCase(any())).thenReturn(null)
+        }
     }
 
     private fun stubEmptyLoad() {

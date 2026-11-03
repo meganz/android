@@ -1,33 +1,47 @@
 package mega.privacy.android.feature.texteditor.components.csv
 
 /**
- * Estimates a display width per column from the first rows of a document, so that the grid
- * never measures text to size its columns: a long cell is cut with an ellipsis at the column
- * width, and the full value shows when the cell is opened.
+ * Picks, per column, the cells whose text layout decides the column width, so that the grid
+ * measures a few strings instead of every cell of the sample.
+ *
+ * Character count is only a proxy for width (digits and capitals are wider than most
+ * lowercase letters), so several of the longest cells are kept rather than one.
  */
 object CsvColumnWidths {
 
     /**
      * @param sampleRows how many rows (from the first) to look at
-     * @return one width in dp per column of [document]
+     * @param candidatesPerColumn how many of the longest distinct cells to keep per column
+     * @return for each column, up to [candidatesPerColumn] cells, longest first; the header
+     *   row is not included, because it is measured with its own style
      */
-    fun estimate(document: CsvDocument, sampleRows: Int = DEFAULT_SAMPLE_ROWS): IntArray {
-        val maxChars = IntArray(document.columnCount)
-        val rowsToSample = minOf(sampleRows, document.rows.size)
-        for (row in 0 until rowsToSample) {
-            document.cellsOf(row).forEachIndexed { column, cell ->
-                if (cell.length > maxChars[column]) maxChars[column] = cell.length
+    fun measurementCandidates(
+        document: GridDocument,
+        sampleRows: Int = SAMPLE_ROWS,
+        candidatesPerColumn: Int = CANDIDATES_PER_COLUMN,
+    ): List<List<String>> {
+        val columns = document.columnCount
+        val longest = List(columns) { ArrayList<String>(candidatesPerColumn + 1) }
+        val firstDataRow = if (document.firstRowIsHeader) 1 else 0
+        val rowsToSample = minOf(sampleRows, document.rowCount)
+        for (row in firstDataRow until rowsToSample) {
+            document.rowCells(row).forEachIndexed { column, cell ->
+                if (cell.isEmpty()) return@forEachIndexed
+                val bucket = longest[column]
+                if (bucket.size < candidatesPerColumn || cell.length > bucket.last().length) {
+                    if (cell !in bucket) {
+                        bucket.add(cell)
+                        bucket.sortByDescending { it.length }
+                        if (bucket.size > candidatesPerColumn) bucket.removeAt(bucket.lastIndex)
+                    }
+                }
             }
         }
-        return IntArray(document.columnCount) { column ->
-            (maxChars[column] * CHAR_WIDTH_DP).coerceIn(MIN_WIDTH_DP, MAX_WIDTH_DP)
-        }
+        return longest
     }
+
+    /** How many rows [measurementCandidates] looks at by default. */
+    const val SAMPLE_ROWS = 200
+
+    private const val CANDIDATES_PER_COLUMN = 3
 }
-
-private const val DEFAULT_SAMPLE_ROWS = 200
-
-/** Average width of a body-size character; an estimate is enough because cells ellipsize. */
-private const val CHAR_WIDTH_DP = 8
-private const val MIN_WIDTH_DP = 72
-private const val MAX_WIDTH_DP = 240

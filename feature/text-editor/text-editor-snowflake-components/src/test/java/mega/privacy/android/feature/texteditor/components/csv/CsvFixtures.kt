@@ -19,6 +19,7 @@ internal object CsvFixtures {
         "unclosed_quote.csv",
         "whitespace.csv",
         "tab.tsv",
+        "sample_people.csv",
     )
 
     fun load(name: String): String =

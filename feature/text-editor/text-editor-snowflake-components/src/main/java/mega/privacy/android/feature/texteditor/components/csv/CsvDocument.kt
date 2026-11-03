@@ -3,12 +3,12 @@ package mega.privacy.android.feature.texteditor.components.csv
 import kotlinx.collections.immutable.PersistentList
 
 /**
- * One row of a CSV document (a record in RFC 4180 terms).
+ * One record of a CSV document.
  *
  * A row that the user has not edited keeps its source text, so that the serializer can emit it
- * byte for byte and so that a large file costs no more memory than its lines: the parser stores
- * the streamed line string by reference whenever the record is a single line. Cells of such a
- * row are split only when they are needed.
+ * byte for byte and so that a large file costs no more memory than its lines: the parser hands
+ * the streamed line string over by reference whenever the record is a single line. Cells of such
+ * a row are split only when they are needed.
  */
 sealed interface CsvRow {
 
@@ -55,7 +55,7 @@ sealed interface CsvRow {
 
 /**
  * A parsed CSV document. Immutable, so it serves as the parser's progressive snapshot while a
- * file streams in and as the value that the undo stack stores once the user edits.
+ * file streams in and as the undo currency once the user edits.
  *
  * @property rows the records in file order
  * @property delimiter the field separator, sniffed from the content or given by a `sep=` line

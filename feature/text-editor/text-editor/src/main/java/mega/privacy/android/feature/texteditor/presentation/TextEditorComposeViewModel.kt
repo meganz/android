@@ -66,6 +66,9 @@ import mega.privacy.android.domain.usecase.texteditor.GetTextContentForFolderLin
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForTextEditorUseCase
 import mega.privacy.android.domain.usecase.texteditor.SaveTextContentForTextEditorUseCase
 import mega.privacy.android.domain.usecase.texteditor.SetShowLineNumbersPreferenceUseCase
+import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
+import mega.privacy.android.feature.texteditor.components.csv.CsvParseResult
+import mega.privacy.android.feature.texteditor.components.csv.CsvParser
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
 import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownToRichDocumentConverter
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentState
@@ -275,6 +278,19 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     /** Canonical serialization captured when rich mode opened; dirty = export differs from it. */
     private var richBaselineMarkdown: String? = null
 
+    /** The CSV table state; non-null once the first chunk of a CSV file is parsed. */
+    val csvDocumentState: StateFlow<CsvDocumentState?>
+        field = MutableStateFlow<CsvDocumentState?>(null)
+
+    /** Parser fed with each streamed chunk of a CSV file; null outside a load. */
+    private var csvParser: CsvParser? = null
+
+    /**
+     * Active re-parse after a plain text edit. The next re-parse cancels it, so results cannot
+     * arrive out of order.
+     */
+    private var csvRebuildJob: Job? = null
+
     init {
         viewModelScope.launch {
             val saved = runCatching { getShowLineNumbersPreferenceUseCase() }.getOrDefault(false)
@@ -311,8 +327,8 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 return@launch
             }
             _uiState.update { it.copy(isFullyLoaded = false) }
-            // Resolved before the content streams so that the render path (Markdown preview, CSV
-            // table) does not change while the content loads.
+            // Resolved before content streams so the render path (Markdown preview, CSV
+            // table) never flips mid-stream.
             resolveRenderingFlags()
             val chatId = args.chatId
             val messageId = args.messageId
@@ -443,6 +459,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 }
                 .collect { chunk ->
                     fullContentLines.addAll(chunk)
+                    feedCsvChunk(chunk)
                     if (args.mode != TextEditorMode.Edit) {
                         buildChunkBoundaries()
                     }
@@ -461,6 +478,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                         _uiState.update { it.copy(totalLineCount = fullContentLines.size) }
                     }
                 }
+            finishCsvParse()
             val linesSnapshot = fullContentLines.toList()
             lastSavedContent = withContext(defaultDispatcher) {
                 linesSnapshot.joinToString("\n")
@@ -769,6 +787,43 @@ class TextEditorComposeViewModel @AssistedInject constructor(
      */
     fun getMarkdownPreviewContent(): String = fullContentLines.joinToString("\n")
 
+    /** Parses one streamed chunk of a CSV file off the main thread and publishes the rows so far. */
+    private suspend fun feedCsvChunk(chunk: List<String>) {
+        if (!_uiState.value.isCsv) return
+        val parser = csvParser ?: CsvParser().also { csvParser = it }
+        publishCsvResult(withContext(defaultDispatcher) { parser.feed(chunk) })
+    }
+
+    private suspend fun finishCsvParse() {
+        val parser = csvParser ?: return
+        publishCsvResult(withContext(defaultDispatcher) { parser.finish() })
+    }
+
+    /**
+     * Parses the whole document again after plain text edits replaced [fullContentLines], so the
+     * table shows the saved or restored content.
+     */
+    private fun rebuildCsvState() {
+        if (!_uiState.value.isCsv) return
+        val lines = fullContentLines.toList()
+        csvRebuildJob?.cancel()
+        csvRebuildJob = viewModelScope.launch {
+            val result = withContext(defaultDispatcher) {
+                CsvParser().apply { feed(lines) }.finish()
+            }
+            publishCsvResult(result)
+        }
+    }
+
+    private fun publishCsvResult(result: CsvParseResult) {
+        val state = csvDocumentState.value
+        if (state == null) {
+            csvDocumentState.value = CsvDocumentState(result)
+        } else {
+            state.replace(result)
+        }
+    }
+
     /** Returns the cached starting line number (1-based) for a chunk. O(1) per call. */
     fun getChunkStartLine(chunkIndex: Int): Int =
         cachedStartLines.getOrElse(chunkIndex) { 1 }
@@ -868,18 +923,18 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         hasDisposedEdits = false
         rebuildStartLineCache()
         val chunkCount = chunkTexts.size
-        // Coming from the Markdown preview, the chunked list was never scrolled. Map the preview's
-        // reported scroll fraction to an exact source line, find the chunk that contains it, and
-        // offset to that line within the chunk so Edit lands precisely where the preview was.
-        val fromMarkdown = _uiState.value.isMarkdown
+        // Coming from the Markdown preview or the CSV table, the chunked list was never scrolled.
+        // Map the reported top line to the chunk that contains it, and offset to that line within
+        // the chunk so Edit lands precisely where the rendered view was.
+        val fromRenderedView = _uiState.value.isMarkdown || _uiState.value.isCsv
         val targetLine = lastTopLine.coerceIn(0, (fullContentLines.size - 1).coerceAtLeast(0))
         val initialChunk = when {
             chunkCount == 0 -> 0
-            fromMarkdown -> chunkIndexForLine(targetLine).coerceIn(0, chunkCount - 1)
+            fromRenderedView -> chunkIndexForLine(targetLine).coerceIn(0, chunkCount - 1)
             else -> focusedChunkIndex.coerceIn(0, chunkCount - 1)
         }
         // 0-based line offset of the target line within its chunk (chunk start lines are 1-based).
-        val withinChunkLine = if (fromMarkdown && chunkCount > 0) {
+        val withinChunkLine = if (fromRenderedView && chunkCount > 0) {
             (targetLine - (getChunkStartLine(initialChunk) - 1)).coerceAtLeast(0)
         } else {
             null
@@ -893,7 +948,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 isSingleChunkDocument = chunkTexts.size <= 1,
                 // Only force a scroll when switching from the preview (different list state);
                 // the plain chunked view keeps its position because it shares the list state.
-                restoreScrollIndex = if (fromMarkdown) initialChunk else it.restoreScrollIndex,
+                restoreScrollIndex = if (fromRenderedView) initialChunk else it.restoreScrollIndex,
                 restoreScrollWithinChunkLine = withinChunkLine,
             )
         }
@@ -934,6 +989,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     )
                 }
                 rebuildStartLineCache()
+                rebuildCsvState()
             }
             return
         }
@@ -947,11 +1003,13 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 showDiscardDialog = false,
                 totalLineCount = fullContentLines.size,
                 contentVersion = it.contentVersion + 1,
-                // Returning to the Markdown preview: scroll it back to where Edit left off.
-                restorePreviewLine = if (it.isMarkdown) lastTopLine else it.restorePreviewLine,
+                // Returning to the Markdown preview or the CSV table: scroll it back to the line that
+                // was at the top when Edit mode ended.
+                restorePreviewLine = if (it.isMarkdown || it.isCsv) lastTopLine else it.restorePreviewLine,
             )
         }
         rebuildStartLineCache()
+        rebuildCsvState()
     }
 
     /**
@@ -1083,6 +1141,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                             }
                             clearEditState()
                             rebuildStartLineCache()
+                            rebuildCsvState()
                             if (!wasCreateMode) {
                                 snackbarEventQueue.queueMessage(sharedR.string.general_changes_saved)
                             }
@@ -1113,6 +1172,9 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         fullContentLines.clear()
         clearEditState()
         chunkBoundaries = emptyList()
+        csvRebuildJob?.cancel()
+        csvParser = null
+        csvDocumentState.value = null
         _uiState.update {
             it.copy(
                 isLoading = true,

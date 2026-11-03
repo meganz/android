@@ -1,7 +1,7 @@
 package mega.privacy.android.feature.texteditor.components.csv
 
 /**
- * Chooses the field delimiter of a CSV file from its first lines.
+ * Chooses the field separator of a CSV file from its first lines.
  *
  * Each candidate is scored by how consistently it splits the sampled lines into the same number
  * of fields (quote-aware), then by how many fields it produces; a tie keeps the candidate order,
@@ -10,7 +10,7 @@ package mega.privacy.android.feature.texteditor.components.csv
  */
 object CsvDelimiterSniffer {
 
-    /** Candidate delimiters in tie-break order. */
+    /** Candidate separators in tie-break order. */
     val candidates: CharArray = charArrayOf(',', '\t', ';', '|')
 
     /**

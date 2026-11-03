@@ -1,11 +1,11 @@
 package mega.privacy.android.feature.texteditor.components.csv
 
 /**
- * The single per-character loop that reads CSV text, shared by the parser (record boundaries and
+ * The one character loop that reads CSV text, shared by the parser (record boundaries and
  * field counts) and by [CsvRow.Raw.cells] (field values), so that a row is always split the way
  * it was counted.
  *
- * The rules are RFC 4180 as spreadsheet applications apply it:
+ * Rules, RFC 4180 read the way spreadsheet applications read it:
  * - a field is quoted only when its first character is a quote;
  * - inside a quoted field `""` is one quote character;
  * - inside a quoted field a lone quote closes the field only when the delimiter or the end of
@@ -43,9 +43,9 @@ internal object CsvRecordScanner {
     }
 
     /**
-     * Scans [text], continuing [state]. When [collector] is not null, every field is passed to
-     * [onField], including the field that is still open when [text] ends; when [collector] is
-     * null, only [State.fieldCount] is maintained.
+     * Scans [text], continuing [state]. When [collector] is given, every completed field is
+     * passed to [onField] (including the last one, when the scan ends outside quotes or at the
+     * end of a record being split); when it is null only [State.fieldCount] is maintained.
      *
      * @param isLiteralQuote true for an offset whose quote must be read as text
      */

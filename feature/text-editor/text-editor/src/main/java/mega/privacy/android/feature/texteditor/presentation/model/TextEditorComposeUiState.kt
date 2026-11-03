@@ -92,7 +92,7 @@ data class TextEditorComposeUiState(
     val isMarkdown: Boolean get() = isMarkdownEnabled && isMarkdownFileName(fileName)
 
     /**
-     * True when the current file is shown as a table: [isCsvEnabled] is true AND the file name
+     * True when the current file should be shown as a table: the flag is on AND the file name
      * has a CSV extension. Derived so it tracks rename/chat/link updates, like [isMarkdown].
      */
     val isCsv: Boolean get() = isCsvEnabled && isCsvFileName(fileName)

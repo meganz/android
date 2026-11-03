@@ -7,7 +7,7 @@ import kotlinx.collections.immutable.persistentListOf
  * chunk of lines as the file streams in and show the rows read so far.
  *
  * The parser never fails. A quoted field may span lines (a record then covers several source
- * lines); one that runs past [maxQuotedFieldLines] lines is treated as a stray quote: the quote
+ * lines); one that runs past [maxQuotedFieldLines] lines is taken for a stray quote: the quote
  * is read as text, the lines after it are read again, and a [CsvDiagnostic.RunawayQuote] is
  * recorded. Without that rule one unbalanced quote near the top of a file would turn the whole
  * file into one cell.
@@ -17,8 +17,8 @@ import kotlinx.collections.immutable.persistentListOf
  *
  * Not thread-safe: feed from one coroutine at a time.
  *
- * @param maxQuotedFieldLines how many source lines a quoted field may span before its opening
- *   quote is treated as text
+ * @param maxQuotedFieldLines how many source lines a quoted field may span before it is taken
+ *   for a stray quote
  */
 class CsvParser(
     private val maxQuotedFieldLines: Int = DEFAULT_MAX_QUOTED_FIELD_LINES,
@@ -81,9 +81,8 @@ class CsvParser(
     }
 
     /**
-     * Scans one line. Returns false when the record in progress spans more than
-     * [maxQuotedFieldLines] lines, in which case the caller must rescan [pending] with the runaway
-     * quote now read as text.
+     * Scans one line. Returns false when the record in progress ran away, in which case the
+     * caller must rescan [pending] with the runaway quote now read as text.
      */
     private fun processLine(line: String): Boolean {
         val absoluteLine = lineCount++
@@ -153,9 +152,8 @@ class CsvParser(
     }
 
     /**
-     * Converts the literal-quote keys of the record that starts at [pendingStartLine] from
-     * (line, offset in the line) pairs into offsets in [source], and removes them from
-     * [literalQuotes].
+     * Converts the literal-quote marks of the record that starts at [pendingStartLine] from
+     * (line, column) keys into offsets in [source], and forgets them.
      */
     private fun consumeLiteralQuoteOffsets(source: String, lineSpan: Int): IntArray? {
         if (literalQuotes.isEmpty()) return null
@@ -192,9 +190,8 @@ class CsvParser(
     private fun quoteKey(line: Int, offset: Int): Long = (line.toLong() shl 32) or offset.toLong()
 
     /**
-     * The delimiter named by an Excel `sep=` first line, or null. The character must not be a
-     * letter, a digit, a quote or whitespace other than a tab, because `sep=a` is far more likely
-     * a header cell than a hint.
+     * The separator named by an Excel `sep=` first line, or null. The character must be a
+     * punctuation mark, because `sep=a` is far more likely a header cell than a hint.
      */
     private fun separatorHint(line: String): Char? {
         val text = line.removeSuffix("\r")
@@ -205,7 +202,7 @@ class CsvParser(
     }
 
     companion object {
-        /** How many source lines a quoted field may span before its opening quote is treated as text. */
+        /** How many source lines a quoted field may span before it is taken for a stray quote. */
         const val DEFAULT_MAX_QUOTED_FIELD_LINES = 100
     }
 }
