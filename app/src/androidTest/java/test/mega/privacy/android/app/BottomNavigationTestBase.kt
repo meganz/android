@@ -164,6 +164,9 @@ abstract class BottomNavigationTestBase {
         repeat(TOGGLE_ATTEMPTS) {
             scrollToRes(rowTag, name)
             device.waitForIdle()
+            // The previous click can take effect after the row moved out of the viewport, where
+            // awaitToggleState cannot read it. Clicking again would toggle the row back.
+            if (toggleCheckedState(rowTag) == !before) return
             clickToggle(rowTag)
             if (awaitToggleState(rowTag) { it == !before } != null) return
         }
@@ -344,21 +347,34 @@ abstract class BottomNavigationTestBase {
         }
     }
 
-    /** Scrolls the current screen up (content down) until [text] is visible. */
+    /** Scrolls the current screen down, then back up, until [text] is visible. */
     protected fun scrollToText(text: String, name: String) =
         scrollTo(By.text(text), name)
 
-    /** Scrolls the current screen up (content down) until the [tag] resource id is visible. */
+    /** Scrolls the current screen down, then back up, until the [tag] resource id is visible. */
     protected fun scrollToRes(tag: String, name: String) =
         scrollTo(By.res(tag), name)
 
+    /**
+     * Scrolls down first, then up, because the target can be above the viewport: on the
+     * Customise navigation screen, enabling an item moves its row up into the "Your navigation"
+     * card after the screen was scrolled down to reach it.
+     */
     private fun scrollTo(selector: BySelector, name: String) {
-        repeat(MAX_SCROLL_SWIPES) {
-            if (device.hasObject(selector)) return
-            val width = device.displayWidth
-            val height = device.displayHeight
-            device.swipe(width / 2, (height * 0.7).toInt(), width / 2, (height * 0.3).toInt(), 20)
-            device.waitForIdle()
+        listOf(0.7 to 0.3, 0.3 to 0.7).forEach { (fromY, toY) ->
+            repeat(MAX_SCROLL_SWIPES) {
+                if (device.hasObject(selector)) return
+                val width = device.displayWidth
+                val height = device.displayHeight
+                device.swipe(
+                    width / 2,
+                    (height * fromY).toInt(),
+                    width / 2,
+                    (height * toY).toInt(),
+                    20,
+                )
+                device.waitForIdle()
+            }
         }
         awaitObject(selector, LOAD_TIMEOUT, name)
     }
