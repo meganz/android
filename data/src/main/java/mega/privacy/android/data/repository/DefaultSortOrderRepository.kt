@@ -87,6 +87,7 @@ internal class DefaultSortOrderRepository @Inject constructor(
 
     override suspend fun setOfflineSortOrder(order: SortOrder) = withContext(ioDispatcher) {
         megaLocalStorageGateway.setOfflineSortOrder(sortOrderIntMapper(order))
+        sortOrderFlow.emit(order)
     }
 
     override suspend fun setCameraSortOrder(order: SortOrder) = withContext(ioDispatcher) {

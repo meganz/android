@@ -311,6 +311,27 @@ internal class DefaultSortOrderRepositoryTest {
         }
 
     @Test
+    fun `test that monitorCloudSortOrder emits the new value when the offline sort order is set`() =
+        runTest {
+            val initial = MegaApiJava.ORDER_DEFAULT_ASC
+            whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(initial)
+            whenever(sortOrderMapper(initial)).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
+            whenever(sortOrderIntMapper(SortOrder.ORDER_SIZE_DESC))
+                .thenReturn(MegaApiJava.ORDER_SIZE_DESC)
+
+            initUnderTest()
+
+            underTest.monitorCloudSortOrder().test {
+                assertThat(awaitItem()).isEqualTo(SortOrder.ORDER_DEFAULT_ASC)
+
+                underTest.setOfflineSortOrder(SortOrder.ORDER_SIZE_DESC)
+
+                assertThat(expectMostRecentItem()).isEqualTo(SortOrder.ORDER_SIZE_DESC)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `test that monitorLinksSortOrder emits the links sort order derived from the cloud sort order`() =
         runTest {
             val cloudInt = MegaApiJava.ORDER_DEFAULT_ASC
