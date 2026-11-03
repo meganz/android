@@ -16,7 +16,15 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.AudioFileTypeInfo
+import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
+import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
+import mega.privacy.android.domain.entity.TextFileTypeInfo
+import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.entity.ZipFileTypeInfo
+import mega.privacy.android.domain.entity.chat.ChatMessageType
 import mega.privacy.android.domain.entity.UnknownFileTypeInfo
 import mega.privacy.android.domain.entity.chat.messages.ContactAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.ForwardResult
@@ -38,6 +46,7 @@ import mega.privacy.android.domain.usecase.chat.GetShareChatNodesUseCase
 import mega.privacy.android.domain.usecase.chat.LeaveChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorLeaveChatUseCase
 import mega.privacy.android.domain.usecase.chat.message.GetChatFromContactMessagesUseCase
+import mega.privacy.android.domain.usecase.chat.message.GetMessageIdsByTypeUseCase
 import mega.privacy.android.domain.usecase.chat.message.ResendMessageUseCase
 import mega.privacy.android.domain.usecase.chat.message.delete.DeleteMessagesUseCase
 import mega.privacy.android.domain.usecase.chat.message.forward.ForwardMessagesUseCase
@@ -47,7 +56,9 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFullNameUseCase
 import mega.privacy.android.domain.usecase.contact.InviteContactWithHandleUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
+import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.node.ImportTypedNodesUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
@@ -80,6 +91,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.File
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(CoroutineMainDispatcherExtension::class)
@@ -108,6 +120,9 @@ class ChatRoomActionsViewModelTest {
     private val isAvailableOfflineUseCase = mock<IsAvailableOfflineUseCase>()
     private val removeOfflineNodeUseCase = mock<RemoveOfflineNodeUseCase>()
     private val importTypedNodesUseCase = mock<ImportTypedNodesUseCase>()
+    private val getFileTypeInfoByContentUseCase = mock<GetFileTypeInfoByContentUseCase>()
+    private val getMessageIdsByTypeUseCase = mock<GetMessageIdsByTypeUseCase>()
+    private val getNodePreviewFileUseCase = mock<GetNodePreviewFileUseCase>()
     private val applicableMessageActionsMapper = mock<ApplicableMessageActionsMapper>()
     private val forwardMessagesResultMapper = mock<ForwardMessagesResultMapper>()
 
@@ -139,6 +154,9 @@ class ChatRoomActionsViewModelTest {
             isAvailableOfflineUseCase = isAvailableOfflineUseCase,
             removeOfflineNodeUseCase = removeOfflineNodeUseCase,
             importTypedNodesUseCase = importTypedNodesUseCase,
+            getFileTypeInfoByContentUseCase = getFileTypeInfoByContentUseCase,
+            getMessageIdsByTypeUseCase = getMessageIdsByTypeUseCase,
+            getNodePreviewFileUseCase = getNodePreviewFileUseCase,
             applicableMessageActionsMapper = applicableMessageActionsMapper,
             forwardMessagesResultMapper = forwardMessagesResultMapper,
             applicationScope = applicationScope,
@@ -168,6 +186,9 @@ class ChatRoomActionsViewModelTest {
             isAvailableOfflineUseCase,
             removeOfflineNodeUseCase,
             importTypedNodesUseCase,
+            getFileTypeInfoByContentUseCase,
+            getMessageIdsByTypeUseCase,
+            getNodePreviewFileUseCase,
             applicableMessageActionsMapper,
             forwardMessagesResultMapper,
         )
@@ -809,6 +830,170 @@ class ChatRoomActionsViewModelTest {
     }
 
     @Test
+    fun `test that onOpenFile shows that the file is not available when the file does not exist`() =
+        runTest {
+            val message = attachment(type = PdfFileTypeInfo, exists = false)
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onOpenFile(message)
+
+                assertThat(awaitMessageEvent()).isEqualTo(ChatRoomActionMessage.FileNotAvailable)
+            }
+            verifyNoInteractions(getNodeContentUriUseCase, getNodePreviewFileUseCase)
+        }
+
+    @Test
+    fun `test that onOpenFile opens the image viewer with the file messages of the chat when the file is an image`() =
+        runTest {
+            val message = attachment(type = StaticImageFileTypeInfo("image/jpeg", "jpg"))
+            getMessageIdsByTypeUseCase.stub {
+                onBlocking { invoke(CHAT_ID, ChatMessageType.NODE_ATTACHMENT) } doReturn
+                        listOf(1L, MESSAGE_ID)
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onOpenFile(message)
+
+                assertThat(awaitActionEvent()).isEqualTo(
+                    ChatRoomActionEvent.OpenImageViewer(
+                        message = message,
+                        messageIds = persistentListOf(1L, MESSAGE_ID),
+                    )
+                )
+            }
+        }
+
+    @Test
+    fun `test that onOpenFile opens the text editor with the chat and the message when the file is a text file`() =
+        runTest {
+            val message = attachment(type = TextFileTypeInfo("text/plain", "txt"))
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onOpenFile(message)
+
+                assertThat(awaitActionEvent()).isEqualTo(
+                    ChatRoomActionEvent.OpenTextEditor(chatId = CHAT_ID, messageId = MESSAGE_ID)
+                )
+            }
+        }
+
+    @Test
+    fun `test that onOpenFile downloads the file when the text file is too large for the text editor`() =
+        runTest {
+            val message = attachment(
+                type = TextFileTypeInfo("text/plain", "txt"),
+                size = TextFileTypeInfo.MAX_SIZE_OPENABLE_TEXT_FILE + 1L,
+            )
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onOpenFile(message)
+
+                assertThat(awaitTransferEvent()).isEqualTo(
+                    TransferTriggerEvent.StartDownloadForPreview(
+                        node = message.fileNode,
+                        isOpenWith = false,
+                    )
+                )
+            }
+        }
+
+    @Test
+    fun `test that onOpenFile uses the type from the content when the extension gives no type`() =
+        runTest {
+            val message = attachment(type = UnMappedFileTypeInfo("file"))
+            getFileTypeInfoByContentUseCase.stub {
+                onBlocking { invoke(message.fileNode) } doReturn
+                        TextFileTypeInfo("text/plain", "")
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onOpenFile(message)
+
+                assertThat(awaitActionEvent()).isEqualTo(
+                    ChatRoomActionEvent.OpenTextEditor(chatId = CHAT_ID, messageId = MESSAGE_ID)
+                )
+            }
+        }
+
+    @Test
+    fun `test that onOpenFile opens the PDF viewer when the file is a PDF file`() = runTest {
+        val message = attachment(type = PdfFileTypeInfo)
+        val content = NodeContentUri.RemoteContentUri("http://localhost/file.pdf", true)
+        getNodeContentUriUseCase.stub { onBlocking { invoke(message.fileNode) } doReturn content }
+
+        underTest.uiState.test {
+            awaitDataState()
+            underTest.onOpenFile(message)
+
+            assertThat(awaitActionEvent()).isEqualTo(ChatRoomActionEvent.OpenPdf(message, content))
+        }
+    }
+
+    @ParameterizedTest(name = "mime type: {0}")
+    @ValueSource(strings = ["video/mp4", "audio/mpeg"])
+    fun `test that onOpenFile opens the media player when the file is a video or an audio file`(
+        mimeType: String,
+    ) = runTest {
+        val type = if (mimeType.startsWith("video")) {
+            VideoFileTypeInfo(mimeType, "mp4", duration = 1.seconds)
+        } else {
+            AudioFileTypeInfo(mimeType, "mp3", duration = 1.seconds)
+        }
+        val message = attachment(type = type)
+        val content = NodeContentUri.LocalContentUri(File("/cache/media"))
+        getNodeContentUriUseCase.stub { onBlocking { invoke(message.fileNode) } doReturn content }
+
+        underTest.uiState.test {
+            awaitDataState()
+            underTest.onOpenFile(message)
+
+            assertThat(awaitActionEvent())
+                .isEqualTo(ChatRoomActionEvent.OpenMediaPlayer(message, content))
+        }
+    }
+
+    @Test
+    fun `test that onOpenFile opens the local copy when another file has a local copy`() =
+        runTest {
+            val message = attachment(type = ZipFileTypeInfo("application/zip", "zip"))
+            val localFile = File("/cache/archive.zip")
+            getNodePreviewFileUseCase.stub {
+                onBlocking { invoke(message.fileNode) } doReturn localFile
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onOpenFile(message)
+
+                assertThat(awaitActionEvent())
+                    .isEqualTo(ChatRoomActionEvent.OpenLocalFile(message, localFile))
+            }
+        }
+
+    @Test
+    fun `test that onOpenFile downloads another file when it has no local copy`() = runTest {
+        val message = attachment(type = UnknownFileTypeInfo("application/octet-stream", "bin"))
+        getNodePreviewFileUseCase.stub { onBlocking { invoke(message.fileNode) } doReturn null }
+
+        underTest.uiState.test {
+            awaitDataState()
+            underTest.onOpenFile(message)
+
+            assertThat(awaitTransferEvent()).isEqualTo(
+                TransferTriggerEvent.StartDownloadForPreview(
+                    node = message.fileNode,
+                    isOpenWith = false,
+                )
+            )
+        }
+    }
+
+    @Test
     fun `test that onImportFolderSelected shows the copy result`() = runTest {
         val messages = listOf(fileMessage(id = 1L, nodeHandle = 10L))
         importTypedNodesUseCase.stub {
@@ -967,6 +1152,23 @@ class ChatRoomActionsViewModelTest {
             on { msgId } doReturn id
             on { chatId } doReturn CHAT_ID
             on { fileNode } doReturn file
+        }
+    }
+
+    private fun attachment(
+        type: FileTypeInfo,
+        size: Long = 100L,
+        exists: Boolean = true,
+    ): NodeAttachmentMessage {
+        val file = mock<ChatDefaultFile> {
+            on { this.type } doReturn type
+            on { this.size } doReturn size
+        }
+        return mock {
+            on { msgId } doReturn MESSAGE_ID
+            on { chatId } doReturn CHAT_ID
+            on { fileNode } doReturn file
+            on { this.exists } doReturn exists
         }
     }
 

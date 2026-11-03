@@ -6,6 +6,7 @@ import mega.privacy.android.domain.entity.chat.messages.TypedMessage
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeNameCollision
 import mega.privacy.android.domain.entity.node.NodeShareContentUri
+import java.io.File
 
 /**
  * Something that the screen must do once for a message action, because it needs the screen: a
@@ -99,6 +100,50 @@ sealed interface ChatRoomActionEvent {
     data class OpenPdf(
         val message: NodeAttachmentMessage,
         val content: NodeContentUri,
+    ) : ChatRoomActionEvent
+
+    /**
+     * The image viewer must open the image of the message. The user can go through the images of
+     * all the file messages of the chat.
+     *
+     * @property message The message with the image.
+     * @property messageIds Ids of the file messages of the chat.
+     */
+    data class OpenImageViewer(
+        val message: NodeAttachmentMessage,
+        val messageIds: ImmutableList<Long>,
+    ) : ChatRoomActionEvent
+
+    /**
+     * The text editor must open the text file of the message. The text editor gets the file from
+     * the chat message, so that it can open a file that is not in the cloud drive of the user.
+     *
+     * @property chatId Id of the chat.
+     * @property messageId Id of the message with the text file.
+     */
+    data class OpenTextEditor(val chatId: Long, val messageId: Long) : ChatRoomActionEvent
+
+    /**
+     * The media player must play the audio or video file of the message.
+     *
+     * @property message The message with the audio or video file.
+     * @property content The local file or the streaming link of the file.
+     */
+    data class OpenMediaPlayer(
+        val message: NodeAttachmentMessage,
+        val content: NodeContentUri,
+    ) : ChatRoomActionEvent
+
+    /**
+     * The local copy of the file of the message must open: a ZIP file in the ZIP browser, another
+     * file in an app that can show it.
+     *
+     * @property message The message with the file.
+     * @property file The local copy of the file.
+     */
+    data class OpenLocalFile(
+        val message: NodeAttachmentMessage,
+        val file: File,
     ) : ChatRoomActionEvent
 
     /**

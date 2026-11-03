@@ -27,6 +27,13 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.domain.entity.AudioFileTypeInfo
+import mega.privacy.android.domain.entity.ImageFileTypeInfo
+import mega.privacy.android.domain.entity.PdfFileTypeInfo
+import mega.privacy.android.domain.entity.TextFileTypeInfo
+import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.entity.chat.ChatMessageType
 import mega.privacy.android.domain.entity.chat.messages.ContactAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
@@ -42,6 +49,7 @@ import mega.privacy.android.domain.usecase.chat.GetShareChatNodesUseCase
 import mega.privacy.android.domain.usecase.chat.LeaveChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorLeaveChatUseCase
 import mega.privacy.android.domain.usecase.chat.message.GetChatFromContactMessagesUseCase
+import mega.privacy.android.domain.usecase.chat.message.GetMessageIdsByTypeUseCase
 import mega.privacy.android.domain.usecase.chat.message.ResendMessageUseCase
 import mega.privacy.android.domain.usecase.chat.message.delete.DeleteMessagesUseCase
 import mega.privacy.android.domain.usecase.chat.message.forward.ForwardMessagesUseCase
@@ -51,7 +59,9 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFullNameUseCase
 import mega.privacy.android.domain.usecase.contact.InviteContactWithHandleUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
+import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.node.ImportTypedNodesUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
@@ -96,6 +106,9 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
     private val isAvailableOfflineUseCase: IsAvailableOfflineUseCase,
     private val removeOfflineNodeUseCase: RemoveOfflineNodeUseCase,
     private val importTypedNodesUseCase: ImportTypedNodesUseCase,
+    private val getFileTypeInfoByContentUseCase: GetFileTypeInfoByContentUseCase,
+    private val getMessageIdsByTypeUseCase: GetMessageIdsByTypeUseCase,
+    private val getNodePreviewFileUseCase: GetNodePreviewFileUseCase,
     private val applicableMessageActionsMapper: ApplicableMessageActionsMapper,
     private val forwardMessagesResultMapper: ForwardMessagesResultMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -350,6 +363,68 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
             runCatchingCancellable { getNodeContentUriUseCase(message.fileNode) }
                 .onSuccess { sendActionEvent(ChatRoomActionEvent.OpenPdf(message, it)) }
                 .onFailure { Timber.e(it, "Failed to get the content of the PDF file") }
+        }
+    }
+
+    /**
+     * Opens the file of a message that the user tapped, in the viewer for the type of the file.
+     * A file that has no viewer in the app opens from its local copy, or downloads first when
+     * there is no local copy.
+     *
+     * @param message The message with the file.
+     */
+    fun onOpenFile(message: NodeAttachmentMessage) {
+        if (!message.exists) {
+            messageEventChannel.trySend(triggered(ChatRoomActionMessage.FileNotAvailable))
+            return
+        }
+        viewModelScope.launch {
+            runCatchingCancellable { openFile(message) }
+                .onFailure { Timber.e(it, "Failed to open the file") }
+        }
+    }
+
+    private suspend fun openFile(message: NodeAttachmentMessage) {
+        val file = message.fileNode
+        // A file name without a known extension does not give the type, so the type comes from
+        // the content of the file.
+        val fileType = if (file.type is UnMappedFileTypeInfo) {
+            getFileTypeInfoByContentUseCase(file)
+        } else {
+            file.type
+        }
+        when {
+            fileType is ImageFileTypeInfo -> sendActionEvent(
+                ChatRoomActionEvent.OpenImageViewer(
+                    message = message,
+                    messageIds = getMessageIdsByTypeUseCase(
+                        message.chatId,
+                        ChatMessageType.NODE_ATTACHMENT,
+                    ).toImmutableList(),
+                )
+            )
+
+            fileType is TextFileTypeInfo &&
+                    file.size <= TextFileTypeInfo.MAX_SIZE_OPENABLE_TEXT_FILE -> sendActionEvent(
+                ChatRoomActionEvent.OpenTextEditor(
+                    chatId = message.chatId,
+                    messageId = message.msgId,
+                )
+            )
+
+            fileType is PdfFileTypeInfo -> sendActionEvent(
+                ChatRoomActionEvent.OpenPdf(message, getNodeContentUriUseCase(file))
+            )
+
+            fileType is VideoFileTypeInfo || fileType is AudioFileTypeInfo -> sendActionEvent(
+                ChatRoomActionEvent.OpenMediaPlayer(message, getNodeContentUriUseCase(file))
+            )
+
+            else -> getNodePreviewFileUseCase(file)
+                ?.let { sendActionEvent(ChatRoomActionEvent.OpenLocalFile(message, it)) }
+                ?: sendTransferEvent(
+                    TransferTriggerEvent.StartDownloadForPreview(node = file, isOpenWith = false)
+                )
         }
     }
 

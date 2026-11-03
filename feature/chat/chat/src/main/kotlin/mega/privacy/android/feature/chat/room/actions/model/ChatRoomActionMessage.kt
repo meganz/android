@@ -69,4 +69,9 @@ sealed interface ChatRoomActionMessage {
      * The file is not available offline anymore.
      */
     data object RemovedFromOffline : ChatRoomActionMessage
+
+    /**
+     * The file of the message does not exist any more, so it cannot open.
+     */
+    data object FileNotAvailable : ChatRoomActionMessage
 }
