@@ -4859,4 +4859,24 @@
     <string name="edit_profile_logout_warning_offline_and_transfers">When you log out, files from your Offline section will be deleted from your device and ongoing transfers will be cancelled.</string>
     <!-- Option and selection toolbar action in the zip browser that uploads the chosen files from inside a zip file to the user’s MEGA account. -->
     <string name="zip_browser_action_copy_to_mega">Copy to MEGA</string>
+    <!-- Edit profile screen: message of the dialog that asks the user to confirm the deletion of the profile picture -->
+    <string name="edit_profile_delete_photo_message">Delete your profile picture?</string>
+    <!-- Edit profile screen: button of the delete profile picture dialog that deletes the profile picture -->
+    <string name="edit_profile_delete_photo_button">Delete</string>
+    <!-- Edit profile screen: title of the dialog that asks the user to confirm the change of the phone number that is linked to the account -->
+    <string name="edit_profile_modify_phone_number_title">Modify phone number</string>
+    <!-- Edit profile screen: message of the modify phone number dialog. It tells the user that the current phone number is removed before the user links a new phone number -->
+    <string name="edit_profile_modify_phone_number_message">This operation will remove your current phone number and start the process of associating a new phone number with your account.</string>
+    <!-- Edit profile screen: title of the dialog that asks the user to confirm the removal of the phone number that is linked to the account -->
+    <string name="edit_profile_remove_phone_number_title">Remove phone number</string>
+    <!-- Edit profile screen: message of the remove phone number dialog. It tells the user that a phone number added later must be verified again -->
+    <string name="edit_profile_remove_phone_number_message">This will remove your associated phone number from your account. If you later choose to add a phone number you will be required to verify it.</string>
+    <!-- Edit profile screen: title of the dialog that shows the result of a request to change the email address of the account -->
+    <string name="edit_profile_email_verification_title">Email address verification</string>
+    <!-- Edit profile screen: message of the email address verification dialog when the change request is sent. The user must open the link in the inbox of the new email address -->
+    <string name="edit_profile_email_verification_message">Your new email address needs to be validated. Check the inbox of the new email address to proceed.</string>
+    <!-- Edit profile screen: message of the email address verification dialog when another MEGA account already uses the new email address -->
+    <string name="edit_profile_email_already_in_use_message">Email address already in use. Enter another email address.</string>
+    <!-- Edit profile screen: message of the email address verification dialog when the user already requested a confirmation link for the new email address -->
+    <string name="edit_profile_email_change_already_requested_message">You have already requested a confirmation link for that email address.</string>
 </resources>
