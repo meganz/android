@@ -11,7 +11,6 @@ import mega.privacy.android.domain.usecase.DefaultGetOfflineSortOrder
 import mega.privacy.android.domain.usecase.DefaultGetOthersSortOrder
 import mega.privacy.android.domain.usecase.GetCameraSortOrder
 import mega.privacy.android.domain.usecase.GetCloudSortOrder
-import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
 import mega.privacy.android.domain.usecase.GetOfflineSortOrder
 import mega.privacy.android.domain.usecase.GetOthersSortOrder
 import mega.privacy.android.domain.usecase.SetCameraSortOrder
@@ -46,13 +45,6 @@ class SortOrderUseCases {
     @Provides
     fun provideGetOthersSortOrder(sortOrderRepository: SortOrderRepository): GetOthersSortOrder =
         DefaultGetOthersSortOrder(sortOrderRepository)
-
-    /**
-     * Provide the GetLinksSortOrder implementation
-     */
-    @Provides
-    fun provideGetLinksSortOrder(sortOrderRepository: SortOrderRepository): GetLinksSortOrderUseCase =
-        GetLinksSortOrderUseCase(sortOrderRepository)
 
     /**
      * Provide the GetOfflineSortOrder implementation

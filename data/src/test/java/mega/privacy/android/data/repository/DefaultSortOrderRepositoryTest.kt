@@ -8,13 +8,18 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.SortOrderMapper
+import mega.privacy.android.data.mapper.SortOrderMapperImpl
 import mega.privacy.android.domain.entity.SortOrder
 import nz.mega.sdk.MegaApiJava
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -324,4 +329,36 @@ internal class DefaultSortOrderRepositoryTest {
                 verify(megaLocalStorageGateway, atLeastOnce()).getLinksSortOrder()
             }
         }
+
+    @ParameterizedTest(name = "order {0}")
+    @EnumSource(
+        value = SortOrder::class,
+        names = [
+            "ORDER_LINK_CREATION_ASC",
+            "ORDER_LINK_CREATION_DESC",
+            "ORDER_SHARE_CREATION_ASC",
+            "ORDER_SHARE_CREATION_DESC",
+        ],
+    )
+    fun `test that getOthersSortOrder returns the stored order when setOthersSortOrder stores a link or share creation order`(
+        order: SortOrder,
+    ) = runTest {
+        var storedOrder = MegaApiJava.ORDER_DEFAULT_ASC
+        val gateway = mock<MegaLocalStorageGateway> {
+            onBlocking { setOthersSortOrder(any()) } doAnswer {
+                storedOrder = it.getArgument(0)
+            }
+            onBlocking { getOthersSortOrder() } doAnswer { storedOrder }
+        }
+        val repository = DefaultSortOrderRepository(
+            ioDispatcher = UnconfinedTestDispatcher(),
+            megaLocalStorageGateway = gateway,
+            sortOrderMapper = SortOrderMapperImpl(),
+            sortOrderIntMapper = SortOrderIntMapper(),
+        )
+
+        repository.setOthersSortOrder(order)
+
+        assertThat(repository.getOthersSortOrder()).isEqualTo(order)
+    }
 }

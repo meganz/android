@@ -35,7 +35,9 @@ class SortOrderMapperTest {
         MegaApiJava.ORDER_FAV_ASC to SortOrder.ORDER_FAV_ASC,
         MegaApiJava.ORDER_FAV_DESC to SortOrder.ORDER_FAV_DESC,
         MegaApiJava.ORDER_MEDIATS_ASC to SortOrder.ORDER_MEDIATS_ASC,
-        MegaApiJava.ORDER_MEDIATS_DESC to SortOrder.ORDER_MEDIATS_DESC
+        MegaApiJava.ORDER_MEDIATS_DESC to SortOrder.ORDER_MEDIATS_DESC,
+        MegaApiJava.ORDER_SHARE_CREATION_ASC to SortOrder.ORDER_SHARE_CREATION_ASC,
+        MegaApiJava.ORDER_SHARE_CREATION_DESC to SortOrder.ORDER_SHARE_CREATION_DESC,
     )
 
     @Test

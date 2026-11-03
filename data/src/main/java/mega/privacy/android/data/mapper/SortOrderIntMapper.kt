@@ -38,6 +38,8 @@ class SortOrderIntMapper @Inject constructor() {
         SortOrder.ORDER_FAV_DESC -> MegaApiJava.ORDER_FAV_DESC
         SortOrder.ORDER_MEDIATS_ASC -> MegaApiJava.ORDER_MEDIATS_ASC
         SortOrder.ORDER_MEDIATS_DESC -> MegaApiJava.ORDER_MEDIATS_DESC
+        SortOrder.ORDER_SHARE_CREATION_ASC -> MegaApiJava.ORDER_SHARE_CREATION_ASC
+        SortOrder.ORDER_SHARE_CREATION_DESC -> MegaApiJava.ORDER_SHARE_CREATION_DESC
     }
 
     private fun SortOrderSource.isOutgoingShares(): Boolean =

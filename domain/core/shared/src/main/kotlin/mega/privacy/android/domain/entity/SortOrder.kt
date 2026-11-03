@@ -93,5 +93,19 @@ enum class SortOrder {
      * Sorts by media capture timestamp, newest first. Only meaningful for media nodes — the
      * timestamp is 0 for everything else.
      */
-    ORDER_MEDIATS_DESC
+    ORDER_MEDIATS_DESC,
+
+    /**
+     * Order ORDER_SHARE_CREATION_ASC refers to MegaApiJava.ORDER_SHARE_CREATION_ASC
+     *
+     * Sorts outgoing shares by the date that the share was created, oldest first.
+     */
+    ORDER_SHARE_CREATION_ASC,
+
+    /**
+     * Order ORDER_SHARE_CREATION_DESC refers to MegaApiJava.ORDER_SHARE_CREATION_DESC
+     *
+     * Sorts outgoing shares by the date that the share was created, newest first.
+     */
+    ORDER_SHARE_CREATION_DESC,
 }

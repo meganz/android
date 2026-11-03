@@ -3,39 +3,85 @@ package mega.privacy.android.domain.usecase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.repository.SortOrderRepository
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class GetLinksSortOrderUseCaseTest {
     lateinit var underTest: GetLinksSortOrderUseCase
     private val sortOrderRepository = mock<SortOrderRepository>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
 
     @BeforeAll
     fun setUp() {
-        underTest = GetLinksSortOrderUseCase(sortOrderRepository)
+        underTest = GetLinksSortOrderUseCase(
+            sortOrderRepository = sortOrderRepository,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+        )
     }
 
     @BeforeEach
-    fun resetMocks() = reset(sortOrderRepository)
+    fun resetMocks() = reset(sortOrderRepository, getFeatureFlagValueUseCase)
 
-    @Test
-    fun `test that default value is returned when repository returns null`() = runTest {
-        val expected = SortOrder.ORDER_DEFAULT_ASC
-        whenever(sortOrderRepository.getLinksSortOrder()).thenReturn(null)
-        assertThat(underTest()).isEqualTo(expected)
+    private suspend fun stubSharedItemsSortOrderFlag(enabled: Boolean) {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder)).thenReturn(enabled)
     }
 
     @Test
-    fun `test that returned value matches when repository returns non null value`() = runTest {
-        val expected = SortOrder.ORDER_CREATION_ASC
-        whenever(sortOrderRepository.getLinksSortOrder()).thenReturn(expected)
-        assertThat(underTest()).isEqualTo(expected)
+    fun `test that invoke returns the default order when the flag is disabled and no links order is stored`() =
+        runTest {
+            stubSharedItemsSortOrderFlag(false)
+            whenever(sortOrderRepository.getLinksSortOrder()).thenReturn(null)
+
+            assertThat(underTest()).isEqualTo(SortOrder.ORDER_DEFAULT_ASC)
+        }
+
+    @Test
+    fun `test that invoke returns the links order when the flag is disabled`() = runTest {
+        stubSharedItemsSortOrderFlag(false)
+        whenever(sortOrderRepository.getLinksSortOrder())
+            .thenReturn(SortOrder.ORDER_LINK_CREATION_ASC)
+
+        assertThat(underTest()).isEqualTo(SortOrder.ORDER_LINK_CREATION_ASC)
     }
+
+    @Test
+    fun `test that invoke does not read the others order when the flag is disabled`() = runTest {
+        stubSharedItemsSortOrderFlag(false)
+        whenever(sortOrderRepository.getLinksSortOrder()).thenReturn(SortOrder.ORDER_SIZE_ASC)
+
+        underTest()
+
+        verify(sortOrderRepository, never()).getOthersSortOrder()
+    }
+
+    @Test
+    fun `test that invoke returns the others order when the flag is enabled`() = runTest {
+        stubSharedItemsSortOrderFlag(true)
+        whenever(sortOrderRepository.getOthersSortOrder())
+            .thenReturn(SortOrder.ORDER_LINK_CREATION_DESC)
+        whenever(sortOrderRepository.getLinksSortOrder()).thenReturn(SortOrder.ORDER_SIZE_ASC)
+
+        assertThat(underTest()).isEqualTo(SortOrder.ORDER_LINK_CREATION_DESC)
+    }
+
+    @Test
+    fun `test that invoke returns the default order when the flag is enabled and no others order is stored`() =
+        runTest {
+            stubSharedItemsSortOrderFlag(true)
+            whenever(sortOrderRepository.getOthersSortOrder()).thenReturn(null)
+            whenever(sortOrderRepository.getLinksSortOrder()).thenReturn(SortOrder.ORDER_SIZE_ASC)
+
+            assertThat(underTest()).isEqualTo(SortOrder.ORDER_DEFAULT_ASC)
+        }
 }

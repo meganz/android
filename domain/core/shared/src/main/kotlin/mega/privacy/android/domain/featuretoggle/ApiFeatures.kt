@@ -553,6 +553,17 @@ enum class ApiFeatures(
         experimentName = "anset",
         description = "Enable the Compose implementation of the settings screens",
         defaultValue = false,
+    ),
+
+    /**
+     * The Incoming shares, Outgoing shares and Links tabs use one stored sort order, the Shared
+     * Items order, which is separate from the Cloud Drive order. The incoming shares order becomes
+     * the Shared Items order, so that users keep the order that they selected for incoming shares.
+     */
+    SharedItemsSortOrder(
+        experimentName = "ashso",
+        description = "Use one sort order for the Incoming shares, Outgoing shares and Links tabs",
+        defaultValue = false,
     );
 
     companion object : FeatureFlagValueProvider {
