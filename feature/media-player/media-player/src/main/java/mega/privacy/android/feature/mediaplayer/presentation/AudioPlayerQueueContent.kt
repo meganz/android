@@ -203,6 +203,9 @@ private fun QueueContent(
         // Dragging is timeline reordering; under shuffle the displayed order is the playback
         // order, which Media3 cannot reorder directly, so dragging is disabled.
         dragEnabled = { it is QueueRowModel.Track && !uiState.isShuffleEnabled },
+        // Modifier.animateItem() leaves the rows unpainted after a fast fling at the end of the
+        // list in landscape. See AND-25785.
+        itemAnimationEnabled = false,
     ) { row ->
         when (row) {
             QueueRowModel.ContinuousPlayback -> ContinuousPlaybackRow(
