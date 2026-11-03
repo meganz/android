@@ -17,6 +17,8 @@ Under `mega.privacy.android.feature.auth`, the same layout as the other feature 
 - `presentation/login/extensions/` — the string resource of each `LoginError`.
 - `presentation/accountswitch/view/` — `SwitchAccountBottomSheet`, a stateless sheet that receives the accounts, the current account handle and the callbacks as parameters.
 - `presentation/accountswitch/model/` — `RegisteredAccountItem`, the UI model of one account row.
+- `presentation/addaccount/` — the add account login screen: `AddAccountLoginViewModel` and the `addAccountLoginScreen` entry, which shows `NewLoginView`.
+- `navigation/` — `AuthFeatureGraph`, which registers the entries of this module. `di/` — `AuthModule`, which provides it as a `FeatureDestination`.
 
 ## Rules
 - Views receive the state and the callbacks as parameters. The `LoginViewModel` of `:app` stays in `:app`, because the whole login graph (tour, create account, confirm email) shares it.

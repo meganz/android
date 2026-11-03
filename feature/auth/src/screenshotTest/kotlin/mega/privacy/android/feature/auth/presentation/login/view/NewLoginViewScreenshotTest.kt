@@ -10,8 +10,8 @@ import mega.privacy.android.feature.auth.presentation.login.model.LoginViewState
 import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
 
 /**
- * Screenshot tests for [NewLoginView], covering the login form, the empty field errors and the
- * 2FA step after a wrong code.
+ * Screenshot tests for [NewLoginView], covering the login form, the empty field errors, the
+ * 2FA step after a wrong code and the add account mode without the sign-up link.
  */
 class NewLoginViewScreenshotTest {
 
@@ -53,8 +53,21 @@ class NewLoginViewScreenshotTest {
         )
     }
 
+    @PreviewTest
+    @CombinedThemePreviews
     @Composable
-    private fun Content(state: LoginViewState) {
+    fun NewLoginViewAddAccount() {
+        Content(
+            state = LoginViewState(isLoginRequired = true),
+            onCreateAccount = null,
+        )
+    }
+
+    @Composable
+    private fun Content(
+        state: LoginViewState,
+        onCreateAccount: (() -> Unit)? = {},
+    ) {
         AndroidThemeForPreviews {
             NewLoginView(
                 state = state,
@@ -62,7 +75,7 @@ class NewLoginViewScreenshotTest {
                 onPasswordChanged = {},
                 onLoginClicked = {},
                 onForgotPassword = {},
-                onCreateAccount = {},
+                onCreateAccount = onCreateAccount,
                 onChangeApiServer = {},
                 onSnackbarMessageConsumed = {},
                 on2FAChanged = {},

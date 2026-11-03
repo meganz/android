@@ -31,6 +31,7 @@ class NewLoginViewTest {
         state: LoginViewState = LoginViewState(),
         onLoginClicked: () -> Unit = { },
         onForgotPassword: () -> Unit = { },
+        onCreateAccount: (() -> Unit)? = { },
         stopLogin: () -> Unit = { },
     ) {
         composeRule.setContent {
@@ -40,7 +41,7 @@ class NewLoginViewTest {
                 onPasswordChanged = {},
                 onLoginClicked = onLoginClicked,
                 onForgotPassword = onForgotPassword,
-                onCreateAccount = {},
+                onCreateAccount = onCreateAccount,
                 onChangeApiServer = {},
                 onSnackbarMessageConsumed = {},
                 on2FAChanged = {},
@@ -75,6 +76,16 @@ class NewLoginViewTest {
         composeRule.onNodeWithTag(LoginTestTags.SIGN_UP_BUTTON)
             .assertExists()
         composeRule.onNodeWithTag(LoginTestTags.FORGOT_PASSWORD_BUTTON)
+            .assertExists()
+    }
+
+    @Test
+    fun `test that the sign-up link is not shown when onCreateAccount is null`() {
+        setupRule(state = stateWithLoginRequired, onCreateAccount = null)
+
+        composeRule.onNodeWithTag(LoginTestTags.SIGN_UP_BUTTON)
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag(LoginTestTags.LOGIN_BUTTON)
             .assertExists()
     }
 

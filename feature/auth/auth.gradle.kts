@@ -1,6 +1,7 @@
 plugins {
     alias(convention.plugins.mega.android.library)
     alias(convention.plugins.mega.android.library.compose)
+    alias(convention.plugins.mega.android.hilt)
     alias(plugin.plugins.compose.screenshot)
     id("kotlin-parcelize")
 }
@@ -24,9 +25,11 @@ dependencies {
     lintChecks(project(":lint"))
 
     implementation(project(":core:analytics:analytics-tracker"))
+    implementation(project(":core:coroutine"))
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:ui-components:shared-components"))
     implementation(project(":domain:core:shared"))
+    implementation(project(":navigation"))
     implementation(project(":resources:icon-pack"))
     implementation(project(":resources:string-resources"))
     implementation(project(":shared:account"))
@@ -38,6 +41,10 @@ dependencies {
     implementation(platform(androidx.compose.bom))
     implementation(androidx.bundles.compose.bom)
     implementation(androidx.material3)
+    implementation(androidx.navigation3.runtime)
+    implementation(androidx.hilt.navigation)
+    implementation(androidx.lifecycle.viewmodel)
+    implementation(androidx.lifecycle.runtime.compose)
 
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))

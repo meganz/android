@@ -105,8 +105,8 @@ fun RequireLogin(
     onPasswordChanged: (String) -> Unit,
     onLoginClicked: () -> Unit,
     onForgotPassword: () -> Unit,
-    onCreateAccount: () -> Unit,
-    onChangeApiServer: () -> Unit,
+    onCreateAccount: (() -> Unit)?,
+    onChangeApiServer: (() -> Unit)?,
     onResendVerificationEmail: () -> Unit,
     onResetAccountBlockedEvent: () -> Unit,
     onResetResendVerificationEmailEvent: () -> Unit,
@@ -228,16 +228,20 @@ fun RequireLogin(
             MegaText(
                 modifier = Modifier
                     .wrapContentSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures(onPress = {
-                            val downTime = System.currentTimeMillis()
-                            tryAwaitRelease()
-                            val upTime = System.currentTimeMillis()
-                            if (upTime - downTime >= LONG_PRESS_DELAY) {
-                                onChangeApiServer()
+                    .then(
+                        onChangeApiServer?.let { changeApiServer ->
+                            Modifier.pointerInput(Unit) {
+                                detectTapGestures(onPress = {
+                                    val downTime = System.currentTimeMillis()
+                                    tryAwaitRelease()
+                                    val upTime = System.currentTimeMillis()
+                                    if (upTime - downTime >= LONG_PRESS_DELAY) {
+                                        changeApiServer()
+                                    }
+                                })
                             }
-                        })
-                    }
+                        } ?: Modifier
+                    )
                     .padding(start = 16.dp, end = 16.dp)
                     .align(Alignment.CenterHorizontally),
                 text = stringResource(R.string.login_page_title),
@@ -388,36 +392,40 @@ fun RequireLogin(
                 },
             )
 
-            LinkSpannedText(
-                modifier = Modifier
-                    .testTag(LoginTestTags.SIGN_UP_BUTTON)
-                    .wrapContentSize()
-                    .align(Alignment.CenterHorizontally)
-                    .padding(
-                        top = 40.dp,
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = 16.dp
-                    )
-                    .imePadding(),
-                value = stringResource(R.string.login_page_sign_up_action_footer_text),
-                spanStyles = hashMapOf(
-                    SpanIndicator('A') to SpanStyleWithAnnotation(
-                        MegaSpanStyle.LinkColorStyle(
-                            SpanStyle(),
-                            LinkColor.Primary
-                        ),
-                        stringResource(R.string.login_page_sign_up_action_footer_text)
-                            .substringAfter("[A]")
-                            .substringBefore("[/A]")
-                    )
-                ),
-                baseStyle = AppTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center),
-                onAnnotationClick = {
-                    Analytics.tracker.trackEvent(SignUpButtonOnLoginPagePressedEvent)
-                    onCreateAccount()
-                }
-            )
+            if (onCreateAccount != null) {
+                LinkSpannedText(
+                    modifier = Modifier
+                        .testTag(LoginTestTags.SIGN_UP_BUTTON)
+                        .wrapContentSize()
+                        .align(Alignment.CenterHorizontally)
+                        .padding(
+                            top = 40.dp,
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = 16.dp
+                        )
+                        .imePadding(),
+                    value = stringResource(R.string.login_page_sign_up_action_footer_text),
+                    spanStyles = hashMapOf(
+                        SpanIndicator('A') to SpanStyleWithAnnotation(
+                            MegaSpanStyle.LinkColorStyle(
+                                SpanStyle(),
+                                LinkColor.Primary
+                            ),
+                            stringResource(R.string.login_page_sign_up_action_footer_text)
+                                .substringAfter("[A]")
+                                .substringBefore("[/A]")
+                        )
+                    ),
+                    baseStyle = AppTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center),
+                    onAnnotationClick = {
+                        Analytics.tracker.trackEvent(SignUpButtonOnLoginPagePressedEvent)
+                        onCreateAccount()
+                    }
+                )
+            } else {
+                Spacer(modifier = Modifier.imePadding())
+            }
 
             accountBlockedEvent?.let {
                 if (it.type == AccountBlockedType.TOS_COPYRIGHT || it.type == AccountBlockedType.TOS_NON_COPYRIGHT || it.type == AccountBlockedType.SUBUSER_DISABLED) {

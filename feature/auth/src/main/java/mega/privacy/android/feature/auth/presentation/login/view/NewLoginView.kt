@@ -60,8 +60,9 @@ import mega.privacy.mobile.analytics.event.LoginHelpButtonPressedEvent
  * @param onPasswordChanged         Action when the typed password changes.
  * @param onLoginClicked            Action when Login is pressed.
  * @param onForgotPassword          Action when Forgot password is pressed.
- * @param onCreateAccount           Action when Create account is pressed.
+ * @param onCreateAccount           Action when Create account is pressed. Null hides the sign-up link.
  * @param onChangeApiServer         Action when the title is long pressed to change the API server.
+ *                                  Null disables the long press.
  * @param onSnackbarMessageConsumed Action when the snackbar message was consumed.
  * @param on2FAChanged              Action when a 2FA code was pasted.
  * @param onLostAuthenticatorDevice Action when Lost authenticator device is pressed.
@@ -76,8 +77,8 @@ fun NewLoginView(
     onPasswordChanged: (String) -> Unit,
     onLoginClicked: () -> Unit,
     onForgotPassword: () -> Unit,
-    onCreateAccount: () -> Unit,
-    onChangeApiServer: () -> Unit,
+    onCreateAccount: (() -> Unit)?,
+    onChangeApiServer: (() -> Unit)?,
     onSnackbarMessageConsumed: () -> Unit,
     on2FAChanged: (String) -> Unit,
     onLostAuthenticatorDevice: () -> Unit,
