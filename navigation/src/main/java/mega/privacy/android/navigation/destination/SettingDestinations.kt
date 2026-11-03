@@ -45,6 +45,9 @@ data object SettingsCameraUploadsNavKey : SettingsNavKey
 data object SyncSettingsNavKey : NavKey, Parcelable
 
 @Serializable
+data object PasscodeSettingsNavKey : NoNodeNavKey
+
+@Serializable
 data object TransfersSettingsNavKey : NavKey
 
 @Serializable

@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":core:analytics:analytics-tracker"))
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:coroutine"))
+    implementation(project(":navigation"))
     implementation(project(":resources:string-resources"))
     implementation(lib.logging.timber)
     implementation(lib.mega.analytics)

@@ -45,6 +45,7 @@ import mega.privacy.android.app.presentation.offline.offlinefileinfocompose.offl
 import mega.privacy.android.app.presentation.photos.mediadiscovery.navigation.mediaDiscoveryLegacyDestination
 import mega.privacy.android.app.presentation.settings.cookieSettingsNavigationDestination
 import mega.privacy.android.app.presentation.settings.exportrecoverykey.legacyExportRecoveryKeyScreen
+import mega.privacy.android.app.presentation.settings.passcode.passcodeSettingsNavigationDestination
 import mega.privacy.android.app.presentation.settings.startscreen.startScreenPreferenceScreen
 import mega.privacy.android.app.main.versionsFileScreen
 import mega.privacy.android.app.presentation.tags.tagsScreen
@@ -87,6 +88,7 @@ class LegacyCoreActivityFeatureGraph(
                 snackbarEventQueue = snackbarEventQueue,
             )
             cookieSettingsNavigationDestination(navigationHandler::back)
+            passcodeSettingsNavigationDestination(navigationHandler::back)
             startScreenPreferenceScreen(navigationHandler::back)
             contactsListDestination(navigationHandler)
             addContactsDestination(navigationHandler)
