@@ -1,11 +1,16 @@
 package mega.privacy.android.feature.chat.components.message.management
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -14,10 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.icon.pack.IconPack
 
 /**
  * Centred text of a chat management message, for example "Ann added Bob to this group chat".
@@ -31,12 +39,15 @@ import mega.android.core.ui.tokens.theme.DSTokens
  * component can find the arguments in the text.
  * @param arguments The values of the placeholders of [template], in placeholder order.
  * @param modifier [Modifier]
+ * @param icon An optional icon before the text, for example the outcome of a call. The icon has
+ * no content description, because the text tells the same information.
  */
 @Composable
 fun ChatManagementMessage(
     template: String,
     arguments: List<String>,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     val argumentColor = DSTokens.colors.text.primary
     val text = remember(template, arguments, argumentColor) {
@@ -46,16 +57,44 @@ fun ChatManagementMessage(
             argumentStyle = SpanStyle(color = argumentColor, fontWeight = FontWeight.SemiBold),
         )
     }
-    Text(
-        text = text,
-        style = AppTheme.typography.bodyMedium,
-        color = DSTokens.colors.text.secondary,
-        textAlign = TextAlign.Center,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .testTag(CHAT_MANAGEMENT_MESSAGE_TAG),
-    )
+    if (icon == null) {
+        Text(
+            text = text,
+            style = AppTheme.typography.bodyMedium,
+            color = DSTokens.colors.text.secondary,
+            textAlign = TextAlign.Center,
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .testTag(CHAT_MANAGEMENT_MESSAGE_TAG),
+        )
+    } else {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            MegaIcon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = IconColor.Secondary,
+                modifier = Modifier
+                    .size(16.dp)
+                    .testTag(CHAT_MANAGEMENT_MESSAGE_ICON_TAG),
+            )
+            Text(
+                text = text,
+                style = AppTheme.typography.bodyMedium,
+                color = DSTokens.colors.text.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .testTag(CHAT_MANAGEMENT_MESSAGE_TAG),
+            )
+        }
+    }
 }
 
 /**
@@ -106,7 +145,24 @@ private fun ChatManagementMessagePreview() {
     }
 }
 
+@CombinedThemePreviews
+@Composable
+private fun ChatManagementMessageWithIconPreview() {
+    AndroidThemeForPreviews {
+        ChatManagementMessage(
+            template = "Call ended. Duration: %1\$s",
+            arguments = listOf("1 hour, 2 minutes"),
+            icon = IconPack.Medium.Thin.Outline.Phone02,
+        )
+    }
+}
+
 /**
  * Test tag for the text of a chat management message.
  */
 const val CHAT_MANAGEMENT_MESSAGE_TAG = "chat_management_message:text"
+
+/**
+ * Test tag for the icon of a chat management message.
+ */
+const val CHAT_MANAGEMENT_MESSAGE_ICON_TAG = "chat_management_message:icon"

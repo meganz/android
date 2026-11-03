@@ -135,6 +135,11 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMoveImageVe
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePauseImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePen2ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePhone01ImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePhone02ImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePhoneMissedImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePhoneOffImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePhoneSlashCircleImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePhoneXImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePinImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePinOffImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePlayImageVector
@@ -627,6 +632,21 @@ public object IconPack : IconPackInterface {
 
                 override val Phone01: ImageVector by
                         lazy { createMediumThinOutlinePhone01ImageVector() }
+
+                override val Phone02: ImageVector by
+                        lazy { createMediumThinOutlinePhone02ImageVector() }
+
+                override val PhoneMissed: ImageVector by
+                        lazy { createMediumThinOutlinePhoneMissedImageVector() }
+
+                override val PhoneOff: ImageVector by
+                        lazy { createMediumThinOutlinePhoneOffImageVector() }
+
+                override val PhoneSlashCircle: ImageVector by
+                        lazy { createMediumThinOutlinePhoneSlashCircleImageVector() }
+
+                override val PhoneX: ImageVector by
+                        lazy { createMediumThinOutlinePhoneXImageVector() }
 
                 override val Pin: ImageVector by lazy { createMediumThinOutlinePinImageVector() }
 

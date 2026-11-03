@@ -60,6 +60,27 @@ class CallMessageRowScreenshotTest {
         Row(message = callEnded(ChatMessageTermCode.NO_ANSWER))
     }
 
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun CallMessageRowRejectedCall() {
+        Row(message = callEnded(ChatMessageTermCode.REJECTED))
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun CallMessageRowFailedCall() {
+        Row(message = callEnded(ChatMessageTermCode.FAILED))
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun CallMessageRowCancelledCall() {
+        Row(message = callEnded(ChatMessageTermCode.CANCELLED, isMine = true))
+    }
+
     @Composable
     private fun Row(message: ManagementMessage, isOneToOneChat: Boolean = true) {
         AndroidThemeForPreviews {
@@ -100,13 +121,14 @@ class CallMessageRowScreenshotTest {
     private fun callEnded(
         termCode: ChatMessageTermCode,
         duration: Duration = Duration.ZERO,
+        isMine: Boolean = false,
     ) = CallEndedMessage(
         chatId = 1L,
         msgId = 2L,
         time = 0L,
         isDeletable = false,
         isEditable = false,
-        isMine = false,
+        isMine = isMine,
         userHandle = 1L,
         reactions = emptyList(),
         status = ChatMessageStatus.SEEN,

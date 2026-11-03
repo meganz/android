@@ -3,6 +3,7 @@ package mega.privacy.android.feature.chat.room.view.row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
@@ -10,13 +11,15 @@ import mega.privacy.android.domain.entity.chat.ChatMessageStatus
 import mega.privacy.android.domain.entity.chat.ChatMessageTermCode
 import mega.privacy.android.domain.entity.chat.messages.management.CallEndedMessage
 import mega.privacy.android.domain.entity.chat.messages.management.CallStartedMessage
+import mega.privacy.android.domain.entity.chat.messages.management.ManagementMessage
 import mega.privacy.android.feature.chat.room.model.ChatMessageItem
+import mega.privacy.android.icon.pack.IconPack
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * Shows a message that the chat creates for a call: the call started, or the call ended with
- * its duration or the reason why it ended.
+ * its duration or the reason why it ended. An icon before the text shows the outcome of the call.
  *
  * The row has no avatar and cannot be selected. The row shows nothing for a message that is not
  * a call message.
@@ -38,18 +41,15 @@ fun CallMessageRow(
     callbacks: ChatMessageRowCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    val (template, arguments) = when (val message = item.message) {
-        is CallStartedMessage -> texts.callStarted to emptyList()
-        is CallEndedMessage -> callEndedText(message, isOneToOneChat, texts)
-        else -> return
-    }
+    val content = callMessageContent(item.message, isOneToOneChat, texts) ?: return
     ManagementMessageRowFrame(
         item = item,
-        template = template,
-        arguments = arguments,
+        template = content.template,
+        arguments = content.arguments,
         isSelectMode = isSelectMode,
         callbacks = callbacks,
         modifier = modifier,
+        icon = content.icon,
     )
 }
 
@@ -87,28 +87,81 @@ data class CallMessageTexts(
     val seconds: (Int) -> String,
 )
 
-private fun callEndedText(
+/**
+ * The text and the icon of a call message.
+ *
+ * @property template The text, with a `%1$s` placeholder for the duration when [arguments] has it.
+ * @property arguments The duration of the call, if the text shows it.
+ * @property icon The icon of the outcome of the call.
+ */
+internal data class CallMessageContent(
+    val template: String,
+    val arguments: List<String>,
+    val icon: ImageVector,
+)
+
+/**
+ * Returns the text and the icon of [message], or null if [message] is not a call message.
+ *
+ * A call of another user that the current user did not answer or that the other user cancelled
+ * shows the missed call text, so it also shows the missed call icon.
+ */
+internal fun callMessageContent(
+    message: ManagementMessage,
+    isOneToOneChat: Boolean,
+    texts: CallMessageTexts,
+): CallMessageContent? = when (message) {
+    is CallStartedMessage -> CallMessageContent(
+        template = texts.callStarted,
+        arguments = emptyList(),
+        icon = IconPack.Medium.Thin.Outline.Phone01,
+    )
+
+    is CallEndedMessage -> callEndedContent(message, isOneToOneChat, texts)
+    else -> null
+}
+
+private fun callEndedContent(
     message: CallEndedMessage,
     isOneToOneChat: Boolean,
     texts: CallMessageTexts,
-): Pair<String, List<String>> = when (message.termCode) {
-    ChatMessageTermCode.ENDED, ChatMessageTermCode.BY_MODERATOR -> when {
-        isOneToOneChat -> texts.callEndedTemplate to
-                listOf(durationText(message.duration, texts))
+): CallMessageContent {
+    val icons = IconPack.Medium.Thin.Outline
+    return when (message.termCode) {
+        ChatMessageTermCode.ENDED, ChatMessageTermCode.BY_MODERATOR -> when {
+            isOneToOneChat -> CallMessageContent(
+                template = texts.callEndedTemplate,
+                arguments = listOf(durationText(message.duration, texts)),
+                icon = icons.Phone02,
+            )
 
-        message.duration.isPositive() -> texts.groupCallEndedTemplate to
-                listOf(durationText(message.duration, texts))
+            message.duration.isPositive() -> CallMessageContent(
+                template = texts.groupCallEndedTemplate,
+                arguments = listOf(durationText(message.duration, texts)),
+                icon = icons.Phone02,
+            )
 
-        else -> texts.groupCallEnded to emptyList()
+            else -> CallMessageContent(texts.groupCallEnded, emptyList(), icons.Phone02)
+        }
+
+        ChatMessageTermCode.REJECTED ->
+            CallMessageContent(texts.callRejected, emptyList(), icons.PhoneSlashCircle)
+
+        ChatMessageTermCode.NO_ANSWER -> if (message.isMine) {
+            CallMessageContent(texts.callNotAnswered, emptyList(), icons.PhoneMissed)
+        } else {
+            CallMessageContent(texts.callMissed, emptyList(), icons.PhoneMissed)
+        }
+
+        ChatMessageTermCode.FAILED ->
+            CallMessageContent(texts.callFailed, emptyList(), icons.PhoneX)
+
+        ChatMessageTermCode.CANCELLED -> if (message.isMine) {
+            CallMessageContent(texts.callCancelled, emptyList(), icons.PhoneOff)
+        } else {
+            CallMessageContent(texts.callMissed, emptyList(), icons.PhoneMissed)
+        }
     }
-
-    ChatMessageTermCode.REJECTED -> texts.callRejected to emptyList()
-    ChatMessageTermCode.NO_ANSWER ->
-        (if (message.isMine) texts.callNotAnswered else texts.callMissed) to emptyList()
-
-    ChatMessageTermCode.FAILED -> texts.callFailed to emptyList()
-    ChatMessageTermCode.CANCELLED ->
-        (if (message.isMine) texts.callCancelled else texts.callMissed) to emptyList()
 }
 
 /**

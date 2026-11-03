@@ -3,6 +3,7 @@ package mega.privacy.android.feature.chat.room.view.row
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -91,6 +92,7 @@ fun ManagementMessageRow(
  * @param template The text of the message, with placeholders for [arguments]. See
  * [ChatManagementMessage].
  * @param arguments The values of the placeholders of [template], which the row emphasises.
+ * @param icon The icon before the text. Null if the message has no icon.
  */
 @Composable
 internal fun ManagementMessageRowFrame(
@@ -100,6 +102,7 @@ internal fun ManagementMessageRowFrame(
     isSelectMode: Boolean,
     callbacks: ChatMessageRowCallbacks,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     ChatMessageRow(
         item = item,
@@ -109,7 +112,7 @@ internal fun ManagementMessageRowFrame(
         callbacks = callbacks,
         modifier = modifier,
     ) {
-        ChatManagementMessage(template = template, arguments = arguments)
+        ChatManagementMessage(template = template, arguments = arguments, icon = icon)
     }
 }
 

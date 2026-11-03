@@ -5,7 +5,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
 import mega.privacy.android.domain.entity.chat.ChatMessageStatus
 import mega.privacy.android.domain.entity.chat.ChatMessageTermCode
@@ -13,8 +15,10 @@ import mega.privacy.android.domain.entity.chat.messages.management.CallEndedMess
 import mega.privacy.android.domain.entity.chat.messages.management.CallStartedMessage
 import mega.privacy.android.domain.entity.chat.messages.management.ManagementMessage
 import mega.privacy.android.domain.entity.chat.messages.management.TruncateHistoryMessage
+import mega.privacy.android.feature.chat.components.message.management.CHAT_MANAGEMENT_MESSAGE_ICON_TAG
 import mega.privacy.android.feature.chat.components.message.management.CHAT_MANAGEMENT_MESSAGE_TAG
 import mega.privacy.android.feature.chat.room.model.ChatMessageItem
+import mega.privacy.android.icon.pack.IconPack
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -171,6 +175,83 @@ class CallMessageRowTest {
 
         composeRule.onNodeWithTag(CHAT_MANAGEMENT_MESSAGE_TAG).assertDoesNotExist()
     }
+
+    @Test
+    fun `test that the row shows the outcome icon when the message is a call message`() {
+        setRow(callEnded(ChatMessageTermCode.ENDED, duration = 5.seconds))
+
+        composeRule.onNodeWithTag(CHAT_MANAGEMENT_MESSAGE_ICON_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that callMessageContent returns the phone icon when a call starts`() {
+        val message = CallStartedMessage(
+            chatId = 1L,
+            msgId = 2L,
+            time = 0L,
+            isDeletable = false,
+            isEditable = false,
+            isMine = false,
+            userHandle = 1L,
+            reactions = emptyList(),
+            status = ChatMessageStatus.SEEN,
+            content = null,
+        )
+
+        assertThat(iconOf(message)).isEqualTo(IconPack.Medium.Thin.Outline.Phone01)
+    }
+
+    @Test
+    fun `test that callMessageContent returns the ended icon when a call ends`() {
+        assertThat(iconOf(callEnded(ChatMessageTermCode.ENDED, duration = 5.seconds)))
+            .isEqualTo(IconPack.Medium.Thin.Outline.Phone02)
+    }
+
+    @Test
+    fun `test that callMessageContent returns the ended icon when a group call ends without a duration`() {
+        assertThat(iconOf(callEnded(ChatMessageTermCode.BY_MODERATOR), isOneToOneChat = false))
+            .isEqualTo(IconPack.Medium.Thin.Outline.Phone02)
+    }
+
+    @Test
+    fun `test that callMessageContent returns the rejected icon when the call is rejected`() {
+        assertThat(iconOf(callEnded(ChatMessageTermCode.REJECTED)))
+            .isEqualTo(IconPack.Medium.Thin.Outline.PhoneSlashCircle)
+    }
+
+    @Test
+    fun `test that callMessageContent returns the missed icon when nobody answers a call of the current user`() {
+        assertThat(iconOf(callEnded(ChatMessageTermCode.NO_ANSWER, isMine = true)))
+            .isEqualTo(IconPack.Medium.Thin.Outline.PhoneMissed)
+    }
+
+    @Test
+    fun `test that callMessageContent returns the missed icon when the current user does not answer a call`() {
+        assertThat(iconOf(callEnded(ChatMessageTermCode.NO_ANSWER, isMine = false)))
+            .isEqualTo(IconPack.Medium.Thin.Outline.PhoneMissed)
+    }
+
+    @Test
+    fun `test that callMessageContent returns the failed icon when the call fails`() {
+        assertThat(iconOf(callEnded(ChatMessageTermCode.FAILED)))
+            .isEqualTo(IconPack.Medium.Thin.Outline.PhoneX)
+    }
+
+    @Test
+    fun `test that callMessageContent returns the cancelled icon when the current user cancels the call`() {
+        assertThat(iconOf(callEnded(ChatMessageTermCode.CANCELLED, isMine = true)))
+            .isEqualTo(IconPack.Medium.Thin.Outline.PhoneOff)
+    }
+
+    @Test
+    fun `test that callMessageContent returns the missed icon when another user cancels the call`() {
+        assertThat(iconOf(callEnded(ChatMessageTermCode.CANCELLED, isMine = false)))
+            .isEqualTo(IconPack.Medium.Thin.Outline.PhoneMissed)
+    }
+
+    private fun iconOf(message: ManagementMessage, isOneToOneChat: Boolean = true): ImageVector? =
+        callMessageContent(message, isOneToOneChat, texts)?.icon
 
     private fun callEnded(
         termCode: ChatMessageTermCode,

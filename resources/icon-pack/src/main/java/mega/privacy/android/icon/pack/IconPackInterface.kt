@@ -236,6 +236,11 @@ interface IconPackInterface {
                 val Pause: ImageVector
                 val Pen2: ImageVector
                 val Phone01: ImageVector
+                val Phone02: ImageVector
+                val PhoneMissed: ImageVector
+                val PhoneOff: ImageVector
+                val PhoneSlashCircle: ImageVector
+                val PhoneX: ImageVector
                 val Pin: ImageVector
                 val PinOff: ImageVector
                 val Play: ImageVector
