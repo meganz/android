@@ -30,8 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.MegaScaffold
@@ -209,17 +207,6 @@ fun NewLoginView(
         }
     }
 }
-
-internal fun tabletScreenWidth(orientation: Int): Dp {
-    return when (orientation) {
-        Configuration.ORIENTATION_LANDSCAPE -> screenWidthTabletLandscape.dp
-        Configuration.ORIENTATION_PORTRAIT -> screenWidthTabletPortrait.dp
-        else -> screenWidthTabletPortrait.dp
-    }
-}
-
-internal const val screenWidthTabletPortrait = 348
-internal const val screenWidthTabletLandscape = 357
 
 internal object LoginTestTags {
     private const val LOGIN_SCREEN = "login_screen"

@@ -52,7 +52,7 @@ import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.app.presentation.login.confirmemail.model.ResendSignUpLinkError
 import mega.privacy.android.app.presentation.login.createaccount.CreateAccountViewModel.Companion.EMAIL_CHAR_LIMIT
-import mega.privacy.android.app.presentation.login.view.tabletScreenWidth
+import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
 import mega.privacy.android.shared.resources.R as sharedR
 
 @Composable

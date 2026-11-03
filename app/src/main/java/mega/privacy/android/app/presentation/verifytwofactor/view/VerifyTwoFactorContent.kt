@@ -34,12 +34,12 @@ import mega.android.core.ui.theme.devicetype.LocalDeviceType
 import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.app.R
-import mega.privacy.android.app.presentation.login.view.tabletScreenWidth
 import mega.privacy.android.app.presentation.verifytwofactor.model.VerifyTwoFactorUiState
 import mega.privacy.android.app.utils.Constants.CANCEL_ACCOUNT_2FA
 import mega.privacy.android.app.utils.Constants.CHANGE_MAIL_2FA
 import mega.privacy.android.app.utils.Constants.CHANGE_PASSWORD_2FA
 import mega.privacy.android.app.utils.Constants.DISABLE_2FA
+import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
 import mega.privacy.android.shared.original.core.ui.controls.appbar.AppBarType
 import mega.privacy.android.shared.original.core.ui.controls.appbar.MegaAppBar
 import mega.privacy.android.shared.original.core.ui.controls.layouts.MegaScaffold

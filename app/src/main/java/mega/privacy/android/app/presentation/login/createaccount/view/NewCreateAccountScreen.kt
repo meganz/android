@@ -104,8 +104,8 @@ import mega.privacy.android.app.presentation.login.createaccount.view.CreateAcco
 import mega.privacy.android.app.presentation.login.createaccount.view.CreateAccountTestTags.TERMS_CONDITION_CHECKBOX
 import mega.privacy.android.app.presentation.login.createaccount.view.CreateAccountTestTags.TOOLBAR
 import mega.privacy.android.app.presentation.login.model.LoginScreen
-import mega.privacy.android.app.presentation.login.view.tabletScreenWidth
 import mega.privacy.android.app.utils.Constants.TERMS_OF_SERVICE_URL
+import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
 import mega.privacy.android.domain.entity.changepassword.PasswordStrength
 import mega.privacy.android.domain.entity.login.EphemeralCredentials
 import mega.privacy.android.shared.resources.R as sharedR
