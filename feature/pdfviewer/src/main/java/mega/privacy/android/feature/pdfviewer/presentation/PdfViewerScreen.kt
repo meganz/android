@@ -48,7 +48,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.core.nodecomponents.action.SingleNodeActionHandler
 import mega.privacy.android.core.nodecomponents.components.selectionmode.SelectionModeBottomBar
 import mega.privacy.android.core.sharedcomponents.button.rememberDebouncedCallback
-import mega.privacy.android.feature.pdfviewer.presentation.components.ExternalFileBottomBar
+import mega.privacy.android.core.sharedcomponents.externalfile.ExternalFileBottomBar
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfPageIndicator
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfSearchResultsBar
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerContent

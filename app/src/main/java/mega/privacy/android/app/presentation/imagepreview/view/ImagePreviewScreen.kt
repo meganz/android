@@ -140,6 +140,7 @@ internal fun ImagePreviewScreen(
     onClickRemove: (ImageNode) -> Unit = {},
     onClickMoveToRubbishBin: (ImageNode) -> Unit = {},
     onClickAddToAlbum: (ImageNode) -> Unit = {},
+    onUploadToCloudDrive: (() -> Unit)? = null,
 ) {
     val viewState by viewModel.state.collectAsStateWithLifecycle()
 
@@ -321,6 +322,7 @@ internal fun ImagePreviewScreen(
                                 onClickGetLink = { onClickGetLink(imageNode) },
                                 onClickShare = { onClickShare(imageNode) },
                                 onClickMore = optionsSheetState::show,
+                                onClickSaveToMega = onUploadToCloudDrive,
                                 modifier = Modifier
                                     .navigationBarsLandscapePadding()
                                     .statusBarsPadding(),
@@ -775,6 +777,7 @@ private fun ImagePreviewTopBar(
     onClickShare: () -> Unit,
     onClickMore: () -> Unit,
     modifier: Modifier = Modifier,
+    onClickSaveToMega: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier.background(MaterialTheme.colors.white_alpha_070_grey_alpha_070),
@@ -894,6 +897,19 @@ private fun ImagePreviewTopBar(
                             contentDescription = null,
                             tint = MaterialTheme.colors.black_white,
                             modifier = Modifier.testTag(IMAGE_PREVIEW_APP_BAR_MANAGE_LINK),
+                        )
+                    }
+                }
+
+                if (onClickSaveToMega != null) {
+                    IconButton(onClick = onClickSaveToMega) {
+                        Icon(
+                            painter = rememberVectorPainter(IconPack.Medium.Thin.Outline.CloudUpload),
+                            contentDescription = stringResource(
+                                sharedR.string.photos_save_to_cloud_drive_button_text
+                            ),
+                            tint = MaterialTheme.colors.black_white,
+                            modifier = Modifier.testTag(IMAGE_PREVIEW_APP_BAR_SAVE_TO_MEGA),
                         )
                     }
                 }

@@ -37,6 +37,7 @@ import mega.privacy.android.app.presentation.documentscanner.dialogs.DiscardScan
 import mega.privacy.android.app.presentation.filelink.FileLinkDeepLinkHandler
 import mega.privacy.android.app.presentation.fingerprintauth.SecurityUpgradeDialogDestinations
 import mega.privacy.android.app.presentation.folderlink.FolderLinkDeepLinkHandler
+import mega.privacy.android.app.presentation.imagepreview.ImageExternalContentHandler
 import mega.privacy.android.app.presentation.login.LoginDeepLinkHandler
 import mega.privacy.android.app.presentation.login.createaccount.AccountInvitationDeepLinkHandler
 import mega.privacy.android.app.presentation.login.createaccount.CreateAccountDeepLinkHandler
@@ -163,6 +164,12 @@ internal class AppModule {
     fun provideOrderedDeepLinkHandlers(
         handlers: Set<@JvmSuppressWildcards DeepLinkHandler>,
     ): List<DeepLinkHandler> = handlers.sortedBy { it.priority }
+
+    @Provides
+    @IntoSet
+    fun provideImageExternalContentHandler(
+        handler: ImageExternalContentHandler,
+    ): ExternalContentHandler = handler
 
     @Provides
     fun provideOrderedExternalContentHandlers(

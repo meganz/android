@@ -416,6 +416,25 @@ data class AlbumGetLinkNavKey(val albumId: Long) : NavKey
 @Serializable
 data class AlbumGetMultipleLinksNavKey(val albumIds: Set<Long>) : NavKey
 
+/**
+ * Opens the image viewer for an image that another app sends to MEGA.
+ *
+ * The image has no MEGA node, so this destination opens without a session.
+ *
+ * @property localFilePath the path of the copy of the image in the app cache
+ * @property contentUri the uri that the other app sent; "Save to Cloud Drive" uploads from it,
+ * because the copy is in app private storage and an upload from there is rejected
+ * @property mimeType the MIME type of the image
+ */
+@Serializable
+data class ExternalImageViewerNavKey(
+    val localFilePath: String,
+    val contentUri: String,
+    val mimeType: String,
+) : NoSessionNavKey.Optional {
+    override fun toString() = "ExternalImageViewerNavKey(mimeType=$mimeType)"
+}
+
 @Serializable
 data class LegacyImageViewerNavKey(
     val nodeHandle: Long,

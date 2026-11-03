@@ -195,6 +195,11 @@ class NavKeyToStringTest {
         ContactSharedFoldersNavKey(email = SENSITIVE),
         CreateAccountNavKey(initialEmail = SENSITIVE),
         ManageChatHistoryNavKey(chatId = 1L, email = SENSITIVE),
+        ExternalImageViewerNavKey(
+            localFilePath = SENSITIVE,
+            contentUri = SENSITIVE,
+            mimeType = "image/png",
+        ),
     ).map { Arguments.of(it::class.simpleName, it) }.stream()
 
     private companion object {

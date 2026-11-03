@@ -202,6 +202,20 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <activity-alias
+            android:name=".appstate.MegaActivityExternalImage"
+            android:enabled="${externalImageOpenEnabled}"
+            android:exported="true"
+            android:targetActivity=".appstate.MegaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
         <activity
             android:name=".activities.WebViewActivity"
             android:configChanges="orientation|screenSize"

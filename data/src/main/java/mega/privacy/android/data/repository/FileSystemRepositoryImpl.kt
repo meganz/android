@@ -240,8 +240,9 @@ internal class FileSystemRepositoryImpl @Inject constructor(
         }
 
     override suspend fun deleteFolderAndItsFiles(path: String) {
-        val file = File(path)
-        fileGateway.deleteFolderAndSubFolders(file)
+        withContext(ioDispatcher) {
+            fileGateway.deleteFolderAndSubFolders(File(path))
+        }
     }
 
     override suspend fun getOfflineFolder(): File =

@@ -1,4 +1,4 @@
-package mega.privacy.android.feature.pdfviewer.presentation.components
+package mega.privacy.android.core.sharedcomponents.externalfile
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,14 +18,14 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
- * Bottom bar shown when the PDF was opened from an external intent. Exposes the upload-to-Cloud
- * action. Overlays the page and applies its own [navigationBarsPadding].
+ * Bottom bar shown when a viewer opens a file that another app sent to MEGA. Exposes the
+ * upload-to-Cloud-Drive action. Overlays the content and applies its own [navigationBarsPadding].
  *
  * @param onUploadToCloudDrive Callback invoked when the upload button is pressed
  * @param modifier Modifier for the composable
  */
 @Composable
-internal fun ExternalFileBottomBar(
+fun ExternalFileBottomBar(
     onUploadToCloudDrive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
