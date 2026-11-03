@@ -4043,4 +4043,23 @@
     <string name="zip_browser_password_dialog_error_incorrect">كلمة مرور غير صحيحة</string>
     <string name="zip_browser_error_offline_description">تحقق من اتصال الإنترنت الخاص بك وحاول مرة أخرى</string>
     <string name="sync_card_status_scanning">جاري الفحص&#8230;</string>
+    <string name="edit_profile_recovery_key_title">مفتاح الإستعادة</string>
+    <string name="edit_profile_back_up_recovery_key_button">نسخ مفتاح الإستعادة احتياطياً</string>
+    <string name="edit_profile_logout_warning_offline">عند تسجيل الخروج، سيتم حذف الملفات من قسم غير متصل إلى الانترنت من جهازك.</string>
+    <string name="edit_profile_logout_warning_transfers">عند تسجيل الخروج، سيتم إلغاء عمليات تراسل المعطيات الجارية.</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">عند تسجيل الخروج، سيتم حذف الملفات من قسم ”غير متصل بالانترنت” من جهازك وسيتم إلغاء عمليات تراسل المعطيات الجارية.</string>
+    <string name="edit_profile_recovery_key_description">هل تتذكر كلمة المرور الخاصة بك؟\nلا يمكن لميغا MEGA إعادة تعيين كلمة المرور الخاصة بك إذا نسيتها.</string>
+    <string name="transfers_section_tab_title_completed_transfers">مكتمل</string>
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <string name="edit_profile_delete_photo_message">هل تريد حذف صورة ملفك الشخصي؟</string>
+    <string name="edit_profile_modify_phone_number_title">تعديل رقم الهاتف</string>
+    <string name="edit_profile_remove_phone_number_title">أزل رقم الهاتف</string>
+    <string name="edit_profile_remove_phone_number_message">سيؤدي هذا إلى إزالة رقم هاتفك المرتبط من حسابك. إذا اخترت لاحقاً إضافة رقم هاتف، فستتم مطالبتك بالتحقق منه.</string>
+    <string name="edit_profile_delete_photo_button">حذف</string>
+    <string name="edit_profile_modify_phone_number_message">ستؤدي هذه العملية إلى إزالة رقم هاتفك الحالي وبدء عملية ربط رقم هاتف جديد بحسابك.</string>
+    <string name="edit_profile_email_verification_title">توثيق عنوان البريد الإلكتروني</string>
+    <string name="edit_profile_email_verification_message">يجب التحقق من صحة عنوان بريدك الإلكتروني الجديد. تحقق من البريد الوارد لعنوان البريد الإلكتروني الجديد للمتابعة.</string>
+    <string name="edit_profile_email_already_in_use_message">عنوان البريد الإلكتروني مُستخدم بالفعل. أدخل عنوان بريد إلكتروني آخر.</string>
+    <string name="edit_profile_email_change_already_requested_message">لقد طلبت بالفعل رابط التأكيد لعنوان البريد الإلكتروني.</string>
 </resources>

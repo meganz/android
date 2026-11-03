@@ -3458,4 +3458,23 @@
     <string name="type_meeting_name">Întâlnirea lui %s</string>
     <string name="zip_browser_password_dialog_title">Introduceți parola</string>
     <string name="sync_card_status_scanning">Se scanează&#8230;</string>
+    <string name="edit_profile_recovery_key_title">Cheie de recuperare</string>
+    <string name="edit_profile_recovery_key_description">Îți mai aduci aminte parola?\nMEGA nu îți poate reseta parola dacă o uiți.</string>
+    <string name="edit_profile_back_up_recovery_key_button">Fă backup cheii de recuperare</string>
+    <string name="edit_profile_logout_warning_offline">Când vă deconectați, fișierele din secțiunea Offline vor fi șterse de pe dispozitiv.</string>
+    <string name="edit_profile_logout_warning_transfers">Când te deconectezi, transferurile în curs vor fi anulate.</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">Când vă deconectați, fișierele din secțiunea Offline vor fi șterse de pe dispozitiv și transferurile în curs vor fi anulate.</string>
+    <string name="transfers_section_tab_title_completed_transfers">Finalizate</string>
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <string name="edit_profile_delete_photo_message">Ștergeți fotografia de profil?</string>
+    <string name="edit_profile_delete_photo_button">Ștergeți</string>
+    <string name="edit_profile_modify_phone_number_title">Modifică numărul de telefon</string>
+    <string name="edit_profile_modify_phone_number_message">Această operație va elimina numărul dvs. de telefon curent și va începe procesul de asociere a unui nou număr de telefon cu contul dvs.</string>
+    <string name="edit_profile_remove_phone_number_title">Eliminați numărul de telefon</string>
+    <string name="edit_profile_remove_phone_number_message">Acest lucru va elimina numărul de telefon asociat din cont. Dacă ulterior alegi să adaugi un număr de telefon, ți se va cere să îl verifici.</string>
+    <string name="edit_profile_email_verification_title">Verificarea adresei de e-mail</string>
+    <string name="edit_profile_email_verification_message">Noua dvs. adresă de e-mail trebuie validată. Verificați căsuța de e-mail a noii adrese de e-mail pentru a continua.</string>
+    <string name="edit_profile_email_already_in_use_message">Adresa de e-mail este deja folosită. Introduceți o altă adresă de e-mail.</string>
+    <string name="edit_profile_email_change_already_requested_message">Ați solicitat deja un link de confirmare pentru acea adresă de e-mail.</string>
 </resources>

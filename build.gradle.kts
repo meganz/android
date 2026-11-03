@@ -11,7 +11,7 @@ plugins {
 
 // Define versions in a single place
 // App
-extra["appVersion"] = "16.15"
+extra["appVersion"] = "16.16"
 
 // Sdk and tools
 extra["compileSdkVersion"] = 37
@@ -21,7 +21,7 @@ extra["targetSdkVersion"] = 37
 extra["buildTools"] = "37.0.0"
 
 // Prebuilt MEGA SDK version
-extra["megaSdkVersion"] = "20261026.232832-dev"
+extra["megaSdkVersion"] = "20261103.024846-rel"
 
 //JDK and Java Version
 extra["jdk"] = "25"

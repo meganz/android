@@ -1027,7 +1027,7 @@
     <!-- Text shown in playlist subtitle item when a file is reproducing but it is paused -->
     <string name="transfer_paused">Pausado</string>
     <!-- Possible state of a transfer -->
-    <string name="transfer_queued">Em fila</string>
+    <string name="transfer_queued">Na fila</string>
     <!-- Possible state of a transfer. When the transfer is finishing -->
     <string name="transfer_completing">Finalizando</string>
     <!-- Possible state of a transfer. When the transfer is retrying -->

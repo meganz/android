@@ -1060,8 +1060,6 @@
     <string name="transfers_section_cancelled">Cancelled</string>
     <!-- Title of the tab section for active transfers -->
     <string name="transfers_section_tab_title_active_transfers">Active</string>
-    <!-- Title of the tab that lists the finished transfers of one sync on the screen that shows its progress. Same meaning as the "Completed" tab of the Transfers screen. -->
-    <string name="transfers_section_tab_title_completed_transfers">Completed</string>
     <!-- Title of the tab section for failed transfers -->
     <string name="transfers_section_tab_title_failed_transfers">Failed</string>
     <!--Text for showing the empty state when there are no transfers. The [A][/A] format marks are to put the text in a different color and style.-->
@@ -1685,39 +1683,6 @@
         <item quantity="one">Uploading: %1$d item left</item>
         <item quantity="other">Uploading: %1$d items left</item>
     </plurals>
-    <!-- Sync progress -->
-    <!-- Item of the menu on the screen that shows the progress of one sync or backup. Removes the finished transfers of this sync from its Completed tab. Other syncs and the Transfers screen are not changed. -->
-    <string name="sync_progress_menu_clear_completed">Clear completed</string>
-    <!-- Item of the menu on the screen that shows the progress of one sync or backup. Opens the settings of syncs and backups. -->
-    <string name="sync_progress_menu_sync_settings">Sync settings</string>
-    <!-- Banner on the progress screen of one sync. The user paused this sync. A "Resume" link follows the text. -->
-    <string name="sync_progress_banner_paused_by_user">This sync is paused</string>
-    <!-- Banner on the progress screen of one sync. Syncing is set to Wi-Fi only and the device has no Wi-Fi. An "Allow mobile data" link follows the text. -->
-    <string name="sync_progress_banner_paused_no_wifi">Sync paused. Connect to Wi-Fi or allow mobile data.</string>
-    <!-- Banner on the progress screen of one sync. The MEGA storage is full, so the sync cannot upload. An "Upgrade" link follows the text. -->
-    <string name="sync_progress_banner_storage_full">Your storage is full, so uploads are paused</string>
-    <!-- Banner on the progress screen of one sync. The user chose to sync only while the device is charging, and it is not charging. -->
-    <string name="sync_progress_banner_not_charging">Syncing paused until your device is charging</string>
-    <!-- Body of a sync's progress screen while files are waiting to sync but none is transferring yet. %1$s is the number of files, formatted with the locale's digit grouping (for example “1,309”). -->
-    <plurals name="sync_progress_preparing_title">
-        <item quantity="one">Preparing %1$s file</item>
-        <item quantity="other">Preparing %1$s files</item>
-    </plurals>
-    <!-- Header of the group of files that are transferring now, in the Active tab of a sync's progress screen. %1$s is the number of files, formatted with the locale's digit grouping (for example “1,309”). -->
-    <string name="sync_progress_in_progress_header">In progress (%1$s)</string>
-    <!-- Header of the group of files that wait their turn to transfer, in the Active tab of a sync's progress screen. %1$s is the number of files, formatted with the locale's digit grouping (for example “167”). -->
-    <string name="sync_progress_queued_header">Queued (%1$s)</string>
-    <!-- Last line of the list of waiting files in a sync's progress screen. %1$s is the number of waiting files that are not listed above, formatted with the locale's digit grouping (for example “4,793”). -->
-    <plurals name="sync_progress_more_files_waiting">
-        <item quantity="one">and %1$s more file waiting</item>
-        <item quantity="other">and %1$s more files waiting</item>
-    </plurals>
-    <!-- Header of the list of sync issues that still need the user to act, on the progress screen of one sync. -->
-    <string name="sync_progress_issues_needs_attention_header">Needs your attention</string>
-    <!-- Header of the list of sync issues that were fixed, on the progress screen of one sync. -->
-    <string name="sync_progress_issues_resolved_header">Resolved</string>
-    <!-- Second line of a fixed sync issue. %1$s says how it was fixed (for example “Rename all items”). %2$s is the day (for example “Yesterday”). The middle dot may be replaced by the separator of the language. -->
-    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
     <!-- Text of the button to start a video call -->
     <string name="start_video_call_button_text">Video</string>
     <!-- Text of the button for recording a video -->
@@ -4554,8 +4519,6 @@
         <item quantity="one">Apply to all %1$d duplicate</item>
         <item quantity="other">Apply to all %1$d duplicates</item>
     </plurals>
-    <!-- Message shown after a move from the duplicate items screen, when the user chose “Merge folders” for a folder but the folder was not moved, because the folder, the folder with the same name at the destination, or a folder inside them is shared. %1$s is the name of the folder that was not moved. -->
-    <string name="name_collision_folder_merge_blocked_message">“%1$s” can’t be merged because a shared folder is involved.</string>
     <!-- General button text to save selected items to cloud drive -->
     <string name="general_save_to_cloud_drive">Save to Cloud drive</string>
     <!-- Headline of the screen a guest lands on after leaving a meeting, introducing MEGA as more than a meeting app -->
@@ -4646,8 +4609,6 @@
     <string name="chat_giphy_picker_end_of_results">[A]End of[/A] results</string>
     <!-- Content description for the code block button in the rich text editor's formatting toolbar, which turns the current line into a block of computer code set apart from the surrounding text -->
     <string name="text_editor_format_code_block">Code block</string>
-    <!-- Warning banner shown at the top of the text editor when the user edits a Markdown file that is too large to show with formatting. The file opens as raw Markdown source instead. -->
-    <string name="text_editor_markdown_too_large_warning">This file is too large for formatted editing. You can still edit it as plain text.</string>
     <!-- Chat room: small italic label added after the text of a message that the sender edited after sending it -->
     <string name="edited_message_text">(edited)</string>
     <!-- Chat room: red text shown below a message of the user that could not be sent. A tap on the message shows the options to send it again or delete it. -->
@@ -4797,54 +4758,10 @@
         <item quantity="one">Can’t sync %1$d item</item>
         <item quantity="other">Can’t sync %1$d items</item>
     </plurals>
-    <!-- Accessibility label of the info button at the end of the header of a sync card in the Syncs list, while the folder details of the card are hidden. Screen readers say it as the action of a tap on the button, which shows the details -->
-    <string name="sync_card_details_show">Show details</string>
-    <!-- Accessibility label of the info button at the end of the header of a sync card in the Syncs list, while the folder details of the card are shown. Screen readers say it as the action of a tap on the button, which hides the details -->
-    <string name="sync_card_details_hide">Hide details</string>
-    <!-- Value of the "Contains" row in the folder details of a sync card in the Syncs list. %1$s is the number of folders and files of the sync, already written out, for example "12 folders · 300 files". %2$s is the total size of the sync with its unit, for example "1.2 GB". The middle dot separates the two parts; keep the spaces around it -->
-    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
     <!-- Home widget section header for the files and folders the user pinned to Home -->
     <string name="home_widget_pinned_section_header">Pinned items</string>
     <!-- Empty state message for the pinned items home widget, shown above the "Add pin" link -->
     <string name="home_widget_pinned_empty_state">Pin the files and folders you use most</string>
-    <!-- Link in the empty state of the pinned items home widget and button on the Pinned items page; opens the picker to choose files and folders to pin to Home -->
-    <string name="home_pinned_add_pin">Add pin</string>
-    <!-- Second line of the empty state of the Pinned items page, below "Pin the files and folders you use most" -->
-    <string name="home_pinned_empty_state_description">They’ll show here and on Home</string>
-    <!-- Button in the picker that pins the selected files and folders to Home -->
-    <string name="home_pinned_pin_button">Pin</string>
-    <!-- Snackbar shown after the user pinned items to Home. Placeholder: number of items pinned -->
-    <plurals name="home_pinned_items_pinned">
-        <item quantity="one">%d item pinned</item>
-        <item quantity="other">%d items pinned</item>
-    </plurals>
-    <!-- Snackbar shown when the user tries to pin more items than allowed, on the Pinned items page and in the picker. Placeholder: the maximum number of pinned items (10) -->
-    <string name="home_pinned_limit_reached">You can pin up to %d items</string>
-    <!-- Title of the Pinned items page in edit mode, where the user reorders and unpins items; also the description of the pen icon that opens edit mode -->
-    <string name="home_pinned_edit_title">Edit pinned items</string>
-    <!-- Subtitle of the Pinned items page in edit mode, under "Edit pinned items" -->
-    <string name="home_pinned_edit_subtitle">Drag to reorder</string>
-    <!-- Snackbar shown after the user unpinned an item from Home, next to an "Undo" action. Placeholder: number of items unpinned -->
-    <plurals name="home_pinned_items_unpinned">
-        <item quantity="one">%d item unpinned</item>
-        <item quantity="other">%d items unpinned</item>
-    </plurals>
-    <!-- Accessibility description of the unpin button on a row of the Pinned items page in edit mode. Placeholder: the file or folder name -->
-    <string name="home_pinned_unpin_item_description">Unpin %s</string>
-    <!-- Accessibility description of the drag handle on a row of the Pinned items page in edit mode. Placeholder: the file or folder name -->
-    <string name="home_pinned_reorder_item_description">Reorder %s</string>
-    <!-- Accessibility action on a row of the Pinned items page in edit mode that moves the item one position up without dragging -->
-    <string name="home_pinned_move_up_action">Move up</string>
-    <!-- Accessibility action on a row of the Pinned items page in edit mode that moves the item one position down without dragging -->
-    <string name="home_pinned_move_down_action">Move down</string>
-    <!-- Title of the dialog shown when the user taps a pinned item that was deleted or is no longer shared with them -->
-    <string name="home_pinned_unavailable_dialog_title">Item no longer available</string>
-    <!-- Body of the dialog shown when the user taps a pinned item that was deleted or is no longer shared with them -->
-    <string name="home_pinned_unavailable_dialog_message">It was deleted or is no longer shared with you</string>
-    <!-- Button of the dialog for an unavailable pinned item that removes the item from the pinned items -->
-    <string name="home_pinned_unpin_button">Unpin</string>
-    <!-- Title of a pinned item row, on Home and on the Pinned items page, when the item was deleted, is in the Rubbish bin or is no longer shared with the user; the row shows this instead of the item name -->
-    <string name="home_pinned_unavailable_item_title">Unavailable item</string>
     <!-- Edit profile screen: title of the section where the user can back up the recovery key -->
     <string name="edit_profile_recovery_key_title">Recovery key</string>
     <!-- Edit profile screen: text below the recovery key title. It reminds the user that MEGA cannot reset a forgotten password, so the user must back up the recovery key -->
@@ -4857,6 +4774,90 @@
     <string name="edit_profile_logout_warning_transfers">When you log out, ongoing transfers will be cancelled.</string>
     <!-- Edit profile screen: warning below the "Log out" button when the user has files in the Offline section and transfers are in progress -->
     <string name="edit_profile_logout_warning_offline_and_transfers">When you log out, files from your Offline section will be deleted from your device and ongoing transfers will be cancelled.</string>
+    <!-- Title of the tab that lists the finished transfers of one sync on the screen that shows its progress. Same meaning as the "Completed" tab of the Transfers screen. -->
+    <string name="transfers_section_tab_title_completed_transfers">Completed</string>
+    <!-- Item of the menu on the screen that shows the progress of one sync or backup. Removes the finished transfers of this sync from its Completed tab. Other syncs and the Transfers screen are not changed. -->
+    <string name="sync_progress_menu_clear_completed">Clear completed</string>
+    <!-- Item of the menu on the screen that shows the progress of one sync or backup. Opens the settings of syncs and backups. -->
+    <string name="sync_progress_menu_sync_settings">Sync settings</string>
+    <!-- Sort option label for the order the user arranged the items in themselves, for example by dragging pinned Home items -->
+    <string name="node_sort_option_custom_order_label">Custom order</string>
+    <!-- Banner on the progress screen of one sync. The user paused this sync. A "Resume" link follows the text. -->
+    <string name="sync_progress_banner_paused_by_user">This sync is paused</string>
+    <!-- Banner on the progress screen of one sync. Syncing is set to Wi-Fi only and the device has no Wi-Fi. An "Allow mobile data" link follows the text. -->
+    <string name="sync_progress_banner_paused_no_wifi">Sync paused. Connect to Wi-Fi or allow mobile data.</string>
+    <!-- Banner on the progress screen of one sync. The MEGA storage is full, so the sync cannot upload. An "Upgrade" link follows the text. -->
+    <string name="sync_progress_banner_storage_full">Your storage is full, so uploads are paused</string>
+    <!-- Banner on the progress screen of one sync. The user chose to sync only while the device is charging, and it is not charging. -->
+    <string name="sync_progress_banner_not_charging">Syncing paused until your device is charging</string>
+    <!-- Body of a sync's progress screen while files are waiting to sync but none is transferring yet. %1$s is the number of files, formatted with the locale's digit grouping (for example “1,309”). -->
+    <plurals name="sync_progress_preparing_title">
+        <item quantity="one">Preparing %1$s file</item>
+        <item quantity="other">Preparing %1$s files</item>
+    </plurals>
+    <!-- Header of the group of files that are transferring now, in the Active tab of a sync's progress screen. %1$s is the number of files, formatted with the locale's digit grouping (for example “1,309”). -->
+    <string name="sync_progress_in_progress_header">In progress (%1$s)</string>
+    <!-- Header of the group of files that wait their turn to transfer, in the Active tab of a sync's progress screen. %1$s is the number of files, formatted with the locale's digit grouping (for example “167”). -->
+    <string name="sync_progress_queued_header">Queued (%1$s)</string>
+    <!-- Last line of the list of waiting files in a sync's progress screen. %1$s is the number of waiting files that are not listed above, formatted with the locale's digit grouping (for example “4,793”). -->
+    <plurals name="sync_progress_more_files_waiting">
+        <item quantity="one">and %1$s more file waiting</item>
+        <item quantity="other">and %1$s more files waiting</item>
+    </plurals>
+    <!-- Link in the empty state of the pinned items home widget and button on the Pinned items page; opens the picker to choose files and folders to pin to Home -->
+    <string name="home_pinned_add_pin">Add pin</string>
+    <!-- Header of the list of sync issues that still need the user to act, on the progress screen of one sync. -->
+    <string name="sync_progress_issues_needs_attention_header">Needs your attention</string>
+    <!-- Header of the list of sync issues that were fixed, on the progress screen of one sync. -->
+    <string name="sync_progress_issues_resolved_header">Resolved</string>
+    <!-- Second line of a fixed sync issue. %1$s says how it was fixed (for example “Rename all items”). %2$s is the day (for example “Yesterday”). The middle dot may be replaced by the separator of the language. -->
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <!-- Accessibility label of the info button at the end of the header of a sync card in the Syncs list, while the folder details of the card are hidden. Screen readers say it as the action of a tap on the button, which shows the details -->
+    <string name="sync_card_details_show">Show details</string>
+    <!-- Accessibility label of the info button at the end of the header of a sync card in the Syncs list, while the folder details of the card are shown. Screen readers say it as the action of a tap on the button, which hides the details -->
+    <string name="sync_card_details_hide">Hide details</string>
+    <!-- Value of the "Contains" row in the folder details of a sync card in the Syncs list. %1$s is the number of folders and files of the sync, already written out, for example "12 folders · 300 files". %2$s is the total size of the sync with its unit, for example "1.2 GB". The middle dot separates the two parts; keep the spaces around it -->
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <!-- Warning banner shown at the top of the text editor when the user edits a Markdown file that is too large to show with formatting. The file opens as raw Markdown source instead. -->
+    <string name="text_editor_markdown_too_large_warning">This file is too large for formatted editing. You can still edit it as plain text.</string>
+    <!-- Second line of the empty state of the Pinned items page, below "Pin the files and folders you use most" -->
+    <string name="home_pinned_empty_state_description">They’ll show here and on Home</string>
+    <!-- Button in the picker that pins the selected files and folders to Home -->
+    <string name="home_pinned_pin_button">Pin</string>
+    <!-- Snackbar shown when the user tries to pin more items than allowed, on the Pinned items page and in the picker. Placeholder: the maximum number of pinned items (10) -->
+    <string name="home_pinned_limit_reached">You can pin up to %d items</string>
+    <!-- Snackbar shown after the user pinned items to Home. Placeholder: number of items pinned -->
+    <plurals name="home_pinned_items_pinned">
+        <item quantity="one">%d item pinned</item>
+        <item quantity="other">%d items pinned</item>
+    </plurals>
+    <!-- Title of the Pinned items page in edit mode, where the user reorders and unpins items; also the description of the pen icon that opens edit mode -->
+    <string name="home_pinned_edit_title">Edit pinned items</string>
+    <!-- Subtitle of the Pinned items page in edit mode, under "Edit pinned items" -->
+    <string name="home_pinned_edit_subtitle">Drag to reorder</string>
+    <!-- Accessibility description of the unpin button on a row of the Pinned items page in edit mode. Placeholder: the file or folder name -->
+    <string name="home_pinned_unpin_item_description">Unpin %s</string>
+    <!-- Accessibility description of the drag handle on a row of the Pinned items page in edit mode. Placeholder: the file or folder name -->
+    <string name="home_pinned_reorder_item_description">Reorder %s</string>
+    <!-- Accessibility action on a row of the Pinned items page in edit mode that moves the item one position up without dragging -->
+    <string name="home_pinned_move_up_action">Move up</string>
+    <!-- Accessibility action on a row of the Pinned items page in edit mode that moves the item one position down without dragging -->
+    <string name="home_pinned_move_down_action">Move down</string>
+    <!-- Snackbar shown after the user unpinned an item from Home, next to an "Undo" action. Placeholder: number of items unpinned -->
+    <plurals name="home_pinned_items_unpinned">
+        <item quantity="one">%d item unpinned</item>
+        <item quantity="other">%d items unpinned</item>
+    </plurals>
+    <!-- Message shown after a move from the duplicate items screen, when the user chose “Merge folders” for a folder but the folder was not moved, because the folder, the folder with the same name at the destination, or a folder inside them is shared. %1$s is the name of the folder that was not moved. -->
+    <string name="name_collision_folder_merge_blocked_message">“%1$s” can’t be merged because a shared folder is involved.</string>
+    <!-- Title of the dialog shown when the user taps a pinned item that was deleted or is no longer shared with them -->
+    <string name="home_pinned_unavailable_dialog_title">Item no longer available</string>
+    <!-- Body of the dialog shown when the user taps a pinned item that was deleted or is no longer shared with them -->
+    <string name="home_pinned_unavailable_dialog_message">It was deleted or is no longer shared with you</string>
+    <!-- Button of the dialog for an unavailable pinned item that removes the item from the pinned items -->
+    <string name="home_pinned_unpin_button">Unpin</string>
+    <!-- Title of a pinned item row, on Home and on the Pinned items page, when the item was deleted, is in the Rubbish bin or is no longer shared with the user; the row shows this instead of the item name -->
+    <string name="home_pinned_unavailable_item_title">Unavailable item</string>
     <!-- Option and selection toolbar action in the zip browser that uploads the chosen files from inside a zip file to the user’s MEGA account. -->
     <string name="zip_browser_action_copy_to_mega">Copy to MEGA</string>
     <!-- Edit profile screen: message of the dialog that asks the user to confirm the deletion of the profile picture -->

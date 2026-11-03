@@ -593,7 +593,7 @@
     <!-- Title of the dialog to confirm stop a sync -->
     <string name="sync_stop_sync_confirm_dialog_title">Dừng đồng bộ?</string>
     <!-- Message of the dialog to confirm stop a sync -->
-    <string name="sync_stop_sync_confirm_dialog_message">Thao tác này sẽ dừng quá trình đồng bộ hóa giữa hai thư mục nhưng sẽ không xóa đi các thư mục đó.</string>
+    <string name="sync_stop_sync_confirm_dialog_message">Quá&#160;trình đồng&#160;bộ giữa hai thư&#160;mục sẽ chấm&#160;dứt nhưng các thư&#160;mục sẽ không bị xóa đi.</string>
     <!-- Label for the button to stop a sync -->
     <string name="sync_stop_sync_button">Ngừng đồng bộ</string>
     <!-- Snackbar message to indicate that sync has been stopped -->
@@ -1428,10 +1428,10 @@
     </plurals>
     <!-- Message when some public links were removed successfully. Plural. -->
     <plurals name="context_link_removal_success">
-        <item quantity="other">Các đường liên kết đã được loại bỏ</item>
+        <item quantity="other">Các đường liên&#160;kết đã loại bỏ</item>
     </plurals>
     <!-- success message after removing a share of a folder. a contact has no access to the folder now -->
-    <string name="context_share_correctly_removed">Truy cập bị loại bỏ</string>
+    <string name="context_share_correctly_removed">Truy cập bị tước bỏ</string>
     <!-- Yes button for the confirmation dialog before removing the outgoing shares of several folders. -->
     <string name="shared_items_outgoing_unshare_confirm_dialog_button_yes">Có</string>
     <!-- No button for the confirmation dialog before removing the outgoing shares of several folders. -->
@@ -1442,7 +1442,7 @@
     </plurals>
     <!-- Confirmation before removing the outgoing shares of a folder -->
     <plurals name="confirmation_remove_outgoing_shares">
-        <item quantity="other">Thư mục này đang được chia sẻ cho %1$d tên liên lạc. Muốn dừng chia sẻ?</item>
+        <item quantity="other">Thư&#160;mục này đang được chia&#160;sẻ cho %1$d tên liên&#160;lạc. Muốn dừng chia&#160;sẻ?</item>
     </plurals>
     <!-- sentence to detail the figures of storage and transfer quota related to referrals achievement with dynamic valid duration -->
     <string name="figures_storage_referrals_achievements_text">%1$s thêm cho không&#160;gian lưu&#160;trữ với mỗi lần mời, có giá&#160;trị cho %2$d ngày</string>
@@ -2257,7 +2257,7 @@
     <plurals name="passcode_lock_alert_attempts">
         <item quantity="other">%1$d lần thử mã&#160;số bị sai</item>
     </plurals>
-    <string name="home_widget_continue_where_left_off">Tiếp&#160;tục từ nơi bạn đã dừng</string>
+    <string name="home_widget_continue_where_left_off">Tiếp&#160;tục từ nơi bạn chưa làm xong</string>
     <string name="settings_transfer_connections_title">Số đường kết&#160;nối truyền&#160;tải</string>
     <string name="settings_transfer_download_connections">Đường kết&#160;nối tải xuống</string>
     <string name="settings_transfer_upload_connections">Đường kết&#160;nối tải lên</string>
@@ -2279,7 +2279,7 @@
     <string name="confirmation_biometric_enabled">Thông tin sinh&#160;trắc học của bạn đã được xác&#160;nhận</string>
     <string name="title_unlock_biometric">Mở khóa bằng thông tin sinh&#160;trắc học của&#160;bạn</string>
     <string name="open_link_dialog_description">Dán bất kỳ liên&#160;kết MEGA nào để mở</string>
-    <string name="home_cwlo_clear_history">Xóa lịch&#160;sử “Tiếp&#160;tục từ nơi bạn đã dừng”</string>
+    <string name="home_cwlo_clear_history">Xóa lịch&#160;sử “Tiếp&#160;tục từ nơi bạn chưa làm xong”</string>
     <string name="offline_status">Ngoại Tuyến</string>
     <string name="online_status">Trực&#160;Tuyến</string>
     <string name="away_status">Vắng mặt</string>
@@ -2534,7 +2534,7 @@
     <string name="add_contacts_unverified_contact_warning">Một&#160;số tên liên&#160;lạc mà bạn đang chia&#160;sẻ thông&#160;tin cùng chưa được bạn xác&#160;thực. Để đảm&#160;bảo an&#160;toàn hơn, chúng&#160;tôi khuyên bạn nên xác&#160;thực chứng&#160;chỉ đăng&#160;nhập của&#160;họ trong Sổ&#160;liên&#160;lạc. Nhấn vào ba dấu&#160;chấm bên cạnh tên liên&#160;lạc bạn muốn xác&#160;thực và nhấn vào Thông&#160;tin.</string>
     <string name="contacts_qr_scan_action">Quét mã QR</string>
     <string name="share_link_access_password_description">Chỉ những người có mật&#160;khẩu mới có thể mở đường liên&#160;kết</string>
-    <string name="share_link_password_copied_snackbar">Mật&#160;khẩu đã được ghi vào bảng&#160;nhớ tạm</string>
+    <string name="share_link_password_copied_snackbar">Mật&#160;khẩu đã được ghi vào bảng&#160;nhớ&#160;tạm</string>
     <string name="contact_info_nickname_dialog_set_button">Đặt</string>
     <string name="contact_info_nickname_dialog_hint">Biệt danh</string>
     <string name="contact_info_nickname_added">Đã thêm biệt&#160;danh</string>
@@ -2872,7 +2872,7 @@
     <string name="account_usage_payment_overdue_label">Thanh&#160;toán bị quá hạn</string>
     <string name="account_usage_payment_required_label">Cần giải&#160;quyết thanh&#160;toán</string>
     <string name="account_usage_storage_breakdown_title">Liệt kê lượng dùng</string>
-    <string name="account_usage_backups_label">Sao lưu dự phòng</string>
+    <string name="account_usage_backups_label">Sao lưu</string>
     <string name="account_usage_get_more_storage_button">Nhận thêm không&#160;gian</string>
     <string name="general_error_word">Lỗi</string>
     <string name="ongoing_call_messages">Cuộc gọi đang diễn ra</string>
@@ -2903,7 +2903,7 @@
     <string name="audio_player_resumed_snackbar_message">Tái tiếp&#160;tục từ %1$s</string>
     <string name="new_text_file_rich_text_formatting_label">Văn&#160;bản đa&#160;dạng thức</string>
     <string name="non_format_message_add_participant">%2$s đã thêm %1$s vào nhóm chat này</string>
-    <string name="non_format_message_remove_participant">%2$s đã xóa %1$s khỏi nhóm chat</string>
+    <string name="non_format_message_remove_participant">%2$s đã loại %1$s ra khỏi nhóm chat</string>
     <string name="chat_chats_list_last_message_permissions_changed_to_host">%2$s đã đổi chức của %1$s thành người chủ&#160;trì</string>
     <string name="video_player_zoom_fill_screen">Phủ đầy màn&#160;hình</string>
     <string name="password_too_weak_error_message">Xin sử&#160;dụng mật&#160;khẩu mạnh hơn.</string>
@@ -2947,11 +2947,11 @@
     <string name="first_paragraph_achievement_invite_friends">Mời bạn&#160;bè của bạn tạo một tài&#160;khoản MEGA miễn&#160;phí và cài&#160;đặt App MEGA cho Di&#160;Động. Bạn sẽ nhận được thêm không&#160;gian miễn&#160;phí thưởng cho mỗi lần bạn&#160;bè đăng&#160;ký và cài đặt ứng&#160;dụng.</string>
     <string name="second_paragraph_achievement_invite_friends">Phần thưởng không gian lưu trữ miễn phí chỉ có áp dụng cho những lời mời mới và khi App MEGA cho Di Động hoặc App MEGA cho Máy Tính được cài đặt.</string>
     <string name="subtitle_confirmation_invite_friends">Lời mời đã gửi đi</string>
-    <string name="invite_sent_text">Đối tượng đã được mời và sẽ xuất hiện trong sổ liên lạc sau khi họ chấp nhận lời mời.</string>
+    <string name="invite_sent_text">Người mà bạn vừa mời sẽ xuất&#160;hiện trong sổ liên&#160;lạc của&#160;bạn khi họ chấp&#160;nhận lời&#160;mời.</string>
     <string name="invite_sent_text_multi">Những người mà bạn vừa mời sẽ xuất&#160;hiện trong sổ liên&#160;lạc của&#160;bạn khi họ chấp&#160;nhận lời&#160;mời.</string>
     <string name="general_close">Đóng</string>
     <string name="sync_exclusions_add_type">Dạng</string>
-    <string name="sync_exclusions_add_type_files">Tệp&#160;tin</string>
+    <string name="sync_exclusions_add_type_files">Tệp</string>
     <string name="sync_exclusions_add_type_folders">Thư mục</string>
     <string name="sync_exclusions_add_type_files_and_folders">Tệp&#160;tin và thư&#160;mục</string>
     <string name="general_try_again">Thử lại</string>
@@ -2975,14 +2975,14 @@
     <string name="chat_join_meeting_dialog_description">Chạm vào đường liên&#160;kết Họp được gửi cho bạn hoặc nhập nó vào đây</string>
     <string name="chat_join_meeting_dialog_hint">Đường liên kết họp mặt</string>
     <string name="chat_start_meeting_already_in_call_error">Đang có một cuộc gọi đang dang&#160;dở. Xin chấm&#160;dứt cuộc gọi đó trước khi gọi cuộc khác.</string>
-    <string name="chat_start_meeting_bluetooth_permission_warning">Đi tới Cài&#160;đặt và cấp quyền cho MEGA truy&#160;cập vào các thiết&#160;bị gần bạn thông qua Bluetooth.</string>
+    <string name="chat_start_meeting_bluetooth_permission_warning">Đi tới Cài&#160;đặt và cấp quyền cho MEGA truy&#160;cập vào các thiết&#160;bị ở gần bạn qua Bluetooth.</string>
     <string name="chat_meeting_blocked_by_call_dialog_title">Cuộc gọi đang diễn ra</string>
     <string name="sync_exclusions_add_size_unit_megabytes">MB</string>
     <string name="chat_archived_chats_title">Các cuộc chat đã bảo&#160;lưu</string>
     <string name="sync_exclusions_add_type_extensions">Phần mở rộng</string>
     <string name="sync_exclusions_add_title">Thêm quy&#160;tắc loại&#160;trừ</string>
     <string name="sync_exclusions_add_confirm">Thêm quy&#160;tắc loại&#160;trừ</string>
-    <string name="sync_exclusions_add_size_condition_title">Loại trừ các tệp&#160;tin</string>
+    <string name="sync_exclusions_add_size_condition_title">Loại trừ các&#160;tệp</string>
     <string name="sync_exclusions_add_size_range_conjunction">và</string>
     <string name="sync_exclusions_add_size_unit_bytes">B</string>
     <string name="sync_exclusions_add_size_unit_kilobytes">KB</string>
@@ -3037,7 +3037,7 @@
     <string name="sync_exclusions_add_condition_matching_exactly">Khớp chính&#160;xác</string>
     <string name="sync_exclusions_add_condition_matching_wildcard">Khớp với mẫu</string>
     <string name="sync_exclusions_add_name_wildcard_helper">Dùng “*” để biểu thị cho nhiều ký&#160;tự bất&#160;kỳ và “?” cho một ký&#160;tự</string>
-    <string name="sync_exclusions_add_name_duplicate_error">Bạn có quy&#160;tắc loại&#160;trừ tên này rồi</string>
+    <string name="sync_exclusions_add_name_duplicate_error">Quy&#160;tắc loại&#160;trừ này hiện đang có rồi</string>
     <string name="file_preview_error_title">Không thể xem trước tệp này</string>
     <string name="file_preview_error_description">Đã xảy&#160;ra sự&#160;cố khi tải bản xem&#160;trước này</string>
     <string name="sync_exclusions_add_description_extensions">Các tệp&#160;tin có phần mở&#160;rộng sau&#160;đây sẽ không được đồng&#160;bộ</string>
@@ -3070,7 +3070,7 @@
     <string name="title_duplicated_items">Các mục bị trùng&#160;lặp</string>
     <string name="file_already_exists_in_location">Đã có một tệp tin mang tên [B]%1$s[/B] ở tại chỗ này rồi.</string>
     <string name="folder_already_exists_in_location">Đã có một thư mục mang tên [B]%1$s[/B] ở tại chỗ này rồi.</string>
-    <string name="choose_file">Chọn tệp tin muốn giữ</string>
+    <string name="choose_file">Chọn tệp&#160;tin mà bạn muốn giữ lại</string>
     <string name="choose_folder">Chọn cách bạn muốn hợp&#160;nhất thư&#160;mục</string>
     <string name="skip_file">Không có thay đổi nào sẽ diễn ra. Tệp tin có sẵn này sẽ được giữ nguyên:</string>
     <string name="skip_folder">Bỏ qua thư&#160;mục này</string>
@@ -3083,19 +3083,19 @@
     <string name="copy_and_rename">Sao chép và đánh số</string>
     <string name="warning_move_and_rename">Tệp&#160;tin đang được chuyển vào sẽ được đổi tên thành:</string>
     <string name="move_and_rename">Chuyển vào và đánh số</string>
-    <string name="warning_upload_and_replace">Thay thế phiên bản tệp tin hiện đang có sẵn bằng tệp tin bạn đang đăng tải lên.</string>
+    <string name="warning_upload_and_replace">Thay thế phiên&#160;bản tệp&#160;tin hiện đang có sẵn bằng tệp&#160;tin bạn đang muốn tải&#160;lên.</string>
     <string name="upload_and_replace">Tải lên và thay&#160;thế</string>
     <string name="warning_versioning_upload_and_update">Tệp tin sẽ được thay thế, thông tin và các thay đổi sẽ có trong phần lịch sử phiên bản:</string>
     <string name="upload_and_update">Tải lên và cập&#160;nhật mới</string>
     <string name="warning_upload_and_merge">Hợp nhất thư mục của vị trí này với thư mục đang được đăng tải lên.</string>
     <string name="upload_and_merge">Tải lên và hợp&#160;nhất</string>
-    <string name="warning_copy_and_replace">Thay thế tệp tin hiện đang có sẵn tại vị trí này bằng tệp tin bạn đang muốn sao chép sau đây.</string>
+    <string name="warning_copy_and_replace">Thay&#160;thế tệp&#160;tin hiện đang có&#160;sẵn trong thư&#160;mục này bằng tệp&#160;tin bạn chuẩn&#160;bị chép&#160;vào sau đây.</string>
     <string name="copy_and_replace">Sao chép và thay&#160;thế</string>
     <string name="warning_copy_and_merge">Hợp nhất thư mục ở vị trí này với thư mục bạn đang muốn sao chép sau đây.</string>
     <string name="copy_and_merge">Sao chép và hợp nhất</string>
-    <string name="warning_move_and_replace">Thay thế tệp tin hiện đang có sẵn tại vị trí này bằng tệp tin bạn đang muốn di chuyển vào.</string>
+    <string name="warning_move_and_replace">Thay&#160;thế tệp&#160;tin hiện đang có&#160;sẵn tại vị&#160;trí này bằng tệp&#160;tin bạn chuẩn bị chuyển&#160;vào sau đây.</string>
     <string name="move_and_replace">Di chuyển và thay&#160;thế</string>
-    <string name="warning_move_and_merge">Hợp nhất thư mục ở vị trí này với thư mục bạn đang muốn chuyển vào sau đây.</string>
+    <string name="warning_move_and_merge">Hợp&#160;nhất thư&#160;mục ở vị&#160;trí này với thư&#160;mục đang được chuyển&#160;vào.</string>
     <string name="move_and_merge">Di chuyển và hợp&#160;nhất</string>
     <plurals name="general_name_collision_file_apply_for_all">
         <item quantity="other">Áp&#160;dụng cho tất&#160;cả %1$d mục trùng&#160;lặp</item>
@@ -3158,7 +3158,7 @@
     <string name="text_editor_link_dialog_text_label">Hiện chữ</string>
     <string name="sync_exclusions_manage_snackbar_updated">Quy&#160;tắc đã được cập&#160;nhật</string>
     <string name="chat_notification_reply_action">Trả&#160;lời</string>
-    <string name="chat_list_notifications_muted_message">Âm báo chat đã tắt tiếng</string>
+    <string name="chat_list_notifications_muted_message">Âm báo chat bị tắt tiếng</string>
     <string name="account_over_disk_quota_paywall_upgrade_now_button">Nâng cấp ngay</string>
     <string name="account_over_disk_quota_paywall_title">Tài&#160;khoản bị khóa</string>
     <plurals name="account_over_disk_quota_paywall_body_no_warning_dates">
@@ -3170,21 +3170,21 @@
     <plurals name="account_over_disk_quota_paywall_body_multiple_warning_dates">
         <item quantity="other">Không&#160;gian lưu&#160;trữ của quý&#160;khách vẫn còn đầy và tài&#160;khoản đã bị khóa. Chúng&#160;tôi đã gửi email cho quý&#160;khách về vấn&#160;đề này hơn một lần. Quý&#160;khách có %1$d tệp&#160;tin đang chiếm %2$s. Xin nâng&#160;cấp lên %3$s để tăng không&#160;gian lưu&#160;trữ để mở khóa tài&#160;khoản. Nếu quý&#160;khách không hành&#160;động sớm, dữ&#160;liệu của quý&#160;khách có thể bị xóa. [A]Tìm&#160;hiểu thêm về giới&#160;hạn lưu&#160;trữ[/A]</item>
     </plurals>
-    <string name="name_collision_folder_exists_title">Thư mục đã tồn tại</string>
+    <string name="name_collision_folder_exists_title">Thư&#160;mục đang tồn&#160;tại</string>
     <string name="name_collision_import_button">Chuyển nhập</string>
     <string name="general_save_to_cloud_drive">Lưu vào Ổ&#160;Mây</string>
     <string name="more_than_meeting">Không đơn thuần chỉ là họp mặt</string>
     <string name="left_meeting_join_title">Quyền riêng tư là quan trọng nhất</string>
     <string name="left_meeting_bonus_content">Đăng ký ngay và tận hưởng các tính năng cộng tác hữu dụng và miễn phí.</string>
-    <string name="create_account">Đăng ký tài khoản</string>
-    <string name="call_error_too_many_participants">Không thể tham gia vào cuộc gọi do vượt quá số lượng tối đa thành viên tham gia.</string>
-    <string name="meetings_schedule_meeting_free_plan_100_participants_limit_dialog_title">Không thể tham gia</string>
+    <string name="create_account">Đăng ký</string>
+    <string name="call_error_too_many_participants">Không thể tham&#160;gia vào cuộc gọi do vượt quá số lượng tối&#160;đa thành&#160;viên tham&#160;gia.</string>
+    <string name="meetings_schedule_meeting_free_plan_100_participants_limit_dialog_title">Đã không tham&#160;gia được</string>
     <string name="meetings_schedule_meeting_free_plan_100_participants_limit_dialog_description">Cuộc gọi này chỉ hỗ trợ được 100 người tham gia. Hãy yêu cầu bên tổ chức để loại bỏ hạn chế này.</string>
     <string name="meetings_schedule_meeting_free_plan_100_participants_limit_dialog_button">OK, hiểu rồi</string>
     <string name="chat_manage_history_title">Quản lý lịch sử chat</string>
     <string name="chat_manage_history_meeting_title">Quản lý lịch sử cuộc họp</string>
-    <string name="chat_manage_history_clear_action">Xóa lịch sử chat</string>
-    <string name="chat_manage_history_clear_meeting_action">Dọn lịch sử cuộc họp</string>
+    <string name="chat_manage_history_clear_action">Dọn lịch&#160;sử chat</string>
+    <string name="chat_manage_history_clear_meeting_action">Dọn lịch&#160;sử cuộc họp</string>
     <string name="chat_manage_history_retention_option_disabled">Tắt</string>
     <string name="chat_manage_history_retention_option_custom">Tùy chỉnh</string>
     <string name="chat_manage_history_retention_next_button">Tiếp</string>
@@ -3224,11 +3224,11 @@
     <string name="contacts_qr_invite_contact_dialog_body">Thêm %1$s vào sổ liên&#160;lạc?</string>
     <string name="chat_giphy_picker_title">Tìm trong GIPHY</string>
     <string name="chat_giphy_picker_no_results">Không có [A]ảnh GIF[/A] nào</string>
-    <string name="chat_giphy_picker_end_of_results">[A]Hết[/A] kết quả</string>
+    <string name="chat_giphy_picker_end_of_results">[A]Đã hết[/A] kết&#160;quả</string>
     <string name="edited_message_text">(đã chỉnh sửa)</string>
     <string name="manual_retry_alert">Tin nhắn không gửi được. Chạm để hiện lựa chọn</string>
     <string name="manual_resume_alert">Truyền tải bị tạm dừng. Chạm để tiếp tục.</string>
-    <string name="edit_chat_message">Sửa tin nhắn</string>
+    <string name="edit_chat_message">Sửa tin&#160;nhắn</string>
     <string name="slide_to_cancel">Trượt để hủy bỏ</string>
     <string name="recording_less_than_second">Chạm và giữ để ghi âm</string>
     <string name="chat_message_forward_content_description">Chuyển tiếp</string>
@@ -3238,7 +3238,7 @@
     <string name="general_headphone">Tai nghe</string>
     <string name="meeting_permission_info">Cần cấp quyền hạn truy cập cho MEGA</string>
     <string name="meeting_permission_info_message">MEGA cần quyền truy cập vào micrô và camêra để dùng cho các cuộc gọi họp mặt.</string>
-    <string name="meeting_required_permissions_warning">Vào phần Thiết Đặt và cho phép MEGA truy cập vào camêra và micrô.</string>
+    <string name="meeting_required_permissions_warning">Vào phần Cài&#160;đặt và cho phép MEGA truy&#160;cập vào camêra và micrô của thiết&#160;bị.</string>
     <string name="general_headphone_on">Tai nghe hiện đang hoạt động</string>
     <string name="general_speaker_on">Loa hiện đang được bật</string>
     <string name="general_speaker_off">Loa hiện đang bị tắt</string>
@@ -3247,7 +3247,7 @@
     <string name="new_meeting">Cuộc meeting mới</string>
     <string name="btn_start_meeting">Bắt đầu cuộc họp</string>
     <string name="type_meeting_name">Cuộc họp của %s</string>
-    <string name="zip_browser_password_dialog_title">Nhập mật khẩu</string>
+    <string name="zip_browser_password_dialog_title">Nhập mật&#160;khẩu</string>
     <string name="sync_card_status_scanning">Đang quét&#8230;</string>
     <string name="name_collision_option_replace_file_versioning_subtitle">Tệp hiện&#160;tại được lưu lại bằng phiên&#160;bản trước</string>
     <string name="zip_browser_error_offline_title">Đã không&#160;thể tải tệp ZIP được</string>
@@ -3264,4 +3264,112 @@
     <string name="chat_manage_history_clear_meeting_confirmation_title">Dọn lịch&#160;sử cuộc&#160;họp?</string>
     <string name="text_editor_format_code_block">Khối mã</string>
     <string name="chat_composer_emoji_content_description">Εmoji</string>
+    <string name="chat_file_message_play_video_content_description">Phát video</string>
+    <plurals name="sync_card_panel_items_left">
+        <item quantity="other">Còn lại %1$s mục</item>
+    </plurals>
+    <string name="chat_giphy_picker_server_down">Các ảnh GIF hiện không khả&#160;dụng. Hãy thử&#160;lại sau.</string>
+    <string name="contacts_qr_invite_contact_dialog_title">Mời tên liên&#160;lạc?</string>
+    <string name="chat_voice_clip_message_play_content_description">Phát tin&#160;nhắn thoại</string>
+    <string name="sync_card_status_paused_percent">Tạm&#160;dừng · %1$d%%</string>
+    <string name="chat_scroll_to_bottom_content_description">Cuộn xuống dưới cùng</string>
+    <string name="sync_card_status_updating_percent">Đang cập&#160;nhật · %1$d%%</string>
+    <string name="edit_profile_recovery_key_title">Chìa khóa phục hồi</string>
+    <string name="edit_profile_recovery_key_description">Bạn còn nhớ mật khẩu hay không?\nMEGA sẽ không thể giúp đặt lại mật khẩu cho bạn nếu quên mất.</string>
+    <string name="edit_profile_back_up_recovery_key_button">Sao lưu Chìa Khóa Phục Hồi</string>
+    <string name="edit_profile_logout_warning_offline">Khi đăng xuất, các tệp tin trong phần Ngoại Tuyến sẽ bị xóa khỏi thiết bị.</string>
+    <string name="edit_profile_logout_warning_transfers">Khi đăng xuất, tất cả các phiên truyền tải chưa xong sẽ bị hủy.</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">Khi đăng xuất, các tệp tin trong phần Ngoại Tuyến sẽ bị xóa khỏi máy và các phiên truyền tải chưa xong sẽ bị hủy.</string>
+    <string name="transfers_section_tab_title_completed_transfers">Hoàn tất</string>
+    <string name="add_to_home_screen_error">Đã không&#160;thể thêm lối&#160;tắt vào Màn hình chính của thiết bị</string>
+    <string name="zip_browser_error_damaged_description">“%1$s” bị hỏng hoặc chưa đầy&#160;đủ</string>
+    <string name="chat_add_more_reactions_content_description">Thêm cảm xúc nữa</string>
+    <string name="node_options_add_to_home_screen">Thêm vào Màn&#160;hình chính của thiết&#160;bị</string>
+    <string name="sync_card_panel_checking">Đang kiểm&#160;tra có thay&#160;đổi nào không&#8230;</string>
+    <string name="node_menu_action_copy_to_offline">Sao&#160;chép về Ngoại&#160;Tuyến</string>
+    <string name="name_collision_duplicate_counter">Mục trùng&#160;lặp %1$d / %2$d</string>
+    <string name="chat_file_message_preview_content_description">Xem trước tệp&#160;tin</string>
+    <string name="zip_browser_error_unsupported_format_description">Chỉ dạng nén ZIP mới có&#160;thể mở tại&#160;đây. Hãy dùng ứng&#160;dụng khác để mở tệp này.</string>
+    <string name="sync_card_panel_open_description">Mở tiến&#160;trình đồng&#160;bộ</string>
+    <string name="sync_card_status_paused_low_battery">Tạm&#160;dừng · Pin yếu</string>
+    <string name="sync_card_status_paused_no_wifi">Tạm&#160;dừng · Chờ có Wi-Fi</string>
+    <string name="chat_composer_record_voice_clip_content_description">Tạo tin&#160;nhắn thoại</string>
+    <string name="zip_browser_password_dialog_message">Tệp ZIP này được bảo&#160;vệ bằng mật&#160;khẩu. Nhập mật&#160;khẩu để mở các tệp bên trong.</string>
+    <string name="sync_progress_queued_header">Xếp hàng chờ (%1$s)</string>
+    <string name="sync_progress_in_progress_header">Đang tiến&#160;hành (%1$s)</string>
+    <string name="chat_contact_attachment_verified_content_description">Tên liên&#160;lạc đã xác&#160;thực</string>
+    <string name="zip_browser_error_insufficient_storage_title">Không đủ dung&#160;lượng</string>
+    <string name="sync_card_status_paused_battery_saver">Tạm&#160;dừng · Tiết&#160;kiệm pin</string>
+    <plurals name="sync_progress_preparing_title">
+        <item quantity="other">Đang chuẩn&#160;bị %1$s tệp&#160;tin</item>
+    </plurals>
+    <string name="file_not_available_offline_message">Tệp không có sẵn khi ngoại&#160;tuyến</string>
+    <string name="zip_browser_password_dialog_error_incorrect">Mật khẩu không đúng</string>
+    <string name="zip_browser_error_offline_description">Kiểm tra kết&#160;nối mạng rồi thử&#160;lại</string>
+    <string name="zip_browser_not_enough_space_title">Không đủ dung&#160;lượng</string>
+    <string name="sync_progress_menu_sync_settings">Thiết&#160;đặt đồng&#160;bộ</string>
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <string name="text_editor_markdown_too_large_warning">Tệp&#160;tin này quá lớn để soạn&#160;thảo giàu định&#160;dạng. Bạn vẫn có&#160;thể chỉnh&#160;sửa dưới dạng văn&#160;bản đơn&#160;thuần.</string>
+    <string name="home_pinned_add_pin">Thêm ghim</string>
+    <string name="home_pinned_unpin_item_description">Bỏ ghim %s</string>
+    <string name="add_to_home_screen_success">Đã thêm vào Màn hình chính của thiết bị</string>
+    <string name="home_screen_shortcut_permission_dialog_title">Cho phép tạo lối&#160;tắt trên màn&#160;hình chính của thiết&#160;bị</string>
+    <string name="home_pinned_empty_state_description">Mục được ghim sẽ hiện ở&#160;đây và Trang&#160;Đầu</string>
+    <plurals name="sync_progress_more_files_waiting">
+        <item quantity="other">và %1$s tệp&#160;tin nữa đang chờ</item>
+    </plurals>
+    <string name="sync_progress_menu_clear_completed">Dọn các mục hoàn&#160;tất</string>
+    <string name="node_sort_option_custom_order_label">Thứ&#160;tự tùy&#160;chỉnh</string>
+    <string name="chat_manage_history_clear_action_subtitle">Xóa tất&#160;cả tin&#160;nhắn và tệp&#160;tin đã chia&#160;sẻ trong cuộc trò&#160;chuyện này. Việc này không&#160;thể hoàn&#160;tác.</string>
+    <string name="home_pinned_edit_subtitle">Kéo để xếp lại</string>
+    <string name="home_pinned_edit_title">Sửa mục đã ghim</string>
+    <string name="zip_browser_error_insufficient_storage_description">Hãy giải&#160;phóng dung&#160;lượng trong thiết&#160;bị của&#160;bạn, sau đó mở lại tệp zip</string>
+    <string name="sync_card_details_hide">Ẩn chi&#160;tiết</string>
+    <string name="zip_browser_not_enough_space_message">Hãy giải&#160;phóng ít&#160;nhất %1$s trong thiết&#160;bị của&#160;bạn để mở “%2$s”</string>
+    <plurals name="home_pinned_items_pinned">
+        <item quantity="other">Đã ghim %d mục</item>
+    </plurals>
+    <plurals name="home_pinned_items_unpinned">
+        <item quantity="other">Đã bỏ ghim %d mục</item>
+    </plurals>
+    <string name="home_pinned_move_down_action">Di&#160;chuyển xuống</string>
+    <string name="home_pinned_move_up_action">Di&#160;chuyển lên</string>
+    <string name="name_collision_option_merge_folders_subtitle">Các mục từ cả hai thư&#160;mục sẽ được gộp lại thành một</string>
+    <string name="name_collision_option_keep_both_files_move_subtitle">Tệp chuyển vào sẽ đổi tên thành “%1$s”</string>
+    <string name="sync_progress_issues_needs_attention_header">Cần bạn xử&#160;lý</string>
+    <string name="name_collision_option_keep_both_folders_subtitle">Thư&#160;mục mới sẽ đổi tên thành “%1$s”</string>
+    <string name="home_screen_shortcut_permission_dialog_open_settings">Mở Cài&#160;đặt</string>
+    <string name="chat_voice_clip_message_pause_content_description">Tạm&#160;dừng phát tin</string>
+    <string name="sync_card_status_paused_storage_full">Tạm&#160;dừng · Không&#160;gian lưu&#160;trữ đầy</string>
+    <string name="home_pinned_pin_button">Ghim</string>
+    <string name="home_widget_pinned_section_header">Mục đã ghim</string>
+    <string name="home_widget_pinned_empty_state">Ghim các tệp&#160;tin và thư&#160;mục bạn dùng nhiều nhất</string>
+    <string name="sync_progress_issues_resolved_header">Đã giải&#160;quyết</string>
+    <string name="sync_card_panel_review_issues">Duyệt các vấn&#160;đề</string>
+    <string name="sync_card_details_show">Hiện chi&#160;tiết</string>
+    <string name="sync_progress_banner_storage_full">Ổ&#160;Mây của&#160;bạn đã đầy nên các phiên tải&#160;lên bị tạm&#160;dừng</string>
+    <string name="home_screen_shortcut_permission_dialog_message">Thiết&#160;bị của&#160;bạn không&#160;cho&#160;phép MEGA tạo lối tắt vào Màn&#160;hình chính của thiết&#160;bị. Hãy cấp&#160;quyền này cho MEGA trong Cài&#160;đặt, rồi thử&#160;lại.</string>
+    <string name="home_pinned_limit_reached">Bạn được ghim tối&#160;đa %d mục</string>
+    <string name="sync_card_panel_upgrade">Nâng&#160;cấp để tiếp&#160;tục đồng&#160;bộ</string>
+    <string name="sync_progress_banner_paused_by_user">Đồng&#160;bộ này đã tạm&#160;dừng</string>
+    <string name="folder_shortcut_other_account">Thư&#160;mục này thuộc về một tài&#160;khoản MEGA khác. Hãy đăng&#160;xuất và đăng&#160;nhập vào tài&#160;khoản đó để mở.</string>
+    <string name="zip_browser_error_unsupported_format_title">Định&#160;dạng tệp&#160;nén này không được hỗ&#160;trợ</string>
+    <string name="sync_progress_banner_not_charging">Đồng&#160;bộ tạm&#160;dừng cho đến khi thiết&#160;bị cắm sạc</string>
+    <string name="sync_progress_banner_paused_no_wifi">Đồng&#160;bộ đã tạm dừng. Kết&#160;nối Wi-Fi hoặc cho phép dùng dữ&#160;liệu di&#160;động.</string>
+    <string name="home_pinned_reorder_item_description">Xếp lại %s</string>
+    <string name="left_meeting_join_content">Tham&#160;gia MEGA để giữ các tệp&#160;tin và cuộc&#160;họp của&#160;bạn được riêng&#160;tư với mã&#160;hóa đầu-cuối.</string>
+    <string name="name_collision_option_replace_file_subtitle">Tệp tin hiện&#160;có sẽ bị ghi đè</string>
+    <string name="name_collision_option_skip_file_subtitle">Tệp tin hiện&#160;tại sẽ không đổi</string>
+    <string name="zip_browser_action_copy_to_mega">Sao chép tới MEGA</string>
+    <string name="edit_profile_delete_photo_message">Xóa ảnh đại diện?</string>
+    <string name="edit_profile_delete_photo_button">Xóa</string>
+    <string name="edit_profile_modify_phone_number_title">Sửa số điện thoại</string>
+    <string name="edit_profile_modify_phone_number_message">Thao&#160;tác này sẽ xóa số điện&#160;thoại hiện&#160;tại và bắt&#160;đầu quá&#160;trình liên&#160;kết số điện&#160;thoại mới với tài&#160;khoản của&#160;bạn.</string>
+    <string name="edit_profile_remove_phone_number_title">Xóa số điện&#160;thoại</string>
+    <string name="edit_profile_remove_phone_number_message">Thao tác này sẽ xóa số điện thoại hiện có trong tài khoản. Nếu sau này muốn thêm số điện thoại khác, hệ thống sẽ yêu cầu xác thực số điện thoại đó.</string>
+    <string name="edit_profile_email_verification_title">Xác thực địa chỉ email</string>
+    <string name="edit_profile_email_verification_message">Địa&#160;chỉ email mới của bạn cần được xác&#160;thực. Kiểm&#160;tra hộp&#160;thư đến của địa&#160;chỉ email mới để tiếp&#160;tục.</string>
+    <string name="edit_profile_email_already_in_use_message">Địa chỉ email đã được sử dụng rồi. Hãy nhập một địa chỉ email khác.</string>
+    <string name="edit_profile_email_change_already_requested_message">Bạn đã yêu cầu gửi một đường liên kết xác thực cho địa chỉ e-mail này rồi.</string>
 </resources>

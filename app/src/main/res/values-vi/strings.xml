@@ -257,7 +257,7 @@
     <!-- Title alert before leaving a share. -->
     <string name="alert_leave_share">Từ bỏ thư mục</string>
     <!-- Item menu option upon right click on one or multiple files. -->
-    <string name="context_clean_shares_menu">Loại bỏ chia sẻ</string>
+    <string name="context_clean_shares_menu">Loại bỏ chia&#160;sẻ</string>
     <!-- Item menu option upon right click on one or multiple files. -->
     <string name="context_remove_link_menu">Loại&#160;bỏ đường liên&#160;kết</string>
     <!-- Warning that appears prior to remove a link of a file. Singular. -->
@@ -287,7 +287,7 @@
     <!-- Menu option title -->
     <string name="context_clear_rubbish">Dọn Thùng Rác</string>
     <!-- Ask for confirmation before removing all the elements of the rubbish bin -->
-    <string name="clear_rubbish_confirmation">Bạn đang chuẩn bị tiến hành xóa vĩnh viễn các mục ở trong Thùng Rác.</string>
+    <string name="clear_rubbish_confirmation">Bạn đang chuẩn&#160;bị tiến&#160;hành xóa vĩnh&#160;viễn các mục ở trong Thùng&#160;Rác.</string>
     <!-- send cancel subscriptions dialog -->
     <string name="context_send">Gửi</string>
     <!-- Menu option to delete one or multiple selected items. -->
@@ -339,7 +339,7 @@
     <!-- success message when sharing a folder -->
     <string name="context_correctly_shared">Đã chia sẻ</string>
     <!-- error message -->
-    <string name="context_no_removed_shared">Lỗi. Loại bỏ mục chia&#160;sẻ thất&#160;bại</string>
+    <string name="context_no_removed_shared">Lỗi. Loại bỏ mục chia&#160;sẻ bị thất&#160;bại</string>
     <!-- success message when removing a node from MEGA -->
     <string name="context_correctly_removed">Mục đã bị xóa</string>
     <!-- error message -->
@@ -741,10 +741,10 @@
     <!-- Title shown when multiselection is enable in chat tabs -->
     <string name="selected_items">%d mục được chọn</string>
     <!-- Message to confirm if the user wants to delete a contact from a shared folder -->
-    <string name="remove_contact_shared_folder">Tên liên lạc %s sẽ bị xóa khỏi mục chia sẻ này.</string>
+    <string name="remove_contact_shared_folder">Tên liên&#160;lạc %s sẽ bị xóa ra khỏi mục chia&#160;sẻ này.</string>
     <!-- Message to confirm if the user wants to delete a multiple contacts from a shared folder -->
     <plurals name="remove_multiple_contacts_shared_folder">
-        <item quantity="other">%d tên liên lạc sẽ bị xóa khỏi thư mục chia sẻ này.</item>
+        <item quantity="other">%d tên liên&#160;lạc sẽ bị xóa khỏi thư&#160;mục chia&#160;sẻ này.</item>
     </plurals>
     <!-- success message when changing permissions of contacts for a shared folder, place holder: number of contacts effected -->
     <string name="number_permission_incorrectly_changed_from_shared">Thay đổi quyền hạn cho %d tên liên lạc bị thất bại</string>
@@ -839,9 +839,9 @@
     <!-- Text shown when a message has been deleted in the chat -->
     <string name="text_deleted_message">Tin nhắn này đã bị xóa</string>
     <!-- Confirmation before deleting messages -->
-    <string name="confirmation_delete_several_messages">Xóa tin nhắn?</string>
+    <string name="confirmation_delete_several_messages">Xóa các tin&#160;nhắn?</string>
     <!-- Confirmation before deleting one message -->
-    <string name="confirmation_delete_one_message">Xóa tin nhắn?</string>
+    <string name="confirmation_delete_one_message">Xóa tin&#160;nhắn?</string>
     <!-- Label for the sliding panel of a group chat -->
     <string name="group_chat_label">Nhóm chat</string>
     <!-- Label for the option of the sliding panel to show the info of a chat group -->
@@ -879,7 +879,7 @@
     <!-- chat message when a participant was added to a group chat -->
     <string name="message_add_participant">[A]%1$s[/A][B] vừa gia nhập nhóm chat từ lời mời của [/B][C]%2$s[/C]</string>
     <!-- chat message when a participant was removed from a group chat -->
-    <string name="message_remove_participant">Thành viên [A]%1$s[/A][B] đã bị loại ra khỏi nhóm chat bởi [/B][C]%2$s[/C]</string>
+    <string name="message_remove_participant">[A]%1$s[/A][B] đã bị loại ra khỏi nhóm chat bởi [/B][C]%2$s[/C]</string>
     <!-- Message shown when a participant change the title of a group chat. -->
     <string name="change_title_messages">[A]%1$s[/A][B] đã đổi tên nhóm chat thành [/B][C]”%2$s”[/C]</string>
     <!-- chat message when a participant left a group chat -->
@@ -905,7 +905,7 @@
     <!-- chat message when a participant was added to a group chat -->
     <string name="non_format_message_add_participant">%1$s đã  được thêm vào nhóm chat từ lời mời của %2$s</string>
     <!-- chat message when a participant was removed from a group chat -->
-    <string name="non_format_message_remove_participant">%2$s đã loại bỏ %1$s khỏi nhóm chat</string>
+    <string name="non_format_message_remove_participant">%2$s đã loại %1$s ra khỏi nhóm chat</string>
     <!-- Message shown when a participant change the title of a group chat. -->
     <string name="non_format_change_title_messages">%1$s đã đổi tên nhóm chat thành ”%2$s”</string>
     <!-- chat message when a participant left a group chat -->
@@ -922,7 +922,7 @@
     <string name="error_sharing_folder">Lỗi chia sẻ thư mục. Xin thử lại.</string>
     <!-- confirmation message before removing a contact, Plural -->
     <plurals name="confirmation_remove_contact">
-        <item quantity="other">Tất cả dữ liệu liên quan đến các tên liên lạc được chọn này sẽ bị xóa bỏ hoàn&#160;toàn.</item>
+        <item quantity="other">Tất cả dữ&#160;liệu liên&#160;quan đến các tên liên&#160;lạc được chọn này sẽ bị xóa bỏ vĩnh&#160;viễn.</item>
     </plurals>
     <!-- title of confirmation alert before removing a contact, Plural -->
     <plurals name="title_confirmation_remove_contact">
@@ -1405,9 +1405,9 @@
         <item quantity="other">Xoá các phiên bản này?</item>
     </plurals>
     <!-- Content of the dialog to confirm that a version is going to be deleted -->
-    <string name="content_dialog_delete_version">Phiên bản này sẽ bị xoá bỏ hoàn toàn.</string>
+    <string name="content_dialog_delete_version">Phiên&#160;bản này sẽ bị xoá đi vĩnh&#160;viễn.</string>
     <!-- Content of the dialog to confirm that several versions are going to be deleted -->
-    <string name="content_dialog_delete_multiple_version">%d phiên bản này sẽ bị xoá bỏ hoàn toàn.</string>
+    <string name="content_dialog_delete_multiple_version">Cả %d phiên&#160;bản này sẽ bị xoá đi vĩnh&#160;viễn.</string>
     <!-- Title of the notification shown when a file is uploading to a chat -->
     <string name="chat_upload_title_notification">Đang tải lên vào cuộc chat</string>
     <!-- Label for the option on setting to set up the quality of multimedia files uploaded to the chat -->
@@ -2349,9 +2349,9 @@
     <!-- Option in bottom sheet dialog for modifying the associated phone number of current account. -->
     <string name="title_modify_phone_number">Sửa số điện thoại</string>
     <!-- Option in bottom sheet dialog for removing the associated phone number of current account. -->
-    <string name="title_remove_phone_number">Xóa số điện thoại</string>
+    <string name="title_remove_phone_number">Xóa số điện&#160;thoại</string>
     <!-- Message showing to explain what will happen when the operation of -->
-    <string name="modify_phone_number_message">Thao tác này sẽ xóa số điện thoại hiện tại và bắt đầu quy trình gắn kết số điện thoại mới cho tài khoản này.</string>
+    <string name="modify_phone_number_message">Thao&#160;tác này sẽ xóa số điện&#160;thoại hiện&#160;tại và bắt&#160;đầu quá&#160;trình liên&#160;kết số điện&#160;thoại mới với tài&#160;khoản của&#160;bạn.</string>
     <!-- Message for action to remove the registered phone number. -->
     <string name="remove_phone_number_message">Thao tác này sẽ xóa số điện thoại hiện có trong tài khoản. Nếu sau này muốn thêm số điện thoại khác, hệ thống sẽ yêu cầu xác thực số điện thoại đó.</string>
     <!-- Text of an action button indicating something was successful and it can checks it by pressing it -->
@@ -2529,7 +2529,7 @@
     <!-- Title for Cookie dialog, visible for new users. -->
     <string name="dialog_cookie_alert_title">Quản&#160;lý cookies</string>
     <!-- Body for Cookie dialog, visible for new users. Please, keep the placeholders to format the string. -->
-    <string name="dialog_cookie_alert_message">Chúng&#160;tôi sử&#160;dụng cookies và các công&#160;nghệ tương&#160;tự nhằm để cải&#160;thiện dịch&#160;vụ. Tìm&#160;hiểu thêm về [A]Chính&#160;Sách Cookie[/A] của chúng&#160;tôi.</string>
+    <string name="dialog_cookie_alert_message">Chúng tôi sử&#160;dụng cookies và các công&#160;nghệ tương&#160;tự nhằm để cải&#160;thiện dịch&#160;vụ. Tìm&#160;hiểu thêm về [A]Chính&#160;Sách Cookie[/A] của chúng&#160;tôi.</string>
     <!-- Snackbar message showed when there settings has been saved successfully. -->
     <string name="dialog_cookie_snackbar_saved">Thay đổi cho Cài Đặt Cookie đã được lưu lại</string>
     <!-- Preference screen item title -->
@@ -2817,7 +2817,7 @@
     <!-- Warning shown informing the contact request has been sent and can be managed in sent requests section. -->
     <string name="contact_invited">Lời&#160;mời đã được gửi. Xem các Yêu&#160;cầu gửi&#160;đi.</string>
     <!-- Message when file removed from offline. -->
-    <string name="file_removed_offline">Tệp đã bị loại khỏi lưu Ngoại Tuyến</string>
+    <string name="file_removed_offline">Tệp đã bị loại khỏi lưu Ngoại&#160;Tuyến</string>
     <!-- Menu option to open a link. Also title of the dialog to open a link. -->
     <string name="action_open_link">Mở đường dẫn liên kết</string>
     <!-- error message shown when a chat link is not well formed. -->
@@ -2899,7 +2899,7 @@
     <!-- Title of pop-up error message for taken down file -->
     <string name="error_file_not_available">Tệp tin không còn tồn tại</string>
     <!-- Body of pop-up error message for taken down file. -->
-    <string name="error_takendown_file">Tệp tin đã bị xóa bỏ do vi&#160;phạm Điều&#160;Khoản Dịch&#160;Vụ.</string>
+    <string name="error_takendown_file">Tệp&#160;tin đã bị xóa bỏ do vi&#160;phạm Điều&#160;Khoản Dịch&#160;Vụ.</string>
     <!-- Error shown when download a file that has violated ToS/AUP. String as short as possible. Max characters are 39. -->
     <string name="error_download_takendown_file">Vi phạm Điều Khoản Dịch Vụ</string>
     <!-- Warning message shown when trying to select a local folder but there isn’t any app to do that. -->
@@ -3842,7 +3842,7 @@
     </plurals>
     <!-- error message when removing access of contact(s) to a selected folder -->
     <plurals name="shared_items_outgoing_shares_snackbar_remove_contact_access_failed">
-        <item quantity="other">Đã không&#160;thể loại&#160;bỏ quyền truy&#160;cập của %1$d tên liên&#160;lạc</item>
+        <item quantity="other">Đã không thể loại bỏ quyền truy&#160;cập của %1$d tên liên&#160;lạc</item>
     </plurals>
     <!-- error message when updating permissions of contacts for a shared folder(s) fails -->
     <plurals name="shared_items_outgoing_shares_update_contact_permission_failed">
@@ -3850,19 +3850,19 @@
     </plurals>
     <!-- Message for the snackbar displayed after success removal the selected items from rubbish bin-->
     <plurals name="rubbish_bin_remove_items_snackbar_success">
-        <item quantity="other">Đã xóa vĩnh&#160;viễn %1$d&#160;mục</item>
+        <item quantity="other">Đã xóa vĩnh&#160;viễn %1$d mục</item>
     </plurals>
     <!-- Message for the snackbar displayed after fail to removal the selected items from rubbish bin -->
     <plurals name="rubbish_bin_remove_items_snackbar_fail">
-        <item quantity="other">Đã không&#160;thể xóa vĩnh&#160;viễn %1$d&#160;mục</item>
+        <item quantity="other">Đã không thể xóa vĩnh&#160;viễn %1$d mục</item>
     </plurals>
     <!-- Sub message when remove some items from rubbish bin with success, but there are others weren't. The full sentence is: Permanently removed x item(s), couldn't permanently remove x item(s) -->
     <plurals name="rubbish_bin_remove_items_snackbar_success_concat">
-        <item quantity="other">Đã xóa vĩnh&#160;viễn %1$d&#160;mục, &#160;</item>
+        <item quantity="other">Đã xóa vĩnh&#160;viễn %1$d mục, &#160;</item>
     </plurals>
     <!-- Sub message when remove some items from rubbish bin with success, but there are others weren't. This is the second part of the sentence. The full sentence is: Permanently removed x item(s), couldn't permanently remove x item(s) -->
     <plurals name="rubbish_bin_remove_items_snackbar_fail_concat">
-        <item quantity="other">không&#160;thể xóa vĩnh&#160;viễn %1$d&#160;mục</item>
+        <item quantity="other">không thể xóa vĩnh&#160;viễn %1$d mục</item>
     </plurals>
     <!-- The select time dialog in schedule meeting -->
     <string name="meetings_schedule_meeting_enter_time_title_dialog">Nhập thời&#160;gian</string>
@@ -3943,7 +3943,7 @@
     <!-- Album import error access title -->
     <string name="album_import_error_access_title">Không thể truy&#160;cập album</string>
     <!-- Album import error access description -->
-    <string name="album_import_error_access_description">Đường liên&#160;kết tới album đã bị loại bỏ hoặc album đã bị xóa. Liên&#160;hệ với người đã chia&#160;sẻ đường liên&#160;kết cho bạn.</string>
+    <string name="album_import_error_access_description">Đường liên&#160;kết tới album đã bị loại bỏ hoặc album đã bị xóa. Hãy liên&#160;hệ với người đã chia&#160;sẻ đường liên&#160;kết cho bạn.</string>
     <!-- Call UI button label for answering with audio only -->
     <string name="calls_answer_audio_button">Thoại</string>
     <!-- Label shown to encourage users to buy yearly plans. The label is shown on Upgrade account screen, where user can choose plan to buy. -->
@@ -4243,7 +4243,7 @@
     <!-- Dialog title when waiting room has been inactive for a while -->
     <string name="meetings_waiting_room_inactive_host_dialog_title">Người chủ&#160;trì không có trả&#160;lời</string>
     <!-- Dialog description when waiting room has been inactive for a while -->
-    <string name="meetings_waiting_room_inactive_host_dialog_description">Không có phản&#160;hồi cho yêu&#160;cầu của bạn để tham&#160;gia cuộc họp. Bạn sẽ bị loại ra khỏi phòng chờ. Hãy thử tham&#160;gia lại sau.</string>
+    <string name="meetings_waiting_room_inactive_host_dialog_description">Không&#160;có phản&#160;hồi cho yêu&#160;cầu tham&#160;gia cuộc&#160;họp của&#160;bạn. Bạn sẽ bị xóa khỏi phòng chờ. Vui&#160;lòng thử tham&#160;gia lại sau.</string>
     <!-- Message after selected albums are deleted (singular) -->
     <string name="photos_album_deleted_message_singular">“%s” đã bị xóa</string>
     <!-- Descriptive text in the dialogue, outside the call screen, to admit a participant to the call. The first placeholder indicates the name of the participant in the waiting room and the second placeholder indicates the name of the meeting -->
@@ -4465,7 +4465,7 @@
     <!-- Free plan limitation dialog title for scheduled meeting calls with more than 100 participants -->
     <string name="meetings_schedule_meeting_free_plan_100_participants_limit_dialog_title">Không thể tham&#160;gia</string>
     <!-- Free plan limitation dialogue description for scheduled meeting calls with more than 100 participants -->
-    <string name="meetings_schedule_meeting_free_plan_100_participants_limit_dialog_description">Cuộc gọi này chỉ hỗ&#160;trợ được 100 người tham&#160;gia. Hãy yêu&#160;cầu bên tổ&#160;chức để loại bỏ hạn&#160;chế này.</string>
+    <string name="meetings_schedule_meeting_free_plan_100_participants_limit_dialog_description">Cuộc gọi này chỉ hỗ&#160;trợ được 100 người tham&#160;gia. Hãy yêu cầu bên tổ&#160;chức để loại bỏ hạn&#160;chế này.</string>
     <!-- Free plan limitation dialogue button for scheduled meeting calls with more than 100 participants -->
     <string name="meetings_schedule_meeting_free_plan_100_participants_limit_dialog_button">OK, hiểu rồi</string>
     <!-- The snackbar message of hidden nodes operation -->

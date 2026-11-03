@@ -1440,7 +1440,7 @@
     </plurals>
     <!-- Error message if any of the forwarded messages fails, message items -->
     <plurals name="messages_forwarded_partial_error">
-        <item quantity="other">發生錯誤。%1$d則訊息未轉發</item>
+        <item quantity="other">發生錯誤。未轉寄%1$d則訊息</item>
     </plurals>
     <!-- Error non existing resource after forwarding one or several messages to several chats, message items -->
     <plurals name="messages_forwarded_error_not_available">
@@ -1616,7 +1616,7 @@
     <string name="file_already_exists">檔案已經可離線使用</string>
     <!-- Error message if forwarding a message failed, many messages -->
     <plurals name="error_forwarding_messages">
-        <item quantity="other">訊息未轉發</item>
+        <item quantity="other">訊息未轉寄</item>
     </plurals>
     <!-- Message shown when a call ends. -->
     <string name="call_missed_messages">[A]未接來電[/A]</string>
@@ -1697,9 +1697,9 @@
     <!-- error message when deleting all the versions of the account -->
     <string name="error_delete_versions">嘗試刪除所有過去的檔案版本時發生錯誤，請於稍後重試。</string>
     <!-- Title of the option to enable or disable file versioning on Settings section -->
-    <string name="settings_enable_file_versioning_title">版本控制</string>
+    <string name="settings_enable_file_versioning_title">檔案版本控制</string>
     <!-- Subtitle of the option to enable or disable file versioning on Settings section -->
-    <string name="settings_enable_file_versioning_subtitle">啟用或停用整個帳戶的版本控制。停用版本控制後，您的聯絡人仍可在共享資料夾中建立新版本。</string>
+    <string name="settings_enable_file_versioning_subtitle">啟用或停用整個帳戶的檔案版本控制功能。\n停用後，您的聯絡人仍可在共享資料夾中建立新版本。</string>
     <!-- Hint shown to guide user on activity add contacts -->
     <string name="type_mail">搜尋聯絡人或輸入電子郵件地址</string>
     <!-- Text of the confirm dialog shown when it wants to add a contact from a QR scaned -->
@@ -2052,7 +2052,7 @@
     <string name="on_permanently_denied">您仍然可以在裝置的設定中授予MEGA權限</string>
     <!-- Confirmation message after forwarding one or several messages, version items -->
     <plurals name="messages_forwarded_success_plural">
-        <item quantity="other">訊息已轉發</item>
+        <item quantity="other">訊息已轉寄</item>
     </plurals>
     <!-- Title of a chat message that contains geolocation info -->
     <string name="title_geolocation_message">固定位置</string>
@@ -2813,9 +2813,9 @@
     <!-- The label under the button of viewing all images screen -->
     <string name="section_images">圖片</string>
     <!-- Title of the dialog warning the user about disable file versioning. -->
-    <string name="disable_versioning_label">停用檔案版本功能</string>
+    <string name="disable_versioning_label">停用檔案版本控制</string>
     <!-- Warning of the dialog informing the user about disable file versioning. -->
-    <string name="disable_versioning_warning">我們的檔案版本管理功能確保當您用較新版本的檔案替換舊的版本時，我們仍保留您舊版本的檔案。如果您停用檔案版本管理功能，您將不再有此保護；當您用新的檔案替換舊檔案時，舊版本檔案將遺失。</string>
+    <string name="disable_versioning_warning">我們的檔案版本控制功能確保當您用較新版本的檔案替換舊的版本時，我們仍保留您舊版本的檔案。如果您停用檔案版本控制功能，您將不再有此保護；當您用新的檔案替換舊檔案時，舊版本檔案將遺失。</string>
     <!-- Warning shown informing the contact has been previously invited. The placeholder is to show the name of the contact. -->
     <string name="contact_already_invited">您已邀請過%1$s</string>
     <!-- Warning shown informing the contact request has been sent and can be managed in sent requests section. -->

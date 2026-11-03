@@ -3459,4 +3459,23 @@
     <string name="zip_browser_password_dialog_error_incorrect">Falsches Passwort</string>
     <string name="zip_browser_error_offline_description">Überprüfen Sie Ihre Internetverbindung und versuchen Sie es erneut</string>
     <string name="sync_card_status_scanning">Scan läuft&#8230;</string>
+    <string name="edit_profile_recovery_key_title">Rettungsschlüssel</string>
+    <string name="edit_profile_back_up_recovery_key_button">Rettungsschlüssel sichern</string>
+    <string name="edit_profile_logout_warning_offline">Sobald Sie sich ausloggen, werden alle lokal gespeicherten Offline-Dateien gelöscht.</string>
+    <string name="edit_profile_logout_warning_transfers">Durch den Logout werden alle laufenden Transfers abgebrochen.</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">Sobald Sie sich ausloggen, werden Ihre Offline-Dateien gelöscht und alle laufenden Transfers abgebrochen.</string>
+    <string name="edit_profile_recovery_key_description">Können Sie sich noch an Ihr Passwort erinnern?\nMEGA kann Ihr Passwort nicht zurücksetzen, wenn Sie es vergessen.</string>
+    <string name="transfers_section_tab_title_completed_transfers">Abgeschlossen</string>
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <string name="edit_profile_delete_photo_message">Profilbild löschen?</string>
+    <string name="edit_profile_remove_phone_number_title">Telefonnummer löschen</string>
+    <string name="edit_profile_remove_phone_number_message">Dies wird die aktuelle Mobilnummer aus Ihrem Account entfernen. Sollten Sie zu einem späteren Zeitpunkt eine Mobilnummer hinzufügen, müssen Sie diese wieder bestätigen.</string>
+    <string name="edit_profile_modify_phone_number_title">Telefonnummer ändern</string>
+    <string name="edit_profile_delete_photo_button">Löschen</string>
+    <string name="edit_profile_modify_phone_number_message">Hiermit entfernen Sie die aktuelle Mobilnummer aus Ihrem Account und ersetzen Sie durch eine neue.</string>
+    <string name="edit_profile_email_verification_title">Verifizierung der E-Mail-Adresse</string>
+    <string name="edit_profile_email_verification_message">Ihre neue E-Mail-Adresse muss validiert werden. Prüfen Sie den Posteingang der neuen E-Mail-Adresse, um fortzufahren.</string>
+    <string name="edit_profile_email_already_in_use_message">Diese E-Mail-Adresse wird bereits verwendet. Geben Sie eine andere E-Mail-Adresse an.</string>
+    <string name="edit_profile_email_change_already_requested_message">Sie haben einen Bestätigungslink für diese E-Mail-Adresse angefordert.</string>
 </resources>

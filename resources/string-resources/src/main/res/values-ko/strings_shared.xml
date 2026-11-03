@@ -3302,4 +3302,93 @@
     <string name="type_meeting_name">%s님의 회의</string>
     <string name="zip_browser_password_dialog_title">암호 입력</string>
     <string name="sync_card_status_scanning">스캔 중&#8230;</string>
+    <string name="edit_profile_recovery_key_title">복구 키</string>
+    <string name="edit_profile_recovery_key_description">암호를 기억하나요?\nMEGA는 당신이 암호를 잊으면 재설정해드릴 수 없습니다.</string>
+    <string name="edit_profile_back_up_recovery_key_button">복구 키 백업</string>
+    <string name="edit_profile_logout_warning_offline">로그아웃할 때, 오프라인 섹션의 파일들이 당신의 기기에서 삭제됩니다.</string>
+    <string name="edit_profile_logout_warning_transfers">로그아웃하면, 진행중인 전송은 취소됩니다.</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">로그아웃하면, 기기의 오프라인 섹션의 파일들이 삭제되고 진행중인 전송이 취소됩니다.</string>
+    <string name="transfers_section_tab_title_completed_transfers">완료</string>
+    <string name="sync_card_panel_checking">변경점 확인 중&#8230;</string>
+    <string name="sync_card_panel_review_issues">문제 검토</string>
+    <string name="sync_card_panel_upgrade">동기화를 계속 하려면 업그레이드하세요</string>
+    <string name="sync_card_panel_open_description">동기화 상황 열기</string>
+    <plurals name="sync_card_panel_items_left">
+        <item quantity="other">항목 %1$s개 남음</item>
+    </plurals>
+    <plurals name="sync_card_panel_items_left_with_speed">
+        <item quantity="other">항목 %1$s개 남음 · %2$s</item>
+    </plurals>
+    <string name="zip_browser_password_dialog_message">이 ZIP 파일은 암호로 보호되어 있습니다. 파일을 열려면 암호를 입력하세요.</string>
+    <string name="zip_browser_password_dialog_error_incorrect">잘못된 암호</string>
+    <string name="zip_browser_error_unsupported_format_title">이 압축 형식은 지원되지 않습니다</string>
+    <string name="zip_browser_error_unsupported_format_description">ZIP 압축만 여기서 열 수 있습니다. 이 파일을 열려면 다른 앱을 이용하세요.</string>
+    <string name="zip_browser_error_insufficient_storage_title">공간 부족</string>
+    <string name="zip_browser_error_insufficient_storage_description">기기의 공간을 확보한 후, ZIP 파일을 다시 여세요</string>
+    <string name="zip_browser_error_offline_title">ZIP 파일을 불러올 수 없었습니다</string>
+    <string name="zip_browser_error_offline_description">인터넷 연결을 확인하고 다시 시도하세요</string>
+    <string name="zip_browser_error_damaged_title">ZIP 파일을 열 수 없습니다</string>
+    <string name="zip_browser_error_damaged_description">“%1$s”은/는 손상되었거나 불완전합니다</string>
+    <string name="zip_browser_not_enough_space_title">공간 부족</string>
+    <string name="zip_browser_not_enough_space_message">“%2$s”을/를 열려면 기기에 최소 %1$s를 확보하세요</string>
+    <string name="sync_card_status_updating_percent">업데이트 중 · %1$d%%</string>
+    <string name="sync_card_status_paused_percent">일시정지됨 · %1$d%%</string>
+    <string name="sync_card_status_paused_no_wifi">일시정지됨 · Wi-Fi를 기다리는 중</string>
+    <string name="sync_card_status_paused_low_battery">일시정지됨 · 배터리 부족</string>
+    <string name="sync_card_status_paused_battery_saver">일시정지됨 · 배터리 세이버 켜짐</string>
+    <string name="sync_card_status_paused_storage_full">일시정지됨 · 저장소 가득 참</string>
+    <plurals name="sync_card_status_cant_sync">
+        <item quantity="other">항목 %1$d개를 동기화할 수 없습니다</item>
+    </plurals>
+    <string name="home_widget_pinned_section_header">고정된 항목</string>
+    <string name="home_widget_pinned_empty_state">가장 많이 쓰는 파일과 폴더를 고정하세요</string>
+    <string name="sync_progress_menu_clear_completed">완료 항목 지우기</string>
+    <string name="sync_progress_menu_sync_settings">동기화 설정</string>
+    <string name="node_sort_option_custom_order_label">맞춤 순서</string>
+    <string name="sync_progress_banner_paused_by_user">이 동기화는 일시정지 되었습니다</string>
+    <string name="sync_progress_banner_paused_no_wifi">동기화가 일시정지되었습니다. Wi-Fi에 연결하거나 모바일 데이터를 허용하세요.</string>
+    <string name="sync_progress_banner_storage_full">저장소가 가득 차서, 업로드가 일시정지되었습니다</string>
+    <string name="sync_progress_banner_not_charging">기기가 충전 중일 때까지 동기화를 일시정지하였습니다</string>
+    <plurals name="sync_progress_preparing_title">
+        <item quantity="other">파일 %1$s개 준비 중</item>
+    </plurals>
+    <string name="sync_progress_in_progress_header">진행 중 (%1$s)</string>
+    <string name="sync_progress_queued_header">대기 중 (%1$s)</string>
+    <plurals name="sync_progress_more_files_waiting">
+        <item quantity="other">그리고 파일 %1$s개 더 대기 중</item>
+    </plurals>
+    <string name="home_pinned_add_pin">핀 추가</string>
+    <string name="sync_progress_issues_needs_attention_header">주의가 필요합니다</string>
+    <string name="sync_progress_issues_resolved_header">해결됨</string>
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <string name="sync_card_details_show">상세정보 보기</string>
+    <string name="sync_card_details_hide">상세정보 숨기기</string>
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <string name="text_editor_markdown_too_large_warning">이 파일은 서식이 적용된 편집을 하기에 너무 큽니다. 여전히 일반 텍스트로 편집할 수 있습니다.</string>
+    <string name="home_pinned_empty_state_description">여기와 홈에 나타날 것입니다</string>
+    <string name="home_pinned_pin_button">핀</string>
+    <string name="home_pinned_limit_reached">최대 항목 %d개를 고정할 수 있습니다</string>
+    <plurals name="home_pinned_items_pinned">
+        <item quantity="other">항목 %d개 고정됨</item>
+    </plurals>
+    <string name="home_pinned_edit_title">고정된 항목 편집</string>
+    <string name="home_pinned_edit_subtitle">드래그하여 재정렬</string>
+    <string name="home_pinned_unpin_item_description">%s 고정 해제</string>
+    <string name="home_pinned_reorder_item_description">%s 재정렬</string>
+    <string name="home_pinned_move_up_action">위로 이동</string>
+    <string name="home_pinned_move_down_action">아래로 이동</string>
+    <plurals name="home_pinned_items_unpinned">
+        <item quantity="other">항목 %d개 고정 해제됨</item>
+    </plurals>
+    <string name="zip_browser_action_copy_to_mega">MEGA에 복사</string>
+    <string name="edit_profile_delete_photo_message">프로필 사진을 삭제할까요?</string>
+    <string name="edit_profile_delete_photo_button">삭제</string>
+    <string name="edit_profile_modify_phone_number_title">휴대 전화 번호 수정</string>
+    <string name="edit_profile_modify_phone_number_message">이 행동은 현재 전화 번호를 삭제하고 새 전화번호를 계정과 연결하는 과정을 시작합니다.</string>
+    <string name="edit_profile_remove_phone_number_title">휴대 전화 번호 제거</string>
+    <string name="edit_profile_remove_phone_number_message">이것은 당신의 계정에 연결된 전화번호를 삭제합니다. 만약 나중에 전화번호를 추가하려면 전화번호를 인증해야합니다.</string>
+    <string name="edit_profile_email_verification_title">이메일 주소 인증</string>
+    <string name="edit_profile_email_verification_message">새 이메일 주소를 확인해야 합니다. 진행하려면 새 이메일 주소의 수신함을 확인하세요.</string>
+    <string name="edit_profile_email_already_in_use_message">이메일 주소가 이미 사용 중입니다. 다른 이메일을 입력하세요.</string>
+    <string name="edit_profile_email_change_already_requested_message">그 이메일 주소에 대한 확인 링크를 이미 요청하였습니다.</string>
 </resources>

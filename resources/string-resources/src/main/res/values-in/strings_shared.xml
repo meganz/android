@@ -3265,4 +3265,23 @@
     <string name="zip_browser_password_dialog_error_incorrect">Kata sandi salah</string>
     <string name="zip_browser_error_offline_description">Periksa koneksi internet anda dan coba lagi</string>
     <string name="sync_card_status_scanning">Memindai&#8230;</string>
+    <string name="edit_profile_recovery_key_title">Kunci pemulihan</string>
+    <string name="edit_profile_back_up_recovery_key_button">Cadangkan Kunci pemulihan</string>
+    <string name="edit_profile_logout_warning_offline">Saat anda keluar, file dari bagian Offline anda akan dihapus dari perangkat anda.</string>
+    <string name="edit_profile_logout_warning_transfers">Saat anda keluar, transfer yang sedang berlangsung akan dibatalkan.</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">Saat anda keluar, file dari bagian Offline anda akan dihapus dari perangkat anda dan transfer yang sedang berlangsung akan dibatalkan.</string>
+    <string name="edit_profile_recovery_key_description">Apakah anda ingat kata sandi anda?\nMEGA tidak dapat mengatur ulang kata sandi anda jika anda lupa.</string>
+    <string name="transfers_section_tab_title_completed_transfers">Selesai</string>
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <string name="edit_profile_remove_phone_number_title">Hapus nomor telepon</string>
+    <string name="edit_profile_remove_phone_number_message">Ini akan menghapus nomor telepon anda yang terkait dari akun anda. Jika nanti anda memilih untuk menambahkan nomor telepon, anda akan diminta untuk memverifikasinya.</string>
+    <string name="edit_profile_delete_photo_message">Hapus gambar profile anda?</string>
+    <string name="edit_profile_delete_photo_button">Hapus</string>
+    <string name="edit_profile_modify_phone_number_title">Ubah nomor telepon</string>
+    <string name="edit_profile_modify_phone_number_message">Operasi ini akan menghapus nomor telepon anda saat ini dan memulai proses mengaitkan nomor telepon baru dengan akun anda.</string>
+    <string name="edit_profile_email_verification_title">Verifikasi alamat email</string>
+    <string name="edit_profile_email_verification_message">Alamat email baru anda perlu divalidasi. Periksa kotak masuk alamat email baru untuk melanjutkan.</string>
+    <string name="edit_profile_email_already_in_use_message">Alamat email sudah digunakan. Masukkan alamat email lain.</string>
+    <string name="edit_profile_email_change_already_requested_message">Anda telah meminta link konfirmasi untuk alamat e-mail tersebut.</string>
 </resources>

@@ -3633,4 +3633,25 @@
     <string name="sync_card_status_paused_low_battery">En pause · Batterie faible</string>
     <string name="sync_card_status_paused_battery_saver">En pause · Économiseur de batterie activé</string>
     <string name="sync_card_status_paused_percent">En pause · %1$d%%</string>
+    <string name="edit_profile_recovery_key_title">Clé de récupération</string>
+    <string name="edit_profile_back_up_recovery_key_button">Sauvegarder la clé de récupération</string>
+    <string name="edit_profile_logout_warning_offline">Quand vous vous déconnectez, les fichiers de votre section Hors&#160;ligne sont supprimés de votre appareil.</string>
+    <string name="edit_profile_logout_warning_transfers">Quand vous vous déconnectez, les transferts en cours sont annulés.</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">Quand vous vous déconnectez, les fichiers de votre section Hors&#160;ligne sont supprimés de votre appareil et les transferts en cours sont annulés.</string>
+    <string name="edit_profile_recovery_key_description">Vous souvenez-vous de votre mot de passe ?\nMEGA ne peut pas réinitialiser votre mot de passe si vous l’oubliez.</string>
+    <string name="transfers_section_tab_title_completed_transfers">Terminés</string>
+    <string name="sync_progress_menu_clear_completed">Effacer les terminés</string>
+    <string name="sync_progress_menu_sync_settings">Paramètres de synchronisation</string>
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <string name="edit_profile_delete_photo_message">Supprimer votre image de profil ?</string>
+    <string name="edit_profile_modify_phone_number_title">Modifier le numéro de téléphone</string>
+    <string name="edit_profile_remove_phone_number_title">Supprimer le numéro de téléphone</string>
+    <string name="edit_profile_remove_phone_number_message">Le numéro de téléphone associé sera supprimé de votre compte. Si vous choisissez ultérieurement d’ajouter un numéro de téléphone, il vous sera demandé de le confirmer.</string>
+    <string name="edit_profile_delete_photo_button">Supprimer</string>
+    <string name="edit_profile_modify_phone_number_message">Cette opération supprimera votre numéro de téléphone actuel et lancera le processus d’association d’un nouveau numéro de téléphone à votre compte.</string>
+    <string name="edit_profile_email_verification_title">Confirmation de l’adresse courriel</string>
+    <string name="edit_profile_email_verification_message">Votre nouvelle adresse courriel doit être validée. Vérifiez la boîte de réception de la nouvelle adresse courriel afin de poursuivre.</string>
+    <string name="edit_profile_email_already_in_use_message">L’adresse courriel est déjà utilisée. Saisissez une adresse courriel différente.</string>
+    <string name="edit_profile_email_change_already_requested_message">Vous avez déjà demandé un lien de confirmation pour cette adresse courriel.</string>
 </resources>

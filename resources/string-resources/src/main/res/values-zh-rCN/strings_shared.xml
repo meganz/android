@@ -3344,5 +3344,32 @@
         <item quantity="other">无法同步 %1$d 项</item>
     </plurals>
     <string name="home_widget_pinned_section_header">已置顶的项目</string>
-    <string name="home_widget_pinned_empty_state">您置顶的文件和文件夹</string>
+    <string name="home_widget_pinned_empty_state">将您最常用的文件和文件夹置顶</string>
+    <string name="edit_profile_recovery_key_title">恢复密钥</string>
+    <string name="edit_profile_recovery_key_description">您是否记得您的密码？\n如果忘记密码，MEGA则无法为您重置。</string>
+    <string name="edit_profile_back_up_recovery_key_button">备份恢复密钥</string>
+    <string name="edit_profile_logout_warning_offline">登出帐户后，保存在“离线”中的文件将从您的设备中删除。</string>
+    <string name="edit_profile_logout_warning_transfers">登出帐户后，正在进行的传输将被取消。</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">登出帐户后，“离线”中的文件将从您的设备中删除，正在进行的传输将被取消。</string>
+    <string name="transfers_section_tab_title_completed_transfers">已完成</string>
+    <string name="sync_progress_issue_resolved_line">%1$s · %2$s</string>
+    <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
+    <string name="sync_progress_menu_clear_completed">清除已完成项</string>
+    <string name="sync_progress_menu_sync_settings">同步设置</string>
+    <string name="node_sort_option_custom_order_label">定制排序</string>
+    <string name="sync_progress_banner_paused_by_user">此同步已暂停</string>
+    <string name="sync_progress_banner_paused_no_wifi">同步已暂停。请连接 Wi-Fi 或开启移动数据。</string>
+    <string name="sync_progress_banner_storage_full">您的存储空间已满，因此上传已暂停</string>
+    <string name="sync_progress_banner_not_charging">同步已暂停，直到您的设备处于充电状态</string>
+    <string name="zip_browser_action_copy_to_mega">复制到 MEGA</string>
+    <string name="edit_profile_delete_photo_message">是否删除您的头像？</string>
+    <string name="edit_profile_delete_photo_button">删除</string>
+    <string name="edit_profile_modify_phone_number_title">修改手机号码</string>
+    <string name="edit_profile_modify_phone_number_message">此操作将移除您当前的手机号码并将您的新手机号码与您的帐户关联。</string>
+    <string name="edit_profile_remove_phone_number_title">移除手机号码</string>
+    <string name="edit_profile_remove_phone_number_message">这将从您的帐户中移除您所关联的手机号码。如需再次添加手机号码，则需要进行验证。</string>
+    <string name="edit_profile_email_verification_title">电子邮件地址验证</string>
+    <string name="edit_profile_email_verification_message">您的新电子邮件地址需要验证。检查新电子邮件地址的收件箱以继续。</string>
+    <string name="edit_profile_email_already_in_use_message">电子邮件地址已被使用。请输入另一个电子邮件地址。</string>
+    <string name="edit_profile_email_change_already_requested_message">您已经为此电子邮件地址请求了确认链接。</string>
 </resources>
