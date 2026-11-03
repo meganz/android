@@ -36,6 +36,8 @@ import mega.privacy.android.shared.nodes.paging.PagedNodes
  * @property isNodeInBackups
  * @property navigateBack
  * @property isOfflineMode whether the app is offline, so content that needs the server cannot load
+ * @property showsImportFromAnotherCloud whether the empty view and the Add menu offer the migration
+ * tool
  */
 @Immutable
 data class FolderBrowserUiState(
@@ -57,6 +59,7 @@ data class FolderBrowserUiState(
     val isNodeInBackups: Boolean = false,
     val navigateBack: StateEvent = consumed,
     val isOfflineMode: Boolean = false,
+    val showsImportFromAnotherCloud: Boolean = false,
 ) {
     val items: List<TypedNodeItem<TypedNode>>
         get() = paged.items

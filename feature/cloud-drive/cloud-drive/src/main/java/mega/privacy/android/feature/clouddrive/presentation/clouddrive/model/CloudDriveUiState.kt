@@ -85,6 +85,8 @@ sealed interface CloudDriveUiState {
      * @property inactivityMonths
      * @property purgeTimestamp
      * @property isOfflineMode
+     * @property showsImportFromAnotherCloud whether the empty view and the Add menu offer the
+     * migration tool
      */
     data class Data(
         override val title: LocalizedText,
@@ -105,6 +107,7 @@ sealed interface CloudDriveUiState {
         val inactivityMonths: Int? = null,
         val purgeTimestamp: Long? = null,
         override val isOfflineMode: Boolean = false,
+        val showsImportFromAnotherCloud: Boolean = false,
     ) : CloudDriveUiState {
 
         override fun withOfflineMode(isOfflineMode: Boolean) =

@@ -30,9 +30,11 @@ import mega.privacy.android.domain.entity.node.PageRequest
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
@@ -75,6 +77,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
@@ -89,6 +94,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
+import java.util.stream.Stream
 
 /**
  * The pager publishes re-reads only while something collects [FolderBrowserViewModel.uiState],
@@ -130,6 +136,7 @@ class FolderBrowserViewModelTest {
     private val setFolderViewTypeUseCase = mock<SetFolderViewTypeUseCase>()
     private val setFolderSortOrderUseCase = mock<SetFolderSortOrderUseCase>()
     private val monitorOfflineModeEnabledUseCase = mock<MonitorOfflineModeEnabledUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val nodeSourcePolicyRegistry =
@@ -162,7 +169,7 @@ class FolderBrowserViewModelTest {
             getIncomingShareParentUserEmailUseCase, getNodeAccessPermission, isNodeInBackupsUseCase,
             monitorSortCloudOrderUseCase, handleToBase64UseCase,
             monitorFolderViewTypeUseCase, monitorFolderSortOrderUseCase, setFolderViewTypeUseCase,
-            setFolderSortOrderUseCase, monitorOfflineModeEnabledUseCase,
+            setFolderSortOrderUseCase, monitorOfflineModeEnabledUseCase, getFeatureFlagValueUseCase,
         )
         pageRequests.clear()
         failNextPage = false
@@ -188,6 +195,7 @@ class FolderBrowserViewModelTest {
 
     private fun stubDefaults() {
         whenever(monitorOfflineModeEnabledUseCase()).thenReturn(offlineMode)
+        wheneverBlocking { getFeatureFlagValueUseCase(any()) }.thenReturn(false)
         wheneverBlocking { rootNodeExistsUseCase() }.thenReturn(true)
         whenever(monitorFetchNodesFinishUseCase()).thenReturn(MutableSharedFlow())
         wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.thenReturn(rootId)
@@ -301,6 +309,7 @@ class FolderBrowserViewModelTest {
         setFolderSortOrderUseCase = setFolderSortOrderUseCase,
         savedStateHandle = savedStateHandle,
         monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
+        getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
         args = FolderBrowserViewModel.Args(
@@ -507,6 +516,49 @@ class FolderBrowserViewModelTest {
         verify(monitorFolderSortOrderUseCase).invoke(folderKey = isNull(), orElse = any())
         verify(monitorFolderViewTypeUseCase).invoke(folderKey = isNull(), orElse = any())
     }
+
+    @ParameterizedTest(name = "flag enabled {0}, folder {1}, source {2}: {3}")
+    @MethodSource("provideImportFromAnotherCloudParameters")
+    fun `test that showsImportFromAnotherCloud is true only at the Cloud Drive root with the migration tool flag enabled`(
+        isMigrationToolEnabled: Boolean,
+        currentFolderHandle: Long,
+        nodeSourceType: NodeSourceType,
+        expected: Boolean,
+    ) = runTest {
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.MigrationTool) }
+            .thenReturn(isMigrationToolEnabled)
+
+        val underTest = createViewModel(
+            currentFolderId = NodeId(currentFolderHandle),
+            nodeSourceType = nodeSourceType,
+        )
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.showsImportFromAnotherCloud).isEqualTo(expected)
+    }
+
+    private fun provideImportFromAnotherCloudParameters() = Stream.of(
+        Arguments.of(true, -1L, NodeSourceType.CLOUD_DRIVE, true),
+        Arguments.of(false, -1L, NodeSourceType.CLOUD_DRIVE, false),
+        Arguments.of(true, folderId.longValue, NodeSourceType.CLOUD_DRIVE, false),
+        Arguments.of(false, folderId.longValue, NodeSourceType.CLOUD_DRIVE, false),
+        Arguments.of(true, -1L, NodeSourceType.RUBBISH_BIN, false),
+        Arguments.of(false, -1L, NodeSourceType.RUBBISH_BIN, false),
+        Arguments.of(true, folderId.longValue, NodeSourceType.INCOMING_SHARES, false),
+        Arguments.of(false, folderId.longValue, NodeSourceType.INCOMING_SHARES, false),
+    )
+
+    @Test
+    fun `test that showsImportFromAnotherCloud is false when the migration tool flag cannot be read`() =
+        runTest {
+            wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.MigrationTool) }
+                .thenThrow(RuntimeException())
+
+            val underTest = createViewModel(currentFolderId = NodeId(-1L))
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.showsImportFromAnotherCloud).isFalse()
+        }
 
     @Test
     fun `test that isRoot is false for a folder`() = runTest {

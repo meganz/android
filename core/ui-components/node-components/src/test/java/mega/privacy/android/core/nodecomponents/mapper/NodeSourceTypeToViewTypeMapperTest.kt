@@ -40,6 +40,7 @@ class NodeSourceTypeToViewTypeMapperTest {
             allowsUpload = true,
             offersMediaDiscovery = false,
             showsContactVerificationBanner = false,
+            offersImportFromAnotherCloud = false,
         )
         val registry = NodeSourceUiPolicyRegistryImpl(
             BuiltInNodeSourceUiPolicies.policies + featurePolicy

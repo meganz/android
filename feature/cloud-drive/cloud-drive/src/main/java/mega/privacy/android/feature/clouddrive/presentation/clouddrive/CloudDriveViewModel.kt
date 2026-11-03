@@ -55,9 +55,11 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.clouddrive.NodeFetchResult
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.account.AcknowledgeLastPurgeUseCase
@@ -157,6 +159,7 @@ class CloudDriveViewModel @AssistedInject constructor(
     private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase,
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -187,7 +190,8 @@ class CloudDriveViewModel @AssistedInject constructor(
             stateDataFlow(),
             stateUpdatesFlow(),
             accountInactivityFlow,
-        ) { stateData, stateUpdates, accountInactivity ->
+            flow { emit(showsImportFromAnotherCloud()) }.onStart { emit(false) },
+        ) { stateData, stateUpdates, accountInactivity, showsImportFromAnotherCloud ->
             CloudDriveUiState.Data(
                 isCloudDriveRoot = args.isRootNode(),
                 nodeSourceType = args.nodeSourceType,
@@ -206,8 +210,19 @@ class CloudDriveViewModel @AssistedInject constructor(
                 sortOptions = folderSortOptions,
                 inactivityMonths = accountInactivity?.inactivityMonths,
                 purgeTimestamp = accountInactivity?.purgeTimestamp,
+                showsImportFromAnotherCloud = showsImportFromAnotherCloud,
             )
         }
+
+    // The migration tool imports into the Cloud Drive, not into the current folder, so only the
+    // root offers it
+    private suspend fun showsImportFromAnotherCloud(): Boolean {
+        val offered = nodeSourceUiPolicyRegistry[args.nodeSourceType].offersImportFromAnotherCloud
+        if (!args.isRootNode() || !offered) return false
+        return runCatching { getFeatureFlagValueUseCase(ApiFeatures.MigrationTool) }
+            .logAndSwallowExceptions()
+            .getOrDefault(false)
+    }
 
     private val folderSortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].folderSortOptions
 

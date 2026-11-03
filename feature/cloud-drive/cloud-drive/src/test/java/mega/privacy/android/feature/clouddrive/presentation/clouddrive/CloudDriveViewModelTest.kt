@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.clouddrive.presentation.clouddrive
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.Event
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -35,7 +36,9 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.clouddrive.NodeFetchResult
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
@@ -138,6 +141,7 @@ class CloudDriveViewModelTest {
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val monitorOfflineModeEnabledUseCase = mock<MonitorOfflineModeEnabledUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val offlineMode = MutableStateFlow(false)
     private lateinit var testScheduler: TestCoroutineScheduler
 
@@ -160,6 +164,7 @@ class CloudDriveViewModelTest {
             .thenAnswer { it.getArgument<Flow<SortOrder>>(1) }
         offlineMode.value = false
         whenever(monitorOfflineModeEnabledUseCase()).thenReturn(offlineMode)
+        wheneverBlocking { getFeatureFlagValueUseCase(any()) }.thenReturn(false)
     }
 
     @After
@@ -197,6 +202,7 @@ class CloudDriveViewModelTest {
             setFolderViewTypeUseCase,
             setFolderSortOrderUseCase,
             monitorOfflineModeEnabledUseCase,
+            getFeatureFlagValueUseCase,
         )
         Analytics.initialise(null)
     }
@@ -245,6 +251,7 @@ class CloudDriveViewModelTest {
             setFolderSortOrderUseCase = setFolderSortOrderUseCase,
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             args = args,
         )
     }
@@ -1617,6 +1624,86 @@ class CloudDriveViewModelTest {
             }
 
         }
+
+    @Test
+    fun `test that showsImportFromAnotherCloud is true at the Cloud Drive root when the migration tool flag is enabled`() =
+        runTest {
+            assertThat(
+                showsImportFromAnotherCloud(isMigrationToolEnabled = true, nodeHandle = -1L)
+            ).isTrue()
+        }
+
+    @Test
+    fun `test that showsImportFromAnotherCloud is false at the Cloud Drive root when the migration tool flag is disabled`() =
+        runTest {
+            assertThat(
+                showsImportFromAnotherCloud(isMigrationToolEnabled = false, nodeHandle = -1L)
+            ).isFalse()
+        }
+
+    @Test
+    fun `test that showsImportFromAnotherCloud is false in a Cloud Drive folder when the migration tool flag is enabled`() =
+        runTest {
+            assertThat(
+                showsImportFromAnotherCloud(
+                    isMigrationToolEnabled = true,
+                    nodeHandle = folderNodeHandle,
+                )
+            ).isFalse()
+        }
+
+    @Test
+    fun `test that showsImportFromAnotherCloud is false at the root of another source when the migration tool flag is enabled`() =
+        runTest {
+            assertThat(
+                showsImportFromAnotherCloud(
+                    isMigrationToolEnabled = true,
+                    nodeHandle = -1L,
+                    nodeSourceType = NodeSourceType.RUBBISH_BIN,
+                )
+            ).isFalse()
+        }
+
+    @Test
+    fun `test that showsImportFromAnotherCloud is false when the migration tool flag cannot be read`() =
+        runTest {
+            setupTestData(emptyList())
+            whenever(getRootNodeIdUseCase()).thenReturn(folderNodeId)
+            whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.MigrationTool))
+                .thenThrow(RuntimeException())
+
+            assertThat(settledDataState(createViewModel(-1L)).showsImportFromAnotherCloud)
+                .isFalse()
+        }
+
+    private suspend fun showsImportFromAnotherCloud(
+        isMigrationToolEnabled: Boolean,
+        nodeHandle: Long,
+        nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
+    ): Boolean {
+        setupTestData(emptyList(), nodeSourceType = nodeSourceType)
+        whenever(getRootNodeIdUseCase()).thenReturn(folderNodeId)
+        whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.MigrationTool))
+            .thenReturn(isMigrationToolEnabled)
+        return settledDataState(createViewModel(nodeHandle, nodeSourceType))
+            .showsImportFromAnotherCloud
+    }
+
+    /** The flag is read beside the content, so the first Data state does not carry it yet */
+    private suspend fun settledDataState(underTest: CloudDriveViewModel): CloudDriveUiState.Data {
+        var state: CloudDriveUiState.Data? = null
+        underTest.uiState.test {
+            state = awaitDataState()
+            cancelAndConsumeRemainingEvents()
+                .filterIsInstance<Event.Item<CloudDriveUiState>>()
+                .mapNotNull { it.value as? CloudDriveUiState.Data }
+                .lastOrNull()
+                ?.let { state = it }
+        }
+        return checkNotNull(state)
+    }
 
     private suspend fun ReceiveTurbine<CloudDriveUiState>.awaitDataState(): CloudDriveUiState.Data {
         var item = awaitItem()

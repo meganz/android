@@ -74,5 +74,6 @@ class NodeSourceUiPolicyRegistryImplTest {
         allowsUpload = true,
         offersMediaDiscovery = false,
         showsContactVerificationBanner = false,
+        offersImportFromAnotherCloud = false,
     )
 }

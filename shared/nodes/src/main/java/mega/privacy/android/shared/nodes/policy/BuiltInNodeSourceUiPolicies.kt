@@ -41,6 +41,7 @@ object BuiltInNodeSourceUiPolicies {
             legacyViewType = NodeSourceTypeInt.FILE_BROWSER_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_cloud_drive,
             offersMediaDiscovery = true,
+            offersImportFromAnotherCloud = true,
         ),
         uiPolicy(
             type = NodeSourceType.LINKS,
@@ -152,6 +153,7 @@ object BuiltInNodeSourceUiPolicies {
         allowsUpload: Boolean = true,
         offersMediaDiscovery: Boolean = false,
         showsContactVerificationBanner: Boolean = false,
+        offersImportFromAnotherCloud: Boolean = false,
     ) = NodeSourceUiPolicy(
         type = type,
         sortOptions = sortOptions,
@@ -161,5 +163,6 @@ object BuiltInNodeSourceUiPolicies {
         allowsUpload = allowsUpload,
         offersMediaDiscovery = offersMediaDiscovery,
         showsContactVerificationBanner = showsContactVerificationBanner,
+        offersImportFromAnotherCloud = offersImportFromAnotherCloud,
     )
 }

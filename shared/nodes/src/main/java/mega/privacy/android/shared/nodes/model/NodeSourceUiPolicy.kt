@@ -20,6 +20,8 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
  * media count is worth asking for
  * @property showsContactVerificationBanner True if a folder of the source shows the banner that
  * asks to verify the contact who shares it
+ * @property offersImportFromAnotherCloud True if the root of the source offers the migration tool,
+ * which imports files from another cloud service into the Cloud Drive
  */
 data class NodeSourceUiPolicy(
     val type: NodeSourceType,
@@ -30,4 +32,5 @@ data class NodeSourceUiPolicy(
     val allowsUpload: Boolean,
     val offersMediaDiscovery: Boolean,
     val showsContactVerificationBanner: Boolean,
+    val offersImportFromAnotherCloud: Boolean,
 )

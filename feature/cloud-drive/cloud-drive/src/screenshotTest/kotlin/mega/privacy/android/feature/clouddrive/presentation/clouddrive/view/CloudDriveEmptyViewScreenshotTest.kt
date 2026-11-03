@@ -27,6 +27,20 @@ class CloudDriveEmptyViewScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
+    fun CloudDriveEmptyViewWithImportFromAnotherCloud() {
+        AndroidThemeForPreviews {
+            CloudDriveEmptyView(
+                isRootCloudDrive = true,
+                showAddItems = true,
+                onAddItemsClicked = {},
+                onImportFromAnotherCloudClicked = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
     fun CloudDriveEmptyViewOffline() {
         AndroidThemeForPreviews {
             CloudDriveEmptyView(

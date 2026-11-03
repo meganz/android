@@ -201,6 +201,13 @@ class NodeSourceUiPolicyModuleTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("builtInTypes")
+    fun `test that offersImportFromAnotherCloud is true only for the Cloud Drive`(type: NodeSourceType) {
+        assertThat(registry[type].offersImportFromAnotherCloud)
+            .isEqualTo(type == NodeSourceType.CLOUD_DRIVE)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("builtInTypes")
     fun `test that showsContactVerificationBanner is true only for incoming shares`(
         type: NodeSourceType,
     ) {

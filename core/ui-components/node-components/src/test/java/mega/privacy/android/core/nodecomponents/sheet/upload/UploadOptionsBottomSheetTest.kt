@@ -5,7 +5,6 @@ import mega.privacy.android.core.ui.test.onNodeWithText
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -15,9 +14,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.analytics.test.AnalyticsTestRule
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
-import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.CloudDriveImportFromAnotherCloudMenuToolbarEvent
 import org.junit.Rule
@@ -153,11 +149,8 @@ class UploadOptionsBottomSheetTest {
     }
 
     @Test
-    fun `test that import from another cloud option is shown when the callback is given and the migration tool flag is enabled`() {
-        initComposeTestRule(
-            isMigrationToolEnabled = true,
-            onImportFromAnotherCloudClicked = onImportFromAnotherCloudClicked,
-        )
+    fun `test that import from another cloud option is shown when the callback is given`() {
+        initComposeTestRule(onImportFromAnotherCloudClicked = onImportFromAnotherCloudClicked)
 
         with(composeTestRule) {
             onNodeWithTag(TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION).assertIsDisplayed()
@@ -167,28 +160,15 @@ class UploadOptionsBottomSheetTest {
     }
 
     @Test
-    fun `test that import from another cloud option is not shown when the migration tool flag is disabled`() {
-        initComposeTestRule(
-            isMigrationToolEnabled = false,
-            onImportFromAnotherCloudClicked = onImportFromAnotherCloudClicked,
-        )
-
-        composeTestRule.onNodeWithTag(TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION).assertDoesNotExist()
-    }
-
-    @Test
     fun `test that import from another cloud option is not shown when the callback is null`() {
-        initComposeTestRule(isMigrationToolEnabled = true, onImportFromAnotherCloudClicked = null)
+        initComposeTestRule(onImportFromAnotherCloudClicked = null)
 
         composeTestRule.onNodeWithTag(TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION).assertDoesNotExist()
     }
 
     @Test
     fun `test that clicking on import from another cloud option invokes the callback, tracks the event and dismisses the sheet`() {
-        initComposeTestRule(
-            isMigrationToolEnabled = true,
-            onImportFromAnotherCloudClicked = onImportFromAnotherCloudClicked,
-        )
+        initComposeTestRule(onImportFromAnotherCloudClicked = onImportFromAnotherCloudClicked)
 
         composeTestRule.onNodeWithTag(TEST_TAG_IMPORT_FROM_ANOTHER_CLOUD_ACTION)
             .performSemanticsAction(SemanticsActions.OnClick)
@@ -200,27 +180,20 @@ class UploadOptionsBottomSheetTest {
 
     @OptIn(ExperimentalMaterial3Api::class)
     private fun initComposeTestRule(
-        isMigrationToolEnabled: Boolean = false,
         onImportFromAnotherCloudClicked: (() -> Unit)? = null,
     ) {
         composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalFeatureFlagResolver provides FeatureFlagResolver { feature ->
-                    feature == ApiFeatures.MigrationTool && isMigrationToolEnabled
-                }
-            ) {
-                UploadOptionsBottomSheet(
-                    onUploadFilesClicked = onUploadFilesClicked,
-                    onUploadFolderClicked = onUploadFolderClicked,
-                    onScanDocumentClicked = onScanDocumentClicked,
-                    onCaptureClicked = onCaptureClicked,
-                    onNewFolderClicked = onNewFolderClicked,
-                    onNewTextFileClicked = onNewTextFileClicked,
-                    onOpenLinkClicked = onOpenLinkClicked,
-                    onDismissSheet = onDismissSheet,
-                    onImportFromAnotherCloudClicked = onImportFromAnotherCloudClicked,
-                )
-            }
+            UploadOptionsBottomSheet(
+                onUploadFilesClicked = onUploadFilesClicked,
+                onUploadFolderClicked = onUploadFolderClicked,
+                onScanDocumentClicked = onScanDocumentClicked,
+                onCaptureClicked = onCaptureClicked,
+                onNewFolderClicked = onNewFolderClicked,
+                onNewTextFileClicked = onNewTextFileClicked,
+                onOpenLinkClicked = onOpenLinkClicked,
+                onDismissSheet = onDismissSheet,
+                onImportFromAnotherCloudClicked = onImportFromAnotherCloudClicked,
+            )
         }
         composeTestRule.waitForIdle()
     }

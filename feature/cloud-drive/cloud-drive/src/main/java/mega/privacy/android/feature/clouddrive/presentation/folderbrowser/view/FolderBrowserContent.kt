@@ -83,6 +83,7 @@ import mega.privacy.android.shared.transfers.components.UploadingFiles
 import mega.privacy.android.shared.transfers.components.rememberUploadUrisEventState
 import mega.privacy.mobile.analytics.event.CloudDriveChildNodeMoreButtonPressedEvent
 import mega.privacy.mobile.analytics.event.CloudDriveEmptyStateAddFilesPressedEvent
+import mega.privacy.mobile.analytics.event.CloudDriveEmptyStateImportFromAnotherCloudPressedEvent
 import mega.privacy.mobile.analytics.event.SortButtonPressedEvent
 
 /**
@@ -218,6 +219,12 @@ internal fun FolderBrowserContent(
                             onToggleShowUploadOptionsBottomSheet(true)
                         },
                         showAddItems = uiState.isUploadAllowed && !uiState.isOfflineMode,
+                        onImportFromAnotherCloudClicked = {
+                            Analytics.tracker.trackEvent(
+                                CloudDriveEmptyStateImportFromAnotherCloudPressedEvent
+                            )
+                            navigationHandler.navigate(MigrationToolNavKey)
+                        }.takeIf { uiState.showsImportFromAnotherCloud },
                     )
                 }
             } else {
@@ -390,7 +397,7 @@ internal fun FolderBrowserContent(
                     },
                     onImportFromAnotherCloudClicked = {
                         navigationHandler.navigate(MigrationToolNavKey)
-                    }.takeIf { uiState.nodeSourceType == NodeSourceType.CLOUD_DRIVE },
+                    }.takeIf { uiState.showsImportFromAnotherCloud },
                 )
             }
 

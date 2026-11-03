@@ -125,5 +125,6 @@ internal class SearchPlaceholderMapperTest {
         allowsUpload = true,
         offersMediaDiscovery = false,
         showsContactVerificationBanner = false,
+        offersImportFromAnotherCloud = false,
     )
 }

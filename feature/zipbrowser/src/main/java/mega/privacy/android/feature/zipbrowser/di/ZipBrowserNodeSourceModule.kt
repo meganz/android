@@ -52,6 +52,7 @@ object ZipBrowserNodeSourceModule {
             allowsUpload = true,
             offersMediaDiscovery = false,
             showsContactVerificationBanner = false,
+            offersImportFromAnotherCloud = false,
         )
     }
 

@@ -43,12 +43,14 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
@@ -123,6 +125,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
     private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase,
     private val savedStateHandle: SavedStateHandle,
     private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     @Assisted private val args: Args,
@@ -148,6 +151,17 @@ class FolderBrowserViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch { observeFolder() }
         viewModelScope.launch { observeOfflineMode() }
+        viewModelScope.launch { loadImportFromAnotherCloud() }
+    }
+
+    // The migration tool imports into the Cloud Drive, not into the current folder, so only the
+    // root offers it
+    private suspend fun loadImportFromAnotherCloud() {
+        if (!args.isRootNode() || !uiPolicy.offersImportFromAnotherCloud) return
+        val isEnabled = runCatching { getFeatureFlagValueUseCase(ApiFeatures.MigrationTool) }
+            .logAndSwallowExceptions()
+            .getOrDefault(false)
+        uiState.update { it.copy(showsImportFromAnotherCloud = isEnabled) }
     }
 
     private suspend fun observeOfflineMode() {
