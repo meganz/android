@@ -39,6 +39,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkStatesUpdate
 import mega.privacy.android.feature.sync.domain.repository.SyncProgressRepository
 import nz.mega.sdk.MegaEvent
+import nz.mega.sdk.MegaSync
 import nz.mega.sdk.MegaSyncStats
 import timber.log.Timber
 import javax.inject.Inject
@@ -123,27 +124,37 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
     }
 
     // Null until the seed read succeeds, so an unreadable seed is retried at the next event.
-    private fun syncWorkStates(inputs: ReceiveChannel<Input>): Flow<List<SyncWorkState>> =
-        flow {
+    private fun syncWorkStates(inputs: ReceiveChannel<Input>): Flow<List<SyncWorkState>> {
+        val statsWhileStopped = mutableMapOf<Long, SyncStatsSample>()
+        return flow {
             emit(Input.Refresh)
             for (input in inputs) emit(input)
         }
-            .runningFold<Input, Map<Long, SyncWorkState>?>(null) { syncs, input -> reduce(syncs, input) }
+            .runningFold<Input, Map<Long, SyncWorkState>?>(null) { syncs, input ->
+                reduce(syncs, input, statsWhileStopped)
+            }
             .filterNotNull()
             .map { it.values.toList() }
+    }
 
-    private suspend fun reduce(syncs: Map<Long, SyncWorkState>?, input: Input): Map<Long, SyncWorkState>? {
+    private suspend fun reduce(
+        syncs: Map<Long, SyncWorkState>?,
+        input: Input,
+        statsWhileStopped: MutableMap<Long, SyncStatsSample>,
+    ): Map<Long, SyncWorkState>? {
         val now = currentTimeProvider()
-        val seeded = syncs ?: readSyncList(previous = emptyMap(), isSeed = true, now = now) ?: return null
+        val seeded = syncs
+            ?: readSyncList(previous = emptyMap(), isSeed = true, now = now, statsWhileStopped)
+            ?: return null
         return when (input) {
             Input.Refresh -> seeded
             Input.Reread -> if (syncs == null) {
                 seeded
             } else {
-                readSyncList(previous = syncs, isSeed = false, now = now) ?: syncs
+                readSyncList(previous = syncs, isSeed = false, now = now, statsWhileStopped) ?: syncs
             }
 
-            is Input.Event -> apply(seeded, input.event, now)
+            is Input.Event -> apply(seeded, input.event, now, statsWhileStopped)
         }
     }
 
@@ -151,15 +162,20 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
         syncs: Map<Long, SyncWorkState>,
         event: MegaSyncListenerEvent,
         now: Long,
+        statsWhileStopped: MutableMap<Long, SyncStatsSample>,
     ): Map<Long, SyncWorkState> = when (event) {
-        is MegaSyncListenerEvent.OnSyncStatsUpdated -> applyStats(syncs, event.syncStats, now)
+        is MegaSyncListenerEvent.OnSyncStatsUpdated ->
+            applyStats(syncs, event.syncStats, now, statsWhileStopped)
 
         is MegaSyncListenerEvent.OnSyncStateChanged -> {
-            val (stats, runningSince) = carriedOver(syncs[event.sync.backupId], now)
-            syncs + (event.sync.backupId to syncWorkStateMapper(event.sync, stats, runningSince))
+            val backupId = event.sync.backupId
+            syncs + (backupId to nextState(event.sync, syncs[backupId], now, statsWhileStopped))
         }
 
-        is MegaSyncListenerEvent.OnSyncDeleted -> syncs - event.sync.backupId
+        is MegaSyncListenerEvent.OnSyncDeleted -> {
+            statsWhileStopped.remove(event.sync.backupId)
+            syncs - event.sync.backupId
+        }
 
         MegaSyncListenerEvent.OnGlobalSyncStateChanged,
         MegaSyncListenerEvent.OnRefreshSyncState,
@@ -170,12 +186,14 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
         syncs: Map<Long, SyncWorkState>,
         stats: MegaSyncStats,
         now: Long,
+        statsWhileStopped: MutableMap<Long, SyncStatsSample>,
     ): Map<Long, SyncWorkState> {
         val backupId = stats.backupId
         val known = if (backupId in syncs) {
             syncs
         } else {
-            readSyncList(previous = syncs, isSeed = false, now = now) ?: return syncs
+            readSyncList(previous = syncs, isSeed = false, now = now, statsWhileStopped)
+                ?: return syncs
         }
         val entry = known[backupId]
         return if (entry?.runState == SyncRunState.Running) {
@@ -187,12 +205,13 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
 
     /**
      * Returns the syncs of a fresh list read, or null when the read fails. Cached stats are read
-     * only at the seed: after a suspend the SDK restarts its counters, so a cached entry is stale.
+     * only at the seed; a cached sample of a sync that is not running is kept for its next run.
      */
     private suspend fun readSyncList(
         previous: Map<Long, SyncWorkState>,
         isSeed: Boolean,
         now: Long,
+        statsWhileStopped: MutableMap<Long, SyncStatsSample>,
     ): Map<Long, SyncWorkState>? {
         val list = try {
             syncGateway.getFolderPairs()
@@ -203,16 +222,23 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
             return null
         }
         val cached = if (isSeed) readCachedStats() else emptyMap()
-        return buildMap {
+        val syncs = buildMap {
             list.forEach { sync ->
-                val (stats, runningSince) = if (isSeed) {
-                    cached[sync.backupId]?.let { syncStatsSampleMapper(it) } to null
+                val state = if (isSeed) {
+                    val sample = cached[sync.backupId]?.let { syncStatsSampleMapper(it) }
+                    syncWorkStateMapper(sync, sample, null).also {
+                        if (it.runState != SyncRunState.Running && sample != null) {
+                            statsWhileStopped[sync.backupId] = sample
+                        }
+                    }
                 } else {
-                    carriedOver(previous[sync.backupId], now)
+                    nextState(sync, previous[sync.backupId], now, statsWhileStopped)
                 }
-                put(sync.backupId, syncWorkStateMapper(sync, stats, runningSince))
+                put(sync.backupId, state)
             }
         }
+        statsWhileStopped.keys.retainAll(syncs.keys)
+        return syncs
     }
 
     private fun readCachedStats(): Map<Long, MegaSyncStats> = try {
@@ -222,13 +248,34 @@ internal class SyncProgressRepositoryImpl @Inject constructor(
         emptyMap()
     }
 
-    /** A sync staying Running keeps its stats; one entering Running starts without stats, now. */
-    private fun carriedOver(previous: SyncWorkState?, now: Long): Pair<SyncStatsSample?, Long?> =
-        if (previous?.runState == SyncRunState.Running) {
-            previous.stats to previous.runningSinceMillis
+    /**
+     * A sync staying Running keeps its stats. A sync entering Running starts now. It gets the stats
+     * it had when it stopped running if they showed work, because the SDK sends stats only when they
+     * differ from its last report, and an SDK that keeps that report across a suspend sends nothing
+     * for a resumed sync that is still scanning. Stats without work are not restored, so the sync is
+     * checked as a sync without stats.
+     */
+    private fun nextState(
+        sync: MegaSync,
+        previous: SyncWorkState?,
+        now: Long,
+        statsWhileStopped: MutableMap<Long, SyncStatsSample>,
+    ): SyncWorkState {
+        val backupId = sync.backupId
+        val wasRunning = previous?.runState == SyncRunState.Running
+        val state = if (wasRunning) {
+            syncWorkStateMapper(sync, previous?.stats, previous?.runningSinceMillis)
         } else {
-            null to now
+            val restored = statsWhileStopped[backupId]?.takeIf { it.isScanning || it.pendingItems > 0 }
+            syncWorkStateMapper(sync, restored, now)
         }
+        val isRunning = state.runState == SyncRunState.Running
+        when {
+            isRunning -> statsWhileStopped.remove(backupId)
+            wasRunning -> previous?.stats?.let { statsWhileStopped[backupId] = it }
+        }
+        return state
+    }
 
     private sealed interface Input {
         data object Refresh : Input

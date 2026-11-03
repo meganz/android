@@ -74,6 +74,7 @@ internal class SyncProgressRepositoryImplTest {
 
     private val running = MegaSync.SyncRunningState.RUNSTATE_RUNNING.swigValue()
     private val suspended = MegaSync.SyncRunningState.RUNSTATE_SUSPENDED.swigValue()
+    private val loading = MegaSync.SyncRunningState.RUNSTATE_LOADING.swigValue()
     private val disabled = MegaSync.SyncRunningState.RUNSTATE_DISABLED.swigValue()
 
     private val updates = mutableListOf<SyncWorkStatesUpdate>()
@@ -441,7 +442,6 @@ internal class SyncProgressRepositoryImplTest {
     @Test
     fun `test that monitorSyncWorkStates records when a sync enters running`() = runTest {
         stubSyncList(mockMegaSyncList(mockMegaSync(1L, runState = suspended)))
-        stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
         val underTest = createUnderTest()
         startCollecting(underTest)
 
@@ -454,6 +454,193 @@ internal class SyncProgressRepositoryImplTest {
         assertThat(actual.runningSinceMillis).isEqualTo(1_000L)
         assertThat(actual.stats).isNull()
     }
+
+    @Test
+    fun `test that monitorSyncWorkStates restores the stats a sync had when it runs again after a suspend`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stateChanged(1L, suspended))
+            runCurrent()
+
+            now = 1_000L
+            emit(stateChanged(1L, running))
+            runCurrent()
+
+            val actual = current().single()
+            assertThat(actual.stats?.pendingUploads).isEqualTo(10)
+            assertThat(actual.runningSinceMillis).isEqualTo(1_000L)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates restores the stats of a resumed sync after it passes through loading`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stats(1L, uploads = 6))
+            emit(stateChanged(1L, suspended))
+            emit(stateChanged(1L, loading))
+            runCurrent()
+            assertThat(current().single().stats).isNull()
+
+            emit(stateChanged(1L, running))
+            runCurrent()
+
+            assertThat(current().single().stats?.pendingUploads).isEqualTo(6)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates restores the cached stats of a sync seeded while suspended when it runs again`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L, runState = suspended)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 8))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+
+            emit(stateChanged(1L, running))
+            runCurrent()
+
+            assertThat(current().single().stats?.pendingUploads).isEqualTo(8)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates replaces the restored stats with the next stats sample`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stateChanged(1L, suspended))
+            emit(stateChanged(1L, running))
+
+            emit(stats(1L, uploads = 2))
+            runCurrent()
+
+            assertThat(current().single().stats?.pendingUploads).isEqualTo(2)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates does not restore the stats of a deleted sync`() = runTest {
+        stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+        stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
+        val underTest = createUnderTest()
+        startCollecting(underTest)
+        emit(stateChanged(1L, suspended))
+        emit(MegaSyncListenerEvent.OnSyncDeleted(mockMegaSync(1L)))
+
+        emit(stateChanged(1L, running))
+        runCurrent()
+
+        assertThat(current().single().stats).isNull()
+    }
+
+    @Test
+    fun `test that monitorSyncWorkStates restores after a reset only what the seed cache holds`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stateChanged(1L, suspended))
+            runCurrent()
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L, runState = suspended)))
+            stubCachedStats()
+
+            underTest.resetSyncRunSnapshot()
+            runCurrent()
+            emit(stateChanged(1L, running))
+            runCurrent()
+
+            assertThat(current().single().stats).isNull()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates restores the cached stats of a suspended sync after a reset`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stateChanged(1L, suspended))
+            runCurrent()
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L, runState = suspended)))
+
+            underTest.resetSyncRunSnapshot()
+            runCurrent()
+            emit(stateChanged(1L, running))
+            runCurrent()
+
+            assertThat(current().single().stats?.pendingUploads).isEqualTo(10)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates does not restore stats without work when a sync runs again`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 0, isScanning = false))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stateChanged(1L, suspended))
+
+            emit(stateChanged(1L, running))
+            runCurrent()
+
+            assertThat(current().single().stats).isNull()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates restores the stats of a sync that was scanning when it runs again`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 0, isScanning = true))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stateChanged(1L, suspended))
+
+            emit(stateChanged(1L, running))
+            runCurrent()
+
+            assertThat(current().single().stats?.isScanning).isTrue()
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates restores the stats of a sync found running by the read after the syncs are restored`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stateChanged(1L, suspended))
+            runCurrent()
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+
+            globalUpdates.emit(restored())
+            runCurrent()
+
+            assertThat(current().single().stats?.pendingUploads).isEqualTo(10)
+        }
+
+    @Test
+    fun `test that monitorSyncWorkStates does not restore the stats of a sync that a list read no longer lists`() =
+        runTest {
+            stubSyncList(mockMegaSyncList(mockMegaSync(1L)))
+            stubCachedStats(mockMegaSyncStats(1L, uploads = 10))
+            val underTest = createUnderTest()
+            startCollecting(underTest)
+            emit(stateChanged(1L, suspended))
+            runCurrent()
+            stubSyncList(mockMegaSyncList())
+            globalUpdates.emit(restored())
+            runCurrent()
+
+            emit(stateChanged(1L, running))
+            runCurrent()
+
+            assertThat(current().single().stats).isNull()
+        }
 
     @Test
     fun `test that monitorSyncWorkStates keeps the running since time while the sync stays running`() =
