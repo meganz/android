@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import mega.android.core.ui.components.list.SecondaryHeaderListItem
 import mega.android.core.ui.components.state.EmptyStateView
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.feature.sync.R
 import mega.privacy.android.feature.sync.ui.model.SolvedIssueUiItem
 import mega.privacy.android.feature.sync.ui.model.StalledIssueUiItem
@@ -26,6 +27,7 @@ import mega.privacy.android.feature.sync.ui.views.SwipeToClearRow
 import mega.privacy.android.feature.sync.ui.views.SyncIssueRow
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressResolvedIssueSwipeToClearEvent
 
 /**
  * The Issues tab of one sync, the body of the issues slot. [body] selects Loading, Empty or the two
@@ -123,6 +125,9 @@ private fun IssuesList(
                 SwipeToClearRow(
                     clearActionLabel = stringResource(sharedR.string.general_clear),
                     onClear = { item.id?.let { onAction(SyncItemProgressAction.ClearSolvedIssue(it)) } },
+                    onSwipeCleared = {
+                        Analytics.tracker.trackEvent(SyncProgressResolvedIssueSwipeToClearEvent)
+                    },
                     modifier = Modifier.animateItem(),
                 ) { clearActionModifier ->
                     SyncIssueRow(

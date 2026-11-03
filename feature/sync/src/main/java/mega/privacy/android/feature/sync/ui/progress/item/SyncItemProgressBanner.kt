@@ -14,12 +14,16 @@ import mega.android.core.ui.components.banner.TopInfoBanner
 import mega.android.core.ui.components.banner.TopWarningBanner
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.feature.sync.R
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressAction
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressAllowMobileDataButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncProgressResumeBannerButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncProgressUpgradeButtonPressedEvent
 
 /**
  * The banner of the per-sync screen. Its root is a live region, so a change from one banner to
@@ -34,16 +38,19 @@ internal fun SyncItemProgressBanner(
 ) {
     val onResume = remember(onAction) {
         {
+            Analytics.tracker.trackEvent(SyncProgressResumeBannerButtonPressedEvent)
             onAction(SyncItemProgressAction.TogglePause)
         }
     }
     val onAllowMobileData = remember(onAction) {
         {
+            Analytics.tracker.trackEvent(SyncProgressAllowMobileDataButtonPressedEvent)
             onAction(SyncItemProgressAction.AllowMobileData)
         }
     }
     val onUpgrade = remember(onAction) {
         {
+            Analytics.tracker.trackEvent(SyncProgressUpgradeButtonPressedEvent)
             onAction(SyncItemProgressAction.OpenUpgrade)
         }
     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.feature.sync.R
@@ -29,8 +30,12 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressAction
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressAllowMobileDataButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncProgressResumeBannerButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncProgressUpgradeButtonPressedEvent
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
@@ -38,8 +43,11 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w720dp-h1980dp-xhdpi")
 internal class SyncItemProgressBannerTest {
 
+    private val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    private val analyticsRule = AnalyticsTestRule()
+
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeTestRule)
 
     private val recorder = mutableListOf<SyncItemProgressAction>()
 
@@ -250,6 +258,44 @@ internal class SyncItemProgressBannerTest {
         composeTestRule.onNodeWithText(sharedR.string.general_upgrade_button).performClick()
 
         assertThat(recorder).containsExactly(SyncItemProgressAction.OpenUpgrade)
+    }
+
+    @Test
+    fun `test that the resume link tracks the banner resume event when it is clicked`() {
+        setBanner(SyncProgressBanner.PausedByUser, pauseAction = SyncPauseAction.Resume)
+
+        composeTestRule.onNodeWithText(R.string.sync_card_run_sync).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressResumeBannerButtonPressedEvent)
+    }
+
+    @Test
+    fun `test that the allow mobile data link tracks its event when it is clicked`() {
+        setBanner(SyncProgressBanner.Paused(SyncPauseReason.NoWifi))
+
+        composeTestRule.onNodeWithText(
+            sharedR.string.camera_update_network_requirement_not_met_banner_button_text
+        ).performClick()
+
+        assertThat(analyticsRule.events)
+            .containsExactly(SyncProgressAllowMobileDataButtonPressedEvent)
+    }
+
+    @Test
+    fun `test that the upgrade link tracks the upgrade event when it is clicked`() {
+        setBanner(SyncProgressBanner.StorageOverQuota)
+
+        composeTestRule.onNodeWithText(sharedR.string.general_upgrade_button).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressUpgradeButtonPressedEvent)
+    }
+
+    @Test
+    fun `test that displaying a banner tracks no event when nothing is clicked`() {
+        setBanner(SyncProgressBanner.StorageOverQuota)
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events).isEmpty()
     }
 
     private fun setBanner(

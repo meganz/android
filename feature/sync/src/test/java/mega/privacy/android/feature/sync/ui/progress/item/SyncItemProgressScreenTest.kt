@@ -31,6 +31,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.domain.entity.sync.SyncType
@@ -48,8 +49,17 @@ import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgress
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemTitle
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressActiveTabEvent
+import mega.privacy.mobile.analytics.event.SyncProgressClearCompletedMenuItemEvent
+import mega.privacy.mobile.analytics.event.SyncProgressCompletedTabEvent
+import mega.privacy.mobile.analytics.event.SyncProgressIssuesTabEvent
+import mega.privacy.mobile.analytics.event.SyncProgressMoreOptionsMenuItemEvent
+import mega.privacy.mobile.analytics.event.SyncProgressPauseMenuItemEvent
+import mega.privacy.mobile.analytics.event.SyncProgressResumeMenuItemEvent
+import mega.privacy.mobile.analytics.event.SyncProgressSyncSettingsMenuItemEvent
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
@@ -57,8 +67,11 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h891dp")
 internal class SyncItemProgressScreenTest {
 
+    private val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    private val analyticsRule = AnalyticsTestRule()
+
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeTestRule)
 
     private val actions = mutableListOf<SyncItemProgressAction>()
     private var navigateUpCount = 0
@@ -278,6 +291,128 @@ internal class SyncItemProgressScreenTest {
             .performClick()
 
         assertThat(actions).isEmpty()
+    }
+
+    @Test
+    fun `test that the pause action tracks the pause event`() {
+        setScreen(stateWithData)
+
+        composeTestRule.onNodeWithTag(SYNC_ITEM_PROGRESS_PAUSE_ACTION_TAG).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressPauseMenuItemEvent)
+    }
+
+    @Test
+    fun `test that the resume action tracks the resume event`() {
+        setScreen(stateWithData.copy(pauseAction = SyncPauseAction.Resume))
+
+        composeTestRule.onNodeWithTag(SYNC_ITEM_PROGRESS_RESUME_ACTION_TAG).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressResumeMenuItemEvent)
+    }
+
+    @Test
+    fun `test that the more action tracks the more options event`() {
+        setScreen(stateWithData)
+
+        composeTestRule.onNodeWithTag(CommonMenuAction.More.testTag).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressMoreOptionsMenuItemEvent)
+    }
+
+    @Test
+    fun `test that clear completed tracks the more options and clear completed events in order`() {
+        setScreen(stateWithData)
+        composeTestRule.onNodeWithTag(CommonMenuAction.More.testTag).performClick()
+
+        composeTestRule.onNodeWithTag(SYNC_ITEM_PROGRESS_CLEAR_COMPLETED_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events).containsExactly(
+            SyncProgressMoreOptionsMenuItemEvent,
+            SyncProgressClearCompletedMenuItemEvent,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that sync settings tracks the more options and sync settings events in order`() {
+        setScreen(stateWithData)
+        composeTestRule.onNodeWithTag(CommonMenuAction.More.testTag).performClick()
+
+        composeTestRule.onNodeWithTag(SYNC_ITEM_PROGRESS_SYNC_SETTINGS_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events).containsExactly(
+            SyncProgressMoreOptionsMenuItemEvent,
+            SyncProgressSyncSettingsMenuItemEvent,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that the sheet content tracks each row event when its rows are clicked`() {
+        composeTestRule.setContent {
+            AndroidThemeForPreviews {
+                SyncItemProgressMoreSheetContent(
+                    onClearCompletedClick = {},
+                    onSyncSettingsClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(SYNC_ITEM_PROGRESS_CLEAR_COMPLETED_TAG).performClick()
+        composeTestRule.onNodeWithTag(SYNC_ITEM_PROGRESS_SYNC_SETTINGS_TAG).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(
+            SyncProgressClearCompletedMenuItemEvent,
+            SyncProgressSyncSettingsMenuItemEvent,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that tapping the active tab tracks the active tab event when another tab is selected`() {
+        setScreen(stateWithData.copy(selectedTab = SyncItemProgressTab.Completed))
+
+        composeTestRule.onNodeWithText(sharedR.string.transfers_section_tab_title_active_transfers)
+            .performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressActiveTabEvent)
+    }
+
+    @Test
+    fun `test that tapping the completed tab tracks the completed tab event`() {
+        setScreen(stateWithData)
+
+        composeTestRule.onNodeWithText(sharedR.string.transfers_section_tab_title_completed_transfers)
+            .performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressCompletedTabEvent)
+    }
+
+    @Test
+    fun `test that tapping the issues tab tracks the issues tab event`() {
+        setScreen(stateWithData)
+
+        composeTestRule.onNodeWithText(R.string.sync_stalled_issue_zero).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressIssuesTabEvent)
+    }
+
+    @Test
+    fun `test that tapping the selected tab tracks no event`() {
+        setScreen(stateWithData)
+
+        composeTestRule.onNodeWithText(sharedR.string.transfers_section_tab_title_active_transfers)
+            .performClick()
+
+        assertThat(analyticsRule.events).isEmpty()
+    }
+
+    @Test
+    fun `test that showing the screen tracks no event`() {
+        setScreen(stateWithData)
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events).isEmpty()
     }
 
     @Test

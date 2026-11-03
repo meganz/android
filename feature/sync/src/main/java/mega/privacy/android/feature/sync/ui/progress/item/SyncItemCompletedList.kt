@@ -24,6 +24,7 @@ import mega.android.core.ui.components.scrollbar.fastscroll.FastScrollLazyColumn
 import mega.android.core.ui.components.state.EmptyStateView
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.formatter.formatFileSize
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCompletedDay
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
@@ -35,6 +36,8 @@ import mega.privacy.android.feature.transfers.components.CompletedTransferItem
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressCompletedTransferMoreButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncProgressCompletedTransferSwipeToClearEvent
 import java.util.Date
 import java.util.TimeZone
 
@@ -138,8 +141,18 @@ private fun SyncItemCompletedDays(
                         date = timeFormat.format(Date(row.finishedAtMillis)),
                         isSelected = null,
                         enableSwipeToDismiss = true,
-                        onMoreClicked = { actionsTag = row.tag },
-                        onClear = { onAction(SyncItemProgressAction.ClearCompletedRow(row.tag)) },
+                        onMoreClicked = {
+                            Analytics.tracker.trackEvent(
+                                SyncProgressCompletedTransferMoreButtonPressedEvent
+                            )
+                            actionsTag = row.tag
+                        },
+                        onClear = {
+                            Analytics.tracker.trackEvent(
+                                SyncProgressCompletedTransferSwipeToClearEvent
+                            )
+                            onAction(SyncItemProgressAction.ClearCompletedRow(row.tag))
+                        },
                         modifier = Modifier
                             .testTag(completedRowTestTag(row.tag))
                             .animateItem(),

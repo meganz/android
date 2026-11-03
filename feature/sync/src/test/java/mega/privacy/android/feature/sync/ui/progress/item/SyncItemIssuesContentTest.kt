@@ -21,6 +21,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.feature.sync.R
 import mega.privacy.android.feature.sync.domain.entity.StallIssueType
@@ -35,8 +36,10 @@ import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgress
 import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_ISSUE_ROW_CHEVRON
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressResolvedIssueSwipeToClearEvent
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
@@ -45,8 +48,11 @@ import java.time.LocalDate
 @Config(qualifiers = "w411dp-h891dp")
 internal class SyncItemIssuesContentTest {
 
+    private val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    private val analyticsRule = AnalyticsTestRule()
+
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeTestRule)
 
     private val actions = mutableListOf<SyncItemProgressAction>()
 
@@ -199,6 +205,46 @@ internal class SyncItemIssuesContentTest {
         composeTestRule.waitForIdle()
 
         assertThat(actions).isEmpty()
+    }
+
+    @Test
+    fun `test that swiping a resolved row to the left tracks the swipe event once`() {
+        setContent(resolved = persistentListOf(solved(8), solved(9)))
+
+        composeTestRule.onNodeWithTag(solvedIssueRowTag(9), useUnmergedTree = true)
+            .performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events).containsExactly(SyncProgressResolvedIssueSwipeToClearEvent)
+    }
+
+    @Test
+    fun `test that swiping a needs attention row to the left tracks no event`() {
+        setContent(
+            needsAttention = persistentListOf(stalled("issue-1", actions = emptyList())),
+            resolved = persistentListOf(solved(9)),
+        )
+
+        composeTestRule.onNodeWithTag(stalledIssueRowTag("issue-1"))
+            .performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events).isEmpty()
+    }
+
+    @Test
+    fun `test that the clear custom action tracks no event`() {
+        setContent(resolved = persistentListOf(solved(9)))
+        val clearAction = composeTestRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+            .fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            .single { it.label == fromId(sharedR.string.general_clear) }
+
+        composeTestRule.runOnUiThread { clearAction.action() }
+        composeTestRule.waitForIdle()
+
+        assertThat(actions).containsExactly(SyncItemProgressAction.ClearSolvedIssue(9))
+        assertThat(analyticsRule.events).isEmpty()
     }
 
     @Test

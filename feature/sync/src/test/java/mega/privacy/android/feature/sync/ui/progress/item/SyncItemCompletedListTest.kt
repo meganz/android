@@ -35,6 +35,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.toImmutableList
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.core.formatter.formatFileSize
 import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCompletedDay
@@ -45,10 +46,13 @@ import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemComplete
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressAction
 import mega.privacy.android.feature.transfers.components.TEST_TAG_COMPLETED_TRANSFER_ITEM
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressCompletedTransferMoreButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncProgressCompletedTransferSwipeToClearEvent
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
@@ -59,8 +63,11 @@ import java.util.TimeZone
 @Config(qualifiers = "w411dp-h1980dp")
 internal class SyncItemCompletedListTest {
 
+    private val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    private val analyticsRule = AnalyticsTestRule()
+
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeTestRule)
 
     private val actions = mutableListOf<SyncItemProgressAction>()
     private lateinit var defaultTimeZone: TimeZone
@@ -332,6 +339,51 @@ internal class SyncItemCompletedListTest {
         composeTestRule.onAllNodes(hasText("[A]", substring = true), useUnmergedTree = true)
             .assertCountEquals(0)
         composeTestRule.onNodeWithTag(SYNC_ITEM_COMPLETED_LIST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that swiping a row tracks the swipe to clear event when the swipe passes the threshold`() {
+        setList(days(SyncCompletedDay.Today to listOf(row(3), row(1))))
+
+        composeTestRule.onNode(
+            hasTestTag(TEST_TAG_COMPLETED_TRANSFER_ITEM) and
+                    hasAnyAncestor(hasTestTag(completedRowTestTag(1))),
+            useUnmergedTree = true,
+        ).performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events)
+            .containsExactly(SyncProgressCompletedTransferSwipeToClearEvent)
+    }
+
+    @Test
+    fun `test that the more button tracks the more event when it is clicked`() {
+        setList(days(SyncCompletedDay.Today to listOf(row(3))), rowActions = recordingSlot)
+
+        moreButtonOf(3).performClick()
+
+        assertThat(analyticsRule.events)
+            .containsExactly(SyncProgressCompletedTransferMoreButtonPressedEvent)
+    }
+
+    @Test
+    fun `test that a slot dismiss tracks no further event when the menu is closed`() {
+        setList(days(SyncCompletedDay.Today to listOf(row(3))), rowActions = recordingSlot)
+        moreButtonOf(3).performClick()
+
+        composeTestRule.onNodeWithTag(SLOT_DISMISS_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events)
+            .containsExactly(SyncProgressCompletedTransferMoreButtonPressedEvent)
+    }
+
+    @Test
+    fun `test that displaying the list tracks no event when nothing is clicked`() {
+        setList(days(SyncCompletedDay.Today to listOf(row(3), row(1))))
+        composeTestRule.waitForIdle()
+
+        assertThat(analyticsRule.events).isEmpty()
     }
 
     private fun setList(

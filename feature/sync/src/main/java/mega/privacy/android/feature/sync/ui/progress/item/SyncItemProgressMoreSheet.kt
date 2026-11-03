@@ -14,8 +14,11 @@ import mega.android.core.ui.components.sheets.MegaModalBottomSheet
 import mega.android.core.ui.components.sheets.MegaModalBottomSheetBackground
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressClearCompletedMenuItemEvent
+import mega.privacy.mobile.analytics.event.SyncProgressSyncSettingsMenuItemEvent
 
 /**
  * The ⋮ sheet of the progress screen of one sync: Clear completed and Sync settings. A row click
@@ -63,13 +66,19 @@ internal fun SyncItemProgressMoreSheetContent(
             modifier = Modifier.testTag(SYNC_ITEM_PROGRESS_CLEAR_COMPLETED_TAG),
             iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.Eraser),
             name = stringResource(sharedR.string.sync_progress_menu_clear_completed),
-            onClick = { onClearCompletedClick() },
+            onClick = {
+                Analytics.tracker.trackEvent(SyncProgressClearCompletedMenuItemEvent)
+                onClearCompletedClick()
+            },
         )
         BottomSheetAction(
             modifier = Modifier.testTag(SYNC_ITEM_PROGRESS_SYNC_SETTINGS_TAG),
             iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.FolderGear01),
             name = stringResource(sharedR.string.sync_progress_menu_sync_settings),
-            onClick = { onSyncSettingsClick() },
+            onClick = {
+                Analytics.tracker.trackEvent(SyncProgressSyncSettingsMenuItemEvent)
+                onSyncSettingsClick()
+            },
         )
     }
 }

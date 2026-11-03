@@ -7,14 +7,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.analytics.decorator.withScreenViewEvent
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemIssueTarget
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressTab
 import mega.privacy.android.feature.sync.ui.progress.item.SyncItemProgressRoute
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
+import mega.privacy.android.navigation.contract.metadata.buildMetadata
 import mega.privacy.android.navigation.destination.SyncSettingsNavKey
 import mega.privacy.android.navigation.destination.SyncStalledIssueResolutionNavKey
+import mega.privacy.mobile.analytics.event.SyncProgressScreenEvent
 
 /**
  * Registers the sync progress screen behind [ApiFeatures.SyncProgress]. When the flag is off the key
@@ -39,7 +42,11 @@ internal fun EntryProviderScope<NavKey>.syncProgressScreen(
         )
     },
 ) {
-    entry<SyncProgressNavKey> { key ->
+    entry<SyncProgressNavKey>(
+        metadata = buildMetadata {
+            withScreenViewEvent(SyncProgressScreenEvent)
+        }
+    ) { key ->
         val navigator = remember(key, navigationHandler, openUpgradeAccountPage) {
             SyncProgressNavigator(key, navigationHandler, openUpgradeAccountPage)
         }

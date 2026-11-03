@@ -23,6 +23,8 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.decorator.withScreenViewEvent
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCompletedDay
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
@@ -43,10 +45,13 @@ import mega.privacy.android.feature.sync.ui.synclist.stalledissues.syncStalledIs
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
 import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
+import mega.privacy.android.navigation.contract.metadata.buildMetadata
 import mega.privacy.android.navigation.contract.state.CompletedTransferActionsSheetSlot
 import mega.privacy.android.navigation.contract.state.LocalCompletedTransferActionsSheet
+import mega.privacy.mobile.analytics.event.SyncProgressScreenEvent
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -59,8 +64,11 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 internal class SyncProgressDestinationTest {
 
+    private val composeTestRule = createComposeRule()
+    private val analyticsRule = AnalyticsTestRule()
+
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeTestRule)
 
     private val navigationHandler = mock<NavigationHandler>()
     private val key = SyncProgressNavKey(syncId = 42L, initialTab = SyncProgressInitialTab.Issues)
@@ -141,6 +149,13 @@ internal class SyncProgressDestinationTest {
         composeTestRule.onNodeWithTag(CONTENT_TAG).assertDoesNotExist()
         verify(navigationHandler).remove(key)
         verifyNoMoreInteractions(navigationHandler)
+    }
+
+    @Test
+    fun `test that the entry carries the screen view event`() {
+        assertThat(underTest(key).metadata).containsAtLeastEntriesIn(
+            buildMetadata { withScreenViewEvent(SyncProgressScreenEvent) },
+        )
     }
 
     @Test

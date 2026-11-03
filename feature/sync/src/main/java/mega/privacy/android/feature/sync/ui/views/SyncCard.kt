@@ -75,6 +75,8 @@ import mega.privacy.mobile.analytics.event.SyncCardIssuesInfoButtonPressedEvent
 import mega.privacy.mobile.analytics.event.SyncCardOpenDeviceFolderButtonPressedEvent
 import mega.privacy.mobile.analytics.event.SyncCardOpenMegaFolderButtonPressedEvent
 import mega.privacy.mobile.analytics.event.SyncCardPauseRunButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncCardProgressPanelButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncCardReviewIssuesButtonPressedEvent
 import mega.privacy.mobile.analytics.event.SyncCardStopButtonPressedEvent
 import kotlin.io.path.Path
 import kotlin.io.path.name
@@ -137,9 +139,15 @@ internal fun SyncCard(
             SyncCardProgressPanel(
                 panel = it,
                 onClick = if (it == SyncCardPanelUi.ReviewIssues) {
-                    onReviewIssuesClicked
+                    {
+                        Analytics.tracker.trackEvent(SyncCardReviewIssuesButtonPressedEvent)
+                        onReviewIssuesClicked()
+                    }
                 } else {
-                    onProgressPanelClicked
+                    {
+                        Analytics.tracker.trackEvent(SyncCardProgressPanelButtonPressedEvent)
+                        onProgressPanelClicked()
+                    }
                 },
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             )

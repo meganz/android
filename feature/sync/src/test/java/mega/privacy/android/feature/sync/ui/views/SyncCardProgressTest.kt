@@ -24,6 +24,8 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncCardProgressPanelButtonPressedEvent
+import mega.privacy.mobile.analytics.event.SyncCardReviewIssuesButtonPressedEvent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -123,6 +125,24 @@ internal class SyncCardProgressTest {
         assertThat(reviewIssuesClicks).isEqualTo(1)
         assertThat(panelClicks).isEqualTo(0)
         assertThat(expandClicks).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that clicking the panel sends the progress panel event`() {
+        setCard(progress = updating())
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_PROGRESS_PANEL).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncCardProgressPanelButtonPressedEvent)
+    }
+
+    @Test
+    fun `test that clicking review issues sends the review issues event`() {
+        setCard(sync = sync(hasStalledIssues = true), progress = cantSync())
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_CARD_REVIEW_ISSUES).performClick()
+
+        assertThat(analyticsRule.events).containsExactly(SyncCardReviewIssuesButtonPressedEvent)
     }
 
     @Test

@@ -30,6 +30,7 @@ import mega.android.core.ui.model.TabItems
 import mega.android.core.ui.model.menu.MenuActionWithClick
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.R
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
@@ -45,6 +46,12 @@ import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemTitle
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.nodes.components.NodesViewSkeleton
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.SyncProgressActiveTabEvent
+import mega.privacy.mobile.analytics.event.SyncProgressCompletedTabEvent
+import mega.privacy.mobile.analytics.event.SyncProgressIssuesTabEvent
+import mega.privacy.mobile.analytics.event.SyncProgressMoreOptionsMenuItemEvent
+import mega.privacy.mobile.analytics.event.SyncProgressPauseMenuItemEvent
+import mega.privacy.mobile.analytics.event.SyncProgressResumeMenuItemEvent
 
 /**
  * The frame of the progress screen of one sync. Stateless: the selected tab, the bodies, the banner
@@ -178,15 +185,20 @@ private fun SyncItemProgressTopBar(
     val pauseAction = uiState.pauseAction
     val isPauseEnabled = uiState.activeBody !is SyncProgressBody.Loading
     val actions = remember(pauseAction, isPauseEnabled, onAction, onMoreClick) {
-        val pauseMenuAction = when (pauseAction) {
-            SyncPauseAction.Pause -> SyncItemProgressMenuAction.Pause(enabled = isPauseEnabled)
-            SyncPauseAction.Resume -> SyncItemProgressMenuAction.Resume(enabled = isPauseEnabled)
+        val (pauseMenuAction, pauseEvent) = when (pauseAction) {
+            SyncPauseAction.Pause -> SyncItemProgressMenuAction.Pause(enabled = isPauseEnabled) to
+                    SyncProgressPauseMenuItemEvent
+
+            SyncPauseAction.Resume -> SyncItemProgressMenuAction.Resume(enabled = isPauseEnabled) to
+                    SyncProgressResumeMenuItemEvent
         }
         listOf(
             MenuActionWithClick(pauseMenuAction) {
+                Analytics.tracker.trackEvent(pauseEvent)
                 onAction(SyncItemProgressAction.TogglePause)
             },
             MenuActionWithClick(CommonMenuAction.More) {
+                Analytics.tracker.trackEvent(SyncProgressMoreOptionsMenuItemEvent)
                 onMoreClick()
             },
         )
@@ -220,10 +232,17 @@ private fun SyncItemProgressTabs(
         onClick = { index ->
             val tab = SyncItemProgressTab.entries[index]
             if (tab != uiState.selectedTab) {
+                Analytics.tracker.trackEvent(tab.selectedEvent())
                 onAction(SyncItemProgressAction.SelectTab(tab))
             }
         },
     )
+}
+
+private fun SyncItemProgressTab.selectedEvent() = when (this) {
+    SyncItemProgressTab.Active -> SyncProgressActiveTabEvent
+    SyncItemProgressTab.Completed -> SyncProgressCompletedTabEvent
+    SyncItemProgressTab.Issues -> SyncProgressIssuesTabEvent
 }
 
 @Composable

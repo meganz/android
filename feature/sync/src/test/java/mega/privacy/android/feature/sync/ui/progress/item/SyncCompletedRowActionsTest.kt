@@ -22,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.core.formatter.formatFileSize
 import mega.privacy.android.domain.entity.transfer.CompletedTransfer
 import mega.privacy.android.domain.entity.transfer.TransferType
@@ -37,6 +38,7 @@ import mega.privacy.android.navigation.contract.state.LocalCompletedTransferActi
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.robolectric.annotation.Config
@@ -45,8 +47,11 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h891dp")
 internal class SyncCompletedRowActionsTest {
 
+    private val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    private val analyticsRule = AnalyticsTestRule()
+
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeTestRule)
 
     private val shownTransfers = mutableListOf<CompletedTransfer>()
     private val shownFileTypeResIds = mutableListOf<Int?>()

@@ -27,6 +27,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.domain.entity.sync.SyncType
@@ -66,6 +67,7 @@ import mega.privacy.android.navigation.contract.state.LocalCompletedTransferActi
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeast
@@ -79,8 +81,11 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h891dp")
 internal class SyncItemProgressRouteTest {
 
+    private val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    private val analyticsRule = AnalyticsTestRule()
+
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeTestRule)
 
     private val state = MutableStateFlow(SyncItemProgressUiState())
     private val viewModel = mock<SyncItemProgressViewModel> {
