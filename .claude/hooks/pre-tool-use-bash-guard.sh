@@ -52,6 +52,24 @@ split_segments() {
     echo "$cmd" | sed -E 's/\|\|/\n/g; s/&&/\n/g; s/;/\n/g; s/\|/\n/g'
 }
 
+# Commands of the MR screen recording flow (the create-mr-video skill). Each pattern matches a
+# whole segment, so that nothing can follow the allowed command. The only accepted environment
+# prefix is ANDROID_SERIAL, because another variable (PATH, DYLD_*) could change the binary
+# that runs.
+ADB_SHELL_PREFIX='^[[:space:]]*(ANDROID_SERIAL=[A-Za-z0-9._:-]+[[:space:]]+)?adb([[:space:]]+-s[[:space:]]+[A-Za-z0-9._:-]+)?[[:space:]]+shell[[:space:]]+'
+
+# True when the segment only turns the "Pointer location" developer option on or off. It draws
+# the touch points and swipe trails of injected input ("Show taps" does not), and it changes
+# nothing else on the device.
+is_pointer_location_toggle() {
+    echo "$1" | grep -qE "${ADB_SHELL_PREFIX}"'settings[[:space:]]+put[[:space:]]+system[[:space:]]+pointer_location[[:space:]]+[01][[:space:]]*$'
+}
+
+# True when the segment only reads device settings.
+is_settings_read() {
+    echo "$1" | grep -qE "${ADB_SHELL_PREFIX}"'settings[[:space:]]+(get[[:space:]]+(system|secure|global)[[:space:]]+[A-Za-z0-9_.]+|list[[:space:]]+(system|secure|global))[[:space:]]*$'
+}
+
 # Extract the base command from a segment
 get_base_cmd() {
     echo "$1" | sed 's/^[[:space:]]*//' | sed 's/^[A-Z_]*=[^ ]* //' | awk '{print $1}'
@@ -244,7 +262,8 @@ check_blacklist() {
             if echo "$cmd" | grep -qE '\badb\b.*\bshell\b.*\bsvc\s+'; then
                 deny "Layer 2: adb shell svc — toggles device services"
             fi
-            if echo "$cmd" | grep -qE '\badb\b.*\bshell\b.*\bsettings\s+(put|delete)\b'; then
+            if echo "$cmd" | grep -qE '\badb\b.*\bshell\b.*\bsettings\s+(put|delete)\b' \
+                && ! is_pointer_location_toggle "$cmd"; then
                 deny "Layer 2: adb shell settings put/delete — modifies device settings"
             fi
             if echo "$cmd" | grep -qE '\badb\b(\s+-\S+)*\s+logcat\b.*\s-c\b'; then
@@ -363,6 +382,9 @@ check_whitelist() {
             fi
             # Read-only shell verbs only
             if echo "$cmd" | grep -qE '\badb\b.*\bshell\s+(getprop|ls|ps|cat|grep|wm\s+(size|density)|pm\s+(list|path|dump)|am\s+(stack|task)|dumpsys|service\s+list|input\s+keyevent|screencap|screenrecord|df|du|getenforce|id|uptime|date|stat|whoami|ip\s+addr|netstat|top\s+-n\s+1)\b'; then
+                return 0
+            fi
+            if is_pointer_location_toggle "$cmd" || is_settings_read "$cmd"; then
                 return 0
             fi
             return 1 ;;
