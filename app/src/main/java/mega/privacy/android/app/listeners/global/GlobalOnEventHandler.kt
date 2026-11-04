@@ -1,6 +1,8 @@
 package mega.privacy.android.app.listeners.global
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -10,11 +12,13 @@ import mega.privacy.android.data.wrapper.CookieEnabledCheckWrapper
 import mega.privacy.android.domain.entity.MyAccountUpdate
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.featureflag.MiscLoadedState
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetAccountDetailsUseCase
 import mega.privacy.android.domain.usecase.account.BroadcastMyAccountUpdateUseCase
 import mega.privacy.android.domain.usecase.account.SetSecurityUpgradeInAppUseCase
 import mega.privacy.android.domain.usecase.domainmigration.UpdateDomainNameUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.setting.BroadcastMiscStateUseCase
 import nz.mega.sdk.MegaEvent
 import timber.log.Timber
@@ -30,6 +34,7 @@ class GlobalOnEventHandler @Inject constructor(
     private val updateDomainNameUseCase: UpdateDomainNameUseCase,
     private val broadcastMyAccountUpdateUseCase: BroadcastMyAccountUpdateUseCase,
     private val cookieEnabledCheckWrapper: CookieEnabledCheckWrapper,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
 ) {
 
     operator fun invoke(event: MegaEvent?) {
@@ -61,6 +66,7 @@ class GlobalOnEventHandler @Inject constructor(
                 applicationScope.launch {
                     broadcastMiscStateUseCase(MiscLoadedState.FlagsReady)
                     updateDomainName()
+                    updateExternalImageOpenState()
                 }
                 cookieEnabledCheckWrapper.checkEnabledCookies()
             }
@@ -86,6 +92,35 @@ class GlobalOnEventHandler @Inject constructor(
             .onFailure { Timber.e(it, "UpdateDomainNameUseCase failed") }
     }
 
+    /**
+     * Shows or hides MEGA in the "Open with" chooser for images, from the
+     * [ApiFeatures.ExternalImageOpen] flag. The manifest declares the image activity-alias as
+     * disabled, so the alias stays hidden until this function enables it.
+     */
+    private suspend fun updateExternalImageOpenState() {
+        val isEnabled = runCatching {
+            getFeatureFlagValueUseCase(ApiFeatures.ExternalImageOpen)
+        }.getOrElse { false }
+        runCatching {
+            val component = ComponentName(appContext.packageName, EXTERNAL_IMAGE_ALIAS)
+            // DEFAULT, not DISABLED, so that the manifest value applies again if the alias is
+            // declared enabled in the manifest after the rollout.
+            val desiredState = if (isEnabled) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            }
+            val packageManager = appContext.packageManager
+            if (packageManager.getComponentEnabledSetting(component) != desiredState) {
+                packageManager.setComponentEnabledSetting(
+                    component, desiredState, PackageManager.DONT_KILL_APP,
+                )
+            }
+        }.onFailure {
+            Timber.e(it, "Failed to update the external image open state")
+        }
+    }
+
     private fun sendBroadcastUpdateAccountDetails() {
         sendMyAccountUpdateBroadcast(MyAccountUpdate.Action.UPDATE_ACCOUNT_DETAILS, null)
     }
@@ -104,4 +139,9 @@ class GlobalOnEventHandler @Inject constructor(
             )
             broadcastMyAccountUpdateUseCase(data)
         }
+
+    companion object {
+        private const val EXTERNAL_IMAGE_ALIAS =
+            "mega.privacy.android.app.appstate.MegaActivityExternalImage"
+    }
 }

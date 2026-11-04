@@ -576,6 +576,17 @@ enum class ApiFeatures(
         experimentName = "ashso",
         description = "Use one sort order for the Incoming shares, Outgoing shares and Links tabs",
         defaultValue = false,
+    ),
+
+    /**
+     * Shows MEGA in the Android "Open with" chooser for images. The app enables or disables the
+     * image activity-alias from this flag, so that the entry can be rolled out to a percentage of
+     * users and withdrawn without a release.
+     */
+    ExternalImageOpen(
+        experimentName = "eximg",
+        description = "Show MEGA in the Open with chooser for images",
+        defaultValue = false,
     );
 
     companion object : FeatureFlagValueProvider {

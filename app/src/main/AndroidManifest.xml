@@ -204,7 +204,7 @@
         </activity>
         <activity-alias
             android:name=".appstate.MegaActivityExternalImage"
-            android:enabled="${externalImageOpenEnabled}"
+            android:enabled="false"
             android:exported="true"
             android:targetActivity=".appstate.MegaActivity">
             <intent-filter>

@@ -106,8 +106,6 @@ android {
             extra["enableCrashlytics"] = false
             extra["alwaysUpdateBuildId"] = false
             buildConfigField("String", "ENVIRONMENT", "\"MEGAEnv/Dev\"")
-            // Shows MEGA in the "Open with" chooser for image files. The qa build type inherits it.
-            manifestPlaceholders["externalImageOpenEnabled"] = true
         }
         release {
             firebaseAppDistribution {
@@ -130,7 +128,6 @@ android {
             // signingConfig = signingConfigs.getByName("debug")
 
             buildConfigField("String", "ENVIRONMENT", "\"\"")
-            manifestPlaceholders["externalImageOpenEnabled"] = false
 
         }
 
