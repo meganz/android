@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +49,7 @@ import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.dropdown.DropDownItem
 import mega.android.core.ui.components.dropdown.MegaDropDownMenu
 import mega.android.core.ui.components.scrollbar.fastscroll.FastScrollLazyVerticalGrid
+import mega.android.core.ui.components.snackbar.MegaSnackbar
 import mega.android.core.ui.components.state.EmptyStateView
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
@@ -57,6 +61,7 @@ import mega.android.core.ui.modifiers.conditional
 import mega.android.core.ui.modifiers.excludingBottomPadding
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.action.MultiNodeActionHandler
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
@@ -315,9 +320,28 @@ internal fun CloudDriveMediaDiscoveryScreen(
     var showSortByDialog by remember { mutableStateOf(false) }
     var showFilterDialog by remember { mutableStateOf(false) }
     var showTakenDownDialog by rememberSaveable { mutableStateOf(false) }
+    var periodSelectorHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    val spacing = LocalSpacing.current
+    // The scaffold lifts the snackbar only above its bottom bar and FAB, so it must also clear
+    // the period selector, which is placed at the bottom of the scaffold content.
+    val snackbarPeriodSelectorClearance by animateDpAsState(
+        targetValue = if (uiState.isInSelectionMode) 0.dp else periodSelectorHeight,
+        label = "snackbarPeriodSelectorClearance",
+    )
 
     MegaScaffoldWithTopAppBarScrollBehavior(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { snackbarHostState ->
+            MegaSnackbar(
+                snackBarHostState = snackbarHostState,
+                safeAreaPadding = PaddingValues(
+                    start = spacing.x8,
+                    end = spacing.x8,
+                    bottom = spacing.x12 + snackbarPeriodSelectorClearance,
+                ),
+            )
+        },
         floatingActionButton = {
             AddContentFab(
                 modifier = Modifier
@@ -503,6 +527,11 @@ internal fun CloudDriveMediaDiscoveryScreen(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(bottom = if (uiState.isUploadAllowed) 76.dp else 0.dp)
+                    // Measured inside the bottom padding, because the scaffold already lifts
+                    // the snackbar above the navigation bar and the FAB that this padding clears.
+                    .onSizeChanged {
+                        periodSelectorHeight = with(density) { it.height.toDp() }
+                    }
                     .align(Alignment.BottomCenter)
                     .applyScrollToHideFabBehavior(),
                 isVisible = isPeriodVisible
