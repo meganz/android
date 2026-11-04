@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -38,12 +39,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -109,6 +113,7 @@ internal fun TimelineTabRoute(
     onMediaTimePeriodSelected: (MediaTimePeriod) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
+    onTimePeriodSelectorHeightChanged: (Dp) -> Unit = {},
 ) {
     TimelineTabScreen(
         modifier = modifier,
@@ -131,7 +136,8 @@ internal fun TimelineTabRoute(
         handleNotificationPermissionResult = handleNotificationPermissionResult,
         onCUBannerDismissRequest = onCUBannerDismissRequest,
         onNavigateToUpgradeAccount = onNavigateToUpgradeAccount,
-        onMediaTimePeriodSelected = onMediaTimePeriodSelected
+        onMediaTimePeriodSelected = onMediaTimePeriodSelected,
+        onTimePeriodSelectorHeightChanged = onTimePeriodSelectorHeightChanged,
     )
 }
 
@@ -158,6 +164,7 @@ internal fun TimelineTabScreen(
     onMediaTimePeriodSelected: (MediaTimePeriod) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
+    onTimePeriodSelectorHeightChanged: (Dp) -> Unit = {},
 ) {
     val activity = LocalActivity.current
     val resource = LocalResources.current
@@ -346,6 +353,7 @@ internal fun TimelineTabScreen(
                 onNavigateToUpgradeScreen = {
                     onNavigateToUpgradeAccount(UpgradeAccountNavKey())
                 },
+                onTimePeriodSelectorHeightChanged = onTimePeriodSelectorHeightChanged,
             )
         }
     }
@@ -422,7 +430,9 @@ private fun TimelineTabContent(
     onNavigateToUpgradeScreen: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
+    onTimePeriodSelectorHeightChanged: (Dp) -> Unit = {},
 ) {
+    val density = LocalDensity.current
     var showTakenDownDialog by rememberSaveable { mutableStateOf(false) }
     val isTakenDown = { id: Long ->
         uiState.displayedPhotos.firstOrNull { it.id == id }?.isTakenDown == true
@@ -524,10 +534,18 @@ private fun TimelineTabContent(
         }
 
         if (selectedPhotoIds.isEmpty()) {
+            // onSizeChanged does not report 0 when the selector leaves the composition, so this
+            // effect reports 0 dp. If not, the snackbar keeps a clearance for a hidden selector.
+            DisposableEffect(Unit) {
+                onDispose { onTimePeriodSelectorHeightChanged(0.dp) }
+            }
             MediaTimePeriodSelector(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .onSizeChanged {
+                        onTimePeriodSelectorHeightChanged(with(density) { it.height.toDp() })
+                    }
                     .align(Alignment.BottomCenter)
                     .testTag(TIMELINE_TAB_CONTENT_MEDIA_TIME_PERIOD_SELECTOR_TAG),
                 isVisible = shouldShowTimePeriodSelector,

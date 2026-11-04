@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
@@ -292,6 +294,47 @@ class TimelineTabScreenTest {
             )
 
             onNodeWithTag(TIMELINE_TAB_CONTENT_MEDIA_TIME_PERIOD_SELECTOR_TAG).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `test that the time period selector height is reported when the selector is shown`() {
+        composeRuleScope {
+            var reportedHeight: Dp? = null
+            setScreen(
+                uiState = TimelineTabUiState(
+                    isLoading = false,
+                    displayedPhotos = listOf(photoNode(id = 1L)),
+                ),
+                onTimePeriodSelectorHeightChanged = { reportedHeight = it },
+            )
+
+            waitForIdle()
+            assertThat(reportedHeight).isNotNull()
+            assertThat(reportedHeight!!).isGreaterThan(0.dp)
+        }
+    }
+
+    @Test
+    fun `test that the time period selector height is reported as 0 when photos are selected`() {
+        composeRuleScope {
+            val selectedIds = mutableStateSetOf<Long>()
+            var reportedHeight: Dp? = null
+            setScreen(
+                uiState = TimelineTabUiState(
+                    isLoading = false,
+                    displayedPhotos = listOf(photoNode(id = 1L)),
+                ),
+                selectedPhotoIds = selectedIds,
+                onTimePeriodSelectorHeightChanged = { reportedHeight = it },
+            )
+            waitForIdle()
+            assertThat(reportedHeight!!).isGreaterThan(0.dp)
+
+            selectedIds.add(1L)
+            waitForIdle()
+
+            assertThat(reportedHeight).isEqualTo(0.dp)
         }
     }
 
@@ -649,6 +692,7 @@ class TimelineTabScreenTest {
         onCUBannerDismissRequest: (status: CUStatusUiState) -> Unit = {},
         onNavigateToUpgradeAccount: (key: UpgradeAccountNavKey) -> Unit = {},
         onMediaTimePeriodSelected: (MediaTimePeriod) -> Unit = {},
+        onTimePeriodSelectorHeightChanged: (Dp) -> Unit = {},
     ) {
         setContent {
             TimelineTabScreen(
@@ -670,7 +714,8 @@ class TimelineTabScreenTest {
                 handleNotificationPermissionResult = handleNotificationPermissionResult,
                 onCUBannerDismissRequest = onCUBannerDismissRequest,
                 onNavigateToUpgradeAccount = onNavigateToUpgradeAccount,
-                onMediaTimePeriodSelected = onMediaTimePeriodSelected
+                onMediaTimePeriodSelected = onMediaTimePeriodSelected,
+                onTimePeriodSelectorHeightChanged = onTimePeriodSelectorHeightChanged,
             )
         }
     }

@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
@@ -28,9 +29,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -39,6 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
+import mega.android.core.ui.components.snackbar.MegaSnackbar
 import mega.android.core.ui.components.tabs.MegaCollapsibleTabRow
 import mega.android.core.ui.model.SnackbarAttributes
 import mega.android.core.ui.model.TabItems
@@ -46,6 +52,7 @@ import mega.android.core.ui.modifiers.applyScrollToHideFabBehavior
 import mega.android.core.ui.modifiers.excludeTopPadding
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.action.MultiNodeActionHandler
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
@@ -563,6 +570,20 @@ fun MediaMainScreen(
 
     var isTimelinePinchActive by remember { mutableStateOf(false) }
     var isTimePeriodSelectorVisible by remember { mutableStateOf(true) }
+    var timePeriodSelectorHeight by remember { mutableStateOf(0.dp) }
+    // The scaffold moves the snackbar above the bottom bar and the FAB only. The time period
+    // selector is in the scaffold content, so the snackbar padding must include its height.
+    val snackbarSelectorClearance by animateDpAsState(
+        targetValue = if (
+            currentTabIndex == MediaScreen.Timeline.ordinal &&
+            !selectionModeType.isAnActiveSelection()
+        ) {
+            timePeriodSelectorHeight
+        } else {
+            0.dp
+        },
+        label = "SnackbarSelectorClearance",
+    )
     val isSelectionBottomBarRequested = selectionModeType.isAnActiveSelection()
     var isSelectionBottomBarVisible by remember { mutableStateOf(isSelectionBottomBarRequested) }
     LaunchedEffect(isSelectionBottomBarRequested) {
@@ -598,6 +619,16 @@ fun MediaMainScreen(
 
     MegaScaffoldWithTopAppBarScrollBehavior(
         modifier = Modifier.fillMaxSize(),
+        snackbarHost = {
+            MegaSnackbar(
+                snackBarHostState = it,
+                safeAreaPadding = PaddingValues(
+                    start = LocalSpacing.current.x8,
+                    end = LocalSpacing.current.x8,
+                    bottom = LocalSpacing.current.x12 + snackbarSelectorClearance,
+                ),
+            )
+        },
         floatingActionButton = {
             AddContentFab(
                 modifier = Modifier
@@ -847,7 +878,10 @@ fun MediaMainScreen(
                                     isTimePeriodSelectorVisible = isTimePeriodSelectorVisible,
                                     onTimePeriodSelectorVisibleChanged = {
                                         isTimePeriodSelectorVisible = it
-                                    }
+                                    },
+                                    onTimePeriodSelectorHeightChanged = {
+                                        timePeriodSelectorHeight = it
+                                    },
                                 )
                             }
                         )
@@ -930,10 +964,12 @@ private fun MediaScreen.MediaContent(
     updateSelectionModeAvailableActions: (selectedNodes: List<TypedNode>, nodeSourceType: NodeSourceType) -> Unit,
     isTimePeriodSelectorVisible: Boolean,
     onTimePeriodSelectorVisibleChanged: (Boolean) -> Unit,
+    onTimePeriodSelectorHeightChanged: (Dp) -> Unit,
     modifier: Modifier = Modifier,
     timelineContentPadding: PaddingValues = PaddingValues(),
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    val density = LocalDensity.current
 
     when (this) {
         MediaScreen.Timeline -> {
@@ -1002,6 +1038,11 @@ private fun MediaScreen.MediaContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
+                                .onSizeChanged {
+                                    onTimePeriodSelectorHeightChanged(
+                                        with(density) { it.height.toDp() }
+                                    )
+                                }
                                 .align(Alignment.BottomCenter),
                             isVisible = timelineRevampUiState is TimelineRevampUiState.Data &&
                                     isTimePeriodSelectorVisible &&
@@ -1048,7 +1089,8 @@ private fun MediaScreen.MediaContent(
                         handleNotificationPermissionResult = handleNotificationPermissionResult,
                         onCUBannerDismissRequest = onCUBannerDismissRequest,
                         onNavigateToUpgradeAccount = onNavigateToUpgradeAccount,
-                        onMediaTimePeriodSelected = onMediaTimePeriodSelected
+                        onMediaTimePeriodSelected = onMediaTimePeriodSelected,
+                        onTimePeriodSelectorHeightChanged = onTimePeriodSelectorHeightChanged,
                     )
                 }
 
