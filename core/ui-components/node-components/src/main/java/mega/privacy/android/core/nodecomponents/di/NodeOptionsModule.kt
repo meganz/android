@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
 import dagger.multibindings.IntoSet
+import mega.privacy.android.core.nodecomponents.menu.provider.AudioMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.menu.provider.BackupsMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.menu.provider.ChatMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.menu.provider.CloudDriveMenuOptionsProvider
@@ -58,6 +59,12 @@ abstract class NodeOptionsModule {
     @IntoSet
     abstract fun bindFavouritesOptionsProvider(
         optionsProvider: FavouritesMenuOptionsProvider,
+    ): NodeMenuOptionsProvider
+
+    @Binds
+    @IntoSet
+    abstract fun bindAudioOptionsProvider(
+        optionsProvider: AudioMenuOptionsProvider,
     ): NodeMenuOptionsProvider
 
     @Binds
@@ -185,7 +192,6 @@ abstract class NodeOptionsModule {
         fun provideEmptyNodeMenuOptionsProviders(): Set<NodeMenuOptionsProvider> = setOf(
             NodeSourceType.HOME,
             NodeSourceType.DOCUMENTS,
-            NodeSourceType.AUDIO,
             NodeSourceType.OTHER,
             NodeSourceType.SEARCH,
             NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
