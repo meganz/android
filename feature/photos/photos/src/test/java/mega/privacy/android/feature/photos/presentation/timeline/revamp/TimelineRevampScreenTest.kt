@@ -32,6 +32,7 @@ import mega.privacy.android.feature.photos.model.PhotosNodeContentType
 import mega.privacy.android.feature.photos.presentation.MediaCameraUploadUiState
 import mega.privacy.android.feature.photos.presentation.component.PHOTOS_NODE_BODY_IMAGE_NODE_TAG
 import mega.privacy.android.feature.photos.presentation.component.PHOTOS_NODE_BODY_SHIMMER_TAG
+import mega.privacy.android.feature.photos.presentation.timeline.component.PHOTOS_NODE_LIST_CARD_LIST_VIEW_CARD_TAG
 import mega.privacy.android.feature.photos.presentation.timeline.model.MediaTimePeriod
 import mega.privacy.android.feature.photos.presentation.timeline.model.PhotosNodeListCard
 import mega.privacy.android.feature.photos.presentation.timeline.model.PhotosNodeListCardPeriod
@@ -607,6 +608,23 @@ class TimelineRevampScreenTest {
         }
     }
 
+    @Test
+    fun `test that tapping a month card scrolls the grid to that month's header`() {
+        var uiState by mutableStateOf(threeMonthsUiState(selectedPeriod = MediaTimePeriod.Months))
+        composeRule.setScreenContent(
+            uiState = { uiState },
+            onMediaTimePeriodSelected = { uiState = uiState.copy(selectedPeriod = it) },
+        )
+
+        composeRule.onNodeWithTag("${PHOTOS_NODE_LIST_CARD_LIST_VIEW_CARD_TAG}4").performClick()
+
+        val aprilHeader = composeRule.onNodeWithTag("${TIMELINE_REVAMP_SECTION_HEADER_TAG}2026-4")
+        aprilHeader.assertIsDisplayed()
+        val gridTop = composeRule.onNodeWithTag(TIMELINE_REVAMP_CONTENT_GRID_TAG)
+            .getUnclippedBoundsInRoot().top
+        assertThat(aprilHeader.getUnclippedBoundsInRoot().top).isEqualTo(gridTop)
+    }
+
     private fun selectionOf(vararg ids: Long) = TimelineSelection(
         selectedIds = ids.toSet(),
         count = ids.size,
@@ -684,6 +702,46 @@ class TimelineRevampScreenTest {
         selection = selection,
     )
 
+    /**
+     * Builds twenty day sections in May, one in April and twenty in March. A scroll index that
+     * counts one header per day section overshoots the April header by several rows and lands in
+     * March, so the April header is not at the top of the grid.
+     */
+    private fun threeMonthsUiState(selectedPeriod: MediaTimePeriod): TimelineRevampUiState.Data {
+        val groupIds = (30 downTo 11).map { day -> "2026-05-$day" } +
+            "2026-04-15" +
+            (30 downTo 11).map { day -> "2026-03-$day" }
+        val sections = groupIds.map { groupId ->
+            MediaTimelineSection(groupId = groupId, startDate = 0L, endDate = 0L, count = 3)
+        }
+        return TimelineRevampUiState.Data(
+            sections = sections,
+            sectionStartOffsets = sections.indices.map { it * 3 },
+            loadedNodes = emptyMap(),
+            selectedPeriod = selectedPeriod,
+            periodCards = listOf(
+                monthCard(month = 5, formattedDate = "May 2026"),
+                monthCard(month = 4, formattedDate = "April 2026"),
+                monthCard(month = 3, formattedDate = "March 2026"),
+            ),
+        )
+    }
+
+    private fun monthCard(month: Int, formattedDate: String) = PhotosNodeListCard(
+        period = PhotosNodeListCardPeriod.Month,
+        key = month.toLong(),
+        id = month.toLong(),
+        day = 1,
+        month = month,
+        year = 2026,
+        formattedDate = formattedDate,
+        thumbnailFilePath = null,
+        previewFilePath = null,
+        extension = "",
+        isSensitive = false,
+        count = 3,
+    )
+
     private fun photoNode(id: Long) = PhotosNodeContentItemV2(
         key = id,
         contentType = PhotosNodeContentType.PhotoNode,
@@ -753,6 +811,7 @@ class TimelineRevampScreenTest {
         onZoomIn: () -> Unit = {},
         onPinchActiveChanged: (Boolean) -> Unit = {},
         isPinchToZoomEnabled: Boolean = true,
+        onMediaTimePeriodSelected: (MediaTimePeriod) -> Unit = {},
     ) {
         setContent {
             TimelineRevampScreen(
@@ -765,7 +824,7 @@ class TimelineRevampScreenTest {
                 onZoomOut = {},
                 onPinchActiveChanged = onPinchActiveChanged,
                 isPinchToZoomEnabled = isPinchToZoomEnabled,
-                onMediaTimePeriodSelected = {},
+                onMediaTimePeriodSelected = onMediaTimePeriodSelected,
                 onNodeClicked = { _, _ -> },
                 onNodeSelected = onNodeSelected,
                 onCellSelectionChange = onCellSelectionChange,

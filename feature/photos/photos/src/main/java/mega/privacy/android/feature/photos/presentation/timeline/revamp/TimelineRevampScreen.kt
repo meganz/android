@@ -288,6 +288,18 @@ private fun TimelineRevampContent(
         }
     val locale = LocalLocale.current.platformLocale
 
+    val headerIndexes = remember(sections) {
+        val seenMonths = HashSet<String>()
+        buildSet {
+            sections.forEachIndexed { index, section ->
+                val monthAdded = seenMonths.add(monthKey(section, sectionDateMapper))
+                if (monthAdded && index != 0) {
+                    add(index)
+                }
+            }
+        }
+    }
+
     var pendingScroll by remember { mutableStateOf<PendingCardScroll?>(null) }
 
     // Year card picker effect
@@ -313,8 +325,15 @@ private fun TimelineRevampContent(
             val sectionIndex = sections.indexOfFirst {
                 sectionDateMapper.isInMonth(it, target.year, target.month)
             }
-            sectionStartOffsets.getOrNull(sectionIndex)?.let { offset ->
-                lazyGridState.scrollToItem(sectionIndex + offset)
+            sectionStartOffsets.getOrNull(sectionIndex)?.let { sectionStart ->
+                lazyGridState.scrollToItem(
+                    monthGridIndex(
+                        sectionIndex = sectionIndex,
+                        sectionStart = sectionStart,
+                        headerIndexes = headerIndexes,
+                        hasBanner = bannerContent != null,
+                    )
+                )
             }
             pendingScroll = null
         }
@@ -371,6 +390,7 @@ private fun TimelineRevampContent(
             TimelineRevampGrid(
                 sections = sections,
                 sectionStartOffsets = sectionStartOffsets,
+                headerIndexes = headerIndexes,
                 sectionDateMapper = sectionDateMapper,
                 loadedNodes = loadedNodes,
                 isHiddenNodesEnabled = isHiddenNodesEnabled,
@@ -403,6 +423,7 @@ private fun TimelineRevampContent(
 private fun TimelineRevampGrid(
     sections: List<MediaTimelineSection>,
     sectionStartOffsets: List<Int>,
+    headerIndexes: Set<Int>,
     sectionDateMapper: MediaTimelineSectionDateMapper,
     loadedNodes: Map<Int, PhotosNodeContentItemV2>,
     isHiddenNodesEnabled: Boolean,
@@ -454,17 +475,6 @@ private fun TimelineRevampGrid(
         onScrollingChanged = onScrollingChanged,
     )
 
-    val headerIndexes = remember(sections) {
-        val seenMonths = HashSet<String>()
-        buildSet {
-            sections.forEachIndexed { index, section ->
-                val monthAdded = seenMonths.add(monthKey(section, sectionDateMapper))
-                if (monthAdded && index != 0) {
-                    add(index)
-                }
-            }
-        }
-    }
     val totalGridItems = remember(sections, headerIndexes, bannerContent != null) {
         val bannerItems = if (bannerContent != null) 1 else 0
         bannerItems + 1 + headerIndexes.size + sections.sumOf { it.count }.toInt()
@@ -721,6 +731,25 @@ private fun MediaTimelineSectionDateMapper.isInMonth(
 ): Boolean {
     val date = this(section)
     return date.year == year && date.monthValue == month
+}
+
+/**
+ * Returns the grid index of the month header of section [sectionIndex].
+ *
+ * Returns 0 for the first section, because the top header shows its month and it has no inline
+ * header. For every other section, the grid places the banner (when present), the top header and
+ * one inline header for each earlier section in [headerIndexes] before [sectionStart], so the
+ * index adds those items.
+ */
+private fun monthGridIndex(
+    sectionIndex: Int,
+    sectionStart: Int,
+    headerIndexes: Set<Int>,
+    hasBanner: Boolean,
+): Int {
+    if (sectionIndex == 0) return 0
+    val bannerItems = if (hasBanner) 1 else 0
+    return bannerItems + 1 + headerIndexes.count { it < sectionIndex } + sectionStart
 }
 
 private sealed interface PendingCardScroll {

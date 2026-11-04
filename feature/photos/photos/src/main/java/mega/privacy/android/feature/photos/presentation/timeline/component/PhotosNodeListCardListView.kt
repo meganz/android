@@ -81,6 +81,7 @@ internal fun PhotosNodeListCardListView(
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
                     .clip(shape = RoundedCornerShape(16.dp))
+                    .testTag("$PHOTOS_NODE_LIST_CARD_LIST_VIEW_CARD_TAG${photo.key}")
             ) {
                 val context = LocalContext.current
                 val isSensitiveBlur = isHiddenNodesEnabled && photo.isSensitive
@@ -198,6 +199,8 @@ private fun PhotosNodeListCardListViewPreview() {
     }
 }
 
+internal const val PHOTOS_NODE_LIST_CARD_LIST_VIEW_CARD_TAG =
+    "photos_node_list_card_list_view:card_"
 internal const val PHOTOS_NODE_LIST_CARD_LIST_VIEW_IMAGE_TAG =
     "photos_node_list_card_list_view:image_item"
 internal const val PHOTOS_NODE_LIST_CARD_LIST_VIEW_PHOTO_COUNT_TAG =
