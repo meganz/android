@@ -69,6 +69,8 @@ class ContinueWhereLeftOffWidget @Inject constructor() : HomeWidget {
                 onDownloadEvent = transferHandler::setTransferEvent,
                 onNavigate = navigationHandler::navigate,
                 coroutineScope = coroutineScope,
+                // The user asked to continue this item, so a short audio resumes too.
+                resumeFromSavedPosition = true,
             )
         }
     }

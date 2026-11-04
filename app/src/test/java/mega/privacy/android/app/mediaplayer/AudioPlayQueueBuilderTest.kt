@@ -684,5 +684,6 @@ class AudioPlayQueueBuilderTest {
         searchHandles = searchHandles,
         sortOrder = SortOrder.ORDER_DEFAULT_ASC,
         needStopHttpServer = false,
+        resumeFromSavedPosition = false,
     )
 }

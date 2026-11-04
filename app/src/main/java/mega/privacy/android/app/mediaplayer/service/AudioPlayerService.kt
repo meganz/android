@@ -790,7 +790,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                 audioPlaybackRetryState.setRetrying(false)
             }
             if (state == Player.STATE_ENDED) {
-                saveRecentlyUsedItemIfQualifies()
+                saveCurrentItemIfQualifies()
             }
         }
 
@@ -1056,7 +1056,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         // regenerates every media ID and resets the player, audibly interrupting playback of
         // the very track the user just tapped.
         if (lastPlayQueueParams?.isSameQueue(params) == true &&
-            absorbSamePlaylistLaunch(params.handle)
+            absorbSamePlaylistLaunch(params.handle, params.resumeFromSavedPosition)
         ) {
             lastPlayQueueParams = params
             MiniAudioPlayerController.notifyV2AudioPlayerPlaying(true)
@@ -1142,27 +1142,39 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         snapshotAndCachePlaybackInfo()?.let(::persistPlaybackInfo)
     }
 
+    /** Records whether the track that is playing qualifies for the carousel. */
+    private fun saveCurrentItemIfQualifies() {
+        val currentPlayer = player ?: return
+        val currentItem = currentPlayer.currentMediaItem ?: return
+        val handle = mediaHandleStore.getHandle(currentItem.mediaId) ?: return
+        saveRecentlyUsedItemIfQualifies(
+            handle = handle,
+            fileName = currentItem.mediaMetadata.displayTitle?.toString().orEmpty(),
+            durationMs = currentPlayer.duration,
+            positionMs = currentPlayer.currentPosition,
+        )
+    }
+
     /**
-     * Records whether the current track qualifies for the Continue Where Left Off carousel.
+     * Records whether a track qualifies for the Continue Where Left Off carousel.
      *
      * The file name comes from displayTitle, because an audio mediaId is a generated UUID
      * rather than the node handle (see AudioNodeToMediaItemMapper).
      */
-    private fun saveRecentlyUsedItemIfQualifies() {
-        val currentPlayer = player ?: return
-        val currentItem = currentPlayer.currentMediaItem ?: return
-        val handle = mediaHandleStore.getHandle(currentItem.mediaId) ?: return
-        val duration = currentPlayer.duration
-        val position = currentPlayer.currentPosition
-        val fileName = currentItem.mediaMetadata.displayTitle?.toString().orEmpty()
+    private fun saveRecentlyUsedItemIfQualifies(
+        handle: Long,
+        fileName: String,
+        durationMs: Long,
+        positionMs: Long,
+    ) {
         applicationScope.launch {
             runCatching {
                 saveRecentlyUsedMediaItemIfQualifiesUseCase(
                     nodeHandle = handle,
                     type = RecentlyUsedType.Audio,
                     fileName = fileName,
-                    durationMs = duration,
-                    positionMs = position,
+                    durationMs = durationMs,
+                    positionMs = positionMs,
                 )
             }.onFailure { Timber.e(it, "Failed to update CWLO item on leave") }
         }
@@ -1186,6 +1198,15 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         val last = lastPlaybackInfo?.takeIf { it.mediaHandle == oldHandle } ?: return
         lastPlaybackInfo = null
         persistPlaybackInfo(last.copy(currentPosition = oldPosition.positionMs))
+        // Skipping away from a part-played track leaves it unfinished, which is what the
+        // carousel is for. A track left because it ended is near its duration, so the use case
+        // drops it instead.
+        saveRecentlyUsedItemIfQualifies(
+            handle = oldHandle,
+            fileName = oldPosition.mediaItem?.mediaMetadata?.displayTitle?.toString().orEmpty(),
+            durationMs = last.totalDuration,
+            positionMs = oldPosition.positionMs,
+        )
     }
 
     /**
@@ -1195,7 +1216,10 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
      *
      * @return true when the launch was absorbed; false when a full rebuild is still required
      */
-    private fun absorbSamePlaylistLaunch(handle: Long): Boolean {
+    private fun absorbSamePlaylistLaunch(
+        handle: Long,
+        resumeFromSavedPosition: Boolean,
+    ): Boolean {
         val currentPlayer = player ?: return false
         if (currentPlayer.playbackState == Player.STATE_IDLE || currentPlayer.mediaItemCount == 0) {
             return false
@@ -1222,12 +1246,15 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             // Switching items invalidates an announcement the player screen never showed,
             // exactly like the rebuild path does.
             audioResumeEventQueue.consume()
-            val resumePositionMs = runCatching { getAudioResumePositionUseCase(handle) }
-                .onFailure {
-                    if (it is CancellationException) throw it
-                    Timber.e(it, "Failed to resolve audio resume position")
-                }
-                .getOrNull()
+            val resumePositionMs = runCatching {
+                getAudioResumePositionUseCase(
+                    handle,
+                    ignoreMinimumDuration = resumeFromSavedPosition,
+                )
+            }.onFailure {
+                if (it is CancellationException) throw it
+                Timber.e(it, "Failed to resolve audio resume position")
+            }.getOrNull()
             // Resolved after the suspension: an in-place rebuild (filter change, folder move)
             // that lands while the position is being looked up shifts or drops timeline
             // indices, and seeking to the index computed before it would throw
@@ -1297,12 +1324,15 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             // be announced against this item and let Restart discard its saved position.
             if (isOpeningDifferentItem) audioResumeEventQueue.consume()
             val resumePositionMs = livePositionMs
-                ?: runCatching { getAudioResumePositionUseCase(params.handle) }
-                    .onFailure {
-                        if (it is CancellationException) throw it
-                        Timber.e(it, "Failed to resolve audio resume position")
-                    }
-                    .getOrNull()
+                ?: runCatching {
+                    getAudioResumePositionUseCase(
+                        params.handle,
+                        ignoreMinimumDuration = params.resumeFromSavedPosition,
+                    )
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    Timber.e(it, "Failed to resolve audio resume position")
+                }.getOrNull()
             shouldAnnounceResume = isOpeningDifferentItem && resumePositionMs != null
             var anySourcesApplied = false
             audioPlayQueueBuilder(params)
@@ -1653,7 +1683,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         // launch it came from describes nothing. Every way the service ends arrives here, which
         // the stop paths that reach it through stopSelf() do not.
         audioPlayerCurrentLaunch.clear()
-        saveRecentlyUsedItemIfQualifies()
+        saveCurrentItemIfQualifies()
         forceSaveCurrentPlaybackInfo()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
         startLaunchJob?.cancel()

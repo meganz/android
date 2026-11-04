@@ -9,6 +9,7 @@ import mega.privacy.android.app.utils.Constants.INTENT_EXTRA_KEY_HANDLE
 import mega.privacy.android.app.utils.Constants.INTENT_EXTRA_KEY_IS_PLAYLIST
 import mega.privacy.android.app.utils.Constants.INVALID_VALUE
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.AUDIO_BROWSE_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FILE_BROWSER_ADAPTER
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
@@ -120,6 +121,23 @@ class AudioPlayQueueParamsTest {
     }
 
     @Test
+    fun `test that from sets resumeFromSavedPosition to false by default`() {
+        val result = AudioPlayQueueParams.from(buildValidIntent())
+
+        assertThat(result?.resumeFromSavedPosition).isFalse()
+    }
+
+    @Test
+    fun `test that from maps resumeFromSavedPosition to true when intent extra is true`() {
+        val intent = buildValidIntent().also {
+            whenever(it.getBooleanExtra(INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION, false))
+                .thenReturn(true)
+        }
+
+        assertThat(AudioPlayQueueParams.from(intent)?.resumeFromSavedPosition).isTrue()
+    }
+
+    @Test
     fun `test that from sets sort order to default when serializable extra is null`() {
         // Build.VERSION.SDK_INT == 0 in JVM tests, so the deprecated path runs and
         // getSerializableExtra returns null (Mockito default), falling back to ORDER_DEFAULT_ASC.
@@ -191,5 +209,6 @@ class AudioPlayQueueParamsTest {
         searchHandles = searchHandles,
         sortOrder = sortOrder,
         needStopHttpServer = false,
+        resumeFromSavedPosition = false,
     )
 }

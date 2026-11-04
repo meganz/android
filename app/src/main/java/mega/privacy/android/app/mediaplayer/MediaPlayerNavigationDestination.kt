@@ -46,6 +46,7 @@ fun EntryProviderScope<NavKey>.legacyMediaPlayerScreen(
                 msgId = key.msgId,
                 publicLinkUrl = key.publicLinkUrl,
                 localFilePath = key.localFilePath,
+                resumeFromSavedPosition = key.resumeFromSavedPosition,
             )
 
             // Route to the Compose video player when the refactor flag is on; the transparent

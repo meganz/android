@@ -2,6 +2,7 @@ package mega.privacy.android.navigation
 
 object ExtraConstant {
     const val INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER: String = "NEED_STOP_HTTP_SERVER"
+    const val INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION: String = "RESUME_FROM_SAVED_POSITION"
     const val EXTRA_ACTION_RESULT: String = "EXTRA_ACTION_RESULT"
     const val EXTRA_FIRST_LOGIN = "EXTRA_FIRST_LOGIN"
     const val EXTRA_NEW_ACCOUNT = "EXTRA_NEW_ACCOUNT"
