@@ -18,7 +18,7 @@ interface PerformanceReporterRepository {
      *
      * @param traceName     Trace name to be uniquely identified
      */
-    fun startTrace(traceName: String)
+    suspend fun startTrace(traceName: String)
 
     /**
      * Sets the value of the metric with the given name in a trace to the value provided.
@@ -61,5 +61,5 @@ interface PerformanceReporterRepository {
      *
      * @param enabled true if allowed, false otherwise.
      */
-    fun setEnabled(enabled: Boolean)
+    suspend fun setEnabled(enabled: Boolean)
 }

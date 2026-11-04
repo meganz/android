@@ -3,6 +3,10 @@ package mega.privacy.android.data.repository.monitoring
 import com.google.firebase.perf.FirebasePerformance
 import com.google.firebase.perf.metrics.Trace
 import com.google.firebase.perf.trace
+import dagger.Lazy
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import mega.privacy.android.domain.qualifier.MainDispatcher
 import mega.privacy.android.domain.repository.monitoring.PerformanceReporterRepository
 import java.util.Hashtable
 import javax.inject.Inject
@@ -11,7 +15,8 @@ import javax.inject.Inject
  * Report performance to FirebasePerformance
  */
 internal class PerformanceReporterRepositoryImpl @Inject constructor(
-    private val firebasePerformance: FirebasePerformance,
+    private val firebasePerformance: Lazy<FirebasePerformance>,
+    @MainDispatcher private val mainDispatcher: CoroutineDispatcher,
 ) : PerformanceReporterRepository {
 
     /*
@@ -22,15 +27,15 @@ internal class PerformanceReporterRepositoryImpl @Inject constructor(
 
     override suspend fun <T> trace(traceName: String, block: suspend () -> T): T {
         stopTrace(traceName)
-        return firebasePerformance.newTrace(traceName).run {
+        return getFirebasePerformance().newTrace(traceName).run {
             traces[traceName] = this
             trace { block() }
         }
     }
 
-    override fun startTrace(traceName: String) {
+    override suspend fun startTrace(traceName: String) {
         stopTrace(traceName)
-        traces[traceName] = firebasePerformance.newTrace(traceName).apply { start() }
+        traces[traceName] = getFirebasePerformance().newTrace(traceName).apply { start() }
     }
 
     override fun putMetric(traceName: String, metricName: String, value: Long) {
@@ -49,7 +54,16 @@ internal class PerformanceReporterRepositoryImpl @Inject constructor(
         traceNames.forEach { name -> traces[name]?.stop() }
     }
 
-    override fun setEnabled(enabled: Boolean) {
-        firebasePerformance.isPerformanceCollectionEnabled = enabled
+    override suspend fun setEnabled(enabled: Boolean) {
+        getFirebasePerformance().isPerformanceCollectionEnabled = enabled
     }
+
+    /**
+     * The first [FirebasePerformance.getInstance] call can create FirebasePerfEarly, which adds a
+     * lifecycle observer to ProcessLifecycleOwner. LifecycleRegistry.addObserver throws an
+     * [IllegalStateException] if it is not called on the main thread, so the instance must be
+     * fetched on [mainDispatcher].
+     */
+    private suspend fun getFirebasePerformance(): FirebasePerformance =
+        withContext(mainDispatcher) { firebasePerformance.get() }
 }

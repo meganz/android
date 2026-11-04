@@ -13,6 +13,6 @@ class EnablePerformanceReporterUseCase @Inject constructor(
      *
      * @param enabled [Boolean]
      */
-    operator fun invoke(enabled: Boolean) =
+    suspend operator fun invoke(enabled: Boolean) =
         performanceReporterRepository.setEnabled(enabled)
 }
