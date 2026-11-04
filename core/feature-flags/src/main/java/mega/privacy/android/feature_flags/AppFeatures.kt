@@ -101,7 +101,7 @@ enum class AppFeatures(override val description: String, private val defaultValu
      */
     CloudExplorer(
         "Enable Cloud explorer revamp with ComposeUI and single activity",
-        false
+        true
     );
 
     companion object : FeatureFlagValueProvider {
