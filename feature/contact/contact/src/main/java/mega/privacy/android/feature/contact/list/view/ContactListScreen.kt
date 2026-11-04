@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -94,8 +93,10 @@ fun ContactListScreen(
 ) {
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
-    var selectedContactForSheet by remember { mutableStateOf<ContactItemUiState?>(null) }
-    var contactPendingRemoval by remember { mutableStateOf<ContactItemUiState?>(null) }
+    // Only the handle is saved because ContactItemUiState is not Parcelable, so the sheet and
+    // the remove dialog stay open after a configuration change.
+    var selectedContactHandle by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingRemovalHandle by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(searchActive) {
         if (!searchActive && searchText.isNotEmpty()) {
@@ -186,7 +187,7 @@ fun ContactListScreen(
                         Analytics.tracker.trackEvent(ContactItemSelectedEvent)
                         onContactClick(it)
                     },
-                    onContactMore = { contact -> selectedContactForSheet = contact },
+                    onContactMore = { contact -> selectedContactHandle = contact.handle },
                     onRequestsClick = onRequestsClick,
                     onGroupsClick = onGroupsClick,
                     onContactInfoClick = {
@@ -198,53 +199,59 @@ fun ContactListScreen(
         }
     }
 
-    val selected = selectedContactForSheet
+    val selected = selectedContactHandle?.let { state.findContact(it) }
     if (selected != null) {
         ContactActionsBottomSheet(
             contact = selected,
-            onDismiss = { selectedContactForSheet = null },
+            onDismiss = { selectedContactHandle = null },
             onSendMessage = {
-                selectedContactForSheet = null
+                selectedContactHandle = null
                 onContactClick(selected.handle)
             },
             onAudioCall = {
-                selectedContactForSheet = null
+                selectedContactHandle = null
                 onStartCall(selected.handle, false)
             },
             onVideoCall = {
-                selectedContactForSheet = null
+                selectedContactHandle = null
                 onStartCall(selected.handle, true)
             },
             onContactInfo = {
-                selectedContactForSheet = null
+                selectedContactHandle = null
                 if (selected.email.isNotBlank()) onContactInfoClick(selected.email)
             },
             onSendFile = {
-                selectedContactForSheet = null
+                selectedContactHandle = null
                 if (selected.email.isNotBlank()) onSendFileToContact(selected.email)
             },
             onShareContact = {
-                selectedContactForSheet = null
+                selectedContactHandle = null
                 if (selected.email.isNotBlank()) onShareContact(selected.email, selected.handle)
             },
             onRemove = {
-                selectedContactForSheet = null
-                contactPendingRemoval = selected
+                selectedContactHandle = null
+                pendingRemovalHandle = selected.handle
             },
         )
     }
 
-    val pending = contactPendingRemoval
+    val pending = pendingRemovalHandle?.let { state.findContact(it) }
     if (pending != null) {
         RemoveContactDialog(
             displayName = pending.displayName,
             onConfirm = {
-                contactPendingRemoval = null
+                pendingRemovalHandle = null
                 if (pending.email.isNotBlank()) onRemoveContact(pending.email)
             },
-            onDismiss = { contactPendingRemoval = null },
+            onDismiss = { pendingRemovalHandle = null },
         )
     }
+}
+
+private fun ContactListUiState.findContact(handle: Long): ContactItemUiState? {
+    if (this !is ContactListUiState.Data) return null
+    return contacts.values.asSequence().flatten().firstOrNull { it.handle == handle }
+        ?: recentlyAddedContacts.firstOrNull { it.handle == handle }
 }
 
 /**
