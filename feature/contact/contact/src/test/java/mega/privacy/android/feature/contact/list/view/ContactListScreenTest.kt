@@ -1,6 +1,10 @@
 package mega.privacy.android.feature.contact.list.view
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -10,10 +14,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -222,6 +228,56 @@ class ContactListScreenTest {
     }
 
     @Test
+    fun `test that bottom sheet stays open after state restoration`() {
+        val contacts = mapOf("A" to listOf(contact(11L, "Alice", email = "a@test.com")))
+        val restorationTester = setRestorableScreen(dataState(contacts = contacts))
+
+        composeTestRule.onAllNodesWithTag("contact_item_view:more")[0].performClick()
+        composeTestRule.onNodeWithTag(CONTACT_ACTIONS_SHEET_TAG).assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.onNodeWithTag(CONTACT_ACTIONS_SHEET_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that remove contact dialog stays open after state restoration`() {
+        var removedEmail: String? = null
+        val contacts = mapOf("A" to listOf(contact(11L, "Alice", email = "a@test.com")))
+        val restorationTester = setRestorableScreen(
+            dataState(contacts = contacts),
+            onRemoveContact = { removedEmail = it },
+        )
+
+        composeTestRule.onAllNodesWithTag("contact_item_view:more")[0].performClick()
+        composeTestRule.onNodeWithTag(CONTACT_ACTION_REMOVE_TAG).performClick()
+        composeTestRule.onNodeWithTag(REMOVE_CONTACT_DIALOG_TAG).assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.onNodeWithTag(REMOVE_CONTACT_DIALOG_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Remove").performClick()
+        composeTestRule.waitForIdle()
+        assertThat(removedEmail).isEqualTo("a@test.com")
+    }
+
+    @Test
+    fun `test that remove contact dialog is not shown when the contact is removed from state`() {
+        var state by mutableStateOf<ContactListUiState>(
+            dataState(contacts = mapOf("A" to listOf(contact(11L, "Alice"))))
+        )
+        composeTestRule.setContent { ContactListScreenUnderTest(state = state) }
+
+        composeTestRule.onAllNodesWithTag("contact_item_view:more")[0].performClick()
+        composeTestRule.onNodeWithTag(CONTACT_ACTION_REMOVE_TAG).performClick()
+        composeTestRule.onNodeWithTag(REMOVE_CONTACT_DIALOG_TAG).assertIsDisplayed()
+
+        state = dataState(contacts = emptyMap())
+
+        composeTestRule.onNodeWithTag(REMOVE_CONTACT_DIALOG_TAG).assertDoesNotExist()
+    }
+
+    @Test
     fun `test that search action toggles into search mode`() {
         setScreen(dataState())
         composeTestRule.onNode(searchActionMatcher).performClick()
@@ -262,7 +318,7 @@ class ContactListScreenTest {
         onRemoveContact: (String) -> Unit = {},
     ) {
         composeTestRule.setContent {
-            ContactListScreen(
+            ContactListScreenUnderTest(
                 state = state,
                 onSearchQueryChange = onSearchQueryChange,
                 onContactClick = onContactClick,
@@ -274,13 +330,51 @@ class ContactListScreenTest {
                 onSendFileToContact = onSendFileToContact,
                 onShareContact = onShareContact,
                 onRemoveContact = onRemoveContact,
-                onChatEventConsumed = {},
-                onCallEventConsumed = {},
-                onMessageEventConsumed = {},
-                onNavigateToChat = {},
-                onStartCallTriggered = {},
             )
         }
+    }
+
+    private fun setRestorableScreen(
+        state: ContactListUiState,
+        onRemoveContact: (String) -> Unit = {},
+    ): StateRestorationTester = StateRestorationTester(composeTestRule).apply {
+        setContent {
+            ContactListScreenUnderTest(state = state, onRemoveContact = onRemoveContact)
+        }
+    }
+
+    @Composable
+    private fun ContactListScreenUnderTest(
+        state: ContactListUiState,
+        onSearchQueryChange: (String?) -> Unit = {},
+        onContactClick: (Long) -> Unit = {},
+        onContactInfoClick: (String) -> Unit = {},
+        onAddContactClick: () -> Unit = {},
+        onRequestsClick: () -> Unit = {},
+        onGroupsClick: () -> Unit = {},
+        onStartCall: (Long, Boolean) -> Unit = { _, _ -> },
+        onSendFileToContact: (String) -> Unit = {},
+        onShareContact: (String, Long) -> Unit = { _, _ -> },
+        onRemoveContact: (String) -> Unit = {},
+    ) {
+        ContactListScreen(
+            state = state,
+            onSearchQueryChange = onSearchQueryChange,
+            onContactClick = onContactClick,
+            onContactInfoClick = onContactInfoClick,
+            onAddContactClick = onAddContactClick,
+            onRequestsClick = onRequestsClick,
+            onGroupsClick = onGroupsClick,
+            onStartCall = onStartCall,
+            onSendFileToContact = onSendFileToContact,
+            onShareContact = onShareContact,
+            onRemoveContact = onRemoveContact,
+            onChatEventConsumed = {},
+            onCallEventConsumed = {},
+            onMessageEventConsumed = {},
+            onNavigateToChat = {},
+            onStartCallTriggered = {},
+        )
     }
 
     private fun dataState(
