@@ -83,7 +83,17 @@ class NodeSortConfigurationUiMapper @Inject constructor() {
                 SortDirection.Descending
             )
 
-            else -> NodeSortConfiguration(NodeSortOption.Name, SortDirection.Ascending)
+            SortOrder.ORDER_SHARE_CREATION_ASC -> NodeSortConfiguration(
+                NodeSortOption.ShareCreated,
+                SortDirection.Ascending
+            )
+
+            SortOrder.ORDER_SHARE_CREATION_DESC -> NodeSortConfiguration(
+                NodeSortOption.ShareCreated,
+                SortDirection.Descending
+            )
+
+            else ->NodeSortConfiguration(NodeSortOption.Name, SortDirection.Ascending)
         }
 
     operator fun invoke(config: NodeSortConfiguration): SortOrder {

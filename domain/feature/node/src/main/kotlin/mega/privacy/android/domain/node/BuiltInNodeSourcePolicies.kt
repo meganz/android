@@ -38,6 +38,7 @@ object BuiltInNodeSourcePolicies {
         policy(NodeSourceType.BACKUPS, searchRoot = SearchRoot.BackupsRoot),
         policy(
             type = NodeSourceType.OUTGOING_SHARES,
+            sortOrderPreference = SortOrderPreference.OutgoingShares,
             searchTarget = SearchTarget.OUTGOING_SHARE,
             isShared = true,
             excludesHiddenNodes = false,

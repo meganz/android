@@ -69,6 +69,7 @@ class NodeSourcePolicyModuleTest {
         val expected = when (type) {
             NodeSourceType.LINKS -> SortOrderPreference.Links
             NodeSourceType.INCOMING_SHARES -> SortOrderPreference.Others
+            NodeSourceType.OUTGOING_SHARES -> SortOrderPreference.OutgoingShares
             NodeSourceType.OFFLINE -> SortOrderPreference.Offline
             NodeSourceType.TIMELINE -> SortOrderPreference.Fixed(SortOrder.ORDER_MODIFICATION_DESC)
             else -> SortOrderPreference.Cloud

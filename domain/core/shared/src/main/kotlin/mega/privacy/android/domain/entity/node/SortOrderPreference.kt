@@ -23,6 +23,12 @@ sealed interface SortOrderPreference {
     data object Links : SortOrderPreference
 
     /**
+     * The sort order that applies to outgoing shares: the Shared Items order when it is enabled,
+     * otherwise the sort order that the user selected for the Cloud Drive.
+     */
+    data object OutgoingShares : SortOrderPreference
+
+    /**
      * The sort order that the user selected for offline files.
      */
     data object Offline : SortOrderPreference

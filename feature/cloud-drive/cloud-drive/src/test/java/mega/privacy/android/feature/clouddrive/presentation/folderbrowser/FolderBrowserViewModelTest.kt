@@ -9,6 +9,7 @@ import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -1006,6 +1007,44 @@ class FolderBrowserViewModelTest {
             orElse = any(),
         )
     }
+
+    @Test
+    fun `test that a folder inside incoming shares pages by the cloud sort order when no folder order is stored`() =
+        runTest {
+            whenever(monitorFolderSortOrderUseCase(folderKey = anyOrNull(), orElse = any()))
+                .thenAnswer { it.getArgument<Flow<SortOrder>>(1) }
+            whenever(monitorSortCloudOrderUseCase())
+                .thenReturn(MutableStateFlow(SortOrder.ORDER_SIZE_DESC))
+
+            val underTest = createViewModel(nodeSourceType = NodeSourceType.INCOMING_SHARES)
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.selectedSortOrder).isEqualTo(SortOrder.ORDER_SIZE_DESC)
+            verify(getNodeListPageUseCase).invoke(
+                eq(NodeSourceType.INCOMING_SHARES),
+                eq(folderId),
+                eq(SortOrder.ORDER_SIZE_DESC),
+                any(),
+                eq(PageRequest(offset = 0, limit = PAGE_SIZE)),
+            )
+        }
+
+    @Test
+    fun `test that setCloudSortOrder saves the cloud sort order for a folder inside incoming shares when no folder order is stored`() =
+        runTest {
+            wheneverBlocking { setFolderSortOrderUseCase(any(), any(), any(), any()) }
+                .doSuspendableAnswer { invocation ->
+                    invocation.getArgument<suspend (SortOrder) -> Unit>(3)
+                        .invoke(invocation.getArgument(1))
+                }
+            val underTest = createViewModel(nodeSourceType = NodeSourceType.INCOMING_SHARES)
+            advanceUntilIdle()
+
+            underTest.setCloudSortOrder(NodeSortConfiguration.default.copy(sortOption = NodeSortOption.Size))
+            advanceUntilIdle()
+
+            verify(setCloudSortOrderUseCase).invoke(SortOrder.ORDER_SIZE_DESC)
+        }
 
     @Test
     fun `test that hidden nodes are excluded from the SDK query when enabled and not shown`() =

@@ -116,6 +116,22 @@ class NodeSortConfigurationUiMapperTest {
                 SortOrder.ORDER_SIZE_DESC,
                 NodeSortConfiguration(NodeSortOption.Size, SortDirection.Descending)
             ),
+            Arguments.of(
+                SortOrder.ORDER_LINK_CREATION_ASC,
+                NodeSortConfiguration(NodeSortOption.LinkCreated, SortDirection.Ascending)
+            ),
+            Arguments.of(
+                SortOrder.ORDER_LINK_CREATION_DESC,
+                NodeSortConfiguration(NodeSortOption.LinkCreated, SortDirection.Descending)
+            ),
+            Arguments.of(
+                SortOrder.ORDER_SHARE_CREATION_ASC,
+                NodeSortConfiguration(NodeSortOption.ShareCreated, SortDirection.Ascending)
+            ),
+            Arguments.of(
+                SortOrder.ORDER_SHARE_CREATION_DESC,
+                NodeSortConfiguration(NodeSortOption.ShareCreated, SortDirection.Descending)
+            ),
         )
 
         @JvmStatic

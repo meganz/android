@@ -10,14 +10,18 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
+import mega.privacy.android.domain.usecase.SetOthersSortOrder
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
@@ -29,6 +33,7 @@ import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.shares.links.model.LinksAction
 import mega.privacy.android.feature.clouddrive.presentation.shares.links.model.LinksUiState
+import mega.privacy.android.feature.clouddrive.presentation.shares.mapper.SharedItemsTabSortOrderMapper
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
@@ -50,6 +55,9 @@ class LinksViewModel @Inject constructor(
     private val monitorLinksSortOrderUseCase: MonitorLinksSortOrderUseCase,
     private val setCloudSortOrder: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
+    private val setOthersSortOrder: SetOthersSortOrder,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
@@ -77,10 +85,17 @@ class LinksViewModel @Inject constructor(
 
     private fun monitorSortOrder() {
         viewModelScope.launch {
-            monitorFolderSortOrderUseCase(
-                folderKey = FolderPreferenceKeys.LINKS,
-                orElse = monitorLinksSortOrderUseCase().filterNotNull(),
-            )
+            val sortOrders = if (isSharedItemsSortOrderEnabled()) {
+                monitorLinksSortOrderUseCase()
+                    .filterNotNull()
+                    .map { sharedItemsTabSortOrderMapper(it, uiState.value.sortOptions) }
+            } else {
+                monitorFolderSortOrderUseCase(
+                    folderKey = FolderPreferenceKeys.LINKS,
+                    orElse = monitorLinksSortOrderUseCase().filterNotNull(),
+                ).map { it.toLinkCreationOrder() }
+            }
+            sortOrders
                 .distinctUntilChanged()
                 .catch { Timber.e(it) }
                 .collectLatest { sortOrder ->
@@ -169,17 +184,44 @@ class LinksViewModel @Inject constructor(
     fun setSortOrder(sortConfiguration: NodeSortConfiguration) {
         viewModelScope.launch {
             runCatching {
-                val order = nodeSortConfigurationUiMapper(sortConfiguration)
-                setFolderSortOrderUseCase(
-                    folderKey = FolderPreferenceKeys.LINKS,
-                    sortOrder = order,
-                    currentViewType = uiState.value.currentViewType,
-                    orElse = { setCloudSortOrder(it) },
-                )
+                val order = nodeSortConfigurationUiMapper(sortConfiguration).toLinkCreationOrder()
+                if (isSharedItemsSortOrderEnabled()) {
+                    setOthersSortOrder(order)
+                } else {
+                    setFolderSortOrderUseCase(
+                        folderKey = FolderPreferenceKeys.LINKS,
+                        sortOrder = order,
+                        currentViewType = uiState.value.currentViewType,
+                        orElse = { setCloudSortOrder(it.toCreationOrder()) },
+                    )
+                }
             }.onFailure {
                 Timber.e(it, "Failed to set sort order")
             }
         }
     }
 
+    private suspend fun isSharedItemsSortOrderEnabled() = runCatching {
+        getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder)
+    }.getOrDefault(false)
+}
+
+/**
+ * The Links tab offers Link created instead of Created, so a creation order means the link
+ * creation order.
+ */
+private fun SortOrder.toLinkCreationOrder(): SortOrder = when (this) {
+    SortOrder.ORDER_CREATION_ASC -> SortOrder.ORDER_LINK_CREATION_ASC
+    SortOrder.ORDER_CREATION_DESC -> SortOrder.ORDER_LINK_CREATION_DESC
+    else -> this
+}
+
+/**
+ * The cloud sort order stores the link creation order as the creation order, because the Links
+ * order is read from it with the creation order converted to the link creation order.
+ */
+private fun SortOrder.toCreationOrder(): SortOrder = when (this) {
+    SortOrder.ORDER_LINK_CREATION_ASC -> SortOrder.ORDER_CREATION_ASC
+    SortOrder.ORDER_LINK_CREATION_DESC -> SortOrder.ORDER_CREATION_DESC
+    else -> this
 }

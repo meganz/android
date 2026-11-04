@@ -30,9 +30,9 @@ import mega.privacy.android.domain.extension.getNodeMappingStrategy
 import mega.privacy.android.domain.extension.mapAsync
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.SearchRepository
-import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
 import mega.privacy.android.domain.usecase.GetOthersSortOrder
+import mega.privacy.android.domain.usecase.node.sort.GetOutgoingSharesSortOrderUseCase
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaSearchFilter
 import nz.mega.sdk.MegaSearchPage
@@ -54,7 +54,7 @@ internal class SearchRepositoryImpl @Inject constructor(
     private val megaApiFolderGateway: MegaApiFolderGateway,
     private val megaSearchFilterMapper: MegaSearchFilterMapper,
     private val megaSearchPageMapper: MegaSearchPageMapper,
-    private val getCloudSortOrder: GetCloudSortOrder,
+    private val getOutgoingSharesSortOrderUseCase: GetOutgoingSharesSortOrderUseCase,
     private val getOthersSortOrder: GetOthersSortOrder,
     private val megaLocalRoomGateway: MegaLocalRoomGateway,
     private val recentSearchDao: RecentSearchDao,
@@ -220,7 +220,7 @@ internal class SearchRepositoryImpl @Inject constructor(
         val searchNodes = ArrayList<MegaNode>()
         val outShares = megaApiGateway.getOutgoingSharesNode(
             sortOrderIntMapper(
-                sortOrder = getCloudSortOrder(),
+                sortOrder = getOutgoingSharesSortOrderUseCase(),
                 source = SortOrderSource.OutgoingShares
             )
         )

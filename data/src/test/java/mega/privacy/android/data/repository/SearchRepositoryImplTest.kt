@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.data.constant.SortOrderSource
 import mega.privacy.android.data.database.dao.RecentSearchDao
 import mega.privacy.android.data.database.entity.RecentSearchEntity
 import mega.privacy.android.data.gateway.MegaLocalRoomGateway
@@ -25,9 +26,9 @@ import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.repository.SearchRepository
-import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
 import mega.privacy.android.domain.usecase.GetOthersSortOrder
+import mega.privacy.android.domain.usecase.node.sort.GetOutgoingSharesSortOrderUseCase
 import nz.mega.sdk.MegaCancelToken
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaSearchFilter
@@ -58,7 +59,7 @@ class SearchRepositoryImplTest {
     private val cancelTokenProvider: CancelTokenProvider = mock()
     private val getLinksSortOrderUseCase: GetLinksSortOrderUseCase = mock()
     private val sortOrderIntMapper: SortOrderIntMapper = mock()
-    private val getCloudSortOrder: GetCloudSortOrder = mock()
+    private val getOutgoingSharesSortOrderUseCase: GetOutgoingSharesSortOrderUseCase = mock()
     private val getOthersSortOrder: GetOthersSortOrder = mock()
     private val megaCancelToken: MegaCancelToken = mock()
     private val megsSearchFilterMapper: MegaSearchFilterMapper = mock()
@@ -91,7 +92,7 @@ class SearchRepositoryImplTest {
             megaSearchFilterMapper = megsSearchFilterMapper,
             megaSearchPageMapper = megaSearchPageMapper,
             megaLocalRoomGateway = megaLocalRoomGateway,
-            getCloudSortOrder = getCloudSortOrder,
+            getOutgoingSharesSortOrderUseCase = getOutgoingSharesSortOrderUseCase,
             getOthersSortOrder = getOthersSortOrder,
             recentSearchDao = recentSearchDao
         )
@@ -301,7 +302,7 @@ class SearchRepositoryImplTest {
 
     @Test
     fun `test that getInShares returns list of untyped nodes`() = runTest {
-        whenever(getCloudSortOrder()).thenReturn(SortOrder.ORDER_NONE)
+        whenever(getOthersSortOrder()).thenReturn(SortOrder.ORDER_NONE)
         whenever(megaApiGateway.getInShares(sortOrderIntMapper(SortOrder.ORDER_NONE))).thenReturn(
             listOf(megaNode)
         )
@@ -344,7 +345,7 @@ class SearchRepositoryImplTest {
 
     @Test
     fun `test that getOutShares returns list of untyped nodes`() = runTest {
-        whenever(getCloudSortOrder()).thenReturn(SortOrder.ORDER_NONE)
+        whenever(getOutgoingSharesSortOrderUseCase()).thenReturn(SortOrder.ORDER_NONE)
         val share = mock<MegaShare> {
             on { nodeHandle } doReturn 123456L
         }
@@ -358,6 +359,25 @@ class SearchRepositoryImplTest {
         val actual = underTest.getOutShares()
         assertThat(actual.first().id).isEqualTo(nodeId)
     }
+
+    @Test
+    fun `test that getOutShares requests the outgoing shares in the order that GetOutgoingSharesSortOrderUseCase returns`() =
+        runTest {
+            val sdkOrder = 4242
+            whenever(getOutgoingSharesSortOrderUseCase())
+                .thenReturn(SortOrder.ORDER_SHARE_CREATION_DESC)
+            whenever(
+                sortOrderIntMapper(
+                    SortOrder.ORDER_SHARE_CREATION_DESC,
+                    SortOrderSource.OutgoingShares,
+                )
+            ).thenReturn(sdkOrder)
+            whenever(megaApiGateway.getOutgoingSharesNode(sdkOrder)).thenReturn(emptyList())
+
+            underTest.getOutShares()
+
+            verify(megaApiGateway).getOutgoingSharesNode(sdkOrder)
+        }
 
     @Test
     fun `test that getInvalidHandle returns invalid node id`() = runTest {

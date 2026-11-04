@@ -6,62 +6,60 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.preference.ViewType
-import mega.privacy.android.domain.usecase.GetOthersSortOrder
-import mega.privacy.android.domain.usecase.SetCloudSortOrder
-import mega.privacy.android.domain.usecase.SetOthersSortOrder
+import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
+import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
+import mega.privacy.android.domain.usecase.sortorder.SetSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
-import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import timber.log.Timber
 
 /**
  * ViewModel for the node explorer header: view type (list/grid) and sort configuration.
- * Use [Factory] to create with [NodeSourceType]; for INCOMING_SHARES, sort uses
- * [GetOthersSortOrder]/[SetOthersSortOrder], otherwise [SetCloudSortOrder] and monitor flow.
+ * Use [Factory] to create with [NodeSourceType]. The header shows and saves the stored sort order
+ * that the node source policy of the [NodeSourceType] names.
  */
 @HiltViewModel(assistedFactory = NodeHeaderItemViewModel.Factory::class)
 class NodeHeaderItemViewModel @AssistedInject constructor(
     private val monitorViewTypeUseCase: MonitorViewType,
     private val setViewTypeUseCase: SetViewType,
-    private val monitorSortCloudOrderUseCase: mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase,
-    private val setCloudSortOrderUseCase: SetCloudSortOrder,
-    private val getOthersSortOrder: GetOthersSortOrder,
-    private val setOthersSortOrder: SetOthersSortOrder,
+    private val monitorSortOrderByNodeSourceTypeUseCase: MonitorSortOrderByNodeSourceTypeUseCase,
+    private val getSortOrderByNodeSourceTypeUseCase: GetSortOrderByNodeSourceTypeUseCase,
+    private val setSortOrderByNodeSourceTypeUseCase: SetSortOrderByNodeSourceTypeUseCase,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     @Assisted private val nodeSourceType: NodeSourceType,
 ) : ViewModel() {
 
-    private val incomingSharesSortConfigFlow = MutableStateFlow<NodeSortConfiguration?>(null)
+    /**
+     * The sort order that is read back after a save. The offline setter and a fixed order do not
+     * make the monitored order emit, so the header gets the order that applies from this flow.
+     */
+    private val savedSortOrderFlow = MutableSharedFlow<SortOrder>(extraBufferCapacity = 1)
 
     val uiState: StateFlow<NodeHeaderItemUiState> by lazy {
         val viewTypeFlow = monitorViewTypeUseCase()
             .catch { Timber.e(it) }
-        val sortConfigFlow = when (nodeSourceType) {
-            NodeSourceType.INCOMING_SHARES -> incomingSharesSortConfigFlow
-                .onStart {
-                    emit(
-                        runCatching { nodeSortConfigurationUiMapper(getOthersSortOrder()) }
-                            .onFailure { Timber.e(it, "Failed to get others sort order") }
-                            .getOrDefault(NodeSortConfiguration.default)
-                    )
-                }.filterNotNull()
-
-            else -> monitorSortCloudOrderUseCase()
-                .catch { Timber.e(it) }
-                .filterNotNull()
-                .map { nodeSortConfigurationUiMapper(it) }
-        }
+        val monitoredSortConfigFlow = monitorSortOrderByNodeSourceTypeUseCase(nodeSourceType)
+            .map { nodeSortConfigurationUiMapper(it) }
+            .catch {
+                Timber.e(it, "Failed to monitor sort order")
+                emit(NodeSortConfiguration.default)
+            }
+        val sortConfigFlow = merge(
+            monitoredSortConfigFlow,
+            savedSortOrderFlow.map { nodeSortConfigurationUiMapper(it) },
+        )
         combine(
             viewTypeFlow,
             sortConfigFlow,
@@ -93,15 +91,11 @@ class NodeHeaderItemViewModel @AssistedInject constructor(
     fun updateNodeSortConfiguration(nodeSortConfiguration: NodeSortConfiguration) {
         viewModelScope.launch {
             runCatching {
-                val order = nodeSortConfigurationUiMapper(nodeSortConfiguration)
-                when (nodeSourceType) {
-                    NodeSourceType.INCOMING_SHARES -> {
-                        setOthersSortOrder(order)
-                        incomingSharesSortConfigFlow.value = nodeSortConfiguration
-                    }
-
-                    else -> setCloudSortOrderUseCase(order)
-                }
+                setSortOrderByNodeSourceTypeUseCase(
+                    nodeSource = nodeSourceType,
+                    order = nodeSortConfigurationUiMapper(nodeSortConfiguration),
+                )
+                savedSortOrderFlow.emit(getSortOrderByNodeSourceTypeUseCase(nodeSourceType))
             }.onFailure { Timber.e(it, "Failed to set sort order") }
         }
     }

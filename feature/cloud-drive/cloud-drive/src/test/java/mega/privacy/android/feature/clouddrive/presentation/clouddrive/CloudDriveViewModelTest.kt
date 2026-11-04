@@ -1329,6 +1329,51 @@ class CloudDriveViewModelTest {
         )
     }
 
+    @Test
+    fun `test that a folder inside incoming shares follows the cloud sort order when no folder order is stored`() =
+        runTest {
+            setupTestData(emptyList(), NodeSourceType.INCOMING_SHARES)
+            val cloudSortConfiguration =
+                NodeSortConfiguration(NodeSortOption.Size, SortDirection.Descending)
+            whenever(monitorSortCloudOrderUseCase()).thenReturn(flowOf(SortOrder.ORDER_SIZE_DESC))
+            whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_SIZE_DESC))
+                .thenReturn(cloudSortConfiguration)
+
+            val underTest = createViewModel(nodeSourceType = NodeSourceType.INCOMING_SHARES)
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = awaitDataState()
+                assertThat(state.selectedSortOrder).isEqualTo(SortOrder.ORDER_SIZE_DESC)
+                assertThat(state.selectedSortConfiguration).isEqualTo(cloudSortConfiguration)
+            }
+        }
+
+    @Test
+    fun `test that setCloudSortOrder saves the cloud sort order for a folder inside incoming shares when no folder order is stored`() =
+        runTest {
+            setupTestData(emptyList(), NodeSourceType.INCOMING_SHARES)
+            val sortConfiguration =
+                NodeSortConfiguration(NodeSortOption.Size, SortDirection.Descending)
+            whenever(nodeSortConfigurationUiMapper(sortConfiguration))
+                .thenReturn(SortOrder.ORDER_SIZE_DESC)
+            wheneverBlocking { setFolderSortOrderUseCase(any(), any(), any(), any()) }
+                .doSuspendableAnswer { invocation ->
+                    invocation.getArgument<suspend (SortOrder) -> Unit>(3)
+                        .invoke(invocation.getArgument(1))
+                }
+
+            val underTest = createViewModel(nodeSourceType = NodeSourceType.INCOMING_SHARES)
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.setCloudSortOrder(sortConfiguration)
+                cancelAndIgnoreRemainingEvents()
+            }
+            advanceUntilIdle()
+
+            verify(setCloudSortOrderUseCase).invoke(SortOrder.ORDER_SIZE_DESC)
+        }
+
     // Contact Verification Tests
 
     @Test

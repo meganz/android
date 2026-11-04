@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.SortDirection
@@ -22,6 +23,8 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
+import mega.privacy.android.domain.usecase.SetOthersSortOrder
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
@@ -32,6 +35,7 @@ import mega.privacy.android.domain.usecase.node.sort.MonitorLinksSortOrderUseCas
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.shares.links.model.LinksAction
+import mega.privacy.android.feature.clouddrive.presentation.shares.mapper.SharedItemsTabSortOrderMapper
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
@@ -46,11 +50,15 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.wheneverBlocking
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,6 +77,9 @@ class LinksViewModelTest {
     private val monitorLinksSortOrderUseCase: MonitorLinksSortOrderUseCase = mock()
     private val setCloudSortOrder: SetCloudSortOrder = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
+    private val setOthersSortOrder: SetOthersSortOrder = mock()
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
+    private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper = mock()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -95,7 +106,10 @@ class LinksViewModelTest {
             nodeViewItemMapper,
             monitorLinksSortOrderUseCase,
             setCloudSortOrder,
-            nodeSortConfigurationUiMapper
+            nodeSortConfigurationUiMapper,
+            setOthersSortOrder,
+            getFeatureFlagValueUseCase,
+            sharedItemsTabSortOrderMapper,
         )
     }
 
@@ -112,10 +126,20 @@ class LinksViewModelTest {
         monitorLinksSortOrderUseCase = monitorLinksSortOrderUseCase,
         setCloudSortOrder = setCloudSortOrder,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
+        setOthersSortOrder = setOthersSortOrder,
+        getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+        sharedItemsTabSortOrderMapper = sharedItemsTabSortOrderMapper,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
-    private suspend fun setupTestData(items: List<TypedNode>) {
+    private suspend fun setupTestData(
+        items: List<TypedNode>,
+        isSharedItemsSortOrderEnabled: Boolean = false,
+    ) {
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder) }
+            .thenReturn(isSharedItemsSortOrderEnabled)
+        whenever(sharedItemsTabSortOrderMapper(any(), any()))
+            .thenAnswer { it.getArgument<SortOrder>(0) }
         whenever(monitorLinksSortOrderUseCase()).thenReturn(flowOf(SortOrder.ORDER_DEFAULT_ASC))
         whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_DEFAULT_ASC)).thenReturn(NodeSortConfiguration.default)
         whenever(monitorFolderViewTypeUseCase(any(), any()))
@@ -302,6 +326,163 @@ class LinksViewModelTest {
             orElse = any(),
         )
     }
+
+    @Test
+    fun `test that setSortOrder writes the link creation order when Link created is selected`() =
+        runTest {
+            setupTestData(emptyList())
+            val sortConfiguration =
+                NodeSortConfiguration(NodeSortOption.LinkCreated, SortDirection.Descending)
+            whenever(nodeSortConfigurationUiMapper(sortConfiguration))
+                .thenReturn(SortOrder.ORDER_CREATION_DESC)
+
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            underTest.setSortOrder(sortConfiguration)
+            advanceUntilIdle()
+
+            verify(setFolderSortOrderUseCase).invoke(
+                folderKey = eq(FolderPreferenceKeys.LINKS),
+                sortOrder = eq(SortOrder.ORDER_LINK_CREATION_DESC),
+                currentViewType = any(),
+                orElse = any(),
+            )
+        }
+
+    @Test
+    fun `test that setSortOrder writes the creation order to the cloud sort order when the order is not per folder`() =
+        runTest {
+            setupTestData(emptyList())
+            val sortConfiguration =
+                NodeSortConfiguration(NodeSortOption.LinkCreated, SortDirection.Descending)
+            whenever(nodeSortConfigurationUiMapper(sortConfiguration))
+                .thenReturn(SortOrder.ORDER_CREATION_DESC)
+            wheneverBlocking { setFolderSortOrderUseCase(any(), any(), any(), any()) }
+                .doSuspendableAnswer {
+                    it.getArgument<suspend (SortOrder) -> Unit>(3).invoke(it.getArgument(1))
+                }
+
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            underTest.setSortOrder(sortConfiguration)
+            advanceUntilIdle()
+
+            verify(setCloudSortOrder).invoke(SortOrder.ORDER_CREATION_DESC)
+        }
+
+    @Test
+    fun `test that monitorSortOrder loads the links by link creation when the saved order is creation`() =
+        runTest {
+            setupTestData(emptyList())
+            val expectedSortConfiguration =
+                NodeSortConfiguration(NodeSortOption.LinkCreated, SortDirection.Ascending)
+            whenever(monitorLinksSortOrderUseCase()).thenReturn(flowOf(SortOrder.ORDER_CREATION_ASC))
+            whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_LINK_CREATION_ASC))
+                .thenReturn(expectedSortConfiguration)
+
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.selectedSortOrder).isEqualTo(SortOrder.ORDER_LINK_CREATION_ASC)
+                assertThat(state.selectedSortConfiguration).isEqualTo(expectedSortConfiguration)
+            }
+            verify(getPublicLinksUseCase).invoke(SortOrder.ORDER_LINK_CREATION_ASC)
+        }
+
+    @Test
+    fun `test that monitorSortOrder shows the Shared Items order when the shared items sort order is enabled`() =
+        runTest {
+            setupTestData(emptyList(), isSharedItemsSortOrderEnabled = true)
+            val savedSortOrder = SortOrder.ORDER_SIZE_DESC
+            val expectedSortConfiguration =
+                NodeSortConfiguration(NodeSortOption.Size, SortDirection.Descending)
+            whenever(monitorLinksSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
+            whenever(
+                sharedItemsTabSortOrderMapper(
+                    savedSortOrder,
+                    nodeSourceUiPolicyRegistry[NodeSourceType.LINKS].sortOptions,
+                )
+            ).thenReturn(savedSortOrder)
+            whenever(nodeSortConfigurationUiMapper(savedSortOrder))
+                .thenReturn(expectedSortConfiguration)
+
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.selectedSortOrder).isEqualTo(savedSortOrder)
+                assertThat(state.selectedSortConfiguration).isEqualTo(expectedSortConfiguration)
+            }
+            verify(getPublicLinksUseCase).invoke(savedSortOrder)
+            verify(monitorFolderSortOrderUseCase, never()).invoke(any(), any())
+        }
+
+    @Test
+    fun `test that monitorSortOrder shows name ascending without saving it when the tab does not offer the Shared Items order`() =
+        runTest {
+            setupTestData(emptyList(), isSharedItemsSortOrderEnabled = true)
+            val savedSortOrder = SortOrder.ORDER_CREATION_DESC
+            whenever(monitorLinksSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
+            whenever(
+                sharedItemsTabSortOrderMapper(
+                    savedSortOrder,
+                    nodeSourceUiPolicyRegistry[NodeSourceType.LINKS].sortOptions,
+                )
+            ).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
+
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.selectedSortOrder).isEqualTo(SortOrder.ORDER_DEFAULT_ASC)
+                assertThat(state.selectedSortConfiguration).isEqualTo(NodeSortConfiguration.default)
+            }
+            verify(getPublicLinksUseCase).invoke(SortOrder.ORDER_DEFAULT_ASC)
+            verifyNoInteractions(setOthersSortOrder, setFolderSortOrderUseCase)
+        }
+
+    @Test
+    fun `test that setSortOrder writes the Shared Items order when the shared items sort order is enabled`() =
+        runTest {
+            setupTestData(emptyList(), isSharedItemsSortOrderEnabled = true)
+            val sortConfiguration =
+                NodeSortConfiguration(NodeSortOption.Size, SortDirection.Ascending)
+            whenever(nodeSortConfigurationUiMapper(sortConfiguration))
+                .thenReturn(SortOrder.ORDER_SIZE_ASC)
+
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            underTest.setSortOrder(sortConfiguration)
+            advanceUntilIdle()
+
+            verify(setOthersSortOrder).invoke(SortOrder.ORDER_SIZE_ASC)
+            verifyNoInteractions(setFolderSortOrderUseCase)
+        }
+
+    @Test
+    fun `test that setSortOrder writes the link creation order when Link created is selected and the shared items sort order is enabled`() =
+        runTest {
+            setupTestData(emptyList(), isSharedItemsSortOrderEnabled = true)
+            val sortConfiguration =
+                NodeSortConfiguration(NodeSortOption.LinkCreated, SortDirection.Ascending)
+            whenever(nodeSortConfigurationUiMapper(sortConfiguration))
+                .thenReturn(SortOrder.ORDER_CREATION_ASC)
+
+            val underTest = createViewModel()
+            advanceUntilIdle()
+
+            underTest.setSortOrder(sortConfiguration)
+            advanceUntilIdle()
+
+            verify(setOthersSortOrder).invoke(SortOrder.ORDER_LINK_CREATION_ASC)
+        }
 
     @Test
     fun `test that isEmpty returns true when no items and not loading`() = runTest {

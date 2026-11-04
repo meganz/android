@@ -9,6 +9,7 @@ import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
 import mega.privacy.android.domain.usecase.GetOfflineSortOrder
 import mega.privacy.android.domain.usecase.GetOthersSortOrder
+import mega.privacy.android.domain.usecase.node.sort.GetOutgoingSharesSortOrderUseCase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -30,6 +31,7 @@ class GetSortOrderByNodeSourceTypeUseCaseTest {
     private val getLinksSortOrderUseCase: GetLinksSortOrderUseCase = mock()
     private val getOthersSortOrder: GetOthersSortOrder = mock()
     private val getOfflineSortOrder: GetOfflineSortOrder = mock()
+    private val getOutgoingSharesSortOrderUseCase: GetOutgoingSharesSortOrderUseCase = mock()
 
     @BeforeEach
     fun setUp() {
@@ -38,6 +40,7 @@ class GetSortOrderByNodeSourceTypeUseCaseTest {
             whenever(getLinksSortOrderUseCase()).thenReturn(mockLinksSortOrder)
             whenever(getOthersSortOrder()).thenReturn(mockOthersSortOrder)
             whenever(getOfflineSortOrder()).thenReturn(mockOfflineSortOrder)
+            whenever(getOutgoingSharesSortOrderUseCase()).thenReturn(mockOutgoingSharesSortOrder)
         }
         underTest = GetSortOrderByNodeSourceTypeUseCase(
             nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
@@ -45,12 +48,19 @@ class GetSortOrderByNodeSourceTypeUseCaseTest {
             getLinksSortOrderUseCase = getLinksSortOrderUseCase,
             getOthersSortOrder = getOthersSortOrder,
             getOfflineSortOrder = getOfflineSortOrder,
+            getOutgoingSharesSortOrderUseCase = getOutgoingSharesSortOrderUseCase,
         )
     }
 
     @AfterEach
     fun tearDown() {
-        reset(getCloudSortOrder, getLinksSortOrderUseCase, getOthersSortOrder, getOfflineSortOrder)
+        reset(
+            getCloudSortOrder,
+            getLinksSortOrderUseCase,
+            getOthersSortOrder,
+            getOfflineSortOrder,
+            getOutgoingSharesSortOrderUseCase,
+        )
     }
 
     @ParameterizedTest
@@ -73,7 +83,7 @@ class GetSortOrderByNodeSourceTypeUseCaseTest {
         Arguments.of(NodeSourceType.DOCUMENTS, mockCloudSortOrder),
         Arguments.of(NodeSourceType.AUDIO, mockCloudSortOrder),
         Arguments.of(NodeSourceType.FAVOURITES, mockCloudSortOrder),
-        Arguments.of(NodeSourceType.OUTGOING_SHARES, mockCloudSortOrder),
+        Arguments.of(NodeSourceType.OUTGOING_SHARES, mockOutgoingSharesSortOrder),
         Arguments.of(NodeSourceType.OTHER, mockCloudSortOrder),
         Arguments.of(NodeSourceType.VIDEOS, mockCloudSortOrder),
         Arguments.of(NodeSourceType.SEARCH, mockCloudSortOrder),
@@ -99,5 +109,6 @@ class GetSortOrderByNodeSourceTypeUseCaseTest {
         private val mockOthersSortOrder = SortOrder.ORDER_SIZE_DESC
         private val mockOfflineSortOrder = SortOrder.ORDER_LABEL_ASC
         private val mockTimelineSortOrder = SortOrder.ORDER_MODIFICATION_DESC
+        private val mockOutgoingSharesSortOrder = SortOrder.ORDER_SHARE_CREATION_ASC
     }
 }

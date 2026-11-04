@@ -8,6 +8,7 @@ import mega.privacy.android.domain.usecase.GetCloudSortOrder
 import mega.privacy.android.domain.usecase.GetLinksSortOrderUseCase
 import mega.privacy.android.domain.usecase.GetOfflineSortOrder
 import mega.privacy.android.domain.usecase.GetOthersSortOrder
+import mega.privacy.android.domain.usecase.node.sort.GetOutgoingSharesSortOrderUseCase
 import javax.inject.Inject
 
 /**
@@ -19,6 +20,7 @@ class GetSortOrderByNodeSourceTypeUseCase @Inject constructor(
     private val getLinksSortOrderUseCase: GetLinksSortOrderUseCase,
     private val getOthersSortOrder: GetOthersSortOrder,
     private val getOfflineSortOrder: GetOfflineSortOrder,
+    private val getOutgoingSharesSortOrderUseCase: GetOutgoingSharesSortOrderUseCase,
 ) {
 
     /**
@@ -36,6 +38,7 @@ class GetSortOrderByNodeSourceTypeUseCase @Inject constructor(
             SortOrderPreference.Cloud -> getCloudSortOrder()
             SortOrderPreference.Links -> getLinksSortOrderUseCase()
             SortOrderPreference.Others -> getOthersSortOrder()
+            SortOrderPreference.OutgoingShares -> getOutgoingSharesSortOrderUseCase()
             SortOrderPreference.Offline -> getOfflineSortOrder()
             is SortOrderPreference.Fixed -> preference.sortOrder
         }

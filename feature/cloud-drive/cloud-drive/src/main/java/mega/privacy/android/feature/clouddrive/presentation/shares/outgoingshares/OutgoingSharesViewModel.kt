@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
@@ -23,18 +24,23 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
+import mega.privacy.android.domain.usecase.SetOthersSortOrder
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
+import mega.privacy.android.domain.usecase.node.sort.MonitorOthersSortOrderUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
 import mega.privacy.android.domain.usecase.shares.GetOutgoingSharesChildrenNodeUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.shares.outgoingshares.model.OutgoingSharesAction
+import mega.privacy.android.feature.clouddrive.presentation.shares.mapper.SharedItemsTabSortOrderMapper
 import mega.privacy.android.feature.clouddrive.presentation.shares.outgoingshares.model.OutgoingSharesUiState
 import timber.log.Timber
 import javax.inject.Inject
@@ -54,6 +60,10 @@ class OutgoingSharesViewModel @Inject constructor(
     private val setCloudSortOrderUseCase: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
+    private val monitorOthersSortOrderUseCase: MonitorOthersSortOrderUseCase,
+    private val setOthersSortOrder: SetOthersSortOrder,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
@@ -173,10 +183,17 @@ class OutgoingSharesViewModel @Inject constructor(
 
     private fun monitorSortOrder() {
         viewModelScope.launch {
-            monitorFolderSortOrderUseCase(
-                folderKey = FolderPreferenceKeys.OUTGOING_SHARES,
-                orElse = monitorSortCloudOrderUseCase().filterNotNull(),
-            )
+            val sortOrders = if (isSharedItemsSortOrderEnabled()) {
+                monitorOthersSortOrderUseCase()
+                    .filterNotNull()
+                    .map { sharedItemsTabSortOrderMapper(it, uiState.value.sortOptions) }
+            } else {
+                monitorFolderSortOrderUseCase(
+                    folderKey = FolderPreferenceKeys.OUTGOING_SHARES,
+                    orElse = monitorSortCloudOrderUseCase().filterNotNull(),
+                )
+            }
+            sortOrders
                 .distinctUntilChanged()
                 .catch { Timber.e(it) }
                 .collectLatest { sortOrder ->
@@ -201,15 +218,34 @@ class OutgoingSharesViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 val order = nodeSortConfigurationUiMapper(sortConfiguration)
-                setFolderSortOrderUseCase(
-                    folderKey = FolderPreferenceKeys.OUTGOING_SHARES,
-                    sortOrder = order,
-                    currentViewType = uiState.value.currentViewType,
-                    orElse = { setCloudSortOrderUseCase(it) },
-                )
+                if (isSharedItemsSortOrderEnabled()) {
+                    setOthersSortOrder(order.toShareCreationOrder())
+                } else {
+                    setFolderSortOrderUseCase(
+                        folderKey = FolderPreferenceKeys.OUTGOING_SHARES,
+                        sortOrder = order,
+                        currentViewType = uiState.value.currentViewType,
+                        orElse = { setCloudSortOrderUseCase(it) },
+                    )
+                }
             }.onFailure {
                 Timber.e(it, "Failed to set sort order")
             }
         }
     }
+
+    private suspend fun isSharedItemsSortOrderEnabled() = runCatching {
+        getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder)
+    }.getOrDefault(false)
+}
+
+/**
+ * The Outgoing shares tab offers Share created instead of Created, so a creation order means the
+ * share creation order. The Shared Items order stores the share creation order, so that the
+ * Incoming shares tab, which offers Created, does not show it as Created.
+ */
+private fun SortOrder.toShareCreationOrder(): SortOrder = when (this) {
+    SortOrder.ORDER_CREATION_ASC -> SortOrder.ORDER_SHARE_CREATION_ASC
+    SortOrder.ORDER_CREATION_DESC -> SortOrder.ORDER_SHARE_CREATION_DESC
+    else -> this
 }
