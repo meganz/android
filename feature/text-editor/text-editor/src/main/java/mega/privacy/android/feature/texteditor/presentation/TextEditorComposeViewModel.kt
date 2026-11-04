@@ -15,7 +15,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -38,6 +37,8 @@ import mega.privacy.android.domain.entity.texteditor.TextEditorSaveResult
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent.StartDownloadNode
 import mega.privacy.android.domain.exception.PublicNodeException
+import mega.privacy.android.domain.extension.isCsvFileName
+import mega.privacy.android.domain.extension.isMarkdownFileName
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
@@ -66,19 +67,16 @@ import mega.privacy.android.domain.usecase.texteditor.GetTextContentForFolderLin
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForTextEditorUseCase
 import mega.privacy.android.domain.usecase.texteditor.SaveTextContentForTextEditorUseCase
 import mega.privacy.android.domain.usecase.texteditor.SetShowLineNumbersPreferenceUseCase
-import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
-import mega.privacy.android.feature.texteditor.components.csv.CsvParseResult
-import mega.privacy.android.feature.texteditor.components.csv.CsvParser
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
 import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownToRichDocumentConverter
-import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentState
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentToMarkdownConverter
-import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanStyle
-import mega.privacy.android.feature.texteditor.components.markdown.rich.RichTextBlockEditState
-import mega.privacy.android.feature.texteditor.components.markdown.rich.RichTextBlockState
+import mega.privacy.android.feature.texteditor.presentation.format.CsvFormatSession
+import mega.privacy.android.feature.texteditor.presentation.format.DocumentFormatSession
+import mega.privacy.android.feature.texteditor.presentation.format.MarkdownFormatSession
+import mega.privacy.android.feature.texteditor.presentation.format.formatStateHandle
+import mega.privacy.android.feature.texteditor.presentation.format.PlainFormatSession
+import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.INVALID_NODE_HANDLE
-import mega.privacy.android.feature.texteditor.presentation.model.MarkdownEditMode
-import mega.privacy.android.feature.texteditor.presentation.model.MarkdownLinkDialogUiState
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorBottomBarAction
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorComposeUiState
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorNodeEffect
@@ -271,25 +269,63 @@ class TextEditorComposeViewModel @AssistedInject constructor(
      */
     private var activeOneShotAction: OneShotAction? = null
 
-    /** Rich text mode editing state; non-null only while rich mode is (or was) active. */
-    val richDocumentState: StateFlow<RichDocumentState?>
-        field = MutableStateFlow<RichDocumentState?>(null)
+    /** The session of the format the current file is edited as; see [selectFormat]. */
+    private var formatSession: DocumentFormatSession = PlainFormatSession
 
-    /** Canonical serialization captured when rich mode opened; dirty = export differs from it. */
-    private var richBaselineMarkdown: String? = null
+    private var isMarkdownRenderingEnabled = false
+    private var isWysiwygEnabled = false
+    private var isCsvEnabled = false
 
-    /** The CSV table state; non-null once the first chunk of a CSV file is parsed. */
-    val csvDocumentState: StateFlow<CsvDocumentState?>
-        field = MutableStateFlow<CsvDocumentState?>(null)
-
-    /** Parser fed with each streamed chunk of a CSV file; null outside a load. */
-    private var csvParser: CsvParser? = null
+    private val markdownSession: MarkdownFormatSession?
+        get() = formatSession as? MarkdownFormatSession
 
     /**
-     * Active re-parse after a plain text edit. The next re-parse cancels it, so results cannot
-     * arrive out of order.
+     * Chooses the format of the current file from its name and the feature flags, and replaces
+     * the session and [TextEditorComposeUiState.formatState] when the format changed. Called
+     * when the flags resolve and each time the file name changes, so that a rename or a late file
+     * name changes the session and the format state together.
      */
-    private var csvRebuildJob: Job? = null
+    private fun selectFormat() {
+        val name = _uiState.value.fileName
+        val current = _uiState.value.formatState
+        val wanted: FormatState = when {
+            isCsvEnabled && isCsvFileName(name) ->
+                current as? FormatState.Csv ?: FormatState.Csv()
+
+            isMarkdownRenderingEnabled && isMarkdownFileName(name) ->
+                (current as? FormatState.Markdown)?.copy(isWysiwygEnabled = isWysiwygEnabled)
+                    ?: FormatState.Markdown(isWysiwygEnabled = isWysiwygEnabled)
+
+            else -> FormatState.Plain
+        }
+        if (wanted::class != current::class) {
+            formatSession.reset()
+            formatSession = when (wanted) {
+                is FormatState.Csv -> CsvFormatSession(
+                    state = _uiState.formatStateHandle(),
+                    editorLines = { fullContentLines },
+                    scope = viewModelScope,
+                    defaultDispatcher = defaultDispatcher,
+                )
+
+                is FormatState.Markdown -> MarkdownFormatSession(
+                    state = _uiState.formatStateHandle(),
+                    canEditRichText = { _uiState.value.isWysiwygCapable },
+                    sourceChunk = { getOrCreateChunkState(0) },
+                    toModel = richToModelConverter,
+                    toMarkdown = richToMarkdownConverter,
+                )
+
+                FormatState.Plain -> PlainFormatSession
+            }
+        }
+        if (wanted != current) _uiState.update { it.copy(formatState = wanted) }
+    }
+
+    private fun setFileName(name: String) {
+        _uiState.update { it.copy(fileName = name) }
+        selectFormat()
+    }
 
     init {
         viewModelScope.launch {
@@ -342,9 +378,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 if (chatFile != null) {
                     resolvedNodeHandle = chatFile.id.longValue
                     resolvedNode = chatFile
-                    _uiState.update {
-                        it.copy(fileName = chatFile.name)
-                    }
+                    setFileName(chatFile.name)
                 } else {
                     val exception = chatFileResult.exceptionOrNull()
                     Timber.e(exception, "Text editor: chat file not found for chatId=$chatId, messageId=$messageId")
@@ -367,9 +401,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     resolvedNodeHandle = publicNode.id.longValue
                     resolvedNode = publicNode
                     resolvedPublicNode = publicNode
-                    _uiState.update {
-                        it.copy(fileName = publicNode.name)
-                    }
+                    setFileName(publicNode.name)
                 } else {
                     val exception = publicNodeResult.exceptionOrNull()
                     Timber.e(exception, "Text editor: failed to resolve public node from file link")
@@ -395,9 +427,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     resolvedNodeHandle = folderNode.id.longValue
                     resolvedNode = folderNode
                     resolvedPublicNode = folderNode
-                    _uiState.update {
-                        it.copy(fileName = folderNode.name)
-                    }
+                    setFileName(folderNode.name)
                 } else {
                     val exception = folderNodeResult.exceptionOrNull()
                     Timber.e(exception, "Text editor: failed to resolve folder link node")
@@ -420,7 +450,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
             ) {
                 runCatching { getNodeByIdUseCase(NodeId(resolvedNodeHandle))?.name }
                     .getOrNull()
-                    ?.let { name -> _uiState.update { it.copy(fileName = name) } }
+                    ?.let(::setFileName)
             }
             val contentFlow = when {
                 !publicUrl.isNullOrBlank() -> getTextContentForFileLinkUseCase(
@@ -459,7 +489,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 }
                 .collect { chunk ->
                     fullContentLines.addAll(chunk)
-                    feedCsvChunk(chunk)
+                    formatSession.onChunk(chunk)
                     if (args.mode != TextEditorMode.Edit) {
                         buildChunkBoundaries()
                     }
@@ -478,7 +508,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                         _uiState.update { it.copy(totalLineCount = fullContentLines.size) }
                     }
                 }
-            finishCsvParse()
+            formatSession.onLoadComplete()
             val linesSnapshot = fullContentLines.toList()
             lastSavedContent = withContext(defaultDispatcher) {
                 linesSnapshot.joinToString("\n")
@@ -508,180 +538,42 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * Applies a formatting-toolbar action to the rich editor's focused block.
-     * [MarkdownFormatAction.Link] opens the link dialog instead of editing directly. The
-     * toolbar only shows in rich text mode, so actions arriving outside it are dropped.
-     */
     fun applyFormatAction(action: MarkdownFormatAction) {
-        val ui = _uiState.value
-        if (!ui.isWysiwygCapable || ui.markdownEditMode != MarkdownEditMode.RichText) return
-        applyRichFormatAction(action)
+        markdownSession?.applyFormatAction(action)
     }
 
     fun toggleMarkdownEditMode() {
-        setMarkdownEditMode(
-            when (_uiState.value.markdownEditMode) {
-                MarkdownEditMode.Markdown -> MarkdownEditMode.RichText
-                MarkdownEditMode.RichText -> MarkdownEditMode.Markdown
-            },
-        )
+        markdownSession?.toggleEditMode()
     }
 
     /** Picks an edit mode directly, as the top bar's plain/rich menu does. */
     fun setRichTextMode(isRichText: Boolean) {
-        setMarkdownEditMode(
-            if (isRichText) MarkdownEditMode.RichText else MarkdownEditMode.Markdown,
-        )
-    }
-
-    private fun setMarkdownEditMode(mode: MarkdownEditMode) {
-        if (_uiState.value.markdownEditMode == mode) return
-        if (mode == MarkdownEditMode.Markdown) {
-            // Leaving rich text: fold the rich edits back into the raw source.
-            flushRichEdits()
-            clearRichState()
-        }
-        _uiState.update { it.copy(markdownEditMode = mode) }
+        markdownSession?.setRichTextMode(isRichText)
     }
 
     /**
      * Builds the rich editing state from the raw source if it does not exist yet. Idempotent;
      * called from an effect when rich text mode composes (never from composition itself).
-     * Cleared on mode switches and edit-session teardown.
      */
     fun ensureRichDocumentState() {
-        if (richDocumentState.value != null) return
-        val source = getOrCreateChunkState(0).text.toString()
-        val document = richToModelConverter.convert(source)
-        richBaselineMarkdown = richToMarkdownConverter.convert(document)
-        richDocumentState.value = RichDocumentState(document)
-    }
-
-    /**
-     * Dirty is export-vs-export: an untouched document serializes back to the baseline, so
-     * merely opening rich text mode never rewrites the user's file formatting.
-     */
-    private fun isRichDirty(): Boolean {
-        val rich = richDocumentState.value ?: return false
-        return richToMarkdownConverter.convert(rich.toDocument()) != richBaselineMarkdown
-    }
-
-    /** Serializes rich edits into the raw source (chunk 0) only when something changed. */
-    private fun flushRichEdits() {
-        val rich = richDocumentState.value ?: return
-        if (!isRichDirty()) return
-        val serialized = richToMarkdownConverter.convert(rich.toDocument())
-        getOrCreateChunkState(0).edit {
-            replace(0, length, serialized)
-        }
-        richBaselineMarkdown = serialized
-    }
-
-    private fun clearRichState() {
-        richDocumentState.value = null
-        richBaselineMarkdown = null
-    }
-
-    /**
-     * Toolbar actions in rich text mode: inline styles toggle spans on the focused text (a
-     * block or a table cell), structural actions retype the focused block (and so no-op in
-     * table cells), and Link opens the link dialog.
-     */
-    private fun applyRichFormatAction(action: MarkdownFormatAction) {
-        val rich = richDocumentState.value ?: return
-        when (action) {
-            MarkdownFormatAction.Bold -> toggleFocusedStyle(rich, RichSpanStyle.Bold)
-            MarkdownFormatAction.Italic -> toggleFocusedStyle(rich, RichSpanStyle.Italic)
-            MarkdownFormatAction.Underline -> toggleFocusedStyle(rich, RichSpanStyle.Underline)
-            MarkdownFormatAction.Strikethrough ->
-                toggleFocusedStyle(rich, RichSpanStyle.Strikethrough)
-
-            MarkdownFormatAction.InlineCode -> toggleFocusedStyle(rich, RichSpanStyle.Code)
-
-            MarkdownFormatAction.BulletList -> rich.toggleFocusedListItem(ordered = false)
-            MarkdownFormatAction.OrderedList -> rich.toggleFocusedListItem(ordered = true)
-            MarkdownFormatAction.TaskList -> rich.toggleFocusedTaskItem()
-            MarkdownFormatAction.Quote -> rich.toggleFocusedQuote()
-            MarkdownFormatAction.CodeBlock ->
-                if (!rich.toggleSelectionCodeBlock()) rich.toggleFocusedCodeBlock()
-            MarkdownFormatAction.Link -> requestRichLinkDialog(rich)
-        }
+        markdownSession?.ensureRichDocumentState()
     }
 
     /** Text style menu selection in rich text mode: null retypes the block back to body. */
     fun setTextStyle(level: Int?) {
-        richDocumentState.value?.setFocusedHeading(level)
-    }
-
-    private fun toggleFocusedStyle(rich: RichDocumentState, style: RichSpanStyle) {
-        // A cross-block selection collapses the field selection when it takes over, so
-        // format actions target the document selection while one is active.
-        if (rich.toggleStyleOverDocumentSelection(style)) return
-        val target = rich.focusedInlineText ?: return
-        rich.recordUndo()
-        target.toggleStyle(style)
-    }
-
-    private fun requestRichLinkDialog(rich: RichDocumentState) {
-        // A single-block document selection converts back into a field selection so the
-        // dialog prefills and applies to the selected words; a multi-block one has no valid
-        // link target. The selection's own block becomes the focused target — the drag can
-        // have started in a different block, where focus still sits.
-        rich.documentSelection?.let { selection ->
-            if (selection.start.blockIndex != selection.end.blockIndex) return
-            val index = selection.start.blockIndex
-            val text = (rich.blocks.getOrNull(index) as? RichTextBlockEditState)?.text
-                ?: return
-            val range = rich.documentSelectionIn(index) ?: return
-            rich.focusedIndex = index
-            rich.focusedCell = null
-            text.textFieldState.edit {
-                this.selection = TextRange(range.min, range.max)
-            }
-            rich.documentSelection = null
-        }
-        val target = rich.focusedInlineText ?: return
-        val selection = target.textFieldState.selection
-        val existing = target.linkAt(selection)
-        val text = target.textFieldState.text.toString()
-        _uiState.update {
-            it.copy(
-                linkDialog = MarkdownLinkDialogUiState(
-                    text = existing?.let { span -> text.substring(span.start, span.end) }
-                        ?: text.substring(selection.min, selection.max),
-                    url = (existing?.style as? RichSpanStyle.Link)?.url.orEmpty(),
-                    isExistingLink = existing != null,
-                ),
-            )
-        }
-    }
-
-    /** The focused rich text (block or table cell) when the link dialog is confirmed. */
-    private fun richTextForLink(): RichTextBlockState? {
-        val ui = _uiState.value
-        if (!ui.isWysiwygCapable || ui.markdownEditMode != MarkdownEditMode.RichText) return null
-        return richDocumentState.value?.focusedInlineText
+        markdownSession?.setTextStyle(level)
     }
 
     fun confirmLink(linkText: String, url: String) {
-        richTextForLink()?.let { target ->
-            richDocumentState.value?.recordUndo()
-            target.applyLink(linkText, url)
-        }
-        dismissLinkDialog()
+        markdownSession?.confirmLink(linkText, url)
     }
 
     fun removeLink() {
-        richTextForLink()?.let { target ->
-            richDocumentState.value?.recordUndo()
-            target.removeLink()
-        }
-        dismissLinkDialog()
+        markdownSession?.removeLink()
     }
 
     fun dismissLinkDialog() {
-        _uiState.update { it.copy(linkDialog = null) }
+        markdownSession?.dismissLinkDialog()
     }
 
     /**
@@ -698,13 +590,10 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         val csvEnabled = runCatching {
             getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)
         }.getOrDefault(false)
-        _uiState.update {
-            it.copy(
-                isMarkdownEnabled = markdownRenderingEnabled,
-                isWysiwygEnabled = wysiwygEnabled,
-                isCsvEnabled = csvEnabled,
-            )
-        }
+        isMarkdownRenderingEnabled = markdownRenderingEnabled
+        isWysiwygEnabled = wysiwygEnabled
+        isCsvEnabled = csvEnabled
+        selectFormat()
     }
 
     @AssistedFactory
@@ -787,43 +676,6 @@ class TextEditorComposeViewModel @AssistedInject constructor(
      */
     fun getMarkdownPreviewContent(): String = fullContentLines.joinToString("\n")
 
-    /** Parses one streamed chunk of a CSV file off the main thread and publishes the rows so far. */
-    private suspend fun feedCsvChunk(chunk: List<String>) {
-        if (!_uiState.value.isCsv) return
-        val parser = csvParser ?: CsvParser().also { csvParser = it }
-        publishCsvResult(withContext(defaultDispatcher) { parser.feed(chunk) })
-    }
-
-    private suspend fun finishCsvParse() {
-        val parser = csvParser ?: return
-        publishCsvResult(withContext(defaultDispatcher) { parser.finish() })
-    }
-
-    /**
-     * Parses the whole document again after plain text edits replaced [fullContentLines], so the
-     * table shows the saved or restored content.
-     */
-    private fun rebuildCsvState() {
-        if (!_uiState.value.isCsv) return
-        val lines = fullContentLines.toList()
-        csvRebuildJob?.cancel()
-        csvRebuildJob = viewModelScope.launch {
-            val result = withContext(defaultDispatcher) {
-                CsvParser().apply { feed(lines) }.finish()
-            }
-            publishCsvResult(result)
-        }
-    }
-
-    private fun publishCsvResult(result: CsvParseResult) {
-        val state = csvDocumentState.value
-        if (state == null) {
-            csvDocumentState.value = CsvDocumentState(result)
-        } else {
-            state.replace(result)
-        }
-    }
-
     /** Returns the cached starting line number (1-based) for a chunk. O(1) per call. */
     fun getChunkStartLine(chunkIndex: Int): Int =
         cachedStartLines.getOrElse(chunkIndex) { 1 }
@@ -901,7 +753,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
      * Returns true when the editor has unsaved changes.
      */
     fun isContentDirty(): Boolean {
-        if (hasDisposedEdits || isRichDirty()) return true
+        if (hasDisposedEdits || formatSession.hasChanges()) return true
         return chunkStates.any { (idx, state) ->
             state.text.toString() != chunkOriginals[idx]
         }
@@ -972,7 +824,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
      */
     fun setViewMode(discardChanges: Boolean = false) {
         if (discardChanges) {
-            clearRichState()
+            formatSession.onEditEnded()
             _uiState.update { it.copy(showDiscardDialog = false, isRestoringContent = true) }
             viewModelScope.launch {
                 val lines = withContext(defaultDispatcher) { lastSavedContent.split("\n") }
@@ -989,11 +841,11 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     )
                 }
                 rebuildStartLineCache()
-                rebuildCsvState()
+                formatSession.onContentReplaced()
             }
             return
         }
-        flushRichEdits()
+        formatSession.flush()
         flushAllActiveChunks()
         rebuildLinesFromChunks()
         clearEditState()
@@ -1009,7 +861,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
             )
         }
         rebuildStartLineCache()
-        rebuildCsvState()
+        formatSession.onContentReplaced()
     }
 
     /**
@@ -1101,7 +953,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     /** Flushes all chunk edits and persists the full document. No-op in View mode. */
     fun saveFile() {
         if (_uiState.value.mode == TextEditorMode.View) return
-        flushRichEdits()
+        formatSession.flush()
         flushAllActiveChunks()
         rebuildLinesFromChunks()
         val snapshot = fullContentLines.toList()
@@ -1141,7 +993,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                             }
                             clearEditState()
                             rebuildStartLineCache()
-                            rebuildCsvState()
+                            formatSession.onContentReplaced()
                             if (!wasCreateMode) {
                                 snackbarEventQueue.queueMessage(sharedR.string.general_changes_saved)
                             }
@@ -1172,9 +1024,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         fullContentLines.clear()
         clearEditState()
         chunkBoundaries = emptyList()
-        csvRebuildJob?.cancel()
-        csvParser = null
-        csvDocumentState.value = null
+        formatSession.reset()
         _uiState.update {
             it.copy(
                 isLoading = true,
@@ -1453,7 +1303,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         chunkSelections.clear()
         chunkTexts.clear()
         hasDisposedEdits = false
-        clearRichState()
+        formatSession.onEditEnded()
     }
 
     private fun rebuildStartLineCache() {
@@ -1598,12 +1448,8 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 isNodeInBackups,
             )
         }.getOrElse { null to emptyList() }
-        _uiState.update {
-            it.copy(
-                fileName = nodeName ?: it.fileName,
-                bottomBarActions = actions,
-            )
-        }
+        nodeName?.let(::setFileName)
+        _uiState.update { it.copy(bottomBarActions = actions) }
     }
 
     /**
@@ -1622,7 +1468,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     }
                     ?.key?.name
             }
-            .onEach { newName -> _uiState.update { it.copy(fileName = newName) } }
+            .onEach { newName -> setFileName(newName) }
             .catch { Timber.e(it, "Text editor: node updates flow failed") }
             .launchIn(viewModelScope)
     }

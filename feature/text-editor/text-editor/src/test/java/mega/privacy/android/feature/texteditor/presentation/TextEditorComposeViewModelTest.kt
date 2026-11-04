@@ -44,6 +44,8 @@ import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.PublicNodeException
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.texteditor.components.csv.CsvDiagnostic
+import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
+import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.chat.AttachMultipleNodesUseCase
 import mega.privacy.android.domain.usecase.chat.Get1On1ChatIdUseCase
@@ -295,7 +297,7 @@ internal class TextEditorComposeViewModelTest {
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
         advanceUntilIdle()
         val state = underTest.uiState.value
-        assertThat(state.isCsvEnabled).isTrue()
+        assertThat(state.formatState).isInstanceOf(FormatState.Csv::class.java)
         assertThat(state.isCsv).isTrue()
         assertThat(state.isMarkdown).isFalse()
     }
@@ -307,7 +309,7 @@ internal class TextEditorComposeViewModelTest {
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
         advanceUntilIdle()
         val state = underTest.uiState.value
-        assertThat(state.isCsvEnabled).isFalse()
+        assertThat(state.formatState).isEqualTo(FormatState.Plain)
         assertThat(state.isCsv).isFalse()
     }
 
@@ -336,7 +338,7 @@ internal class TextEditorComposeViewModelTest {
             whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
             advanceUntilIdle()
-            val state = underTest.csvDocumentState.value
+            val state = underTest.csvDocument
             assertThat(state).isNotNull()
             assertThat(state?.rowCount).isEqualTo(3)
             assertThat(state?.columnCount).isEqualTo(2)
@@ -349,7 +351,7 @@ internal class TextEditorComposeViewModelTest {
         whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "notes.txt")
         advanceUntilIdle()
-        assertThat(underTest.csvDocumentState.value).isNull()
+        assertThat(underTest.csvDocument).isNull()
     }
 
     @Test
@@ -358,7 +360,7 @@ internal class TextEditorComposeViewModelTest {
         whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(false)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
         advanceUntilIdle()
-        assertThat(underTest.csvDocumentState.value).isNull()
+        assertThat(underTest.csvDocument).isNull()
     }
 
     @Test
@@ -367,7 +369,7 @@ internal class TextEditorComposeViewModelTest {
         whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
         advanceUntilIdle()
-        assertThat(underTest.csvDocumentState.value?.diagnostics)
+        assertThat(underTest.csvDocument?.diagnostics)
             .containsExactly(CsvDiagnostic.InconsistentColumns(1))
     }
 
@@ -377,13 +379,13 @@ internal class TextEditorComposeViewModelTest {
         whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
         advanceUntilIdle()
-        val first = underTest.csvDocumentState.value
+        val first = underTest.csvDocument
 
         stubLoad(listOf("a,b", "1,2", "3,4"))
         underTest.retryLoad()
         advanceUntilIdle()
 
-        val second = underTest.csvDocumentState.value
+        val second = underTest.csvDocument
         assertThat(second).isNotSameInstanceAs(first)
         assertThat(second?.rowCount).isEqualTo(3)
     }
@@ -400,7 +402,7 @@ internal class TextEditorComposeViewModelTest {
         underTest.setViewMode()
         advanceUntilIdle()
 
-        assertThat(underTest.csvDocumentState.value?.rowCount).isEqualTo(3)
+        assertThat(underTest.csvDocument?.rowCount).isEqualTo(3)
     }
 
     @Test
@@ -426,7 +428,7 @@ internal class TextEditorComposeViewModelTest {
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
         advanceUntilIdle()
         val state = underTest.uiState.value
-        assertThat(state.isMarkdownEnabled).isTrue()
+        assertThat(state.formatState).isInstanceOf(FormatState.Markdown::class.java)
         assertThat(state.isMarkdown).isTrue()
     }
 
@@ -458,8 +460,7 @@ internal class TextEditorComposeViewModelTest {
         initUnderTest(mode = TextEditorMode.Create, fileName = "new.md")
         advanceUntilIdle()
         val state = underTest.uiState.value
-        assertThat(state.isMarkdownEnabled).isTrue()
-        assertThat(state.isWysiwygEnabled).isTrue()
+        assertThat((state.formatState as FormatState.Markdown).isWysiwygEnabled).isTrue()
     }
 
     @Test
@@ -471,7 +472,7 @@ internal class TextEditorComposeViewModelTest {
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
         advanceUntilIdle()
         val state = underTest.uiState.value
-        assertThat(state.isWysiwygEnabled).isFalse()
+        assertThat((state.formatState as FormatState.Markdown).isWysiwygEnabled).isFalse()
         assertThat(state.isWysiwygCapable).isFalse()
         assertThat(state.isMarkdownTooLargeToFormat).isFalse()
     }
@@ -570,13 +571,13 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that setRichTextMode switches the markdown edit mode`() = runTest {
         val state = enterEditModeWith("body")
-        assertThat(underTest.uiState.value.markdownEditMode).isEqualTo(MarkdownEditMode.RichText)
+        assertThat(underTest.markdownFormat.editMode).isEqualTo(MarkdownEditMode.RichText)
 
         underTest.setRichTextMode(false)
-        assertThat(underTest.uiState.value.markdownEditMode).isEqualTo(MarkdownEditMode.Markdown)
+        assertThat(underTest.markdownFormat.editMode).isEqualTo(MarkdownEditMode.Markdown)
 
         underTest.setRichTextMode(true)
-        assertThat(underTest.uiState.value.markdownEditMode).isEqualTo(MarkdownEditMode.RichText)
+        assertThat(underTest.markdownFormat.editMode).isEqualTo(MarkdownEditMode.RichText)
         assertThat(state.text.toString()).isEqualTo("body")
     }
 
@@ -585,14 +586,14 @@ internal class TextEditorComposeViewModelTest {
         runTest {
             val chunkState = enterEditModeWith("# Title")
             underTest.ensureRichDocumentState()
-            val rich = underTest.richDocumentState.value!!
+            val rich = underTest.markdownFormat.richDocument!!
             (rich.blocks[0] as RichTextBlockEditState).text.textFieldState.edit { append("!") }
 
             underTest.setRichTextMode(true)
 
-            assertThat(underTest.uiState.value.markdownEditMode).isEqualTo(MarkdownEditMode.RichText)
+            assertThat(underTest.markdownFormat.editMode).isEqualTo(MarkdownEditMode.RichText)
             assertThat(chunkState.text.toString()).isEqualTo("# Title")
-            assertThat(underTest.richDocumentState.value).isSameInstanceAs(rich)
+            assertThat(underTest.markdownFormat.richDocument).isSameInstanceAs(rich)
         }
 
     @Test
@@ -600,7 +601,7 @@ internal class TextEditorComposeViewModelTest {
         enterEditModeWith("# Title", "", "- item")
 
         underTest.ensureRichDocumentState()
-        val rich = underTest.richDocumentState.value!!
+        val rich = underTest.markdownFormat.richDocument!!
 
         assertThat(rich.blocks).hasSize(2)
         assertThat((rich.blocks[0] as RichTextBlockEditState).kind)
@@ -621,7 +622,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that isContentDirty is true after editing a rich block`() = runTest {
         enterEditModeWith("# Title", "", "body")
         underTest.ensureRichDocumentState()
-        val rich = underTest.richDocumentState.value!!
+        val rich = underTest.markdownFormat.richDocument!!
 
         (rich.blocks[0] as RichTextBlockEditState).text.textFieldState.edit { append("!") }
 
@@ -632,7 +633,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that leaving rich text mode flushes rich edits into the raw source`() = runTest {
         val chunkState = enterEditModeWith("# Title", "", "body")
         underTest.ensureRichDocumentState()
-        val rich = underTest.richDocumentState.value!!
+        val rich = underTest.markdownFormat.richDocument!!
         (rich.blocks[0] as RichTextBlockEditState).text.textFieldState.edit { append("!") }
 
         underTest.toggleMarkdownEditMode()
@@ -657,7 +658,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that applyFormatAction toggles bold spans on the focused rich block`() = runTest {
         enterEditModeWith("hello world")
         underTest.ensureRichDocumentState()
-        val rich = underTest.richDocumentState.value!!
+        val rich = underTest.markdownFormat.richDocument!!
         rich.focusedIndex = 0
         val block = rich.focusedTextBlock!!
         block.text.textFieldState.edit { selection = TextRange(0, 5) }
@@ -673,7 +674,7 @@ internal class TextEditorComposeViewModelTest {
         runTest {
             enterEditModeWith("hello")
             underTest.ensureRichDocumentState()
-            val rich = underTest.richDocumentState.value!!
+            val rich = underTest.markdownFormat.richDocument!!
 
             underTest.applyFormatAction(MarkdownFormatAction.Bold)
 
@@ -685,7 +686,7 @@ internal class TextEditorComposeViewModelTest {
         runTest {
             enterEditModeWith("hello")
             underTest.ensureRichDocumentState()
-            val rich = underTest.richDocumentState.value!!
+            val rich = underTest.markdownFormat.richDocument!!
             rich.focusedIndex = 0
             val block = rich.blocks[0] as RichTextBlockEditState
 
@@ -715,13 +716,13 @@ internal class TextEditorComposeViewModelTest {
     fun `test that applyFormatAction Link opens a prefilled dialog in rich mode`() = runTest {
         enterEditModeWith("hello world")
         underTest.ensureRichDocumentState()
-        val rich = underTest.richDocumentState.value!!
+        val rich = underTest.markdownFormat.richDocument!!
         rich.focusedIndex = 0
         rich.focusedTextBlock!!.text.textFieldState.edit { selection = TextRange(0, 5) }
 
         underTest.applyFormatAction(MarkdownFormatAction.Link)
 
-        val dialog = underTest.uiState.value.linkDialog
+        val dialog = underTest.markdownFormat.linkDialog
         assertThat(dialog?.text).isEqualTo("hello")
         assertThat(dialog?.url).isEmpty()
         assertThat(dialog?.isExistingLink).isFalse()
@@ -731,7 +732,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that confirmLink applies a link span to the focused rich block`() = runTest {
         enterEditModeWith("hello world")
         underTest.ensureRichDocumentState()
-        val rich = underTest.richDocumentState.value!!
+        val rich = underTest.markdownFormat.richDocument!!
         rich.focusedIndex = 0
         val block = rich.focusedTextBlock!!
         block.text.textFieldState.edit { selection = TextRange(0, 5) }
@@ -742,33 +743,33 @@ internal class TextEditorComposeViewModelTest {
         assertThat(block.text.textFieldState.text.toString()).isEqualTo("hello world")
         assertThat(block.text.spans)
             .containsExactly(RichSpan(0, 5, RichSpanStyle.Link("https://mega.io")))
-        assertThat(underTest.uiState.value.linkDialog).isNull()
+        assertThat(underTest.markdownFormat.linkDialog).isNull()
     }
 
     @Test
     fun `test that removeLink unwraps the rich link span under the cursor`() = runTest {
         enterEditModeWith("[docs](https://mega.io) tail")
         underTest.ensureRichDocumentState()
-        val rich = underTest.richDocumentState.value!!
+        val rich = underTest.markdownFormat.richDocument!!
         rich.focusedIndex = 0
         val block = rich.focusedTextBlock!!
         assertThat(block.text.spans).isNotEmpty()
         block.text.textFieldState.edit { selection = TextRange(2) }
         underTest.applyFormatAction(MarkdownFormatAction.Link)
-        assertThat(underTest.uiState.value.linkDialog?.isExistingLink).isTrue()
+        assertThat(underTest.markdownFormat.linkDialog?.isExistingLink).isTrue()
 
         underTest.removeLink()
 
         assertThat(block.text.textFieldState.text.toString()).isEqualTo("docs tail")
         assertThat(block.text.spans).isEmpty()
-        assertThat(underTest.uiState.value.linkDialog).isNull()
+        assertThat(underTest.markdownFormat.linkDialog).isNull()
     }
 
     @Test
     fun `test that a toolbar style toggle can be undone at the document level`() = runTest {
         enterEditModeWith("hello world")
         underTest.ensureRichDocumentState()
-        val rich = underTest.richDocumentState.value!!
+        val rich = underTest.markdownFormat.richDocument!!
         rich.focusedIndex = 0
         rich.focusedTextBlock!!.text.textFieldState.edit { selection = TextRange(0, 5) }
 
@@ -3147,3 +3148,9 @@ internal class TextEditorComposeViewModelTest {
         }
     }
 }
+
+private val TextEditorComposeViewModel.markdownFormat: FormatState.Markdown
+    get() = uiState.value.formatState as FormatState.Markdown
+
+private val TextEditorComposeViewModel.csvDocument: CsvDocumentState?
+    get() = (uiState.value.formatState as? FormatState.Csv)?.document

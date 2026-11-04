@@ -6,8 +6,6 @@ import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
-import mega.privacy.android.domain.extension.isCsvFileName
-import mega.privacy.android.domain.extension.isMarkdownFileName
 
 /** Same value as [nz.mega.sdk.MegaApiJava.INVALID_HANDLE]; avoids SDK dependency in the feature module. */
 internal const val INVALID_NODE_HANDLE = -1L
@@ -59,12 +57,8 @@ data class TextEditorComposeUiState(
      */
     val restoreScrollWithinChunkLine: Int? = null,
     val restoreFocusChunkIndex: Int? = null,
-    /** True when the Markdown-rendering feature flag is enabled for this session. */
-    val isMarkdownEnabled: Boolean = false,
-    /** True when the WYSIWYG Markdown editing feature flag is enabled for this session. */
-    val isWysiwygEnabled: Boolean = false,
-    /** True when the CSV table feature flag is enabled for this session. */
-    val isCsvEnabled: Boolean = false,
+    /** The format the file is shown as; chosen from the file name and the feature flags. */
+    val formatState: FormatState = FormatState.Plain,
     /**
      * True when the whole document fits in a single edit chunk (<= CHUNK_MAX_CHARS). WYSIWYG
      * editing is limited to single-chunk documents so live styling stays inside the proven
@@ -72,10 +66,6 @@ data class TextEditorComposeUiState(
      * Updated whenever edit chunks are (re)built; defaults to true so Create mode qualifies.
      */
     val isSingleChunkDocument: Boolean = true,
-    /** Active Markdown editing mode; only meaningful while [isWysiwygCapable] is true. */
-    val markdownEditMode: MarkdownEditMode = MarkdownEditMode.RichText,
-    /** Non-null while the insert/edit link dialog is showing. */
-    val linkDialog: MarkdownLinkDialogUiState? = null,
     /**
      * One-shot top logical line (0-based) to restore the Markdown preview to, e.g. when returning
      * from Edit or resuming via Continue-Where-Left-Off. Null when nothing to restore.
@@ -84,25 +74,21 @@ data class TextEditorComposeUiState(
     /** Handle of the open node, or [INVALID_NODE_HANDLE] until the editor resolves it. */
     val nodeHandle: Long = INVALID_NODE_HANDLE,
 ) {
-    /**
-     * True when the current file should be treated as Markdown: the flag is on AND the
-     * file name has a Markdown extension. Derived so it tracks rename/chat/link updates.
-     * Markdown files open in a rendered preview in View mode; Edit shows the raw source.
-     */
-    val isMarkdown: Boolean get() = isMarkdownEnabled && isMarkdownFileName(fileName)
+    /** Markdown files open in a rendered preview in View mode; Edit shows the raw source. */
+    val isMarkdown: Boolean get() = formatState is FormatState.Markdown
 
-    /**
-     * True when the current file should be shown as a table: the flag is on AND the file name
-     * has a CSV extension. Derived so it tracks rename/chat/link updates, like [isMarkdown].
-     */
-    val isCsv: Boolean get() = isCsvEnabled && isCsvFileName(fileName)
+    /** CSV files open in a table in View mode. */
+    val isCsv: Boolean get() = formatState is FormatState.Csv
+
+    private val isWysiwygEnabled: Boolean
+        get() = (formatState as? FormatState.Markdown)?.isWysiwygEnabled == true
 
     /**
      * True when WYSIWYG Markdown editing applies to the current document: the file is Markdown,
      * the WYSIWYG flag is on, and the document fits in a single edit chunk.
      */
     val isWysiwygCapable: Boolean
-        get() = isMarkdown && isWysiwygEnabled && isSingleChunkDocument
+        get() = isWysiwygEnabled && isSingleChunkDocument
 
     /**
      * True when the document is Markdown that WYSIWYG editing cannot take, because it needs more
@@ -110,5 +96,5 @@ data class TextEditorComposeUiState(
      * say, because nothing else explains why the formatting controls are absent.
      */
     val isMarkdownTooLargeToFormat: Boolean
-        get() = isMarkdown && isWysiwygEnabled && !isSingleChunkDocument
+        get() = isWysiwygEnabled && !isSingleChunkDocument
 }

@@ -94,8 +94,6 @@ import mega.privacy.android.feature.texteditor.components.TextEditorContent
 import mega.privacy.android.feature.texteditor.components.TextEditorFastScrollbar
 import mega.privacy.android.feature.texteditor.components.TextEditorLoadingUiDelay
 import mega.privacy.android.feature.texteditor.components.csv.CSV_GRID_MAX_COLUMNS
-import mega.privacy.android.feature.texteditor.components.csv.CsvCellValueDialog
-import mega.privacy.android.feature.texteditor.components.csv.CsvGrid
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownEditInputTransformation
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownEditModeMenu
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
@@ -109,6 +107,7 @@ import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocu
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpan
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanAdjuster
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanStyle
+import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.MarkdownEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorBottomBarAction
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorNodeEffect
@@ -206,9 +205,9 @@ fun TextEditorScreen(
         }
     }
     val isEditable = uiState.mode == TextEditorMode.Edit || uiState.mode == TextEditorMode.Create
+    val markdownFormat = uiState.formatState as? FormatState.Markdown
     var markdownWarningDismissed by rememberSaveable { mutableStateOf(false) }
-    var csvWarningDismissed by rememberSaveable { mutableStateOf(false) }
-    var csvCellDialog by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var csvTooManyColumnsDismissed by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val scrollToHideBehavior =
         rememberScrollToHideBehavior(snapAnimationSpec = tween(FLING_SNAP_ANIMATION_MS))
@@ -278,7 +277,7 @@ fun TextEditorScreen(
     // Hoisted so the preview scroll position survives leaving/re-entering (Preview -> Edit -> Preview).
     val markdownListState = rememberLazyListState()
 
-    val csvDocumentState by viewModel.csvDocumentState.collectAsStateWithLifecycle()
+    val csvDocumentState = (uiState.formatState as? FormatState.Csv)?.document
     val csvListState = rememberLazyListState()
     // When a row has more columns than the table can lay out, the file stays in plain text and
     // a banner says why.
@@ -339,22 +338,6 @@ fun TextEditorScreen(
         )
     }
 
-    val cellDialog = csvCellDialog
-    val cellDialogState = csvDocumentState
-    if (cellDialog != null && cellDialogState != null && cellDialog.first < cellDialogState.rowCount) {
-        val (row, column) = cellDialog
-        val headerName = if (cellDialogState.firstRowIsHeader && row > 0) {
-            cellDialogState.rowCells(0).getOrNull(column)?.takeIf { it.isNotBlank() }
-        } else {
-            null
-        }
-        CsvCellValueDialog(
-            title = headerName ?: CsvColumnTitleTemplate.format(column + 1),
-            value = cellDialogState.rowCells(row).getOrElse(column) { "" },
-            onDismiss = { csvCellDialog = null },
-        )
-    }
-
     val snackbarHostState = LocalSnackBarHostState.current ?: remember { SnackbarHostState() }
     val genericErrorMessage = stringResource(sharedR.string.general_request_failed_message)
     val lineTooltipTemplate = stringResource(sharedR.string.text_editor_fast_scroll_line_tooltip)
@@ -396,7 +379,7 @@ fun TextEditorScreen(
             && !hasError
     val useRichText = isEditable &&
             uiState.isWysiwygCapable &&
-            uiState.markdownEditMode == MarkdownEditMode.RichText
+            markdownFormat?.editMode == MarkdownEditMode.RichText
     val showRichToolbar = useRichText && !uiState.isLoading && !hasError
     CompositionLocalProvider(LocalSnackBarHostState provides snackbarHostState) {
         MegaScaffold(
@@ -433,7 +416,7 @@ fun TextEditorScreen(
                     isRenderedPreview = showMarkdownPreview || showCsvGrid,
                     isMarkdown = uiState.isMarkdown,
                     showEditModeSwitch = uiState.isWysiwygCapable,
-                    isRichTextMode = uiState.markdownEditMode == MarkdownEditMode.RichText,
+                    isRichTextMode = markdownFormat?.editMode == MarkdownEditMode.RichText,
                     showActions = !hasError,
                 )
             },
@@ -494,15 +477,7 @@ fun TextEditorScreen(
                                 onTopLine = viewModel::updateTopLine,
                             )
                         } else {
-                            val showLoadingUi by delayedTrue(TextEditorLoadingUiDelay)
-                            if (showLoadingUi) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    LargeInfiniteSpinnerIndicator()
-                                }
-                            }
+                            DelayedLoadingIndicator()
                         }
                     }
 
@@ -511,51 +486,21 @@ fun TextEditorScreen(
                     showCsvGrid -> {
                         val csvState = csvDocumentState
                         if (csvState != null) {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                val diagnostic = csvState.diagnostics.firstOrNull()
-                                if (diagnostic != null && !csvWarningDismissed) {
-                                    CsvDiagnosticsBanner(
-                                        diagnostic = diagnostic,
-                                        onDismiss = { csvWarningDismissed = true },
-                                    )
-                                }
-                                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                    CsvGrid(
-                                        document = csvState,
-                                        lazyListState = csvListState,
-                                        modifier = Modifier.fillMaxSize(),
-                                        restoreRow = uiState.restorePreviewLine?.let(csvState::rowForLine),
-                                        onRestoreConsumed = viewModel::consumeRestorePreviewLine,
-                                        onTopRow = { row -> viewModel.updateTopLine(csvState.rowStartLine(row)) },
-                                        onCellLongPress = { row, column -> csvCellDialog = row to column },
-                                    )
-                                    TextEditorFastScrollbar(
-                                        state = csvListState,
-                                        itemCount = csvState.rowCount,
-                                        modifier = Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .navigationBarsPadding()
-                                            .fillMaxHeight(),
-                                        tooltipText = { row, _ -> CsvRowTooltipTemplate.format(row + 1) },
-                                    )
-                                }
-                            }
+                            CsvTableContent(
+                                state = csvState,
+                                lazyListState = csvListState,
+                                restoreLine = uiState.restorePreviewLine,
+                                onRestoreConsumed = viewModel::consumeRestorePreviewLine,
+                                onTopLine = viewModel::updateTopLine,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         } else {
-                            val showLoadingUi by delayedTrue(TextEditorLoadingUiDelay)
-                            if (showLoadingUi) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    LargeInfiniteSpinnerIndicator()
-                                }
-                            }
+                            DelayedLoadingIndicator()
                         }
                     }
 
                     else -> {
-                        val richDocumentState by viewModel.richDocumentState
-                            .collectAsStateWithLifecycle()
+                        val richDocumentState = markdownFormat?.richDocument
                         LaunchedEffect(useRichText) {
                             if (useRichText) viewModel.ensureRichDocumentState()
                         }
@@ -565,9 +510,9 @@ fun TextEditorScreen(
                                     onDismiss = { markdownWarningDismissed = true },
                                 )
                             }
-                            if (uiState.isCsv && csvHasTooManyColumns && !csvWarningDismissed) {
+                            if (uiState.isCsv && csvHasTooManyColumns && !csvTooManyColumnsDismissed) {
                                 CsvTooManyColumnsBanner(
-                                    onDismiss = { csvWarningDismissed = true },
+                                    onDismiss = { csvTooManyColumnsDismissed = true },
                                 )
                             }
                             Box(
@@ -631,9 +576,7 @@ fun TextEditorScreen(
                                             // and documents too large for rich mode alike, so gated
                                             // on the flag rather than isWysiwygCapable.
                                             inputTransformation = MarkdownEditInputTransformation
-                                                .takeIf {
-                                                    uiState.isMarkdown && uiState.isWysiwygEnabled
-                                                },
+                                                .takeIf { markdownFormat?.isWysiwygEnabled == true },
                                         )
                                         TextEditorFastScrollbar(
                                             state = lazyListState,
@@ -683,7 +626,7 @@ fun TextEditorScreen(
                                 }
                             }
                         }
-                        uiState.linkDialog?.let { dialog ->
+                        markdownFormat?.linkDialog?.let { dialog ->
                             MarkdownLinkDialog(
                                 initialText = dialog.text,
                                 initialUrl = dialog.url,
@@ -874,6 +817,23 @@ internal fun TextEditorErrorContent(
             null
         },
     )
+}
+
+/**
+ * The spinner shown while a rendered view waits for its content. It appears after
+ * [TextEditorLoadingUiDelay], the same delay as the loading screen.
+ */
+@Composable
+private fun DelayedLoadingIndicator() {
+    val showLoadingUi by delayedTrue(TextEditorLoadingUiDelay)
+    if (showLoadingUi) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            LargeInfiniteSpinnerIndicator()
+        }
+    }
 }
 
 @Composable
@@ -1147,7 +1107,3 @@ internal const val TEXT_EDITOR_ERROR_CONTENT_TAG = "text_editor:error_content"
 internal const val TEXT_EDITOR_ERROR_RETRY_BUTTON_TAG = "text_editor:error_retry_button"
 internal const val TEXT_EDITOR_MARKDOWN_TOO_LARGE_BANNER_TAG =
     "text_editor:markdown_too_large_banner"
-
-// TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
-private const val CsvRowTooltipTemplate = "Row %1\$d"
-private const val CsvColumnTitleTemplate = "Column %1\$d"
