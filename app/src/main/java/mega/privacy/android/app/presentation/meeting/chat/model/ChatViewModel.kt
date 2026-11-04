@@ -398,6 +398,7 @@ class ChatViewModel @Inject constructor(
     private fun loadChatOrPreview() {
         if (chatLink.isNotEmpty()) {
             val requireJoin = launchAction == Constants.ACTION_JOIN_OPEN_CHAT_LINK
+                    || consumePendingJoinLink()
             viewModelScope.launch {
                 runCatching {
                     openChatLinkUseCase(
@@ -421,6 +422,17 @@ class ChatViewModel @Inject constructor(
             loadChatRoom()
         }
     }
+
+    /**
+     * The anonymous preview sets [ChatManagement.pendingJoinLink] when the user taps "Join",
+     * because the user must log in before the chat can be joined. After login, the deep link
+     * opens the same chat link again without the join action, so the join request must come
+     * from this value.
+     */
+    private fun consumePendingJoinLink(): Boolean =
+        (chatManagement.pendingJoinLink == chatLink).also { isPending ->
+            if (isPending) chatManagement.pendingJoinLink = null
+        }
 
     private fun checkAnonymousMode() {
         viewModelScope.launch {

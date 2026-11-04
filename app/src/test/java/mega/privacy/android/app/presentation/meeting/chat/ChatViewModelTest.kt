@@ -187,6 +187,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -2307,6 +2308,37 @@ internal class ChatViewModelTest {
     }
 
     @Test
+    fun `test that init joins the chat and clears the pending join link when the link is pending`() =
+        runTest {
+            val chatLink = "https://mega.app/chat/123456789"
+            whenever(chatManagement.pendingJoinLink).thenReturn(chatLink)
+            whenever(openChatLinkUseCase(chatLink, chatId, true)).thenReturn(chatId)
+            initTestClass(
+                action = "OPEN_CHAT_LINK",
+                link = chatLink,
+            )
+            advanceUntilIdle()
+
+            verify(openChatLinkUseCase).invoke(chatLink, chatId, true)
+            verify(chatManagement).pendingJoinLink = null
+        }
+
+    @Test
+    fun `test that init does not join the chat when another link is pending`() = runTest {
+        val chatLink = "https://mega.app/chat/123456789"
+        whenever(chatManagement.pendingJoinLink).thenReturn("https://mega.app/chat/other")
+        whenever(openChatLinkUseCase(chatLink, chatId, false)).thenReturn(chatId)
+        initTestClass(
+            action = "OPEN_CHAT_LINK",
+            link = chatLink,
+        )
+        advanceUntilIdle()
+
+        verify(openChatLinkUseCase).invoke(chatLink, chatId, false)
+        verify(chatManagement, never()).pendingJoinLink = null
+    }
+
+    @Test
     fun `test that join chat failed with general exception when open by chat link`() = runTest {
         val chatLink = "https://mega.app/chat/123456789"
         val action = "action"
@@ -2500,7 +2532,6 @@ internal class ChatViewModelTest {
         )
         underTest.onSetPendingJoinLink()
         verify(chatManagement).pendingJoinLink = link
-        verifyNoMoreInteractions(chatManagement)
     }
 
     @Test
