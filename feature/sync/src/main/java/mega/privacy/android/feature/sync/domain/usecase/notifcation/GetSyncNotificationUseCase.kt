@@ -71,7 +71,7 @@ class GetSyncNotificationUseCase @Inject constructor(
                 resetBatteryLowNotification()
                 resetNetworkConstraintNotification()
                 resetStaleCrossDeviceConflictNotification(pendingCrossDeviceConflict)
-                getSyncErrorsNotification(syncs)
+                getSyncErrorsNotification(syncs.filter { it.hasError })
             }
 
             pendingCrossDeviceConflict != null -> {

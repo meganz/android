@@ -26,6 +26,12 @@ data class FolderPair(
 
     val isLocalPathUri = localFolderPath.startsWith("content://")
 
+    /**
+     * True when the SDK reports an error for this sync. A null [syncError] counts as no error.
+     */
+    val hasError: Boolean
+        get() = syncError != null && syncError != SyncError.NO_SYNC_ERROR
+
     companion object {
         /**
          * Reset the folder pair

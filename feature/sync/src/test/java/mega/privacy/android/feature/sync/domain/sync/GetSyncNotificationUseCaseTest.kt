@@ -222,7 +222,9 @@ internal class GetSyncNotificationUseCaseTest {
             val isBatteryLow = false
             val isUserOnWifi = true
             val isSyncOnlyByWifi = true
-            val syncs = listOf(mock<FolderPair> { on { syncError } doReturn mock() })
+            val syncs = listOf(
+                folderPair(id = 1, path = "path", syncError = SyncError.ACTIVE_SYNC_SAME_PATH)
+            )
             val stalledIssues = emptyList<StalledIssue>()
             val isCharging = true
             val isSyncOnlyWhenCharging = false
@@ -669,4 +671,93 @@ internal class GetSyncNotificationUseCaseTest {
             SyncNotificationType.NOT_CHARGING
         )
     }
+
+    @Test
+    fun `test that invoke requests the error notification only for errored syncs when healthy syncs are present`() =
+        runTest {
+            val healthySync = folderPair(id = 1, path = "healthy", syncError = SyncError.NO_SYNC_ERROR)
+            val erroredSync =
+                folderPair(id = 2, path = "errored", syncError = SyncError.ACTIVE_SYNC_SAME_PATH)
+            val notification: SyncNotificationMessage = mock()
+            whenever(syncNotificationRepository.getDisplayedNotificationsIdsByType(any()))
+                .thenReturn(emptyList())
+            whenever(syncNotificationRepository.getDisplayedNotificationsByType(SyncNotificationType.ERROR))
+                .thenReturn(emptyList())
+            whenever(syncNotificationRepository.getSyncErrorsNotification(any()))
+                .thenReturn(notification)
+
+            val result = invokeWithSyncs(listOf(healthySync, erroredSync))
+
+            assertThat(result).isEqualTo(notification)
+            verify(syncNotificationRepository).getSyncErrorsNotification(listOf(erroredSync))
+        }
+
+    @Test
+    fun `test that invoke returns null when the errored sync is already notified and other syncs are healthy`() =
+        runTest {
+            val healthySync = folderPair(id = 1, path = "healthy", syncError = SyncError.NO_SYNC_ERROR)
+            val erroredSync =
+                folderPair(id = 2, path = "errored", syncError = SyncError.ACTIVE_SYNC_SAME_PATH)
+            whenever(syncNotificationRepository.getDisplayedNotificationsIdsByType(any()))
+                .thenReturn(emptyList())
+            whenever(syncNotificationRepository.getDisplayedNotificationsByType(SyncNotificationType.ERROR))
+                .thenReturn(listOf(errorNotification(path = "errored")))
+
+            val result = invokeWithSyncs(listOf(healthySync, erroredSync))
+
+            assertThat(result).isNull()
+            verifyBlocking(syncNotificationRepository, never()) {
+                getSyncErrorsNotification(any())
+            }
+        }
+
+    @Test
+    fun `test that invoke requests a notification for a second errored sync when the first is already notified`() =
+        runTest {
+            val firstSync =
+                folderPair(id = 1, path = "first", syncError = SyncError.ACTIVE_SYNC_SAME_PATH)
+            val secondSync =
+                folderPair(id = 2, path = "second", syncError = SyncError.ACTIVE_SYNC_SAME_PATH)
+            val notification: SyncNotificationMessage = mock()
+            whenever(syncNotificationRepository.getDisplayedNotificationsIdsByType(any()))
+                .thenReturn(emptyList())
+            whenever(syncNotificationRepository.getDisplayedNotificationsByType(SyncNotificationType.ERROR))
+                .thenReturn(listOf(errorNotification(path = "first")))
+            whenever(syncNotificationRepository.getSyncErrorsNotification(listOf(secondSync)))
+                .thenReturn(notification)
+
+            val result = invokeWithSyncs(listOf(firstSync, secondSync))
+
+            assertThat(result).isEqualTo(notification)
+        }
+
+    private suspend fun invokeWithSyncs(syncs: List<FolderPair>) = underTest(
+        isBatteryLow = false,
+        isUserOnWifi = true,
+        isSyncOnlyByWifi = false,
+        syncs = syncs,
+        stalledIssues = emptyList(),
+        isCharging = true,
+        isSyncOnlyWhenCharging = false,
+    )
+
+    private fun folderPair(id: Long, path: String, syncError: SyncError) = FolderPair(
+        id = id,
+        syncType = SyncType.TYPE_TWOWAY,
+        pairName = "pair$id",
+        localFolderPath = path,
+        remoteFolder = RemoteFolder(NodeId(id), "remote$id"),
+        syncStatus = SyncStatus.SYNCED,
+        syncError = syncError,
+    )
+
+    private fun errorNotification(path: String) = SyncNotificationMessage(
+        title = sharedResR.string.general_sync_notification_generic_error_title,
+        text = sharedResR.string.general_sync_notification_generic_error_text,
+        syncNotificationType = SyncNotificationType.ERROR,
+        notificationDetails = NotificationDetails(
+            path = path,
+            errorCode = SyncError.ACTIVE_SYNC_SAME_PATH.ordinal,
+        ),
+    )
 }
