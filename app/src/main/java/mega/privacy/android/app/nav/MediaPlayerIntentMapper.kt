@@ -32,6 +32,7 @@ import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeContentUri
+import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION
 import javax.inject.Inject
 
 /**
@@ -70,6 +71,7 @@ class MediaPlayerIntentMapper @Inject constructor(
         serializedData: String? = null,
         publicLinkUrl: String? = null,
         localFilePath: String? = null,
+        resumeFromSavedPosition: Boolean = false,
     ): Intent {
         val intent = getIntent(context, fileTypeInfo).apply {
             putExtra(INTENT_EXTRA_KEY_ORDER_GET_CHILDREN, sortOrder)
@@ -122,6 +124,9 @@ class MediaPlayerIntentMapper @Inject constructor(
             }
             msgId?.let {
                 putExtra(INTENT_EXTRA_KEY_MSG_ID, it)
+            }
+            if (resumeFromSavedPosition) {
+                putExtra(INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION, true)
             }
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(INTENT_EXTRA_KEY_VIDEO_ADD_TO_ALBUM, enableAddToAlbum)

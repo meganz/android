@@ -35,6 +35,8 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
      * @param imageNodeIds The IDs of the nodes that the image viewer pages through, in display
      * order. When null, the image viewer pages through the images in the parent folder
      * (default: null)
+     * @param resumeFromSavedPosition Whether an opened audio item resumes from its saved
+     * position whatever its length (default: false)
      * @return The corresponding NavKey or null if no navigation is found for this content
      */
     operator fun invoke(
@@ -46,6 +48,7 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
         searchedItems: List<Long>? = null,
         isMediaQueueAvailable: Boolean = true,
         imageNodeIds: List<Long>? = null,
+        resumeFromSavedPosition: Boolean = false,
     ): NavKey? {
         val viewType = nodeSourceTypeToViewTypeMapper(nodeSourceData.nodeSourceType)
         val recentsBucket = nodeSourceData as? NodeSourceData.RecentsBucket
@@ -121,7 +124,8 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
                 isMediaQueueAvailable = isMediaQueueAvailable,
                 searchedItems = searchedItems,
                 nodeHandles = nodeIds,
-                publicLinkUrl = publicUrl
+                publicLinkUrl = publicUrl,
+                resumeFromSavedPosition = resumeFromSavedPosition,
             )
 
             is FileNodeContent.LocalZipFile -> LegacyZipBrowserNavKey(

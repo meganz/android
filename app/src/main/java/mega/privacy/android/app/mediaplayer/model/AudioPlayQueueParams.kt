@@ -17,6 +17,7 @@ import mega.privacy.android.app.utils.Constants.INVALID_VALUE
 import mega.privacy.android.app.utils.Constants.NODE_HANDLES
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER
+import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 
 /**
@@ -35,6 +36,8 @@ import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
  * @property searchHandles node handles for [mega.privacy.android.app.utils.Constants.SEARCH_BY_ADAPTER]
  * @property sortOrder sort order for fetching sibling nodes
  * @property needStopHttpServer whether the HTTP streaming server should be stopped on destroy
+ * @property resumeFromSavedPosition whether [handle] resumes from its saved position whatever
+ * its length, set by launches from Continue Where Left Off
  */
 data class AudioPlayQueueParams(
     val adapterType: Int,
@@ -50,6 +53,7 @@ data class AudioPlayQueueParams(
     val searchHandles: List<Long>?,
     val sortOrder: SortOrder,
     val needStopHttpServer: Boolean,
+    val resumeFromSavedPosition: Boolean,
 ) {
 
     /**
@@ -115,6 +119,10 @@ data class AudioPlayQueueParams(
                 sortOrder = sortOrder,
                 needStopHttpServer = intent.getBooleanExtra(
                     INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER,
+                    false,
+                ),
+                resumeFromSavedPosition = intent.getBooleanExtra(
+                    INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION,
                     false,
                 ),
             )

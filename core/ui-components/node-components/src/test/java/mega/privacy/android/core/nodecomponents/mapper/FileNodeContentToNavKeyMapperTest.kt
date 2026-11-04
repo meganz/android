@@ -528,6 +528,32 @@ class FileNodeContentToNavKeyMapperTest {
     }
 
     @Test
+    fun `test that AudioOrVideo content maps to LegacyMediaPlayerNavKey with resumeFromSavedPosition set`() {
+        val nodeHandle = 668L
+        val parentHandle = 779L
+        val expectedViewType = NodeSourceTypeInt.FILE_BROWSER_ADAPTER
+        val nodeContentUri = NodeContentUri.RemoteContentUri("http://example.com/audio.mp3", true)
+        val fileNode = createMockFileNode(
+            id = nodeHandle,
+            parentId = parentHandle,
+            name = "audio.mp3",
+            fileTypeInfo = AudioFileTypeInfo("audio/mpeg", "mp3", 180.seconds)
+        )
+
+        whenever(nodeSourceTypeToViewTypeMapper(NodeSourceType.CLOUD_DRIVE))
+            .thenReturn(expectedViewType)
+
+        val result = underTest(
+            content = FileNodeContent.AudioOrVideo(uri = nodeContentUri),
+            fileNode = fileNode,
+            nodeSourceData = NodeSourceData.Default(NodeSourceType.CLOUD_DRIVE),
+            resumeFromSavedPosition = true,
+        )
+
+        assertThat((result as LegacyMediaPlayerNavKey).resumeFromSavedPosition).isTrue()
+    }
+
+    @Test
     fun `test that AudioOrVideo content maps to LegacyMediaPlayerNavKey with isMediaQueueAvailable false when the queue is disabled`() {
         val nodeHandle = 666L
         val parentHandle = 777L

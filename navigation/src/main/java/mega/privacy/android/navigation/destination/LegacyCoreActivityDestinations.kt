@@ -483,6 +483,8 @@ data class LegacyMediaPlayerNavKey(
     val msgId: Long? = null,
     val publicLinkUrl: String? = null,
     val localFilePath: String? = null,
+    /** Resume the opened audio item from its saved position whatever its length. */
+    val resumeFromSavedPosition: Boolean = false,
 ) : NoSessionNavKey.Optional {
     override fun toString() = "LegacyMediaPlayerNavKey(nodeHandle=$nodeHandle, " +
             "contentType=${nodeContentUri::class.simpleName}, nodeSourceType=$nodeSourceType, " +
@@ -491,7 +493,9 @@ data class LegacyMediaPlayerNavKey(
             "isMediaQueueAvailable=$isMediaQueueAvailable, " +
             "searchedItemCount=${searchedItems?.size}, nodeHandleCount=${nodeHandles?.size}, " +
             "collectionId=$collectionId, chatId=$chatId, msgId=$msgId, " +
-            "hasPublicLink=${publicLinkUrl != null}, hasLocalFilePath=${localFilePath != null})"
+            "hasPublicLink=${publicLinkUrl != null}, " +
+            "hasLocalFilePath=${localFilePath != null}, " +
+            "resumeFromSavedPosition=$resumeFromSavedPosition)"
 }
 
 @Serializable

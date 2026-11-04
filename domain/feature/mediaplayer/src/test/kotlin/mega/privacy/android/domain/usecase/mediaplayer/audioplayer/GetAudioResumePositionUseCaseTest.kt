@@ -137,6 +137,34 @@ class GetAudioResumePositionUseCaseTest {
         }
 
     @Test
+    fun `test that invoke returns the saved position for short audio when the minimum duration is ignored`() =
+        runTest {
+            val position = TimeUnit.MINUTES.toMillis(1)
+            stubPlaybackInfo(
+                playbackInfo(
+                    currentPosition = position,
+                    totalDuration = TimeUnit.MINUTES.toMillis(3),
+                )
+            )
+
+            assertThat(underTest(handle, ignoreMinimumDuration = true)).isEqualTo(position)
+        }
+
+    @Test
+    fun `test that invoke returns null for a finished short audio when the minimum duration is ignored`() =
+        runTest {
+            val totalDuration = TimeUnit.MINUTES.toMillis(3)
+            stubPlaybackInfo(
+                playbackInfo(
+                    currentPosition = totalDuration - TimeUnit.SECONDS.toMillis(30),
+                    totalDuration = totalDuration,
+                )
+            )
+
+            assertThat(underTest(handle, ignoreMinimumDuration = true)).isNull()
+        }
+
+    @Test
     fun `test that invoke returns the saved position for long audio`() = runTest {
         val position = TimeUnit.MINUTES.toMillis(15)
         stubPlaybackInfo(

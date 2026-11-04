@@ -76,6 +76,7 @@ class NodeActionHandlerViewModel @Inject constructor(
         sortOrder: SortOrder,
         isMediaQueueAvailable: Boolean,
         imageNodeIds: List<Long>?,
+        resumeFromSavedPosition: Boolean = false,
     ): NavKey? = fileNodeContentToNavKeyMapper(
         content = content,
         fileNode = fileNode,
@@ -83,5 +84,6 @@ class NodeActionHandlerViewModel @Inject constructor(
         sortOrder = sortOrder,
         isMediaQueueAvailable = isMediaQueueAvailable,
         imageNodeIds = imageNodeIds,
+        resumeFromSavedPosition = resumeFromSavedPosition,
     )
 }

@@ -333,6 +333,8 @@ internal fun ContinueWhereLeftOffListScreen(
             onDownloadEvent = transferHandler::setTransferEvent,
             onNavigate = onNavigate,
             coroutineScope = coroutineScope,
+            // The user asked to continue this item, so a short audio resumes too.
+            resumeFromSavedPosition = true,
         )
     }
 }
