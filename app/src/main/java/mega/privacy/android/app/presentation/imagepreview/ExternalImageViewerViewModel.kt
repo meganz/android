@@ -30,7 +30,9 @@ import java.io.File
  *
  * It gives [ImagePreviewViewModel] the same arguments that [ImagePreviewActivity] gets from its
  * intent, so that the viewer shows only the copy through the ZIP source. When the viewer leaves the
- * back stack, it releases those arguments and deletes the copy.
+ * back stack, it releases those arguments and deletes the copy, unless an upload of the copy was
+ * started. An upload reads the copy after the viewer closes, so that copy is kept until
+ * `CopyExternalContentToCacheUseCase` deletes it as a stale copy.
  *
  * @property localFilePath the path of the copy in the app cache
  */
@@ -62,11 +64,20 @@ internal class ExternalImageViewerViewModel @AssistedInject constructor(
         )
     }
 
+    /**
+     * Keeps the copy when the viewer closes, because the upload reads it.
+     */
+    fun onUploadStarted() {
+        savedStateHandle[KEY_UPLOAD_STARTED] = true
+    }
+
     override fun onCleared() {
         val fetcherParamsKey = savedStateHandle.get<String>(KEY_FETCHER_PARAMS)
+        val isUploadStarted = savedStateHandle.get<Boolean>(KEY_UPLOAD_STARTED) == true
         // applicationScope is used because viewModelScope is cancelled at this point.
         applicationScope.launch {
             fetcherParamsKey?.let { largeBundleHolder.release(it) }
+            if (isUploadStarted) return@launch
             runCatching { deleteExternalContentCopyUseCase(localFilePath) }
                 .onFailure { Timber.e(it, "Failed to delete the external content copy") }
         }
@@ -86,5 +97,6 @@ internal class ExternalImageViewerViewModel @AssistedInject constructor(
 
     private companion object {
         const val KEY_FETCHER_PARAMS = "external_image_fetcher_params"
+        const val KEY_UPLOAD_STARTED = "external_image_upload_started"
     }
 }

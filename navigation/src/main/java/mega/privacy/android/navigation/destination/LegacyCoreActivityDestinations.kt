@@ -436,14 +436,13 @@ data class AlbumGetMultipleLinksNavKey(val albumIds: Set<Long>) : NavKey
  * The image has no MEGA node, so this destination opens without a session.
  *
  * @property localFilePath the path of the copy of the image in the app cache
- * @property contentUri the uri that the other app sent; "Save to Cloud Drive" uploads from it,
- * because the copy is in app private storage and an upload from there is rejected
+ * @property copyUri the app FileProvider uri of the copy; "Save to Cloud Drive" uploads from it
  * @property mimeType the MIME type of the image
  */
 @Serializable
 data class ExternalImageViewerNavKey(
     val localFilePath: String,
-    val contentUri: String,
+    val copyUri: String,
     val mimeType: String,
 ) : NoSessionNavKey.Optional {
     override fun toString() = "ExternalImageViewerNavKey(mimeType=$mimeType)"

@@ -198,7 +198,7 @@ class NavKeyToStringTest {
         ManageChatHistoryNavKey(chatId = 1L, email = SENSITIVE),
         ExternalImageViewerNavKey(
             localFilePath = SENSITIVE,
-            contentUri = SENSITIVE,
+            copyUri = SENSITIVE,
             mimeType = "image/png",
         ),
     ).map { Arguments.of(it::class.simpleName, it) }.stream()

@@ -93,11 +93,10 @@ private fun ExternalImageViewerRoute(
                 )
             },
             onUploadToCloudDrive = {
-                // The upload uses the original uri because the copy is in app private storage,
-                // and an upload from there is rejected.
-                navigationHandler.navigate(
-                    ShareFilesToMegaNavKey(listOf(UriPath(key.contentUri)))
-                )
+                // The upload reads the copy, because the read grant of the original uri can be
+                // removed before the upload completes.
+                externalImageViewModel.onUploadStarted()
+                navigationHandler.navigate(ShareFilesToMegaNavKey(listOf(UriPath(key.copyUri))))
                 // The navigation handler queues the upload while the user is logged out, but it
                 // shows login only when the back stack is empty. Login must be pushed here, so
                 // that Back from login returns to the image.

@@ -978,19 +978,32 @@ internal class FileFacade @Inject constructor(
      * Canonicalizes the path in the same way as FileProvider, so that `..` or an encoded separator
      * in [relativeSegments] cannot point the file outside a folder of [UPLOADABLE_CACHE_FOLDERS].
      */
-    private fun isInUploadableCacheFolder(relativeSegments: List<String>): Boolean {
+    private fun isInUploadableCacheFolder(relativeSegments: List<String>): Boolean =
+        UPLOADABLE_CACHE_FOLDERS.any { isInCacheFolder(relativeSegments, it) }
+
+    private fun isInCacheFolder(relativeSegments: List<String>, folder: String): Boolean {
         val cacheDir = context.cacheDir ?: return false
         val canonicalPath = runCatching {
             File(cacheDir, relativeSegments.joinToString(File.separator)).canonicalPath
         }.getOrNull() ?: return false
 
-        return UPLOADABLE_CACHE_FOLDERS.any { folder ->
-            runCatching { File(cacheDir, folder).canonicalPath }.getOrNull()
-                ?.let { canonicalPath.startsWith(it + File.separator) } == true
-        }
+        return runCatching { File(cacheDir, folder).canonicalPath }.getOrNull()
+            ?.let { canonicalPath.startsWith(it + File.separator) } == true
     }
 
-    override fun isUriInAppPrivateStorage(uri: Uri): Boolean = resolvesIntoAppPrivateDir(uri)
+    override fun isUriInAppPrivateStorage(uri: Uri): Boolean =
+        resolvesIntoAppPrivateDir(uri) || isExternalContentCopyUri(uri)
+
+    /**
+     * A copy of external content can be uploaded, but it must not be accepted again as content
+     * that another app sends to MEGA, because only MEGA creates these copies.
+     */
+    private fun isExternalContentCopyUri(uri: Uri): Boolean {
+        if (uri.scheme != "content" || !isAppFileProviderUri(uri)) return false
+        val segments = uri.pathSegments
+        return segments.firstOrNull() == FILE_PROVIDER_CACHE_ROOT &&
+                isInCacheFolder(segments.drop(1), CacheFolderConstant.EXTERNAL_CONTENT_FOLDER)
+    }
 
     override suspend fun getDocumentEntities(uris: List<Uri>): List<DocumentEntity> {
         return uris.filterNot {
@@ -2101,10 +2114,15 @@ internal class FileFacade @Inject constructor(
 
         /**
          * Cache folders from which internal flows upload files through the app FileProvider: the
-         * QR code image and the scans. The ML Kit output folder is not included because its file names
-         * can be guessed. A scan is moved to a folder with a random name before the upload.
+         * QR code image, the scans and the copies of external content. The ML Kit output folder is
+         * not included because its file names can be guessed. A scan is moved to a folder with a
+         * random name before the upload, and each copy of external content is in a folder with a
+         * random name.
          */
-        val UPLOADABLE_CACHE_FOLDERS =
-            listOf(CacheFolderConstant.QR_FOLDER, CacheFolderConstant.SCAN_UPLOAD_FOLDER)
+        val UPLOADABLE_CACHE_FOLDERS = listOf(
+            CacheFolderConstant.QR_FOLDER,
+            CacheFolderConstant.SCAN_UPLOAD_FOLDER,
+            CacheFolderConstant.EXTERNAL_CONTENT_FOLDER,
+        )
     }
 }

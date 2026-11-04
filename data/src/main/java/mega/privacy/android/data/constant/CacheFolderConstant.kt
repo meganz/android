@@ -43,6 +43,13 @@ object CacheFolderConstant {
     const val SCAN_UPLOAD_FOLDER = "scansMEGA"
 
     /**
+     * Folder of the copies of content that other apps send to MEGA. Each copy is in a subfolder
+     * with a random name. The value must be the same as the folder of
+     * `CopyExternalContentToCacheUseCase`.
+     */
+    const val EXTERNAL_CONTENT_FOLDER = "external_content"
+
+    /**
      * Camera Uploads Cache Folder
      */
     const val CAMERA_UPLOADS_CACHE_FOLDER = "cu"

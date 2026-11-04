@@ -633,6 +633,8 @@ internal class FileFacadeTest {
             "mega.privacy.android.app.providers.fileprovider|cache/qrMEGA",
             "mega.privacy.android.app.providers.fileprovider|cache/mlkit_docscan_ui_client/Scanned_20261015101010.pdf",
             "mega.privacy.android.app.providers.fileprovider|cache/scansMEGA",
+            "mega.privacy.android.app.providers.fileprovider|cache/external_content",
+            "mega.privacy.android.app.providers.fileprovider|cache/external_content/../thumbnailsMEGA/thumbnail.jpg",
             "mega.privacy.android.app.providers.fileprovider|unknown/file.txt",
             "mega.privacy.android.app.providers.fileprovider|",
         ]
@@ -660,6 +662,7 @@ internal class FileFacadeTest {
         strings = [
             "mega.privacy.android.app.providers.fileprovider|cache/qrMEGA/qr.jpg",
             "mega.privacy.android.app.providers.fileprovider|cache/scansMEGA/3f2b8c1e-5a7d-4e9b-9c11-2a6f0d4e8b73/Scanned.pdf",
+            "mega.privacy.android.app.providers.fileprovider|cache/external_content/3f2b8c1e-5a7d-4e9b-9c11-2a6f0d4e8b73/photo.jpg",
             "mega.privacy.android.app.providers.fileprovider|external/Download/photo.jpg",
         ]
     )
@@ -800,6 +803,24 @@ internal class FileFacadeTest {
         val uri = stubAppFileProviderUri(authorityAndPath)
 
         assertThat(underTest.isUriInAppPrivateStorage(uri)).isTrue()
+    }
+
+    @Test
+    fun `test that isUriInAppPrivateStorage returns true when an own FileProvider uri serves a copy of external content`() {
+        val uri = stubAppFileProviderUri(
+            "mega.privacy.android.app.providers.fileprovider|cache/external_content/3f2b8c1e-5a7d-4e9b-9c11-2a6f0d4e8b73/photo.jpg"
+        )
+
+        assertThat(underTest.isUriInAppPrivateStorage(uri)).isTrue()
+    }
+
+    @Test
+    fun `test that isUriInAppPrivateStorage returns false when an own FileProvider uri serves a scan`() {
+        val uri = stubAppFileProviderUri(
+            "mega.privacy.android.app.providers.fileprovider|cache/scansMEGA/3f2b8c1e-5a7d-4e9b-9c11-2a6f0d4e8b73/Scanned.pdf"
+        )
+
+        assertThat(underTest.isUriInAppPrivateStorage(uri)).isFalse()
     }
 
     @Test

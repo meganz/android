@@ -3,8 +3,10 @@ package mega.privacy.android.app.presentation.imagepreview
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.file.CopyExternalContentToCacheUseCase
+import mega.privacy.android.domain.usecase.file.GetFileUriUseCase
 import mega.privacy.android.domain.usecase.transfers.GetFileNameFromStringUriUseCase
 import mega.privacy.android.navigation.contract.externalcontent.ExternalContentHandler
 import mega.privacy.android.navigation.destination.ExternalImageViewerNavKey
@@ -21,6 +23,7 @@ import javax.inject.Inject
 class ImageExternalContentHandler @Inject constructor(
     private val getFileNameFromStringUriUseCase: GetFileNameFromStringUriUseCase,
     private val copyExternalContentToCacheUseCase: CopyExternalContentToCacheUseCase,
+    private val getFileUriUseCase: GetFileUriUseCase,
 ) : ExternalContentHandler {
 
     override fun canHandle(mimeType: String): Boolean = mimeType.startsWith(IMAGE_MIME_PREFIX)
@@ -39,10 +42,18 @@ class ImageExternalContentHandler @Inject constructor(
             Timber.e(e, "External image: copy failed")
             null
         } ?: return null
+        // The uri is created here, not when the user taps "Save to Cloud Drive", because
+        // FileProvider reads the file system to create it.
+        val copyUri = runCatching {
+            getFileUriUseCase(copy, Constants.AUTHORITY_STRING_FILE_PROVIDER)
+        }.getOrElse {
+            Timber.e(it, "External image: cannot create the uri of the copy")
+            return null
+        }
         return listOf(
             ExternalImageViewerNavKey(
                 localFilePath = copy.absolutePath,
-                contentUri = uri.toString(),
+                copyUri = copyUri,
                 mimeType = mimeType,
             )
         )
