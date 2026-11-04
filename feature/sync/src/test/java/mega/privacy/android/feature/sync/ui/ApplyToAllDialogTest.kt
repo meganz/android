@@ -5,13 +5,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth
+import mega.privacy.android.feature.sync.domain.entity.StalledIssueResolutionAction
+import mega.privacy.android.feature.sync.domain.entity.StalledIssueResolutionActionType
 import mega.privacy.android.feature.sync.ui.views.ApplyToAllDialog
 import mega.privacy.android.feature.sync.ui.views.TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX
 import mega.privacy.android.feature.sync.ui.views.TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX_ROW
@@ -68,7 +80,8 @@ internal class ApplyToAllDialogTest {
             )
         }
 
-        composeTestRule.onNodeWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX)
+        composeTestRule.onAllNodesWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX, useUnmergedTree = true)
+            .onFirst()
             .assertIsDisplayed()
     }
 
@@ -88,7 +101,7 @@ internal class ApplyToAllDialogTest {
             )
         }
 
-        composeTestRule.onNodeWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX_TEXT)
+        composeTestRule.onNodeWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX_TEXT, useUnmergedTree = true)
             .assertIsDisplayed()
     }
 
@@ -179,7 +192,9 @@ internal class ApplyToAllDialogTest {
         }
 
         // Check the checkbox first
-        composeTestRule.onNodeWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX).performClick()
+        composeTestRule.onAllNodesWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX, useUnmergedTree = true)
+            .onFirst()
+            .performClick()
 
         // Then click the choose button
         composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.general_dialog_choose_button))
@@ -322,4 +337,60 @@ internal class ApplyToAllDialogTest {
         composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.general_dialog_choose_button))
             .assertIsDisplayed()
     }
-} 
+
+    @Test
+    fun `test that apply to all is checked when the label is tapped`() {
+        setStatefulDialog()
+
+        composeTestRule.onNodeWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX_TEXT, useUnmergedTree = true)
+            .performClick()
+
+        composeTestRule.onNodeWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX_ROW).assertIsOn()
+    }
+
+    @Test
+    fun `test that confirm calls onApplyToAll when the label was tapped`() {
+        var applyToCurrentCalled = false
+        var applyToAllCalled = false
+        setStatefulDialog(
+            onApplyToCurrent = { applyToCurrentCalled = true },
+            onApplyToAll = { applyToAllCalled = true },
+        )
+
+        composeTestRule.onNodeWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX_TEXT, useUnmergedTree = true)
+            .performClick()
+        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.general_dialog_choose_button))
+            .performClick()
+
+        Truth.assertThat(applyToAllCalled).isTrue()
+        Truth.assertThat(applyToCurrentCalled).isFalse()
+    }
+
+    @Test
+    fun `test that the apply to all row is the only checkbox node when the option is shown`() {
+        setStatefulDialog()
+
+        composeTestRule.onAllNodes(isToggleable()).assertCountEquals(1)
+        composeTestRule.onNodeWithTag(TEST_TAG_APPLY_TO_ALL_DIALOG_CHECKBOX_ROW)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+            .assertIsOff()
+    }
+
+    private fun setStatefulDialog(
+        onApplyToCurrent: () -> Unit = {},
+        onApplyToAll: () -> Unit = {},
+    ) {
+        composeTestRule.setContent {
+            ApplyToAllDialog(
+                fileName = "Camera",
+                selectedAction = StalledIssueResolutionAction(
+                    actionName = "Choose local file",
+                    resolutionActionType = StalledIssueResolutionActionType.CHOOSE_LOCAL_FILE,
+                ),
+                onApplyToCurrent = onApplyToCurrent,
+                onApplyToAll = onApplyToAll,
+                onCancel = {},
+            )
+        }
+    }
+}

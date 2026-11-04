@@ -363,7 +363,7 @@ internal class SyncStalledIssuesViewModelTest {
         val issueA = stalledIssues.first()
         val issueB = issueA.copy(id = "1_4_0")
         val issueC = issueA.copy(id = "1_5_0", issueType = StallIssueType.UploadIssue)
-        val itemA = stalledIssuesUiItems.first()
+        val itemA = stalledIssuesUiItems.first().copy(actions = listOf(resolutionAction))
         val itemB = itemA.copy(id = "1_4_0")
         val itemC = itemA.copy(id = "1_5_0", issueType = StallIssueType.UploadIssue)
         whenever(monitorSyncStalledIssuesBySyncUseCase(givenSyncId)).thenReturn(flow {
@@ -398,6 +398,57 @@ internal class SyncStalledIssuesViewModelTest {
         verify(resolveStalledIssueUseCase, never()).invoke(resolutionAction, issueC)
         verify(resolveStalledIssueUseCase, never()).invoke(resolutionAction, otherSyncIssue)
     }
+
+    @Test
+    fun `test that handleAction does not resolve an issue of the same type when it does not offer the selected resolution`() =
+        runTest {
+            val renameAction = StalledIssueResolutionAction(
+                actionName = "Rename all items",
+                resolutionActionType = StalledIssueResolutionActionType.RENAME_ALL_ITEMS,
+            )
+            val mergeAction = StalledIssueResolutionAction(
+                actionName = "Merge folders",
+                resolutionActionType = StalledIssueResolutionActionType.MERGE_FOLDERS,
+            )
+            val folderClash = stalledIssues.first().copy(
+                id = "1_6_0",
+                issueType = StallIssueType.NamesWouldClashWhenSynced,
+            )
+            val otherFolderClash = folderClash.copy(id = "1_7_0")
+            val fileClash = folderClash.copy(id = "1_8_0")
+            val folderClashItem = stalledIssuesUiItems.first().copy(
+                id = "1_6_0",
+                issueType = StallIssueType.NamesWouldClashWhenSynced,
+                actions = listOf(renameAction, mergeAction),
+            )
+            val otherFolderClashItem = folderClashItem.copy(id = "1_7_0")
+            val fileClashItem = folderClashItem.copy(id = "1_8_0", actions = listOf(renameAction))
+            whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flow {
+                emit(listOf(folderClash, otherFolderClash, fileClash))
+                awaitCancellation()
+            })
+            listOf(
+                folderClash to folderClashItem,
+                otherFolderClash to otherFolderClashItem,
+                fileClash to fileClashItem,
+            ).forEach { (issue, item) ->
+                whenever(stalledIssueItemMapper(issue, emptyList())).thenReturn(item)
+                whenever(stalledIssueItemMapper(item)).thenReturn(issue)
+            }
+            initViewModel()
+
+            underTest.handleAction(
+                SyncListAction.ResolveStalledIssue(
+                    uiItem = folderClashItem,
+                    selectedResolution = mergeAction,
+                    isApplyToAll = true,
+                )
+            )
+
+            verify(resolveStalledIssueUseCase).invoke(mergeAction, folderClash)
+            verify(resolveStalledIssueUseCase).invoke(mergeAction, otherFolderClash)
+            verify(resolveStalledIssueUseCase, never()).invoke(mergeAction, fileClash)
+        }
 
     private suspend fun stubEmptyStalledIssues() {
         whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flow {

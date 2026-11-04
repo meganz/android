@@ -94,8 +94,10 @@ internal class SyncStalledIssuesViewModel @AssistedInject constructor(
                 if (resolveStalledIssueJob?.isActive == true) return
                 resolveStalledIssueJob = viewModelScope.launch {
                     if (action.isApplyToAll) {
-                        val groupedIssues =
-                            _state.value.stalledIssues.filter { it.issueType == action.uiItem.issueType }
+                        val groupedIssues = _state.value.issuesResolvableWith(
+                            action.uiItem,
+                            action.selectedResolution.resolutionActionType,
+                        )
                         val result = groupedIssues.mapAsync { issue ->
                             runCatching {
                                 resolveStalledIssueUseCase(

@@ -282,7 +282,8 @@ fun EntryProviderScope<NavKey>.syncScreens(
                     navigationHandler.remove(key)
                 },
                 onCancel = { navigationHandler.remove(key) },
-                shouldShowApplyToAllOption = state.stalledIssues.size > 1,
+                shouldShowApplyToAllOption =
+                    state.issuesResolvableWith(issue, action.resolutionActionType).size > 1,
             )
         }
     }
