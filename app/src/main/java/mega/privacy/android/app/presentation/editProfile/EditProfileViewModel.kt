@@ -18,8 +18,10 @@ import mega.privacy.android.domain.usecase.MonitorUserUpdates
 import mega.privacy.android.domain.usecase.avatar.GetMyAvatarFileUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserFirstName
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserLastName
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.offline.HasOfflineFilesUseCase
 import mega.privacy.android.domain.usecase.transfers.OngoingTransfersExistUseCase
+import mega.privacy.android.feature_flags.AppFeatures
 import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
@@ -37,7 +39,8 @@ class EditProfileViewModel @Inject constructor(
     private val getCurrentUserLastName: GetCurrentUserLastName,
     private val monitorUserUpdates: MonitorUserUpdates,
     private val hasOfflineFilesUseCase: HasOfflineFilesUseCase,
-    private val ongoingTransfersExistUseCase: OngoingTransfersExistUseCase
+    private val ongoingTransfersExistUseCase: OngoingTransfersExistUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditProfileState())
 
@@ -72,6 +75,7 @@ class EditProfileViewModel @Inject constructor(
         getUserLastName(false)
         checkOfflineFiles()
         checkOngoingTransfers()
+        checkCloudExplorerEnabled()
     }
 
     private fun getUserFistName(forceRefresh: Boolean) = viewModelScope.launch {
@@ -106,6 +110,12 @@ class EditProfileViewModel @Inject constructor(
         runCatching { ongoingTransfersExistUseCase() }
             .onSuccess { _state.update { state -> state.copy(transfersExist = it) } }
             .onFailure { Timber.w("Exception while checking ongoing transfers.", it) }
+    }
+
+    private fun checkCloudExplorerEnabled() = viewModelScope.launch {
+        runCatching { getFeatureFlagValueUseCase(AppFeatures.CloudExplorer) }
+            .onSuccess { _state.update { state -> state.copy(isCloudExplorerEnabled = it) } }
+            .onFailure { Timber.w("Exception while checking the cloud explorer feature flag.", it) }
     }
 
 

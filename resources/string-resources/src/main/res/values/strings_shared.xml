@@ -2656,6 +2656,10 @@
     <string name="cloud_explorer_choose_folder_title">Choose folder</string>
     <!-- Button for the cloud explorer screen, in folder picker mode, to confirm the usage of the chosen folder -->
     <string name="cloud_explorer_use_this_folder_button">Use this folder</string>
+    <!-- Title for the cloud explorer screen when the user chooses an image from the Cloud drive to set as the profile picture -->
+    <string name="cloud_explorer_choose_picture_title">Choose picture</string>
+    <!-- Option of the bottom sheet to change the profile picture by choosing an image from the Cloud drive -->
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Choose from Cloud drive</string>
     <!-- General transfer error shown when there is not enough local space on the device and it is required for the action -->
     <string name="general_transfer_error_not_enough_free_space">Not enough free space on your device</string>
     <!-- General transfer error shown when a transfer begins, whether upload or download, and the file or node is unavailable for an unknown reason -->

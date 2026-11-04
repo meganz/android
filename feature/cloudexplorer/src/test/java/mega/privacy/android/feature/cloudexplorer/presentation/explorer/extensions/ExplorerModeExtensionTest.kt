@@ -20,6 +20,7 @@ internal class ExplorerModeExtensionTest {
                 sharedR.string.cloud_explorer_select_destination_title,
                 sharedR.string.cloud_explorer_choose_folder_title,
                 sharedR.string.home_pinned_choose_files_and_folders,
+                sharedR.string.cloud_explorer_choose_picture_title,
             )
         }
     }
@@ -89,6 +90,10 @@ internal class ExplorerModeExtensionTest {
                 ExplorerMode.PinToHome,
                 sharedR.string.home_pinned_choose_files_and_folders,
             ),
+            Arguments.of(
+                ExplorerMode.SelectProfilePicture,
+                sharedR.string.cloud_explorer_choose_picture_title,
+            ),
         )
 
         @JvmStatic
@@ -118,6 +123,10 @@ internal class ExplorerModeExtensionTest {
             Arguments.of(
                 ExplorerMode.PinToHome,
                 sharedR.string.home_pinned_pin_button,
+            ),
+            Arguments.of(
+                ExplorerMode.SelectProfilePicture,
+                sharedR.string.general_dialog_choose_button,
             ),
         )
     }

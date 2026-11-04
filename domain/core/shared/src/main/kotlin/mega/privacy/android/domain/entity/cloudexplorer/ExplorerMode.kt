@@ -11,6 +11,8 @@ package mega.privacy.android.domain.entity.cloudexplorer
  * @property isIncomingAvailable Whether the Incoming Shares tab is available in this mode.
  * @property isChatAvailable Whether the Chat tab is available in this mode.
  * @property isVideoPicker Whether only video files can be selected. Non-video files are shown disabled.
+ * @property isImagePicker Whether the explorer picks one image when the user taps it. GIF files
+ *   and non-image files are shown disabled, and no checkbox or confirm button is shown.
  * @property requiresFullAccessShares Whether incoming shares need full access permission to be
  *   selectable or navigable (e.g. syncing a shared folder requires full access), instead of the
  *   default write permission.
@@ -25,6 +27,7 @@ enum class ExplorerMode(
     val isIncomingAvailable: Boolean,
     val isChatAvailable: Boolean,
     val isVideoPicker: Boolean,
+    val isImagePicker: Boolean = false,
     val requiresFullAccessShares: Boolean = false,
     val allowsFolderSelection: Boolean = false,
     val clearsSelectionOnTabChange: Boolean = false,
@@ -142,5 +145,14 @@ enum class ExplorerMode(
         isVideoPicker = false,
         allowsFolderSelection = true,
         clearsSelectionOnTabChange = true,
+    ),
+
+    /** Select one image to set as the profile picture. */
+    SelectProfilePicture(
+        isFolderPicker = false,
+        isIncomingAvailable = false,
+        isChatAvailable = false,
+        isVideoPicker = false,
+        isImagePicker = true,
     ),
 }

@@ -20,12 +20,16 @@ import mega.privacy.android.domain.usecase.MonitorUserUpdates
 import mega.privacy.android.domain.usecase.avatar.GetMyAvatarFileUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserFirstName
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserLastName
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.offline.HasOfflineFilesUseCase
 import mega.privacy.android.domain.usecase.transfers.OngoingTransfersExistUseCase
+import mega.privacy.android.feature_flags.AppFeatures
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -43,6 +47,7 @@ internal class EditProfileViewModelTest {
     private val getMyAvatarFileUseCase = mock<GetMyAvatarFileUseCase>()
     private val hasOfflineFilesUseCase = mock<HasOfflineFilesUseCase>()
     private val ongoingTransfersExistUseCase = mock<OngoingTransfersExistUseCase>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val monitorMyAvatarFile = mock<MonitorMyAvatarFile>()
     private val colorMyAvatar = Color.RED
     private val monitorMyAvatarFileFlow = MutableSharedFlow<File?>()
@@ -68,6 +73,9 @@ internal class EditProfileViewModelTest {
         }
         ongoingTransfersExistUseCase.stub {
             on { invoke() }.doReturn(false)
+        }
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(AppFeatures.CloudExplorer) }.doReturn(false)
         }
         // Set up monitorUserUpdates mock
         userUpdates = Channel()
@@ -99,7 +107,8 @@ internal class EditProfileViewModelTest {
             getCurrentUserLastName = testGetCurrentUserLastName,
             monitorUserUpdates = monitorUserUpdates,
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
-            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase
+            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         )
     }
 
@@ -200,6 +209,20 @@ internal class EditProfileViewModelTest {
         }
     }
 
+    @ParameterizedTest(name = "flag enabled: {0}")
+    @ValueSource(booleans = [true, false])
+    internal fun `test that isCloudExplorerEnabled matches the cloud explorer feature flag`(
+        isEnabled: Boolean,
+    ) = runTest {
+        whenever(getFeatureFlagValueUseCase(AppFeatures.CloudExplorer)).thenReturn(isEnabled)
+
+        val testViewModel = createViewModel()
+
+        testViewModel.state.test {
+            assertThat(awaitItem().isCloudExplorerEnabled).isEqualTo(isEnabled)
+        }
+    }
+
     @Test
     internal fun `test that first name returns correctly from use case`() = runTest {
         val expectedFirstName = "John"
@@ -216,7 +239,8 @@ internal class EditProfileViewModelTest {
             getCurrentUserLastName = getCurrentUserLastName,
             monitorUserUpdates = monitorUserUpdates,
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
-            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase
+            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         )
 
         val result = testViewModel.getFirstName()
@@ -251,7 +275,8 @@ internal class EditProfileViewModelTest {
             getCurrentUserLastName = getCurrentUserLastName,
             monitorUserUpdates = monitorUserUpdates,
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
-            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase
+            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         )
 
         val result = testViewModel.getFirstName()
@@ -284,7 +309,8 @@ internal class EditProfileViewModelTest {
             getCurrentUserLastName = getCurrentUserLastName,
             monitorUserUpdates = monitorUserUpdates,
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
-            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase
+            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         )
 
         val result = testViewModel.getFirstName()
@@ -318,7 +344,8 @@ internal class EditProfileViewModelTest {
             getCurrentUserLastName = getCurrentUserLastName,
             monitorUserUpdates = monitorUserUpdates,
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
-            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase
+            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         )
 
         val result = testViewModel.getFirstName()
@@ -356,7 +383,8 @@ internal class EditProfileViewModelTest {
             getCurrentUserLastName = getCurrentUserLastName,
             monitorUserUpdates = monitorUserUpdates,
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
-            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase
+            ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         )
 
         val result = testViewModel.getFirstName()

@@ -45,6 +45,7 @@ internal fun TabsScope.CloudExplorerTab(
     isFileSelectionEnabled: Boolean,
     disabledNodeIds: Set<NodeId>,
     videosOnly: Boolean,
+    imagesOnly: Boolean = false,
     restrictedNodeIds: Set<NodeId> = emptySet(),
     onRestrictedNodeClick: (NodeId) -> Unit = {},
     allowsFolderSelection: Boolean = false,
@@ -56,11 +57,13 @@ internal fun TabsScope.CloudExplorerTab(
         }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val signal = remember(
-        uiState, isFileSelectionEnabled, disabledNodeIds, videosOnly, allowsFolderSelection,
+        uiState, isFileSelectionEnabled, disabledNodeIds, videosOnly, imagesOnly,
+        allowsFolderSelection,
     ) {
         uiState.toTabSignal(
             disabledNodeIds = disabledNodeIds,
             videosOnly = videosOnly,
+            imagesOnly = imagesOnly,
             isFileSelectionEnabled = isFileSelectionEnabled,
             allowsFolderSelection = allowsFolderSelection,
         )
@@ -82,6 +85,7 @@ internal fun TabsScope.CloudExplorerTab(
                 nodeSelectionState = selectionState,
                 isFileSelectionEnabled = isFileSelectionEnabled,
                 videosOnly = videosOnly,
+                imagesOnly = imagesOnly,
                 disabledNodeIds = disabledNodeIds,
                 onFolderClick = navigateToFolder(
                     nodeSourceType = nodeSourceType,
@@ -118,6 +122,7 @@ internal fun TabsScope.CloudExplorerTab(
                 isSelectionModeEnabled = isFileSelectionEnabled,
                 disabledNodeIds = disabledNodeIds,
                 videosOnly = videosOnly,
+                imagesOnly = imagesOnly,
                 restrictedNodeIds = restrictedNodeIds,
                 onRestrictedNodeClick = onRestrictedNodeClick,
                 allowsFolderSelection = allowsFolderSelection,

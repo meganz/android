@@ -38,6 +38,14 @@ class PhotoBottomSheetDialogFragment : BaseBottomSheetDialogFragment() {
             setStateBottomSheetBehaviorHidden()
         }
 
+        binding.choosePhotoFromCloudDriveAction.apply {
+            isVisible = editProfileViewModel.state.value.isCloudExplorerEnabled
+            setOnClickListener {
+                callback.choosePhotoFromCloudDrive()
+                setStateBottomSheetBehaviorHidden()
+            }
+        }
+
         binding.deletePictureAction.apply {
             isVisible = editProfileViewModel.existsMyAvatar()
 
@@ -59,6 +67,7 @@ class PhotoBottomSheetDialogFragment : BaseBottomSheetDialogFragment() {
     interface PhotoCallback {
         fun capturePhoto()
         fun choosePhoto()
+        fun choosePhotoFromCloudDrive()
         fun deletePhoto()
     }
 }

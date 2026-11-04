@@ -44,6 +44,7 @@ sealed interface NodeExplorerUiState {
 internal fun NodeExplorerUiState.toTabSignal(
     disabledNodeIds: Set<NodeId> = emptySet(),
     videosOnly: Boolean = false,
+    imagesOnly: Boolean = false,
     isFileSelectionEnabled: Boolean = false,
     allowsFolderSelection: Boolean = false,
 ): TabSignal =
@@ -58,6 +59,7 @@ internal fun NodeExplorerUiState.toTabSignal(
                     items = visibleNodeItems(items, showHiddenNodes, isHiddenNodesEnabled),
                     disabledNodeIds = disabledNodeIds,
                     videosOnly = videosOnly,
+                    imagesOnly = imagesOnly,
                     allowsFolderSelection = allowsFolderSelection,
                 )
             } else emptySet(),

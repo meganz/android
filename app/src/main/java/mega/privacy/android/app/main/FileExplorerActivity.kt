@@ -151,6 +151,7 @@ import mega.privacy.android.navigation.destination.ImportResult
 import mega.privacy.android.navigation.destination.MoveNavKey
 import mega.privacy.android.navigation.destination.MoveResult
 import mega.privacy.android.navigation.destination.SelectCUFolderNavKey
+import mega.privacy.android.navigation.destination.SelectProfilePictureNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToChatNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.UploadScannedDocumentNavKey
@@ -957,6 +958,8 @@ class FileExplorerActivity : PasscodeActivity(), MegaRequestListenerInterface,
         ACTION_MULTISELECT_FILE ->
             ShareFilesToChatNavKey(chatId = MegaChatApiJava.MEGACHAT_INVALID_HANDLE)
 
+        ACTION_CHOOSE_PROFILE_PICTURE -> SelectProfilePictureNavKey
+
         ACTION_UPLOAD_SCAN_TO_CLOUD ->
             IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
                 ?.let { uri ->
@@ -1051,6 +1054,12 @@ class FileExplorerActivity : PasscodeActivity(), MegaRequestListenerInterface,
                     Constants.SELECTED_CONTACTS,
                     intent.getStringArrayListExtra(Constants.SELECTED_CONTACTS),
                 )
+            })
+            finishAndRemoveTask()
+        }
+        collectCloudExplorerResult<NodeId>(SelectProfilePictureNavKey.RESULT) { nodeId ->
+            setResult(RESULT_OK, Intent().apply {
+                putExtra(Constants.NODE_HANDLES, longArrayOf(nodeId.longValue))
             })
             finishAndRemoveTask()
         }
@@ -3219,6 +3228,11 @@ class FileExplorerActivity : PasscodeActivity(), MegaRequestListenerInterface,
          */
         @JvmField
         var ACTION_MULTISELECT_FILE = "ACTION_MULTISELECT_FILE"
+
+        /**
+         * Intent action for choosing an image to set as the profile picture.
+         */
+        const val ACTION_CHOOSE_PROFILE_PICTURE = "ACTION_CHOOSE_PROFILE_PICTURE"
 
         /**
          * Intent action for uploading to chat.

@@ -22,6 +22,7 @@ internal fun FavouritesExplorerSearchContent(
     nodeSelectionState: NodeSelectionState,
     isFileSelectionEnabled: Boolean,
     videosOnly: Boolean,
+    imagesOnly: Boolean = false,
     disabledNodeIds: Set<NodeId>,
     onFolderClick: (NodeId) -> Unit,
     recentSearchesEnabled: Boolean,
@@ -53,6 +54,7 @@ internal fun FavouritesExplorerSearchContent(
         isSelectionModeEnabled = isFileSelectionEnabled,
         disabledNodeIds = disabledNodeIds,
         videosOnly = videosOnly,
+        imagesOnly = imagesOnly,
         emptyView = { SearchResultsEmptyView() },
         modifier = modifier,
     )

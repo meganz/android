@@ -10,6 +10,7 @@ import java.io.File
  * @property lastName
  * @property offlineFilesExist
  * @property transfersExist
+ * @property isCloudExplorerEnabled True when the user can choose the profile picture from the Cloud drive
  */
 data class EditProfileState(
     val avatarFile: File? = null,
@@ -19,4 +20,5 @@ data class EditProfileState(
     val lastName: String = "",
     val offlineFilesExist: Boolean = false,
     val transfersExist: Boolean = false,
+    val isCloudExplorerEnabled: Boolean = false,
 )

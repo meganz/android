@@ -29,6 +29,7 @@ val ExplorerMode.titleStringId: Int
             -> sharedR.string.video_section_video_selected_top_bar_title
 
         ExplorerMode.PinToHome -> sharedR.string.home_pinned_choose_files_and_folders
+        ExplorerMode.SelectProfilePicture -> sharedR.string.cloud_explorer_choose_picture_title
 
         ExplorerMode.SelectCUFolder,
         ExplorerMode.SelectSyncFolder,
@@ -64,6 +65,7 @@ val ExplorerMode.actionStringId: Int
 
         ExplorerMode.AddVideosToPlaylist -> sharedR.string.video_to_playlist_add_button
         ExplorerMode.PinToHome -> sharedR.string.home_pinned_pin_button
+        ExplorerMode.SelectProfilePicture -> sharedR.string.general_dialog_choose_button
     }
 
 /**

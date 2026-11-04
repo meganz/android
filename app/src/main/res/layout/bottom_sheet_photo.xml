@@ -23,6 +23,13 @@
             android:text="@string/choose_photo_avatar_panel"
             app:drawableStartCompat="@drawable/ic_image_03_medium_thin_outline" />
 
+        <TextView
+            android:id="@+id/choose_photo_from_cloud_drive_action"
+            style="@style/BottomSheetOption"
+            android:text="@string/edit_profile_choose_picture_from_cloud_drive_option"
+            android:visibility="gone"
+            app:drawableStartCompat="@drawable/ic_cloud" />
+
         <include
             android:id="@+id/delete_separator"
             layout="@layout/view_linear_layout_separator_72" />

@@ -65,6 +65,7 @@ internal fun FavouritesExplorerContent(
     isSelectionModeEnabled: Boolean = false,
     disabledNodeIds: Set<NodeId> = emptySet(),
     videosOnly: Boolean = false,
+    imagesOnly: Boolean = false,
     allowsFolderSelection: Boolean = false,
     restrictedNodeIds: Set<NodeId> = emptySet(),
     onRestrictedNodeClick: (NodeId) -> Unit = {},
@@ -87,6 +88,7 @@ internal fun FavouritesExplorerContent(
                 selectionState = selectionState,
                 disabledNodeIds = disabledNodeIds,
                 videosOnly = videosOnly,
+                imagesOnly = imagesOnly,
                 isSelectionModeEnabled = isSelectionModeEnabled,
                 onFolderClick = onFolderClick,
                 restrictedNodeIds = restrictedNodeIds,
@@ -105,6 +107,7 @@ internal fun FavouritesExplorerContent(
                         isSelectionModeEnabled = isSelectionModeEnabled,
                         isHiddenNodesEnabled = uiState.isHiddenNodesEnabled,
                         videosOnly = videosOnly,
+                        imagesOnly = imagesOnly,
                         disabledNodeIds = disabledNodeIds,
                         restrictedNodeIds = restrictedNodeIds,
                         allowsFolderSelection = allowsFolderSelection,
@@ -119,6 +122,7 @@ internal fun FavouritesExplorerContent(
                         isSelectionModeEnabled = isSelectionModeEnabled,
                         isHiddenNodesEnabled = uiState.isHiddenNodesEnabled,
                         videosOnly = videosOnly,
+                        imagesOnly = imagesOnly,
                         disabledNodeIds = disabledNodeIds,
                         restrictedNodeIds = restrictedNodeIds,
                         onItemClicked = { onItemClicked(it) },
@@ -167,6 +171,7 @@ internal fun TabsScope.FavouritesExplorerTab(
     restrictedNodeIds: Set<NodeId> = emptySet(),
     onRestrictedNodeClick: (NodeId) -> Unit = {},
     maxSelectableCount: Int? = null,
+    imagesOnly: Boolean = false,
 ) {
     val viewModel =
         hiltViewModel<FavouritesExplorerViewModel, FavouritesExplorerViewModel.Factory> { factory ->
@@ -176,11 +181,12 @@ internal fun TabsScope.FavouritesExplorerTab(
         }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val signal = remember(
-        uiState, isSelectionModeEnabled, disabledNodeIds, videosOnly, explorerMode,
+        uiState, isSelectionModeEnabled, disabledNodeIds, videosOnly, imagesOnly, explorerMode,
     ) {
         uiState.toTabSignal(
             disabledNodeIds = disabledNodeIds,
             videosOnly = videosOnly,
+            imagesOnly = imagesOnly,
             isFileSelectionEnabled = isSelectionModeEnabled,
             allowsFolderSelection = explorerMode.allowsFolderSelection,
         )
@@ -203,6 +209,7 @@ internal fun TabsScope.FavouritesExplorerTab(
                 nodeSelectionState = selectionState,
                 isFileSelectionEnabled = isSelectionModeEnabled,
                 videosOnly = videosOnly,
+                imagesOnly = imagesOnly,
                 disabledNodeIds = disabledNodeIds,
                 onFolderClick = navigateToFolder(
                     nodeSourceType = NodeSourceType.FAVOURITES,
@@ -238,6 +245,7 @@ internal fun TabsScope.FavouritesExplorerTab(
                 isSelectionModeEnabled = isSelectionModeEnabled,
                 disabledNodeIds = disabledNodeIds,
                 videosOnly = videosOnly,
+                imagesOnly = imagesOnly,
                 allowsFolderSelection = explorerMode.allowsFolderSelection,
                 restrictedNodeIds = restrictedNodeIds,
                 onRestrictedNodeClick = onRestrictedNodeClick,

@@ -175,6 +175,12 @@ internal fun ExplorerScreen(
     }
 
     LaunchedEffect(selectedTabIndex) { viewModel.onTabSelected(selectedTabIndex) }
+    LaunchedEffect(selection.selectedNodeIds) {
+        if (explorerMode.isImagePicker && selection.selectedNodeIds.isNotEmpty()) {
+            onFilesPicked(selection.selectedNodeIds.toList())
+            selection.deselectAll()
+        }
+    }
 
     EventEffect(
         event = uiState.noConnectionEvent,
@@ -276,7 +282,10 @@ internal fun ExplorerScreen(
                             )
                         }
                         // Select all would overshoot a selection limit, so it is hidden under one.
-                        if (!explorerMode.isFolderPicker && maxSelectableCount == null) {
+                        if (!explorerMode.isFolderPicker
+                            && !explorerMode.isImagePicker
+                            && maxSelectableCount == null
+                        ) {
                             when {
                                 selection.isSelecting ->
                                     add(MenuActionWithClick(CommonMenuAction.Selecting) {})
@@ -311,7 +320,7 @@ internal fun ExplorerScreen(
             }
         },
         bottomBar = {
-            if (!uiState.isLoading && (!showSearch || hasSelection)) {
+            if (!uiState.isLoading && !explorerMode.isImagePicker && (!showSearch || hasSelection)) {
                 InlineAnchoredButtonGroup(
                     modifier = Modifier.testTag(ACTION_BUTTONS_VIEW_TAG),
                     buttonGroup = listOf(
@@ -416,6 +425,7 @@ internal fun ExplorerScreen(
                     isFileSelectionEnabled = !explorerMode.isFolderPicker,
                     disabledNodeIds = disabledNodeIds,
                     videosOnly = explorerMode.isVideoPicker,
+                    imagesOnly = explorerMode.isImagePicker,
                     restrictedNodeIds = restrictedNodeIds,
                     onRestrictedNodeClick = onRestrictedNodeClick,
                     allowsFolderSelection = explorerMode.allowsFolderSelection,
@@ -456,6 +466,7 @@ internal fun ExplorerScreen(
                         isSelectionModeEnabled = !explorerMode.isFolderPicker,
                         disabledNodeIds = disabledNodeIds,
                         videosOnly = explorerMode.isVideoPicker,
+                        imagesOnly = explorerMode.isImagePicker,
                         restrictedNodeIds = restrictedNodeIds,
                         onRestrictedNodeClick = onRestrictedNodeClick,
                         maxSelectableCount = maxSelectableCount,

@@ -78,6 +78,11 @@ data class PinToHomeNavKey(val pinnedNodeIds: List<NodeId>) : ExplorerNavKey {
 }
 
 @Serializable
+data object SelectProfilePictureNavKey : ExplorerNavKey {
+    const val RESULT = "SelectProfilePictureNavKey::result"
+}
+
+@Serializable
 data object SelectSyncFolderNavKey : ExplorerNavKey
 
 @Serializable

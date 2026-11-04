@@ -35,6 +35,7 @@ import mega.privacy.android.domain.entity.account.AccountSubscriptionDetail
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
 import mega.privacy.android.domain.entity.billing.PaymentMethodFlags
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.transfer.UsedTransferStatus
 import mega.privacy.android.domain.entity.user.UserChanges
 import mega.privacy.android.domain.entity.user.UserId
@@ -73,6 +74,7 @@ import mega.privacy.android.domain.usecase.billing.GetPaymentMethodUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import mega.privacy.android.domain.usecase.file.GetFileVersionsOption
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
+import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
 import mega.privacy.android.domain.usecase.transfers.GetUsedTransferStatusUseCase
 import mega.privacy.android.domain.usecase.verification.MonitorVerificationStatusUseCase
 import mega.privacy.android.domain.usecase.verification.ResetSMSVerifiedPhoneNumberUseCase
@@ -92,6 +94,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.util.stream.Stream
 import kotlin.random.Random
@@ -142,6 +145,7 @@ internal class MyAccountViewModelTest {
     private val snackBarHandler: SnackBarHandler = mock()
     private val getBusinessStatusUseCase: GetBusinessStatusUseCase = mock()
     private val getUsedTransferStatusUseCase: GetUsedTransferStatusUseCase = mock()
+    private val getPreviewUseCase: GetPreviewUseCase = mock()
     private val accountDetailFlow = MutableStateFlow(AccountDetail())
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase = mock()
 
@@ -235,6 +239,7 @@ internal class MyAccountViewModelTest {
             monitorAccountDetailUseCase = monitorAccountDetailUseCase,
             monitorStorageStateUseCase = monitorStorageStateUseCase,
             getUsedTransferStatusUseCase = getUsedTransferStatusUseCase,
+            getPreviewUseCase = getPreviewUseCase,
             monitorMyAccountUpdateUseCase = monitorMyAccountUpdateUseCase,
         )
     }
@@ -916,6 +921,30 @@ internal class MyAccountViewModelTest {
         )
     )
 
+    @Test
+    fun `test that handleAvatarChange gets the preview of the selected node`() = runTest {
+        val nodeId = NodeId(1L)
+        val node = mock<TypedFileNode>()
+        whenever(getNodeByIdUseCase(nodeId)).thenReturn(node)
+        whenever(getPreviewUseCase(node)).thenReturn(null)
+
+        underTest.handleAvatarChange(nodeId)
+
+        verify(getPreviewUseCase).invoke(node)
+        verifyNoInteractions(setAvatarUseCase)
+    }
+
+    @Test
+    fun `test that handleAvatarChange does not set the avatar when the node is not found`() =
+        runTest {
+            val nodeId = NodeId(1L)
+            whenever(getNodeByIdUseCase(nodeId)).thenReturn(null)
+
+            underTest.handleAvatarChange(nodeId)
+
+            verifyNoInteractions(getPreviewUseCase, setAvatarUseCase)
+        }
+
     @AfterEach
     fun resetMocks() {
         Dispatchers.resetMain()
@@ -957,6 +986,7 @@ internal class MyAccountViewModelTest {
             getBusinessStatusUseCase,
             monitorAccountDetailUseCase,
             getUsedTransferStatusUseCase,
+            getPreviewUseCase,
         )
     }
 }

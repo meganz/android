@@ -65,6 +65,7 @@ import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.AccountLevelDetail
 import mega.privacy.android.domain.entity.account.AccountStorageDetail
 import mega.privacy.android.domain.entity.account.AccountTransferDetail
+import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.transfer.UsedTransferStatus
 import mega.privacy.android.domain.entity.user.UserChanges
@@ -106,6 +107,7 @@ import mega.privacy.android.domain.usecase.billing.GetPaymentMethodUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import mega.privacy.android.domain.usecase.file.GetFileVersionsOption
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
+import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
 import mega.privacy.android.domain.usecase.transfers.GetUsedTransferStatusUseCase
 import mega.privacy.android.domain.usecase.verification.MonitorVerificationStatusUseCase
 import mega.privacy.android.domain.usecase.verification.ResetSMSVerifiedPhoneNumberUseCase
@@ -196,6 +198,7 @@ class MyAccountViewModel @Inject constructor(
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
     private val monitorStorageStateUseCase: MonitorStorageStateUseCase,
     private val getUsedTransferStatusUseCase: GetUsedTransferStatusUseCase,
+    private val getPreviewUseCase: GetPreviewUseCase,
     monitorMyAccountUpdateUseCase: MonitorMyAccountUpdateUseCase,
 ) : ViewModel() {
 
@@ -745,6 +748,26 @@ class MyAccountViewModel @Inject constructor(
                     }
                 }
             }.onFailure {
+                showResult(context.getString(R.string.error_changing_user_avatar_image_not_available))
+            }
+        }
+    }
+
+    /**
+     * Sets the avatar to the image node [nodeId] from the Cloud drive. The function uses the preview
+     * of the image, because the preview is much smaller than the original file and still larger than
+     * the avatar.
+     *
+     * @param nodeId Id of the image node to be set as avatar.
+     */
+    fun handleAvatarChange(nodeId: NodeId) {
+        viewModelScope.launch {
+            runCatching {
+                val node = requireNotNull(getNodeByIdUseCase(nodeId))
+                val preview = requireNotNull(getPreviewUseCase(node))
+                withContext(ioDispatcher) { addProfileAvatar(preview.absolutePath) }
+            }.onFailure {
+                Timber.e(it, "Error setting the avatar from a Cloud drive image")
                 showResult(context.getString(R.string.error_changing_user_avatar_image_not_available))
             }
         }

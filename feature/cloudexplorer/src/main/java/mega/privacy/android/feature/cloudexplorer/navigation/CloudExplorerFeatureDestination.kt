@@ -46,6 +46,7 @@ import mega.privacy.android.navigation.destination.MoveResult
 import mega.privacy.android.navigation.destination.NodesExplorerNavKey
 import mega.privacy.android.navigation.destination.PinToHomeNavKey
 import mega.privacy.android.navigation.destination.SelectCUFolderNavKey
+import mega.privacy.android.navigation.destination.SelectProfilePictureNavKey
 import mega.privacy.android.navigation.destination.SelectStopBackupDestinationNavKey
 import mega.privacy.android.navigation.destination.SelectSyncFolderNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToChatNavKey
@@ -177,6 +178,22 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                     navigationHandler.remove(key)
                 },
             )
+            val onProfilePicturePicked: (List<NodeId>) -> Unit = { nodeIds ->
+                nodeIds.firstOrNull()?.let {
+                    navigationHandler.returnResult(SelectProfilePictureNavKey.RESULT, it)
+                }
+            }
+            nodePickerDestination<SelectProfilePictureNavKey>(
+                explorerMode = ExplorerMode.SelectProfilePicture,
+                onNavigateBack = navigationHandler::remove,
+                onNavigate = navigationHandler::navigate,
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
+                onFilesPicked = { key, nodeIds ->
+                    onProfilePicturePicked(nodeIds)
+                    navigationHandler.remove(key)
+                },
+            )
             nodePickerDestination<SelectSyncFolderNavKey>(
                 explorerMode = ExplorerMode.SelectSyncFolder,
                 onNavigateBack = navigationHandler::remove,
@@ -204,6 +221,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onFilesPicked = onFilesPicked,
                 onVideosPicked = onVideosPicked,
                 onPinnedItemsPicked = onPinnedItemsPicked,
+                onProfilePicturePicked = onProfilePicturePicked,
                 monitorResult = navigationHandler::monitorResult,
                 clearResult = navigationHandler::clearResult,
             )
@@ -401,6 +419,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         onFilesPicked: (List<NodeId>) -> Unit,
         onVideosPicked: (List<NodeId>) -> Unit,
         onPinnedItemsPicked: (List<NodeId>) -> Unit,
+        onProfilePicturePicked: (List<NodeId>) -> Unit,
         monitorResult: (String) -> Flow<Any?>,
         clearResult: (String) -> Unit,
     ) {
@@ -431,6 +450,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
             val onFilesPickedForKey: (List<NodeId>) -> Unit = when (key.startNavKey) {
                 is AddVideoToPlaylistNavKey -> onVideosPicked
                 is PinToHomeNavKey -> onPinnedItemsPicked
+                SelectProfilePictureNavKey -> onProfilePicturePicked
                 else -> onFilesPicked
             }
             val shareTextFile = (key.startNavKey as? ShareTextToMegaNavKey)?.let { startNavKey ->

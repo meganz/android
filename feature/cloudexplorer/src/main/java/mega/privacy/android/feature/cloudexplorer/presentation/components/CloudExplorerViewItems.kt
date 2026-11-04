@@ -6,6 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
+import mega.privacy.android.domain.entity.GifFileTypeInfo
+import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.NodeLabel
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
@@ -127,8 +129,9 @@ internal fun CloudExplorerGridViewItem(
 
 /**
  * List row for a browsed node, shared by the cloud-drive and favourites sources. Pre-added nodes
- * ([disabledNodeIds]) render checked-but-disabled, and in video-only mode non-video files are
- * disabled. [showLink] is opted into per source.
+ * ([disabledNodeIds]) render checked-but-disabled, and in video-only or image-only mode files of
+ * other types are disabled. Image-only mode shows no checkbox, because a tap picks the image.
+ * [showLink] is opted into per source.
  */
 @Composable
 internal fun ExplorerNodeListItem(
@@ -137,6 +140,7 @@ internal fun ExplorerNodeListItem(
     isSelectionModeEnabled: Boolean,
     isHiddenNodesEnabled: Boolean,
     videosOnly: Boolean,
+    imagesOnly: Boolean = false,
     disabledNodeIds: Set<NodeId>,
     onItemClicked: () -> Unit,
     showLink: Boolean = false,
@@ -145,7 +149,7 @@ internal fun ExplorerNodeListItem(
     onSelectionCheckedChange: ((Boolean) -> Unit)? = null,
 ) {
     val isAlreadyAdded = item.id in disabledNodeIds
-    val isUnsupportedFile = videosOnly && !item.isFolderNode && !item.isVideoNode
+    val isUnsupportedFile = !item.isFolderNode && item.isRejectedFile(videosOnly, imagesOnly)
     val isRestricted = item.id in restrictedNodeIds
     val isDisabled = isAlreadyAdded || isUnsupportedFile || isRestricted
     val isSelectable =
@@ -158,7 +162,7 @@ internal fun ExplorerNodeListItem(
         tags = item.tags,
         thumbnailData = item.thumbnailData,
         isSelected = isSelected || isAlreadyAdded,
-        isInSelectionMode = isSelectionModeEnabled && isSelectable,
+        isInSelectionMode = isSelectionModeEnabled && isSelectable && !imagesOnly,
         showIsVerified = item.showIsVerified,
         isTakenDown = item.isTakenDown,
         label = item.nodeLabel,
@@ -184,13 +188,14 @@ internal fun ExplorerNodeGridItem(
     isSelectionModeEnabled: Boolean,
     isHiddenNodesEnabled: Boolean,
     videosOnly: Boolean,
+    imagesOnly: Boolean = false,
     disabledNodeIds: Set<NodeId>,
     onItemClicked: () -> Unit,
     showLink: Boolean = false,
     restrictedNodeIds: Set<NodeId> = emptySet(),
 ) {
     val isAlreadyAdded = item.id in disabledNodeIds
-    val isUnsupportedFile = videosOnly && !item.isFolderNode && !item.isVideoNode
+    val isUnsupportedFile = !item.isFolderNode && item.isRejectedFile(videosOnly, imagesOnly)
     val isRestricted = item.id in restrictedNodeIds
     val isDisabled = isAlreadyAdded || isUnsupportedFile || isRestricted
     CloudExplorerGridViewItem(
@@ -200,7 +205,7 @@ internal fun ExplorerNodeGridItem(
         isTakenDown = item.isTakenDown,
         duration = item.duration,
         isSelected = isSelected || isAlreadyAdded,
-        isInSelectionMode = isSelectionModeEnabled && (item.node is FileNode),
+        isInSelectionMode = isSelectionModeEnabled && item.node is FileNode && !imagesOnly,
         isFolderNode = item.isFolderNode,
         isVideoNode = item.isVideoNode,
         onClick = onItemClicked,
@@ -229,29 +234,31 @@ internal fun visibleNodeItems(
 /**
  * Of the already-visible [items], the ids the user can actually select, mirroring
  * [explorerNodeClick]: file nodes that are not pre-added ([disabledNodeIds]) and, in video-only
- * mode, only videos. Drives "select all".
+ * or image-only mode, only videos or images. Drives "select all".
  */
 internal fun selectableNodeIds(
     items: List<NodeViewItem<TypedNode>>,
     disabledNodeIds: Set<NodeId>,
     videosOnly: Boolean,
+    imagesOnly: Boolean = false,
     allowsFolderSelection: Boolean = false,
 ): Set<NodeId> = items.asSequence()
     .filterNot { !allowsFolderSelection && it.isFolderNode }
     .filterNot { it.id in disabledNodeIds }
-    .filter { !videosOnly || it.isVideoNode }
+    .filterNot { it.isRejectedFile(videosOnly, imagesOnly) }
     .map { it.id }
     .toSet()
 
 /**
  * Tap handler shared by the cloud-drive and favourites lists: folders open, pre-added nodes and
- * unsupported (non-video, in video-only mode) files ignore taps, and files toggle selection when
- * selection is enabled.
+ * unsupported (wrong type, in video-only or image-only mode) files ignore taps, and files toggle
+ * selection when selection is enabled.
  */
 internal fun explorerNodeClick(
     selectionState: NodeSelectionState,
     disabledNodeIds: Set<NodeId>,
     videosOnly: Boolean,
+    imagesOnly: Boolean = false,
     isSelectionModeEnabled: Boolean,
     onFolderClick: (NodeId) -> Unit,
     restrictedNodeIds: Set<NodeId> = emptySet(),
@@ -264,8 +271,15 @@ internal fun explorerNodeClick(
 
         item.isFolderNode -> onFolderClick(item.id)
 
-        videosOnly && !item.isVideoNode -> Unit
+        item.isRejectedFile(videosOnly, imagesOnly) -> Unit
 
         isSelectionModeEnabled -> selectionState.toggleSelection(item.id)
     }
 }
+
+private fun NodeViewItem<TypedNode>.isRejectedFile(videosOnly: Boolean, imagesOnly: Boolean) =
+    (videosOnly && !isVideoNode) || (imagesOnly && !isStillImage())
+
+// A GIF cannot be the profile picture, because the profile picture is a still image.
+private fun NodeViewItem<TypedNode>.isStillImage() =
+    (node as? FileNode)?.type.let { it is ImageFileTypeInfo && it !is GifFileTypeInfo }

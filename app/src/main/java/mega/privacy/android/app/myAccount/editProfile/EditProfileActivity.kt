@@ -37,6 +37,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
 import mega.privacy.android.app.activities.PasscodeActivity
+import mega.privacy.android.app.activities.contract.SelectProfilePictureActivityContract
 import mega.privacy.android.app.arch.extensions.collectFlow
 import mega.privacy.android.app.components.AppBarStateChangeListener
 import mega.privacy.android.thirdpartylib.twemoji.EmojiEditText
@@ -138,6 +139,11 @@ class EditProfileActivity : PasscodeActivity(), PhotoBottomSheetDialogFragment.P
     private val selectPhotoLauncher =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             uri?.let { viewModel.handleAvatarChange(it) }
+        }
+
+    private val selectPhotoFromCloudDriveLauncher =
+        registerForActivityResult(SelectProfilePictureActivityContract()) { nodeId ->
+            nodeId?.let { viewModel.handleAvatarChange(it) }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -798,6 +804,10 @@ class EditProfileActivity : PasscodeActivity(), PhotoBottomSheetDialogFragment.P
 
     override fun choosePhoto() {
         selectPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    override fun choosePhotoFromCloudDrive() {
+        selectPhotoFromCloudDriveLauncher.launch(Unit)
     }
 
     override fun deletePhoto() {
