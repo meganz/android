@@ -121,6 +121,7 @@ class AudioPlayerScreenTest {
         // The production configuration. Phase two only changes how the artwork is drawn, which
         // these assertions do not reach, so no case here overrides it.
         isPhaseTwoEnabled: Boolean = false,
+        isInCall: Boolean = false,
         isPodcastMode: Boolean = true,
         onPlayPauseClicked: () -> Unit = {},
         onSeekTo: (Long) -> Unit = {},
@@ -148,6 +149,7 @@ class AudioPlayerScreenTest {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 AudioPlayerScreen(
                     isPhaseTwoEnabled = isPhaseTwoEnabled,
+                    isInCall = isInCall,
                     artworkGlowColor = null,
                     onArtworkLoaded = onArtworkLoaded,
                     uiState = uiState,
@@ -734,6 +736,7 @@ class AudioPlayerScreenTest {
             AudioPlayerScreen(
                 uiState = defaultData(),
                 isPhaseTwoEnabled = false,
+                isInCall = false,
                 artworkGlowColor = null,
                 onArtworkLoaded = {},
                 isPodcastMode = true,
@@ -1022,7 +1025,7 @@ class AudioPlayerScreenTest {
     @Test
     fun `test that onSwipeToNext is called once when the track does not change`() {
         // The state here never changes track, which is what a refused change looks like to the
-        // strip: it asks once, waits, and puts the card back.
+        // strip: it asks once and waits.
         val onSwipeToNext = mock<() -> Unit>()
         setContent(
             uiState = defaultData(nextArtwork = neighbourArtwork()),
@@ -1035,10 +1038,26 @@ class AudioPlayerScreenTest {
         composeTestRule.waitForIdle()
 
         verify(onSwipeToNext, times(1)).invoke()
-        // The strip stays on the card it travelled to while the track has not changed, which is
-        // what a refused request looks like to it. The follow-up that turns the gesture off for
-        // the length of a call changes this assertion to a centred one.
+        // The strip stays on the card it travelled to until the new track arrives.
         assertCurrentArtworkOffCentre()
+    }
+
+    @Test
+    fun `test that the artwork does not move and no track is asked for when a call is ongoing`() {
+        val onSwipeToNext = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(nextArtwork = neighbourArtwork()),
+            isPhaseTwoEnabled = true,
+            isInCall = true,
+            onSwipeToNext = onSwipeToNext,
+        )
+
+        swipeArtwork(-PAST_THRESHOLD)
+        composeTestRule.mainClock.advanceTimeBy(CARD_TRAVEL_SETTLE_MS)
+        composeTestRule.waitForIdle()
+
+        verifyNoInteractions(onSwipeToNext)
+        assertCurrentArtworkCentred()
     }
 
     @Test
@@ -1226,6 +1245,7 @@ class AudioPlayerScreenTest {
             AudioPlayerScreen(
                 uiState = holder.value,
                 isPhaseTwoEnabled = phaseTwoEnabled.value,
+                isInCall = false,
                 isPodcastMode = true,
                 onPlayPauseClicked = {},
                 onSeekTo = {},

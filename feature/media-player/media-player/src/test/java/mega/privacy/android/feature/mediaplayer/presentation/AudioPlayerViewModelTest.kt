@@ -13,6 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -33,6 +34,7 @@ import mega.privacy.android.domain.entity.node.thumbnail.PreviewRequest
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
+import mega.privacy.android.domain.usecase.call.MonitorParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPlaybackInfoUseCase
@@ -101,6 +103,7 @@ class AudioPlayerViewModelTest {
     // ViewModel instance and causes handleSideEffects to fire with stale state.
     private lateinit var gatewayPlayerState: MutableSharedFlow<AudioControllerState>
     private lateinit var nodeUpdates: MutableSharedFlow<NodeUpdate>
+    private lateinit var inCallUpdates: MutableSharedFlow<Boolean>
     private val gateway = mock<AudioMediaControllerGateway>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val artworkGlowColorMapper = mock<ArtworkGlowColorMapper>()
@@ -108,6 +111,8 @@ class AudioPlayerViewModelTest {
     private val monitorNodeUpdatesUseCase = mock<MonitorNodeUpdatesUseCase>()
     private val isNodeInRubbishOrDeletedUseCase = mock<IsNodeInRubbishOrDeletedUseCase>()
     private val isParticipatingInChatCallUseCase = mock<IsParticipatingInChatCallUseCase>()
+    private val monitorParticipatingInChatCallUseCase =
+        mock<MonitorParticipatingInChatCallUseCase>()
     private val setAudioShuffleEnabledUseCase = mock<SetAudioShuffleEnabledUseCase>()
     private val setAudioRepeatModeUseCase = mock<SetAudioRepeatModeUseCase>()
     private val deleteAudioPlaybackInfoUseCase = mock<DeleteAudioPlaybackInfoUseCase>()
@@ -149,6 +154,8 @@ class AudioPlayerViewModelTest {
         whenever(gateway.playerState).thenReturn(gatewayPlayerState)
         nodeUpdates = MutableSharedFlow()
         whenever(monitorNodeUpdatesUseCase()).thenReturn(nodeUpdates)
+        inCallUpdates = MutableSharedFlow(replay = 1)
+        whenever(monitorParticipatingInChatCallUseCase()).thenReturn(inCallUpdates)
         audioResumeEventQueue = AudioResumeEventQueue()
         audioPlayerErrorEventQueue = AudioPlayerErrorEventQueue()
         audioPlaybackRetryState = AudioPlaybackRetryState()
@@ -171,6 +178,7 @@ class AudioPlayerViewModelTest {
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
             isNodeInRubbishOrDeletedUseCase = isNodeInRubbishOrDeletedUseCase,
             isParticipatingInChatCallUseCase = isParticipatingInChatCallUseCase,
+            monitorParticipatingInChatCallUseCase = monitorParticipatingInChatCallUseCase,
             setAudioShuffleEnabledUseCase = setAudioShuffleEnabledUseCase,
             setAudioRepeatModeUseCase = setAudioRepeatModeUseCase,
             deleteAudioPlaybackInfoUseCase = deleteAudioPlaybackInfoUseCase,
@@ -212,6 +220,7 @@ class AudioPlayerViewModelTest {
             monitorNodeUpdatesUseCase,
             isNodeInRubbishOrDeletedUseCase,
             isParticipatingInChatCallUseCase,
+            monitorParticipatingInChatCallUseCase,
             setAudioShuffleEnabledUseCase,
             setAudioRepeatModeUseCase,
             deleteAudioPlaybackInfoUseCase,
@@ -1282,6 +1291,53 @@ class AudioPlayerViewModelTest {
             }
             verify(getFeatureFlagValueUseCase)(ApiFeatures.AudioPlayerPhaseTwo)
         }
+
+    @Test
+    fun `test that isInCall follows the call monitor when the phase two flag is on`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        createUnderTest()
+
+        inCallUpdates.emit(true)
+
+        underTest.isInCall.test {
+            assertThat(expectMostRecentItem()).isTrue()
+
+            inCallUpdates.emit(false)
+            assertThat(awaitItem()).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that isInCall returns to false when the call monitor fails`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        whenever(monitorParticipatingInChatCallUseCase()).thenReturn(
+            flow {
+                emit(true)
+                throw IllegalStateException("monitor failed")
+            }
+        )
+        createUnderTest()
+
+        underTest.isInCall.test {
+            assertThat(expectMostRecentItem()).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that isInCall stays false when the phase two flag is off`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(false)
+        createUnderTest()
+
+        inCallUpdates.emit(true)
+
+        underTest.isInCall.test {
+            assertThat(awaitItem()).isFalse()
+            expectNoEvents()
+        }
+    }
 
     @Test
     fun `test that artworkGlowColor emits the mapped colour when the phase two flag is on`() =

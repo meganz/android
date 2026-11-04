@@ -83,6 +83,8 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
  * @param uiState Current UI state.
  * @param isPhaseTwoEnabled Whether the second phase of the revamped player is on. It gates the
  * artwork scale and the animated queue marker.
+ * @param isInCall Whether a call is ongoing. The player refuses to change track during one, so
+ * the swipe is turned off rather than left to move the artwork to a track that never starts.
  * @param artworkGlowColor Colour taken from the current track's artwork, used to tint the
  * player background. `null` leaves the plain brand gradient.
  * @param onArtworkLoaded Called with the artwork the player drew, or `null` when the track has
@@ -123,6 +125,7 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
 fun AudioPlayerScreen(
     uiState: AudioPlayerUiState,
     isPhaseTwoEnabled: Boolean,
+    isInCall: Boolean,
     artworkGlowColor: Color?,
     onArtworkLoaded: (Bitmap?) -> Unit,
     isPodcastMode: Boolean,
@@ -344,7 +347,8 @@ fun AudioPlayerScreen(
                         // the screen has any player data at all.
                         swipeToChangeTrackEnabled = isPhaseTwoEnabled &&
                                 contentControlsEnabled &&
-                                !overlayOnScreen,
+                                !overlayOnScreen &&
+                                !isInCall,
                         artwork = contentArtwork,
                         previousArtwork = contentPreviousArtwork,
                         nextArtwork = contentNextArtwork,
@@ -632,6 +636,7 @@ private fun AudioPlayerContent(
 private fun PreviewAudioPlayerScreenLoading() {
     AudioPlayerScreen(
         isPhaseTwoEnabled = true,
+        isInCall = false,
         artworkGlowColor = null,
         onArtworkLoaded = {},
         uiState = AudioPlayerUiState.Loading,
@@ -658,6 +663,7 @@ private fun PreviewAudioPlayerScreenLoading() {
 private fun PreviewAudioPlayerScreenPodcastMode() {
     AudioPlayerScreen(
         isPhaseTwoEnabled = true,
+        isInCall = false,
         artworkGlowColor = null,
         onArtworkLoaded = {},
         uiState = AudioPlayerUiState.Data(
@@ -711,6 +717,7 @@ private fun PreviewAudioPlayerScreenPodcastMode() {
 private fun PreviewAudioPlayerScreenMusicMode() {
     AudioPlayerScreen(
         isPhaseTwoEnabled = true,
+        isInCall = false,
         artworkGlowColor = null,
         onArtworkLoaded = {},
         uiState = AudioPlayerUiState.Data(
@@ -764,6 +771,7 @@ private fun PreviewAudioPlayerScreenMusicMode() {
 private fun PreviewAudioPlayerScreenPaused() {
     AudioPlayerScreen(
         isPhaseTwoEnabled = true,
+        isInCall = false,
         artworkGlowColor = null,
         onArtworkLoaded = {},
         uiState = AudioPlayerUiState.Data(

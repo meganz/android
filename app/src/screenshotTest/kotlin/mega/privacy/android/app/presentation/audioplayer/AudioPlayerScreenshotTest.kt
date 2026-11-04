@@ -23,6 +23,7 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                isInCall = false,
                 artworkGlowColor = null,
                 onArtworkLoaded = {},
                 uiState = AudioPlayerUiState.Loading,
@@ -52,6 +53,7 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                isInCall = false,
                 artworkGlowColor = null,
                 onArtworkLoaded = {},
                 uiState = audioData(
@@ -87,6 +89,7 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                isInCall = false,
                 artworkGlowColor = null,
                 onArtworkLoaded = {},
                 uiState = audioData(
@@ -122,6 +125,7 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                isInCall = false,
                 artworkGlowColor = null,
                 onArtworkLoaded = {},
                 uiState = audioData(
@@ -156,6 +160,7 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                isInCall = false,
                 artworkGlowColor = null,
                 onArtworkLoaded = {},
                 uiState = audioData(
@@ -193,6 +198,7 @@ class AudioPlayerScreenshotTest {
         AndroidThemeForPreviews {
             AudioPlayerScreen(
                 isPhaseTwoEnabled = false,
+                isInCall = false,
                 artworkGlowColor = null,
                 onArtworkLoaded = {},
                 uiState = audioData(

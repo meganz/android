@@ -324,12 +324,7 @@ internal fun AudioArtworkCarousel(
                             // The strip is left on the card it travelled to. The offset clears
                             // when the new track arrives, and clears nothing on screen when it
                             // does, because that card is the one the new track draws in the
-                            // centre. A request the player refuses, which it does during a call,
-                            // leaves the neighbour's artwork over the playing track's title until
-                            // the track changes for some other reason. The player does not report
-                            // a refusal to this layer, so nothing here can tell the two apart; a
-                            // follow-up change turns the gesture off for the length of a call,
-                            // which stops the strip from moving at all.
+                            // centre.
                             if (target < 0f) onSwipeLeft() else onSwipeRight()
                         }
                     },

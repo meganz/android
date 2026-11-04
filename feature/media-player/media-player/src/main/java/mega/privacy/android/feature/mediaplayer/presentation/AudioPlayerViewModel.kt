@@ -40,6 +40,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
+import mega.privacy.android.domain.usecase.call.MonitorParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPlaybackInfoUseCase
@@ -114,6 +115,7 @@ class AudioPlayerViewModel @Inject constructor(
     private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase,
     private val isNodeInRubbishOrDeletedUseCase: IsNodeInRubbishOrDeletedUseCase,
     private val isParticipatingInChatCallUseCase: IsParticipatingInChatCallUseCase,
+    private val monitorParticipatingInChatCallUseCase: MonitorParticipatingInChatCallUseCase,
     private val setAudioShuffleEnabledUseCase: SetAudioShuffleEnabledUseCase,
     private val setAudioRepeatModeUseCase: SetAudioRepeatModeUseCase,
     private val deleteAudioPlaybackInfoUseCase: DeleteAudioPlaybackInfoUseCase,
@@ -155,6 +157,15 @@ class AudioPlayerViewModel @Inject constructor(
      * not an option.
      */
     val isPhaseTwoEnabled: StateFlow<Boolean> = _isPhaseTwoEnabled.asStateFlow()
+
+    private val _isInCall = MutableStateFlow(false)
+
+    /**
+     * Whether a call is ongoing, which the screen uses to turn off the swipe that changes
+     * track. Stays false while phase two is off, because the monitor only starts once the
+     * flag has read true.
+     */
+    val isInCall: StateFlow<Boolean> = _isInCall.asStateFlow()
 
     private val _artworkGlowColor = MutableStateFlow<Color?>(null)
 
@@ -521,6 +532,20 @@ class AudioPlayerViewModel @Inject constructor(
             }.onFailure {
                 Timber.e(it, "Failed to read the audio player phase two flag")
             }.getOrDefault(false)
+            if (_isPhaseTwoEnabled.value) observeCallState()
+        }
+    }
+
+    private fun observeCallState() {
+        viewModelScope.launch {
+            monitorParticipatingInChatCallUseCase()
+                .catch {
+                    Timber.e(it, "Failed to monitor ongoing call state")
+                    // Giving up the gesture gate is safe; the transport controls read the call
+                    // state for themselves on every request.
+                    emit(false)
+                }
+                .collect { _isInCall.value = it }
         }
     }
 
