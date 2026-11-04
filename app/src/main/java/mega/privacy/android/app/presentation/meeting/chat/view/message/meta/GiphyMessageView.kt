@@ -1,6 +1,5 @@
 package mega.privacy.android.app.presentation.meeting.chat.view.message.meta
 
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -25,9 +24,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import mega.privacy.android.app.R
 import mega.privacy.android.domain.entity.chat.messages.meta.ChatGifInfo
+import mega.privacy.android.feature.chat.components.message.giphy.giphyDisplaySize
+import mega.privacy.android.feature.chat.components.message.giphy.giphyUrl
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.GiphyMessagePlaceHolder
 import mega.privacy.android.shared.original.core.ui.controls.progressindicator.MegaCircularProgressIndicator
-import timber.log.Timber
 
 
 /**
@@ -52,18 +52,20 @@ fun GiphyMessageView(
     val context = LocalContext.current
 
     with(gifInfo) {
-        val (actualWidth, actualHeight) = calculateGiphyDisplaySize(width, height)
+        val displaySize = giphyDisplaySize(width, height)
+        val actualWidth = displaySize.width.value.toInt()
+        val actualHeight = displaySize.height.value.toInt()
 
         var showPlaceHolder by remember { mutableStateOf(false) }
 
 
         Box(
             modifier = modifier
-                .size(width = actualWidth.dp, height = actualHeight.dp)
+                .size(displaySize)
                 .clip(RoundedCornerShape(12.dp)),
         ) {
             if (autoPlay) {
-                val url = webpSrc?.toGiphyUri()?.toString()
+                val url = giphyUrl(webpSrc)
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .crossfade(true)
@@ -97,55 +99,3 @@ fun GiphyMessageView(
         }
     }
 }
-
-/**
- * Calculates the size in dp at which a giphy is shown in the chat.
- *
- * The dimensions come from the sender's message meta and cannot be trusted, so non-positive
- * values fall back to a square and the height is capped.
- *
- * @param width Width of the giphy.
- * @param height Height of the giphy.
- * @return The display width and height.
- */
-internal fun calculateGiphyDisplaySize(width: Int, height: Int): Pair<Int, Int> {
-    if (width <= 0 || height <= 0) return GIPHY_MAX_WIDTH to GIPHY_MAX_WIDTH
-
-    val displayWidth = minOf(GIPHY_MAX_WIDTH, width)
-    val displayHeight = (displayWidth.toLong() * height / width)
-        .coerceIn(1L, GIPHY_MAX_HEIGHT.toLong())
-        .toInt()
-    return displayWidth to displayHeight
-}
-
-/**
- * Gets the original src of a Giphy by replacing GIPHY_URL to the endpoint.
- *
- * Only sources served by the MEGA Giphy endpoint are accepted.
- *
- * @return The final src with real endpoint, or null if the src does not point to it.
- */
-fun String.toGiphyUri(): Uri? {
-    val url = when {
-        startsWith(GIPHY_URL) ->
-            BASE_URL + removePrefix(GIPHY_URL)
-
-        startsWith(BASE_URL) -> this
-        else -> null
-    }
-    val uri = url?.let { Uri.parse(it) }
-        ?.takeIf { it.scheme == GIPHY_SCHEME && it.host == GIPHY_HOST }
-    if (uri == null) Timber.w("Rejected giphy src: $this")
-    return uri
-}
-
-private const val GIPHY_MAX_WIDTH = 256
-
-// Guards against a sender-supplied height turning one message into a huge bubble. Giphy sends
-// fixed-height renditions of about 200px, so real GIFs never reach this cap.
-private const val GIPHY_MAX_HEIGHT = 1024
-private const val BASE_URL = "https://giphy.mega.nz/"
-private const val GIPHY_URL = "giphy://"
-private const val GIPHY_SCHEME = "https"
-private const val GIPHY_HOST = "giphy.mega.nz"
-

@@ -10,9 +10,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import mega.privacy.android.app.activities.GiphyPickerActivity.Companion.GIF_DATA
 import mega.privacy.android.app.objects.GifData
 import mega.privacy.android.app.presentation.container.SharedAppContainer
-import mega.privacy.android.app.presentation.meeting.chat.view.message.meta.toGiphyUri
 import mega.privacy.android.app.utils.Constants.ACTION_PREVIEW_GIPHY
 import mega.privacy.android.domain.entity.ThemeMode
+import mega.privacy.android.feature.chat.components.message.giphy.giphyUrl
 import mega.privacy.android.feature.chat.giphy.view.GiphyViewerScreen
 
 /**
@@ -42,7 +42,7 @@ class GiphyViewerActivity : FragmentActivity() {
                 useLegacyStatusBarColor = false,
             ) {
                 GiphyViewerScreen(
-                    imageUrl = gifData?.webpUrl?.toGiphyUri()?.toString(),
+                    imageUrl = giphyUrl(gifData?.webpUrl),
                     title = gifData?.title,
                     showSendButton = isPicking,
                     onSend = {
