@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.texteditor.presentation
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.text.TextRange
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
@@ -11,6 +12,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -43,9 +45,6 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.PublicNodeException
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.feature.texteditor.components.csv.CsvDiagnostic
-import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
-import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.chat.AttachMultipleNodesUseCase
 import mega.privacy.android.domain.usecase.chat.Get1On1ChatIdUseCase
@@ -72,6 +71,9 @@ import mega.privacy.android.domain.usecase.texteditor.GetTextContentForFolderLin
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForTextEditorUseCase
 import mega.privacy.android.domain.usecase.texteditor.SaveTextContentForTextEditorUseCase
 import mega.privacy.android.domain.usecase.texteditor.SetShowLineNumbersPreferenceUseCase
+import mega.privacy.android.feature.texteditor.components.csv.CellRef
+import mega.privacy.android.feature.texteditor.components.csv.CsvDiagnostic
+import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
 import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownToRichDocumentConverter
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichBlockKind
@@ -80,12 +82,13 @@ import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpan
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanStyle
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichTextBlockEditState
 import mega.privacy.android.feature.texteditor.presentation.TextEditorComposeViewModel.Args
+import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
+import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.MarkdownEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorBottomBarAction
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorNodeEffect
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorTopBarAction
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
-import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -104,6 +107,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
+import mega.privacy.android.shared.resources.R as sharedR
 import java.io.IOException
 
 /** Mirrors the private `DOWNLOAD_COOLDOWN` in [TextEditorComposeViewModel]. */
@@ -388,6 +392,138 @@ internal class TextEditorComposeViewModelTest {
         val second = underTest.csvDocument
         assertThat(second).isNotSameInstanceAs(first)
         assertThat(second?.rowCount).isEqualTo(3)
+    }
+
+    private suspend fun stubSave() {
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+            .thenReturn(
+                TextEditorSaveResult.UploadRequired(
+                    tempPath = "/tmp/report.csv",
+                    parentHandle = 1L,
+                    isEditMode = true,
+                    fromHome = false,
+                )
+            )
+    }
+
+    private fun savedText(): String {
+        val textCaptor = argumentCaptor<String>()
+        runBlocking {
+            verify(saveTextContentForTextEditorUseCase).invoke(
+                any(),
+                textCaptor.capture(),
+                any(),
+                any(),
+                any(),
+            )
+        }
+        return textCaptor.firstValue
+    }
+
+    private fun TestScope.openCsvInEdit(vararg lines: String): CsvDocumentState {
+        stubLoad(lines.toList())
+        runBlocking {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        }
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "report.csv")
+        advanceUntilIdle()
+        underTest.setEditMode()
+        return checkNotNull(underTest.csvDocument)
+    }
+
+    private fun CsvDocumentState.type(cell: CellRef, text: String) {
+        focusCell(cell)
+        activeField.setTextAndPlaceCursorAtEnd(text)
+    }
+
+    @Test
+    fun `test that saveFile writes the edited table with only the edited row rewritten`() =
+        runTest {
+        stubSave()
+        openCsvInEdit("a;b", "\"x\";1", "y;2").type(CellRef(2, 1), "3")
+
+        underTest.saveFile()
+        advanceUntilIdle()
+
+        assertThat(savedText()).isEqualTo("a;b\n\"x\";1\ny;3")
+    }
+
+    @Test
+    fun `test that isContentDirty is true after a cell edit and false without one`() = runTest {
+        val document = openCsvInEdit("a,b", "1,2")
+        assertThat(underTest.isContentDirty()).isFalse()
+
+        document.type(CellRef(1, 0), "9")
+
+        assertThat(underTest.isContentDirty()).isTrue()
+    }
+
+    @Test
+    fun `test that confirmDiscard drops the table edits`() = runTest {
+        val document = openCsvInEdit("a,b", "1,2")
+        document.type(CellRef(1, 0), "9")
+        document.clearFocus()
+
+        underTest.confirmDiscard()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.mode).isEqualTo(TextEditorMode.View)
+        assertThat(underTest.csvDocument?.rowCells(1)).containsExactly("1", "2").inOrder()
+        assertThat(underTest.isContentDirty()).isFalse()
+    }
+
+    @Test
+    fun `test that setCsvTableMode false shows the table edits in the plain text editor`() =
+        runTest {
+        openCsvInEdit("a,b", "1,2").type(CellRef(1, 1), "9")
+
+        underTest.setCsvTableMode(false)
+
+        assertThat((underTest.uiState.value.formatState as FormatState.Csv).editMode)
+            .isEqualTo(CsvEditMode.PlainText)
+        assertThat(underTest.getOrCreateChunkState(0).text.toString()).isEqualTo("a,b\n1,9")
+        assertThat(underTest.isContentDirty()).isTrue()
+    }
+
+    @Test
+    fun `test that setCsvTableMode true shows the plain text edits in the table`() = runTest {
+        openCsvInEdit("a,b", "1,2")
+        underTest.setCsvTableMode(false)
+        underTest.getOrCreateChunkState(0).edit { append("\n3,4") }
+
+        underTest.setCsvTableMode(true)
+        advanceUntilIdle()
+
+        assertThat(underTest.csvDocument?.rowCount).isEqualTo(3)
+        assertThat(underTest.csvDocument?.rowCells(2)).containsExactly("3", "4").inOrder()
+    }
+
+    @Test
+    fun `test that a rename away from csv keeps the unsaved table edits as text`() = runTest {
+        val nodeUpdates = MutableSharedFlow<NodeUpdate>()
+        whenever(monitorNodeUpdatesUseCase()).thenReturn(nodeUpdates)
+        openCsvInEdit("a,b", "1,2").type(CellRef(1, 1), "9")
+        val renamedNode = mock<Node> {
+            on { id }.thenReturn(NodeId(1L))
+            on { name }.thenReturn("report.txt")
+        }
+
+        nodeUpdates.emit(NodeUpdate(mapOf(renamedNode to listOf(NodeChanges.Name))))
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.formatState).isEqualTo(FormatState.Plain)
+        assertThat(underTest.getOrCreateChunkState(0).text.toString()).isEqualTo("a,b\n1,9")
+        assertThat(underTest.isContentDirty()).isTrue()
+    }
+
+    @Test
+    fun `test that a new csv file opens as a table with one empty cell`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)).thenReturn(true)
+        initUnderTest(mode = TextEditorMode.Create, fileName = "new.csv")
+        advanceUntilIdle()
+
+        assertThat(underTest.csvDocument?.rowCount).isEqualTo(1)
+        assertThat(underTest.csvDocument?.rowCells(0)).containsExactly("")
     }
 
     @Test

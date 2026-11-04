@@ -1,5 +1,7 @@
 package mega.privacy.android.feature.texteditor.components.csv
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,12 +12,16 @@ import androidx.compose.runtime.setValue
  * The CSV document as the grid observes it: the latest parser snapshot plus the per-row cell
  * cache that [GridDocument.rowCells] reads from. One instance is used in View and Edit mode.
  *
+ * Editing replaces [document] with a copy that has one more [CsvRow.Edited] row per committed
+ * cell. The previous documents are the undo history; the document last written to the file is
+ * kept so that [isEdited] can compare against it.
+ *
  * Cells of an unedited row are split from its source text on demand (see [CsvRow.Raw]), so the
  * cells of the rows the grid shows are cached by row index and validated against the row
  * instance, because a later parser snapshot or an edit replaces the instance.
  */
 @Stable
-class CsvDocumentState(initial: CsvParseResult) : GridDocument {
+class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
 
     var document: CsvDocument by mutableStateOf(initial.document)
         private set
@@ -28,6 +34,21 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument {
 
     override var contentGeneration: Int by mutableIntStateOf(0)
         private set
+
+    override var focusedCell: CellRef? by mutableStateOf(null)
+        private set
+
+    override val activeField = TextFieldState()
+
+    /** The document as the file has it: the last parse or the last [markSaved]. */
+    private var savedDocument: CsvDocument = initial.document
+
+    private val undoStack = ArrayDeque<CsvDocument>()
+    private val redoStack = ArrayDeque<CsvDocument>()
+
+    /** True when the table has edits the file does not have, including the cell being edited. */
+    val isEdited: Boolean
+        get() = document !== savedDocument || hasUncommittedEdit()
 
     override val rowCount: Int get() = document.rows.size
 
@@ -46,8 +67,82 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument {
     fun replace(result: CsvParseResult) {
         val sameParse = result.document.rows.firstOrNull() === document.rows.firstOrNull()
         document = result.document
+        savedDocument = result.document
         diagnostics = result.diagnostics
-        if (!sameParse) contentGeneration++
+        if (!sameParse) {
+            contentGeneration++
+            dropEditingState()
+        }
+    }
+
+    override fun focusCell(cell: CellRef) {
+        commitActiveCell()
+        focusedCell = cell
+        activeField.setTextAndPlaceCursorAtEnd(cellText(cell))
+    }
+
+    override fun moveFocus(move: CellMove) {
+        val current = focusedCell ?: return
+        val lastRow = rowCount - 1
+        val lastColumn = columnCount - 1
+        val target = when (move) {
+            CellMove.Next -> when {
+                current.column < lastColumn -> current.copy(column = current.column + 1)
+                current.row < lastRow -> CellRef(current.row + 1, 0)
+                else -> current
+            }
+
+            CellMove.Previous -> when {
+                current.column > 0 -> current.copy(column = current.column - 1)
+                current.row > 0 -> CellRef(current.row - 1, lastColumn)
+                else -> current
+            }
+
+            CellMove.Down -> current.copy(row = (current.row + 1).coerceAtMost(lastRow))
+            CellMove.Up -> current.copy(row = (current.row - 1).coerceAtLeast(0))
+        }
+        focusCell(target)
+    }
+
+    /** Writes the text field into the focused cell. Returns false when the text did not change. */
+    fun commitActiveCell(): Boolean {
+        if (!hasUncommittedEdit()) return false
+        val cell = focusedCell ?: return false
+        pushUndo()
+        document = document.withCell(cell.row, cell.column, activeField.text.toString())
+        return true
+    }
+
+    /** Commits the focused cell and stops editing. */
+    fun clearFocus() {
+        commitActiveCell()
+        focusedCell = null
+    }
+
+    override fun undo() {
+        commitActiveCell()
+        val previous = undoStack.removeLastOrNull() ?: return
+        redoStack.addLast(document)
+        document = previous
+        reloadActiveField()
+    }
+
+    override fun redo() {
+        val next = redoStack.removeLastOrNull() ?: return
+        undoStack.addLast(document)
+        document = next
+        reloadActiveField()
+    }
+
+    /** The file now has [document]; called after the table's text is written to the editor. */
+    fun markSaved() {
+        savedDocument = document
+    }
+
+    /** Drops every edit the file does not have, and stops editing. */
+    fun revertToSaved() {
+        document = savedDocument
+        dropEditingState()
     }
 
     override fun rowCells(row: Int): List<String> {
@@ -77,6 +172,35 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument {
         return low
     }
 
+    private fun cellText(cell: CellRef): String = rowCells(cell.row).getOrElse(cell.column) { "" }
+
+    private fun hasUncommittedEdit(): Boolean {
+        val cell = focusedCell ?: return false
+        if (cell.row >= rowCount) return false
+        return activeField.text.toString() != cellText(cell)
+    }
+
+    private fun pushUndo() {
+        undoStack.addLast(document)
+        if (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
+        redoStack.clear()
+    }
+
+    private fun reloadActiveField() {
+        val cell = focusedCell ?: return
+        if (cell.row >= rowCount) {
+            focusedCell = null
+        } else {
+            activeField.setTextAndPlaceCursorAtEnd(cellText(cell))
+        }
+    }
+
+    private fun dropEditingState() {
+        focusedCell = null
+        undoStack.clear()
+        redoStack.clear()
+    }
+
     private class CachedCells(val row: CsvRow, val columnCount: Int, val cells: List<String>)
 }
 
@@ -85,3 +209,6 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument {
  * the same rows again.
  */
 private const val ROW_CACHE_SIZE = 256
+
+/** Same cap as the rich text editor's undo history. */
+private const val UNDO_LIMIT = 50

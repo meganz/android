@@ -31,11 +31,13 @@ sealed interface FormatState {
     ) : FormatState
 
     /**
-     * A CSV file: a table in View mode.
+     * A CSV file: a table in View mode, an editable table or plain text in Edit mode.
      *
      * @property document the table state; non-null once the first chunk is parsed
+     * @property editMode how Edit mode shows the file
      */
     data class Csv(
         val document: CsvDocumentState? = null,
+        val editMode: CsvEditMode = CsvEditMode.Table,
     ) : FormatState
 }

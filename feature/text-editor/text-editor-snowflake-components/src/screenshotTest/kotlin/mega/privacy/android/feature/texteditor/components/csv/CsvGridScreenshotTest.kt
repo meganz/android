@@ -73,6 +73,23 @@ class CsvGridScreenshotTest {
         }
     }
 
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun GridEditingCell() {
+        AndroidThemeForPreviews {
+            val document = rememberDocument(lines)
+            remember(document) { document.focusCell(CellRef(row = 2, column = 1)) }
+            Box(modifier = Modifier.height(280.dp)) {
+                CsvGrid(
+                    document = document,
+                    lazyListState = rememberLazyListState(),
+                    cellEditor = document,
+                )
+            }
+        }
+    }
+
     @Composable
     private fun rememberDocument(lines: List<String>): CsvDocumentState = remember(lines) {
         CsvDocumentState(CsvParser().apply { feed(lines) }.finish())

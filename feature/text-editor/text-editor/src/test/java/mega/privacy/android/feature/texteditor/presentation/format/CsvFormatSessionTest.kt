@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.texteditor.presentation.format
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -7,7 +8,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.feature.texteditor.components.csv.CellRef
 import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
+import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorComposeUiState
 import org.junit.jupiter.api.Test
@@ -18,21 +21,39 @@ import org.junit.jupiter.api.TestInstance
 class CsvFormatSessionTest {
 
     private var uiState = MutableStateFlow(TextEditorComposeUiState())
+    private val written = mutableListOf<String>()
 
     private fun newUiState(): MutableStateFlow<TextEditorComposeUiState> =
         MutableStateFlow(TextEditorComposeUiState(formatState = FormatState.Csv()))
             .also { uiState = it }
 
-    private fun TestScope.session(lines: () -> List<String> = { emptyList() }) =
-        CsvFormatSession(
-            newUiState().formatStateHandle(),
-            lines,
-            this,
-            UnconfinedTestDispatcher(testScheduler),
+    private fun TestScope.session(lines: () -> List<String> = { emptyList() }): CsvFormatSession {
+        written.clear()
+        return CsvFormatSession(
+            state = newUiState().formatStateHandle(),
+            editorLines = lines,
+            replaceEditorText = { written += it },
+            scope = this,
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
+    }
 
     private val CsvFormatSession.document: CsvDocumentState?
         get() = (uiState.value.formatState as FormatState.Csv).document
+
+    private val editMode: CsvEditMode
+        get() = (uiState.value.formatState as FormatState.Csv).editMode
+
+    private suspend fun CsvFormatSession.load(vararg lines: String): CsvDocumentState {
+        onChunk(lines.toList())
+        onLoadComplete()
+        return checkNotNull(document)
+    }
+
+    private fun CsvDocumentState.type(cell: CellRef, text: String) {
+        focusCell(cell)
+        activeField.setTextAndPlaceCursorAtEnd(text)
+    }
 
     @Test
     fun `test that onChunk and onLoadComplete publish every streamed row into one state`() = runTest {
@@ -87,5 +108,76 @@ class CsvFormatSessionTest {
         underTest.onChunk(listOf("x"))
         assertThat(underTest.document).isNotSameInstanceAs(first)
         assertThat(underTest.document?.rowCells(0)).containsExactly("x")
+    }
+
+    @Test
+    fun `test that hasChanges is false and flush writes nothing when no cell changed`() = runTest {
+        val underTest = session()
+        underTest.load("a,b", "1,2").focusCell(CellRef(1, 0))
+
+        underTest.flush()
+
+        assertThat(underTest.hasChanges()).isFalse()
+        assertThat(written).isEmpty()
+    }
+
+    @Test
+    fun `test that hasChanges is true while a cell has text that is not committed`() = runTest {
+        val underTest = session()
+        underTest.load("a,b", "1,2").type(CellRef(1, 1), "9")
+
+        assertThat(underTest.hasChanges()).isTrue()
+    }
+
+    @Test
+    fun `test that flush writes the table with only the edited row rewritten`() = runTest {
+        val underTest = session()
+        underTest.load("name;note", "x;\"quoted\"", "y;z").type(CellRef(2, 1), "a;b")
+
+        underTest.flush()
+
+        assertThat(written).containsExactly("name;note\nx;\"quoted\"\ny;\"a;b\"")
+        assertThat(underTest.hasChanges()).isFalse()
+    }
+
+    @Test
+    fun `test that onEditEnded drops the edits the editor text does not have`() = runTest {
+        val underTest = session()
+        val document = underTest.load("a,b", "1,2")
+        document.type(CellRef(1, 0), "9")
+        document.clearFocus()
+
+        underTest.onEditEnded()
+
+        assertThat(document.rowCells(1)).containsExactly("1", "2").inOrder()
+        assertThat(underTest.hasChanges()).isFalse()
+    }
+
+    @Test
+    fun `test that setEditMode to plain text writes the edits and stops editing`() = runTest {
+        val underTest = session()
+        val document = underTest.load("a,b", "1,2")
+        document.type(CellRef(1, 0), "9")
+
+        underTest.setEditMode(CsvEditMode.PlainText)
+
+        assertThat(editMode).isEqualTo(CsvEditMode.PlainText)
+        assertThat(written).containsExactly("a,b\n9,2")
+        assertThat(document.focusedCell).isNull()
+    }
+
+    @Test
+    fun `test that setEditMode to table parses the editor text again`() = runTest {
+        var lines = listOf("a,b")
+        val underTest = session { lines }
+        val document = underTest.load(*lines.toTypedArray())
+        underTest.setEditMode(CsvEditMode.PlainText)
+
+        lines = listOf("a,b", "3,4")
+        underTest.setEditMode(CsvEditMode.Table)
+        advanceUntilIdle()
+
+        assertThat(editMode).isEqualTo(CsvEditMode.Table)
+        assertThat(document.rowCount).isEqualTo(2)
     }
 }

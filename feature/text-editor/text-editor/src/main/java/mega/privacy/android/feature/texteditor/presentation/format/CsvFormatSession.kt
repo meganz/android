@@ -8,20 +8,24 @@ import kotlinx.coroutines.withContext
 import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
 import mega.privacy.android.feature.texteditor.components.csv.CsvParseResult
 import mega.privacy.android.feature.texteditor.components.csv.CsvParser
+import mega.privacy.android.feature.texteditor.components.csv.CsvSerializer
+import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 
 /**
  * The CSV table: parses each streamed chunk off the main thread and publishes the rows so far
  * as the [CsvDocumentState] in [FormatState.Csv], which the table observes in View and Edit
- * mode alike.
+ * mode alike. In Edit mode the table edits its cells, and [flush] writes them back as CSV text.
  *
  * @param editorLines the editor's lines, read again after plain text edits
+ * @param replaceEditorText replaces the editor's whole text with the table written as CSV
  * @param scope the ViewModel scope, in which the rows are parsed again after plain text edits
  * @param defaultDispatcher where parsing runs
  */
 internal class CsvFormatSession(
     private val state: FormatStateHandle<FormatState.Csv>,
     private val editorLines: () -> List<String>,
+    private val replaceEditorText: (String) -> Unit,
     private val scope: CoroutineScope,
     private val defaultDispatcher: CoroutineDispatcher,
 ) : DocumentFormatSession {
@@ -45,10 +49,43 @@ internal class CsvFormatSession(
         publish(withContext(defaultDispatcher) { parser.finish() })
     }
 
-    /** The table is read-only, so the text editor holds every edit. */
-    override fun flush() = Unit
+    private val document: CsvDocumentState?
+        get() = state.current?.document
 
-    override fun hasChanges(): Boolean = false
+    /** Commits the focused cell and writes the table into the editor's text when it changed. */
+    override fun flush() {
+        val document = document ?: return
+        document.commitActiveCell()
+        if (!document.isEdited) return
+        replaceEditorText(CsvSerializer.serialize(document.document))
+        document.markSaved()
+    }
+
+    override fun hasChanges(): Boolean = document?.isEdited == true
+
+    /** Edits the editor's text did not take are dropped, as discard requires. */
+    override fun onEditEnded() {
+        document?.revertToSaved()
+        state.update { it.copy(editMode = CsvEditMode.Table) }
+    }
+
+    /**
+     * Switches Edit mode between the table and the plain text. Leaving the table writes its
+     * edits into the text first; returning to it parses the text again, which the caller has
+     * brought up to date.
+     */
+    fun setEditMode(mode: CsvEditMode) {
+        if (state.current?.editMode == mode) return
+        when (mode) {
+            CsvEditMode.PlainText -> {
+                flush()
+                document?.clearFocus()
+            }
+
+            CsvEditMode.Table -> onContentReplaced()
+        }
+        state.update { it.copy(editMode = mode) }
+    }
 
     override fun onContentReplaced() {
         val snapshot = editorLines().toList()

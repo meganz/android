@@ -36,7 +36,7 @@ class CsvSerializerTest {
     fun `test that serialize writes an edited row with the document delimiter`() {
         val document = CsvFixtures.parse("a;b\n1;2\n").document
         val edited = CsvDocument(
-            rows = document.rows.set(1, CsvRow.Edited(persistentListOf("x", "y"))),
+            rows = document.rows.replacingAt(1, CsvRow.Edited(persistentListOf("x", "y"))),
             delimiter = document.delimiter,
             columnCount = document.columnCount,
             preamble = document.preamble,
@@ -50,7 +50,7 @@ class CsvSerializerTest {
     fun `test that serialize writes the preamble before the rows`() {
         val document = CsvFixtures.parse("sep=;\na;b\n").document
         val edited = CsvDocument(
-            rows = document.rows.set(0, CsvRow.Edited(persistentListOf("c", "d"))),
+            rows = document.rows.replacingAt(0, CsvRow.Edited(persistentListOf("c", "d"))),
             delimiter = document.delimiter,
             columnCount = document.columnCount,
             preamble = document.preamble,

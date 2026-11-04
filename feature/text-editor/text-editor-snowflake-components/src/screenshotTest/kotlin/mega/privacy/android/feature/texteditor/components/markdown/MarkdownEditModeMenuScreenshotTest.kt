@@ -34,4 +34,25 @@ class MarkdownEditModeMenuScreenshotTest {
             }
         }
     }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun CsvEditModeMenu() {
+        AndroidThemeForPreviews {
+            Surface(
+                shape = DSTokens.shapes.medium,
+                color = DSTokens.colors.background.surface1,
+                modifier = Modifier.padding(8.dp),
+            ) {
+                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    MarkdownEditModeMenuContent(
+                        isRichText = true,
+                        onSelectRichText = {},
+                        formattedModeLabel = "Table",
+                    )
+                }
+            }
+        }
+    }
 }

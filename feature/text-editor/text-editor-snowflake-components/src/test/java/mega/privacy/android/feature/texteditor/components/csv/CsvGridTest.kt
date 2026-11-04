@@ -6,6 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -73,5 +76,50 @@ class CsvGridTest {
 
         composeRule.onNodeWithTag(CSV_GRID_ROW_TAG + 1).assertIsDisplayed()
         composeRule.onNodeWithText("c").assertIsDisplayed()
+    }
+
+    private fun setEditableGrid(vararg lines: String): CsvDocumentState {
+        val state = CsvDocumentState(CsvFixtures.parse(lines.toList()))
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(
+                    document = state,
+                    lazyListState = rememberLazyListState(),
+                    cellEditor = state,
+                )
+            }
+        }
+        return state
+    }
+
+    @Test
+    fun `test that a read only grid shows no text field after a tap`() {
+        setGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithText("Alice").performClick()
+
+        composeRule.onNodeWithTag(CSV_GRID_CELL_FIELD_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that a tap on a cell of an editable grid edits that cell`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithText("Alice").performClick()
+
+        composeRule.onNodeWithTag(CSV_GRID_CELL_FIELD_TAG).assertIsDisplayed()
+        assertThat(state.focusedCell).isEqualTo(CellRef(1, 0))
+    }
+
+    @Test
+    fun `test that the keyboard Next action commits the cell and edits the next one`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+        composeRule.onNodeWithText("Alice").performClick()
+
+        composeRule.onNodeWithTag(CSV_GRID_CELL_FIELD_TAG).performTextReplacement("Alicia")
+        composeRule.onNodeWithTag(CSV_GRID_CELL_FIELD_TAG).performImeAction()
+
+        assertThat(state.rowCells(1)).containsExactly("Alicia", "10").inOrder()
+        assertThat(state.focusedCell).isEqualTo(CellRef(1, 1))
     }
 }

@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.texteditor.components.csv
 
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.toPersistentList
 
 /**
  * One record of a CSV document.
@@ -73,6 +74,22 @@ class CsvDocument(
     val preamble: String?,
     val rowStartLines: PersistentList<Int>,
 ) {
+
+    /**
+     * A copy with the cell at [row], [column] set to [value]. The row becomes [CsvRow.Edited] and
+     * keeps the padding up to [columnCount], so the serializer writes every column of it; the
+     * other rows, and so their source text, are shared with this document.
+     */
+    fun withCell(row: Int, column: Int, value: String): CsvDocument {
+        val cells = cellsOf(row).toPersistentList().replacingAt(column, value)
+        return CsvDocument(
+            rows = rows.replacingAt(row, CsvRow.Edited(cells)),
+            delimiter = delimiter,
+            columnCount = columnCount,
+            preamble = preamble,
+            rowStartLines = rowStartLines,
+        )
+    }
 
     /** Cells of row [index], padded with empty strings up to [columnCount]. */
     fun cellsOf(index: Int): List<String> {

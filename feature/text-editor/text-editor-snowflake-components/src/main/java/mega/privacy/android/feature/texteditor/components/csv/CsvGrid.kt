@@ -18,6 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -30,8 +33,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CollectionInfo
@@ -41,6 +55,7 @@ import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,9 +69,13 @@ import mega.android.core.ui.tokens.theme.DSTokens
 const val CSV_GRID_TAG = "csv_grid"
 const val CSV_GRID_ROW_TAG = "csv_grid:row:"
 
+/** Test tag of the text field in the focused cell. */
+const val CSV_GRID_CELL_FIELD_TAG = "csv_grid:cell_field"
+
 /**
- * A read-only table of a [GridDocument]: one lazily composed row per document row, a sticky
- * header row, a row-number gutter, and one shared horizontal scroll for every row.
+ * A table of a [GridDocument]: one lazily composed row per document row, a sticky header row,
+ * a row-number gutter, and one shared horizontal scroll for every row. Read-only unless a
+ * [cellEditor] is given; then a tap on a cell edits it in place.
  *
  * Rows have a fixed height and cells show one line cut with an ellipsis, so that the list can
  * scroll to any row exactly and the fast scrollbar maps linearly to rows. The full value of a
@@ -68,6 +87,7 @@ const val CSV_GRID_ROW_TAG = "csv_grid:row:"
  *   grid calls [onRestoreConsumed] after scrolling
  * @param onTopRow called with the first visible row whenever it changes
  * @param onCellLongPress called with the row and column of a long-pressed cell
+ * @param cellEditor edits the cells; null keeps the table read-only
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -79,6 +99,7 @@ fun CsvGrid(
     onRestoreConsumed: () -> Unit = {},
     onTopRow: (Int) -> Unit = {},
     onCellLongPress: ((row: Int, column: Int) -> Unit)? = null,
+    cellEditor: GridCellEditor? = null,
 ) {
     val rowCount = document.rowCount
     val columnCount = document.columnCount
@@ -95,6 +116,15 @@ fun CsvGrid(
         snapshotFlow { lazyListState.firstVisibleItemIndex }
             .distinctUntilChanged()
             .collect { currentOnTopRow(it) }
+    }
+    // A cell moved to by the keyboard can be off screen, where its row is not composed and so
+    // cannot take focus; scrolling to it composes the row first.
+    val focusedRow = cellEditor?.focusedCell?.row
+    LaunchedEffect(focusedRow) {
+        val row = focusedRow ?: return@LaunchedEffect
+        if (lazyListState.layoutInfo.visibleItemsInfo.none { it.index == row }) {
+            lazyListState.scrollToItem(row)
+        }
     }
     LaunchedEffect(restoreRow, rowCount) {
         val target = restoreRow ?: return@LaunchedEffect
@@ -123,6 +153,7 @@ fun CsvGrid(
                     colors = colors,
                     styles = styles,
                     onCellLongPress = onCellLongPress,
+                    cellEditor = cellEditor,
                 )
             }
         }
@@ -140,6 +171,7 @@ fun CsvGrid(
                 colors = colors,
                 styles = styles,
                 onCellLongPress = onCellLongPress,
+                cellEditor = cellEditor,
             )
         }
     }
@@ -158,7 +190,9 @@ private fun CsvRowView(
     colors: CsvGridColors,
     styles: CsvGridStyles,
     onCellLongPress: ((row: Int, column: Int) -> Unit)?,
+    cellEditor: GridCellEditor?,
 ) {
+    val focusedColumn = cellEditor?.focusedCell?.takeIf { it.row == row }?.column
     val textStyle = if (header) styles.header else styles.cell
     val gutterStyle = styles.gutter
     val divider = colors.divider
@@ -198,12 +232,24 @@ private fun CsvRowView(
                         .fillMaxHeight()
                         .drawBehind {
                             drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height))
+                            if (column == focusedColumn) {
+                                val inset = FocusedBorderWidth.toPx() / 2
+                                drawRect(
+                                    color = colors.focusedBorder,
+                                    topLeft = Offset(inset, inset),
+                                    size = size.copy(
+                                        width = size.width - inset * 2,
+                                        height = size.height - inset * 2,
+                                    ),
+                                    style = Stroke(width = FocusedBorderWidth.toPx()),
+                                )
+                            }
                         }
                         .then(
-                            if (onCellLongPress != null) {
+                            if (onCellLongPress != null || cellEditor != null) {
                                 Modifier.combinedClickable(
-                                    onClick = {},
-                                    onLongClick = { onCellLongPress(row, column) },
+                                    onClick = { cellEditor?.focusCell(CellRef(row, column)) },
+                                    onLongClick = onCellLongPress?.let { { it(row, column) } },
                                 )
                             } else {
                                 Modifier
@@ -216,16 +262,65 @@ private fun CsvRowView(
                         .padding(horizontal = CellPadding),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    BasicText(
-                        text = value.take(CellDisplayMaxChars),
-                        style = textStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (cellEditor != null && column == focusedColumn) {
+                        FocusedCellField(
+                            editor = cellEditor,
+                            textStyle = textStyle,
+                            cursorColor = colors.text,
+                        )
+                    } else {
+                        BasicText(
+                            text = value.take(CellDisplayMaxChars),
+                            style = textStyle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * The one text field of the table, in the focused cell. Single line: a value that holds a line
+ * break keeps it, and the field shows it as a space. Enter and Tab move to the next cell, as in a
+ * spreadsheet, and the undo keys act on the table rather than on the field.
+ */
+@Composable
+private fun FocusedCellField(editor: GridCellEditor, textStyle: TextStyle, cursorColor: Color) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    BasicTextField(
+        state = editor.activeField,
+        textStyle = textStyle,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        onKeyboardAction = { editor.moveFocus(CellMove.Next) },
+        cursorBrush = SolidColor(cursorColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when {
+                    event.key == Key.Enter || event.key == Key.NumPadEnter ->
+                        editor.moveFocus(CellMove.Down)
+
+                    event.key == Key.Tab -> editor.moveFocus(
+                        if (event.isShiftPressed) CellMove.Previous else CellMove.Next,
+                    )
+
+                    event.isCtrlPressed && event.key == Key.Z ->
+                        if (event.isShiftPressed) editor.redo() else editor.undo()
+
+                    event.isCtrlPressed && event.key == Key.Y -> editor.redo()
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
+            }
+            .testTag(CSV_GRID_CELL_FIELD_TAG),
+    )
 }
 
 @Immutable
@@ -234,6 +329,7 @@ private data class CsvGridColors(
     val gutterText: Color,
     val headerBackground: Color,
     val divider: Color,
+    val focusedBorder: Color,
 )
 
 @Composable
@@ -242,6 +338,7 @@ private fun rememberCsvGridColors(): CsvGridColors = CsvGridColors(
     gutterText = DSTokens.colors.text.secondary,
     headerBackground = DSTokens.colors.background.surface1,
     divider = DSTokens.colors.border.strong,
+    focusedBorder = DSTokens.colors.border.strongSelected,
 )
 
 @Immutable
@@ -321,6 +418,7 @@ private val CellPadding = 8.dp
 private val GutterPadding = 6.dp
 private val GutterDigitWidth = 8.dp
 private val GutterMinWidth = 36.dp
+private val FocusedBorderWidth = 2.dp
 private val ColumnMinWidth = 72.dp
 
 /** A column wider than this would push every other column off a phone screen. */

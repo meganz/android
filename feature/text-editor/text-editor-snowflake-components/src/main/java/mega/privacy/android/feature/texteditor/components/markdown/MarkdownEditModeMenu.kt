@@ -28,15 +28,19 @@ import mega.privacy.android.shared.resources.R as sharedR
 const val MARKDOWN_EDIT_MODE_MENU_BUTTON_TAG = "markdown_edit_mode_menu:button"
 
 /**
- * Top bar overflow that switches a Markdown file between plain (raw source) and rich text
- * editing. The check marks the mode currently in use, which the previous single toggle icon
- * could not express.
+ * Top bar overflow that switches a file between plain text editing and its formatted editor:
+ * rich text for Markdown, the table for CSV. The check marks the mode currently in use, which
+ * the previous single toggle icon could not express.
+ *
+ * @param isRichText true when the formatted editor is in use
+ * @param formattedModeLabel the formatted option's label; null shows "Rich text"
  */
 @Composable
 fun MarkdownEditModeMenu(
     isRichText: Boolean,
     onSelectRichText: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    formattedModeLabel: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
@@ -60,6 +64,7 @@ fun MarkdownEditModeMenu(
         ) {
             MarkdownEditModeMenuContent(
                 isRichText = isRichText,
+                formattedModeLabel = formattedModeLabel,
                 onSelectRichText = {
                     expanded = false
                     onSelectRichText(it)
@@ -74,6 +79,7 @@ fun MarkdownEditModeMenu(
 internal fun MarkdownEditModeMenuContent(
     isRichText: Boolean,
     onSelectRichText: (Boolean) -> Unit,
+    formattedModeLabel: String? = null,
 ) {
     EditModeMenuItem(
         text = stringResource(sharedR.string.text_editor_edit_mode_plain_text),
@@ -81,7 +87,7 @@ internal fun MarkdownEditModeMenuContent(
         onClick = { onSelectRichText(false) },
     )
     EditModeMenuItem(
-        text = stringResource(sharedR.string.text_editor_edit_mode_rich_text),
+        text = formattedModeLabel ?: stringResource(sharedR.string.text_editor_edit_mode_rich_text),
         selected = isRichText,
         onClick = { onSelectRichText(true) },
     )

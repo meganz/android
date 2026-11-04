@@ -75,6 +75,7 @@ import mega.privacy.android.feature.texteditor.presentation.format.DocumentForma
 import mega.privacy.android.feature.texteditor.presentation.format.MarkdownFormatSession
 import mega.privacy.android.feature.texteditor.presentation.format.formatStateHandle
 import mega.privacy.android.feature.texteditor.presentation.format.PlainFormatSession
+import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.INVALID_NODE_HANDLE
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorBottomBarAction
@@ -299,11 +300,14 @@ class TextEditorComposeViewModel @AssistedInject constructor(
             else -> FormatState.Plain
         }
         if (wanted::class != current::class) {
+            // The old format's unsaved edits survive as text in the new format.
+            formatSession.flush()
             formatSession.reset()
             formatSession = when (wanted) {
                 is FormatState.Csv -> CsvFormatSession(
                     state = _uiState.formatStateHandle(),
                     editorLines = { fullContentLines },
+                    replaceEditorText = ::replaceEditText,
                     scope = viewModelScope,
                     defaultDispatcher = defaultDispatcher,
                 )
@@ -336,7 +340,12 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         if (args.mode != TextEditorMode.Create) {
             startLoad()
         } else {
-            viewModelScope.launch { resolveRenderingFlags() }
+            viewModelScope.launch {
+                resolveRenderingFlags()
+                // A new CSV file opens as a table with one empty cell to type into.
+                formatSession.onChunk(listOf(""))
+                formatSession.onLoadComplete()
+            }
             lastSavedContent = ""
             chunkTexts.add("")
             rebuildStartLineCache()
@@ -549,6 +558,40 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     /** Picks an edit mode directly, as the top bar's plain/rich menu does. */
     fun setRichTextMode(isRichText: Boolean) {
         markdownSession?.setRichTextMode(isRichText)
+    }
+
+    /** Switches a CSV file's Edit mode between the table and the plain text. */
+    fun setCsvTableMode(isTable: Boolean) {
+        val session = formatSession as? CsvFormatSession ?: return
+        if (isTable) {
+            // The table is parsed again from the text, so it must include the plain text edits.
+            flushAllActiveChunks()
+            rebuildLinesFromChunks()
+        }
+        session.setEditMode(if (isTable) CsvEditMode.Table else CsvEditMode.PlainText)
+    }
+
+    /**
+     * Replaces the whole edit-mode text, as a format session writes its edits back. The edit
+     * chunks are built again, and the edit counts as unsaved because the text differs from the
+     * file.
+     */
+    private fun replaceEditText(text: String) {
+        fullContentLines.clear()
+        fullContentLines.addAll(text.split("\n"))
+        chunkStates.clear()
+        chunkOriginals.clear()
+        chunkSelections.clear()
+        buildChunksFromLines()
+        hasDisposedEdits = true
+        rebuildStartLineCache()
+        _uiState.update {
+            it.copy(
+                totalLineCount = fullContentLines.size,
+                contentVersion = it.contentVersion + 1,
+                isSingleChunkDocument = chunkTexts.size <= 1,
+            )
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -21,9 +22,10 @@ import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
 import mega.privacy.android.feature.texteditor.components.csv.CsvGrid
 
 /**
- * The CSV table as the text editor shows it in View mode: the parser's warning banner, the
- * grid with its fast scrollbar, and the cell value dialog opened by a long press.
+ * The CSV table as the text editor shows it: the parser's warning banner, the grid with its fast
+ * scrollbar, and the cell value dialog opened by a long press.
  *
+ * @param editable true in Edit mode, where a tap on a cell edits it
  * @param restoreLine a source line to scroll the table to once; the table maps it to its row
  * @param onTopLine reports the source line of the first visible row, so that Edit mode opens at
  *   that line
@@ -31,6 +33,7 @@ import mega.privacy.android.feature.texteditor.components.csv.CsvGrid
 @Composable
 internal fun CsvTableContent(
     state: CsvDocumentState,
+    editable: Boolean,
     lazyListState: LazyListState,
     restoreLine: Int?,
     onRestoreConsumed: () -> Unit,
@@ -40,7 +43,8 @@ internal fun CsvTableContent(
     var warningDismissed by rememberSaveable { mutableStateOf(false) }
     var cellDialog by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
-    Column(modifier = modifier) {
+    // In Edit mode the keyboard covers the lower rows; the padding keeps the focused cell above it.
+    Column(modifier = if (editable) modifier.imePadding() else modifier) {
         val diagnostic = state.diagnostics.firstOrNull()
         if (diagnostic != null && !warningDismissed) {
             CsvDiagnosticsBanner(
@@ -57,6 +61,7 @@ internal fun CsvTableContent(
                 onRestoreConsumed = onRestoreConsumed,
                 onTopRow = { row -> onTopLine(state.rowStartLine(row)) },
                 onCellLongPress = { row, column -> cellDialog = row to column },
+                cellEditor = state.takeIf { editable },
             )
             TextEditorFastScrollbar(
                 state = lazyListState,

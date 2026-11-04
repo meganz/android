@@ -107,6 +107,7 @@ import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocu
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpan
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanAdjuster
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanStyle
+import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.MarkdownEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorBottomBarAction
@@ -206,6 +207,7 @@ fun TextEditorScreen(
     }
     val isEditable = uiState.mode == TextEditorMode.Edit || uiState.mode == TextEditorMode.Create
     val markdownFormat = uiState.formatState as? FormatState.Markdown
+    val csvFormat = uiState.formatState as? FormatState.Csv
     var markdownWarningDismissed by rememberSaveable { mutableStateOf(false) }
     var csvTooManyColumnsDismissed by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -277,13 +279,16 @@ fun TextEditorScreen(
     // Hoisted so the preview scroll position survives leaving/re-entering (Preview -> Edit -> Preview).
     val markdownListState = rememberLazyListState()
 
-    val csvDocumentState = (uiState.formatState as? FormatState.Csv)?.document
+    val csvDocumentState = csvFormat?.document
     val csvListState = rememberLazyListState()
     // When a row has more columns than the table can lay out, the file stays in plain text and
     // a banner says why.
     val csvHasTooManyColumns = (csvDocumentState?.columnCount ?: 0) > CSV_GRID_MAX_COLUMNS
-    // CSV files render as a read-only table in View mode; Edit shows the plain text.
-    val showCsvGrid = uiState.isCsv && !isEditable && !csvHasTooManyColumns
+    // CSV files render as a table: read-only in View mode, editable in Edit mode unless the user
+    // switched Edit mode to plain text.
+    val showCsvGrid = csvFormat != null && !csvHasTooManyColumns &&
+            (!isEditable || csvFormat.editMode == CsvEditMode.Table)
+    val showCsvModeSwitch = csvFormat != null && !csvHasTooManyColumns
 
     // snapshotFlow re-emits automatically when layoutInfo.totalItemsCount changes as
     // new chunks are loaded, so chunkCount is intentionally excluded from the key to
@@ -414,9 +419,22 @@ fun TextEditorScreen(
                     onBack = onBack,
                     onOpenNodeOptions = onOpenNodeOptions,
                     isRenderedPreview = showMarkdownPreview || showCsvGrid,
-                    isMarkdown = uiState.isMarkdown,
-                    showEditModeSwitch = uiState.isWysiwygCapable,
-                    isRichTextMode = markdownFormat?.editMode == MarkdownEditMode.RichText,
+                    hideLineNumbers = uiState.isMarkdown || showCsvGrid,
+                    showEditModeSwitch = uiState.isWysiwygCapable || showCsvModeSwitch,
+                    isFormattedMode = if (csvFormat != null) {
+                        csvFormat.editMode == CsvEditMode.Table
+                    } else {
+                        markdownFormat?.editMode == MarkdownEditMode.RichText
+                    },
+                    formattedModeLabel = if (csvFormat != null) CsvTableModeLabel else null,
+                    onSelectFormattedMode = { isFormatted ->
+                        if (csvFormat != null) {
+                            viewModel.setCsvTableMode(isFormatted)
+                        } else {
+                            Analytics.tracker.trackEvent(editModeMenuEvent(isFormatted))
+                            viewModel.setRichTextMode(isFormatted)
+                        }
+                    },
                     showActions = !hasError,
                 )
             },
@@ -488,6 +506,7 @@ fun TextEditorScreen(
                         if (csvState != null) {
                             CsvTableContent(
                                 state = csvState,
+                                editable = isEditable,
                                 lazyListState = csvListState,
                                 restoreLine = uiState.restorePreviewLine,
                                 onRestoreConsumed = viewModel::consumeRestorePreviewLine,
@@ -705,9 +724,11 @@ private fun CollapsingTopBar(
     onBack: () -> Unit,
     onOpenNodeOptions: (() -> Unit)?,
     isRenderedPreview: Boolean,
-    isMarkdown: Boolean,
+    hideLineNumbers: Boolean,
     showEditModeSwitch: Boolean,
-    isRichTextMode: Boolean,
+    isFormattedMode: Boolean,
+    formattedModeLabel: String?,
+    onSelectFormattedMode: (Boolean) -> Unit,
     showActions: Boolean,
 ) {
     Column {
@@ -742,11 +763,12 @@ private fun CollapsingTopBar(
                     onClose = onClose,
                     onSave = onSaveToolbar,
                     onMenuAction = viewModel::onMenuAction,
-                    onSelectRichTextMode = viewModel::setRichTextMode,
+                    onSelectFormattedMode = onSelectFormattedMode,
                     onTitleClick = onTitleClick,
-                    isMarkdown = isMarkdown,
+                    hideLineNumbers = hideLineNumbers,
                     showEditModeSwitch = showEditModeSwitch,
-                    isRichTextMode = isRichTextMode,
+                    isFormattedMode = isFormattedMode,
+                    formattedModeLabel = formattedModeLabel,
                     showActions = showActions,
                 )
 
@@ -886,11 +908,12 @@ private fun TextEditorEditModeTopAppBar(
     onClose: () -> Unit,
     onSave: () -> Unit,
     onMenuAction: (TextEditorTopBarAction) -> Unit,
-    onSelectRichTextMode: (Boolean) -> Unit,
+    onSelectFormattedMode: (Boolean) -> Unit,
     onTitleClick: () -> Unit,
-    isMarkdown: Boolean,
+    hideLineNumbers: Boolean,
     showEditModeSwitch: Boolean,
-    isRichTextMode: Boolean,
+    isFormattedMode: Boolean,
+    formattedModeLabel: String?,
     showActions: Boolean = true,
 ) {
     MegaTopAppBar(
@@ -898,18 +921,16 @@ private fun TextEditorEditModeTopAppBar(
         navigationType = AppBarNavigationType.Close(onClose),
         trailingIcons = {
             if (showActions) {
-                if (!isMarkdown) {
+                if (!hideLineNumbers) {
                     TopBarActionButton(TextEditorTopBarAction.LineNumbers) {
                         onMenuAction(TextEditorTopBarAction.LineNumbers)
                     }
                 }
                 if (showEditModeSwitch) {
                     MarkdownEditModeMenu(
-                        isRichText = isRichTextMode,
-                        onSelectRichText = { isRichText ->
-                            Analytics.tracker.trackEvent(editModeMenuEvent(isRichText))
-                            onSelectRichTextMode(isRichText)
-                        },
+                        isRichText = isFormattedMode,
+                        onSelectRichText = onSelectFormattedMode,
+                        formattedModeLabel = formattedModeLabel,
                     )
                 }
                 TopBarActionButton(TextEditorTopBarAction.Save, onSave)
@@ -1107,3 +1128,6 @@ internal const val TEXT_EDITOR_ERROR_CONTENT_TAG = "text_editor:error_content"
 internal const val TEXT_EDITOR_ERROR_RETRY_BUTTON_TAG = "text_editor:error_retry_button"
 internal const val TEXT_EDITOR_MARKDOWN_TOO_LARGE_BANNER_TAG =
     "text_editor:markdown_too_large_banner"
+
+// TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
+private const val CsvTableModeLabel = "Table"
