@@ -426,6 +426,16 @@ pipeline {
                                 ))
                                 List<String> modulesToLint = lintSelection.modules
 
+                                // generateLintReport rejects an empty --modules value and zip
+                                // fails on an empty folder, so an MR that affects no module must
+                                // skip lint and its report. The selection can only be empty when
+                                // the detector result is available.
+                                if (modulesToLint.isEmpty()) {
+                                    println("AFFECTED-MODULES: no module affected - lint skipped")
+                                    reportLintScope(lintModules, modulesToLint, lintSelection.detection)
+                                    return
+                                }
+
                                 util.useArtifactory() {
                                     sh "mv custom_lint.xml lint.xml"
                                     if (lintSelection.detection.available) {
@@ -641,7 +651,10 @@ String buildLintSummaryTable(String jsonLintReportLink, Map lintReportSummaryMap
 
     // Create Summary to be returned after iterating through all modules
     String scopeLine = LINT_SCOPE_NOTE ? "\n_${LINT_SCOPE_NOTE}_\n" : ""
-    String lintSummary = "<details><summary><b>Lint Summary:</b> Fatal(${fatalCount}) Error(${errorCount}) Warning(${warningCount})</summary>" + "\n [lint_report](${jsonLintReportLink}) \n" + scopeLine + "\n" + tableStr + "</details>"
+    // A build that linted no module has no report to link and no rows to show.
+    String reportLine = jsonLintReportLink ? "\n [lint_report](${jsonLintReportLink}) \n" : ""
+    String table = lintReportSummaryMap.isEmpty() ? "" : "\n" + tableStr
+    String lintSummary = "<details><summary><b>Lint Summary:</b> Fatal(${fatalCount}) Error(${errorCount}) Warning(${warningCount})</summary>" + reportLine + scopeLine + table + "</details>"
 
     // Return the final result
     lintSummary
