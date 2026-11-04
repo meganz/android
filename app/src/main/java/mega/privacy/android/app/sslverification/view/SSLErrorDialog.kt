@@ -23,7 +23,6 @@ internal fun SSLErrorDialog(
     closeDialog: () -> Unit,
     onRetry: () -> Unit,
     onOpenBrowser: () -> Unit,
-    onDismiss: () -> Unit,
     launchUrl: (String) -> Unit,
 ) {
     BasicDialog(
@@ -50,16 +49,10 @@ internal fun SSLErrorDialog(
             ),
             BasicDialogButton(
                 text = stringResource(id = sharedR.string.general_dialog_cancel_button),
-                onClick = {
-                    onDismiss()
-                    closeDialog()
-                }
+                onClick = closeDialog
             )
         ),
-        onDismissRequest = {
-            onDismiss()
-            closeDialog()
-        },
+        onDismissRequest = closeDialog,
         buttonDirection = VERTICAL
     )
 }
@@ -74,7 +67,6 @@ private fun SSLErrorDialogPreview() {
                 closeDialog = { },
                 onRetry = { },
                 onOpenBrowser = { },
-                onDismiss = {},
                 launchUrl = {}
             )
         }

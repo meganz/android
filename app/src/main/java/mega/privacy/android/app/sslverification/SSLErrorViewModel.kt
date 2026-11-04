@@ -43,27 +43,16 @@ class SSLErrorViewModel @Inject constructor(
      */
     fun onRetry() {
         Timber.d("Retrying SSL verification")
-        resetConnection(disablePinning = false)
+        resetConnection()
     }
 
-    /**
-     * Dismiss the SSL verification dialog
-     */
-    fun onDismiss() {
-        Timber.d("SSL verification dismissed")
-        resetConnection(disablePinning = true)
-    }
-
-    private fun resetConnection(disablePinning: Boolean) {
+    private fun resetConnection() {
         applicationScope.launch {
             try {
-                resetConnectionUseCase(disablePinning = disablePinning)
-                Timber.d("SSL verification reset connection successful. Disabling pinning = $disablePinning")
+                resetConnectionUseCase()
+                Timber.d("SSL verification reset connection successful")
             } catch (e: Exception) {
-                Timber.e(
-                    e,
-                    "Failed to reset connection for SSL verification. Disabling pinning = $disablePinning"
-                )
+                Timber.e(e, "Failed to reset connection for SSL verification")
             }
         }
     }

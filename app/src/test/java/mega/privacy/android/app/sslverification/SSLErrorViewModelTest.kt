@@ -49,19 +49,10 @@ class SSLErrorViewModelTest {
     }
 
     @Test
-    fun `test that calling onRetry calls reset connections with disable pinning false`() = runTest {
+    fun `test that onRetry calls reset connection use case`() = runTest {
         initUnderTest(this)
         underTest.onRetry()
         advanceUntilIdle()
-        verify(resetConnectionUseCase)(disablePinning = false)
+        verify(resetConnectionUseCase).invoke()
     }
-
-    @Test
-    fun `test that calling onDismiss calls reset connections with disable pinning true`() =
-        runTest {
-            initUnderTest(this)
-            underTest.onDismiss()
-            advanceUntilIdle()
-            verify(resetConnectionUseCase)(disablePinning = true)
-        }
 }

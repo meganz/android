@@ -7,6 +7,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.Mockito.mock
+import org.mockito.kotlin.any
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 
@@ -34,11 +36,9 @@ class ResetConnectionUseCaseTest {
     }
 
     @Test
-    fun `test that api server is reconnected with pinning disabled`() = runTest {
-        underTest(disablePinning = true)
-        verify(apiServerRepository).setPublicKeyPinning(false)
-        verify(apiServerRepository).reconnect()
-        verify(apiServerRepository).reconnectFolderApi()
+    fun `test that invoke does not change public key pinning`() = runTest {
+        underTest()
+        verify(apiServerRepository, never()).setPublicKeyPinning(any())
     }
 
 }

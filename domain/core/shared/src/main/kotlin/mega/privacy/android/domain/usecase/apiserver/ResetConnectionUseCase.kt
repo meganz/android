@@ -6,10 +6,7 @@ import javax.inject.Inject
 class ResetConnectionUseCase @Inject constructor(
     private val apiServerRepository: ApiServerRepository,
 ) {
-    suspend operator fun invoke(disablePinning: Boolean = false) {
-        if (disablePinning) {
-            apiServerRepository.setPublicKeyPinning(false)
-        }
+    suspend operator fun invoke() {
         apiServerRepository.reconnect()
         apiServerRepository.reconnectFolderApi()
     }

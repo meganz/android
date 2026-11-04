@@ -58,7 +58,6 @@ fun EntryProviderScope<in DialogNavKey>.sslDialogDestination(
                             true,
                         )
                     },
-                    onDismiss = viewModel::onDismiss,
                     launchUrl = context::launchUrl,
                 )
             }

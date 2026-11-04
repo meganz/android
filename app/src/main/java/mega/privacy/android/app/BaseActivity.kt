@@ -368,10 +368,6 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
 
             dismissButton.setOnClickListener {
                 dismiss()
-                megaApi.setPublicKeyPinning(false)
-                megaApi.reconnect()
-                megaApiFolder.setPublicKeyPinning(false)
-                megaApiFolder.reconnect()
             }
 
             show()
