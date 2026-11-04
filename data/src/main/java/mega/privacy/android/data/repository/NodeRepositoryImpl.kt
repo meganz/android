@@ -897,7 +897,7 @@ internal class NodeRepositoryImpl @Inject constructor(
             fileNodeMapper(
                 megaNode = it,
                 requireSerializedData = false,
-                offline = null
+                offline = getOfflineNode(it.handle)
             )
         }
     }

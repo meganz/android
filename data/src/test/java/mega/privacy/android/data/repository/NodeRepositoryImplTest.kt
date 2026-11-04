@@ -255,6 +255,7 @@ internal class NodeRepositoryImplTest {
             nodePathMapper,
             folderTypeMapper,
             megaSearchPageMapper,
+            megaLocalRoomGateway,
         )
     }
 
@@ -1185,6 +1186,28 @@ internal class NodeRepositoryImplTest {
         assertThat(underTest.getNodeFromChatMessage(chatId, messageId))
             .isEqualTo(typedNode)
     }
+
+    @Test
+    fun `test that getNodeFromChatMessage maps the node with its offline information`() =
+        runTest {
+            val chatId = 11L
+            val messageId = 22L
+            val megaNode = mockMegaNodeForConversion()
+            val megaChatMessage = mock<MegaChatMessage>()
+            val megaNodeList = mock<MegaNodeList>()
+            val typedNode = mock<TypedImageNode>()
+            val offline = offlineNode(id = 3, isOfflineRoot = true, parentId = -1)
+
+            whenever(megaNodeList.get(0)).thenReturn(megaNode)
+            whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
+            whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(megaChatMessage)
+            whenever(megaLocalRoomGateway.getOfflineInformation(megaNode.handle))
+                .thenReturn(offline)
+            whenever(fileNodeMapper(megaNode, false, offline)).thenReturn(typedNode)
+
+            assertThat(underTest.getNodeFromChatMessage(chatId, messageId))
+                .isEqualTo(typedNode)
+        }
 
     @Test
     fun `test that chat node history is used as a fallback when node is not found`() = runTest {

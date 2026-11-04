@@ -521,12 +521,14 @@ abstract class NodeActionsBottomSheetModule {
             infoMenuAction: InfoBottomSheetMenuItem,
             downloadMenuAction: DownloadBottomSheetMenuItem,
             availableOfflineMenuAction: AvailableOfflineBottomSheetMenuItem,
+            removeOfflineMenuAction: RemoveAvailableOfflineBottomSheetMenuItem,
             saveToMegaBottomSheetMenuItem: SaveToMegaBottomSheetMenuItem,
         ): Set<NodeBottomSheetMenuItem<MenuActionWithIcon>> {
             return setOf(
                 infoMenuAction,
                 downloadMenuAction,
                 availableOfflineMenuAction,
+                removeOfflineMenuAction,
                 saveToMegaBottomSheetMenuItem
             )
         }
