@@ -35,6 +35,12 @@
             android:label="@string/qa_feature_flag_title"
             android:launchMode="singleTop" />
         <activity
+            android:name=".presentation.sessiontransfer.SessionTransferTestActivity"
+            android:exported="false"
+            android:label="@string/settings_qa_session_transfer_title"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".presentation.featureflag.FeatureFlagForQuickSettingsTileActivity"
             android:exported="false"
             android:label="@string/qa_feature_flag_title"

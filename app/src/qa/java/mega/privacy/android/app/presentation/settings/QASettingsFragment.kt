@@ -29,6 +29,7 @@ import mega.privacy.android.app.presentation.account.QAAccountViewModel
 import mega.privacy.android.app.presentation.account.model.QAAccountSwitchEvent
 import mega.privacy.android.app.presentation.account.model.SimulateLastActiveDateResult
 import mega.privacy.android.app.presentation.featureflag.FeatureFlagActivity
+import mega.privacy.android.app.presentation.sessiontransfer.SessionTransferTestActivity
 import mega.privacy.android.app.presentation.login.QALoginFragment
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.sharedcomponents.canBeHandled
@@ -66,6 +67,7 @@ class QASettingsFragment : PreferenceFragmentCompat() {
     private val openLoginPreferenceKey = "settings_qa_open_login"
     private val accountCacheCategoryKey = "settings_qa_account_cache_category"
     private val simulateUserLastActiveDatePreferenceKey = "settings_qa_simulate_user_last_active_date"
+    private val sessionTransferPreferenceKey = "settings_qa_session_transfer"
 
     private var accountCacheCategory: PreferenceCategory? = null
     private var saveAccountPreference: Preference? = null
@@ -109,6 +111,14 @@ class QASettingsFragment : PreferenceFragmentCompat() {
             summary = getString(R.string.settings_qa_simulate_user_last_active_date_summary)
         }
         simulatorCategory.addPreference(simulateUserLastActiveDatePref)
+
+        simulatorCategory.addPreference(
+            Preference(requireContext()).apply {
+                key = sessionTransferPreferenceKey
+                title = getString(R.string.settings_qa_session_transfer_title)
+                summary = getString(R.string.settings_qa_session_transfer_summary)
+            }
+        )
 
         // Add switch account category
         val switchAccountCategory = PreferenceCategory(requireContext()).apply {
@@ -421,6 +431,11 @@ class QASettingsFragment : PreferenceFragmentCompat() {
 
             simulateUserLastActiveDatePreferenceKey -> {
                 showSimulateUserLastActiveDateDialog()
+                true
+            }
+
+            sessionTransferPreferenceKey -> {
+                startActivity(Intent(requireContext(), SessionTransferTestActivity::class.java))
                 true
             }
 

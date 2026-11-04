@@ -29,4 +29,15 @@
     <string name="settings_qa_operation_success">Operation completed successfully</string>
     <string name="settings_qa_operation_failed">Operation failed, please try again</string>
     <string name="settings_qa_simulate_date_must_differ">Please pick a date different from the last one</string>
+    <string name="settings_qa_session_transfer_title">Session transfer link</string>
+    <string name="settings_qa_session_transfer_summary">Sign in to a web test environment with the current session</string>
+    <string name="settings_qa_session_transfer_description">Type a full web link, for example https://test.developers.mega.co.nz/d, to open that host with the current session. Type only a path, for example mtool, to use the production host. The link contains the session and the master key of the current account, so do not share it.</string>
+    <string name="settings_qa_session_transfer_target">Web link or path</string>
+    <string name="settings_qa_session_transfer_create">Create link</string>
+    <string name="settings_qa_session_transfer_link">Session transfer link (editable)</string>
+    <string name="settings_qa_session_transfer_copy">Copy</string>
+    <string name="settings_qa_session_transfer_open">Open in browser</string>
+    <string name="settings_qa_session_transfer_copied">Link copied</string>
+    <string name="settings_qa_session_transfer_failed">Could not create the session transfer link</string>
+    <string name="settings_qa_session_transfer_no_browser">No browser could open the link</string>
 </resources>
