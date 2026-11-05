@@ -171,20 +171,26 @@ class MegaActivity : FragmentActivity() {
                 Timber.w("Rejected navKeys from non-internal entry point")
                 intent.removeExtra(EXTRA_NAV_KEYS)
                 intent.removeExtra(EXTRA_NAV_DROP_IF_SHOWN)
+                intent.removeExtra(EXTRA_NAV_BRING_TO_FRONT)
                 return
             }
             //Add nav keys to navigation queue
             navKeys.forEach {
                 Timber.d("NavKey from intent: ${it.logTypeName()}")
             }
-            val navOptions = if (intent.getBooleanExtra(EXTRA_NAV_DROP_IF_SHOWN, false)) {
-                navOptions { dropIfAlreadyShown = true }
-            } else {
-                null
+            val navOptions = when {
+                intent.getBooleanExtra(EXTRA_NAV_BRING_TO_FRONT, false) ->
+                    navOptions { bringToFront = true }
+
+                intent.getBooleanExtra(EXTRA_NAV_DROP_IF_SHOWN, false) ->
+                    navOptions { dropIfAlreadyShown = true }
+
+                else -> null
             }
             navigationEventQueue.emit(navKeys, navOptions = navOptions)
             intent.removeExtra(EXTRA_NAV_KEYS)
             intent.removeExtra(EXTRA_NAV_DROP_IF_SHOWN)
+            intent.removeExtra(EXTRA_NAV_BRING_TO_FRONT)
         }
     }
 
@@ -503,8 +509,9 @@ class MegaActivity : FragmentActivity() {
             navKey: T,
             requestCode: Int = navKey.hashCode(), //unique request code per nav key
             dropIfAlreadyShown: Boolean = false,
+            bringToFront: Boolean = false,
         ) where T : NavKey, T : Parcelable = getPendingIntentWithExtraDestinations(
-            context, listOf(navKey), requestCode, dropIfAlreadyShown
+            context, listOf(navKey), requestCode, dropIfAlreadyShown, bringToFront
         )
 
         /**
@@ -519,10 +526,11 @@ class MegaActivity : FragmentActivity() {
             navKeys: List<T>,
             requestCode: Int = navKeys.hashCode(), //unique request code per nav keys
             dropIfAlreadyShown: Boolean = false,
+            bringToFront: Boolean = false,
         ): PendingIntent where T : NavKey, T : Parcelable = PendingIntent.getActivity(
             context,
             requestCode,
-            getIntentWithExtraDestinations(context, navKeys, dropIfAlreadyShown),
+            getIntentWithExtraDestinations(context, navKeys, dropIfAlreadyShown, bringToFront),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -538,15 +546,21 @@ class MegaActivity : FragmentActivity() {
          * and a key that opens a screen already shown with different arguments (e.g. the audio
          * player's resume key over the key a file tap created) would otherwise stack a second
          * copy of that screen, ViewModel included, on top of the first.
+         * @param bringToFront when true the destinations are navigated to with
+         * [NavOptions.bringToFront], which keeps that deduplication while still reaching a screen
+         * whose entry is buried under the destinations opened after it. It is an alternative to
+         * [dropIfAlreadyShown], and takes precedence when both are set.
          */
         fun <T> getIntentWithExtraDestinations(
             context: Context,
             navKeys: List<T>,
             dropIfAlreadyShown: Boolean = false,
+            bringToFront: Boolean = false,
         ) where T : NavKey, T : Parcelable = getIntent(context).apply {
             component = ComponentName(context, INTERNAL_ENTRY_COMPONENT)
             putParcelableArrayListExtra(EXTRA_NAV_KEYS, ArrayList(navKeys))
             if (dropIfAlreadyShown) putExtra(EXTRA_NAV_DROP_IF_SHOWN, true)
+            if (bringToFront) putExtra(EXTRA_NAV_BRING_TO_FRONT, true)
         }
 
         private fun Intent.getDestinations(): List<NavKey>? =
@@ -559,6 +573,7 @@ class MegaActivity : FragmentActivity() {
 
         private const val EXTRA_NAV_KEYS = "navKeys"
         private const val EXTRA_NAV_DROP_IF_SHOWN = "navDropIfShown"
+        private const val EXTRA_NAV_BRING_TO_FRONT = "navBringToFront"
         internal const val ACTION_DEEP_LINKS = "deepLinks"
     }
 }

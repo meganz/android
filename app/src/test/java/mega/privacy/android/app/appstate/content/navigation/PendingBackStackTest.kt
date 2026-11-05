@@ -122,6 +122,27 @@ class PendingBackStackTest {
     }
 
     @Test
+    fun `test that deserialization defaults bringToFront when the saved data has no such field`() {
+        val underTest = PendingBackStack(NavBackStack<SavedKey>(SavedKey.First))
+        underTest.pendingNavigations = listOf(
+            PendingNavigation.Navigate(
+                destinations = listOf(SavedKey.Second),
+                navOptions = navOptions { bringToFront = true }.toPendingNavOptions(),
+            ),
+        )
+        val encoded = Json.encodeToString(savedKeySerializer, underTest)
+        // Guards the replacement below: a format change must fail here rather than leave the
+        // assertion passing against a payload that still carries the field.
+        assertThat(encoded).contains(""","bringToFront":true""")
+        val savedBeforeTheField = encoded.replace(""","bringToFront":true""", "")
+
+        val restored = Json.decodeFromString(savedKeySerializer, savedBeforeTheField)
+
+        val navigation = restored.pendingNavigations.single() as PendingNavigation.Navigate
+        assertThat(navigation.navOptions?.bringToFront).isFalse()
+    }
+
+    @Test
     fun `test that deserialization restores queued destinations when the saved data has no navigations`() {
         val saved = """{"base":[{"type":"first"}],"pending":[{"type":"second"},{"type":"third"}]}"""
 

@@ -36,6 +36,10 @@ class TopLevelBackStackNavigationHandler(
         if (navOptions?.dropIfAlreadyShown == true && isAlreadyShown(destinations)) {
             return
         }
+        if (navOptions?.bringToFront == true) {
+            if (backStack.backStack.isTopMatchedByType(destinations)) return
+            destinations.map { it::class }.distinct().forEach(::removeAll)
+        }
         applyNavOptions(navOptions, destinations)
         if (backStack.backStack.takeLast(destinations.size).containsAll(destinations)) {
             return

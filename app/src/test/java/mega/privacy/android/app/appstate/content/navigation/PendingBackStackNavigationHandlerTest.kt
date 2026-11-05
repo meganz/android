@@ -115,6 +115,63 @@ class PendingBackStackNavigationHandlerTest {
     }
 
     @Test
+    fun `test that navigate drops the destination when bringToFront is set and it is already on top`() {
+        backStack.addAll(listOf(Destination1, ParameterisedDestination(1)))
+        underTest.navigate(
+            ParameterisedDestination(2),
+            navOptions { bringToFront = true },
+        )
+        assertThat(backStack)
+            .containsExactly(DefaultLandingScreen, Destination1, ParameterisedDestination(1))
+            .inOrder()
+    }
+
+    @Test
+    fun `test that navigate moves the destination to the top when bringToFront is set and it is buried`() {
+        backStack.addAll(listOf(ParameterisedDestination(1), Destination1, Destination2))
+        underTest.navigate(
+            ParameterisedDestination(2),
+            navOptions { bringToFront = true },
+        )
+        assertThat(backStack).containsExactly(
+            DefaultLandingScreen,
+            Destination1,
+            Destination2,
+            ParameterisedDestination(2),
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that navigate adds the destination when bringToFront is set and the back stack has no instance of it`() {
+        backStack.addAll(listOf(Destination1))
+        underTest.navigate(Destination2, navOptions { bringToFront = true })
+        assertThat(backStack)
+            .containsExactly(DefaultLandingScreen, Destination1, Destination2)
+            .inOrder()
+    }
+
+    @Test
+    fun `test that navigate keeps a queued destination when bringToFront cannot be applied yet`() {
+        val tempBackStack = PendingBackStack<NavKey>(
+            NavBackStack(NoSessionDestination1, ParameterisedDestination(1))
+        )
+        val tempHandler = initHandler(
+            backStack = tempBackStack,
+            authStatus = PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn,
+        )
+        assertThat(tempBackStack.pending).containsExactly(ParameterisedDestination(1))
+
+        tempHandler.navigate(
+            ParameterisedDestination(2),
+            navOptions { bringToFront = true },
+        )
+
+        assertThat(tempBackStack.pending)
+            .containsExactly(ParameterisedDestination(1), ParameterisedDestination(2))
+            .inOrder()
+    }
+
+    @Test
     fun `test that navigateAndClearBackStack clears backStack and adds destination`() {
         backStack.add(Destination1)
         underTest.navigateAndClearBackStack(Destination2)

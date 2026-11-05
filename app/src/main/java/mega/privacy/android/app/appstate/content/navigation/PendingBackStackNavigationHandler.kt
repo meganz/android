@@ -99,6 +99,11 @@ class PendingBackStackNavigationHandler(
             Timber.d("Destinations are already on the backstack, dropping navigation")
             return
         }
+        // Queued destinations are not on screen, so the match reads the back stack alone.
+        if (navOptions?.bringToFront == true && backstack.isTopMatchedByType(destinations)) {
+            Timber.d("Destinations are already on top, dropping navigation")
+            return
+        }
         if (deferBehindPasscode(PendingNavigation.Navigate(destinations, navOptions))) return
         applyNavOptions(navOptions, destinations)
         if (backstack.takeLast(destinations.size).containsAll(destinations)) {
@@ -135,6 +140,9 @@ class PendingBackStackNavigationHandler(
             }
 
             else -> {
+                if (navOptions?.bringToFront == true) {
+                    destinations.map { it::class }.distinct().forEach(::removeAll)
+                }
                 if (destinations.any { it.isHomeScreenKey() }) {
                     backstack.removeAll { it.isHomeScreenKey() }
                 }

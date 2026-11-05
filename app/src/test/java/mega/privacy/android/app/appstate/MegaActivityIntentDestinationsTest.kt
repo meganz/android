@@ -32,6 +32,27 @@ class MegaActivityIntentDestinationsTest {
     }
 
     @Test
+    fun `test that getIntentWithExtraDestinations carries the bring to front extra when it is set`() {
+        val intent = MegaActivity.getIntentWithExtraDestinations(
+            context,
+            listOf(CustomiseNavigationNavKey()),
+            bringToFront = true,
+        )
+
+        assertThat(intent.getBooleanExtra("navBringToFront", false)).isTrue()
+    }
+
+    @Test
+    fun `test that getIntentWithExtraDestinations omits the bring to front extra by default`() {
+        val intent = MegaActivity.getIntentWithExtraDestinations(
+            context,
+            listOf(CustomiseNavigationNavKey())
+        )
+
+        assertThat(intent.hasExtra("navBringToFront")).isFalse()
+    }
+
+    @Test
     fun `test that getIntentWithExtraDestinations keeps single top and clear top flags`() {
         val intent = MegaActivity.getIntentWithExtraDestinations(
             context,

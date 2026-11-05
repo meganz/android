@@ -67,6 +67,8 @@ sealed interface PendingNavigation<T : NavKey> {
 data class PendingNavOptions(
     val launchSingleTop: Boolean,
     val dropIfAlreadyShown: Boolean,
+    // Defaulted so that saved state written before this field existed still decodes.
+    val bringToFront: Boolean = false,
     val popUpTo: PopUpTo?,
 ) {
 
@@ -117,6 +119,7 @@ fun <T : NavKey> PendingNavigation<T>.removeDestinations(
 fun NavOptions.toPendingNavOptions(): PendingNavOptions = PendingNavOptions(
     launchSingleTop = launchSingleTop,
     dropIfAlreadyShown = dropIfAlreadyShown,
+    bringToFront = bringToFront,
     popUpTo = popUpTo?.let {
         PendingNavOptions.PopUpTo(
             routeClassName = it.routeClass?.java?.name,

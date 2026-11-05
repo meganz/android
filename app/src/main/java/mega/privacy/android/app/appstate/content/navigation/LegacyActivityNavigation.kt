@@ -62,6 +62,13 @@ class LegacyActivityNavigationHandler(
         if (navOptions?.dropIfAlreadyShown == true && isAlreadyShown(destinations)) {
             return
         }
+        if (navOptions?.bringToFront == true) {
+            if (backStack.isTopMatchedByType(destinations)) return
+            // The removeAll(KClass) override ends the activity when every entry matches, so the
+            // entries are dropped from the list instead; the destinations are added back below.
+            val classes = destinations.map { it::class }
+            backStack.removeAll { key -> classes.any { it.isInstance(key) } }
+        }
         applyNavOptions(navOptions, destinations)
         backStack.addAll(destinations)
     }
