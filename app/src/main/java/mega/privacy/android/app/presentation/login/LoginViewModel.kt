@@ -33,6 +33,7 @@ import mega.privacy.android.app.presentation.login.model.LoginError
 import mega.privacy.android.app.presentation.login.model.LoginIntentState
 import mega.privacy.android.app.presentation.login.model.LoginScreen
 import mega.privacy.android.app.presentation.login.model.LoginState
+import mega.privacy.android.app.presentation.login.model.LoginViewState
 import mega.privacy.android.app.presentation.login.model.PasswordCredential
 import mega.privacy.android.app.presentation.login.model.RkLink
 import mega.privacy.android.app.presentation.twofactorauthentication.extensions.isValid2FA
@@ -147,10 +148,14 @@ class LoginViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(
         LoginState(
-            is2FARequired = is2FARequited,
+            viewState = LoginViewState(is2FARequired = is2FARequited),
         )
     )
     val state: StateFlow<LoginState> = _state
+
+    private fun updateViewState(transform: (LoginViewState) -> LoginViewState) {
+        _state.update { it.copy(viewState = transform(it.viewState)) }
+    }
 
     /**
      * Get latest value of StorageState.
@@ -237,18 +242,23 @@ class LoginViewModel @Inject constructor(
                             val savedPassword = savedStateHandle.get<String>(PENDING_2FA_PASSWORD)
                             state.copy(
                                 intentState = LoginIntentState.ReadyForInitialSetup,
-                                accountSession = state.accountSession?.copy(
-                                    session = session,
-                                    email = savedEmail
-                                ) ?: AccountSession(session = session, email = savedEmail),
-                                password = savedPassword,
+                                viewState = state.viewState.copy(
+                                    accountSession = state.viewState.accountSession?.copy(
+                                        session = session,
+                                        email = savedEmail
+                                    ) ?: AccountSession(session = session, email = savedEmail),
+                                    password = savedPassword,
+                                    isLoginRequired = !is2FARequired && session == null,
+                                ),
                                 isAccountConfirmed = false,
-                                isLoginRequired = !is2FARequired && session == null,
                             )
                         } else {
                             state.copy(
-                                accountSession = state.accountSession?.copy(session = session)
-                                    ?: AccountSession(session = session)
+                                viewState = state.viewState.copy(
+                                    accountSession = state.viewState.accountSession
+                                        ?.copy(session = session)
+                                        ?: AccountSession(session = session)
+                                )
                             )
                         }
                     }
@@ -318,8 +328,11 @@ class LoginViewModel @Inject constructor(
             val clearErrors = fragmentType == LoginScreen.LoginScreen
             state.copy(
                 isPendingToShowFragment = triggered(fragmentType),
-                emailError = if (clearErrors) null else state.emailError,
-                passwordError = if (clearErrors) null else state.passwordError,
+                viewState = if (clearErrors) {
+                    state.viewState.copy(emailError = null, passwordError = null)
+                } else {
+                    state.viewState
+                },
             )
         }
     }
@@ -332,7 +345,7 @@ class LoginViewModel @Inject constructor(
     }
 
     fun resetLoginState() {
-        _state.update {
+        updateViewState {
             it.copy(
                 isLoginInProgress = false,
                 isLoginRequired = true
@@ -349,15 +362,17 @@ class LoginViewModel @Inject constructor(
         savedStateHandle.remove<String>(PENDING_2FA_PASSWORD)
         _state.update {
             it.copy(
-                accountSession = null,
-                password = null,
-                is2FARequired = false,
-                multiFactorAuthState = null,
+                viewState = it.viewState.copy(
+                    accountSession = null,
+                    password = null,
+                    is2FARequired = false,
+                    multiFactorAuthState = null,
+                    isLoginRequired = true,
+                    isLoginInProgress = false,
+                    loginException = null,
+                ),
                 isAccountConfirmed = false,
                 temporalEmail = null,
-                isLoginRequired = true,
-                isLoginInProgress = false,
-                loginException = null,
                 ongoingTransfersExist = null,
             )
         }
@@ -392,11 +407,13 @@ class LoginViewModel @Inject constructor(
 
             _state.update {
                 it.copy(
-                    isLoginInProgress = true,
-                    is2FARequired = false,
-                    accountSession = it.accountSession?.copy(email = result.email)
-                        ?: AccountSession(email = result.email),
-                    password = result.megaPassword,
+                    viewState = it.viewState.copy(
+                        isLoginInProgress = true,
+                        is2FARequired = false,
+                        accountSession = it.viewState.accountSession?.copy(email = result.email)
+                            ?: AccountSession(email = result.email),
+                        password = result.megaPassword,
+                    ),
                     ongoingTransfersExist = null,
                 )
             }
@@ -427,7 +444,7 @@ class LoginViewModel @Inject constructor(
                 exception is LoginWrongEmailOrPassword -> autoCreateGoogleAccount(result)
 
                 else -> {
-                    _state.update {
+                    updateViewState {
                         it.copy(
                             password = null,
                             accountSession = it.accountSession?.copy(email = null),
@@ -443,7 +460,7 @@ class LoginViewModel @Inject constructor(
         savedStateHandle[IS_2FA_REQUIRED] = true
         savedStateHandle[PENDING_2FA_EMAIL] = result.email
         savedStateHandle[PENDING_2FA_PASSWORD] = result.megaPassword
-        _state.update {
+        updateViewState {
             it.copy(
                 isLoginInProgress = false,
                 isLoginRequired = false,
@@ -486,7 +503,7 @@ class LoginViewModel @Inject constructor(
                 credentials.copy(session = GOOGLE_SIGN_IN_PENDING_SESSION)
             )
         }.onFailure { Timber.e(it, "[GSIGN] Failed to persist ephemeral credentials") }
-        _state.update {
+        updateViewState {
             it.copy(
                 isLoginInProgress = false,
                 password = null,
@@ -497,7 +514,7 @@ class LoginViewModel @Inject constructor(
     }
 
     private fun showGoogleSignInError(@StringRes messageId: Int) {
-        _state.update {
+        updateViewState {
             it.copy(
                 isLoginInProgress = false,
                 isLoginRequired = true,
@@ -528,7 +545,7 @@ class LoginViewModel @Inject constructor(
      * Updates login error value in state as consumed.
      */
     fun setLoginErrorConsumed() {
-        _state.update { it.copy(loginException = null) }
+        updateViewState { it.copy(loginException = null) }
     }
 
     /**
@@ -566,7 +583,7 @@ class LoginViewModel @Inject constructor(
         // avoid rotating the screen calling this method again
         val handledLink = HandledLinks(link = link, timeStamp = timeStamp)
         if (handledLinks.contains(handledLink)) return
-        _state.update { state ->
+        updateViewState { state ->
             state.copy(
                 isLoginRequired = false,
                 isLoginInProgress = true,
@@ -580,7 +597,8 @@ class LoginViewModel @Inject constructor(
             var isLoginInProgress = false
             val messageId = if (result.isSuccess) {
                 accountConfirmed = true
-                newAccountSession = state.value.accountSession?.copy(email = result.getOrNull())
+                newAccountSession = state.value.viewState.accountSession
+                    ?.copy(email = result.getOrNull())
                     ?: AccountSession(email = result.getOrNull())
                 if (checkTemporalCredentials()) {
                     isLoginInProgress = true
@@ -597,13 +615,15 @@ class LoginViewModel @Inject constructor(
                     if (accountConfirmed == true) true else state.isAccountConfirmed
 
                 state.copy(
-                    isLoginRequired = true,
-                    isLoginInProgress = isLoginInProgress,
+                    viewState = state.viewState.copy(
+                        isLoginRequired = true,
+                        isLoginInProgress = isLoginInProgress,
+                        accountSession = newAccountSession,
+                        snackbarMessage = messageId?.let { triggered(it) } ?: consumed()
+                    ),
                     temporalEmail = newAccountSession?.email,
-                    accountSession = newAccountSession,
                     isAccountConfirmed = isAccountConfirmed,
                     intentState = LoginIntentState.AlreadySet,
-                    snackbarMessage = messageId?.let { triggered(it) } ?: consumed()
                 )
             }
         }
@@ -613,10 +633,10 @@ class LoginViewModel @Inject constructor(
      * Update email in state.
      */
     fun onEmailChanged(typedEmail: String) {
-        val newAccountSession = state.value.accountSession?.copy(email = typedEmail)
+        val newAccountSession = state.value.viewState.accountSession?.copy(email = typedEmail)
             ?: AccountSession(email = typedEmail)
 
-        _state.update { state ->
+        updateViewState { state ->
             state.copy(
                 accountSession = newAccountSession,
                 emailError = null,
@@ -628,7 +648,7 @@ class LoginViewModel @Inject constructor(
     /**
      * Update password in state.
      */
-    fun onPasswordChanged(typedPassword: String) = _state.update { state ->
+    fun onPasswordChanged(typedPassword: String) = updateViewState { state ->
         state.copy(password = typedPassword, passwordError = null, snackbarMessage = consumed())
     }
 
@@ -636,7 +656,7 @@ class LoginViewModel @Inject constructor(
      * Check typed values before perform login.
      */
     fun onLoginClicked(cancelTransfers: Boolean) {
-        with(state.value) {
+        with(state.value.viewState) {
             val typedEmail = accountSession?.email?.lowercase()?.trim()
             val emailError = when {
                 typedEmail.isNullOrEmpty() -> LoginError.EmptyEmail
@@ -646,7 +666,7 @@ class LoginViewModel @Inject constructor(
             val passwordError = LoginError.EmptyPassword.takeUnless { !password.isNullOrEmpty() }
 
             if (emailError != null || passwordError != null) {
-                _state.update { state ->
+                updateViewState { state ->
                     state.copy(
                         emailError = emailError,
                         passwordError = passwordError,
@@ -666,9 +686,11 @@ class LoginViewModel @Inject constructor(
 
                         !isConnected -> _state.update { state ->
                             state.copy(
-                                isLoginRequired = true,
+                                viewState = state.viewState.copy(
+                                    isLoginRequired = true,
+                                    snackbarMessage = triggered(R.string.error_server_connection_problem)
+                                ),
                                 ongoingTransfersExist = null,
-                                snackbarMessage = triggered(R.string.error_server_connection_problem)
                             )
                         }
 
@@ -699,24 +721,29 @@ class LoginViewModel @Inject constructor(
         _state.update {
             if (typedEmail != null && typedPassword != null) {
                 it.copy(
-                    isLoginInProgress = true,
-                    is2FARequired = false,
-                    accountSession = state.value.accountSession?.copy(email = typedEmail)
-                        ?: AccountSession(email = typedEmail),
-                    password = typedPassword,
+                    viewState = it.viewState.copy(
+                        isLoginInProgress = true,
+                        is2FARequired = false,
+                        accountSession = it.viewState.accountSession
+                            ?.copy(email = typedEmail)
+                            ?: AccountSession(email = typedEmail),
+                        password = typedPassword,
+                    ),
                     ongoingTransfersExist = null,
                 )
             } else {
                 it.copy(
-                    isLoginInProgress = true,
-                    is2FARequired = false,
+                    viewState = it.viewState.copy(
+                        isLoginInProgress = true,
+                        is2FARequired = false,
+                    ),
                     ongoingTransfersExist = null,
                 )
             }
         }
 
         viewModelScope.launch {
-            with(state.value) {
+            with(state.value.viewState) {
                 val email = typedEmail ?: accountSession?.email ?: return@launch
                 val password = typedPassword ?: this.password ?: return@launch
                 fetchNodeProvider.setLoginByAccount()
@@ -737,9 +764,10 @@ class LoginViewModel @Inject constructor(
 
                     if (exception is LoginMultiFactorAuthRequired) {
                         savedStateHandle[IS_2FA_REQUIRED] = true
-                        savedStateHandle[PENDING_2FA_EMAIL] = state.value.accountSession?.email
-                        savedStateHandle[PENDING_2FA_PASSWORD] = state.value.password
-                        _state.update {
+                        savedStateHandle[PENDING_2FA_EMAIL] =
+                            state.value.viewState.accountSession?.email
+                        savedStateHandle[PENDING_2FA_PASSWORD] = state.value.viewState.password
+                        updateViewState {
                             it.copy(
                                 isLoginInProgress = false,
                                 isLoginRequired = false,
@@ -763,9 +791,9 @@ class LoginViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _state.update { state -> state.copy(multiFactorAuthState = MultiFactorAuthState.Checking) }
+            updateViewState { it.copy(multiFactorAuthState = MultiFactorAuthState.Checking) }
 
-            with(state.value) {
+            with(state.value.viewState) {
                 runCatching {
                     val email = accountSession?.email ?: return@launch
                     fetchNodeProvider.setLoginByAccount()
@@ -777,7 +805,7 @@ class LoginViewModel @Inject constructor(
                     ).collectLatest { status ->
                         status.checkStatus(email = email)
                         if (status == LoginStatus.LoginSucceed) {
-                            _state.update { it.copy(multiFactorAuthState = MultiFactorAuthState.Passed) }
+                            updateViewState { it.copy(multiFactorAuthState = MultiFactorAuthState.Passed) }
                             Analytics.tracker.trackEvent(MultiFactorAuthVerificationSuccessEvent)
                         }
                     }
@@ -786,7 +814,7 @@ class LoginViewModel @Inject constructor(
 
                     if (exception is LoginWrongMultiFactorAuth) {
                         Analytics.tracker.trackEvent(MultiFactorAuthVerificationFailedEvent)
-                        _state.update {
+                        updateViewState {
                             it.copy(
                                 isLoginInProgress = false,
                                 is2FARequired = true,
@@ -802,7 +830,7 @@ class LoginViewModel @Inject constructor(
     }
 
     private fun LoginException.loginFailed(is2FARequest: Boolean = false) =
-        _state.update { loginState ->
+        updateViewState { loginState ->
             //If LoginBlockedAccount will processed at the `onEvent` when receive an EVENT_ACCOUNT_BLOCKED
             //If LoginLoggedOutFromOtherLocation will be handled in the Activity
             val snackbarMessage = this.newError
@@ -833,10 +861,12 @@ class LoginViewModel @Inject constructor(
             ephemeralCredentialManager.setEphemeralCredential(null)
             _state.update { state ->
                 state.copy(
-                    isLoginInProgress = false,
-                    isLoginRequired = false,
-                    is2FARequired = false,
-                    multiFactorAuthState = null,
+                    viewState = state.viewState.copy(
+                        isLoginInProgress = false,
+                        isLoginRequired = false,
+                        is2FARequired = false,
+                        multiFactorAuthState = null,
+                    ),
                     savePasswordCredentialEvent = savePasswordCredential
                         ?.takeIf { state.isCredentialManagerEnabled }
                         ?.let(::triggered)
@@ -849,7 +879,7 @@ class LoginViewModel @Inject constructor(
 
         LoginStatus.LoginCannotStart -> {
             Timber.d("Login cannot start")
-            _state.update {
+            updateViewState {
                 it.copy(
                     isLoginInProgress = false,
                     isLoginRequired = true,
@@ -894,7 +924,7 @@ class LoginViewModel @Inject constructor(
      * Sets snackbarMessage in state as consumed.
      */
     fun onSnackbarMessageConsumed() =
-        _state.update { state -> state.copy(snackbarMessage = consumed()) }
+        updateViewState { state -> state.copy(snackbarMessage = consumed()) }
 
     /**
      * Sets savePasswordCredentialEvent in state as consumed.
@@ -906,7 +936,7 @@ class LoginViewModel @Inject constructor(
      * Updates 2FA code in state.
      */
     fun on2FAChanged(twoFA: String) {
-        _state.update { state ->
+        updateViewState { state ->
             state.copy(
                 multiFactorAuthState = MultiFactorAuthState.Fixed
                     .takeUnless { state.multiFactorAuthState == MultiFactorAuthState.Failed }
@@ -919,7 +949,7 @@ class LoginViewModel @Inject constructor(
      * Updates the state to show a message.
      */
     fun setSnackbarMessageId(@StringRes messageId: Int) =
-        _state.update { state -> state.copy(snackbarMessage = triggered(messageId)) }
+        updateViewState { state -> state.copy(snackbarMessage = triggered(messageId)) }
 
     /**
      * Set temporal email
@@ -985,7 +1015,7 @@ class LoginViewModel @Inject constructor(
     }
 
     fun triggerAccountBlockedEvent(accountBlockedEvent: AccountBlockedEvent) {
-        _state.update {
+        updateViewState {
             it.copy(
                 accountBlockedEvent = triggered(
                     AccountBlockedUiState(
@@ -998,25 +1028,25 @@ class LoginViewModel @Inject constructor(
     }
 
     fun resetAccountBlockedEvent() {
-        _state.update { it.copy(accountBlockedEvent = consumed()) }
+        updateViewState { it.copy(accountBlockedEvent = consumed()) }
     }
 
     fun resetResendVerificationEmailEvent() {
-        _state.update { it.copy(resendVerificationEmailEvent = consumed()) }
+        updateViewState { it.copy(resendVerificationEmailEvent = consumed()) }
     }
 
     fun resendVerificationEmail() = viewModelScope.launch {
         runCatching {
             resendVerificationEmailUseCase()
         }.onSuccess {
-            _state.update {
+            updateViewState {
                 it.copy(
                     resendVerificationEmailEvent = triggered(true)
                 )
             }
         }.onFailure { throwable ->
             Timber.e(throwable)
-            _state.update {
+            updateViewState {
                 it.copy(
                     resendVerificationEmailEvent = triggered(false)
                 )
@@ -1093,7 +1123,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             waitMiscFlagsLoaded()
             val domain = getDomainNameUseCase()
-            val typedEmail = _state.value.accountSession?.email
+            val typedEmail = _state.value.viewState.accountSession?.email
             val url = if (typedEmail.isNullOrEmpty()) {
                 recoveryUrl(domain)
             } else {

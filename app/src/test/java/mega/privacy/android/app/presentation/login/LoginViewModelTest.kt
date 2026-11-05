@@ -229,20 +229,20 @@ internal class LoginViewModelTest {
         underTest.state.test {
             with(awaitItem()) {
                 assertThat(intentState).isNull()
-                assertThat(accountSession).isNull()
-                assertThat(emailError).isNull()
-                assertThat(password).isNull()
-                assertThat(passwordError).isNull()
-                assertThat(is2FARequired).isFalse()
-                assertThat(multiFactorAuthState).isNull()
+                assertThat(viewState.accountSession).isNull()
+                assertThat(viewState.emailError).isNull()
+                assertThat(viewState.password).isNull()
+                assertThat(viewState.passwordError).isNull()
+                assertThat(viewState.is2FARequired).isFalse()
+                assertThat(viewState.multiFactorAuthState).isNull()
                 assertThat(isAccountConfirmed).isFalse()
                 assertThat(temporalEmail).isNull()
-                assertThat(isLoginRequired).isFalse()
-                assertThat(isLoginInProgress).isFalse()
-                assertThat(loginException).isNull()
+                assertThat(viewState.isLoginRequired).isFalse()
+                assertThat(viewState.isLoginInProgress).isFalse()
+                assertThat(viewState.loginException).isNull()
                 assertThat(ongoingTransfersExist).isNull()
                 assertThat(isPendingToShowFragment).isEqualTo(consumed())
-                assertThat(snackbarMessage).isInstanceOf(consumed().javaClass)
+                assertThat(viewState.snackbarMessage).isInstanceOf(consumed().javaClass)
             }
         }
     }
@@ -250,7 +250,7 @@ internal class LoginViewModelTest {
     @Test
     fun `test that emailError is updated when onLoginClicked and email is null`() = runTest {
         with(underTest) {
-            state.map { it.emailError }.test {
+            state.map { it.viewState.emailError }.test {
                 assertThat(awaitItem()).isNull()
                 onLoginClicked(false)
                 assertThat(awaitItem()).isEqualTo(LoginError.EmptyEmail)
@@ -261,7 +261,7 @@ internal class LoginViewModelTest {
     @Test
     fun `test that emailError is updated when onLoginClicked and email is not correct`() = runTest {
         with(underTest) {
-            state.map { it.emailError }.distinctUntilChanged()
+            state.map { it.viewState.emailError }.distinctUntilChanged()
                 .test {
                     assertThat(awaitItem()).isNull()
                     onEmailChanged("wrongEmail")
@@ -274,7 +274,7 @@ internal class LoginViewModelTest {
     @Test
     fun `test that passwordError is updated when onLoginClicked and password is null`() = runTest {
         with(underTest) {
-            state.map { it.passwordError }.test {
+            state.map { it.viewState.passwordError }.test {
                 assertThat(awaitItem()).isNull()
                 onLoginClicked(false)
                 assertThat(awaitItem()).isEqualTo(LoginError.EmptyPassword)
@@ -289,13 +289,13 @@ internal class LoginViewModelTest {
                 onLoginClicked(false)
                 state.test {
                     awaitItem().let {
-                        assertThat(it.emailError).isEqualTo(LoginError.EmptyEmail)
-                        assertThat(it.passwordError).isEqualTo(LoginError.EmptyPassword)
+                        assertThat(it.viewState.emailError).isEqualTo(LoginError.EmptyEmail)
+                        assertThat(it.viewState.passwordError).isEqualTo(LoginError.EmptyPassword)
                     }
                     setPendingFragmentToShow(LoginScreen.LoginScreen)
                     awaitItem().let {
-                        assertThat(it.emailError).isNull()
-                        assertThat(it.passwordError).isNull()
+                        assertThat(it.viewState.emailError).isNull()
+                        assertThat(it.viewState.passwordError).isNull()
                     }
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -309,13 +309,13 @@ internal class LoginViewModelTest {
                 onLoginClicked(false)
                 state.test {
                     awaitItem().let {
-                        assertThat(it.emailError).isEqualTo(LoginError.EmptyEmail)
-                        assertThat(it.passwordError).isEqualTo(LoginError.EmptyPassword)
+                        assertThat(it.viewState.emailError).isEqualTo(LoginError.EmptyEmail)
+                        assertThat(it.viewState.passwordError).isEqualTo(LoginError.EmptyPassword)
                     }
                     setPendingFragmentToShow(LoginScreen.CreateAccount)
                     awaitItem().let {
-                        assertThat(it.emailError).isEqualTo(LoginError.EmptyEmail)
-                        assertThat(it.passwordError).isEqualTo(LoginError.EmptyPassword)
+                        assertThat(it.viewState.emailError).isEqualTo(LoginError.EmptyEmail)
+                        assertThat(it.viewState.passwordError).isEqualTo(LoginError.EmptyPassword)
                     }
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -364,7 +364,7 @@ internal class LoginViewModelTest {
             whenever(isConnectedToInternetUseCase()).thenReturn(false)
 
             with(underTest) {
-                state.map { it.snackbarMessage }
+                state.map { it.viewState.snackbarMessage }
                     .test {
                         assertThat(awaitItem()).isInstanceOf(consumed().javaClass)
                         onEmailChanged("test@test.com")
@@ -389,10 +389,10 @@ internal class LoginViewModelTest {
                 onPasswordChanged("Password")
                 onLoginClicked(false)
                 advanceUntilIdle()
-                assertThat(awaitItem().emailError).isNull()
-                assertThat(awaitItem().passwordError).isNull()
+                assertThat(awaitItem().viewState.emailError).isNull()
+                assertThat(awaitItem().viewState.passwordError).isNull()
                 assertThat(awaitItem().ongoingTransfersExist).isNull()
-                assertThat(awaitItem().snackbarMessage).isInstanceOf(consumed().javaClass)
+                assertThat(awaitItem().viewState.snackbarMessage).isInstanceOf(consumed().javaClass)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -467,11 +467,11 @@ internal class LoginViewModelTest {
             advanceUntilIdle()
             underTest.state.test {
                 val item = awaitItem()
-                assertThat(item.resendVerificationEmailEvent).isInstanceOf(
+                assertThat(item.viewState.resendVerificationEmailEvent).isInstanceOf(
                     StateEventWithContentTriggered::class.java
                 )
-                if (item.resendVerificationEmailEvent is StateEventWithContentTriggered) {
-                    assertThat((item.resendVerificationEmailEvent as StateEventWithContentTriggered<Boolean>).content).isTrue()
+                if (item.viewState.resendVerificationEmailEvent is StateEventWithContentTriggered) {
+                    assertThat((item.viewState.resendVerificationEmailEvent as StateEventWithContentTriggered<Boolean>).content).isTrue()
                 }
             }
         }
@@ -484,11 +484,11 @@ internal class LoginViewModelTest {
             advanceUntilIdle()
             underTest.state.test {
                 val item = awaitItem()
-                assertThat(item.resendVerificationEmailEvent).isInstanceOf(
+                assertThat(item.viewState.resendVerificationEmailEvent).isInstanceOf(
                     StateEventWithContentTriggered::class.java
                 )
-                if (item.resendVerificationEmailEvent is StateEventWithContentTriggered) {
-                    assertThat((item.resendVerificationEmailEvent as StateEventWithContentTriggered<Boolean>).content).isFalse()
+                if (item.viewState.resendVerificationEmailEvent is StateEventWithContentTriggered) {
+                    assertThat((item.viewState.resendVerificationEmailEvent as StateEventWithContentTriggered<Boolean>).content).isFalse()
                 }
             }
         }
@@ -671,7 +671,7 @@ internal class LoginViewModelTest {
             underTest.triggerAccountBlockedEvent(accountBlockedEvent = accountBlockedEvent)
 
             underTest.state.test {
-                assertThat(expectMostRecentItem().accountBlockedEvent).isEqualTo(
+                assertThat(expectMostRecentItem().viewState.accountBlockedEvent).isEqualTo(
                     triggered(
                         AccountBlockedUiState(
                             type = type,
@@ -701,7 +701,7 @@ internal class LoginViewModelTest {
             advanceUntilIdle()
 
             val event =
-                (underTest.state.value.accountBlockedEvent as? StateEventWithContentTriggered)?.content
+                (underTest.state.value.viewState.accountBlockedEvent as? StateEventWithContentTriggered)?.content
             assertThat(event).isNotNull()
             assertThat(event?.type).isEqualTo(AccountBlockedType.TOS_COPYRIGHT)
             assertThat(event?.text).isEqualTo(mappedText)
@@ -936,10 +936,10 @@ internal class LoginViewModelTest {
 
             underTest.state.test {
                 val state = awaitItem()
-                assertThat(state.snackbarMessage)
+                assertThat(state.viewState.snackbarMessage)
                     .isInstanceOf(StateEventWithContentTriggered::class.java)
-                assertThat(state.isLoginInProgress).isFalse()
-                assertThat(state.isLoginRequired).isTrue()
+                assertThat(state.viewState.isLoginInProgress).isFalse()
+                assertThat(state.viewState.isLoginRequired).isTrue()
             }
         }
 
@@ -953,7 +953,7 @@ internal class LoginViewModelTest {
 
         underTest.state.test {
             val state = awaitItem()
-            assertThat(state.snackbarMessage)
+            assertThat(state.viewState.snackbarMessage)
                 .isInstanceOf(StateEventWithContentTriggered::class.java)
         }
         verifyNoInteractions(loginUseCase)
@@ -1001,9 +1001,9 @@ internal class LoginViewModelTest {
         verify(savedStateHandle)["pending_2fa_password"] = googleResult.sub
         underTest.state.test {
             val state = awaitItem()
-            assertThat(state.is2FARequired).isTrue()
-            assertThat(state.isLoginRequired).isFalse()
-            assertThat(state.isLoginInProgress).isFalse()
+            assertThat(state.viewState.is2FARequired).isTrue()
+            assertThat(state.viewState.isLoginRequired).isFalse()
+            assertThat(state.viewState.isLoginInProgress).isFalse()
         }
     }
 
@@ -1020,11 +1020,11 @@ internal class LoginViewModelTest {
             verifyNoInteractions(createAccountUseCase)
             underTest.state.test {
                 val state = awaitItem()
-                assertThat(state.password).isNull()
-                assertThat(state.accountSession?.email).isNull()
-                assertThat(state.isLoginInProgress).isFalse()
-                assertThat(state.isLoginRequired).isTrue()
-                assertThat(state.loginException).isInstanceOf(LoginBlockedAccount::class.java)
+                assertThat(state.viewState.password).isNull()
+                assertThat(state.viewState.accountSession?.email).isNull()
+                assertThat(state.viewState.isLoginInProgress).isFalse()
+                assertThat(state.viewState.isLoginRequired).isTrue()
+                assertThat(state.viewState.loginException).isInstanceOf(LoginBlockedAccount::class.java)
             }
         }
 
@@ -1035,7 +1035,7 @@ internal class LoginViewModelTest {
 
         underTest.state.test {
             val state = awaitItem()
-            assertThat(state.snackbarMessage)
+            assertThat(state.viewState.snackbarMessage)
                 .isInstanceOf(StateEventWithContentTriggered::class.java)
         }
     }

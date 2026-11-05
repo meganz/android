@@ -81,7 +81,7 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.presentation.extensions.login.newError
 import mega.privacy.android.app.presentation.login.model.AccountBlockedUiState
-import mega.privacy.android.app.presentation.login.model.LoginState
+import mega.privacy.android.app.presentation.login.model.LoginViewState
 import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
 import mega.privacy.android.domain.entity.account.AccountBlockedType
 import mega.privacy.android.domain.exception.LoginTooManyAttempts
@@ -98,7 +98,7 @@ import mega.privacy.mobile.analytics.event.SignUpButtonOnLoginPagePressedEvent
 
 @Composable
 fun RequireLogin(
-    state: LoginState,
+    state: LoginViewState,
     snackbarHostState: SnackbarHostState,
     onEmailChanged: (String) -> Unit,
     onPasswordChanged: (String) -> Unit,

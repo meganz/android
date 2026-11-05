@@ -8,7 +8,7 @@ import de.palm.composestateevents.triggered
 import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.app.presentation.login.model.AccountBlockedUiState
 import mega.privacy.android.app.presentation.login.model.LoginError
-import mega.privacy.android.app.presentation.login.model.LoginState
+import mega.privacy.android.app.presentation.login.model.LoginViewState
 import mega.privacy.android.app.presentation.login.view.LoginTestTags
 import mega.privacy.android.app.presentation.login.view.NewLoginView
 import mega.privacy.android.domain.entity.account.AccountBlockedType
@@ -27,10 +27,10 @@ class NewLoginViewTest {
     @get:Rule
     var composeRule = createComposeRule()
 
-    private val stateWithLoginRequired = LoginState(isLoginRequired = true)
+    private val stateWithLoginRequired = LoginViewState(isLoginRequired = true)
 
     private fun setupRule(
-        state: LoginState = LoginState(),
+        state: LoginViewState = LoginViewState(),
         onLoginClicked: () -> Unit = { },
         onForgotPassword: () -> Unit = { },
         stopLogin: () -> Unit = { },

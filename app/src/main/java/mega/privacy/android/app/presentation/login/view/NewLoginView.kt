@@ -46,7 +46,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.presentation.apiserver.view.NewChangeApiServerDialog
 import mega.privacy.android.app.presentation.login.model.LoginError
-import mega.privacy.android.app.presentation.login.model.LoginState
+import mega.privacy.android.app.presentation.login.model.LoginViewState
 import mega.privacy.android.domain.entity.account.AccountSession
 import mega.privacy.android.feature.auth.presentation.login.model.MultiFactorAuthState
 import mega.privacy.android.feature.auth.presentation.login.view.NewTwoFactorAuthentication
@@ -57,7 +57,7 @@ import mega.privacy.mobile.analytics.event.LoginHelpButtonPressedEvent
 /**
  * Login fragment view.
  *
- * @param state                     [LoginState]
+ * @param state                     [LoginViewState]
  * @param onEmailChanged            Action when the typed email changes.
  * @param onPasswordChanged         Action when the typed password changes.
  * @param onLoginClicked            Action when Login is pressed.
@@ -71,7 +71,7 @@ import mega.privacy.mobile.analytics.event.LoginHelpButtonPressedEvent
  */
 @Composable
 fun NewLoginView(
-    state: LoginState,
+    state: LoginViewState,
     onEmailChanged: (String) -> Unit,
     onPasswordChanged: (String) -> Unit,
     onLoginClicked: () -> Unit,
@@ -226,7 +226,7 @@ internal object LoginTestTags {
 @Composable
 private fun EmptyLoginViewPreview() {
     AndroidTheme(isDark = isSystemInDarkTheme()) {
-        var state by remember { mutableStateOf(LoginState(isLoginRequired = true)) }
+        var state by remember { mutableStateOf(LoginViewState(isLoginRequired = true)) }
 
         RequireLogin(
             state = state,
@@ -252,7 +252,7 @@ private fun EmptyLoginViewPreview() {
 @CombinedThemePreviews
 @Composable
 private fun LoginViewPreview(
-    @PreviewParameter(LoginStateProvider::class) state: LoginState,
+    @PreviewParameter(LoginViewStateProvider::class) state: LoginViewState,
 ) {
     AndroidTheme(isDark = isSystemInDarkTheme()) {
         NewLoginView(
@@ -278,7 +278,7 @@ private fun LoginViewPreview(
 @CombinedThemePreviewsTablet
 @Composable
 private fun LandscapeLoginViewPreview(
-    @PreviewParameter(LoginStateProvider::class) state: LoginState,
+    @PreviewParameter(LoginViewStateProvider::class) state: LoginViewState,
 ) {
     AndroidTheme(isDark = isSystemInDarkTheme()) {
         NewLoginView(
@@ -303,32 +303,32 @@ private fun LandscapeLoginViewPreview(
 
 
 /**
- * LoginState parameter provider for compose previews.
+ * LoginViewState parameter provider for compose previews.
  */
-private class LoginStateProvider : PreviewParameterProvider<LoginState> {
+private class LoginViewStateProvider : PreviewParameterProvider<LoginViewState> {
     override val values = listOf(
-        LoginState(
+        LoginViewState(
             isLoginRequired = true,
             accountSession = AccountSession(email = "email@email.es"),
             password = "Password",
         ),
-        LoginState(
+        LoginViewState(
             isLoginRequired = true,
             accountSession = AccountSession(email = ""),
             emailError = LoginError.EmptyEmail,
             password = "",
             passwordError = LoginError.EmptyPassword
         ),
-        LoginState(
+        LoginViewState(
             isLoginInProgress = true,
         ),
-        LoginState(
+        LoginViewState(
             is2FARequired = true,
         ),
-        LoginState(
+        LoginViewState(
             multiFactorAuthState = MultiFactorAuthState.Failed,
         ),
-        LoginState(
+        LoginViewState(
             multiFactorAuthState = MultiFactorAuthState.Checking,
         ),
     ).asSequence()

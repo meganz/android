@@ -89,14 +89,14 @@ fun LoginScreen(
         context.launchUrl(it)
     }
 
-    val needsBackOverride = with(uiState) {
+    val needsBackOverride = with(uiState.viewState) {
         Constants.ACTION_REFRESH_API_SERVER == activity?.intent?.action ||
                 is2FARequired || multiFactorAuthState != null ||
                 viewModel.loginMutex.isLocked || isLoginInProgress
     }
 
     BackHandler(enabled = needsBackOverride) {
-        with(uiState) {
+        with(uiState.viewState) {
             when {
                 Constants.ACTION_REFRESH_API_SERVER == activity?.intent?.action ->
                     return@BackHandler
@@ -115,7 +115,7 @@ fun LoginScreen(
         Analytics.tracker.trackEvent(LoginScreenEvent)
     }
     NewLoginView(
-        state = uiState,
+        state = uiState.viewState,
         onEmailChanged = viewModel::onEmailChanged,
         onPasswordChanged = viewModel::onPasswordChanged,
         onLoginClicked = {

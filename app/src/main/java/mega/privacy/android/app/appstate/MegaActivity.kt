@@ -303,7 +303,7 @@ class MegaActivity : FragmentActivity() {
                             PendingBackStackNavigationHandler.AuthStatus.LoggedIn(it)
                         } ?: PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn
                     val isLoggedIn = authStatus.isLoggedIn
-                    if (wasLoggedIn && !isLoggedIn && !loginState.is2FARequired) {
+                    if (wasLoggedIn && !isLoggedIn && !loginState.viewState.is2FARequired) {
                         loginViewModel.stopLogin(isPerformLocalLogOut = false)
                     }
                     wasLoggedIn = isLoggedIn
