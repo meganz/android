@@ -23,8 +23,11 @@ dependencies {
     lintChecks(project(":lint"))
 
     implementation(project(":core:ui-components:shared-components"))
+    implementation(project(":resources:icon-pack"))
     implementation(project(":resources:string-resources"))
+    implementation(project(":shared:account"))
     implementation(project(":shared:original-core-ui"))
+    implementation(lib.kotlinx.collections.immutable)
     implementation(lib.mega.core.ui)
     implementation(platform(androidx.compose.bom))
     implementation(androidx.bundles.compose.bom)

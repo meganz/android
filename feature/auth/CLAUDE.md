@@ -5,16 +5,23 @@ This file provides guidance to Claude Code when working in the `:feature:auth` m
 > Module path: `:feature:auth` · Build file: `feature/auth/auth.gradle.kts` · Namespace: `mega.privacy.android.feature.auth`
 
 ## Overview
-Authentication UI. The login screen in `:app` uses the views of this module.
+Authentication UI:
+- Login views. The login screen in `:app` uses them.
+- Multi-account switching: the UI that lets the user switch between the accounts registered on the device, add an account, and remove an account that is not signed in.
 
 ## Layout
 Under `mega.privacy.android.feature.auth`, the same layout as the other feature modules:
 `presentation/<sub-feature>/{view,model}`, and `navigation/` and `di/` next to `presentation/`.
 - `presentation/login/view/` — stateless login views, for example `NewTwoFactorAuthentication`, the 2FA step of the login.
 - `presentation/login/model/` — UI models of the login views, for example `MultiFactorAuthState`.
+- `presentation/accountswitch/view/` — `SwitchAccountBottomSheet`, a stateless sheet that receives the accounts, the current account handle and the callbacks as parameters.
+- `presentation/accountswitch/model/` — `RegisteredAccountItem`, the UI model of one account row.
 
 ## Rules
 - Views receive the state and the callbacks as parameters. The `LoginViewModel` of `:app` stays in `:app`, because the whole login graph (tour, create account, confirm email) shares it.
+- The account switch UI models and callbacks use the account handle only. The session of an account must not go into UI state, logs or crash reports.
+- Show the switch account sheet by calling the composable, not as a Navigation3 bottom sheet destination, because `BottomSheetScene` does not pass the `topBar` of `MegaModalBottomSheet`.
+- Strings are in `strings_shared.xml`. Strings used only by the switch account sheet have the `switch_account_sheet_` prefix.
 - No design tokens: use core-ui components and the `theme/values` enums (`TextColor`, `IconColor`, `SupportColor`, `SurfaceColor`).
 - Must not depend on another `:feature:*` module.
 

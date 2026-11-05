@@ -234,6 +234,7 @@ interface IconPackInterface {
                 val MoreVertical: ImageVector
                 val Move: ImageVector
                 val Pause: ImageVector
+                val Pen1: ImageVector
                 val Pen2: ImageVector
                 val Phone01: ImageVector
                 val Phone02: ImageVector
