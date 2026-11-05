@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.test.AnalyticsTestRule
@@ -13,7 +12,6 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFolderNode
-import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.PinnedItemsViewAllButtonPressedEvent
 import mega.privacy.mobile.analytics.event.PinnedItemsWidgetAddPinButtonPressedEvent
 import mega.privacy.mobile.analytics.event.PinnedItemsWidgetFileItemSelectedEvent
@@ -37,8 +35,6 @@ class PinnedItemsWidgetTest {
     @get:Rule
     val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeRule)
 
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-
     private val folderItem = PinnedItemUiItem(
         nodeId = NodeId(1L),
         node = previewTypedFolderNode(id = 1L, name = "Clients"),
@@ -51,12 +47,6 @@ class PinnedItemsWidgetTest {
             on { id } doReturn NodeId(2L)
             on { name } doReturn "Invoice.pdf"
         },
-        iconRes = IconPackR.drawable.ic_generic_medium_solid,
-    )
-
-    private val unavailableItem = PinnedItemUiItem(
-        nodeId = NodeId(3L),
-        node = null,
         iconRes = IconPackR.drawable.ic_generic_medium_solid,
     )
 
@@ -83,22 +73,30 @@ class PinnedItemsWidgetTest {
     }
 
     @Test
-    fun `test that tapping an unavailable item tracks nothing`() {
-        var unavailable: PinnedItemUiItem? = null
-        setContent(items = listOf(unavailableItem), onUnavailableItemClicked = { unavailable = it })
+    fun `test that the header chevron shows when every pin is unavailable`() {
+        setContent(items = emptyList(), pinnedNodeIds = listOf(NodeId(9L)))
 
-        composeRule
-            .onNodeWithText(context.getString(sharedR.string.home_pinned_unavailable_item_title))
-            .performClick()
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_CHEVRON_TEST_TAG, useUnmergedTree = true)
+            .assertExists()
+        composeRule.onNodeWithTag(PINNED_ITEMS_EMPTY_TEST_TAG).assertExists()
+    }
 
-        assertThat(unavailable).isEqualTo(unavailableItem)
-        assertThat(analyticsRule.events).isEmpty()
+    @Test
+    fun `test that the header chevron is hidden when nothing is pinned`() {
+        setContent(items = emptyList())
+
+        composeRule.onNodeWithTag(HOME_WIDGET_HEADER_CHEVRON_TEST_TAG, useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 
     @Test
     fun `test that the header tracks PinnedItemsViewAllButtonPressedEvent`() {
         var viewAllClicked = false
-        setContent(items = listOf(folderItem), onViewAllClicked = { viewAllClicked = true })
+        setContent(
+            items = listOf(folderItem),
+            pinnedNodeIds = listOf(folderItem.nodeId),
+            onViewAllClicked = { viewAllClicked = true },
+        )
 
         composeRule.onNodeWithTag(HOME_WIDGET_HEADER_CHEVRON_TEST_TAG, useUnmergedTree = true)
             .performClick()
@@ -121,19 +119,22 @@ class PinnedItemsWidgetTest {
 
     private fun setContent(
         items: List<PinnedItemUiItem>,
+        pinnedNodeIds: List<NodeId> = items.map { it.nodeId },
         onChooseItemsClicked: () -> Unit = {},
         onViewAllClicked: () -> Unit = {},
         onItemClicked: (PinnedItemUiItem) -> Unit = {},
-        onUnavailableItemClicked: (PinnedItemUiItem) -> Unit = {},
     ) {
         composeRule.setContent {
             AndroidThemeForPreviews {
                 PinnedItemsView(
-                    uiState = PinnedItemsUiState(items = items, isLoading = false),
+                    uiState = PinnedItemsUiState(
+                        items = items,
+                        pinnedNodeIds = pinnedNodeIds,
+                        isLoading = false,
+                    ),
                     onChooseItemsClicked = onChooseItemsClicked,
                     onViewAllClicked = onViewAllClicked,
                     onItemClicked = onItemClicked,
-                    onUnavailableItemClicked = onUnavailableItemClicked,
                 )
             }
         }

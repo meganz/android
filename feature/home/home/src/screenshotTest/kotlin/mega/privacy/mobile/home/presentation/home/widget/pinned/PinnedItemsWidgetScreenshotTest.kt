@@ -9,8 +9,8 @@ import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.nodes.components.previewdata.previewTypedFolderNode
 
 /**
- * Screenshot tests for the Pinned items Home widget: the empty state, a short list, and the list
- * capped at four rows with an unavailable row.
+ * Screenshot tests for the Pinned items Home widget: the empty state, a short list, the list
+ * capped at four rows, and the empty view with the chevron when every pin is unavailable.
  */
 class PinnedItemsWidgetScreenshotTest {
 
@@ -24,7 +24,6 @@ class PinnedItemsWidgetScreenshotTest {
                 onChooseItemsClicked = {},
                 onViewAllClicked = {},
                 onItemClicked = {},
-                onUnavailableItemClicked = {},
             )
         }
     }
@@ -37,12 +36,12 @@ class PinnedItemsWidgetScreenshotTest {
             PinnedItemsView(
                 uiState = PinnedItemsUiState(
                     items = listOf(item(1L, "Clients"), item(2L, "Billing Invoices")),
+                    pinnedNodeIds = listOf(NodeId(1L), NodeId(2L)),
                     isLoading = false,
                 ),
                 onChooseItemsClicked = {},
                 onViewAllClicked = {},
                 onItemClicked = {},
-                onUnavailableItemClicked = {},
             )
         }
     }
@@ -57,19 +56,33 @@ class PinnedItemsWidgetScreenshotTest {
                     items = listOf(
                         item(1L, "Clients"),
                         item(2L, "Billing Invoices"),
-                        PinnedItemUiItem(
-                            nodeId = NodeId(3L),
-                            node = null,
-                            iconRes = IconPackR.drawable.ic_generic_medium_solid,
-                        ),
+                        item(3L, "Yūko Tsushima - notes"),
                         item(4L, "Yūko Tsushima - Territory of light"),
                     ),
+                    pinnedNodeIds = (1L..5L).map { NodeId(it) },
                     isLoading = false,
                 ),
                 onChooseItemsClicked = {},
                 onViewAllClicked = {},
                 onItemClicked = {},
-                onUnavailableItemClicked = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun PinnedItemsAllUnavailable() {
+        AndroidThemeForPreviews {
+            PinnedItemsView(
+                uiState = PinnedItemsUiState(
+                    items = emptyList(),
+                    pinnedNodeIds = listOf(NodeId(1L)),
+                    isLoading = false,
+                ),
+                onChooseItemsClicked = {},
+                onViewAllClicked = {},
+                onItemClicked = {},
             )
         }
     }
