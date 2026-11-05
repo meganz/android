@@ -552,6 +552,20 @@ interface SettingsRepository {
     suspend fun setRaiseToHandSuggestionShown()
 
     /**
+     * Monitors if the user allows calls to be registered with the system call integration.
+     *
+     * @return True if the setting is on. Emits true when the user has not changed the setting.
+     */
+    fun monitorSystemCallIntegrationSetting(): Flow<Boolean>
+
+    /**
+     * Sets if the user allows calls to be registered with the system call integration.
+     *
+     * @param enabled True to turn the setting on, false to turn it off.
+     */
+    suspend fun setSystemCallIntegrationSetting(enabled: Boolean)
+
+    /**
      * Get file versions option
      *
      * @param forceRefresh

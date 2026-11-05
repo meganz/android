@@ -270,6 +270,30 @@ internal class DefaultSettingsRepositoryTest {
             verify(callsPreferencesGateway).setRaiseToHandSuggestionPreference()
         }
 
+    @ParameterizedTest(name = "enabled: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that monitorSystemCallIntegrationSetting emits the value from callsPreferencesGateway`(
+        enabled: Boolean,
+    ) = runTest {
+        whenever(callsPreferencesGateway.monitorSystemCallIntegrationPreference())
+            .thenReturn(flowOf(enabled))
+
+        underTest.monitorSystemCallIntegrationSetting().test {
+            assertThat(awaitItem()).isEqualTo(enabled)
+            awaitComplete()
+        }
+    }
+
+    @ParameterizedTest(name = "enabled: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that setSystemCallIntegrationSetting sets the value in callsPreferencesGateway`(
+        enabled: Boolean,
+    ) = runTest {
+        underTest.setSystemCallIntegrationSetting(enabled)
+
+        verify(callsPreferencesGateway).setSystemCallIntegrationPreference(enabled)
+    }
+
     @Test
     fun `test that data return from cache when fileVersionsOptionCache is not null and call getFileVersionsOption with forceRefresh false`() =
         runTest {

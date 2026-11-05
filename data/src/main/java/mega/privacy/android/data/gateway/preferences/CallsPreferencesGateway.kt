@@ -95,6 +95,21 @@ interface CallsPreferencesGateway {
     suspend fun setRaiseToHandSuggestionPreference()
 
     /**
+     * Monitors the system call integration preference.
+     *
+     * @return True if calls must be registered with the system, false otherwise. Emits true when
+     * the user has not changed the preference.
+     */
+    fun monitorSystemCallIntegrationPreference(): Flow<Boolean>
+
+    /**
+     * Sets the system call integration preference.
+     *
+     * @param enabled True if calls must be registered with the system, false otherwise.
+     */
+    suspend fun setSystemCallIntegrationPreference(enabled: Boolean)
+
+    /**
      * Clears calls preferences.
      */
     suspend fun clearPreferences()

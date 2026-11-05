@@ -622,6 +622,14 @@ internal class DefaultSettingsRepository @Inject constructor(
         callsPreferencesGateway.setRaiseToHandSuggestionPreference()
     }
 
+    override fun monitorSystemCallIntegrationSetting(): Flow<Boolean> =
+        callsPreferencesGateway.monitorSystemCallIntegrationPreference()
+
+    override suspend fun setSystemCallIntegrationSetting(enabled: Boolean) =
+        withContext(ioDispatcher) {
+            callsPreferencesGateway.setSystemCallIntegrationPreference(enabled)
+        }
+
     override suspend fun getFileVersionsOption(forceRefresh: Boolean) = withContext(ioDispatcher) {
         fileVersionsOptionCache.get()?.takeUnless { forceRefresh }
             ?: fetchFileVersionsOption().also {

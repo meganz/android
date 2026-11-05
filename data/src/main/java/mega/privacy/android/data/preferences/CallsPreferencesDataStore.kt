@@ -55,6 +55,8 @@ internal class CallsPreferencesDataStore @Inject constructor(
         stringPreferencesKey("USERS_CALL_LIMIT_REMINDERS")
     private val raiseToHandSuggestionPreferenceKey =
         booleanPreferencesKey("RAISE_TO_HAND_SUGGESTION")
+    private val systemCallIntegrationPreferenceKey =
+        booleanPreferencesKey("SYSTEM_CALL_INTEGRATION")
 
     override fun getCallsSoundNotificationsPreference(): Flow<CallsSoundEnabledState> =
         context.callsDataStore.data
@@ -180,6 +182,26 @@ internal class CallsPreferencesDataStore @Inject constructor(
         withContext(ioDispatcher) {
             context.callsDataStore.edit {
                 it[usersCallLimitRemindersPreferenceKey] = usersCallLimitReminders.name
+            }
+        }
+    }
+
+    override fun monitorSystemCallIntegrationPreference(): Flow<Boolean> =
+        context.callsDataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
+            }.map { preferences ->
+                preferences[systemCallIntegrationPreferenceKey] ?: true
+            }
+
+    override suspend fun setSystemCallIntegrationPreference(enabled: Boolean) {
+        withContext(ioDispatcher) {
+            context.callsDataStore.edit {
+                it[systemCallIntegrationPreferenceKey] = enabled
             }
         }
     }

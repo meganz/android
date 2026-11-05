@@ -587,6 +587,16 @@ enum class ApiFeatures(
         experimentName = "eximg",
         description = "Show MEGA in the Open with chooser for images",
         defaultValue = false,
+    ),
+
+    /**
+     * Registers calls with the Android system through Jetpack core-telecom, so that the system
+     * shows them like other calls and Bluetooth and wearable devices can control them.
+     */
+    SystemCallIntegration(
+        experimentName = "atele",
+        description = "Register calls with the Android system call integration",
+        defaultValue = false,
     );
 
     companion object : FeatureFlagValueProvider {
