@@ -10,6 +10,7 @@ sealed interface FolderLinkAction {
     data object BackPressed : FolderLinkAction
     data object NavigateBackEventConsumed : FolderLinkAction
     data object OpenedFileNodeHandled : FolderLinkAction
+    data object OpenDeepLinkedFileEventConsumed : FolderLinkAction
     data class SortOrderChanged(val sortConfiguration: NodeSortConfiguration) : FolderLinkAction
     data object ChangeViewTypeClicked : FolderLinkAction
     data object GuestBannerDismissed : FolderLinkAction

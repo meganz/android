@@ -3,6 +3,7 @@ package mega.privacy.android.domain.usecase.folderlink
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.folderlink.FetchFolderNodesResult
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.exception.FetchFolderNodesException
 import mega.privacy.android.domain.repository.FolderLinkRepository
@@ -61,6 +62,8 @@ class FetchFolderNodesUseCase @Inject constructor(
                                                         folderNodesResult.parentNode = typedNode
                                                         parentHandle = typedNode.id.longValue
                                                     } else {
+                                                        folderNodesResult.subHandleFileNode =
+                                                            typedNode as? TypedFileNode
                                                         runCatching {
                                                             getFolderParentNodeUseCase(typedNode.id)
                                                         }.onSuccess { parentNode ->

@@ -2,6 +2,8 @@ package mega.privacy.android.feature.clouddrive.presentation.folderlink
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CoroutineScope
@@ -258,6 +260,23 @@ internal class FolderLinkViewModelTest {
         on { this.id } doReturn NodeId(id)
         on { this.name } doReturn name
     }
+
+    private suspend fun TestScope.stubDeepLinkLogin(
+        url: String,
+        subHandle: String?,
+        result: FetchFolderNodesResult,
+        args: FolderLinkViewModel.Args = FolderLinkViewModel.Args(uriString = url),
+    ) {
+        whenever(hasCredentialsUseCase()).thenReturn(false)
+        whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
+        whenever(fetchFolderNodesUseCase(eq(subHandle), anyOrNull(), any())).thenReturn(result)
+        stubNodeViewItemMapper()
+        initViewModel(args)
+        advanceUntilIdle()
+    }
+
+    private fun <T> StateEventWithContent<T>.contentOrNull(): T? =
+        (this as? StateEventWithContentTriggered<T>)?.content
 
     private fun mockFileNode(id: Long = 2L, name: String = "file.txt"): TypedFileNode = mock {
         on { this.id } doReturn NodeId(id)
@@ -795,6 +814,147 @@ internal class FolderLinkViewModelTest {
 
         verify(fetchFolderNodesUseCase).invoke(eq(null), anyOrNull(), any())
     }
+
+    @Test
+    fun `test that openDeepLinkedFileEvent is triggered with the file when the sub-handle is a file`() =
+        runTest {
+            val file = mockFileNode(id = 42L)
+            val parentFolder = mockFolderNode(id = 7L, name = "Parent")
+            stubDeepLinkLogin(
+                url = "https://mega.nz/folder/abc#key/file/fileHandle",
+                subHandle = "fileHandle",
+                result = FetchFolderNodesResult(
+                    rootNode = mockFolderNode(id = 5L, name = "Root"),
+                    parentNode = parentFolder,
+                    subHandleFileNode = file,
+                ),
+            )
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.currentFolderNode).isEqualTo(parentFolder)
+                assertThat(state.openDeepLinkedFileEvent.contentOrNull()).isEqualTo(file)
+            }
+        }
+
+    @Test
+    fun `test that openDeepLinkedFileEvent is triggered after shouldShowAdsForLink is known when the sub-handle is a file`() =
+        runTest {
+            val publicHandle = 55L
+            whenever(queryAdsUseCase(publicHandle)).thenReturn(true)
+            stubDeepLinkLogin(
+                url = "https://mega.nz/#F!abc!key!fileHandle",
+                subHandle = "fileHandle",
+                result = FetchFolderNodesResult(
+                    currentNodeId = NodeId(publicHandle),
+                    rootNode = mockFolderNode(id = 5L, name = "Root"),
+                    subHandleFileNode = mockFileNode(id = 42L),
+                ),
+            )
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.openDeepLinkedFileEvent.contentOrNull()).isNotNull()
+                assertThat(state.shouldShowAdsForLink).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that openDeepLinkedFileEvent stays consumed after OpenDeepLinkedFileEventConsumed when the sub-handle is a file`() =
+        runTest {
+            stubDeepLinkLogin(
+                url = "https://mega.nz/folder/abc#key/file/fileHandle",
+                subHandle = "fileHandle",
+                result = FetchFolderNodesResult(
+                    rootNode = mockFolderNode(id = 5L, name = "Root"),
+                    subHandleFileNode = mockFileNode(id = 42L),
+                ),
+            )
+
+            underTest.processAction(FolderLinkAction.OpenDeepLinkedFileEventConsumed)
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().openDeepLinkedFileEvent.contentOrNull()).isNull()
+            }
+            verify(fetchFolderNodesUseCase, times(1)).invoke(anyOrNull(), anyOrNull(), any())
+        }
+
+    @Test
+    fun `test that openDeepLinkedFileEvent is triggered when the sub-handle is a file and the folder loads page by page`() =
+        runTest {
+            val file = mockFileNode(id = 42L)
+            getFeatureFlagValueUseCase.stub { onBlocking { invoke(any()) } doReturn true }
+            whenever(getFolderLinkChildrenPageUseCase(any(), any(), any()))
+                .thenReturn(NodePage(nodes = emptyList(), nextOffset = 0, hasMore = false))
+            stubDeepLinkLogin(
+                url = "https://mega.nz/folder/abc#key/file/fileHandle",
+                subHandle = "fileHandle",
+                result = FetchFolderNodesResult(
+                    rootNode = mockFolderNode(id = 5L, name = "Root"),
+                    parentNode = mockFolderNode(id = 7L, name = "Parent"),
+                    subHandleFileNode = file,
+                ),
+            )
+
+            underTest.uiState.test {
+                assertThat(awaitItem().openDeepLinkedFileEvent.contentOrNull()).isEqualTo(file)
+            }
+        }
+
+    @Test
+    fun `test that openDeepLinkedFileEvent is not triggered and the sub-folder opens when the sub-handle is a folder`() =
+        runTest {
+            val subFolder = mockFolderNode(id = 7L, name = "Sub")
+            stubDeepLinkLogin(
+                url = "https://mega.nz/folder/abc#key/folder/folderHandle",
+                subHandle = "folderHandle",
+                result = FetchFolderNodesResult(
+                    rootNode = mockFolderNode(id = 5L, name = "Root"),
+                    parentNode = subFolder,
+                ),
+            )
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.currentFolderNode).isEqualTo(subFolder)
+                assertThat(state.openDeepLinkedFileEvent.contentOrNull()).isNull()
+            }
+        }
+
+    @Test
+    fun `test that openDeepLinkedFileEvent is not triggered when the url has no sub-handle`() =
+        runTest {
+            stubDeepLinkLogin(
+                url = "https://mega.nz/folder/abc#key",
+                subHandle = null,
+                result = FetchFolderNodesResult(rootNode = mockFolderNode(id = 5L, name = "Root")),
+            )
+
+            underTest.uiState.test {
+                assertThat(awaitItem().openDeepLinkedFileEvent.contentOrNull()).isNull()
+            }
+        }
+
+    @Test
+    fun `test that openDeepLinkedFileEvent is not triggered when the screen is opened at an entry folder`() =
+        runTest {
+            val url = "https://mega.nz/folder/abc#key/file/fileHandle"
+            whenever(getPublicChildNodeFromIdUseCase(any())).thenThrow(RuntimeException())
+            stubDeepLinkLogin(
+                url = url,
+                subHandle = "fileHandle",
+                result = FetchFolderNodesResult(
+                    rootNode = mockFolderNode(id = 5L, name = "Root"),
+                    subHandleFileNode = mockFileNode(id = 42L),
+                ),
+                args = FolderLinkViewModel.Args(uriString = url, entryFolderHandle = 7L),
+            )
+
+            underTest.uiState.test {
+                assertThat(awaitItem().openDeepLinkedFileEvent.contentOrNull()).isNull()
+            }
+        }
 
     @Test
     fun `test that DecryptionKeyDialogDismissed trigger back navigation event`() = runTest {

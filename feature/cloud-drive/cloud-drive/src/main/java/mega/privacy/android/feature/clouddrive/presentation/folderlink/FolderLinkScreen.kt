@@ -323,6 +323,13 @@ internal fun FolderLinkScreen(
     BackHandler(enabled = selection.isInSelectionMode) { selection.deselectAll() }
 
     EventEffect(
+        event = uiState.openDeepLinkedFileEvent,
+        onConsumed = { onProcessAction(FolderLinkAction.OpenDeepLinkedFileEventConsumed) },
+    ) { fileNode ->
+        rewardedAdGate.requestAction { onProcessAction(FolderLinkAction.ItemClicked(fileNode)) }
+    }
+
+    EventEffect(
         event = uiState.navigateBackEvent,
         onConsumed = { onProcessAction(FolderLinkAction.NavigateBackEventConsumed) },
         action = onBack,

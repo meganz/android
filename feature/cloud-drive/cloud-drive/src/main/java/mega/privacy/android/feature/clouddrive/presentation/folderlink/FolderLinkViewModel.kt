@@ -205,6 +205,7 @@ internal class FolderLinkViewModel @AssistedInject constructor(
             FolderLinkAction.BackPressed -> handleBackPress()
             FolderLinkAction.NavigateBackEventConsumed -> onNavigateBackEventConsumed()
             FolderLinkAction.OpenedFileNodeHandled -> onOpenedFileNodeHandled()
+            FolderLinkAction.OpenDeepLinkedFileEventConsumed -> onOpenDeepLinkedFileEventConsumed()
             is FolderLinkAction.SortOrderChanged -> setSortOrder(action.sortConfiguration)
             FolderLinkAction.ChangeViewTypeClicked -> onChangeViewTypeClicked()
             FolderLinkAction.GuestBannerDismissed -> onGuestBannerDismissed()
@@ -551,7 +552,13 @@ internal class FolderLinkViewModel @AssistedInject constructor(
                         saveViewedFolderLink(url, rootNode)
                     }
                 }
-                result.currentNodeId?.let { queryAds(it.longValue) }
+                val adsQuery = result.currentNodeId?.let { queryAds(it.longValue) }
+                // A screen opened at an entry folder shows that folder, not the link's file
+                result.subHandleFileNode?.takeIf { args.entryFolderHandle == null }?.let { file ->
+                    // The rewarded ad gate reads shouldShowAdsForLink, so it must be known first
+                    adsQuery?.join()
+                    _uiState.update { it.copy(openDeepLinkedFileEvent = triggered(file)) }
+                }
                 // Reached only on the openEntryFolder fallback: after logging in again,
                 // continue into the requested child folder
                 args.entryFolderHandle?.let { entryFolderHandle ->
@@ -591,7 +598,7 @@ internal class FolderLinkViewModel @AssistedInject constructor(
      * Query whether ads should be shown for this folder link. A link created by a Pro user is
      * not eligible for ads, so the result gates both the banner and the rewarded ad gate.
      */
-    private fun queryAds(handle: Long) {
+    private fun queryAds(handle: Long) =
         viewModelScope.launch {
             runCatching { queryAdsUseCase(handle) }
                 .onSuccess { shouldShow ->
@@ -599,7 +606,6 @@ internal class FolderLinkViewModel @AssistedInject constructor(
                 }
                 .onFailure { Timber.e(it) }
         }
-    }
 
     private fun onItemClicked(node: TypedNode) {
         when (node) {
@@ -615,6 +621,10 @@ internal class FolderLinkViewModel @AssistedInject constructor(
 
     private fun onOpenedFileNodeHandled() {
         _uiState.update { it.copy(openedFileNode = null) }
+    }
+
+    private fun onOpenDeepLinkedFileEventConsumed() {
+        _uiState.update { it.copy(openDeepLinkedFileEvent = consumed()) }
     }
 
     private fun openFolder(folder: TypedFolderNode) {
@@ -657,6 +667,7 @@ internal class FolderLinkViewModel @AssistedInject constructor(
     }
 
     private fun parseFolderSubHandle(url: String): String? {
+        SUB_LINK_REGEX.find(url)?.let { return it.groupValues[1] }
         val parts = url.split("!")
         return when {
             parts.size > 3 -> parts[3] // Old format: #F!handle!key!subhandle
@@ -693,6 +704,12 @@ internal class FolderLinkViewModel @AssistedInject constructor(
 
     companion object {
         internal const val PAGE_SIZE = 500
+
+        /**
+         * A link to a node inside a folder link: /folder/handle#key/file/subhandle or
+         * /folder/handle#key/folder/subhandle
+         */
+        private val SUB_LINK_REGEX = Regex("#[^/]+/(?:file|folder)/([^/?#!]+)")
     }
 }
 

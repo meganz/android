@@ -2,6 +2,7 @@ package mega.privacy.android.feature.clouddrive.presentation.folderlink.model
 
 import androidx.compose.runtime.Immutable
 import de.palm.composestateevents.StateEvent
+import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.domain.entity.SortOrder
@@ -23,6 +24,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * the loaded rows
  * @property total the current folder's child count for the selection app bar; null until it is
  * known, and always null when the folder loads in one call
+ * @property openDeepLinkedFileEvent the file that the link's sub-handle points to, sent once after
+ * the folder link loads so that the screen opens it as if the user tapped it
  */
 @Immutable
 data class FolderLinkUiState(
@@ -41,6 +44,7 @@ data class FolderLinkUiState(
     val rootNode: TypedFolderNode? = null,
     val currentFolderNode: TypedFolderNode? = null,
     val openedFileNode: TypedFileNode? = null,
+    val openDeepLinkedFileEvent: StateEventWithContent<TypedFileNode> = consumed(),
     val hasMediaItems: Boolean = false,
     val isGuestBannerDismissed: Boolean = false,
     val shouldShowAdsForLink: Boolean = false,

@@ -202,4 +202,48 @@ class FetchFolderNodesUseCaseTest {
             verify(addNodeType, times(1)).invoke(testUnTypedNode)
             verify(getFolderLinkChildrenNodesUseCase, times(1)).invoke(any(), anyOrNull())
         }
+
+    @Test
+    fun `test that subHandleFileNode is the file and parentNode its parent when the sub-handle is a file`() =
+        runTest {
+            val folderSubHandle = "123"
+            val parentId = NodeId(5678L)
+            val fileNode = mock<TypedFileNode> {
+                on { id }.thenReturn(NodeId(91L))
+            }
+            val unTypedFileNode = mock<FileNode>()
+            val parentNode = mock<TypedFolderNode> {
+                on { id }.thenReturn(parentId)
+            }
+            whenever(repository.fetchNodes()).thenReturn(FetchNodeRequestResult(1234L, false))
+            whenever(repository.getRootNode()).thenReturn(unTypeNode)
+            whenever(addNodeType(unTypeNode)).thenReturn(typedFolderNode)
+            whenever(repository.getFolderLinkNode(folderSubHandle)).thenReturn(unTypedFileNode)
+            whenever(addNodeType(unTypedFileNode)).thenReturn(fileNode)
+            whenever(getFolderParentNodeUseCase(NodeId(91L))).thenReturn(parentNode)
+
+            val actual = underTest(folderSubHandle, loadChildren = false)
+
+            assertThat(actual.subHandleFileNode).isEqualTo(fileNode)
+            assertThat(actual.parentNode).isEqualTo(parentNode)
+        }
+
+    @Test
+    fun `test that subHandleFileNode is null when the sub-handle is a folder`() = runTest {
+        val folderSubHandle = "123"
+        val subFolder = mock<TypedFolderNode> {
+            on { id }.thenReturn(NodeId(77L))
+        }
+        val unTypedFolderNode = mock<FolderNode>()
+        whenever(repository.fetchNodes()).thenReturn(FetchNodeRequestResult(1234L, false))
+        whenever(repository.getRootNode()).thenReturn(unTypeNode)
+        whenever(addNodeType(unTypeNode)).thenReturn(typedFolderNode)
+        whenever(repository.getFolderLinkNode(folderSubHandle)).thenReturn(unTypedFolderNode)
+        whenever(addNodeType(unTypedFolderNode)).thenReturn(subFolder)
+
+        val actual = underTest(folderSubHandle, loadChildren = false)
+
+        assertThat(actual.subHandleFileNode).isNull()
+        assertThat(actual.parentNode).isEqualTo(subFolder)
+    }
 }
