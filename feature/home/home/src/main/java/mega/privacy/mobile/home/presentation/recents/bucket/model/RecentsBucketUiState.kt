@@ -21,6 +21,7 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
  * @param excludeSensitives whether sensitive items are excluded
  * @param isHiddenNodesEnabled whether the hidden nodes feature is enabled
  * @param showHiddenNodes whether to show hidden (sensitive) nodes
+ * @param isOfflineMode true if the app is in offline mode
  * @param navigateBack event to navigate back
  */
 data class RecentsBucketUiState(
@@ -35,6 +36,7 @@ data class RecentsBucketUiState(
     val isSharedSource: Boolean,
     val isHiddenNodesEnabled: Boolean = false,
     val showHiddenNodes: Boolean = false,
+    val isOfflineMode: Boolean = false,
     val navigateBack: StateEvent = consumed,
 ) {
 

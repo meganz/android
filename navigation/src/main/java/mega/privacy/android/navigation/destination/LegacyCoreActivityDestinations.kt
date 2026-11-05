@@ -589,5 +589,10 @@ data class FileExplorerNavKey(
     }
 }
 
+/**
+ * Audio section route args. It is a [NoNodeNavKey] so that the section stays reachable without a
+ * root node, which the SDK cannot provide while the device is offline. The screen is safe to show
+ * in that state because it lists the audio files of the local node cache.
+ */
 @Serializable
-data object AudioSectionNavKey : NavKey
+data object AudioSectionNavKey : NoNodeNavKey

@@ -20,6 +20,7 @@ import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.home.HomeWidget
 import mega.privacy.android.navigation.contract.home.HomeWidgetOrder
 import mega.privacy.android.navigation.destination.ContinueWhereLeftOffScreenNavKey
+import mega.privacy.mobile.home.presentation.home.rememberNoConnectionSnackbar
 import mega.privacy.android.shared.resources.R as sharedR
 import javax.inject.Inject
 
@@ -43,12 +44,19 @@ class ContinueWhereLeftOffWidget @Inject constructor() : HomeWidget {
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         var openedFileNode by remember { mutableStateOf<TypedFileNode?>(null) }
         val coroutineScope = rememberCoroutineScope()
+        val showNoConnectionSnackbar = rememberNoConnectionSnackbar()
 
         EventEffect(
             event = uiState.openNodeEvent,
             onConsumed = viewModel::onOpenNodeEventConsumed,
         ) { node ->
-            openedFileNode = node
+            // A file that is not saved for offline has no local copy, so opening it needs a
+            // connection.
+            if (uiState.isOfflineMode && !node.isAvailableOffline) {
+                showNoConnectionSnackbar()
+            } else {
+                openedFileNode = node
+            }
         }
 
         ContinueWhereLeftOffCarousel(

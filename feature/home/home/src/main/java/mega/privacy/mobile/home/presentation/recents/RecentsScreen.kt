@@ -41,6 +41,7 @@ import mega.privacy.android.navigation.destination.TransfersNavKey
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.BackButtonPressedEvent
 import mega.privacy.mobile.analytics.event.RecentsScreenEvent
+import mega.privacy.mobile.home.presentation.home.rememberNoConnectionSnackbar
 import mega.privacy.mobile.home.presentation.home.widget.recents.mockRecentsUiItemList
 import mega.privacy.mobile.home.presentation.recents.model.RecentsUiItem
 import mega.privacy.mobile.home.presentation.recents.model.RecentsUiState
@@ -61,6 +62,7 @@ fun RecentsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val snackBarEventQueue = rememberSnackBarQueue()
+    val showNoConnectionSnackbar = rememberNoConnectionSnackbar()
     val snackBarHostState = LocalSnackBarHostState.current
     val resources = LocalResources.current
     var openedFileNode by remember { mutableStateOf<Pair<TypedFileNode, NodeSourceType>?>(null) }
@@ -93,7 +95,13 @@ fun RecentsScreen(
             uiState = uiState,
             modifier = Modifier.padding(paddingValues),
             onFileClicked = { node, source ->
-                openedFileNode = node to source
+                // A file that is not saved for offline has no local copy, so opening it needs a
+                // connection.
+                if (uiState.isOfflineMode && !node.isAvailableOffline) {
+                    showNoConnectionSnackbar()
+                } else {
+                    openedFileNode = node to source
+                }
             },
             onBucketClicked = { item ->
                 onNavigate(

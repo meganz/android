@@ -21,6 +21,7 @@ import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.recentactions.GetRecentActionBucketByIdUseCase
@@ -40,6 +41,7 @@ class RecentsBucketViewModel @AssistedInject constructor(
     private val monitorNodeUpdatesByIdUseCase: MonitorNodeUpdatesByIdUseCase,
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
+    private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
     private val nodeViewItemMapper: NodeViewItemMapper,
     private val recentsParentFolderNameMapper: RecentsParentFolderNameMapper,
     private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
@@ -61,6 +63,17 @@ class RecentsBucketViewModel @AssistedInject constructor(
     init {
         monitorHiddenNodesState()
         monitorNodeUpdates()
+        monitorOfflineMode()
+    }
+
+    private fun monitorOfflineMode() {
+        viewModelScope.launch {
+            monitorOfflineModeUseCase()
+                .catch { Timber.e(it, "Failed to monitor offline mode") }
+                .collect { isOfflineMode ->
+                    _uiState.update { it.copy(isOfflineMode = isOfflineMode) }
+                }
+        }
     }
 
     private fun loadBucket(
