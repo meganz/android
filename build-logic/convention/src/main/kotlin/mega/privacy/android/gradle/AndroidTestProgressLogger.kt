@@ -15,6 +15,8 @@ private const val EXIT_CODE_FILE = "test-result-exit-code.txt"
 private const val TEST_STARTED_MARKER = "TestRunner: started:"
 private const val POLL_INTERVAL_MS = 500L
 private const val SHUTDOWN_TIMEOUT_MS = 2_000L
+private const val DOCUMENTS_UI_ATTEMPT_INTERVAL_MS = 5_000L
+private const val PROCESS_START_RACE_MARKER = "start not valid"
 
 /**
  * Reports which instrumented test a Gradle Managed Device task is currently running.
@@ -38,6 +40,9 @@ private const val SHUTDOWN_TIMEOUT_MS = 2_000L
  * the task fails with the results it has. The CI pipeline reads both files because the JUnit
  * results count only the tests that ran, so they do not show the difference between a stalled
  * run and a passed one.
+ *
+ * While the run lasts, the monitor also disables DocumentsUI on the emulator, see
+ * [ManagedEmulatorDocumentsUiDisabler].
  */
 internal class AndroidTestProgressMonitor(
     val resultsDir: File,
@@ -55,6 +60,8 @@ internal class AndroidTestProgressMonitor(
     private var reported = 0
     private var lastStartAt = startedAt
     private var lastStartedTest: String? = null
+    private val documentsUiDisabler = adb?.let { ManagedEmulatorDocumentsUiDisabler(it, log) }
+    private var lastDocumentsUiAttemptAt = 0L
 
     /**
      * Where the run stalled and how many tests did not run, e.g. `stalled after
@@ -77,6 +84,7 @@ internal class AndroidTestProgressMonitor(
             val finished = File(resultsDir, EXIT_CODE_FILE).isFromThisRun()
             scan()
             if (finished || stopped) break
+            disableDocumentsUi()
             checkStall()
             try {
                 Thread.sleep(POLL_INTERVAL_MS)
@@ -126,6 +134,14 @@ internal class AndroidTestProgressMonitor(
         lastStartedTest = transitioned.ifEmpty { changed }.maxBy { firstLines.getValue(it) }
     }
 
+    private fun disableDocumentsUi() {
+        val disabler = documentsUiDisabler ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastDocumentsUiAttemptAt < DOCUMENTS_UI_ATTEMPT_INTERVAL_MS) return
+        lastDocumentsUiAttemptAt = now
+        disabler.disableOnBootedEmulators()
+    }
+
     private fun checkStall() {
         if (!stallTimeout.isPositive() || stallSummary != null) return
         val sinceLastStart = (System.currentTimeMillis() - lastStartAt).milliseconds
@@ -136,6 +152,19 @@ internal class AndroidTestProgressMonitor(
         stallSummary = summary
         writeStallReport(summary)
         stopStalledManagedEmulator(adb, stallLogcatFile, log)
+        if (stallLogcatFile.containsProcessStartRace()) {
+            val diagnosed = "$summary; the logcat shows ActivityManager killing the app " +
+                "process it was starting (\"$PROCESS_START_RACE_MARKER\"), so another app " +
+                "started the app while the next instrumentation force-stopped it"
+            stallSummary = diagnosed
+            writeStallReport(diagnosed)
+        }
+    }
+
+    private fun File.containsProcessStartRace(): Boolean = try {
+        isFile && useLines { lines -> lines.any { it.contains(PROCESS_START_RACE_MARKER) } }
+    } catch (error: IOException) {
+        false
     }
 
     /**

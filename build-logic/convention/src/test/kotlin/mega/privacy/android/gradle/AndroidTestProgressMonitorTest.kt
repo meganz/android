@@ -41,6 +41,30 @@ class AndroidTestProgressMonitorTest {
     }
 
     @Test
+    fun `test that run names the process start race when the stall logcat shows it`() {
+        stallLogcatFile.parentFile.mkdirs()
+        stallLogcatFile.writeText(
+            "11-04 04:33:09.062   641  1234 W ActivityManager: ProcessRecord{1 23780:mega.privacy.android.app/u0a215} " +
+                "start not valid, killing pid=23780, seq=306,expected=305;\n"
+        )
+        val monitor = createMonitor(stallTimeout = 2.seconds)
+        val thread = Thread(monitor::run).apply { start() }
+
+        writeLogcat("a", "04:03:50.984")
+        writeLogcat("b", "04:03:50.985")
+        Thread.sleep(1_000)
+        writeLogcat("a", "04:31:38.684")
+        waitUntil { monitor.stallSummary?.contains("start not valid") == true }
+        monitor.stop()
+        thread.join(5_000)
+
+        assertThat(monitor.stallSummary).startsWith(
+            "stalled after ATest.a started: 1 of 2 tests started, 1 did not start; the logcat shows"
+        )
+        assertThat(stallReportFile.readText()).isEqualTo("${monitor.stallSummary}\n")
+    }
+
+    @Test
     fun `test that run reports every test as done when the run finishes without a stall`() {
         val monitor = createMonitor(stallTimeout = Duration.ZERO)
         val thread = Thread(monitor::run).apply { start() }

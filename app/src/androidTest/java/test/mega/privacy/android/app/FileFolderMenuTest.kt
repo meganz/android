@@ -8,7 +8,6 @@ import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
-import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -25,7 +24,6 @@ import kotlinx.coroutines.runBlocking
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.boot.TestAppBoot
 import mega.privacy.android.app.di.FakeFeatureFlagValueProvider
-import mega.privacy.android.app.main.FileExplorerActivity
 import mega.privacy.android.app.main.megachat.chat.explorer.ChatExplorerActivity
 import mega.privacy.android.app.presentation.meeting.chat.ChatActivity
 import mega.privacy.android.app.utils.Constants
@@ -43,6 +41,7 @@ import mega.privacy.android.data.test.stub.StubMegaRequest
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCase
 import mega.privacy.android.domain.usecase.login.SaveAccountCredentialsUseCase
+import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.destination.ChatNavKey
 import mega.privacy.android.shared.nodes.R as nodesR
 import mega.privacy.android.shared.resources.R as sharedR
@@ -85,10 +84,13 @@ import javax.inject.Inject
  *   bytes and offline artifacts on the device, out of scope for the fake-SDK framework batch.
  * - tc13–tc17 (share via the system share sheet / share folder to a contact) are NOT ported: they
  *   run through cross-app share sheets or assert second-account outcomes.
- * - The copy/move destination picker ([FileExplorerActivity]) and the send-to-chat picker
- *   ([ChatExplorerActivity]) are legacy activities that talk to the SDK directly, so — like the
- *   pickers in [CloudDriveUploadTest] and [ChatRoomTest] — they are stubbed with Espresso-Intents
- *   to immediately return the selection; everything around the picker runs the production flow.
+ * - tc21–tc24 pick the destination folder in the Compose Cloud explorer (behind
+ *   `CloudExplorer`), which reads the fake node tree like the rest of the app, so the picker runs
+ *   the production flow end to end.
+ * - The send-to-chat picker ([ChatExplorerActivity]) is a legacy activity that talks to the SDK
+ *   directly, so — like the pickers in [CloudDriveUploadTest] and [ChatRoomTest] — it is stubbed
+ *   with Espresso-Intents to immediately return the selection; everything around the picker runs
+ *   the production flow.
  * - tc01/tc02 open the File info screen; the get-link / remove-link round trip inside the info
  *   screen is covered by tc11/tc12 on the Share link screen instead.
  */
@@ -273,73 +275,65 @@ class FileFolderMenuTest {
     /** tc21/tc22 — copying a file and a folder into a target folder shows them under the target. */
     @Test
     fun copiedFileAndFolderShowUnderTargetFolder() {
+        fakeFlags.set(AppFeatures.CloudExplorer, true)
         seedFile()
         seedFolder()
         seedTargetFolder()
 
-        withStubbedFolderPicker(
-            action = FileExplorerActivity.ACTION_PICK_COPY_FOLDER,
-            sourceExtra = Constants.INTENT_EXTRA_KEY_COPY_FROM,
-            handlesExtra = Constants.INTENT_EXTRA_KEY_COPY_HANDLES,
-            targetExtra = Constants.INTENT_EXTRA_KEY_COPY_TO,
-        ) {
-            launchCloudDrive()
+        launchCloudDrive()
 
-            clickNodeOptionsAction(FILE_NAME, COPY_ACTION_TAG)
-            awaitInvocations("copyNode") {
-                fakeMegaApi.invocations.filter { it.methodName == "copyNode" }
-            }
-            runBlocking { fakeMegaApi.nodeTree.copy(FILE_HANDLE, TARGET_FOLDER_HANDLE) }
-
-            clickNodeOptionsAction(FOLDER_NAME, COPY_ACTION_TAG)
-            awaitInvocations("copyNode x2") {
-                fakeMegaApi.invocations.filter { it.methodName == "copyNode" }
-                    .takeIf { it.size >= 2 }.orEmpty()
-            }
-            runBlocking { fakeMegaApi.nodeTree.copy(FOLDER_HANDLE, TARGET_FOLDER_HANDLE) }
-
-            // The originals stay in place; the copies are listed when opening the target folder.
-            awaitObject(By.res(NODE_TITLE_TAG).text(FILE_NAME), LOAD_TIMEOUT, "copied-source-file-row")
-            openFolderRow(TARGET_FOLDER_NAME)
-            awaitObject(By.res(NODE_TITLE_TAG).text(FILE_NAME), LOAD_TIMEOUT, "copied-file-in-target")
-            awaitObject(By.res(NODE_TITLE_TAG).text(FOLDER_NAME), LOAD_TIMEOUT, "copied-folder-in-target")
+        clickNodeOptionsAction(FILE_NAME, COPY_ACTION_TAG)
+        pickTargetFolderInExplorer(str(sharedR.string.general_copy))
+        awaitInvocations("copyNode") {
+            fakeMegaApi.invocations.filter { it.methodName == "copyNode" }
         }
+        runBlocking { fakeMegaApi.nodeTree.copy(FILE_HANDLE, TARGET_FOLDER_HANDLE) }
+
+        clickNodeOptionsAction(FOLDER_NAME, COPY_ACTION_TAG)
+        pickTargetFolderInExplorer(str(sharedR.string.general_copy))
+        awaitInvocations("copyNode x2") {
+            fakeMegaApi.invocations.filter { it.methodName == "copyNode" }
+                .takeIf { it.size >= 2 }.orEmpty()
+        }
+        runBlocking { fakeMegaApi.nodeTree.copy(FOLDER_HANDLE, TARGET_FOLDER_HANDLE) }
+
+        // The originals stay in place; the copies are listed when opening the target folder.
+        awaitObject(By.res(NODE_TITLE_TAG).text(FILE_NAME), LOAD_TIMEOUT, "copied-source-file-row")
+        openFolderRow(TARGET_FOLDER_NAME)
+        awaitObject(By.res(NODE_TITLE_TAG).text(FILE_NAME), LOAD_TIMEOUT, "copied-file-in-target")
+        awaitObject(By.res(NODE_TITLE_TAG).text(FOLDER_NAME), LOAD_TIMEOUT, "copied-folder-in-target")
     }
 
     /** tc23/tc24 — moving a file and a folder removes them from the source and shows them in the target. */
     @Test
     fun movedFileAndFolderShowUnderTargetFolderOnly() {
+        fakeFlags.set(AppFeatures.CloudExplorer, true)
         seedFile()
         seedFolder()
         seedTargetFolder()
 
-        withStubbedFolderPicker(
-            action = FileExplorerActivity.ACTION_PICK_MOVE_FOLDER,
-            sourceExtra = Constants.INTENT_EXTRA_KEY_MOVE_FROM,
-            handlesExtra = Constants.INTENT_EXTRA_KEY_MOVE_HANDLES,
-            targetExtra = Constants.INTENT_EXTRA_KEY_MOVE_TO,
-        ) {
-            launchCloudDrive()
+        launchCloudDrive()
 
-            clickNodeOptionsAction(FILE_NAME, MOVE_ACTION_TAG)
-            awaitInvocations("moveNode") {
-                fakeMegaApi.invocations.filter { it.methodName == "moveNode" }
-            }
-            runBlocking { fakeMegaApi.nodeTree.move(FILE_HANDLE, TARGET_FOLDER_HANDLE) }
-            awaitGone(By.res(NODE_TITLE_TAG).text(FILE_NAME), "moved-file-gone-from-source")
-
-            clickNodeOptionsAction(FOLDER_NAME, MOVE_ACTION_TAG)
-            awaitInvocations("moveNode x2") {
-                fakeMegaApi.invocations.filter { it.methodName == "moveNode" }
-                    .takeIf { it.size >= 2 }.orEmpty()
-            }
-            runBlocking { fakeMegaApi.nodeTree.move(FOLDER_HANDLE, TARGET_FOLDER_HANDLE) }
-            awaitGone(By.res(NODE_TITLE_TAG).text(FOLDER_NAME), "moved-folder-gone-from-source")
-
-            openFolderRow(TARGET_FOLDER_NAME)
-            awaitObject(By.res(NODE_TITLE_TAG).text(FILE_NAME), LOAD_TIMEOUT, "moved-file-in-target")
-            awaitObject(By.res(NODE_TITLE_TAG).text(FOLDER_NAME), LOAD_TIMEOUT, "moved-folder-in-target")
+        clickNodeOptionsAction(FILE_NAME, MOVE_ACTION_TAG)
+        pickTargetFolderInExplorer(str(sharedR.string.general_move))
+        awaitInvocations("moveNode") {
+            fakeMegaApi.invocations.filter { it.methodName == "moveNode" }
         }
+        runBlocking { fakeMegaApi.nodeTree.move(FILE_HANDLE, TARGET_FOLDER_HANDLE) }
+        awaitGone(By.res(NODE_TITLE_TAG).text(FILE_NAME), "moved-file-gone-from-source")
+
+        clickNodeOptionsAction(FOLDER_NAME, MOVE_ACTION_TAG)
+        pickTargetFolderInExplorer(str(sharedR.string.general_move))
+        awaitInvocations("moveNode x2") {
+            fakeMegaApi.invocations.filter { it.methodName == "moveNode" }
+                .takeIf { it.size >= 2 }.orEmpty()
+        }
+        runBlocking { fakeMegaApi.nodeTree.move(FOLDER_HANDLE, TARGET_FOLDER_HANDLE) }
+        awaitGone(By.res(NODE_TITLE_TAG).text(FOLDER_NAME), "moved-folder-gone-from-source")
+
+        openFolderRow(TARGET_FOLDER_NAME)
+        awaitObject(By.res(NODE_TITLE_TAG).text(FILE_NAME), LOAD_TIMEOUT, "moved-file-in-target")
+        awaitObject(By.res(NODE_TITLE_TAG).text(FOLDER_NAME), LOAD_TIMEOUT, "moved-folder-in-target")
     }
 
     /**
@@ -549,34 +543,6 @@ class FileFolderMenuTest {
     }
 
     /**
-     * The copy/move destination picker ([FileExplorerActivity]) is a legacy activity that talks to
-     * the SDK directly, so it cannot run against the fakes; stub its result with Espresso-Intents
-     * as if the user had picked the seeded target folder for the launched node handles.
-     */
-    private fun withStubbedFolderPicker(
-        action: String,
-        sourceExtra: String,
-        handlesExtra: String,
-        targetExtra: String,
-        block: () -> Unit,
-    ) {
-        Intents.init()
-        try {
-            intending(hasAction(action)).respondWithFunction { intent ->
-                Instrumentation.ActivityResult(
-                    Activity.RESULT_OK,
-                    Intent()
-                        .putExtra(handlesExtra, intent.getLongArrayExtra(sourceExtra))
-                        .putExtra(targetExtra, TARGET_FOLDER_HANDLE),
-                )
-            }
-            block()
-        } finally {
-            Intents.release()
-        }
-    }
-
-    /**
      * The send-to-chat picker ([ChatExplorerActivity]) is a legacy activity that talks to the SDK
      * directly; stub its result as if the user had picked the seeded chat.
      */
@@ -657,6 +623,38 @@ class FileFolderMenuTest {
     private fun openFolderRow(folderName: String) {
         click(By.res(NODE_TITLE_TAG).text(folderName), "open-folder-$folderName")
     }
+
+    /**
+     * In the Cloud explorer opened by Copy / Move, opens the seeded target folder and confirms with
+     * the [actionLabel] button. The explorer resumes inside the last picked target, so from the
+     * second pick on it can already show the target folder instead of its row.
+     */
+    private fun pickTargetFolderInExplorer(actionLabel: String) {
+        awaitObject(By.res(EXPLORER_ACTION_BUTTONS_TAG), LOAD_TIMEOUT, "explorer-action-buttons")
+        val targetRow = By.res(NODE_TITLE_TAG).text(TARGET_FOLDER_NAME)
+        val deadline = SystemClock.uptimeMillis() + LOAD_TIMEOUT
+        while (!isExplorerInsideTargetFolder()) {
+            if (SystemClock.uptimeMillis() > deadline) {
+                dumpHierarchy("explorer-target-folder")
+                throw AssertionError("Timed out opening $TARGET_FOLDER_NAME in the Cloud explorer")
+            }
+            // The click can open the folder after the row was found, which makes the row stale.
+            runCatching { device.findObject(targetRow)?.click() }
+            Thread.sleep(POLL_INTERVAL_MS)
+        }
+        click(
+            By.text(actionLabel).hasAncestor(By.res(EXPLORER_ACTION_BUTTONS_TAG)),
+            "explorer-confirm",
+        )
+        awaitGone(By.res(EXPLORER_VIEW_TAG), "explorer-closed")
+    }
+
+    /**
+     * Inside a folder the explorer's top bar shows the folder name; at the root it is a row. This
+     * is a single selector match because a node read across the folder transition can be stale.
+     */
+    private fun isExplorerInsideTargetFolder(): Boolean =
+        device.hasObject(By.res(TOP_APP_BAR_TITLE_TAG).text(TARGET_FOLDER_NAME))
 
     /** Agrees to the first-use copyright notice when the Share link screen shows it. */
     private fun agreeToCopyrightIfShown() {
@@ -823,6 +821,11 @@ class FileFolderMenuTest {
         const val MOVE_ACTION_TAG = "menu_action:move"
         const val TRASH_ACTION_TAG = "menu_action:rubbish_bin"
         const val SEND_TO_CHAT_ACTION_TAG = "menu_action:send_to_chat"
+
+        /** Mirror CLOUD_EXPLORER_VIEW_TAG / ACTION_BUTTONS_VIEW_TAG of the Compose Cloud explorer. */
+        const val EXPLORER_VIEW_TAG = "cloud_explorer_view"
+        const val EXPLORER_ACTION_BUTTONS_TAG = "cloud_explorer_view:action_buttons"
+        const val TOP_APP_BAR_TITLE_TAG = "default_top_app_bar:text_title"
 
         /** Mirrors SHARE_LINK_COPYRIGHT_AGREE_TAG of the revamped Share link screen. */
         const val SHARE_LINK_COPYRIGHT_AGREE_TAG = "share_link_screen:copyright_agree"

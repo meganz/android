@@ -157,12 +157,15 @@ abstract class BottomNavigationTestBase {
     protected fun toggleNavigationItem(id: String) {
         val rowTag = navigationItemRowTag(id)
         val name = "navigation-item-row-$id"
-        scrollToRes(rowTag, name)
+        // A row that is only a few pixels inside the viewport is in the hierarchy without its
+        // toggle, so the scroll must continue until the toggle itself is on screen.
+        val rowWithToggle = By.res(rowTag).hasDescendant(By.checkable(true))
+        scrollTo(rowWithToggle, name)
         val before = awaitToggleState(rowTag)
             ?: throw AssertionError("No checkable toggle inside row $rowTag${describe(name)}")
 
         repeat(TOGGLE_ATTEMPTS) {
-            scrollToRes(rowTag, name)
+            scrollTo(rowWithToggle, name)
             device.waitForIdle()
             // The previous click can take effect after the row moved out of the viewport, where
             // awaitToggleState cannot read it. Clicking again would toggle the row back.
@@ -350,10 +353,6 @@ abstract class BottomNavigationTestBase {
     /** Scrolls the current screen down, then back up, until [text] is visible. */
     protected fun scrollToText(text: String, name: String) =
         scrollTo(By.text(text), name)
-
-    /** Scrolls the current screen down, then back up, until the [tag] resource id is visible. */
-    protected fun scrollToRes(tag: String, name: String) =
-        scrollTo(By.res(tag), name)
 
     /**
      * Scrolls down first, then up, because the target can be above the viewport: on the

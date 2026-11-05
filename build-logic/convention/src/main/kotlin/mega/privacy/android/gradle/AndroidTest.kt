@@ -99,6 +99,10 @@ private const val DEFAULT_STALL_TIMEOUT_MINUTES = 10L
  * stall check). The longest test takes about 75 s, so the default leaves a wide margin before a run
  * counts as stalled. A stalled run leaves `stall.txt` (the stall summary) and `stall-logcat.txt` (the
  * logcat of the emulator) beside `test-list.txt`, for the CI pipeline to report.
+ *
+ * The progress monitor also disables DocumentsUI on the managed device emulator, because it can
+ * start the app between two tests and stall the run (see [ManagedEmulatorDocumentsUiDisabler]).
+ * Turning the progress off turns this off too.
  */
 fun Project.logManagedDeviceTestProgress() {
     if (providers.gradleProperty("mega.androidTest.progress").orNull?.toBoolean() == false) return

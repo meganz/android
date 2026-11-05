@@ -56,12 +56,7 @@ internal fun stopStalledManagedEmulator(adb: File?, logcatFile: File, log: (Stri
  * it: each connected emulator is asked for its id.
  */
 private fun saveLogcat(adb: File, emulatorId: String, logcatFile: File, log: (String) -> Unit) {
-    val serial = runAdb(adb, listOf("devices"), ADB_QUERY_TIMEOUT_SECONDS)
-        ?.lineSequence()
-        ?.map { it.trim().split(Regex("\\s+")) }
-        ?.filter { it.size == 2 && it[1] == "device" }
-        ?.map { it[0] }
-        ?.firstOrNull { serial -> emulatorIdOfSerial(adb, serial) == emulatorId }
+    val serial = connectedSerials(adb).firstOrNull { serial -> emulatorIdOfSerial(adb, serial) == emulatorId }
     if (serial == null) {
         log("$LOG_PREFIX could not find the adb serial of $emulatorId, so its logcat is not saved")
         return
@@ -80,8 +75,18 @@ private fun saveLogcat(adb: File, emulatorId: String, logcatFile: File, log: (St
     }
 }
 
+/** The serials of the devices that adb lists as online. */
+internal fun connectedSerials(adb: File): List<String> =
+    runAdb(adb, listOf("devices"), ADB_QUERY_TIMEOUT_SECONDS)
+        ?.lineSequence()
+        ?.map { it.trim().split(Regex("\\s+")) }
+        ?.filter { it.size == 2 && it[1] == "device" }
+        ?.map { it[0] }
+        ?.toList()
+        .orEmpty()
+
 /** The `emu avd id` reply is the id followed by a line that contains only `OK`. */
-private fun emulatorIdOfSerial(adb: File, serial: String): String? =
+internal fun emulatorIdOfSerial(adb: File, serial: String): String? =
     runAdb(adb, listOf("-s", serial, "emu", "avd", "id"), ADB_QUERY_TIMEOUT_SECONDS)
         ?.lineSequence()
         ?.map { it.trim() }
@@ -96,7 +101,7 @@ private fun emulatorIdOfSerial(adb: File, serial: String): String? =
  * @param output where stdout is written, or null to return it
  * @return stdout, an empty string when it went to [output], or null when adb failed or timed out
  */
-private fun runAdb(adb: File, arguments: List<String>, timeoutSeconds: Long, output: File? = null): String? {
+internal fun runAdb(adb: File, arguments: List<String>, timeoutSeconds: Long, output: File? = null): String? {
     val stdoutFile = output ?: File.createTempFile("adb", ".txt")
     return try {
         val process = ProcessBuilder(listOf(adb.absolutePath) + arguments)
@@ -120,7 +125,7 @@ private fun runAdb(adb: File, arguments: List<String>, timeoutSeconds: Long, out
     }
 }
 
-private fun ProcessHandle.managedEmulatorId(): String? {
+internal fun ProcessHandle.managedEmulatorId(): String? {
     val arguments = info().arguments().orElse(null) ?: return null
     val index = arguments.indexOf(EMULATOR_ID_OPTION)
     return arguments.getOrNull(index + 1)
