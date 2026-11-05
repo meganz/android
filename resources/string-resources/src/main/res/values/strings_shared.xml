@@ -4888,4 +4888,10 @@
     <string name="edit_profile_email_change_already_requested_message">You have already requested a confirmation link for that email address.</string>
     <!-- Link on the login 2FA step and on the 2FA verification screen that asks for the code before the user changes the email or password, deletes the account or turns off 2FA. It opens help for a user who no longer has the device with the authenticator app. -->
     <string name="account_2fa_lost_authenticator_device_link">Lost your authenticator device?</string>
+    <!-- Edit profile screen: title of the dialog in which the user changes the first name and the last name of the account -->
+    <string name="edit_profile_change_name_title">Change name</string>
+    <!-- Edit profile screen: error below the first name field of the change name dialog when the user saves an empty first name -->
+    <string name="edit_profile_enter_first_name_error">Enter your first name</string>
+    <!-- Edit profile screen: error below the last name field of the change name dialog when the user saves an empty last name -->
+    <string name="edit_profile_enter_last_name_error">Enter your last name</string>
 </resources>
