@@ -136,10 +136,11 @@ data class SearchNavKey(
  * pressing back on this folder leaves the screen instead of climbing to its parent
  */
 @Serializable
+@Parcelize
 data class FolderLinkNavKey(
     val uriString: String? = null,
     val entryFolderHandle: Long? = null,
-) : NoSessionNavKey.Optional {
+) : NoSessionNavKey.Optional, Parcelable {
     override fun toString() = "FolderLinkNavKey(entryFolderHandle=$entryFolderHandle)"
 }
 

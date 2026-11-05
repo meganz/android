@@ -1,7 +1,7 @@
 package mega.privacy.android.app.presentation.chat.list.dialog
 
+import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -23,7 +23,6 @@ import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.main.dialog.contactlink.ContactLinkDialogFragment
 import mega.privacy.android.app.main.dialog.link.OpenLinkViewModel
 import mega.privacy.android.app.meeting.fragments.MeetingHasEndedDialog
-import mega.privacy.android.app.presentation.folderlink.FolderLinkComposeActivity
 import mega.privacy.android.app.utils.CallUtil
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.entity.RegexPatternType
@@ -32,6 +31,7 @@ import mega.privacy.android.domain.exception.chat.IAmOnAnotherCallException
 import mega.privacy.android.domain.exception.chat.MeetingEndedException
 import mega.privacy.android.legacy.core.ui.controls.dialogs.InputDialog
 import mega.privacy.android.navigation.destination.FileLinkNavKey
+import mega.privacy.android.navigation.destination.FolderLinkNavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemeComponentPreviews
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
@@ -41,7 +41,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * Dialog for opening a MEGA link typed by the user.
  *
  * Wraps [InputDialog] with [OpenLinkViewModel]. Resolves typed-link results to the
- * appropriate destination (file/folder activity, password link dialog, chat / meeting navigation,
+ * appropriate destination (file/folder link screen, password link dialog, chat / meeting navigation,
  * contact-link sub-dialog, meeting-ended sub-dialog).
  *
  * @param isChatScreen Caller is the chat tabs (true) or generic open-link (false).
@@ -70,28 +70,13 @@ fun OpenLinkDialog(
 
     LaunchedEffect(state.linkType) {
         when (state.linkType) {
-            RegexPatternType.FILE_LINK -> {
-                context.startActivity(
-                    MegaActivity.getIntentWithExtraDestinations(
-                        context,
-                        listOf(FileLinkNavKey(viewModel.inputLink)),
-                    ).apply {
-                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    }
-                )
-                onDismissRequest()
-            }
-
-            RegexPatternType.FOLDER_LINK -> {
-                context.startActivity(
-                    Intent(context, FolderLinkComposeActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        action = Constants.ACTION_OPEN_MEGA_FOLDER_LINK
-                        data = Uri.parse(viewModel.inputLink)
-                    }
-                )
-                onDismissRequest()
-            }
+            RegexPatternType.FILE_LINK,
+            RegexPatternType.FOLDER_LINK,
+                -> {
+                    linkScreenIntent(context, state.linkType, viewModel.inputLink)
+                        ?.let(context::startActivity)
+                    onDismissRequest()
+                }
 
             RegexPatternType.PASSWORD_LINK -> {
                 onOpenPasswordLink(viewModel.inputLink)
@@ -197,6 +182,28 @@ fun OpenLinkDialog(
         onConfirm = viewModel::openLink,
         onDismissRequest = onDismissRequest,
     )
+}
+
+/**
+ * Intent that opens the file link or folder link screen in [MegaActivity].
+ *
+ * @return null when [linkType] is not [RegexPatternType.FILE_LINK] or
+ * [RegexPatternType.FOLDER_LINK]
+ */
+internal fun linkScreenIntent(
+    context: Context,
+    linkType: RegexPatternType?,
+    link: String,
+): Intent? = when (linkType) {
+    RegexPatternType.FILE_LINK ->
+        MegaActivity.getIntentWithExtraDestinations(context, listOf(FileLinkNavKey(link)))
+
+    RegexPatternType.FOLDER_LINK ->
+        MegaActivity.getIntentWithExtraDestinations(context, listOf(FolderLinkNavKey(link)))
+
+    else -> null
+}?.apply {
+    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
 }
 
 /**

@@ -8,9 +8,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.content.Intent
+import android.os.Bundle
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.app.R
+import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.domain.entity.RegexPatternType
+import mega.privacy.android.navigation.destination.FileLinkNavKey
+import mega.privacy.android.navigation.destination.FolderLinkNavKey
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -133,6 +139,47 @@ class OpenLinkDialogTest {
         composeTestRule.onNode(hasSetTextAction()).performTextInput("x")
         verify(onLinkChanged).invoke("x")
     }
+
+    @Test
+    fun `test that linkScreenIntent opens MegaActivity with FolderLinkNavKey when link is a folder link`() {
+        val link = "https://mega.nz/folder/abc#key"
+
+        val actual = linkScreenIntent(context, RegexPatternType.FOLDER_LINK, link)
+
+        assertIntentOpensDestination(actual, MegaActivity.getIntentWithExtraDestinations(
+            context,
+            listOf(FolderLinkNavKey(link)),
+        ))
+    }
+
+    @Test
+    fun `test that linkScreenIntent opens MegaActivity with FileLinkNavKey when link is a file link`() {
+        val link = "https://mega.nz/file/abc#key"
+
+        val actual = linkScreenIntent(context, RegexPatternType.FILE_LINK, link)
+
+        assertIntentOpensDestination(actual, MegaActivity.getIntentWithExtraDestinations(
+            context,
+            listOf(FileLinkNavKey(link)),
+        ))
+    }
+
+    @Test
+    fun `test that linkScreenIntent returns null when link is not a file or folder link`() {
+        assertThat(
+            linkScreenIntent(context, RegexPatternType.CHAT_LINK, "https://mega.nz/chat/abc")
+        ).isNull()
+    }
+
+    private fun assertIntentOpensDestination(actual: Intent?, expected: Intent) {
+        assertThat(actual).isNotNull()
+        assertThat(actual?.component).isEqualTo(expected.component)
+        assertThat(actual?.flags).isEqualTo(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        assertThat(actual?.extras?.toMap()).isEqualTo(expected.extras?.toMap())
+    }
+
+    @Suppress("DEPRECATION")
+    private fun Bundle.toMap() = keySet().associateWith { get(it) }
 
     companion object {
         private const val INPUT_DIALOG_TITLE_TAG = "input_dialog:text_title"
