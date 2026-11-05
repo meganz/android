@@ -6,6 +6,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.app.presentation.imagepreview.fetcher.DefaultImageNodeFetcher
 import mega.privacy.android.app.presentation.imagepreview.fetcher.FolderLinkImageNodeFetcher
+import mega.privacy.android.app.presentation.imagepreview.fetcher.FolderLinkMediaDiscoveryImageNodeFetcher
 import mega.privacy.android.app.presentation.imagepreview.fetcher.PublicFileImageNodeFetcher
 import mega.privacy.android.app.presentation.imagepreview.fetcher.RecentsBucketImageNodeFetcher
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
@@ -49,14 +50,17 @@ fun EntryProviderScope<NavKey>.legacyImageViewerScreen(
                     )
                 }
 
-                NodeSourceTypeInt.FOLDER_LINK_ADAPTER -> ImagePreviewActivity.createIntent(
-                    context = context,
-                    imageSource = ImagePreviewFetcherSource.FOLDER_LINK,
-                    menuOptionsSource = ImagePreviewMenuSource.FOLDER_LINK,
-                    anchorImageNodeId = NodeId(key.nodeHandle),
-                    isForeign = true,
-                    params = mapOf(FolderLinkImageNodeFetcher.PARENT_ID to key.parentNodeHandle),
-                )
+                NodeSourceTypeInt.FOLDER_LINK_ADAPTER -> {
+                    val (imageSource, params) = folderLinkImagePreviewFetcher(key)
+                    ImagePreviewActivity.createIntent(
+                        context = context,
+                        imageSource = imageSource,
+                        menuOptionsSource = ImagePreviewMenuSource.FOLDER_LINK,
+                        anchorImageNodeId = NodeId(key.nodeHandle),
+                        isForeign = true,
+                        params = params,
+                    )
+                }
 
                 NodeSourceTypeInt.FILE_LINK_ADAPTER -> ImagePreviewActivity.createIntent(
                     context = context,
@@ -98,5 +102,25 @@ fun EntryProviderScope<NavKey>.legacyImageViewerScreen(
             removeDestination()
         }
     }
+}
+
+/**
+ * Selects the fetcher source and params for an image opened from a folder link.
+ *
+ * Media discovery sends [LegacyImageViewerNavKey.nodeIds] so that the viewer pages through the
+ * displayed media, which can come from sub-folders. Without node IDs, the viewer pages through
+ * the children of [LegacyImageViewerNavKey.parentNodeHandle] only.
+ */
+internal fun folderLinkImagePreviewFetcher(
+    key: LegacyImageViewerNavKey,
+): Pair<ImagePreviewFetcherSource, Map<String, Any>> {
+    val nodeIds = key.nodeIds ?: return ImagePreviewFetcherSource.FOLDER_LINK to mapOf(
+        FolderLinkImageNodeFetcher.PARENT_ID to key.parentNodeHandle,
+    )
+    return ImagePreviewFetcherSource.FOLDER_LINK_MEDIA_DISCOVERY to mapOf(
+        FolderLinkMediaDiscoveryImageNodeFetcher.PARENT_ID to key.parentNodeHandle,
+        FolderLinkMediaDiscoveryImageNodeFetcher.NODE_IDS to nodeIds.toLongArray(),
+        FolderLinkMediaDiscoveryImageNodeFetcher.PRESERVE_ORDER to key.preserveNodeIdsOrder,
+    )
 }
 
