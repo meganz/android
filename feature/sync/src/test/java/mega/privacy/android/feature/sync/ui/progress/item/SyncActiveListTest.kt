@@ -2,9 +2,11 @@ package mega.privacy.android.feature.sync.ui.progress.item
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -369,6 +373,281 @@ internal class SyncActiveListTest {
             .assertDoesNotExist()
     }
 
+    @Test
+    fun `test that the first visible row stays when rows above it finish`() {
+        val (state, lazyListState) = setScrolledList(transferring(1..150), firstVisibleIndex = 60)
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(60)
+
+        state.value = transferring(21..150)
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(60)
+    }
+
+    @Test
+    fun `test that the next row is at the top when the first visible row finishes`() {
+        val (state, lazyListState) = setScrolledList(transferring(1..150), firstVisibleIndex = 60)
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(60)
+
+        state.value = transferring((21..150).filter { it != 60 })
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(61)
+    }
+
+    @Test
+    fun `test that the next row is at the top when the first visible row starts completing`() {
+        val (state, lazyListState) = setScrolledList(transferring(1..150), firstVisibleIndex = 60)
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(60)
+
+        state.value = body(
+            row(60, status = SyncTransferStatus.Completing, progressPermille = 1000),
+            *(1..150).filter { it != 60 }.map { row(it) }.toTypedArray(),
+        )
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(61)
+    }
+
+    @Test
+    fun `test that the next row is at the top when the first visible queued row starts`() {
+        val queued = { tags: Iterable<Int> ->
+            tags.map { row(it, status = SyncTransferStatus.Queued) }.toTypedArray()
+        }
+        val (state, lazyListState) = setScrolledList(
+            body(*(1..50).map { row(it) }.toTypedArray(), *queued(51..150)),
+            firstVisibleIndex = 101,
+        )
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(100)
+
+        state.value = body(
+            *(1..50).map { row(it) }.toTypedArray(),
+            row(100),
+            *queued((51..150).filter { it != 100 }),
+        )
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(101)
+    }
+
+    @Test
+    fun `test that the list stays at the top when a row starts completing`() {
+        val lazyListState = LazyListState()
+        val state = setList(transferring(1..150), lazyListState)
+
+        state.value = body(
+            row(5, status = SyncTransferStatus.Completing, progressPermille = 1000),
+            *(1..150).filter { it != 5 }.map { row(it) }.toTypedArray(),
+        )
+        composeTestRule.mainClock.advanceTimeBy(1_000)
+
+        assertThat(lazyListState.firstVisibleItemIndex).isEqualTo(0)
+        assertThat(topOf(rowTag(5))).isLessThan(topOf(rowTag(1)))
+        composeTestRule.onNodeWithTag(rowTag(5)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the list stays at the top when an in progress section is added above the queued section`() {
+        val lazyListState = LazyListState()
+        val state = setList(allQueued(1..150), lazyListState)
+
+        state.value = body(row(1), *allQueued(2..150).items.toTypedArray())
+        composeTestRule.mainClock.advanceTimeBy(1_000)
+
+        assertThat(composeTestRule.runOnIdle { lazyListState.firstVisibleItemIndex }).isEqualTo(0)
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_ACTIVE_IN_PROGRESS_HEADER).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(rowTag(1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the list keeps its reading position when an in progress section is added while scrolled`() {
+        val (state, lazyListState) = setScrolledList(allQueued(1..150), firstVisibleIndex = 60)
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(60)
+
+        state.value = body(row(100), *allQueued((1..150).filter { it != 100 }).items.toTypedArray())
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(60)
+    }
+
+    @Test
+    fun `test that a row moves without animation when the list is scrolled`() {
+        val (state, _) = setScrolledList(transferring(1..150), firstVisibleIndex = 60)
+        composeTestRule.mainClock.autoAdvance = false
+        val movingRowTop = topOf(rowTag(65))
+
+        state.value = body(
+            row(65, status = SyncTransferStatus.Completing, progressPermille = 1000),
+            *(1..150).filter { it != 65 }.map { row(it) }.toTypedArray(),
+        )
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+
+        composeTestRule.onNodeWithTag(rowTag(65)).assertIsNotDisplayed()
+        assertThat(topOf(rowTag(66))).isEqualTo(movingRowTop)
+        assertNoRowsOverlap(55..95)
+    }
+
+    @Test
+    fun `test that a row moves with animation when the list is at the top`() {
+        val state = setList(transferring(1..150), LazyListState())
+        composeTestRule.mainClock.autoAdvance = false
+        val startTop = topOf(rowTag(5))
+        val endTop = topOf(rowTag(1))
+
+        state.value = body(
+            row(5, status = SyncTransferStatus.Completing, progressPermille = 1000),
+            *(1..150).filter { it != 5 }.map { row(it) }.toTypedArray(),
+        )
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+
+        assertThat(topOf(rowTag(5))).isGreaterThan(endTop)
+        assertThat(topOf(rowTag(5))).isLessThan(startTop)
+    }
+
+    @Test
+    fun `test that no row is drawn over the first visible row when a row below it starts completing`() {
+        val (state, lazyListState) = setScrolledList(
+            transferring(1..150),
+            firstVisibleIndex = 60,
+            clipFirstRow = true,
+        )
+        composeTestRule.mainClock.autoAdvance = false
+
+        state.value = completing(listOf(65), others = 1..150)
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+
+        assertNoRowsOverlap(55..95)
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(60)
+    }
+
+    @Test
+    fun `test that the next row is at the top when the first visible row starts completing after a row below it`() {
+        val (state, lazyListState) = setScrolledList(transferring(1..150), firstVisibleIndex = 60)
+        composeTestRule.mainClock.autoAdvance = false
+
+        state.value = completing(listOf(65), others = 1..150)
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+        state.value = completing(listOf(60, 65), others = 1..150)
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(61)
+    }
+
+    @Test
+    fun `test that the next row is at the top when the first visible row finishes after rows below it start completing`() {
+        val (state, lazyListState) = setScrolledList(transferring(1..150), firstVisibleIndex = 60)
+        composeTestRule.mainClock.autoAdvance = false
+
+        state.value = completing(listOf(63, 65, 67), others = 1..150)
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+        state.value = completing(listOf(63, 65, 67), others = (1..150).filter { it != 60 })
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(61)
+    }
+
+    @Test
+    fun `test that the first visible row stays when rows below it start completing`() {
+        val (state, lazyListState) = setScrolledList(transferring(1..150), firstVisibleIndex = 60)
+        composeTestRule.mainClock.autoAdvance = false
+
+        state.value = completing(listOf(63, 65, 67), others = 1..150)
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(60)
+    }
+
+    @Test
+    fun `test that the next row is at the top when the first visible row starts completing after a fling`() {
+        val (state, lazyListState) = setScrolledList(transferring(1..1000), firstVisibleIndex = 30)
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_ACTIVE_LIST).performTouchInput { swipeUp() }
+        composeTestRule.mainClock.advanceTimeBy(5_000)
+        val first = firstVisibleKey(lazyListState) as Int
+        assertThat(first).isIn(31..900)
+        composeTestRule.mainClock.autoAdvance = false
+
+        state.value = completing(listOf(first + 3), others = 1..1000)
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+        state.value = completing(listOf(first, first + 3), others = 1..1000)
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeBy(ANIMATION_SAMPLE_MILLIS)
+
+        assertThat(firstVisibleKey(lazyListState)).isEqualTo(first + 1)
+    }
+
+    private fun completing(tags: List<Int>, others: Iterable<Int>) = body(
+        *tags.map { row(it, status = SyncTransferStatus.Completing, progressPermille = 1000) }
+            .toTypedArray(),
+        *others.filter { it !in tags }.map { row(it) }.toTypedArray(),
+    )
+
+    private fun assertNoRowsOverlap(tags: IntRange) {
+        val bounds = tags.mapNotNull { tag ->
+            composeTestRule.onAllNodes(hasTestTag(rowTag(tag))).fetchSemanticsNodes()
+                .singleOrNull()
+                ?.let { composeTestRule.onNodeWithTag(rowTag(tag)).getUnclippedBoundsInRoot() }
+        }.sortedBy { it.top }
+        bounds.zipWithNext().forEach { (upper, lower) ->
+            assertThat(lower.top).isAtLeast(upper.bottom)
+        }
+    }
+
+    private fun setList(
+        body: SyncProgressBody.Transfers,
+        lazyListState: LazyListState,
+    ): MutableState<SyncProgressBody.Transfers> {
+        val state = mutableStateOf(body)
+        composeTestRule.setContent {
+            AndroidThemeForPreviews {
+                SyncActiveList(
+                    body = state.value,
+                    inProgressCount = 0,
+                    queuedCount = 0,
+                    modifier = Modifier.fillMaxSize(),
+                    lazyListState = lazyListState,
+                )
+            }
+        }
+        return state
+    }
+
+    private fun setScrolledList(
+        body: SyncProgressBody.Transfers,
+        firstVisibleIndex: Int,
+        clipFirstRow: Boolean = false,
+    ): Pair<MutableState<SyncProgressBody.Transfers>, LazyListState> {
+        val lazyListState = LazyListState()
+        val state = setList(body, lazyListState)
+        composeTestRule.runOnIdle { lazyListState.requestScrollToItem(firstVisibleIndex) }
+        composeTestRule.waitForIdle()
+        if (clipFirstRow) {
+            composeTestRule.runOnIdle {
+                val rowHeight = lazyListState.layoutInfo.visibleItemsInfo.first().size
+                lazyListState.requestScrollToItem(firstVisibleIndex, rowHeight / 2)
+            }
+            composeTestRule.waitForIdle()
+        }
+        return state to lazyListState
+    }
+
+    private fun firstVisibleKey(lazyListState: LazyListState): Any {
+        composeTestRule.mainClock.advanceTimeBy(1_000)
+        return composeTestRule.runOnIdle {
+            lazyListState.layoutInfo.visibleItemsInfo
+                .first { it.index == lazyListState.firstVisibleItemIndex }
+                .key
+        }
+    }
+
+    private fun transferring(tags: Iterable<Int>) = body(*tags.map { row(it) }.toTypedArray())
+
+    private fun allQueued(tags: Iterable<Int>) =
+        body(*tags.map { row(it, status = SyncTransferStatus.Queued) }.toTypedArray())
+
     private fun setList(
         body: SyncProgressBody.Transfers,
         inProgressCount: Int,
@@ -464,6 +743,8 @@ internal class SyncActiveListTest {
         hasIssues = hasIssues,
         lastErrorCode = null,
         isDraggable = status != SyncTransferStatus.Completing,
-        band = 0,
+        band = if (status == SyncTransferStatus.Completing) 0 else 1,
     )
 }
+
+private const val ANIMATION_SAMPLE_MILLIS = 50L

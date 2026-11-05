@@ -4,11 +4,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -64,6 +69,42 @@ internal fun SyncProgressBody.Transfers.toSections(): SyncActiveSections {
     )
 }
 
+private val SyncActiveSections.hasInProgressSection get() = inProgress.isNotEmpty()
+
+private val SyncActiveSections.hasQueuedSection get() = queued.isNotEmpty() || moreWaiting > 0
+
+/**
+ * The index of the first item of [visibleKeys] (top first) that stays in the same section and band,
+ * or null when that item is the first visible one, because the key anchor of the LazyColumn keeps
+ * it in place. The key anchor keeps the old index when the first visible row finishes, and it
+ * follows the row when the row moves to another section or band.
+ */
+internal fun SyncActiveSections.readingAnchor(
+    previous: SyncActiveSections,
+    visibleKeys: List<Any>,
+): Int? {
+    val previousGroups = previous.groupsByKey()
+    val groups = groupsByKey()
+    val anchor = visibleKeys.indexOfFirst { key ->
+        groups[key]?.let { it == previousGroups[key] } == true
+    }
+    if (anchor <= 0) return null
+    return groups.keys.indexOf(visibleKeys[anchor])
+}
+
+/** Group of each item, in the order in which the LazyColumn creates the items. */
+private fun SyncActiveSections.groupsByKey(): Map<Any, Any> = buildMap {
+    if (hasInProgressSection) {
+        put(IN_PROGRESS_HEADER_KEY, IN_PROGRESS_HEADER_KEY)
+        inProgress.forEach { put(it.tag, IN_PROGRESS_HEADER_KEY to it.band) }
+    }
+    if (hasQueuedSection) {
+        put(QUEUED_HEADER_KEY, QUEUED_HEADER_KEY)
+        queued.forEach { put(it.tag, QUEUED_HEADER_KEY to it.band) }
+    }
+    if (moreWaiting > 0) put(MORE_WAITING_KEY, MORE_WAITING_KEY)
+}
+
 /**
  * The Active tab of one sync: an "In progress" section, a "Queued" section and a footer for the
  * files that have no row. The headers read [inProgressCount] and [queuedCount]. Stateless and with
@@ -78,6 +119,40 @@ internal fun SyncActiveList(
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
     val sections = remember(body) { body.toSections() }
+    val previousSections = remember { PreviousSections() }
+    val previous = previousSections.value
+    // The request must be made in the composition, before the new list is measured. The previous
+    // sections are saved in a SideEffect, so a composition that fails does not move them.
+    SideEffect { previousSections.value = sections }
+    // The layout info is still the layout of the previous list, because the new list is not
+    // measured yet. Reads are not observed, so a scroll does not recompose this list.
+    if (previous != null && previous != sections) {
+        Snapshot.withoutReadObservation {
+            // At the top, the key anchor follows the old first item down, so rows added above it
+            // stay off screen. A request for the current position does not reset the item
+            // animations. A request cancels a scroll, so no request is made during a drag or fling.
+            val isAtTop = lazyListState.firstVisibleItemIndex == 0 &&
+                lazyListState.firstVisibleItemScrollOffset == 0
+            if (isAtTop) {
+                if (!lazyListState.isScrollInProgress) lazyListState.requestScrollToItem(0)
+            } else {
+                // The item animator adds a row that moved above the viewport to the visible
+                // items, so the rows before the first visible index must not be read as the
+                // reading position.
+                val firstVisibleIndex = lazyListState.firstVisibleItemIndex
+                val visibleKeys = lazyListState.layoutInfo.visibleItemsInfo
+                    .filter { it.index >= firstVisibleIndex }
+                    .map { it.key }
+                sections.readingAnchor(previous, visibleKeys)
+                    ?.let { lazyListState.requestScrollToItem(it) }
+            }
+        }
+    }
+    val isScrolled by remember(lazyListState) {
+        derivedStateOf {
+            lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
+        }
+    }
     val fileTypeIconMapper = remember { FileTypeIconMapper() }
     val inProgressHeader = stringResource(
         sharedR.string.sync_progress_in_progress_header,
@@ -96,7 +171,7 @@ internal fun SyncActiveList(
                 .testTag(TEST_TAG_SYNC_ACTIVE_LIST),
             state = lazyListState,
         ) {
-            if (sections.inProgress.isNotEmpty()) {
+            if (sections.hasInProgressSection) {
                 item(key = IN_PROGRESS_HEADER_KEY, contentType = HEADER_CONTENT_TYPE) {
                     SectionHeader(text = inProgressHeader, tag = TEST_TAG_SYNC_ACTIVE_IN_PROGRESS_HEADER)
                 }
@@ -109,11 +184,11 @@ internal fun SyncActiveList(
                         model = model,
                         isInProgress = true,
                         fileTypeResId = fileTypeIconMapper(model.fileName.substringAfterLast('.', "")),
-                        modifier = Modifier.animateItem(),
+                        modifier = rowAnimation(isScrolled),
                     )
                 }
             }
-            if (sections.queued.isNotEmpty() || sections.moreWaiting > 0) {
+            if (sections.hasQueuedSection) {
                 item(key = QUEUED_HEADER_KEY, contentType = HEADER_CONTENT_TYPE) {
                     SectionHeader(text = queuedHeader, tag = TEST_TAG_SYNC_ACTIVE_QUEUED_HEADER)
                 }
@@ -126,7 +201,7 @@ internal fun SyncActiveList(
                         model = model,
                         isInProgress = false,
                         fileTypeResId = fileTypeIconMapper(model.fileName.substringAfterLast('.', "")),
-                        modifier = Modifier.animateItem(),
+                        modifier = rowAnimation(isScrolled),
                     )
                 }
             }
@@ -137,6 +212,16 @@ internal fun SyncActiveList(
             }
         }
     }
+}
+
+// While the list is scrolled, the item animator draws a row that moved above the viewport over the
+// first visible row until the next measure, also with null specs. So no row animates while scrolled.
+private fun LazyItemScope.rowAnimation(isScrolled: Boolean): Modifier =
+    if (isScrolled) Modifier else Modifier.animateItem()
+
+/** The sections of the last composition that was applied. It is not state, so a write recomposes nothing. */
+private class PreviousSections {
+    var value: SyncActiveSections? = null
 }
 
 @Composable
