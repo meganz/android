@@ -21,8 +21,9 @@
 #
 # Exit codes:
 #   0  pass — no string changes, exempt branch, or everything verified
-#   1  violation — strings not uploaded, missing description, or missing
-#      screenshot
+#   1  violation — strings not uploaded, missing description, missing
+#      screenshot, or the branch component holds strings that this change
+#      does not add or change (a stacked MR parent owns them)
 #   2  cannot verify — network or configuration problem
 #   3  soft finding only — strings exist in another Weblate component (stacked
 #      MR parent, or a change to an already-released string); caller decides
@@ -80,13 +81,15 @@ NEW_NAMES=$(git diff "$BASE_REF"..."$DIFF_REF" -- "$STRINGS_FILE" 2>/dev/null \
     | grep -oE '<(string|plurals) name="[^"]+"' \
     | sed -E 's/.*name="([^"]+)"/\1/' \
     | sort -u)
-if [[ -z "$NEW_NAMES" ]]; then
+BASE="${WEBLATE_BASE_URL:-https://translate.developers.mega.co.nz/api}"
+TOKEN="${WEBLATE_TOKEN:-}"
+# With no string changes, the token is needed only to check the branch
+# component for strings that belong to another change, so its absence must
+# not turn a string-free push into "cannot verify".
+if [[ -z "$NEW_NAMES" && -z "$TOKEN" ]]; then
     echo "No added/changed strings in $STRINGS_FILE vs $BASE_REF — nothing to verify."
     exit 0
 fi
-
-BASE="${WEBLATE_BASE_URL:-https://translate.developers.mega.co.nz/api}"
-TOKEN="${WEBLATE_TOKEN:-}"
 if [[ -z "$TOKEN" ]]; then
     echo "Cannot verify: WEBLATE_TOKEN is not set."
     exit 2
@@ -104,6 +107,12 @@ api_get() {
 }
 
 network_fail() {
+    # A change with no strings passed without Weblate before the stale-unit
+    # check existed, so a Weblate outage must not block or warn on it.
+    if [[ -z "$NEW_NAMES" ]]; then
+        echo "No added/changed strings in $STRINGS_FILE vs $BASE_REF — nothing to verify (Weblate unreachable, HTTP $1, so $COMP was not checked for strings of another change)."
+        exit 0
+    fi
     echo "Cannot verify: Weblate API request failed (HTTP $1) for $2."
     exit 2
 }
@@ -126,6 +135,13 @@ if [[ "$COMP_EXISTS" == 1 ]]; then
 else
     UNITS_JSON='{"results":[]}'
 fi
+
+# In CI the base is the MR target, so for a stacked MR the parent's strings
+# are not in NEW_NAMES. A unit for them in this component is a second upload
+# of a string that another change owns, and translators would see it twice.
+not_in_change=$(comm -23 \
+    <(echo "$UNITS_JSON" | jq -r '.results[].context' | sort -u) \
+    <(echo "$NEW_NAMES" | sed '/^$/d' | sort -u) | tr '\n' ' ')
 
 missing_units=""
 missing_desc=""
@@ -188,13 +204,23 @@ fi
 if [[ -n "$elsewhere" ]]; then
     echo "IN ANOTHER COMPONENT — these strings are not in $COMP but exist elsewhere in Weblate (stacked MR parent, or an already-released string):$elsewhere"
 fi
+if [[ -n "$not_in_change" ]]; then
+    echo "NOT IN THIS CHANGE — these strings are in $COMP but $BRANCH does not add or change them vs $BASE_REF (a stacked MR parent owns them, or they were removed): $not_in_change"
+    echo "Delete them from $COMP, so that translators see each string only once (see tools/weblate/README.md, \"Strings of another change\")."
+    violations=1
+fi
 
 if [[ "$violations" == 1 ]]; then
-    echo "Run /mega:weblate to upload strings with descriptions and screenshots."
+    [[ -n "$truly_missing$missing_desc$missing_shot" ]] \
+        && echo "Run /mega:weblate to upload strings with descriptions and screenshots."
     exit 1
 fi
 
 [[ -n "$elsewhere" ]] && exit 3
 
-echo "OK — all $(echo "$NEW_NAMES" | wc -l | tr -d ' ') changed string(s) are in $COMP with descriptions and screenshots."
+if [[ -z "$NEW_NAMES" ]]; then
+    echo "No added/changed strings in $STRINGS_FILE vs $BASE_REF — nothing to verify."
+else
+    echo "OK — all $(echo "$NEW_NAMES" | wc -l | tr -d ' ') changed string(s) are in $COMP with descriptions and screenshots."
+fi
 exit 0

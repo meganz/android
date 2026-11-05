@@ -13,6 +13,9 @@ skill performs the full upload flow.
 | Claude Code | `.claude/hooks/pre-push-weblate-gate.sh` intercepts `git push` | Push is denied with the report |
 | Jenkins MR pipeline | `jenkinsfile/android_build_status.groovy`, stage **Weblate Strings Check** | Pipeline fails, report posted as MR comment |
 
+Each string is uploaded once, by the change that introduces it (see "Strings of another change"
+below).
+
 Exempt branches: `develop`, `master`, `main`, `release/*`, `task/pre-release/*` (release MRs).
 Verification problems (network, missing token) never hard-block: the hook downgrades to a
 confirmation prompt and the CI stage posts a warning comment instead of failing.
@@ -30,6 +33,25 @@ the Weblate Strings Check stage; it replies with an explicit pass/fail comment.
 
 Exit codes: `0` pass · `1` violation · `2` cannot verify · `3` strings found only in another
 component (stacked MR parent / already-released string).
+
+## Strings of another change
+
+A stacked MR branch contains the strings of every MR below it, but each string must be in the
+Weblate component of the MR that introduces it only. Otherwise translators translate the same
+string twice, in two components. `/mega:weblate` diffs against the MR target branch (the parent
+branch of a stacked MR), so it uploads only the strings that the MR adds or changes.
+
+In CI the base is the MR target, which is the parent branch for a stacked MR. If the branch
+component holds a string that the MR does not add or change compared with that base, the gate
+reports `NOT IN THIS CHANGE` and fails. The pre-push hook always diffs against `origin/develop`,
+so it cannot see the stack parent and this check is reliable only in CI. The check also fires
+for a string that the branch removed or renamed after the upload.
+
+To fix it, delete the listed strings from the branch component: in Weblate, open each string in
+the branch component and delete it (this needs the "Manage strings" permission), or ask the
+Weblate translators to do it. Before deleting, check whether the string has translations in that
+component. Translators sometimes work on the copy, so the translations may need to be copied to
+the owning component first.
 
 ## Developer setup
 
