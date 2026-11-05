@@ -59,6 +59,7 @@ internal fun MediaQueueView(
             isPaused = isPaused,
             isSelected = item.isSelected,
             isSearchMode = isSearchMode,
+            isShuffleEnabled = false,
             isSelectMode = isSelectMode,
             onClick = { onClick(index, item) },
             isSensitive = false

@@ -24,6 +24,7 @@ internal fun VideoQueueView(
     currentPlayingPosition: String,
     isPaused: Boolean,
     isSearchMode: Boolean,
+    isShuffleEnabled: Boolean,
     shouldApplySensitiveMode: Boolean,
     lazyListState: LazyListState,
     modifier: Modifier = Modifier,
@@ -37,7 +38,9 @@ internal fun VideoQueueView(
         modifier = modifier.semantics { testTagsAsResourceId = true },
         items = items,
         indexOfDisabledItem = indexOfDisabledItem,
-        isDragDropEnabled = !isSearchMode,
+        // Dragging writes the new order by row number, which is the player's order only while
+        // the queue plays top to bottom.
+        isDragDropEnabled = !isSearchMode && !isShuffleEnabled,
         lazyListState = lazyListState,
         onDragFinished = onDragFinished,
         onMove = onMove
@@ -60,6 +63,7 @@ internal fun VideoQueueView(
             isPaused = isPaused,
             isSelected = item.isSelected,
             isSearchMode = isSearchMode,
+            isShuffleEnabled = isShuffleEnabled,
             isSelectMode = isSelectMode,
             onClick = { onClick(index, item) },
             isSensitive = shouldApplySensitiveMode && item.isSensitive == true
@@ -79,6 +83,7 @@ private fun MediaQueueViewPreview() {
             onClick = { _, _ -> },
             onMove = { _, _ -> },
             isSearchMode = false,
+            isShuffleEnabled = false,
             shouldApplySensitiveMode = true
         )
     }
@@ -96,6 +101,7 @@ private fun MediaQueueViewWithPausedPreview() {
             onClick = { _, _ -> },
             onMove = { _, _ -> },
             isSearchMode = false,
+            isShuffleEnabled = false,
             shouldApplySensitiveMode = true
         )
     }

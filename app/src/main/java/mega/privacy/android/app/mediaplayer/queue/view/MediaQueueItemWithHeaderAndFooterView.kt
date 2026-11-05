@@ -37,6 +37,7 @@ internal fun MediaQueueItemWithHeaderAndFooterView(
     duration: String,
     thumbnailData: Any?,
     isSearchMode: Boolean,
+    isShuffleEnabled: Boolean,
     isHeaderVisible: Boolean,
     isFooterVisible: Boolean,
     queueItemType: MediaQueueItemType,
@@ -48,7 +49,8 @@ internal fun MediaQueueItemWithHeaderAndFooterView(
     modifier: Modifier = Modifier,
     isSelectMode: Boolean = false,
 ) {
-    val isReorderEnabled = !isSearchMode && queueItemType == MediaQueueItemType.Next
+    val isReorderEnabled =
+        !isSearchMode && !isShuffleEnabled && queueItemType == MediaQueueItemType.Next
     ConstraintLayout(
         modifier = modifier
             .fillMaxWidth()
@@ -293,6 +295,7 @@ private fun PlayingMediaQueueItemPreview() {
             isPaused = false,
             isSelected = false,
             isSearchMode = false,
+            isShuffleEnabled = false,
             isSensitive = true
         )
     }
@@ -316,6 +319,7 @@ private fun PausedPlayingMediaQueueItemPreview() {
             isPaused = true,
             isSelected = true,
             isSearchMode = false,
+            isShuffleEnabled = false,
             isSensitive = true
         )
     }
@@ -339,6 +343,7 @@ private fun FirstMediaQueueItemPreview() {
             isPaused = false,
             isSelected = false,
             isSearchMode = false,
+            isShuffleEnabled = false,
             isSensitive = true
         )
     }
@@ -362,6 +367,7 @@ private fun NextMediaQueueItemPreview() {
             isPaused = false,
             isSelected = false,
             isSearchMode = false,
+            isShuffleEnabled = false,
             isSensitive = true
         )
     }

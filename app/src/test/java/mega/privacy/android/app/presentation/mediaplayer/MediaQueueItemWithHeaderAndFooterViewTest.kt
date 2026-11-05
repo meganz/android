@@ -19,6 +19,7 @@ import mega.privacy.android.app.mediaplayer.queue.view.VIDEO_QUEUE_ITEM_DIVIDER_
 import mega.privacy.android.app.mediaplayer.queue.view.VIDEO_QUEUE_ITEM_DIVIDER_TEST_TAG
 import mega.privacy.android.feature.mediaplayer.presentation.model.MediaQueueItemType
 import mega.privacy.android.icon.pack.R
+import mega.privacy.android.legacy.core.ui.controls.lists.MEDIA_QUEUE_ITEM_REORDER_ICON_TEST_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +47,7 @@ class MediaQueueItemWithHeaderAndFooterViewTest {
         isPaused: Boolean = false,
         isSelected: Boolean = false,
         isSearchMode: Boolean = false,
+        isShuffleEnabled: Boolean = false,
         isSelectMode: Boolean = false,
         isSensitive: Boolean = false,
         onClick: () -> Unit = {},
@@ -67,6 +69,7 @@ class MediaQueueItemWithHeaderAndFooterViewTest {
                 isSelected = isSelected,
                 modifier = modifier,
                 isSearchMode = isSearchMode,
+                isShuffleEnabled = isShuffleEnabled,
                 isSelectMode = isSelectMode,
                 isSensitive = isSensitive
             )
@@ -96,6 +99,9 @@ class MediaQueueItemWithHeaderAndFooterViewTest {
 
     private fun String.isNotDisplayed() =
         composeTestRule.onNodeWithTag(testTag = this, useUnmergedTree = true).assertIsNotDisplayed()
+
+    private fun String.doesNotExist() =
+        composeTestRule.onNodeWithTag(testTag = this, useUnmergedTree = true).assertDoesNotExist()
 
     @Test
     fun `test that the UIs are displayed correctly when the queueItemType is Playing and isPaused is true`() {
@@ -180,5 +186,25 @@ class MediaQueueItemWithHeaderAndFooterViewTest {
         setComposeContent(queueItemType = MediaQueueItemType.Next, isAudio = false)
         VIDEO_QUEUE_ITEM_DIVIDER_LAYOUT_TEST_TAG.isDisplayed()
         VIDEO_QUEUE_ITEM_DIVIDER_TEST_TAG.isDisplayed()
+    }
+
+    @Test
+    fun `test that the reorder icon is displayed when isShuffleEnabled is false`() {
+        setComposeContent(
+            queueItemType = MediaQueueItemType.Next,
+            isAudio = false,
+            isShuffleEnabled = false,
+        )
+        MEDIA_QUEUE_ITEM_REORDER_ICON_TEST_TAG.isDisplayed()
+    }
+
+    @Test
+    fun `test that the reorder icon is not displayed when isShuffleEnabled is true`() {
+        setComposeContent(
+            queueItemType = MediaQueueItemType.Next,
+            isAudio = false,
+            isShuffleEnabled = true,
+        )
+        MEDIA_QUEUE_ITEM_REORDER_ICON_TEST_TAG.doesNotExist()
     }
 }

@@ -118,6 +118,7 @@ internal fun VideoPlayerQueueScreen(
                 currentPlayingPosition = currentPlayingPosition,
                 isPaused = true,
                 isSearchMode = uiState.searchState == SearchWidgetState.EXPANDED,
+                isShuffleEnabled = uiState.isShuffleEnabled,
                 lazyListState = lazyListState,
                 onClick = { index, item ->
                     coroutineScope.launch {
