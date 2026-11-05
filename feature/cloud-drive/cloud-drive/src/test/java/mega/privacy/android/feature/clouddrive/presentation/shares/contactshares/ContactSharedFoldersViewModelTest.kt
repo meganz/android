@@ -5,8 +5,11 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
@@ -21,9 +24,11 @@ import mega.privacy.android.domain.entity.node.shares.ShareFolderNode
 import mega.privacy.android.domain.entity.node.shares.ShareNode
 import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.ViewType
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.SetOthersSortOrder
 import mega.privacy.android.domain.usecase.contact.GetContactUserNameFromDatabaseUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
@@ -48,15 +53,18 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ContactSharedFoldersViewModelTest {
@@ -77,6 +85,7 @@ class ContactSharedFoldersViewModelTest {
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase = mock()
     private val snackbarEventQueue: SnackbarEventQueue = mock()
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -112,6 +121,7 @@ class ContactSharedFoldersViewModelTest {
             nodeSortConfigurationUiMapper,
             getContactVerificationWarningUseCase,
             snackbarEventQueue,
+            getFeatureFlagValueUseCase,
         )
     }
 
@@ -382,6 +392,169 @@ class ContactSharedFoldersViewModelTest {
             verifyNoInteractions(setFolderSortOrderUseCase)
         }
 
+    @Test
+    fun `test that setSortOrder saves the others order when the shared items sort order flag is disabled and the folder sort order is not saved per folder`() =
+        runTest {
+            stubUseCases()
+            whenever(nodeSortConfigurationUiMapper(sizeDescendingConfiguration))
+                .thenReturn(SortOrder.ORDER_SIZE_DESC)
+            stubSortOrderNotSavedPerFolder()
+            val underTest = createViewModel()
+
+            underTest.setSortOrder(sizeDescendingConfiguration)
+
+            verify(setOthersSortOrder).invoke(SortOrder.ORDER_SIZE_DESC)
+        }
+
+    @Test
+    fun `test that monitorSortOrder shows name ascending without reading the others order when the shared items sort order flag is enabled and the folder sort order is not saved per folder`() =
+        runTest {
+            stubUseCases(isSharedItemsSortOrderEnabled = true)
+            whenever(monitorOthersSortOrderUseCase())
+                .thenReturn(flowOf(SortOrder.ORDER_SIZE_DESC))
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                val shares = awaitItem().shares
+                assertThat(shares.selectedSortOrder).isEqualTo(SortOrder.ORDER_DEFAULT_ASC)
+                assertThat(shares.selectedSortConfiguration)
+                    .isEqualTo(NodeSortConfiguration.default)
+            }
+            verify(getContactIncomingSharesUseCase)(
+                email = email,
+                sortOrder = SortOrder.ORDER_DEFAULT_ASC,
+            )
+            verifyNoInteractions(monitorOthersSortOrderUseCase)
+        }
+
+    @Test
+    fun `test that monitorSortOrder shows the folder sort order when the shared items sort order flag is enabled and the folder sort order is saved per folder`() =
+        runTest {
+            stubUseCases(
+                sortOrder = SortOrder.ORDER_SIZE_DESC,
+                sortConfiguration = sizeDescendingConfiguration,
+                isSharedItemsSortOrderEnabled = true,
+            )
+            whenever(
+                monitorFolderSortOrderUseCase(eq(FolderPreferenceKeys.INCOMING_SHARES), any())
+            ).thenReturn(flowOf(SortOrder.ORDER_SIZE_DESC))
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                val shares = awaitItem().shares
+                assertThat(shares.selectedSortOrder).isEqualTo(SortOrder.ORDER_SIZE_DESC)
+                assertThat(shares.selectedSortConfiguration).isEqualTo(sizeDescendingConfiguration)
+            }
+            verifyNoInteractions(monitorOthersSortOrderUseCase)
+        }
+
+    @Test
+    fun `test that setSortOrder sorts by the chosen order without saving it when the shared items sort order flag is enabled and the folder sort order is not saved per folder`() =
+        runTest {
+            stubUseCases(isSharedItemsSortOrderEnabled = true)
+            whenever(nodeSortConfigurationUiMapper(sizeDescendingConfiguration))
+                .thenReturn(SortOrder.ORDER_SIZE_DESC)
+            whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_SIZE_DESC))
+                .thenReturn(sizeDescendingConfiguration)
+            whenever(
+                getContactIncomingSharesUseCase(email = email, sortOrder = SortOrder.ORDER_SIZE_DESC)
+            ) doReturn sharedNodes
+            stubSortOrderNotSavedPerFolder()
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().shares.selectedSortOrder)
+                    .isEqualTo(SortOrder.ORDER_DEFAULT_ASC)
+
+                underTest.setSortOrder(sizeDescendingConfiguration)
+
+                val shares = awaitItem().shares
+                assertThat(shares.selectedSortOrder).isEqualTo(SortOrder.ORDER_SIZE_DESC)
+                assertThat(shares.selectedSortConfiguration).isEqualTo(sizeDescendingConfiguration)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(getContactIncomingSharesUseCase)(
+                email = email,
+                sortOrder = SortOrder.ORDER_SIZE_DESC,
+            )
+            verify(setOthersSortOrder, never()).invoke(any())
+        }
+
+    @Test
+    fun `test that setSortOrder sets the folder sort order for incoming shares when the shared items sort order flag is enabled`() =
+        runTest {
+            stubUseCases(isSharedItemsSortOrderEnabled = true)
+            whenever(nodeSortConfigurationUiMapper(sizeDescendingConfiguration))
+                .thenReturn(SortOrder.ORDER_SIZE_DESC)
+            val underTest = createViewModel()
+
+            underTest.setSortOrder(sizeDescendingConfiguration)
+
+            verify(setFolderSortOrderUseCase).invoke(
+                folderKey = eq(FolderPreferenceKeys.INCOMING_SHARES),
+                sortOrder = eq(SortOrder.ORDER_SIZE_DESC),
+                currentViewType = eq(ViewType.LIST),
+                orElse = any(),
+            )
+        }
+
+    @Test
+    fun `test that monitorSortOrder keeps the chosen order when the shared items sort order flag is enabled and the sorting preference changes back from per folder`() =
+        runTest {
+            val isPerFolder = MutableStateFlow(false)
+            stubUseCases(isSharedItemsSortOrderEnabled = true)
+            whenever(monitorFolderSortOrderUseCase(any(), any())).thenAnswer { invocation ->
+                val orElse = invocation.getArgument<Flow<SortOrder>>(1)
+                isPerFolder.flatMapLatest { perFolder ->
+                    if (perFolder) flowOf(SortOrder.ORDER_MODIFICATION_DESC) else orElse
+                }
+            }
+            whenever(nodeSortConfigurationUiMapper(sizeDescendingConfiguration))
+                .thenReturn(SortOrder.ORDER_SIZE_DESC)
+            whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_SIZE_DESC))
+                .thenReturn(sizeDescendingConfiguration)
+            whenever(nodeSortConfigurationUiMapper(SortOrder.ORDER_MODIFICATION_DESC))
+                .thenReturn(
+                    NodeSortConfiguration(NodeSortOption.Modified, SortDirection.Descending)
+                )
+            whenever(getContactIncomingSharesUseCase(email = eq(email), sortOrder = any()))
+                .thenReturn(sharedNodes)
+            stubSortOrderNotSavedPerFolder()
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().shares.selectedSortOrder)
+                    .isEqualTo(SortOrder.ORDER_DEFAULT_ASC)
+
+                underTest.setSortOrder(sizeDescendingConfiguration)
+                assertThat(awaitItem().shares.selectedSortOrder)
+                    .isEqualTo(SortOrder.ORDER_SIZE_DESC)
+
+                isPerFolder.value = true
+                assertThat(awaitItem().shares.selectedSortOrder)
+                    .isEqualTo(SortOrder.ORDER_MODIFICATION_DESC)
+
+                isPerFolder.value = false
+                assertThat(awaitItem().shares.selectedSortOrder)
+                    .isEqualTo(SortOrder.ORDER_SIZE_DESC)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoInteractions(setOthersSortOrder, monitorOthersSortOrderUseCase)
+        }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun stubSortOrderNotSavedPerFolder() {
+        whenever(setFolderSortOrderUseCase(any(), any(), any(), any())).doSuspendableAnswer {
+            val orElse = it.arguments[3] as suspend (SortOrder) -> Unit
+            orElse(it.getArgument(1))
+        }
+    }
+
+    private val sizeDescendingConfiguration = NodeSortConfiguration(
+        sortOption = NodeSortOption.Size,
+        sortDirection = SortDirection.Descending,
+    )
+
     private suspend fun stubUseCases(
         nodes: List<ShareNode> = sharedNodes,
         viewType: ViewType = ViewType.LIST,
@@ -389,7 +562,10 @@ class ContactSharedFoldersViewModelTest {
         sortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
         nodeUpdates: Flow<NodeChanges> = emptyFlow(),
         isContactVerificationOn: Boolean = false,
+        isSharedItemsSortOrderEnabled: Boolean = false,
     ) {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder)) doReturn
+                isSharedItemsSortOrderEnabled
         val nodeUiItems = nodes.map { NodeViewItem<TypedNode>(node = it) }
         whenever(getContactUserNameFromDatabaseUseCase(email)) doReturn "John Doe"
         whenever(monitorViewTypeUseCase()) doReturn flowOf(viewType)
@@ -434,6 +610,7 @@ class ContactSharedFoldersViewModelTest {
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
         getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
         snackbarEventQueue = snackbarEventQueue,
+        getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         args = ContactSharedFoldersViewModel.Args(email = email),
     )

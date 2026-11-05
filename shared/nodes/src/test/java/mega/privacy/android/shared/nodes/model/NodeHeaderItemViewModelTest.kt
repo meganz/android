@@ -35,6 +35,9 @@ import mega.privacy.android.domain.usecase.sortorder.SetSortOrderByNodeSourceTyp
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
+import mega.privacy.android.shared.nodes.mapper.SharedItemsTabSortOrderMapper
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -77,6 +80,8 @@ class NodeHeaderItemViewModelTest {
 
     private val nodeSourcePolicyRegistry =
         NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies)
+    private val nodeSourceUiPolicyRegistry =
+        NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
     @AfterEach
     fun tearDown() {
@@ -126,6 +131,12 @@ class NodeHeaderItemViewModelTest {
                 getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             ),
             nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
+            nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
+            nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            sharedItemsTabSortOrderMapper = SharedItemsTabSortOrderMapper(
+                nodeSortConfigurationUiMapper
+            ),
             nodeSourceType = nodeSourceType,
         )
     }
@@ -201,6 +212,7 @@ class NodeHeaderItemViewModelTest {
     @Test
     fun `test that uiState shows the others order when the source is incoming shares`() =
         runTest {
+            stubSharedItemsSortOrderFlag(false)
             whenever(monitorViewTypeUseCase()) doReturn flowOf(ViewType.LIST)
             whenever(monitorOthersSortOrderUseCase()) doReturn
                     flowOf(SortOrder.ORDER_MODIFICATION_DESC)
@@ -220,6 +232,7 @@ class NodeHeaderItemViewModelTest {
     @Test
     fun `test that uiState shows the default order when reading the others order fails`() =
         runTest {
+            stubSharedItemsSortOrderFlag(false)
             whenever(monitorViewTypeUseCase()) doReturn flowOf(ViewType.LIST)
             whenever(monitorOthersSortOrderUseCase()) doReturn flow {
                 throw RuntimeException("Failed")
@@ -236,6 +249,7 @@ class NodeHeaderItemViewModelTest {
     fun `test that updateNodeSortConfiguration saves the others order and updates uiState when the source is incoming shares`() =
         runTest {
             val sizeAscending = NodeSortConfiguration(NodeSortOption.Size, SortDirection.Ascending)
+            stubSharedItemsSortOrderFlag(false)
             whenever(monitorViewTypeUseCase()) doReturn flowOf(ViewType.LIST)
             whenever(monitorOthersSortOrderUseCase()) doReturn flowOf(SortOrder.ORDER_DEFAULT_ASC)
             whenever(getOthersSortOrder()) doReturn SortOrder.ORDER_SIZE_ASC
@@ -251,7 +265,7 @@ class NodeHeaderItemViewModelTest {
                     .isEqualTo(ViewType.LIST)
             }
             verify(setOthersSortOrder).invoke(SortOrder.ORDER_SIZE_ASC)
-            verifyNoInteractions(setCloudSortOrder, setOfflineSortOrder, getFeatureFlagValueUseCase)
+            verifyNoInteractions(setCloudSortOrder, setOfflineSortOrder)
         }
 
     @Test
@@ -353,6 +367,77 @@ class NodeHeaderItemViewModelTest {
                 expectNoEvents()
             }
             verifyNoInteractions(setCloudSortOrder, setOthersSortOrder, setOfflineSortOrder)
+        }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["ORDER_SHARE_CREATION_DESC", "ORDER_LINK_CREATION_ASC", "ORDER_FAV_ASC"])
+    fun `test that uiState shows name ascending without saving it when the shared items sort order flag is enabled and incoming shares do not offer the saved order`(
+        savedSortOrder: String,
+    ) = runTest {
+        stubSharedItemsSortOrderFlag(true)
+        whenever(monitorViewTypeUseCase()) doReturn flowOf(ViewType.LIST)
+        whenever(monitorOthersSortOrderUseCase()) doReturn
+                flowOf(SortOrder.valueOf(savedSortOrder))
+        createViewModel(NodeSourceType.INCOMING_SHARES)
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().nodeSortConfiguration)
+                .isEqualTo(NodeSortConfiguration.default)
+        }
+        verifyNoInteractions(setCloudSortOrder, setOthersSortOrder, setOfflineSortOrder)
+    }
+
+    @Test
+    fun `test that uiState shows the others order when the shared items sort order flag is disabled and incoming shares do not offer it`() =
+        runTest {
+            stubSharedItemsSortOrderFlag(false)
+            whenever(monitorViewTypeUseCase()) doReturn flowOf(ViewType.LIST)
+            whenever(monitorOthersSortOrderUseCase()) doReturn
+                    flowOf(SortOrder.ORDER_SHARE_CREATION_DESC)
+            createViewModel(NodeSourceType.INCOMING_SHARES)
+
+            underTest.uiState.test {
+                assertThat(awaitDataState().nodeSortConfiguration).isEqualTo(
+                    NodeSortConfiguration(NodeSortOption.ShareCreated, SortDirection.Descending)
+                )
+            }
+        }
+
+    @Test
+    fun `test that uiState shows the cloud order without reading the flag when the source is not shared and does not offer the cloud order`() =
+        runTest {
+            whenever(monitorViewTypeUseCase()) doReturn flowOf(ViewType.LIST)
+            whenever(monitorSortCloudOrderUseCase()) doReturn
+                    flowOf(SortOrder.ORDER_SHARE_CREATION_DESC)
+            createViewModel(NodeSourceType.CLOUD_DRIVE)
+
+            underTest.uiState.test {
+                assertThat(awaitDataState().nodeSortConfiguration).isEqualTo(
+                    NodeSortConfiguration(NodeSortOption.ShareCreated, SortDirection.Descending)
+                )
+            }
+            verifyNoInteractions(getFeatureFlagValueUseCase)
+        }
+
+    @Test
+    fun `test that updateNodeSortConfiguration shows name ascending when the shared items sort order flag is enabled and incoming shares do not offer the order read back`() =
+        runTest {
+            stubSharedItemsSortOrderFlag(true)
+            whenever(monitorViewTypeUseCase()) doReturn flowOf(ViewType.LIST)
+            whenever(monitorOthersSortOrderUseCase()) doReturn
+                    flowOf(SortOrder.ORDER_MODIFICATION_DESC)
+            whenever(getOthersSortOrder()) doReturn SortOrder.ORDER_LINK_CREATION_DESC
+            createViewModel(NodeSourceType.INCOMING_SHARES)
+
+            underTest.uiState.test {
+                assertThat(awaitDataState().nodeSortConfiguration).isEqualTo(modifiedDescending)
+
+                underTest.updateNodeSortConfiguration(NodeSortConfiguration.default)
+
+                assertThat(
+                    awaitDataStateWithSortConfiguration(NodeSortConfiguration.default).viewType
+                ).isEqualTo(ViewType.LIST)
+            }
         }
 
     @Test

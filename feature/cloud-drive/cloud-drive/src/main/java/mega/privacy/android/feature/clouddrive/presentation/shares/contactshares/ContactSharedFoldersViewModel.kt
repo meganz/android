@@ -8,12 +8,17 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.entity.SortOrder
@@ -22,9 +27,11 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.ViewType
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.SetOthersSortOrder
 import mega.privacy.android.domain.usecase.contact.GetContactUserNameFromDatabaseUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
@@ -48,6 +55,11 @@ import timber.log.Timber
 /**
  * ViewModel backing the per-contact incoming shared folders screen. It reuses the incoming shares
  * UI state and actions, loading only the root folders shared by a single contact.
+ *
+ * When [ApiFeatures.SharedItemsSortOrder] is enabled, the folders do not use the Shared Items
+ * order. They use the per-folder sort order when the user saves sort orders per folder. Otherwise
+ * they use name ascending, and a sort order that the user selects applies only while the screen
+ * is open, so that it does not change the Shared Items order.
  */
 @HiltViewModel(assistedFactory = ContactSharedFoldersViewModel.Factory::class)
 class ContactSharedFoldersViewModel @AssistedInject constructor(
@@ -66,6 +78,7 @@ class ContactSharedFoldersViewModel @AssistedInject constructor(
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     @Assisted private val args: Args,
 ) : ViewModel() {
@@ -79,6 +92,18 @@ class ContactSharedFoldersViewModel @AssistedInject constructor(
         )
     )
     internal val uiState = _uiState.asStateFlow()
+
+    private val unsavedSortOrderSelection = Channel<SortOrder>(Channel.CONFLATED)
+
+    /**
+     * The sort order that the user selected on this screen when the sort order is not saved per
+     * folder. It is not saved, so that it applies only while the screen is open. It is shared with
+     * a replay of 1 because [MonitorFolderSortOrderUseCase] collects it again when the sorting
+     * preference changes back from per folder, and the selection must be kept.
+     */
+    private val unsavedSortOrder = unsavedSortOrderSelection.receiveAsFlow()
+        .onStart { emit(SortOrder.ORDER_DEFAULT_ASC) }
+        .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
     init {
         resolveContactName()
@@ -198,7 +223,11 @@ class ContactSharedFoldersViewModel @AssistedInject constructor(
         viewModelScope.launch {
             monitorFolderSortOrderUseCase(
                 folderKey = FolderPreferenceKeys.INCOMING_SHARES,
-                orElse = monitorOthersSortOrderUseCase().filterNotNull(),
+                orElse = if (isSharedItemsSortOrderEnabled()) {
+                    unsavedSortOrder
+                } else {
+                    monitorOthersSortOrderUseCase().filterNotNull()
+                },
             )
                 .distinctUntilChanged()
                 .catch { Timber.e(it) }
@@ -225,13 +254,21 @@ class ContactSharedFoldersViewModel @AssistedInject constructor(
                     folderKey = FolderPreferenceKeys.INCOMING_SHARES,
                     sortOrder = order,
                     currentViewType = uiState.value.shares.currentViewType,
-                    orElse = { setOthersSortOrder(it) },
+                    orElse = if (isSharedItemsSortOrderEnabled()) {
+                        { unsavedSortOrderSelection.send(it) }
+                    } else {
+                        { setOthersSortOrder(it) }
+                    },
                 )
             }.onFailure {
                 Timber.e(it, "Failed to set sort order")
             }
         }
     }
+
+    private suspend fun isSharedItemsSortOrderEnabled() = runCatching {
+        getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder)
+    }.getOrDefault(false)
 
     /**
      * Factory for [ContactSharedFoldersViewModel].

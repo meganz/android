@@ -1,9 +1,8 @@
-package mega.privacy.android.feature.clouddrive.presentation.shares.mapper
+package mega.privacy.android.shared.nodes.mapper
 
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
-import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
 import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl

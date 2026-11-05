@@ -8,19 +8,25 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.shares.GetIncomingSharesChildrenNodeUseCase
+import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.NodeExplorerUiState
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
+import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
+import mega.privacy.android.shared.nodes.mapper.SharedItemsTabSortOrderMapper
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
 import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
@@ -28,6 +34,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
@@ -35,6 +43,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @ExperimentalCoroutinesApi
@@ -52,6 +61,10 @@ class IncomingSharesExplorerViewModelTest {
     private val getIncomingSharesChildrenNodeUseCase = mock<GetIncomingSharesChildrenNodeUseCase>()
     private val searchUseCase = mock<SearchUseCase>()
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val getSortOrderByNodeSourceTypeUseCase = mock<GetSortOrderByNodeSourceTypeUseCase>()
+    private val sharedItemsTabSortOrderMapper =
+        SharedItemsTabSortOrderMapper(NodeSortConfigurationUiMapper())
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -66,7 +79,10 @@ class IncomingSharesExplorerViewModelTest {
             getIncomingSharesChildrenNodeUseCase,
             searchUseCase,
             nodeSourceTypeToSearchTargetMapper,
+            getFeatureFlagValueUseCase,
+            getSortOrderByNodeSourceTypeUseCase,
         )
+        whenever { getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder) } doReturn false
         whenever(monitorStorageStateUseCase()) doReturn emptyFlow()
         whenever(monitorHiddenNodesEnabledUseCase()) doReturn emptyFlow()
         whenever(monitorShowHiddenItemsUseCase()) doReturn emptyFlow()
@@ -89,6 +105,9 @@ class IncomingSharesExplorerViewModelTest {
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
             getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>(),
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            getSortOrderByNodeSourceTypeUseCase = getSortOrderByNodeSourceTypeUseCase,
+            sharedItemsTabSortOrderMapper = sharedItemsTabSortOrderMapper,
         )
     }
 
@@ -144,6 +163,84 @@ class IncomingSharesExplorerViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         verify(getIncomingSharesChildrenNodeUseCase, times(2)).invoke(-1)
+    }
+
+    @Test
+    fun `test that nodes are loaded with the default order without reading the saved order when the shared items sort order flag is disabled`() =
+        runTest {
+            initViewModel()
+
+            viewModel.uiState.test {
+                awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, null)
+            verifyNoInteractions(getSortOrderByNodeSourceTypeUseCase)
+        }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(
+        value = SortOrder::class,
+        names = ["ORDER_DEFAULT_DESC", "ORDER_CREATION_ASC", "ORDER_MODIFICATION_DESC", "ORDER_SIZE_ASC"],
+    )
+    fun `test that nodes are loaded with the saved order when the shared items sort order flag is enabled and the root offers it`(
+        savedSortOrder: SortOrder,
+    ) = runTest {
+        stubSharedItemsSortOrder(savedSortOrder)
+
+        initViewModel()
+
+        viewModel.uiState.test {
+            awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, savedSortOrder)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(
+        value = SortOrder::class,
+        names = ["ORDER_SHARE_CREATION_DESC", "ORDER_LINK_CREATION_ASC", "ORDER_FAV_ASC", "ORDER_LABEL_DESC"],
+    )
+    fun `test that nodes are loaded by name ascending when the shared items sort order flag is enabled and the root does not offer the saved order`(
+        savedSortOrder: SortOrder,
+    ) = runTest {
+        stubSharedItemsSortOrder(savedSortOrder)
+
+        initViewModel()
+
+        viewModel.uiState.test {
+            awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_DEFAULT_ASC)
+    }
+
+    @Test
+    fun `test that refreshNodes reads the saved order again when the shared items sort order flag is enabled`() =
+        runTest {
+            stubSharedItemsSortOrder(SortOrder.ORDER_SHARE_CREATION_DESC)
+
+            initViewModel()
+
+            viewModel.uiState.test {
+                awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+                whenever {
+                    getSortOrderByNodeSourceTypeUseCase(NodeSourceType.INCOMING_SHARES)
+                } doReturn SortOrder.ORDER_SIZE_DESC
+                viewModel.refreshNodes()
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_DEFAULT_ASC)
+            verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_SIZE_DESC)
+        }
+
+    private suspend fun stubSharedItemsSortOrder(savedSortOrder: SortOrder) {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder)) doReturn true
+        whenever(
+            getSortOrderByNodeSourceTypeUseCase(NodeSourceType.INCOMING_SHARES)
+        ) doReturn savedSortOrder
     }
 
     private suspend fun ReceiveTurbine<NodeExplorerUiState>.awaitDataUntil(

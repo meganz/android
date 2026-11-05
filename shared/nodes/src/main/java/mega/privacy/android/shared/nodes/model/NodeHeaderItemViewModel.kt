@@ -17,18 +17,28 @@ import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.preference.ViewType
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistry
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.domain.usecase.sortorder.SetSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
+import mega.privacy.android.shared.nodes.mapper.SharedItemsTabSortOrderMapper
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 
 /**
  * ViewModel for the node explorer header: view type (list/grid) and sort configuration.
  * Use [Factory] to create with [NodeSourceType]. The header shows and saves the stored sort order
  * that the node source policy of the [NodeSourceType] names.
+ *
+ * When [ApiFeatures.SharedItemsSortOrder] is enabled, a shared source (incoming shares, outgoing
+ * shares or links) shows the one Shared Items order. If the source does not offer that order in
+ * its sort options, the header shows name ascending and does not save it, so that the list and the
+ * header agree.
  */
 @HiltViewModel(assistedFactory = NodeHeaderItemViewModel.Factory::class)
 class NodeHeaderItemViewModel @AssistedInject constructor(
@@ -38,6 +48,10 @@ class NodeHeaderItemViewModel @AssistedInject constructor(
     private val getSortOrderByNodeSourceTypeUseCase: GetSortOrderByNodeSourceTypeUseCase,
     private val setSortOrderByNodeSourceTypeUseCase: SetSortOrderByNodeSourceTypeUseCase,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
+    private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
+    private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper,
     @Assisted private val nodeSourceType: NodeSourceType,
 ) : ViewModel() {
 
@@ -51,7 +65,7 @@ class NodeHeaderItemViewModel @AssistedInject constructor(
         val viewTypeFlow = monitorViewTypeUseCase()
             .catch { Timber.e(it) }
         val monitoredSortConfigFlow = monitorSortOrderByNodeSourceTypeUseCase(nodeSourceType)
-            .map { nodeSortConfigurationUiMapper(it) }
+            .map { nodeSortConfigurationUiMapper(sortOrderToShow(it)) }
             .catch {
                 Timber.e(it, "Failed to monitor sort order")
                 emit(NodeSortConfiguration.default)
@@ -95,10 +109,26 @@ class NodeHeaderItemViewModel @AssistedInject constructor(
                     nodeSource = nodeSourceType,
                     order = nodeSortConfigurationUiMapper(nodeSortConfiguration),
                 )
-                savedSortOrderFlow.emit(getSortOrderByNodeSourceTypeUseCase(nodeSourceType))
+                savedSortOrderFlow.emit(
+                    sortOrderToShow(getSortOrderByNodeSourceTypeUseCase(nodeSourceType))
+                )
             }.onFailure { Timber.e(it, "Failed to set sort order") }
         }
     }
+
+    private suspend fun sortOrderToShow(savedSortOrder: SortOrder): SortOrder =
+        if (nodeSourcePolicyRegistry[nodeSourceType].isShared && isSharedItemsSortOrderEnabled()) {
+            sharedItemsTabSortOrderMapper(
+                savedSortOrder = savedSortOrder,
+                sortOptions = nodeSourceUiPolicyRegistry[nodeSourceType].sortOptions,
+            )
+        } else {
+            savedSortOrder
+        }
+
+    private suspend fun isSharedItemsSortOrderEnabled() = runCatching {
+        getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder)
+    }.getOrDefault(false)
 
     @AssistedFactory
     interface Factory {
