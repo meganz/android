@@ -5,6 +5,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.app.BaseActivity
+import mega.privacy.android.app.presentation.offlinemode.OfflineModeDestinationViewModel
 import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
@@ -17,13 +19,12 @@ fun EntryProviderScope<NavKey>.legacySettingsScreen(removeDestination: () -> Uni
     ) { key ->
         val targetPreference = key.targetPreference
         val context = LocalContext.current
-        val viewModel = hiltViewModel<LegacySettingsDestinationViewModel>()
+        val viewModel = hiltViewModel<OfflineModeDestinationViewModel>()
         LaunchedEffect(Unit) {
             val intent = SettingsActivity.getIntent(
                 context = context,
                 targetPreference = targetPreference,
-                isOfflineMode = viewModel.isOfflineMode(),
-            )
+            ).putExtra(BaseActivity.EXTRA_OFFLINE_MODE, viewModel.isOfflineMode())
             context.startActivity(intent)
 
             // Immediately pop this destination from the back stack

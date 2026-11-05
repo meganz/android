@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.settings
+package mega.privacy.android.app.presentation.offlinemode
 
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -7,11 +7,12 @@ import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * Resolves the offline mode of the legacy Settings destination, which starts an activity instead
- * of composing a screen, so the answer must be in the intent before the activity is created.
+ * Returns whether offline mode is enabled for a destination that starts a legacy activity
+ * instead of composing a screen, because the value must be in the intent before the activity is
+ * created.
  */
 @HiltViewModel
-class LegacySettingsDestinationViewModel @Inject constructor(
+class OfflineModeDestinationViewModel @Inject constructor(
     private val isOfflineModeEnabledUseCase: IsOfflineModeEnabledUseCase,
 ) : ViewModel() {
 

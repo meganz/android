@@ -8,7 +8,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.app.BaseActivity
 import mega.privacy.android.app.presentation.achievements.AchievementsFeatureActivity
+import mega.privacy.android.app.presentation.offlinemode.OfflineModeDestinationViewModel
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.myaccount.presentation.achievements.AchievementsOverviewViewModel
 import mega.privacy.android.feature.myaccount.presentation.achievements.view.AchievementsOverviewView
@@ -32,8 +34,15 @@ fun EntryProviderScope<NavKey>.achievement(navigationHandler: NavigationHandler)
             feature = ApiFeatures.ContactComposeFeature,
             disabled = {
                 val context = LocalContext.current
+                val offlineModeViewModel = hiltViewModel<OfflineModeDestinationViewModel>()
                 LaunchedEffect(Unit) {
-                    context.startActivity(Intent(context, AchievementsFeatureActivity::class.java))
+                    context.startActivity(
+                        Intent(context, AchievementsFeatureActivity::class.java)
+                            .putExtra(
+                                BaseActivity.EXTRA_OFFLINE_MODE,
+                                offlineModeViewModel.isOfflineMode(),
+                            )
+                    )
                     navigationHandler.back()
                 }
             },

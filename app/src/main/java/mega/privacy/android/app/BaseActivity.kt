@@ -824,12 +824,22 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
     }
 
     /**
+     * Whether the caller started this activity knowing the app is offline with Offline Mode
+     * Phase 1 on. A session refresh cannot complete without a connection, so an activity that
+     * can show its content from local data must skip the refresh and stay on screen. The caller
+     * resolves offline mode, because reading it here would block `onCreate`.
+     */
+    protected val isStartedInOfflineMode: Boolean
+        get() = intent?.getBooleanExtra(EXTRA_OFFLINE_MODE, false) == true
+
+    /**
      * Checks if should refresh session due to megaApi.
      *
      * @return True if should refresh session, false otherwise.
      */
     @JvmOverloads
     protected fun shouldRefreshSessionDueToSDK(keepCurrentActivity: Boolean = false): Boolean {
+        if (isStartedInOfflineMode) return false
         if (rootNodeDoesNotExist()) {
             Timber.w("Refresh session - sdk")
             refreshSession(keepCurrentActivity)
@@ -1116,6 +1126,13 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
          * User account locked.
          */
         const val NAME_USER_LOCKED = "NAME_USER_LOCKED"
+
+        /**
+         * Extra carrying whether the app is offline with Offline Mode Phase 1 on. The started
+         * activity reads it and does not start a session refresh that cannot complete without a
+         * connection.
+         */
+        const val EXTRA_OFFLINE_MODE = "extra_offline_mode"
 
         /**
          * Method to display a simple Snackbar.

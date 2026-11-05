@@ -3,10 +3,13 @@ package mega.privacy.android.app.presentation.contact.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.analytics.decorator.withScreenViewEvent
+import mega.privacy.android.app.BaseActivity
 import mega.privacy.android.app.contacts.ContactsActivity
+import mega.privacy.android.app.presentation.offlinemode.OfflineModeDestinationViewModel
 import mega.privacy.android.feature.contact.list.view.ContactListScreen
 import mega.privacy.android.feature.contact.navigation.ContactsEntry
 import mega.privacy.android.feature.contact.requests.navigation.ContactRequestsEntry
@@ -60,8 +63,12 @@ fun EntryProviderScope<NavKey>.contactsListDestination(
 @Composable
 private fun LegacyContactsEntry(removeDestination: () -> Unit) {
     val context = LocalContext.current
+    val viewModel = hiltViewModel<OfflineModeDestinationViewModel>()
     LaunchedEffect(Unit) {
-        context.startActivity(ContactsActivity.getListIntent(context))
+        context.startActivity(
+            ContactsActivity.getListIntent(context)
+                .putExtra(BaseActivity.EXTRA_OFFLINE_MODE, viewModel.isOfflineMode())
+        )
         removeDestination()
     }
 }

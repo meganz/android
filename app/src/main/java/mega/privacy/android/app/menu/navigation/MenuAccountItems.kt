@@ -49,6 +49,7 @@ object StorageItem : NavDrawerItem.Account(
     destination = MyAccountNavKey(action = Constants.ACTION_OPEN_USAGE_METER_FROM_MENU),
     icon = IconPack.Medium.Thin.Outline.HardDrive,
     title = sharedR.string.account_cancel_account_screen_plan_storage,
+    offlineFeature = ApiFeatures.OfflineModeMenusPhase1,
     analyticsEventIdentifier = MyMenuStorageNavigationItemEvent,
 )
 
@@ -62,6 +63,7 @@ class ContactsItem(
         val count = contactRequestLists.incomingContactRequests.size
         if (count > 0) DefaultNumberBadge(count) else null
     },
+    offlineFeature = ApiFeatures.OfflineModeMenusPhase1,
     analyticsEventIdentifier = MyMenuContactsNavigationItemEvent,
 )
 
@@ -69,6 +71,7 @@ object AchievementsItem : NavDrawerItem.Account(
     destination = AchievementNavKey,
     icon = IconPack.Medium.Thin.Outline.Rocket,
     title = sharedR.string.general_section_achievements,
+    offlineFeature = ApiFeatures.OfflineModeMenusPhase1,
     analyticsEventIdentifier = MyMenuAchievementsNavigationItemEvent,
 )
 
@@ -113,6 +116,7 @@ object DeviceCentreItem : NavDrawerItem.Account(
     destination = DeviceCenterNavKey,
     icon = IconPack.Medium.Thin.Outline.Devices,
     title = sharedR.string.general_section_device_centre,
+    offlineFeature = ApiFeatures.OfflineModeMenusPhase1,
     analyticsEventIdentifier = MyMenuDeviceCentreNavigationItemEvent,
 )
 

@@ -13,6 +13,7 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.menu.navigation.AchievementsItem
@@ -111,6 +113,10 @@ class MenuViewModel @Inject constructor(
     private val currentPlanSubtitleFlow = MutableStateFlow<String?>(null)
     private val storageSubtitleFlow = MutableStateFlow<String?>(null)
     private val rubbishBinSubtitleFlow = MutableStateFlow<String?>(null)
+
+    private val currentPlanSubtitle = currentPlanSubtitleFlow.orOfflinePlaceholder()
+    private val storageSubtitle = storageSubtitleFlow.orOfflinePlaceholder()
+    private val rubbishBinSubtitle = rubbishBinSubtitleFlow.orOfflinePlaceholder()
 
     private val privacySuiteItems: Map<Int, NavDrawerItem.PrivacySuite> = menuItems
         .filterValues { it is NavDrawerItem.PrivacySuite }
@@ -323,7 +329,7 @@ class MenuViewModel @Inject constructor(
                                 accountType = accountType
                             ),
                             title = item.title,
-                            subTitle = currentPlanSubtitleFlow,
+                            subTitle = currentPlanSubtitle,
                             actionLabel = if (accountType != null && accountType != AccountType.PRO_FLEXI && accountType != AccountType.BUSINESS) item.actionLabel else 0,
                             availableOffline = item.availableOffline,
                             offlineFeature = item.offlineFeature,
@@ -336,7 +342,7 @@ class MenuViewModel @Inject constructor(
                             destination = item.destination,
                             icon = item.icon,
                             title = item.title,
-                            subTitle = storageSubtitleFlow,
+                            subTitle = storageSubtitle,
                             actionLabel = item.actionLabel,
                             availableOffline = item.availableOffline,
                             offlineFeature = item.offlineFeature,
@@ -349,7 +355,7 @@ class MenuViewModel @Inject constructor(
                             destination = item.destination,
                             icon = item.icon,
                             title = item.title,
-                            subTitle = rubbishBinSubtitleFlow,
+                            subTitle = rubbishBinSubtitle,
                             actionLabel = item.actionLabel,
                             availableOffline = item.availableOffline,
                             offlineFeature = item.offlineFeature,
@@ -471,6 +477,17 @@ class MenuViewModel @Inject constructor(
     }
 
 
+    /**
+     * Pairs a subtitle with the connection state, so that a value which cannot arrive renders as
+     * [OFFLINE_SUBTITLE_PLACEHOLDER] instead of shimmering for as long as the row is on screen.
+     * The account details are held in memory only and are filled from an SDK request, so without
+     * a connection they stay empty and the shimmer never ends.
+     */
+    private fun Flow<String?>.orOfflinePlaceholder(): Flow<String?> =
+        combine(this, monitorConnectivityUseCase()) { subtitle, isConnected ->
+            subtitle ?: OFFLINE_SUBTITLE_PLACEHOLDER.takeIf { !isConnected }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
     private fun monitorAccountDetails() {
         viewModelScope.launch {
             monitorAccountDetailUseCase()
@@ -571,6 +588,13 @@ class MenuViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * Replaces a subtitle that the app cannot read without a connection. An em dash is used instead
+ * of wording, because the row title already names the missing value and a dash needs no
+ * translation.
+ */
+internal const val OFFLINE_SUBTITLE_PLACEHOLDER = "—"
 
 /**
  * How the enabled main navigation sections split against the user's bottom navigation bar.

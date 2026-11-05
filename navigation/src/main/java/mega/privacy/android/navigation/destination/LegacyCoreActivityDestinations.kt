@@ -22,19 +22,28 @@ import mega.privacy.android.navigation.payment.UpgradeAccountSource
 @Parcelize
 data object OverDiskQuotaPaywallWarningNavKey : NavKey, Parcelable
 
+/**
+ * My account route args. It is a [NoNodeNavKey] so that it stays reachable without a root node,
+ * which the SDK cannot provide while the device is offline. The screen reads the account details
+ * that the app holds in memory, and shows its offline state when they are missing.
+ */
 @Serializable
 @Parcelize
 data class MyAccountNavKey(
     val action: String? = null,
     val link: String? = null,
     val resultCode: Int = -1,
-) : NavKey, Parcelable {
+) : NoNodeNavKey, Parcelable {
     override fun toString() =
         "MyAccountNavKey(action=$action, hasLink=${link != null}, resultCode=$resultCode)"
 }
 
+/**
+ * Achievements route args. It is a [NoNodeNavKey] so that it stays reachable without a root node,
+ * which the SDK cannot provide while the device is offline.
+ */
 @Serializable
-data object AchievementNavKey : MainNavItemNavKey
+data object AchievementNavKey : MainNavItemNavKey, NoNodeNavKey
 
 @Serializable
 data class WebSiteNavKey(
@@ -55,9 +64,14 @@ data class CustomTabNavKey(val url: String) : NoSessionNavKey.Optional {
     override fun toString() = "CustomTabNavKey"
 }
 
+/**
+ * Contacts route args. It is a [NoNodeNavKey] so that it stays reachable without a root node,
+ * which the SDK cannot provide while the device is offline. Contacts are read from the local
+ * database, so the list is shown from the cache.
+ */
 @Serializable
 @Parcelize
-data object ContactsNavKey : MainNavItemNavKey, Parcelable
+data object ContactsNavKey : MainNavItemNavKey, NoNodeNavKey, Parcelable
 
 @Serializable
 @Parcelize

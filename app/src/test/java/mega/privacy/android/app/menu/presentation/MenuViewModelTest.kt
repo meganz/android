@@ -804,7 +804,7 @@ class MenuViewModelTest {
         }
 
     @Test
-    fun `test that current plan and storage subtitles are null when level detail is null`() =
+    fun `test that current plan and storage subtitles are the offline placeholder when level detail is null and the device is offline`() =
         runTest {
             stubDefaultDependencies()
 
@@ -839,11 +839,11 @@ class MenuViewModelTest {
                 assertThat(state.myAccountItems).hasSize(3)
 
                 state.myAccountItems.itemFor(CurrentPlanItem)?.subTitle?.test {
-                    assertThat(awaitItem()).isNull()
+                    assertThat(awaitItem()).isEqualTo(OFFLINE_SUBTITLE_PLACEHOLDER)
                 }
 
                 state.myAccountItems.itemFor(StorageItem)?.subTitle?.test {
-                    assertThat(awaitItem()).isNull()
+                    assertThat(awaitItem()).isEqualTo(OFFLINE_SUBTITLE_PLACEHOLDER)
                 }
 
                 state.myAccountItems.itemFor(RubbishBinItem)?.subTitle?.test {
@@ -874,39 +874,80 @@ class MenuViewModelTest {
     }
 
     @Test
-    fun `test that all subtitles are null when storage and level details are null`() = runTest {
-        stubDefaultDependencies()
+    fun `test that all subtitles are the offline placeholder when storage and level details are null and the device is offline`() =
+        runTest {
+            stubDefaultDependencies()
 
-        monitorAccountDetailUseCase.stub {
-            on { invoke() }.thenReturn(flowOf(AccountDetail()))
+            monitorAccountDetailUseCase.stub {
+                on { invoke() }.thenReturn(flowOf(AccountDetail()))
+            }
+
+            val menuItems = mapOf(
+                10 to CurrentPlanItem,
+                20 to StorageItem,
+                90 to RubbishBinItem
+            )
+
+            initUnderTest(menuItems = menuItems)
+
+            underTest.uiState.test {
+                val state = awaitItem()
+
+                state.myAccountItems.itemFor(CurrentPlanItem)?.subTitle?.test {
+                    assertThat(awaitItem()).isEqualTo(OFFLINE_SUBTITLE_PLACEHOLDER)
+                }
+
+                state.myAccountItems.itemFor(StorageItem)?.subTitle?.test {
+                    assertThat(awaitItem()).isEqualTo(OFFLINE_SUBTITLE_PLACEHOLDER)
+                }
+
+                state.myAccountItems.itemFor(RubbishBinItem)?.subTitle?.test {
+                    assertThat(awaitItem()).isEqualTo(OFFLINE_SUBTITLE_PLACEHOLDER)
+                }
+
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
-        val menuItems = mapOf(
-            10 to CurrentPlanItem,
-            20 to StorageItem,
-            90 to RubbishBinItem
-        )
+    @Test
+    fun `test that all subtitles stay null when storage and level details are null and the device is connected`() =
+        runTest {
+            stubDefaultDependencies()
 
-        initUnderTest(menuItems = menuItems)
-
-        underTest.uiState.test {
-            val state = awaitItem()
-
-            state.myAccountItems.itemFor(CurrentPlanItem)?.subTitle?.test {
-                assertThat(awaitItem()).isNull()
+            monitorConnectivityUseCase.stub {
+                on { invoke() }.thenReturn(flowOf(true))
             }
 
-            state.myAccountItems.itemFor(StorageItem)?.subTitle?.test {
-                assertThat(awaitItem()).isNull()
+            monitorAccountDetailUseCase.stub {
+                on { invoke() }.thenReturn(flowOf(AccountDetail()))
             }
 
-            state.myAccountItems.itemFor(RubbishBinItem)?.subTitle?.test {
-                assertThat(awaitItem()).isNull()
-            }
+            val menuItems = mapOf(
+                10 to CurrentPlanItem,
+                20 to StorageItem,
+                90 to RubbishBinItem
+            )
 
-            cancelAndIgnoreRemainingEvents()
+            initUnderTest(menuItems = menuItems)
+
+            underTest.uiState.test {
+                val state = awaitItem()
+
+                state.myAccountItems.itemFor(CurrentPlanItem)?.subTitle?.test {
+                    assertThat(awaitItem()).isNull()
+                }
+
+                state.myAccountItems.itemFor(StorageItem)?.subTitle?.test {
+                    assertThat(awaitItem()).isNull()
+                }
+
+                state.myAccountItems.itemFor(RubbishBinItem)?.subTitle?.test {
+                    assertThat(awaitItem()).isNull()
+                }
+
+                cancelAndIgnoreRemainingEvents()
+            }
         }
-    }
 
     @Test
     fun `test that account details with zero storage values are handled correctly`() = runTest {

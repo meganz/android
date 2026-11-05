@@ -11,6 +11,7 @@ import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.navigateUp
 import dagger.hilt.android.AndroidEntryPoint
+import mega.privacy.android.app.BaseActivity
 import mega.privacy.android.app.R
 import mega.privacy.android.app.activities.PasscodeActivity
 import mega.privacy.android.app.contacts.list.ContactListFragment
@@ -103,9 +104,13 @@ class ContactsActivity : PasscodeActivity(), SnackbarShower {
         if (rootNodeDoesNotExist()) {
             // If the intent comes from a PendingIntent, then is set as a new Intent
             // extra to be reused after to be relaunched it will crash. This fixes the issue.
+            // The new intent replaces the current one, so it must also carry
+            // `EXTRA_OFFLINE_MODE`. Without that extra, `shouldRefreshSessionDueToSDK` below
+            // starts a session refresh that cannot complete.
             intent = Intent(this.applicationContext, ContactsActivity::class.java).also {
                 it.putExtra(EXTRA_SHOW_SENT_REQUESTS, showSentRequests)
                 it.putExtra(EXTRA_SHOW_RECEIVED_REQUESTS, showReceivedRequests)
+                it.putExtra(BaseActivity.EXTRA_OFFLINE_MODE, isStartedInOfflineMode)
             }
         }
 

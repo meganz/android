@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.settings
+package mega.privacy.android.app.presentation.offlinemode
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -11,16 +11,16 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class LegacySettingsDestinationViewModelTest {
+class OfflineModeDestinationViewModelTest {
 
-    private lateinit var underTest: LegacySettingsDestinationViewModel
+    private lateinit var underTest: OfflineModeDestinationViewModel
 
     private val isOfflineModeEnabledUseCase = mock<IsOfflineModeEnabledUseCase>()
 
     @BeforeEach
     fun setUp() {
         reset(isOfflineModeEnabledUseCase)
-        underTest = LegacySettingsDestinationViewModel(
+        underTest = OfflineModeDestinationViewModel(
             isOfflineModeEnabledUseCase = isOfflineModeEnabledUseCase,
         )
     }
