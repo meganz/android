@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.BatteryInfo
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
@@ -346,7 +348,26 @@ internal class MonitorSyncPauseReasonUseCaseTest {
         }
 
     @Test
-    fun `test that invoke samples wifi changes`() = runTest {
+    fun `test that invoke emits the first reason without waiting for the wifi sample`() =
+        runTest {
+            setupMocks(
+                batteryInfo = BatteryInfo(level = 50, isCharging = false),
+                wiFiOnly = true,
+                chargingOnly = false,
+                isOnWiFi = false
+            )
+
+            underTest().test {
+                runCurrent()
+
+                assertThat(expectMostRecentItem()).isEqualTo(SyncPauseReason.NoWifi)
+                assertThat(currentTime).isEqualTo(0)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that wifi changes are throttled to the latest change per second`() = runTest {
         val isOnWifiFlow = MutableSharedFlow<Boolean>()
         setupMocks(
             batteryInfo = BatteryInfo(level = 50, isCharging = false),
@@ -358,14 +379,18 @@ internal class MonitorSyncPauseReasonUseCaseTest {
 
         underTest().test {
             isOnWifiFlow.emit(true)
+            runCurrent()
+            assertThat(awaitItem()).isNull()
+            assertThat(currentTime).isEqualTo(0)
+
             isOnWifiFlow.emit(false)
             isOnWifiFlow.emit(true)
-
             advanceTimeBy(500)
             expectNoEvents()
 
-            advanceTimeBy(500)
+            advanceTimeBy(501)
             assertThat(awaitItem()).isNull()
+            expectNoEvents()
 
             cancelAndIgnoreRemainingEvents()
         }

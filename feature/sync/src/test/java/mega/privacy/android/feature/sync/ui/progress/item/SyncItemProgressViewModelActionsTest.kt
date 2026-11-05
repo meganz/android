@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
@@ -41,6 +42,8 @@ import mega.privacy.android.feature.sync.ui.progress.entry
 import mega.privacy.android.feature.sync.ui.progress.finished
 import mega.privacy.android.feature.sync.ui.progress.item.SyncItemProgressViewModel.Companion.CLOSE_GRACE
 import mega.privacy.android.feature.sync.ui.progress.list
+import mega.privacy.android.feature.sync.ui.progress.TOGGLE_SETTLE_TIMEOUT
+import mega.privacy.android.feature.sync.ui.progress.TOGGLE_TAP_GUARD
 import mega.privacy.android.feature.sync.ui.progress.status
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -227,11 +230,131 @@ class SyncItemProgressViewModelActionsTest {
             runCurrent()
             underTest.handleAction(SyncItemProgressAction.TogglePause)
             runCurrent()
+            verify(pauseSyncByUserUseCase, times(1)).invoke(SYNC_ID)
+
+            advanceTimeBy(TOGGLE_SETTLE_TIMEOUT.inWholeMilliseconds + 1)
+            underTest.handleAction(SyncItemProgressAction.TogglePause)
+            runCurrent()
 
             verify(pauseSyncByUserUseCase, times(2)).invoke(SYNC_ID)
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `test that handleAction toggle pause shows the target action at once when the sync has not changed yet`() =
+        runTest {
+            underTest.uiState.test {
+                runCurrent()
+                assertThat(expectMostRecentItem().pauseAction).isEqualTo(SyncPauseAction.Pause)
+
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+                assertThat(expectMostRecentItem().pauseAction).isEqualTo(SyncPauseAction.Resume)
+
+                advanceTimeBy(TOGGLE_SETTLE_TIMEOUT.inWholeMilliseconds - 13)
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that handleAction toggle pause shows the monitored action when the settle wait times out`() =
+        runTest {
+            underTest.uiState.test {
+                runCurrent()
+
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+                assertThat(expectMostRecentItem().pauseAction).isEqualTo(SyncPauseAction.Resume)
+
+                advanceTimeBy(TOGGLE_SETTLE_TIMEOUT.inWholeMilliseconds + 1)
+                runCurrent()
+
+                assertThat(expectMostRecentItem().pauseAction).isEqualTo(SyncPauseAction.Pause)
+            }
+        }
+
+    @Test
+    fun `test that handleAction toggle pause shows the monitored action at once when the request wrote nothing`() =
+        runTest {
+            pauseSyncByUserUseCase.stub { onBlocking { invoke(any()) } doReturn false }
+
+            underTest.uiState.test {
+                runCurrent()
+
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+
+                assertThat(expectMostRecentItem().pauseAction).isEqualTo(SyncPauseAction.Pause)
+            }
+        }
+
+    @Test
+    fun `test that handleAction toggle pause accepts the next tap once the sync reaches the target action`() =
+        runTest {
+            underTest.uiState.test {
+                runCurrent()
+
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+                runSnapshotFlow.value = runSnapshot(syncWorkState(SYNC_ID, SyncRunState.Suspended))
+                userPausedIdsFlow.value = setOf(SYNC_ID)
+                runCurrent()
+                assertThat(expectMostRecentItem().pauseAction).isEqualTo(SyncPauseAction.Resume)
+                advanceTimeBy(TOGGLE_TAP_GUARD.inWholeMilliseconds)
+                runCurrent()
+
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+
+                verify(resumeSyncByUserUseCase).invoke(SYNC_ID)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that handleAction toggle pause ignores a second tap within the tap guard when the sync settles at once`() =
+        runTest {
+            underTest.uiState.test {
+                runCurrent()
+
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+                runSnapshotFlow.value = runSnapshot(syncWorkState(SYNC_ID, SyncRunState.Suspended))
+                userPausedIdsFlow.value = setOf(SYNC_ID)
+                runCurrent()
+                advanceTimeBy(265)
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+
+                verify(pauseSyncByUserUseCase, times(1)).invoke(SYNC_ID)
+                verifyNoInteractions(resumeSyncByUserUseCase)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that handleAction toggle pause accepts a tap after the tap guard`() =
+        runTest {
+            underTest.uiState.test {
+                runCurrent()
+
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+                runSnapshotFlow.value = runSnapshot(syncWorkState(SYNC_ID, SyncRunState.Suspended))
+                userPausedIdsFlow.value = setOf(SYNC_ID)
+                runCurrent()
+                advanceTimeBy(TOGGLE_TAP_GUARD.inWholeMilliseconds)
+                runCurrent()
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+
+                verify(pauseSyncByUserUseCase, times(1)).invoke(SYNC_ID)
+                verify(resumeSyncByUserUseCase, times(1)).invoke(SYNC_ID)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 
     @Test
     fun `test that handleAction toggle pause logs the failure and keeps the state`() = runTest {

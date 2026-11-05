@@ -4,9 +4,11 @@ import androidx.annotation.StringRes
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableMap
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 
 internal data class SyncFoldersUiState(
@@ -28,6 +30,8 @@ internal data class SyncFoldersUiState(
      */
     val cardProgress: ImmutableMap<Long, SyncCardProgress> = persistentMapOf(),
     val isSyncProgressEnabled: Boolean = false,
+    /** The action a card shows from a tap until the card progress settles, by sync id. */
+    val pauseTargets: ImmutableMap<Long, SyncPauseAction> = persistentMapOf(),
 ) {
     /**
      * The pause reason that the sync list shows in a banner, or null. The pause conditions apply
@@ -38,9 +42,18 @@ internal data class SyncFoldersUiState(
 
     val isWarningBannerDisplayed = shownSyncPauseReason != null || isStorageOverQuota
 
-    /** The card progress that the cards may draw. It is empty while the flag is off. */
+    /**
+     * The card progress that the cards may draw, with the [pauseTargets] applied. It is empty while
+     * the flag is off.
+     */
     val visibleCardProgress: ImmutableMap<Long, SyncCardProgress>
-        get() = if (isSyncProgressEnabled) cardProgress else persistentMapOf()
+        get() = when {
+            !isSyncProgressEnabled -> persistentMapOf()
+            pauseTargets.isEmpty() -> cardProgress
+            else -> cardProgress.mapValues { (syncId, progress) ->
+                pauseTargets[syncId]?.let { progress.copy(pauseAction = it) } ?: progress
+            }.toImmutableMap()
+        }
 }
 
 /**

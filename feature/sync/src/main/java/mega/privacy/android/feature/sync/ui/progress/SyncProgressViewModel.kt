@@ -438,8 +438,5 @@ internal class SyncProgressViewModel @Inject constructor(
 
     internal companion object {
         val ROOT_RETRY_DELAY = 5.seconds
-
-        /** How long a toggle tap keeps its optimistic value while the syncs change state. */
-        val TOGGLE_SETTLE_TIMEOUT = 5.seconds
     }
 }

@@ -5,11 +5,14 @@ import kotlinx.collections.immutable.toImmutableList
 import android.net.Uri
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.AccountType
@@ -71,6 +74,8 @@ import mega.privacy.android.feature.sync.domain.usecase.sync.option.SetUserPause
 import mega.privacy.android.feature.sync.ui.mapper.sync.SyncUiItemMapper
 import mega.privacy.android.feature.sync.ui.model.StopBackupOption
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
+import mega.privacy.android.feature.sync.ui.progress.TOGGLE_SETTLE_TIMEOUT
+import mega.privacy.android.feature.sync.ui.progress.TOGGLE_TAP_GUARD
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersAction
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersUiState
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersViewModel
@@ -85,9 +90,11 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -964,6 +971,139 @@ internal class SyncFoldersViewModelTest {
 
             verify(pauseSyncByUserUseCase).invoke(3L)
             assertThat(underTest.uiState.value.syncUiItems).isEqualTo(before)
+        }
+
+    @Test
+    fun `test that pause run clicked shows the target action on the card at once`() = runTest {
+        stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+        whenever(pauseSyncByUserUseCase(3L)).thenReturn(true)
+        initViewModel()
+
+        underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+
+        assertThat(underTest.uiState.value.visibleCardProgress[3L]?.pauseAction)
+            .isEqualTo(SyncPauseAction.Resume)
+    }
+
+    @Test
+    fun `test that pause run clicked is ignored for a sync while its previous request runs`() =
+        runTest {
+            val gate = CompletableDeferred<Boolean>()
+            stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(pauseSyncByUserUseCase(3L)).doSuspendableAnswer { gate.await() }
+            initViewModel()
+
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+            gate.complete(false)
+
+            verify(pauseSyncByUserUseCase, times(1)).invoke(3L)
+            verifyNoInteractions(resumeSyncByUserUseCase)
+        }
+
+    @Test
+    fun `test that pause run clicked clears the target when the card progress settles`() =
+        runTest {
+            val cardProgressFlow = MutableStateFlow(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SyncProgress)).thenReturn(true)
+            whenever(monitorSyncCardProgressUseCase()).thenReturn(cardProgressFlow)
+            whenever(pauseSyncByUserUseCase(3L)).thenReturn(true)
+            whenever(resumeSyncByUserUseCase(3L)).thenReturn(true)
+            initViewModel()
+
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+            cardProgressFlow.value = mapOf(3L to cardProgress(SyncPauseAction.Resume))
+            advanceTimeBy(TOGGLE_TAP_GUARD.inWholeMilliseconds)
+            runCurrent()
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.PAUSED)))
+
+            verify(pauseSyncByUserUseCase).invoke(3L)
+            verify(resumeSyncByUserUseCase).invoke(3L)
+            assertThat(underTest.uiState.value.visibleCardProgress[3L]?.pauseAction)
+                .isEqualTo(SyncPauseAction.Pause)
+        }
+
+    @Test
+    fun `test that pause run clicked ignores a second tap within the tap guard when the card progress settles at once`() =
+        runTest {
+            val cardProgressFlow = MutableStateFlow(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SyncProgress)).thenReturn(true)
+            whenever(monitorSyncCardProgressUseCase()).thenReturn(cardProgressFlow)
+            whenever(pauseSyncByUserUseCase(3L)).thenReturn(true)
+            whenever(resumeSyncByUserUseCase(3L)).thenReturn(true)
+            initViewModel()
+
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+            cardProgressFlow.value = mapOf(3L to cardProgress(SyncPauseAction.Resume))
+            advanceTimeBy(265)
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.PAUSED)))
+
+            verify(pauseSyncByUserUseCase, times(1)).invoke(3L)
+            verifyNoInteractions(resumeSyncByUserUseCase)
+        }
+
+    @Test
+    fun `test that pause run clicked ignores a second tap within the tap guard when the request wrote nothing`() =
+        runTest {
+            stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(pauseSyncByUserUseCase(3L)).thenReturn(false)
+            initViewModel()
+
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+            advanceTimeBy(265)
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+
+            verify(pauseSyncByUserUseCase, times(1)).invoke(3L)
+        }
+
+    @Test
+    fun `test that pause run clicked accepts a tap after the tap guard`() =
+        runTest {
+            val cardProgressFlow = MutableStateFlow(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SyncProgress)).thenReturn(true)
+            whenever(monitorSyncCardProgressUseCase()).thenReturn(cardProgressFlow)
+            whenever(pauseSyncByUserUseCase(3L)).thenReturn(true)
+            whenever(resumeSyncByUserUseCase(3L)).thenReturn(true)
+            initViewModel()
+
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+            cardProgressFlow.value = mapOf(3L to cardProgress(SyncPauseAction.Resume))
+            advanceTimeBy(TOGGLE_TAP_GUARD.inWholeMilliseconds)
+            runCurrent()
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.PAUSED)))
+
+            verify(pauseSyncByUserUseCase, times(1)).invoke(3L)
+            verify(resumeSyncByUserUseCase, times(1)).invoke(3L)
+        }
+
+    @Test
+    fun `test that pause run clicked shows the card action again when the settle wait times out`() =
+        runTest {
+            stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(pauseSyncByUserUseCase(3L)).thenReturn(true)
+            initViewModel()
+
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+            advanceTimeBy(TOGGLE_SETTLE_TIMEOUT.inWholeMilliseconds + 1)
+            runCurrent()
+
+            assertThat(underTest.uiState.value.visibleCardProgress[3L]?.pauseAction)
+                .isEqualTo(SyncPauseAction.Pause)
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+            verify(pauseSyncByUserUseCase, times(2)).invoke(3L)
+        }
+
+    @Test
+    fun `test that pause run clicked shows the card action at once when the request wrote nothing`() =
+        runTest {
+            stubSyncProgress(mapOf(3L to cardProgress(SyncPauseAction.Pause)))
+            whenever(pauseSyncByUserUseCase(3L)).thenReturn(false)
+            initViewModel()
+
+            underTest.handleAction(SyncFoldersAction.PauseRunClicked(getSyncUiItem(SyncStatus.SYNCING)))
+
+            assertThat(underTest.uiState.value.visibleCardProgress[3L]?.pauseAction)
+                .isEqualTo(SyncPauseAction.Pause)
         }
 
     @Test

@@ -3,6 +3,7 @@ package mega.privacy.android.feature.sync.domain.usecase.sync
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -12,6 +13,11 @@ import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncEpisodeProgress
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunSnapshot
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunState
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkState
+import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncRunSnapshotUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.SetUserPausedSyncUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -37,6 +43,7 @@ internal class PauseSyncByUserUseCaseTest {
 
     private lateinit var underTest: PauseSyncByUserUseCase
 
+    private val monitorSyncRunSnapshotUseCase = mock<MonitorSyncRunSnapshotUseCase>()
     private val getFolderPairsUseCase = mock<GetFolderPairsUseCase>()
     private val setUserPausedSyncUseCase = mock<SetUserPausedSyncUseCase>()
     private val pauseSyncUseCase = mock<PauseSyncUseCase>()
@@ -44,6 +51,7 @@ internal class PauseSyncByUserUseCaseTest {
     @BeforeAll
     fun setUp() {
         underTest = PauseSyncByUserUseCase(
+            monitorSyncRunSnapshotUseCase = monitorSyncRunSnapshotUseCase,
             getFolderPairsUseCase = getFolderPairsUseCase,
             setUserPausedSyncUseCase = setUserPausedSyncUseCase,
             pauseSyncUseCase = pauseSyncUseCase,
@@ -52,8 +60,68 @@ internal class PauseSyncByUserUseCaseTest {
 
     @BeforeEach
     fun resetMocks() {
-        reset(getFolderPairsUseCase, setUserPausedSyncUseCase, pauseSyncUseCase)
+        reset(
+            monitorSyncRunSnapshotUseCase,
+            getFolderPairsUseCase,
+            setUserPausedSyncUseCase,
+            pauseSyncUseCase,
+        )
+        stubSnapshot(SyncRunSnapshot.NotSeeded)
     }
+
+    @ParameterizedTest
+    @EnumSource(SyncRunState::class, names = ["Pending", "Loading", "Running"])
+    fun `test that invoke reads one sync from the run snapshot when it is seeded`(
+        runState: SyncRunState,
+    ) = runTest {
+        stubSnapshot(seededSnapshot(syncWorkState(1, runState)))
+
+        val result = underTest(1)
+
+        assertThat(result).isTrue()
+        verify(setUserPausedSyncUseCase).invoke(1, true)
+        verify(pauseSyncUseCase).invoke(1)
+        verifyNoInteractions(getFolderPairsUseCase)
+    }
+
+    @Test
+    fun `test that invoke marks one sync without pausing it when the run snapshot lists it as suspended`() =
+        runTest {
+            stubSnapshot(seededSnapshot(syncWorkState(1, SyncRunState.Suspended)))
+
+            val result = underTest(1)
+
+            assertThat(result).isTrue()
+            verify(setUserPausedSyncUseCase).invoke(1, true)
+            verify(pauseSyncUseCase, never()).invoke(any())
+            verifyNoInteractions(getFolderPairsUseCase)
+        }
+
+    @Test
+    fun `test that invoke does not pause one sync that has an error in the run snapshot`() =
+        runTest {
+            stubSnapshot(seededSnapshot(syncWorkState(1, hasError = true)))
+            stubSyncs(folderPair(1))
+
+            val result = underTest(1)
+
+            assertThat(result).isFalse()
+            verifyNoInteractions(getFolderPairsUseCase, setUserPausedSyncUseCase, pauseSyncUseCase)
+        }
+
+    @Test
+    fun `test that invoke reads the folder pairs when the run snapshot does not list the sync`() =
+        runTest {
+            stubSnapshot(seededSnapshot(syncWorkState(2)))
+            stubSyncs(folderPair(1))
+
+            val result = underTest(1)
+
+            assertThat(result).isTrue()
+            verify(getFolderPairsUseCase).invoke()
+            verify(setUserPausedSyncUseCase).invoke(1, true)
+            verify(pauseSyncUseCase).invoke(1)
+        }
 
     @ParameterizedTest
     @EnumSource(SyncStatus::class, names = ["SYNCING", "SYNCED"])
@@ -227,6 +295,29 @@ internal class PauseSyncByUserUseCaseTest {
         verify(setUserPausedSyncUseCase).invoke(1, true)
         verify(pauseSyncUseCase).invoke(1)
     }
+
+    private fun stubSnapshot(snapshot: SyncRunSnapshot) {
+        whenever(monitorSyncRunSnapshotUseCase()).thenReturn(MutableStateFlow(snapshot))
+    }
+
+    private fun seededSnapshot(vararg syncs: SyncWorkState) = SyncRunSnapshot(
+        isSeeded = true,
+        syncs = syncs.toList(),
+        progress = SyncEpisodeProgress.None,
+    )
+
+    private fun syncWorkState(
+        id: Long,
+        runState: SyncRunState = SyncRunState.Running,
+        hasError: Boolean = false,
+    ) = SyncWorkState(
+        syncId = id,
+        runState = runState,
+        isStorageOverQuota = false,
+        stats = null,
+        runningSinceMillis = null,
+        hasError = hasError,
+    )
 
     private suspend fun stubSyncs(vararg syncs: FolderPair) {
         whenever(getFolderPairsUseCase()).thenReturn(syncs.toList())

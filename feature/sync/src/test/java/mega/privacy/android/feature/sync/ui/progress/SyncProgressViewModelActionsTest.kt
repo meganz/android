@@ -44,7 +44,6 @@ import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBody
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressFilteredItem
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressTab
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressUiState
-import mega.privacy.android.feature.sync.ui.progress.SyncProgressViewModel.Companion.TOGGLE_SETTLE_TIMEOUT
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test

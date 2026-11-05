@@ -7,17 +7,20 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.domain.entity.backup.Backup
 import mega.privacy.android.domain.entity.backup.BackupInfoType
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsStatusInfo
@@ -66,6 +69,8 @@ import mega.privacy.android.feature.sync.domain.usecase.sync.option.SetUserPause
 import mega.privacy.android.feature.sync.ui.mapper.sync.SyncUiItemMapper
 import mega.privacy.android.feature.sync.ui.model.StopBackupOption
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
+import mega.privacy.android.feature.sync.ui.progress.TOGGLE_SETTLE_TIMEOUT
+import mega.privacy.android.feature.sync.ui.progress.TOGGLE_TAP_GUARD
 import mega.privacy.android.shared.resources.R as sharedResR
 import mega.privacy.android.shared.sync.featuretoggles.SyncFeatures
 import timber.log.Timber
@@ -117,6 +122,7 @@ internal class SyncFoldersViewModel @Inject constructor(
     val uiState: StateFlow<SyncFoldersUiState> = _uiState.asStateFlow()
 
     private var loadSyncsJob: Job? = null
+    private val pauseJobs = mutableMapOf<Long, Job>()
 
     init {
         viewModelScope.launch {
@@ -489,15 +495,15 @@ internal class SyncFoldersViewModel @Inject constructor(
                 // label showed and not on a later map.
                 val pauseAction =
                     _uiState.value.visibleCardProgress.progressOf(action.syncUiItem)?.pauseAction
-                viewModelScope.launch {
-                    runCatching {
-                        when (pauseAction) {
-                            SyncPauseAction.Pause -> pauseSyncByUserUseCase(action.syncUiItem.id)
-                            SyncPauseAction.Resume -> resumeSyncByUserUseCase(action.syncUiItem.id)
-                            null -> pauseOrResumeBySyncStatus(action.syncUiItem)
+                if (pauseAction != null) {
+                    pauseOrResumeByUser(action.syncUiItem.id, pauseAction)
+                } else {
+                    viewModelScope.launch {
+                        runCatching {
+                            pauseOrResumeBySyncStatus(action.syncUiItem)
+                        }.onFailure {
+                            Timber.e(it)
                         }
-                    }.onFailure {
-                        Timber.e(it)
                     }
                 }
             }
@@ -523,6 +529,59 @@ internal class SyncFoldersViewModel @Inject constructor(
             }
 
         }
+    }
+
+    /**
+     * Shows the opposite action on the card at once, because the SDK reports no result for a sync
+     * pause and the card progress is throttled. A tap for a sync whose request runs or settles, or
+     * within [TOGGLE_TAP_GUARD] of the previous tap, is ignored.
+     */
+    private fun pauseOrResumeByUser(syncId: Long, shown: SyncPauseAction) {
+        if (pauseJobs[syncId]?.isActive == true) return
+        val target = shown.opposite()
+        pauseJobs[syncId] = viewModelScope.launch {
+            // The child keeps the job active, because the request and the settle can end in a few ms.
+            launch { delay(TOGGLE_TAP_GUARD) }
+            setPauseTarget(syncId, target)
+            try {
+                runCatching {
+                    when (shown) {
+                        SyncPauseAction.Pause -> pauseSyncByUserUseCase(syncId)
+                        SyncPauseAction.Resume -> resumeSyncByUserUseCase(syncId)
+                    }
+                }.onSuccess { isWritten ->
+                    if (isWritten) awaitCardPauseAction(syncId, target)
+                }.onFailure {
+                    Timber.e(it)
+                }
+            } finally {
+                setPauseTarget(syncId, null)
+            }
+        }
+    }
+
+    /** Waits for the card progress; the request alone does not prove that the sync changed state. */
+    private suspend fun awaitCardPauseAction(syncId: Long, target: SyncPauseAction) {
+        val settled = withTimeoutOrNull(TOGGLE_SETTLE_TIMEOUT) {
+            _uiState.first { it.cardProgress[syncId]?.pauseAction == target }
+        }
+        if (settled == null) Timber.w("The card pause action did not settle within %s", TOGGLE_SETTLE_TIMEOUT)
+    }
+
+    private fun setPauseTarget(syncId: Long, target: SyncPauseAction?) {
+        _uiState.update { state ->
+            val targets = if (target == null) {
+                state.pauseTargets - syncId
+            } else {
+                state.pauseTargets + (syncId to target)
+            }
+            state.copy(pauseTargets = targets.toImmutableMap())
+        }
+    }
+
+    private fun SyncPauseAction.opposite(): SyncPauseAction = when (this) {
+        SyncPauseAction.Pause -> SyncPauseAction.Resume
+        SyncPauseAction.Resume -> SyncPauseAction.Pause
     }
 
     private suspend fun pauseOrResumeBySyncStatus(syncUiItem: SyncUiItem) {

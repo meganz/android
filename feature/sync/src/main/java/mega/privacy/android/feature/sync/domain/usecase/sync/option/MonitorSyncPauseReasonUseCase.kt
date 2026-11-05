@@ -1,14 +1,13 @@
 package mega.privacy.android.feature.sync.domain.usecase.sync.option
 
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.sample
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorPowerSaveModeUseCase
 import mega.privacy.android.domain.usecase.network.MonitorIsOnWifiNetworkUseCase
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
+import mega.privacy.android.feature.sync.domain.extension.throttleLatest
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
@@ -33,13 +32,12 @@ class MonitorSyncPauseReasonUseCase @Inject constructor(
      *
      * @return Flow<SyncPauseReason?> emitting the blocking condition, or null when sync is allowed
      */
-    @OptIn(FlowPreview::class)
     operator fun invoke(): Flow<SyncPauseReason?> = combine(
         monitorBatteryInfoUseCase().distinctUntilChanged(),
         monitorSyncByWiFiUseCase().distinctUntilChanged(),
         monitorSyncByChargingUseCase().distinctUntilChanged(),
         monitorBatterySaverPause(),
-        monitorIsOnWifiNetworkUseCase().sample(1.seconds),
+        monitorIsOnWifiNetworkUseCase().throttleLatest(1.seconds),
     ) { batteryInfo, wiFiOnly, chargingOnly, batterySaverPause, isUserOnWifi ->
         val reason = when {
             batteryInfo.level < LOW_BATTERY_LEVEL && !batteryInfo.isCharging -> SyncPauseReason.LowBattery

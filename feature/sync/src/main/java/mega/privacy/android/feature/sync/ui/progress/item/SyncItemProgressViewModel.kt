@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
@@ -83,6 +85,8 @@ import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgress
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressTab
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressUiState
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemTitle
+import mega.privacy.android.feature.sync.ui.progress.TOGGLE_SETTLE_TIMEOUT
+import mega.privacy.android.feature.sync.ui.progress.TOGGLE_TAP_GUARD
 import timber.log.Timber
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.seconds
@@ -136,6 +140,7 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
     // Carries only the consumption, because the trigger comes from the status.
     private val closedEventChannel = Channel<StateEvent>(Channel.BUFFERED)
     private var pauseJob: Job? = null
+    private val pauseTarget = MutableStateFlow<SyncPauseAction?>(null)
 
     /** One subscription serves the state and the close rule, so that both read the same timeline. */
     private val monitoredStatus: StateFlow<SyncProgressStatus?> by lazy(LazyThreadSafetyMode.NONE) {
@@ -143,6 +148,19 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
             .flowOn(defaultDispatcher)
             // The sharing coroutine runs in viewModelScope, where an uncaught failure would crash.
             .catch { Timber.e(it, "Failed to monitor the status of one sync") }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+    }
+
+    /**
+     * The derived pause action, null until the run state is known. The screen and the settle wait
+     * share one subscription, so that both see the same value at the same time.
+     */
+    private val monitoredPauseAction: StateFlow<SyncPauseAction?> by lazy(LazyThreadSafetyMode.NONE) {
+        combine(monitorIsPausedByUser(), monitorRunState()) { isPausedByUser, runState ->
+            runState?.let { getSyncPauseActionUseCase(isPausedByUser, it) }
+        }
+            .flowOn(defaultDispatcher)
+            .catch { Timber.e(it, "Failed to monitor the pause action of one sync") }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
     }
 
@@ -196,20 +214,49 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
         }
     }
 
-    /** Reads the action the screen shows at the tap; a tap while a toggle runs is ignored. */
+    /**
+     * Reads the action the screen shows at the tap and shows the opposite at once, because the SDK
+     * reports no result for a sync pause. A tap while a toggle runs or settles, or within
+     * [TOGGLE_TAP_GUARD] of the previous tap, is ignored.
+     */
     private fun togglePause() {
         if (pauseJob?.isActive == true) return
         val action = uiState.value.pauseAction
+        val target = action.opposite()
         pauseJob = viewModelScope.launch {
-            runCatching {
-                when (action) {
-                    SyncPauseAction.Pause -> pauseSyncByUserUseCase(syncId)
-                    SyncPauseAction.Resume -> resumeSyncByUserUseCase(syncId)
-                }
-            }.onSuccess { isWritten ->
-                if (!isWritten) Timber.d("The sync %s request wrote nothing", action)
-            }.logAndSwallowExceptions()
+            // The child keeps pauseJob active, because the request and the settle can end in a few ms.
+            launch { delay(TOGGLE_TAP_GUARD) }
+            pauseTarget.value = target
+            try {
+                runCatching {
+                    when (action) {
+                        SyncPauseAction.Pause -> pauseSyncByUserUseCase(syncId)
+                        SyncPauseAction.Resume -> resumeSyncByUserUseCase(syncId)
+                    }
+                }.onSuccess { isWritten ->
+                    if (isWritten) {
+                        awaitPauseAction(target)
+                    } else {
+                        Timber.d("The sync %s request wrote nothing", action)
+                    }
+                }.logAndSwallowExceptions()
+            } finally {
+                pauseTarget.value = null
+            }
         }
+    }
+
+    /** Waits for the derived action; the request alone does not prove that the sync changed state. */
+    private suspend fun awaitPauseAction(target: SyncPauseAction) {
+        val settled = withTimeoutOrNull(TOGGLE_SETTLE_TIMEOUT) {
+            monitoredPauseAction.first { it == target }
+        }
+        if (settled == null) Timber.w("The sync pause action did not settle within %s", TOGGLE_SETTLE_TIMEOUT)
+    }
+
+    private fun SyncPauseAction.opposite(): SyncPauseAction = when (this) {
+        SyncPauseAction.Pause -> SyncPauseAction.Resume
+        SyncPauseAction.Resume -> SyncPauseAction.Pause
     }
 
     private fun launchLogged(block: suspend () -> Unit) {
@@ -237,12 +284,10 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
         inputs.copy(isRetryingTransferOverQuota = value)
     }.combine(monitorRootNodeReady()) { inputs, isReady ->
         inputs.copy(isRootNodeReady = isReady)
-    }.combine(
-        monitorUserPausedSyncIdsUseCase().map { syncId in it }.distinctUntilChanged()
-    ) { inputs, isPausedByUser ->
+    }.combine(monitorIsPausedByUser()) { inputs, isPausedByUser ->
         inputs.copy(isPausedByUser = isPausedByUser)
-    }.combine(monitorRunState()) { inputs, runState ->
-        inputs.copy(runState = runState)
+    }.combine(monitorPauseAction()) { inputs, pauseAction ->
+        inputs.copy(pauseAction = pauseAction)
     }.combine(monitorCompletedDays()) { inputs, days ->
         inputs.copy(completedDays = days)
     }.combine(monitorSyncStalledIssuesBySyncUseCase(syncId).nullUntilFirst()) { inputs, issues ->
@@ -269,6 +314,19 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
             },
         closedEventChannel.receiveAsFlow(),
     ).onStart { emit(consumed) }
+
+    /**
+     * Shows the target of a tap until it settles, else the derived action. The lambda reads the
+     * current derived value, not the one `combine` received, because the settle wait can clear the
+     * target before `combine` receives the value that settled it.
+     */
+    private fun monitorPauseAction(): Flow<SyncPauseAction> = combine(
+        pauseTarget,
+        monitoredPauseAction,
+    ) { target, _ -> target ?: monitoredPauseAction.value ?: SyncPauseAction.Pause }
+
+    private fun monitorIsPausedByUser(): Flow<Boolean> =
+        monitorUserPausedSyncIdsUseCase().map { syncId in it }.distinctUntilChanged()
 
     private fun monitorRunState(): Flow<SyncRunState?> = monitorSyncRunSnapshotUseCase()
         .map { it.narrowedTo(syncId).syncs.firstOrNull()?.runState }
@@ -322,8 +380,6 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
             rowStates = rowStates,
             isRetryingTransferOverQuota = isRetryingTransferOverQuota,
         )
-        val pauseAction = runState?.let { getSyncPauseActionUseCase(isPausedByUser, it) }
-            ?: SyncPauseAction.Pause
         return syncItemProgressStateMapper(
             title = title,
             selectedTab = selectedTab,
@@ -380,7 +436,7 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
         val isRetryingTransferOverQuota: Boolean = false,
         val isRootNodeReady: Boolean = false,
         val isPausedByUser: Boolean = false,
-        val runState: SyncRunState? = null,
+        val pauseAction: SyncPauseAction = SyncPauseAction.Pause,
         val completedDays: List<Pair<SyncCompletedDay, List<SyncCompletedTransfer>>>? = null,
         val issues: List<StalledIssue>? = null,
         val solvedIssues: List<SolvedIssue>? = null,
