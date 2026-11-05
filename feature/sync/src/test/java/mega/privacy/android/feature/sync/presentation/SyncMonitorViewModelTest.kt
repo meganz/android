@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
-import mega.privacy.android.domain.usecase.IsOnWifiNetworkUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
 import mega.privacy.android.feature.sync.domain.entity.NotificationDetails
 import mega.privacy.android.feature.sync.domain.entity.SyncNotificationMessage
@@ -44,7 +43,6 @@ internal class SyncMonitorViewModelTest {
     private val monitorSyncsUseCase: MonitorSyncsUseCase = mock()
     private val setSyncNotificationShownUseCase: SetSyncNotificationShownUseCase = mock()
     private val getSyncNotificationUseCase: GetSyncNotificationUseCase = mock()
-    private val isOnWifiNetworkUseCase: IsOnWifiNetworkUseCase = mock()
 
     private lateinit var underTest: SyncMonitorViewModel
 
@@ -66,7 +64,6 @@ internal class SyncMonitorViewModelTest {
             monitorSyncsUseCase,
             setSyncNotificationShownUseCase,
             getSyncNotificationUseCase,
-            isOnWifiNetworkUseCase,
         )
     }
 

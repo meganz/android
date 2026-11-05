@@ -2,14 +2,15 @@ package mega.privacy.android.feature.sync.domain.usecase.notification
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.BatteryInfo
-import mega.privacy.android.domain.usecase.IsOnWifiNetworkUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
-import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.network.MonitorIsOnWifiNetworkUseCase
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.StalledIssue
+import mega.privacy.android.feature.sync.domain.entity.SyncNotificationMessage
 import mega.privacy.android.feature.sync.domain.usecase.notifcation.GetSyncNotificationUseCase
 import mega.privacy.android.feature.sync.domain.usecase.notifcation.MonitorSyncNotificationsUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
@@ -30,8 +31,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
     private val monitorSyncsUseCase: MonitorSyncsUseCase = mock()
     private val monitorBatteryInfoUseCase: MonitorBatteryInfoUseCase = mock()
     private val monitorSyncByWiFiUseCase: MonitorSyncByWiFiUseCase = mock()
-    private val monitorConnectivityUseCase: MonitorConnectivityUseCase = mock()
-    private val isOnWifiNetworkUseCase: IsOnWifiNetworkUseCase = mock()
+    private val monitorIsOnWifiNetworkUseCase: MonitorIsOnWifiNetworkUseCase = mock()
     private val getSyncNotificationUseCase: GetSyncNotificationUseCase = mock()
     private val monitorSyncByChargingUseCase: MonitorSyncByChargingUseCase = mock()
 
@@ -40,8 +40,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         monitorSyncsUseCase = monitorSyncsUseCase,
         monitorBatteryInfoUseCase = monitorBatteryInfoUseCase,
         monitorSyncByWiFiUseCase = monitorSyncByWiFiUseCase,
-        monitorConnectivityUseCase = monitorConnectivityUseCase,
-        isOnWifiNetworkUseCase = isOnWifiNetworkUseCase,
+        monitorIsOnWifiNetworkUseCase = monitorIsOnWifiNetworkUseCase,
         getSyncNotificationUseCase = getSyncNotificationUseCase,
         monitorSyncByChargingUseCase = monitorSyncByChargingUseCase
     )
@@ -53,8 +52,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
             monitorSyncsUseCase,
             monitorBatteryInfoUseCase,
             monitorSyncByWiFiUseCase,
-            monitorConnectivityUseCase,
-            isOnWifiNetworkUseCase,
+            monitorIsOnWifiNetworkUseCase,
             getSyncNotificationUseCase,
             monitorSyncByChargingUseCase,
         )
@@ -66,7 +64,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 50, isCharging = false)
         val syncByWifi = false
-        val isConnectedToInternet = true
+        val isUserOnWifi = true
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -74,9 +72,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false,
@@ -101,7 +98,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 10, isCharging = false)
         val syncByWifi = true
-        val isConnectedToInternet = true
+        val isUserOnWifi = false
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -109,9 +106,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(false)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = true,
@@ -136,7 +132,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 10, isCharging = true)
         val syncByWifi = false
-        val isConnectedToInternet = true
+        val isUserOnWifi = true
         val isSyncByChargingOnly = true
         val expectedNotification = null
 
@@ -144,9 +140,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false,
@@ -171,7 +166,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 50, isCharging = false)
         val syncByWifi = false
-        val isConnectedToInternet = true
+        val isUserOnWifi = true
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -179,10 +174,10 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs, syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo, batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi, syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(
             flowOf(
-                isConnectedToInternet,
-                isConnectedToInternet
+                isUserOnWifi,
+                isUserOnWifi
             )
         )
         whenever(monitorSyncByChargingUseCase()).thenReturn(
@@ -191,7 +186,6 @@ internal class MonitorSyncNotificationsUseCaseTest {
                 isSyncByChargingOnly
             )
         )
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false,
@@ -216,7 +210,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 50, isCharging = false)
         val syncByWifi = false
-        val isConnectedToInternet = false
+        val isUserOnWifi = false
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -224,9 +218,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false,
@@ -251,7 +244,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 50, isCharging = false)
         val syncByWifi = true
-        val isConnectedToInternet = true
+        val isUserOnWifi = false
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -259,9 +252,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(false)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false,
@@ -286,7 +278,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 50, isCharging = false)
         val syncByWifi = false
-        val isConnectedToInternet = true
+        val isUserOnWifi = true
         val isSyncByChargingOnly = true
         val expectedNotification = null
 
@@ -294,9 +286,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false,
@@ -321,7 +312,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 15, isCharging = false) // LOW_BATTERY_LEVEL = 15
         val syncByWifi = false
-        val isConnectedToInternet = true
+        val isUserOnWifi = true
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -329,9 +320,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false, // level = 15 is not < 15
@@ -357,7 +347,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val batteryInfo =
             BatteryInfo(level = 14, isCharging = false) // Below LOW_BATTERY_LEVEL = 15
         val syncByWifi = false
-        val isConnectedToInternet = true
+        val isUserOnWifi = true
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -365,9 +355,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = true, // level = 14 is < 15
@@ -393,7 +382,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf<FolderPair>()
         val batteryInfo = BatteryInfo(level = 50, isCharging = false)
         val syncByWifi = false
-        val isConnectedToInternet = true
+        val isUserOnWifi = true
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -401,9 +390,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false,
@@ -430,7 +418,7 @@ internal class MonitorSyncNotificationsUseCaseTest {
         val syncs = listOf(folderPair1, folderPair2)
         val batteryInfo = BatteryInfo(level = 50, isCharging = false)
         val syncByWifi = false
-        val isConnectedToInternet = true
+        val isUserOnWifi = true
         val isSyncByChargingOnly = false
         val expectedNotification = null
 
@@ -438,9 +426,8 @@ internal class MonitorSyncNotificationsUseCaseTest {
         whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(syncByWifi))
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(isConnectedToInternet))
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(flowOf(isUserOnWifi))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(isSyncByChargingOnly))
-        whenever(isOnWifiNetworkUseCase()).thenReturn(true)
         whenever(
             getSyncNotificationUseCase(
                 isBatteryLow = false,
@@ -458,4 +445,39 @@ internal class MonitorSyncNotificationsUseCaseTest {
             awaitComplete()
         }
     }
+
+    @Test
+    fun `test that invoke emits the network constraint notification when the wifi flow changes from true to false`() =
+        runTest {
+            val stalledIssues = listOf<StalledIssue>()
+            val syncs = listOf<FolderPair>()
+            val isOnWifiFlow = MutableStateFlow(true)
+            val networkConstraintNotification = mock<SyncNotificationMessage>()
+
+            whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flowOf(stalledIssues))
+            whenever(monitorSyncsUseCase()).thenReturn(flowOf(syncs))
+            whenever(monitorBatteryInfoUseCase())
+                .thenReturn(flowOf(BatteryInfo(level = 50, isCharging = false)))
+            whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(true))
+            whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(isOnWifiFlow)
+            whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(false))
+            whenever(
+                getSyncNotificationUseCase(
+                    isBatteryLow = false,
+                    isUserOnWifi = false,
+                    isSyncOnlyByWifi = true,
+                    syncs = syncs,
+                    isCharging = false,
+                    isSyncOnlyWhenCharging = false,
+                    stalledIssues = stalledIssues
+                )
+            ).thenReturn(networkConstraintNotification)
+
+            underTest().test {
+                Truth.assertThat(awaitItem()).isNull()
+                isOnWifiFlow.value = false
+                Truth.assertThat(awaitItem()).isEqualTo(networkConstraintNotification)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }

@@ -6,15 +6,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.BatteryInfo
-import mega.privacy.android.domain.usecase.IsOnWifiNetworkUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorPowerSaveModeUseCase
-import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.network.MonitorIsOnWifiNetworkUseCase
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.MonitorPauseSyncOnBatterySaverUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.option.MonitorSyncByChargingUseCase
@@ -26,7 +26,6 @@ import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
-import org.mockito.kotlin.wheneverBlocking
 
 @ExperimentalCoroutinesApi
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -38,9 +37,8 @@ internal class MonitorSyncPauseReasonUseCaseTest {
         mock()
     private val monitorBatteryInfoUseCase: MonitorBatteryInfoUseCase = mock()
     private val monitorPowerSaveModeUseCase: MonitorPowerSaveModeUseCase = mock()
-    private val isOnWifiNetworkUseCase: IsOnWifiNetworkUseCase = mock()
 
-    private val monitorConnectivityUseCase: MonitorConnectivityUseCase = mock()
+    private val monitorIsOnWifiNetworkUseCase: MonitorIsOnWifiNetworkUseCase = mock()
 
     private val underTest = MonitorSyncPauseReasonUseCase(
         monitorSyncByWiFiUseCase = monitorSyncByWiFiUseCase,
@@ -48,8 +46,7 @@ internal class MonitorSyncPauseReasonUseCaseTest {
         monitorPauseSyncOnBatterySaverUseCase = monitorPauseSyncOnBatterySaverUseCase,
         monitorBatteryInfoUseCase = monitorBatteryInfoUseCase,
         monitorPowerSaveModeUseCase = monitorPowerSaveModeUseCase,
-        isOnWifiNetworkUseCase = isOnWifiNetworkUseCase,
-        monitorConnectivityUseCase = monitorConnectivityUseCase
+        monitorIsOnWifiNetworkUseCase = monitorIsOnWifiNetworkUseCase,
     )
 
     @AfterEach
@@ -60,8 +57,7 @@ internal class MonitorSyncPauseReasonUseCaseTest {
             monitorPauseSyncOnBatterySaverUseCase,
             monitorBatteryInfoUseCase,
             monitorPowerSaveModeUseCase,
-            isOnWifiNetworkUseCase,
-            monitorConnectivityUseCase
+            monitorIsOnWifiNetworkUseCase,
         )
     }
 
@@ -282,19 +278,6 @@ internal class MonitorSyncPauseReasonUseCaseTest {
     }
 
     @Test
-    fun `test that no wifi is emitted when isOnWifiNetworkUseCase throws exception`() = runTest {
-        setupMocks(
-            batteryInfo = BatteryInfo(level = 50, isCharging = false),
-            wiFiOnly = true,
-            chargingOnly = true,
-            isOnWiFi = false
-        )
-        whenever(isOnWifiNetworkUseCase()).thenThrow(RuntimeException("Network error"))
-
-        assertReason(SyncPauseReason.NoWifi)
-    }
-
-    @Test
     fun `test that low battery is emitted when all restrictive conditions are enabled`() = runTest {
         setupMocks(
             batteryInfo = BatteryInfo(level = 15, isCharging = false),
@@ -319,43 +302,64 @@ internal class MonitorSyncPauseReasonUseCaseTest {
     }
 
     @Test
-    fun `test that connectivity changes are monitored`() = runTest {
-        val connectivityFlow = MutableSharedFlow<Boolean>()
-        setupMocks(
-            batteryInfo = BatteryInfo(level = 50, isCharging = false),
-            wiFiOnly = false,
-            chargingOnly = false,
-            isOnWiFi = true,
-            connectivityFlow = connectivityFlow
-        )
+    fun `test that invoke emits no wifi when the wifi flow changes from true to false and WiFi only is enabled`() =
+        runTest {
+            val isOnWifiFlow = MutableStateFlow(true)
+            setupMocks(
+                batteryInfo = BatteryInfo(level = 50, isCharging = true),
+                wiFiOnly = true,
+                chargingOnly = false,
+                isOnWiFi = true,
+                isOnWifiFlow = isOnWifiFlow
+            )
 
-        underTest().test {
-            connectivityFlow.emit(true)
-            assertThat(awaitItem()).isNull()
+            underTest().test {
+                assertThat(awaitItem()).isNull()
 
-            // Should still be allowed as we only monitor changes
-            connectivityFlow.emit(false)
-            assertThat(awaitItem()).isNull()
+                isOnWifiFlow.value = false
+                assertThat(awaitItem()).isEqualTo(SyncPauseReason.NoWifi)
 
-            cancelAndIgnoreRemainingEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
         }
-    }
 
     @Test
-    fun `test that connectivity changes are sampled`() = runTest {
-        val connectivityFlow = MutableSharedFlow<Boolean>()
+    fun `test that invoke emits null when the wifi flow changes from true to false and WiFi only is disabled`() =
+        runTest {
+            val isOnWifiFlow = MutableStateFlow(true)
+            setupMocks(
+                batteryInfo = BatteryInfo(level = 50, isCharging = true),
+                wiFiOnly = false,
+                chargingOnly = false,
+                isOnWiFi = true,
+                isOnWifiFlow = isOnWifiFlow
+            )
+
+            underTest().test {
+                assertThat(awaitItem()).isNull()
+
+                isOnWifiFlow.value = false
+                assertThat(awaitItem()).isNull()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke samples wifi changes`() = runTest {
+        val isOnWifiFlow = MutableSharedFlow<Boolean>()
         setupMocks(
             batteryInfo = BatteryInfo(level = 50, isCharging = false),
             wiFiOnly = false,
             chargingOnly = false,
             isOnWiFi = true,
-            connectivityFlow = connectivityFlow
+            isOnWifiFlow = isOnWifiFlow
         )
 
         underTest().test {
-            connectivityFlow.emit(true)
-            connectivityFlow.emit(false)
-            connectivityFlow.emit(true)
+            isOnWifiFlow.emit(true)
+            isOnWifiFlow.emit(false)
+            isOnWifiFlow.emit(true)
 
             advanceTimeBy(500)
             expectNoEvents()
@@ -381,16 +385,15 @@ internal class MonitorSyncPauseReasonUseCaseTest {
         isOnWiFi: Boolean,
         pauseOnBatterySaver: Boolean = false,
         isInPowerSaveMode: Boolean = false,
-        connectivityFlow: Flow<Boolean>? = null,
+        isOnWifiFlow: Flow<Boolean>? = null,
     ) {
         whenever(monitorBatteryInfoUseCase()).thenReturn(flowOf(batteryInfo))
         whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(wiFiOnly))
         whenever(monitorSyncByChargingUseCase()).thenReturn(flowOf(chargingOnly))
         whenever(monitorPauseSyncOnBatterySaverUseCase()).thenReturn(flowOf(pauseOnBatterySaver))
         whenever(monitorPowerSaveModeUseCase()).thenReturn(flowOf(isInPowerSaveMode))
-        wheneverBlocking { isOnWifiNetworkUseCase() }.thenReturn(isOnWiFi)
-        whenever(monitorConnectivityUseCase()).thenReturn(
-            connectivityFlow ?: flowOf(true).onCompletion {
+        whenever(monitorIsOnWifiNetworkUseCase()).thenReturn(
+            isOnWifiFlow ?: flowOf(isOnWiFi).onCompletion {
                 awaitCancellation()
             })
     }

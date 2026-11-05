@@ -103,19 +103,23 @@ internal class DefaultNetworkRepository @Inject constructor(
                 trySend(getCurrentConnectivityStateInternal())
             }
 
-            override fun onAvailable(network: Network) {
-                super.onAvailable(network)
-                Timber.d("onAvailable")
-                trySend(ConnectivityState.Connected(isOnWifiInternal()))
-            }
-
+            // `onAvailable` does not emit because `onCapabilitiesChanged` always follows it on
+            // API 26 and higher. The state must come from the capabilities of the new default
+            // network, because `activeNetwork` can still report the previous network during a
+            // Wi-Fi to mobile handover, and the stale value is then dropped as a duplicate.
             override fun onCapabilitiesChanged(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
                 super.onCapabilitiesChanged(network, networkCapabilities)
                 Timber.d("onCapabilitiesChanged")
-                trySend(getCurrentConnectivityStateInternal())
+                trySend(
+                    if (networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)) {
+                        ConnectivityState.Connected(hasWifiTransport(networkCapabilities))
+                    } else {
+                        ConnectivityState.Disconnected
+                    }
+                )
             }
         }
         val handlerThread = HandlerThread("NetworkCallbackThread").apply {
@@ -160,43 +164,42 @@ internal class DefaultNetworkRepository @Inject constructor(
         connectivityManager?.isActiveNetworkMetered
     }
 
-    @Suppress("DEPRECATION")
     override suspend fun isOnWifi(): Boolean = withContext(ioDispatcher) {
         isOnWifiInternal()
     }
 
+    private fun isOnWifiInternal(): Boolean =
+        connectivityManager.getActiveNetworkCapabilities()?.let { hasWifiTransport(it) } ?: false
+
     @Suppress("DEPRECATION")
-    private fun isOnWifiInternal(): Boolean {
-        return connectivityManager?.getActiveNetworkCapabilities()?.let {
-            return@let when {
-                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
-                    true
-                }
-
-                /*
-                 * On newer devices even though the VPN is connected it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) returns true.
-                 * so it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) will be invoked
-                 * only when it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) returns false
-                 * and then we will look for whether device is disconnected to WiFi
-                 * or not on older devices when it's connected to VPN
-                 *  otherwise it should return false immediately for newer devices.
-                 */
-
-                it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> {
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                        connectivityManager.allNetworks.any { network ->
-                            connectivityManager.getNetworkCapabilities(network)
-                                ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-                        }
-                    } else {
-                        false
-                    }
-                }
-
-                else -> false
+    private fun hasWifiTransport(capabilities: NetworkCapabilities): Boolean =
+        when {
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
+                true
             }
-        } ?: false
-    }
+
+            /*
+             * On newer devices even though the VPN is connected it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) returns true.
+             * so it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) will be invoked
+             * only when it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) returns false
+             * and then we will look for whether device is disconnected to WiFi
+             * or not on older devices when it's connected to VPN
+             *  otherwise it should return false immediately for newer devices.
+             */
+
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                    connectivityManager?.allNetworks?.any { network ->
+                        connectivityManager.getNetworkCapabilities(network)
+                            ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                    } == true
+                } else {
+                    false
+                }
+            }
+
+            else -> false
+        }
 
     override fun monitorChatSignalPresence(): Flow<Unit> =
         appEventGateway.monitorChatSignalPresence()

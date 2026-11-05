@@ -3,9 +3,8 @@ package mega.privacy.android.feature.sync.domain.usecase.notifcation
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import mega.privacy.android.domain.entity.BatteryInfo
-import mega.privacy.android.domain.usecase.IsOnWifiNetworkUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
-import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.network.MonitorIsOnWifiNetworkUseCase
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.StalledIssue
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
@@ -20,9 +19,8 @@ class MonitorSyncNotificationTypeUseCase @Inject constructor(
     private val monitorSyncsUseCase: MonitorSyncsUseCase,
     private val monitorBatteryInfoUseCase: MonitorBatteryInfoUseCase,
     private val monitorSyncByWiFiUseCase: MonitorSyncByWiFiUseCase,
-    private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
+    private val monitorIsOnWifiNetworkUseCase: MonitorIsOnWifiNetworkUseCase,
     private val getSyncNotificationTypeUseCase: GetSyncNotificationTypeUseCase,
-    private val isOnWifiNetworkUseCase: IsOnWifiNetworkUseCase,
     private val monitorSyncByChargingUseCase: MonitorSyncByChargingUseCase,
 ) {
     operator fun invoke() = combine(
@@ -30,18 +28,18 @@ class MonitorSyncNotificationTypeUseCase @Inject constructor(
         monitorSyncsUseCase().distinctUntilChanged(),
         monitorBatteryInfoUseCase().distinctUntilChanged(),
         monitorSyncByWiFiUseCase().distinctUntilChanged(),
-        monitorConnectivityUseCase().distinctUntilChanged(),
+        monitorIsOnWifiNetworkUseCase(),
         monitorSyncByChargingUseCase().distinctUntilChanged()
     ) { flows ->
         val stalledIssues = flows[0] as List<StalledIssue>
         val syncs = flows[1] as List<FolderPair>
         val batteryInfo = flows[2] as BatteryInfo
         val syncByWifi = flows[3] as Boolean
-        val isConnectedToInternet = flows[4] as Boolean
+        val isUserOnWifi = flows[4] as Boolean
         val isSyncByChargingOnly = flows[5] as Boolean
         getSyncNotificationTypeUseCase(
             isBatteryLow = batteryInfo.level < LOW_BATTERY_LEVEL && !batteryInfo.isCharging,
-            isUserOnWifi = isConnectedToInternet && isOnWifiNetworkUseCase(),
+            isUserOnWifi = isUserOnWifi,
             isSyncOnlyByWifi = syncByWifi,
             syncs = syncs,
             isCharging = batteryInfo.isCharging,
