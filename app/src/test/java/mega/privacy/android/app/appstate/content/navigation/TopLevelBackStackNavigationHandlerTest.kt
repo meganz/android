@@ -57,6 +57,40 @@ class TopLevelBackStackNavigationHandlerTest {
     }
 
     @Test
+    fun `test that navigate drops the destination when bringToFront is set and it is already on top`() {
+        underTest.navigate(Destination1)
+        underTest.navigate(ParameterizedDestination("1"))
+
+        underTest.navigate(
+            ParameterizedDestination("2"),
+            navOptions { bringToFront = true },
+        )
+
+        assertThat(backStack.backStack)
+            .containsExactly(StartKey, Destination1, ParameterizedDestination("1"))
+            .inOrder()
+    }
+
+    @Test
+    fun `test that navigate moves the destination to the top when bringToFront is set and it is buried`() {
+        underTest.navigate(ParameterizedDestination("1"))
+        underTest.navigate(Destination1)
+        underTest.navigate(Destination2)
+
+        underTest.navigate(
+            ParameterizedDestination("2"),
+            navOptions { bringToFront = true },
+        )
+
+        assertThat(backStack.backStack).containsExactly(
+            StartKey,
+            Destination1,
+            Destination2,
+            ParameterizedDestination("2"),
+        ).inOrder()
+    }
+
+    @Test
     fun `test that navigate skips when destinations are already at the back stack tail`() {
         underTest.navigate(Destination1)
         underTest.navigate(Destination2)

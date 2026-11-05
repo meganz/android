@@ -53,6 +53,49 @@ internal class LegacyActivityNavigationHandlerTest {
     }
 
     @Test
+    fun `test that navigate drops the destination when bringToFront is set and it is already on top`() {
+        backStack.add(ParameterizedDestination("1"))
+
+        underTest.navigate(
+            ParameterizedDestination("2"),
+            navOptions { bringToFront = true },
+        )
+
+        assertThat(backStack).containsExactly(Root, ParameterizedDestination("1")).inOrder()
+    }
+
+    @Test
+    fun `test that navigate keeps the activity when bringToFront removes every entry`() {
+        backStack.clear()
+        backStack.add(ParameterizedDestination("1"))
+
+        underTest.navigate(
+            listOf(ParameterizedDestination("2"), ParameterizedDestination("3")),
+            navOptions { bringToFront = true },
+        )
+
+        assertThat(backStack)
+            .containsExactly(ParameterizedDestination("2"), ParameterizedDestination("3"))
+            .inOrder()
+        assertThat(onEmptyBackStackCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that navigate moves the destination to the top when bringToFront is set and it is buried`() {
+        backStack.add(ParameterizedDestination("1"))
+        backStack.add(Destination1)
+
+        underTest.navigate(
+            ParameterizedDestination("2"),
+            navOptions { bringToFront = true },
+        )
+
+        assertThat(backStack)
+            .containsExactly(Root, Destination1, ParameterizedDestination("2"))
+            .inOrder()
+    }
+
+    @Test
     fun `test that back removes last destination when stack has more than one entry`() {
         backStack.add(Destination1)
 

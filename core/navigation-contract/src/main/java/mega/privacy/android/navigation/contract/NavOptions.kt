@@ -5,12 +5,13 @@ import kotlin.reflect.KClass
 /**
  * Lightweight navigation options for back stack manipulation.
  *
- * Supports [launchSingleTop], [dropIfAlreadyShown] and [popUpTo] operations.
+ * Supports [launchSingleTop], [dropIfAlreadyShown], [bringToFront] and [popUpTo] operations.
  * Animation options are not supported as they are handled by the scene strategy.
  */
 class NavOptions internal constructor(
     val launchSingleTop: Boolean,
     val dropIfAlreadyShown: Boolean,
+    val bringToFront: Boolean,
     val popUpTo: PopUpTo?,
 ) {
 
@@ -70,6 +71,20 @@ class NavOptions internal constructor(
          */
         var dropIfAlreadyShown: Boolean = false
 
+        /**
+         * Whether an entry already on the back stack should be moved to the top instead of being
+         * added a second time.
+         *
+         * Entries are matched by destination **type**, not by equality, so a destination whose
+         * type is already on top is dropped even when its arguments differ, and the entry and the
+         * state it holds are kept. Otherwise every entry of that type is removed and the new one
+         * is added on top, which keeps the entries above it in place.
+         *
+         * Do not combine it with [launchSingleTop] or [popUpTo]: both are applied against a back
+         * stack this option has already changed.
+         */
+        var bringToFront: Boolean = false
+
         @PublishedApi
         internal var popUpTo: PopUpTo? = null
 
@@ -92,7 +107,12 @@ class NavOptions internal constructor(
             popUpTo = PopUpTo.Builder(routeClass = null).apply(block).build()
         }
 
-        fun build() = NavOptions(launchSingleTop, dropIfAlreadyShown, popUpTo)
+        fun build(): NavOptions {
+            require(!(bringToFront && (launchSingleTop || popUpTo != null))) {
+                "bringToFront cannot be combined with launchSingleTop or popUpTo"
+            }
+            return NavOptions(launchSingleTop, dropIfAlreadyShown, bringToFront, popUpTo)
+        }
     }
 }
 
