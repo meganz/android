@@ -13,6 +13,7 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -50,6 +51,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.preference.NavigationItemsPreference
 import mega.privacy.android.domain.entity.user.UserChanges
+import mega.privacy.android.domain.entity.user.UserCredentials
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetMyAvatarColorUseCase
 import mega.privacy.android.domain.usecase.GetRubbishNodeUseCase
@@ -67,11 +69,13 @@ import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
+import mega.privacy.android.domain.usecase.login.GetAccountCredentialsUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.notifications.MonitorNotSeenUserAlertsCountUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPreferenceUseCase
 import mega.privacy.android.feature.myaccount.presentation.mapper.AccountTypeNameMapper
+import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.shared.account.presentation.mapper.AvatarContentMapper
 import mega.privacy.android.shared.account.presentation.model.PhotoAvatarContent
 import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
@@ -101,6 +105,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -145,6 +150,7 @@ class MenuViewModelTest {
     private val monitorNavigationItemsPreferenceUseCase =
         mock<MonitorNavigationItemsPreferenceUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val getAccountCredentialsUseCase = mock<GetAccountCredentialsUseCase>()
     private val mainNavigationBarReconciler = MainNavigationBarReconciler()
     private val testDispatcher = UnconfinedTestDispatcher()
 
@@ -194,6 +200,7 @@ class MenuViewModelTest {
             getEnabledFlaggedItemsUseCase,
             monitorNavigationItemsPreferenceUseCase,
             getFeatureFlagValueUseCase,
+            getAccountCredentialsUseCase,
         )
         stubNoDismissedCampaign()
         whenever(monitorSubscriptionOfferUseCase()).thenReturn(flowOf(Result.success(null)))
@@ -1368,6 +1375,7 @@ class MenuViewModelTest {
             monitorNavigationItemsPreferenceUseCase = monitorNavigationItemsPreferenceUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             mainNavigationBarReconciler = mainNavigationBarReconciler,
+            getAccountCredentialsUseCase = getAccountCredentialsUseCase,
             ioDispatcher = testDispatcher,
         )
     }
@@ -1743,6 +1751,223 @@ class MenuViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @ParameterizedTest(name = "when the feature flag is {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that isSwitchAccountEnabled matches the multi-account switch feature flag`(
+        isEnabled: Boolean,
+    ) = runTest {
+        stubDefaultDependencies()
+        whenever(getFeatureFlagValueUseCase(AppFeatures.MultiAccountSwitch)).thenReturn(isEnabled)
+        initUnderTest()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().isSwitchAccountEnabled).isEqualTo(isEnabled)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that isSwitchAccountEnabled is false when the feature flag cannot be read`() =
+        runTest {
+            stubDefaultDependencies()
+            whenever(getFeatureFlagValueUseCase(AppFeatures.MultiAccountSwitch))
+                .thenThrow(RuntimeException())
+            initUnderTest()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().isSwitchAccountEnabled).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that showSwitchAccountSheet shows the sheet in the loading state until the account is loaded`() =
+        runTest {
+            stubSwitchAccountDependencies()
+            val credentials = CompletableDeferred<UserCredentials?>()
+            whenever(getAccountCredentialsUseCase()).doSuspendableAnswer { credentials.await() }
+            initUnderTest()
+
+            underTest.showSwitchAccountSheet()
+
+            underTest.uiState.test {
+                val loading = awaitItem()
+                assertThat(loading.isSwitchAccountSheetVisible).isTrue()
+                assertThat(loading.isLoadingRegisteredAccounts).isTrue()
+
+                credentials.complete(userCredentials())
+
+                val loaded = awaitItem()
+                assertThat(loaded.isLoadingRegisteredAccounts).isFalse()
+                assertThat(loaded.registeredAccounts.map { it.handle }).containsExactly(HANDLE)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that showSwitchAccountSheet lists the current account with the name, email and avatar of Menu`() =
+        runTest {
+            stubSwitchAccountDependencies()
+            initUnderTest()
+
+            underTest.showSwitchAccountSheet()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.currentAccountHandle).isEqualTo(HANDLE)
+                val account = state.registeredAccounts.single()
+                assertThat(account.handle).isEqualTo(HANDLE)
+                assertThat(account.displayName).isEqualTo(USER_NAME)
+                assertThat(account.email).isEqualTo(USER_EMAIL)
+                assertThat(account.avatar).isEqualTo(switchAccountAvatar)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that showSwitchAccountSheet uses the email as the name when the name is blank`() =
+        runTest {
+            stubSwitchAccountDependencies()
+            whenever(getUserFullNameUseCase(any())).thenReturn("")
+            val emailAvatar = TextAvatarContent(avatarText = "E", backgroundColor = 0)
+            whenever(
+                avatarContentMapper(
+                    fullName = eq(USER_EMAIL),
+                    localFile = anyOrNull(),
+                    showBorder = any(),
+                    textSize = any(),
+                    backgroundColor = any(),
+                )
+            ).thenReturn(emailAvatar)
+            initUnderTest()
+
+            underTest.showSwitchAccountSheet()
+
+            underTest.uiState.test {
+                val account = awaitItem().registeredAccounts.single()
+                assertThat(account.displayName).isEqualTo(USER_EMAIL)
+                assertThat(account.avatar).isEqualTo(emailAvatar)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that showSwitchAccountSheet shows no account when the name and the email are not loaded`() =
+        runTest {
+            stubSwitchAccountDependencies()
+            whenever(getUserFullNameUseCase(any())).thenReturn(null)
+            whenever(getCurrentUserEmail(any())).thenReturn(null)
+            initUnderTest()
+
+            underTest.showSwitchAccountSheet()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.isLoadingRegisteredAccounts).isFalse()
+                assertThat(state.registeredAccounts).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that showSwitchAccountSheet shows no account when the credentials have no handle`() =
+        runTest {
+            stubSwitchAccountDependencies()
+            whenever(getAccountCredentialsUseCase()).thenReturn(userCredentials(handle = null))
+            initUnderTest()
+
+            underTest.showSwitchAccountSheet()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.isLoadingRegisteredAccounts).isFalse()
+                assertThat(state.registeredAccounts).isEmpty()
+                assertThat(state.currentAccountHandle).isNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that showSwitchAccountSheet shows no account when the credentials cannot be read`() =
+        runTest {
+            stubSwitchAccountDependencies()
+            whenever(getAccountCredentialsUseCase()).thenThrow(RuntimeException())
+            initUnderTest()
+
+            underTest.showSwitchAccountSheet()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.isSwitchAccountSheetVisible).isTrue()
+                assertThat(state.isLoadingRegisteredAccounts).isFalse()
+                assertThat(state.registeredAccounts).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that hideSwitchAccountSheet hides the sheet`() = runTest {
+        stubSwitchAccountDependencies()
+        initUnderTest()
+        underTest.showSwitchAccountSheet()
+
+        underTest.hideSwitchAccountSheet()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().isSwitchAccountSheetVisible).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onAccountSelected hides the sheet when the current account is selected`() =
+        runTest {
+            stubSwitchAccountDependencies()
+            initUnderTest()
+            underTest.showSwitchAccountSheet()
+
+            underTest.onAccountSelected(HANDLE)
+
+            underTest.uiState.test {
+                assertThat(awaitItem().isSwitchAccountSheetVisible).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onAccountSelected keeps the sheet when another account is selected`() =
+        runTest {
+            stubSwitchAccountDependencies()
+            initUnderTest()
+            underTest.showSwitchAccountSheet()
+
+            underTest.onAccountSelected("other")
+
+            underTest.uiState.test {
+                assertThat(awaitItem().isSwitchAccountSheetVisible).isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    private val switchAccountAvatar = TextAvatarContent(avatarText = "T", backgroundColor = 0)
+
+    private suspend fun stubSwitchAccountDependencies() {
+        stubDefaultDependencies()
+        whenever(getUserFullNameUseCase(any())).thenReturn(USER_NAME)
+        whenever(getCurrentUserEmail(any())).thenReturn(USER_EMAIL)
+        whenever(avatarContentMapper(any(), anyOrNull(), any(), any(), any()))
+            .thenReturn(switchAccountAvatar)
+        whenever(getAccountCredentialsUseCase()).thenReturn(userCredentials())
+    }
+
+    private fun userCredentials(handle: String? = HANDLE) = UserCredentials(
+        email = USER_EMAIL,
+        session = "session",
+        firstName = null,
+        lastName = null,
+        myHandle = handle,
+    )
 
     @Test
     fun `test that logout handles password reminder check failure gracefully`() = runTest {
@@ -2888,5 +3113,8 @@ class MenuViewModelTest {
     private companion object {
         const val CAMPAIGN_ID = 90210L
         const val OTHER_CAMPAIGN_ID = 90211L
+        const val HANDLE = "handle"
+        const val USER_NAME = "Test User"
+        const val USER_EMAIL = "test@example.com"
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -41,6 +42,7 @@ import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.NOTIF
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.OFFER_BANNER
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.PRIVACY_SUITE_HEADER
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.PRIVACY_SUITE_ITEM
+import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.SWITCH_ACCOUNT_BUTTON
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.TOOLBAR
 import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
 import mega.privacy.android.feature.payment.components.TEST_TAG_OFFER_BANNER_BUTTON
@@ -113,6 +115,7 @@ class MenuHomeScreeUiTest {
         onResetTestPasswordScreenEvent: () -> Unit = {},
         onResetLogoutConfirmationEvent: () -> Unit = {},
         onOfferBannerDismissed: () -> Unit = {},
+        onSwitchAccountClicked: () -> Unit = {},
     ) {
         composeRule.setContent {
             MenuHomeScreenUi(
@@ -122,6 +125,7 @@ class MenuHomeScreeUiTest {
                 onResetTestPasswordScreenEvent = onResetTestPasswordScreenEvent,
                 onResetLogoutConfirmationEvent = onResetLogoutConfirmationEvent,
                 onOfferBannerDismissed = onOfferBannerDismissed,
+                onSwitchAccountClicked = onSwitchAccountClicked,
             )
         }
     }
@@ -139,6 +143,15 @@ class MenuHomeScreeUiTest {
         showLogoutConfirmationEvent = consumed,
         unreadNotificationsCount = notificationCount,
     )
+
+    // No account rows and no privacy suite rows, so that the buttons at the end of the lazy list
+    // are on the screen and composed.
+    private fun shortMenuUiState(isSwitchAccountEnabled: Boolean) =
+        createDefaultMenuUiState().copy(
+            myAccountItems = persistentListOf(),
+            privacySuiteItems = emptyMap(),
+            isSwitchAccountEnabled = isSwitchAccountEnabled,
+        )
 
     private val offerBanner = SubscriptionOfferBannerUiModel(
         campaignName = LocalizedText.Literal("Black Friday"),
@@ -394,6 +407,56 @@ class MenuHomeScreeUiTest {
     }
 
     @Test
+    fun `test that the switch account button is not shown when switch account is disabled`() {
+        setupRule(uiState = shortMenuUiState(isSwitchAccountEnabled = false))
+
+        composeRule.onNodeWithTag(LOGOUT_BUTTON).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(SWITCH_ACCOUNT_BUTTON).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the switch account button click calls onSwitchAccountClicked`() {
+        val onSwitchAccountClicked = mock<() -> Unit>()
+        setupRule(
+            uiState = shortMenuUiState(isSwitchAccountEnabled = true),
+            onSwitchAccountClicked = onSwitchAccountClicked,
+        )
+
+        composeRule.onNodeWithTag(SWITCH_ACCOUNT_BUTTON).performScrollTo().performClick()
+
+        verify(onSwitchAccountClicked).invoke()
+    }
+
+    @Test
+    fun `test that the switch account button is disabled when offline`() {
+        setupRule(
+            uiState = shortMenuUiState(isSwitchAccountEnabled = true)
+                .copy(isConnectedToNetwork = false)
+        )
+
+        composeRule.onNodeWithTag(SWITCH_ACCOUNT_BUTTON).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `test that the switch account button is disabled when the email is not loaded`() {
+        setupRule(uiState = shortMenuUiState(isSwitchAccountEnabled = true).copy(email = null))
+
+        composeRule.onNodeWithTag(SWITCH_ACCOUNT_BUTTON).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `test that the switch account sheet is shown when it is visible`() {
+        setupRule(
+            uiState = createDefaultMenuUiState().copy(
+                isSwitchAccountEnabled = true,
+                isSwitchAccountSheetVisible = true,
+            )
+        )
+
+        composeRule.onNodeWithTag(SWITCH_ACCOUNT_SHEET_TAG).assertIsDisplayed()
+    }
+
+    @Test
     fun `test that logout button click triggers logout callback`() {
         val onLogoutClicked = mock<() -> Unit>()
         setupRule(
@@ -504,5 +567,11 @@ class MenuHomeScreeUiTest {
     fun `test that notification badge is not shown when notification count is 0`() {
         setupRule(createDefaultMenuUiState(0))
         composeRule.onNodeWithTag(NOTIFICATION_BADGE, useUnmergedTree = true).assertIsNotDisplayed()
+    }
+
+    private companion object {
+        // The test tags of the sheet are internal to :feature:auth, so the test repeats the value of
+        // `SwitchAccountBottomSheetTestTags.SHEET`.
+        const val SWITCH_ACCOUNT_SHEET_TAG = "switch_account_bottom_sheet"
     }
 }

@@ -59,11 +59,14 @@ import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
+import mega.privacy.android.domain.usecase.login.GetAccountCredentialsUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.notifications.MonitorNotSeenUserAlertsCountUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPreferenceUseCase
+import mega.privacy.android.feature.auth.presentation.accountswitch.model.RegisteredAccountItem
 import mega.privacy.android.feature.myaccount.presentation.mapper.AccountTypeNameMapper
+import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.shared.account.presentation.mapper.AvatarContentMapper
 import mega.privacy.android.navigation.contract.MainNavItem
 import mega.privacy.android.navigation.contract.MainNavigationBarReconciler
@@ -72,6 +75,7 @@ import mega.privacy.android.navigation.contract.PreferredSlot
 import mega.privacy.android.shared.resources.R as SharedR
 import mega.privacy.mobile.home.presentation.home.widget.banner.mapper.SubscriptionOfferBannerMapper
 import timber.log.Timber
+import java.io.File
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.reflect.KClass
@@ -107,6 +111,7 @@ class MenuViewModel @Inject constructor(
     private val monitorNavigationItemsPreferenceUseCase: MonitorNavigationItemsPreferenceUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val mainNavigationBarReconciler: MainNavigationBarReconciler,
+    private val getAccountCredentialsUseCase: GetAccountCredentialsUseCase,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     // Flows for items that need dynamic subtitles
@@ -137,6 +142,72 @@ class MenuViewModel @Inject constructor(
         monitorUnreadNotificationsCount()
         monitorNodeUpdatesForRubbishBin()
         monitorSubscriptionOfferBanner()
+        checkSwitchAccountEnabled()
+    }
+
+    private fun checkSwitchAccountEnabled() {
+        viewModelScope.launch {
+            val isEnabled = runCatching {
+                getFeatureFlagValueUseCase(AppFeatures.MultiAccountSwitch)
+            }.onFailure {
+                Timber.e(it, "Error reading the multi-account switch feature flag")
+            }.getOrDefault(false)
+            _uiState.update { it.copy(isSwitchAccountEnabled = isEnabled) }
+        }
+    }
+
+    /**
+     * Shows the switch account sheet. The sheet shows placeholder rows until the accounts are
+     * loaded.
+     */
+    fun showSwitchAccountSheet() {
+        _uiState.update {
+            it.copy(isSwitchAccountSheetVisible = true, isLoadingRegisteredAccounts = true)
+        }
+        viewModelScope.launch {
+            val currentAccount = runCatching { getCurrentAccountItem() }
+                .onFailure { Timber.e(it, "Error loading the current account") }
+                .getOrNull()
+            _uiState.update {
+                it.copy(
+                    isLoadingRegisteredAccounts = false,
+                    registeredAccounts = listOfNotNull(currentAccount).toImmutableList(),
+                    currentAccountHandle = currentAccount?.handle,
+                )
+            }
+        }
+    }
+
+    /**
+     * Hides the switch account sheet.
+     */
+    fun hideSwitchAccountSheet() {
+        _uiState.update { it.copy(isSwitchAccountSheetVisible = false) }
+    }
+
+    /**
+     * Called when the user selects an account in the switch account sheet. The sheet lists only
+     * the current account, so the selection closes the sheet.
+     */
+    fun onAccountSelected(handle: String) {
+        if (handle == _uiState.value.currentAccountHandle) hideSwitchAccountSheet()
+    }
+
+    /**
+     * Builds the row of the current account from the name, email and avatar that Menu already shows.
+     * Only the handle is read from the credentials, so that the session is not stored in the UI state.
+     */
+    private suspend fun getCurrentAccountItem(): RegisteredAccountItem? {
+        val handle = getAccountCredentialsUseCase()?.myHandle ?: return null
+        val state = _uiState.value
+        val displayName = state.name?.takeIf { it.isNotBlank() } ?: state.email ?: return null
+        val avatar = state.avatarContent ?: buildAvatarContent(fullName = displayName, localFile = null)
+        return RegisteredAccountItem(
+            handle = handle,
+            displayName = displayName,
+            email = state.email,
+            avatar = avatar,
+        )
     }
 
     /**
@@ -439,6 +510,18 @@ class MenuViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Builds the avatar of the current account, so that the Menu header and the switch account
+     * sheet show the same avatar.
+     */
+    private suspend fun buildAvatarContent(fullName: String, localFile: File?) = avatarContentMapper(
+        fullName = fullName,
+        localFile = localFile,
+        showBorder = false,
+        textSize = 18.sp,
+        backgroundColor = runCatching { getMyAvatarColorUseCase() }.getOrDefault(0),
+    )
+
     private fun monitorUserDataAndAvatar() {
         combine(
             uiState.map { it.name }.distinctUntilChanged(),
@@ -456,15 +539,7 @@ class MenuViewModel @Inject constructor(
                 .catch { emit(Unit) },
             transform = { name, file, _ ->
                 if (!name.isNullOrEmpty()) {
-                    val avatarColor =
-                        runCatching { getMyAvatarColorUseCase() }.getOrDefault(0)
-                    val avatarContent = avatarContentMapper(
-                        fullName = name,
-                        localFile = file,
-                        showBorder = false,
-                        textSize = 18.sp,
-                        backgroundColor = avatarColor,
-                    )
+                    val avatarContent = buildAvatarContent(fullName = name, localFile = file)
                     _uiState.update {
                         it.copy(
                             avatarContent = avatarContent,

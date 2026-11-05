@@ -58,14 +58,16 @@ class SwitchAccountBottomSheetTest {
             persistentListOf(currentAccount, otherAccount)
         ),
         currentAccountHandle: String? = CURRENT_HANDLE,
-        isSwitching: Boolean = false,
+        isLoading: Boolean = false,
+        switchingAccountHandle: String? = null,
         isRemoveAccountEnabled: Boolean = true,
     ) {
         composeRule.setContent {
             SwitchAccountBottomSheet(
                 accounts = accounts.value,
                 currentAccountHandle = currentAccountHandle,
-                isSwitching = isSwitching,
+                isLoading = isLoading,
+                switchingAccountHandle = switchingAccountHandle,
                 isRemoveAccountEnabled = isRemoveAccountEnabled,
                 onAccountSelected = onAccountSelected,
                 onRemoveAccountClicked = onRemoveAccountClicked,
@@ -210,14 +212,52 @@ class SwitchAccountBottomSheetTest {
 
     @Test
     fun `test that the rows and the edit button do not respond when a switch is in progress`() {
-        setContent(isSwitching = true)
+        setContent(switchingAccountHandle = OTHER_HANDLE)
 
+        composeRule.onNodeWithTag(accountTag(CURRENT_HANDLE)).performClick()
         composeRule.onNodeWithTag(accountTag(OTHER_HANDLE)).performClick()
         composeRule.onNodeWithTag(SwitchAccountBottomSheetTestTags.ADD_NEW_ACCOUNT).performClick()
 
         verify(onAccountSelected, never()).invoke(any())
         verify(onAddNewAccountClicked, never()).invoke()
         composeRule.onNodeWithTag(SwitchAccountBottomSheetTestTags.EDIT).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `test that the progress indicator is shown only on the row of the account being switched to`() {
+        setContent(switchingAccountHandle = OTHER_HANDLE)
+
+        composeRule.onNodeWithTag(progressTag(OTHER_HANDLE), useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag(progressTag(CURRENT_HANDLE), useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that no progress indicator is shown when no switch is in progress`() {
+        setContent()
+
+        composeRule.onNodeWithTag(progressTag(OTHER_HANDLE), useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the placeholder rows are shown instead of the accounts while loading`() {
+        setContent(isLoading = true)
+
+        composeRule.onNodeWithTag(SwitchAccountBottomSheetTestTags.LOADING).assertIsDisplayed()
+        composeRule.onNodeWithTag(accountTag(CURRENT_HANDLE)).assertDoesNotExist()
+        composeRule.onNodeWithTag(SwitchAccountBottomSheetTestTags.ADD_NEW_ACCOUNT)
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag(SwitchAccountBottomSheetTestTags.EDIT).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the accounts are shown and the placeholder rows are not shown when loaded`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SwitchAccountBottomSheetTestTags.LOADING).assertDoesNotExist()
+        composeRule.onNodeWithTag(accountTag(CURRENT_HANDLE)).assertIsDisplayed()
     }
 
     @Test
@@ -234,6 +274,9 @@ class SwitchAccountBottomSheetTest {
     private fun accountTag(handle: String) = SwitchAccountBottomSheetTestTags.accountItem(handle)
 
     private fun removeTag(handle: String) = SwitchAccountBottomSheetTestTags.removeAccount(handle)
+
+    private fun progressTag(handle: String) =
+        SwitchAccountBottomSheetTestTags.switchingProgress(handle)
 
     companion object {
         private const val CURRENT_HANDLE = "1"

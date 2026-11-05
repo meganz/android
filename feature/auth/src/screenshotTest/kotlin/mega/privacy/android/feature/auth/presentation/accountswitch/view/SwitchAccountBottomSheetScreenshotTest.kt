@@ -15,7 +15,7 @@ import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
  * Renders the content of the switch account sheet without the modal sheet, because the
  * screenshot renderer cannot draw the separate window of a modal bottom sheet. Normal mode and
  * edit mode have different toolbar buttons, trailing icons and disabled rows, so each mode has
- * its own golden.
+ * its own golden. The loading state also has its own golden.
  */
 class SwitchAccountBottomSheetScreenshotTest {
 
@@ -31,6 +31,24 @@ class SwitchAccountBottomSheetScreenshotTest {
     @Composable
     fun SwitchAccountSheetEditMode() {
         SwitchAccountSheetContent(isEditing = true)
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SwitchAccountSheetLoading() {
+        AndroidThemeForPreviews {
+            ColumnSurface(surfaceColor = SurfaceColor.Surface1) {
+                SwitchAccountSheetToolbar(
+                    isEditMode = false,
+                    canEdit = false,
+                    enabled = true,
+                    onEditClicked = {},
+                    onCloseEditClicked = {},
+                )
+                SwitchAccountListLoading()
+            }
+        }
     }
 
     @Composable
@@ -60,7 +78,7 @@ class SwitchAccountBottomSheetScreenshotTest {
                         ),
                     ),
                     currentAccountHandle = "1",
-                    isSwitching = false,
+                    switchingAccountHandle = null,
                     isEditing = isEditing,
                     onAccountSelected = {},
                     onRemoveAccountClicked = {},

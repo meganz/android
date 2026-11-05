@@ -87,8 +87,10 @@ import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.NOTIF
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.OFFER_BANNER
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.PRIVACY_SUITE_HEADER
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.PRIVACY_SUITE_ITEM
+import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.SWITCH_ACCOUNT_BUTTON
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.TOOLBAR
 import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
+import mega.privacy.android.feature.auth.presentation.accountswitch.view.SwitchAccountBottomSheet
 import mega.privacy.android.feature.payment.components.OfferBanner
 import mega.privacy.android.feature.payment.components.rememberOfferExpired
 import mega.privacy.android.shared.account.presentation.widget.view.Avatar
@@ -126,7 +128,11 @@ fun MenuHomeScreen(
         onLogoutClicked = viewModel::logout,
         onResetTestPasswordScreenEvent = viewModel::resetTestPasswordScreenEvent,
         onResetLogoutConfirmationEvent = viewModel::resetLogoutConfirmationEvent,
-        onOfferBannerDismissed = viewModel::dismissOfferBanner
+        onOfferBannerDismissed = viewModel::dismissOfferBanner,
+        onSwitchAccountClicked = viewModel::showSwitchAccountSheet,
+        onSwitchAccountSheetDismissed = viewModel::hideSwitchAccountSheet,
+        onAccountSelected = viewModel::onAccountSelected,
+        onAddNewAccountClicked = viewModel::hideSwitchAccountSheet,
     )
 }
 
@@ -138,6 +144,10 @@ fun MenuHomeScreenUi(
     onResetTestPasswordScreenEvent: () -> Unit,
     onResetLogoutConfirmationEvent: () -> Unit,
     onOfferBannerDismissed: () -> Unit = {},
+    onSwitchAccountClicked: () -> Unit = {},
+    onSwitchAccountSheetDismissed: () -> Unit = {},
+    onAccountSelected: (handle: String) -> Unit = {},
+    onAddNewAccountClicked: () -> Unit = {},
 ) {
     var isPrivacySuiteExpanded by rememberSaveable { mutableStateOf(true) }
     val context = LocalContext.current
@@ -358,6 +368,17 @@ fun MenuHomeScreenUi(
                 }
             }
 
+            if (uiState.isSwitchAccountEnabled) {
+                item {
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        SwitchAccountButton(
+                            enabled = uiState.isSwitchAccountButtonEnabled,
+                            onClick = onSwitchAccountClicked,
+                        )
+                    }
+                }
+            }
+
             item {
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     LogoutButton(
@@ -371,6 +392,37 @@ fun MenuHomeScreenUi(
             }
         }
     }
+
+    if (uiState.isSwitchAccountSheetVisible) {
+        @OptIn(ExperimentalMaterial3Api::class)
+        SwitchAccountBottomSheet(
+            accounts = uiState.registeredAccounts,
+            currentAccountHandle = uiState.currentAccountHandle,
+            isLoading = uiState.isLoadingRegisteredAccounts,
+            switchingAccountHandle = null,
+            isRemoveAccountEnabled = false,
+            onAccountSelected = onAccountSelected,
+            onRemoveAccountClicked = {},
+            onAddNewAccountClicked = onAddNewAccountClicked,
+            onDismissSheet = onSwitchAccountSheetDismissed,
+        )
+    }
+}
+
+@Composable
+private fun SwitchAccountButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    SecondaryFilledButton(
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+            .testTag(SWITCH_ACCOUNT_BUTTON),
+        text = stringResource(sharedR.string.switch_account_menu_button),
+        onClick = onClick,
+    )
 }
 
 
@@ -621,6 +673,25 @@ private fun MenuHomeScreenUiPreview(
     }
 }
 
+@CombinedThemePreviews
+@Composable
+private fun MenuHomeScreenUiSwitchAccountPreview() {
+    AndroidThemeForPreviews {
+        MenuHomeScreenUi(
+            uiState = MenuUiState(
+                name = "John Doe",
+                email = "john.doe@example.com",
+                analyticsEventIdentifier = null,
+                isSwitchAccountEnabled = true,
+            ),
+            navigateToFeature = {},
+            onLogoutClicked = {},
+            onResetTestPasswordScreenEvent = {},
+            onResetLogoutConfirmationEvent = {},
+        )
+    }
+}
+
 private fun openInSpecificApp(context: Context, link: String, packageName: String) {
     runCatching {
         Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
@@ -656,6 +727,7 @@ internal object MenuHomeScreenUiTestTags {
     const val PRIVACY_SUITE_HEADER = "$MENU_HOME_SCREEN:privacy_suite_header"
     const val PRIVACY_SUITE_ITEM = "$MENU_HOME_SCREEN:privacy_suite_item"
     const val LOGOUT_BUTTON = "$MENU_HOME_SCREEN:logout_button"
+    const val SWITCH_ACCOUNT_BUTTON = "$MENU_HOME_SCREEN:switch_account_button"
     const val BADGE = "$MENU_HOME_SCREEN:badge"
     const val AVATAR = "$MENU_HOME_SCREEN:avatar"
     const val OFFER_BANNER = "$MENU_HOME_SCREEN:offer_banner"

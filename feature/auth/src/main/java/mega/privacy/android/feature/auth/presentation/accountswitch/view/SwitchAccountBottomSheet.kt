@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,11 +47,13 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.image.MegaIcon
+import mega.android.core.ui.components.indicators.SmallInfiniteSpinnerIndicator
 import mega.android.core.ui.components.sheets.MegaModalBottomSheet
 import mega.android.core.ui.components.sheets.MegaModalBottomSheetBackground
 import mega.android.core.ui.components.surface.ColumnSurface
 import mega.android.core.ui.components.surface.RowSurface
 import mega.android.core.ui.components.surface.SurfaceColor
+import mega.android.core.ui.modifiers.shimmerEffect
 import mega.android.core.ui.preview.BooleanProvider
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
@@ -74,7 +78,11 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param accounts Accounts registered on this device.
  * @param currentAccountHandle Handle of the account currently signed in, or null if it is not
  * known yet. Edit mode is not available while it is null.
- * @param isSwitching True while a switch is in progress, disabling further selections.
+ * @param isLoading True while the accounts are loading. The sheet then shows placeholder rows
+ * instead of the accounts.
+ * @param switchingAccountHandle Handle of the account that the user is switching to, or null if
+ * no switch is in progress. The row of this account shows a progress indicator, and no row can
+ * be selected until the switch ends.
  * @param isRemoveAccountEnabled True if the user can remove accounts, showing the edit button.
  * @param onAccountSelected Called with the handle of the selected account.
  * @param onRemoveAccountClicked Called with the handle of the account whose remove button is
@@ -87,7 +95,8 @@ import mega.privacy.android.shared.resources.R as sharedR
 fun SwitchAccountBottomSheet(
     accounts: ImmutableList<RegisteredAccountItem>,
     currentAccountHandle: String?,
-    isSwitching: Boolean,
+    isLoading: Boolean,
+    switchingAccountHandle: String?,
     isRemoveAccountEnabled: Boolean,
     onAccountSelected: (handle: String) -> Unit,
     onRemoveAccountClicked: (handle: String) -> Unit,
@@ -97,9 +106,10 @@ fun SwitchAccountBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
 ) {
     var isEditMode by rememberSaveable { mutableStateOf(false) }
+    val isSwitching = switchingAccountHandle != null
     // Edit mode is not available without the current account handle, because the sheet cannot
     // identify the current account and would show a remove button for it.
-    val canEdit = isRemoveAccountEnabled && currentAccountHandle != null &&
+    val canEdit = !isLoading && isRemoveAccountEnabled && currentAccountHandle != null &&
             accounts.any { it.handle != currentAccountHandle }
     val isEditing = isEditMode && canEdit
 
@@ -128,15 +138,19 @@ fun SwitchAccountBottomSheet(
             )
         },
     ) {
-        SwitchAccountList(
-            accounts = accounts,
-            currentAccountHandle = currentAccountHandle,
-            isSwitching = isSwitching,
-            isEditing = isEditing,
-            onAccountSelected = onAccountSelected,
-            onRemoveAccountClicked = onRemoveAccountClicked,
-            onAddNewAccountClicked = onAddNewAccountClicked,
-        )
+        if (isLoading) {
+            SwitchAccountListLoading()
+        } else {
+            SwitchAccountList(
+                accounts = accounts,
+                currentAccountHandle = currentAccountHandle,
+                switchingAccountHandle = switchingAccountHandle,
+                isEditing = isEditing,
+                onAccountSelected = onAccountSelected,
+                onRemoveAccountClicked = onRemoveAccountClicked,
+                onAddNewAccountClicked = onAddNewAccountClicked,
+            )
+        }
     }
 }
 
@@ -195,12 +209,13 @@ internal fun SwitchAccountSheetToolbar(
 internal fun SwitchAccountList(
     accounts: ImmutableList<RegisteredAccountItem>,
     currentAccountHandle: String?,
-    isSwitching: Boolean,
+    switchingAccountHandle: String?,
     isEditing: Boolean,
     onAccountSelected: (handle: String) -> Unit,
     onRemoveAccountClicked: (handle: String) -> Unit,
     onAddNewAccountClicked: () -> Unit,
 ) {
+    val isSwitching = switchingAccountHandle != null
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -226,7 +241,13 @@ internal fun SwitchAccountList(
                     )
                 },
                 trailingElement = {
-                    if (isCurrentAccount) {
+                    if (item.handle == switchingAccountHandle) {
+                        SmallInfiniteSpinnerIndicator(
+                            modifier = Modifier.testTag(
+                                SwitchAccountBottomSheetTestTags.switchingProgress(item.handle)
+                            ),
+                        )
+                    } else if (isCurrentAccount) {
                         MegaIcon(
                             painter = rememberVectorPainter(IconPack.Medium.Thin.Outline.Check),
                             supportTint = SupportColor.Success,
@@ -268,6 +289,52 @@ internal fun SwitchAccountList(
                 )
             },
         )
+    }
+}
+
+/**
+ * Placeholder rows of the switch account sheet, shown while the accounts are loading.
+ */
+@Composable
+internal fun SwitchAccountListLoading() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+            .testTag(SwitchAccountBottomSheetTestTags.LOADING),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // The rows have no card background, because the shimmer draws with the Surface2 color
+        // and would not be visible on a Surface2 card.
+        repeat(LOADING_ROW_COUNT) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Spacer(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .shimmerEffect(shape = CircleShape)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(
+                        modifier = Modifier
+                            .width(140.dp)
+                            .height(14.dp)
+                            .shimmerEffect(shape = RoundedCornerShape(4.dp))
+                    )
+                    Spacer(
+                        modifier = Modifier
+                            .width(220.dp)
+                            .height(12.dp)
+                            .shimmerEffect(shape = RoundedCornerShape(4.dp))
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -352,6 +419,9 @@ private fun AccountSwitcherCard(
 
 private const val DISABLED_ALPHA = 0.4f
 
+// The number of placeholder rows in the loading state of the Figma design.
+private const val LOADING_ROW_COUNT = 4
+
 internal object SwitchAccountBottomSheetTestTags {
     private const val SWITCH_ACCOUNT_SHEET = "switch_account_bottom_sheet"
     const val SHEET = SWITCH_ACCOUNT_SHEET
@@ -360,9 +430,12 @@ internal object SwitchAccountBottomSheetTestTags {
     const val REMOVE_ACCOUNT = "$SWITCH_ACCOUNT_SHEET:remove_account"
     const val EDIT = "$SWITCH_ACCOUNT_SHEET:edit"
     const val CLOSE_EDIT = "$SWITCH_ACCOUNT_SHEET:close_edit"
+    const val LOADING = "$SWITCH_ACCOUNT_SHEET:loading"
+    const val SWITCHING_PROGRESS = "$SWITCH_ACCOUNT_SHEET:switching_progress"
 
     fun accountItem(handle: String) = "$ACCOUNT_ITEM:$handle"
     fun removeAccount(handle: String) = "$REMOVE_ACCOUNT:$handle"
+    fun switchingProgress(handle: String) = "$SWITCHING_PROGRESS:$handle"
 }
 
 // The avatar colors are user data, not theme colors, so the preview uses fixed values. The text
@@ -391,22 +464,9 @@ private fun SwitchAccountBottomSheetPreview(
                 onCloseEditClicked = {},
             )
             SwitchAccountList(
-                accounts = persistentListOf(
-                    RegisteredAccountItem(
-                        handle = "1",
-                        displayName = "John Doe",
-                        email = "john.doe@example.com",
-                        avatar = previewAvatar(text = "J", color = 0xFF00A382),
-                    ),
-                    RegisteredAccountItem(
-                        handle = "2",
-                        displayName = "Frank",
-                        email = "frank@example.com",
-                        avatar = previewAvatar(text = "F", color = 0xFFF288C7),
-                    ),
-                ),
+                accounts = previewAccounts,
                 currentAccountHandle = "1",
-                isSwitching = false,
+                switchingAccountHandle = null,
                 isEditing = isEditMode,
                 onAccountSelected = {},
                 onRemoveAccountClicked = {},
@@ -415,3 +475,60 @@ private fun SwitchAccountBottomSheetPreview(
         }
     }
 }
+
+@CombinedThemePreviews
+@Composable
+private fun SwitchAccountBottomSheetLoadingPreview() {
+    AndroidThemeForPreviews {
+        ColumnSurface(surfaceColor = SurfaceColor.Surface1) {
+            SwitchAccountSheetToolbar(
+                isEditMode = false,
+                canEdit = false,
+                enabled = true,
+                onEditClicked = {},
+                onCloseEditClicked = {},
+            )
+            SwitchAccountListLoading()
+        }
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun SwitchAccountBottomSheetSwitchingPreview() {
+    AndroidThemeForPreviews {
+        ColumnSurface(surfaceColor = SurfaceColor.Surface1) {
+            SwitchAccountSheetToolbar(
+                isEditMode = false,
+                canEdit = true,
+                enabled = false,
+                onEditClicked = {},
+                onCloseEditClicked = {},
+            )
+            SwitchAccountList(
+                accounts = previewAccounts,
+                currentAccountHandle = "1",
+                switchingAccountHandle = "2",
+                isEditing = false,
+                onAccountSelected = {},
+                onRemoveAccountClicked = {},
+                onAddNewAccountClicked = {},
+            )
+        }
+    }
+}
+
+private val previewAccounts = persistentListOf(
+    RegisteredAccountItem(
+        handle = "1",
+        displayName = "John Doe",
+        email = "john.doe@example.com",
+        avatar = previewAvatar(text = "J", color = 0xFF00A382),
+    ),
+    RegisteredAccountItem(
+        handle = "2",
+        displayName = "Frank",
+        email = "frank@example.com",
+        avatar = previewAvatar(text = "F", color = 0xFFF288C7),
+    ),
+)

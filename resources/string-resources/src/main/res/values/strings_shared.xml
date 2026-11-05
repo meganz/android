@@ -4905,6 +4905,8 @@
     <string name="edit_profile_enter_last_name_error">Enter your last name</string>
     <!-- General “Edit” label, also used as the screen reader text of an edit action such as a pen icon -->
     <string name="general_edit">Edit</string>
+    <!-- Menu button above "Log out". It opens the list of the accounts on this device, so that the user can switch accounts without logging out. -->
+    <string name="switch_account_menu_button">Switch account</string>
     <!-- Option that adds another account to the account switcher, so that the user can switch to it. A tap on it opens the login screen. -->
     <string name="switch_account_sheet_add_new_account_title">Add new account</string>
     <!-- Subtitle of the option that adds another account to the account switcher. It tells the user that the account switcher can hold only one free account. -->

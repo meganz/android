@@ -17,6 +17,14 @@ enum class AppFeatures(override val description: String, private val defaultValu
     Feature {
 
     /**
+     * Switching between the accounts registered on this device without logging out.
+     */
+    MultiAccountSwitch(
+        "Show the switch account button in Menu, to switch between accounts without logging out",
+        false,
+    ),
+
+    /**
      * Enable compose implementation of the edit profile screen
      */
     EditProfileComposeUI(
