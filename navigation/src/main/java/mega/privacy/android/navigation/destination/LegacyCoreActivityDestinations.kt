@@ -379,13 +379,6 @@ data class LegacyZipBrowserNavKey(
 data object LegacyExportRecoveryKeyNavKey : NavKey
 
 @Serializable
-data class LegacyFolderLinkNavKey(
-    val uriString: String?,
-) : NoSessionNavKey.Optional {
-    override fun toString() = "LegacyFolderLinkNavKey()"
-}
-
-@Serializable
 data class AlbumContentPreviewNavKey(
     val albumId: Long?,
     val photoId: Long,

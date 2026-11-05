@@ -148,7 +148,6 @@ class NavKeyToStringTest {
             siblingPaths = listOf(SENSITIVE),
         ),
         ZipSearchNavKey(zipFilePath = SENSITIVE, entryPath = SENSITIVE),
-        LegacyFolderLinkNavKey(uriString = SENSITIVE),
         AlbumContentPreviewNavKey(
             albumId = 1L,
             photoId = 2L,

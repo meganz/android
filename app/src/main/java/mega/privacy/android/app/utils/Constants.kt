@@ -97,7 +97,6 @@ object Constants {
     const val TAKEDOWN_URL: String = "https://mega.io/takedown"
     const val TERMS_OF_SERVICE_URL: String = "https://mega.io/terms"
     const val HELP_CENTRE_HOME_URL: String = "https://help.mega.io"
-    const val ACTION_OPEN_MEGA_FOLDER_LINK: String = "OPEN_MEGA_FOLDER_LINK"
     const val ACTION_IMPORT_LINK_FETCH_NODES: String = "IMPORT_LINK_FETCH_NODES"
     const val ACTION_FILE_EXPLORER_UPLOAD: String = "FILE_EXPLORER_UPLOAD"
     const val ACTION_EXPLORE_ZIP: String = "EXPLORE_ZIP"
@@ -125,8 +124,6 @@ object Constants {
         "ACTION_INCOMING_SHARED_FOLDER_NOTIFICATION"
     const val ACTION_OPEN_HANDLE_NODE: String = "ACTION_OPEN_HANDLE_NODE"
     const val ACTION_OPEN_FILE_LINK_ROOT_NODES_NULL: String = "ACTION_OPEN_FILE_LINK_ROOTNODES_NULL"
-    const val ACTION_OPEN_FOLDER_LINK_ROOT_NODES_NULL: String =
-        "ACTION_OPEN_FOLDER_LINK_ROOTNODES_NULL"
     const val ACTION_SHOW_SETTINGS: String = "ACTION_SHOW_SETTINGS"
     const val ACTION_PRE_OVER_QUOTA_STORAGE: String = "PRE_OVERQUOTA_STORAGE"
     const val ACTION_LOG_IN: String = "ACTION_LOG_IN"

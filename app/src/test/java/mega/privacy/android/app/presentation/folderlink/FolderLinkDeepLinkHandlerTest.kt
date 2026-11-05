@@ -25,7 +25,7 @@ class FolderLinkDeepLinkHandlerTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `test that FolderLinkNavKey is returned when FolderLinkRevamp regex matches`(
+    fun `test that FolderLinkNavKey is returned when folder link regex matches`(
         isLoggedIn: Boolean,
     ) = runTest {
         val uriString = "https://mega.co/folder"
