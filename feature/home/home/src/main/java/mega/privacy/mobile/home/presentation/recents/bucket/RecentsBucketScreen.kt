@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.palm.composestateevents.EventEffect
+import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
@@ -57,6 +58,7 @@ import mega.privacy.android.shared.nodes.selection.NodeSelection
 import mega.privacy.android.shared.nodes.selection.rememberNodeSelection
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.RecentsBucketScreenEvent
+import mega.privacy.mobile.home.presentation.home.rememberNoConnectionSnackbar
 import mega.privacy.mobile.home.presentation.recents.bucket.model.RecentsBucketUiState
 import mega.privacy.mobile.home.presentation.recents.bucket.view.RECENTS_LIST_LOADING_TEST_TAG
 import mega.privacy.mobile.home.presentation.recents.bucket.view.RECENTS_MEDIA_GRID_LOADING_TEST_TAG
@@ -97,6 +99,7 @@ fun RecentsBucketScreen(
     var openedFileNode by remember { mutableStateOf<TypedFileNode?>(null) }
     val listState = rememberLazyListState()
     val snackbarQueue = rememberSnackBarQueue()
+    val showNoConnectionSnackbar = rememberNoConnectionSnackbar()
 
     LaunchedOnceEffect {
         Analytics.tracker.trackEvent(RecentsBucketScreenEvent)
@@ -146,7 +149,13 @@ fun RecentsBucketScreen(
                 if (selection.isInSelectionMode) {
                     selection.toggle(node.id)
                 } else if (node is TypedFileNode) {
-                    openedFileNode = node
+                    // A file that is not saved for offline has no local copy, so opening it
+                    // needs a connection.
+                    if (uiState.isOfflineMode && !node.isAvailableOffline) {
+                        showNoConnectionSnackbar()
+                    } else {
+                        openedFileNode = node
+                    }
                 }
             },
             onMenuClick = {

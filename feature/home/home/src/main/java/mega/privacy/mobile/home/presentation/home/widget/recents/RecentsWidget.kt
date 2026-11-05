@@ -108,7 +108,13 @@ class RecentsWidget @Inject constructor() : HomeWidget {
             uiState = uiState,
             modifier = modifier,
             onFileClicked = { node, source ->
-                openedFileNode = node to source
+                // A file that is not saved for offline has no local copy, so opening it needs a
+                // connection.
+                if (uiState.isOfflineMode && !node.isAvailableOffline) {
+                    showNoConnectionSnackbar()
+                } else {
+                    openedFileNode = node to source
+                }
             },
             onMenuClicked = { node, source ->
                 navigationHandler.navigate(

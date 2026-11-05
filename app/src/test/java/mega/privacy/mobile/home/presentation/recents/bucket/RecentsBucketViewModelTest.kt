@@ -22,6 +22,7 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.recentactions.GetRecentActionBucketByIdUseCase
@@ -58,6 +59,7 @@ class RecentsBucketViewModelTest {
     private val monitorHiddenNodesEnabledUseCase = mock<MonitorHiddenNodesEnabledUseCase>()
     private val monitorShowHiddenItemsUseCase = mock<MonitorShowHiddenItemsUseCase>()
     private val monitorNodeUpdatesByIdUseCase = mock<MonitorNodeUpdatesByIdUseCase>()
+    private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
 
     private val testIdentifier = "test_bucket_identifier"
     private val testNodeSourceType = NodeSourceType.CLOUD_DRIVE
@@ -74,11 +76,13 @@ class RecentsBucketViewModelTest {
             recentsParentFolderNameMapper,
             monitorHiddenNodesEnabledUseCase,
             monitorShowHiddenItemsUseCase,
-            monitorNodeUpdatesByIdUseCase
+            monitorNodeUpdatesByIdUseCase,
+            monitorOfflineModeUseCase
         )
         whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
         whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
         whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(flowOf())
+        whenever(monitorOfflineModeUseCase()).thenReturn(flowOf(false))
     }
 
     private fun initViewModel(
@@ -100,6 +104,7 @@ class RecentsBucketViewModelTest {
             monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
             monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
+            monitorOfflineModeUseCase = monitorOfflineModeUseCase,
             nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
         )
     }
@@ -133,6 +138,20 @@ class RecentsBucketViewModelTest {
         Arguments.of(NodeSourceType.OUTGOING_SHARES, true),
         Arguments.of(NodeSourceType.LINKS, true),
     )
+
+    @Test
+    fun `test that uiState emits offline mode when offline mode is active`() = runTest {
+        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(null)
+        whenever(monitorOfflineModeUseCase()).thenReturn(flowOf(true))
+
+        initViewModel()
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().isOfflineMode).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `test that initial state has isLoading true`() = runTest {

@@ -47,6 +47,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ViewedLinksViewAllButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ViewedLinksWidgetFileLinkItemSelectedEvent
 import mega.privacy.mobile.analytics.event.ViewedLinksWidgetFolderLinkItemSelectedEvent
+import mega.privacy.mobile.home.presentation.home.rememberNoConnectionSnackbar
 import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetEmptyView
 import mega.privacy.mobile.home.presentation.home.widget.common.HomeWidgetHeader
 import mega.privacy.mobile.home.presentation.home.widget.viewedlinks.ViewedLinksViewModel.Companion.MAX_PREVIEW_COUNT
@@ -79,6 +80,7 @@ class ViewedLinksWidget @Inject constructor() : HomeWidget {
             hiltViewModel<NodeOptionsActionViewModel, NodeOptionsActionViewModel.Factory>(
                 creationCallback = { it.create(NodeSourceType.FOLDER_LINK) }
             )
+        val showNoConnectionSnackbar = rememberNoConnectionSnackbar()
 
         HandleNodeOptionsActionResult(
             nodeOptionsActionViewModel = nodeOptionsActionViewModel,
@@ -91,10 +93,18 @@ class ViewedLinksWidget @Inject constructor() : HomeWidget {
             isOfflineMode = uiState.isOfflineMode,
             modifier = modifier,
             onFolderLinkClicked = { link ->
-                navigationHandler.navigate(FolderLinkNavKey(link))
+                if (uiState.isOfflineMode) {
+                    showNoConnectionSnackbar()
+                } else {
+                    navigationHandler.navigate(FolderLinkNavKey(link))
+                }
             },
             onFileLinkClicked = { link ->
-                navigationHandler.navigate(FileLinkNavKey(link))
+                if (uiState.isOfflineMode) {
+                    showNoConnectionSnackbar()
+                } else {
+                    navigationHandler.navigate(FileLinkNavKey(link))
+                }
             },
             onViewAllClicked = {
                 navigationHandler.navigate(ViewedLinksScreenNavKey)
