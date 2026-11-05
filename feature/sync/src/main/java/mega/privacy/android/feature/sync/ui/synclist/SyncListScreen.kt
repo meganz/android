@@ -34,7 +34,6 @@ import kotlinx.collections.immutable.persistentListOf
 import androidx.lifecycle.Lifecycle
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import mega.android.core.ui.components.MegaScaffold
-import mega.android.core.ui.components.banner.InlineWarningBanner
 import mega.android.core.ui.components.chip.MegaChip
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
@@ -53,6 +52,7 @@ import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIs
 import mega.privacy.android.feature.sync.ui.synclist.folders.TEST_TAG_SYNC_LIST_SCREEN_FAB
 import mega.privacy.android.feature.sync.ui.synclist.solvedissues.SyncSolvedIssuesState
 import mega.privacy.android.feature.sync.ui.views.SyncNotificationWarningBanner
+import mega.privacy.android.feature.sync.ui.views.SyncPauseReasonBanner
 import mega.privacy.android.feature.sync.ui.views.SyncPermissionWarningBanner
 import mega.privacy.android.feature.sync.ui.views.SyncStorageQuotaExceedWarning
 import mega.privacy.android.icon.pack.R as iconPackR
@@ -88,7 +88,6 @@ internal fun SyncListScreen(
     actions: List<MenuAction>,
     onActionPressed: (MenuAction) -> Unit,
     onOpenUpgradeAccountClicked: () -> Unit,
-    onDismissNotification: () -> Unit,
     onSyncRefresh: () -> Unit,
     title: String,
     chipContent: @Composable (chip: SyncChip, onIssuesInfoClicked: () -> Unit) -> Unit,
@@ -146,7 +145,6 @@ internal fun SyncListScreen(
                 stalledIssuesCount = stalledIssuesCount,
                 syncPermissionsManager = syncPermissionsManager,
                 onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
-                onDismissNotification = onDismissNotification,
                 onSyncRefresh = onSyncRefresh,
                 selectedChip = selectedChip,
                 chipContent = chipContent,
@@ -170,7 +168,6 @@ internal fun SyncListTabContent(
     stalledIssuesCount: Int,
     syncPermissionsManager: SyncPermissionsManager,
     onOpenUpgradeAccountClicked: () -> Unit,
-    onDismissNotification: () -> Unit,
     onSyncRefresh: () -> Unit,
     chipContent: @Composable (chip: SyncChip, onIssuesInfoClicked: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
@@ -188,7 +185,6 @@ internal fun SyncListTabContent(
         stalledIssuesCount = stalledIssuesCount,
         syncPermissionsManager = syncPermissionsManager,
         onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
-        onDismissNotification = onDismissNotification,
         onSyncRefresh = onSyncRefresh,
         selectedChip = selectedChip,
         chipContent = chipContent,
@@ -278,7 +274,6 @@ private fun SyncListContent(
     stalledIssuesCount: Int,
     syncPermissionsManager: SyncPermissionsManager,
     onOpenUpgradeAccountClicked: () -> Unit,
-    onDismissNotification: () -> Unit,
     onSyncRefresh: () -> Unit,
     chipContent: @Composable (chip: SyncChip, onIssuesInfoClicked: () -> Unit) -> Unit,
     selectedChip: SyncChip = SYNC_FOLDERS,
@@ -297,17 +292,8 @@ private fun SyncListContent(
                 syncPermissionsManager = syncPermissionsManager,
                 isDisableBatteryOptimizationEnabled = syncFoldersUiState.isDisableBatteryOptimizationEnabled
             )
-            SyncNotificationWarningBanner(
-                syncNotificationState,
-                onDismissNotification = onDismissNotification,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-            if (syncFoldersUiState.syncUiItems.isNotEmpty() && syncFoldersUiState.isLowBatteryLevel) {
-                InlineWarningBanner(
-                    body = stringResource(id = sharedR.string.general_message_sync_paused_low_battery_level),
-                    showCancelButton = false,
-                )
-            }
+            SyncNotificationWarningBanner(syncNotificationState)
+            syncFoldersUiState.shownSyncPauseReason?.let { SyncPauseReasonBanner(reason = it) }
         }
         if (!syncFoldersUiState.isSyncProgressEnabled &&
             (checkedChip != SYNC_FOLDERS || syncStalledIssuesState.stalledIssues.isNotEmpty() || syncSolvedIssuesState.solvedIssues.isNotEmpty())
@@ -395,7 +381,6 @@ private fun SyncListTabContentPreview() {
             stalledIssuesCount = 0,
             syncPermissionsManager = SyncPermissionsManager(LocalContext.current),
             onOpenUpgradeAccountClicked = {},
-            onDismissNotification = {},
             onSyncRefresh = {},
             chipContent = { _, _ -> },
         )

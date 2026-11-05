@@ -29,30 +29,12 @@ class SyncIssueNotificationViewModel @Inject constructor(
                 Timber.e(it)
             }.collect { notificationType ->
                 val notificationMessage =
-                    if (notificationType == SyncNotificationType.NOT_CONNECTED_TO_WIFI
-                        || notificationType == SyncNotificationType.CHANGE_SYNC_ROOT
-                    ) runCatching {
+                    if (notificationType == SyncNotificationType.CHANGE_SYNC_ROOT) runCatching {
                         getSyncIssueNotificationByTypeUseCase(
                             notificationType
                         )
                     }.getOrNull() else null
-                _state.update {
-                    it.copy(
-                        displayNotification = notificationMessage,
-                        syncNotificationType = notificationType
-                    )
-                }
-            }
-        }
-    }
-
-    fun dismissNotification() {
-        viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    displayNotification = null,
-                    syncNotificationType = null
-                )
+                _state.update { it.copy(displayNotification = notificationMessage) }
             }
         }
     }

@@ -12,6 +12,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
 import mega.privacy.android.feature.sync.ui.SyncMonitorState
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
@@ -65,8 +66,54 @@ class SyncListContentScreenshotTest {
                 syncFoldersUiState = SyncFoldersUiState(
                     syncUiItems = syncItems,
                     isLowBatteryLevel = true,
+                    syncPauseReason = SyncPauseReason.LowBattery,
                 ),
                 chipContent = { SyncFoldersChipContent(isLowBatteryLevel = true) },
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SyncListTabNotCharging() {
+        AndroidThemeForPreviews {
+            SyncListTabHost(
+                syncFoldersUiState = SyncFoldersUiState(
+                    syncUiItems = syncItems,
+                    syncPauseReason = SyncPauseReason.NotCharging,
+                ),
+                chipContent = { SyncFoldersChipContent() },
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SyncListTabNoWifi() {
+        AndroidThemeForPreviews {
+            SyncListTabHost(
+                syncFoldersUiState = SyncFoldersUiState(
+                    syncUiItems = syncItems,
+                    syncPauseReason = SyncPauseReason.NoWifi,
+                ),
+                chipContent = { SyncFoldersChipContent() },
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SyncListTabBatterySaver() {
+        AndroidThemeForPreviews {
+            SyncListTabHost(
+                syncFoldersUiState = SyncFoldersUiState(
+                    syncUiItems = syncItems,
+                    syncPauseReason = SyncPauseReason.BatterySaver,
+                ),
+                chipContent = { SyncFoldersChipContent() },
             )
         }
     }
@@ -96,7 +143,6 @@ class SyncListContentScreenshotTest {
                 stalledIssuesCount = 0,
                 syncPermissionsManager = SyncPermissionsManager(LocalContext.current),
                 onOpenUpgradeAccountClicked = {},
-                onDismissNotification = {},
                 onSyncRefresh = {},
                 fabState = fabState,
                 chipContent = { _, _ -> chipContent() },

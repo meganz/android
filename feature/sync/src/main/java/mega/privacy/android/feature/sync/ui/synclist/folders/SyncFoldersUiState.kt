@@ -29,8 +29,14 @@ internal data class SyncFoldersUiState(
     val cardProgress: ImmutableMap<Long, SyncCardProgress> = persistentMapOf(),
     val isSyncProgressEnabled: Boolean = false,
 ) {
-    val isWarningBannerDisplayed =
-        (syncUiItems.isNotEmpty() && isLowBatteryLevel) || isStorageOverQuota
+    /**
+     * The pause reason that the sync list shows in a banner, or null. The pause conditions apply
+     * to SDK syncs only, so a list with only Camera Uploads or Media Uploads cards shows no banner.
+     */
+    val shownSyncPauseReason: SyncPauseReason? =
+        syncPauseReason.takeIf { syncUiItems.any { it.isSdkSync() } }
+
+    val isWarningBannerDisplayed = shownSyncPauseReason != null || isStorageOverQuota
 
     /** The card progress that the cards may draw. It is empty while the flag is off. */
     val visibleCardProgress: ImmutableMap<Long, SyncCardProgress>
@@ -43,6 +49,7 @@ internal data class SyncFoldersUiState(
  * keeps that true if the SDK list ever includes such a backup.
  */
 internal fun Map<Long, SyncCardProgress>.progressOf(sync: SyncUiItem): SyncCardProgress? =
-    this[sync.id].takeIf {
-        sync.syncType == SyncType.TYPE_TWOWAY || sync.syncType == SyncType.TYPE_BACKUP
-    }
+    this[sync.id].takeIf { sync.isSdkSync() }
+
+private fun SyncUiItem.isSdkSync() =
+    syncType == SyncType.TYPE_TWOWAY || syncType == SyncType.TYPE_BACKUP

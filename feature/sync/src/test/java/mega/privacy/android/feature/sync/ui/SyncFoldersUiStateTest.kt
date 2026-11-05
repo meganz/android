@@ -7,6 +7,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardStatus
@@ -76,6 +77,58 @@ internal class SyncFoldersUiStateTest {
         val cardProgress = mapOf(OTHER_SYNC_ID to progress())
 
         assertThat(cardProgress.progressOf(syncUiItem(SYNC_ID, SyncType.TYPE_TWOWAY))).isNull()
+    }
+
+    @Test
+    fun `test that shownSyncPauseReason returns the pause reason when the list has a sync or backup`() {
+        listOf(SyncType.TYPE_TWOWAY, SyncType.TYPE_BACKUP).forEach { type ->
+            val underTest = SyncFoldersUiState(
+                syncUiItems = persistentListOf(
+                    syncUiItem(OTHER_SYNC_ID, SyncType.TYPE_CAMERA_UPLOADS),
+                    syncUiItem(SYNC_ID, type),
+                ),
+                syncPauseReason = SyncPauseReason.NotCharging,
+            )
+
+            assertWithMessage("type $type").that(underTest.shownSyncPauseReason)
+                .isEqualTo(SyncPauseReason.NotCharging)
+            assertWithMessage("type $type").that(underTest.isWarningBannerDisplayed).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that shownSyncPauseReason is null when the list has only camera or media uploads`() {
+        val underTest = SyncFoldersUiState(
+            syncUiItems = persistentListOf(
+                syncUiItem(SYNC_ID, SyncType.TYPE_CAMERA_UPLOADS),
+                syncUiItem(OTHER_SYNC_ID, SyncType.TYPE_MEDIA_UPLOADS),
+            ),
+            syncPauseReason = SyncPauseReason.NoWifi,
+        )
+
+        assertThat(underTest.shownSyncPauseReason).isNull()
+        assertThat(underTest.isWarningBannerDisplayed).isFalse()
+    }
+
+    @Test
+    fun `test that shownSyncPauseReason is null when there is no pause reason`() {
+        val underTest = SyncFoldersUiState(
+            syncUiItems = persistentListOf(syncUiItem(SYNC_ID, SyncType.TYPE_TWOWAY)),
+            syncPauseReason = null,
+        )
+
+        assertThat(underTest.shownSyncPauseReason).isNull()
+        assertThat(underTest.isWarningBannerDisplayed).isFalse()
+    }
+
+    @Test
+    fun `test that isWarningBannerDisplayed is true when the storage is over quota`() {
+        val underTest = SyncFoldersUiState(
+            syncUiItems = persistentListOf(),
+            isStorageOverQuota = true,
+        )
+
+        assertThat(underTest.isWarningBannerDisplayed).isTrue()
     }
 
     private fun syncUiItem(id: Long, type: SyncType) = SyncUiItem(

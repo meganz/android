@@ -167,7 +167,6 @@ internal fun SyncListRoute(
             stalledIssuesCount = state.stalledIssuesCount,
             syncPermissionsManager = syncPermissionsManager,
             onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
-            onDismissNotification = syncIssueNotificationViewModel::dismissNotification,
             onSyncRefresh = syncFoldersViewModel::onSyncRefresh,
             chipContent = chipContent,
             fabState = fabState,
@@ -190,7 +189,6 @@ internal fun SyncListRoute(
                 }
             },
             onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
-            onDismissNotification = syncIssueNotificationViewModel::dismissNotification,
             onSyncRefresh = syncFoldersViewModel::onSyncRefresh,
             title = state.deviceName,
             chipContent = chipContent,
