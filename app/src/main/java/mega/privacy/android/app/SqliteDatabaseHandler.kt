@@ -490,9 +490,6 @@ class SqliteDatabaseHandler @Inject constructor(
         getStringValue(tableName, columnName, defaultValue.toString())?.toBooleanStrictOrNull()
             ?: defaultValue
 
-    override fun setStorageAskAlways(storageAskAlways: Boolean) {
-        setStringValue(TABLE_PREFERENCES, KEY_STORAGE_ASK_ALWAYS, storageAskAlways.toString())
-    }
     /**
      * Gets the flag which indicates if should ask the user about set the current path as default download location.
      *

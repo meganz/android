@@ -370,6 +370,7 @@ class VideoPlayerViewModelV2Test {
             isNodeInRubbishBinUseCase = isNodeInRubbishBinUseCase,
             isNodeInRubbishOrDeletedUseCase = isNodeInRubbishOrDeletedUseCase,
             snackbarEventQueue = snackbarEventQueue,
+            getDownloadLocationOrDefaultUseCase = mock(),
             isNodeInBackupsNodeUseCase = isNodeInBackupsNodeUseCase,
             isNodeInCloudDriveUseCase = isNodeInCloudDriveUseCase,
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,

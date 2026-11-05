@@ -41,6 +41,7 @@ private const val EXTENDED_ACCOUNT_DETAILS_TIMESTAMP = "EXTENDED_ACCOUNT_DETAILS
 private const val SHOW_COPYRIGHT = "SHOW_COPYRIGHT"
 private const val TRANSFERS_PAUSED = "TRANSFERS_PAUSED"
 private const val ASK_BEFORE_LARGE_DOWNLOADS = "ASK_BEFORE_LARGE_DOWNLOADS"
+private const val ASK_FOR_DOWNLOAD_LOCATION = "ASK_FOR_DOWNLOAD_LOCATION"
 
 private val Context.accountPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = accountPreferenceFileName,
@@ -75,6 +76,7 @@ class AccountPreferencesDataStore @Inject constructor(
     private val showCopyrightKey = booleanPreferencesKey(SHOW_COPYRIGHT)
     private val transfersPausedKey = booleanPreferencesKey(TRANSFERS_PAUSED)
     private val askBeforeLargeDownloadsKey = booleanPreferencesKey(ASK_BEFORE_LARGE_DOWNLOADS)
+    private val askForDownloadLocationKey = booleanPreferencesKey(ASK_FOR_DOWNLOAD_LOCATION)
 
     override suspend fun setDisplay2FADialog(show2FA: Boolean) {
         context.accountPreferencesDataStore.edit {
@@ -237,6 +239,19 @@ class AccountPreferencesDataStore @Inject constructor(
         withContext(ioDispatcher) {
             context.accountPreferencesDataStore.edit {
                 it[askBeforeLargeDownloadsKey] = askForConfirmation
+            }
+        }
+    }
+
+    override suspend fun isAskForDownloadLocation(): Boolean? =
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.monitor(askForDownloadLocationKey).firstOrNull()
+        }
+
+    override suspend fun setAskForDownloadLocation(askForDownloadLocation: Boolean) {
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.edit {
+                it[askForDownloadLocationKey] = askForDownloadLocation
             }
         }
     }

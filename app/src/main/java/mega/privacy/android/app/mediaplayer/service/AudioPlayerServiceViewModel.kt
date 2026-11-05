@@ -66,7 +66,6 @@ import mega.privacy.android.app.utils.Constants.RECENTS_BUCKET_ADAPTER
 import mega.privacy.android.app.utils.Constants.SEARCH_BY_ADAPTER
 import mega.privacy.android.app.utils.Constants.ZIP_ADAPTER
 import mega.privacy.android.app.utils.FileUtil.JPG_EXTENSION
-import mega.privacy.android.app.utils.FileUtil.getDownloadLocation
 import mega.privacy.android.app.utils.FileUtil.getUriForFile
 import mega.privacy.android.app.utils.FileUtil.isFileAvailable
 import mega.privacy.android.app.utils.MegaNodeUtil.isInRootLinksLevel
@@ -132,6 +131,7 @@ import mega.privacy.android.domain.usecase.offline.GetOfflineNodeInformationById
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetThumbnailUseCase
 import mega.privacy.android.domain.usecase.transfers.MonitorTransferEventsUseCase
+import mega.privacy.android.domain.usecase.transfers.downloads.GetDownloadLocationOrDefaultUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.BroadcastTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorTransferOverQuotaUseCase
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER
@@ -213,6 +213,7 @@ class AudioPlayerServiceViewModel @Inject constructor(
     monitorAudioBackgroundPlayEnabledUseCase: MonitorAudioBackgroundPlayEnabledUseCase,
     monitorAudioShuffleEnabledUseCase: MonitorAudioShuffleEnabledUseCase,
     monitorAudioRepeatModeUseCase: MonitorAudioRepeatModeUseCase,
+    private val getDownloadLocationOrDefaultUseCase: GetDownloadLocationOrDefaultUseCase,
 ) : AudioPlayerServiceViewModelGateway, ExposedShuffleOrder.ShuffleChangeListener,
     SearchCallback.Data {
     private var backgroundPlayEnabled = monitorAudioBackgroundPlayEnabledUseCase().stateIn(
@@ -1548,8 +1549,8 @@ class AudioPlayerServiceViewModel @Inject constructor(
                             && fingerprint == getFingerprintUseCase(localPath)))
         }
 
-    private fun isOnMegaDownloads(node: TypedFileNode): Boolean =
-        File(getDownloadLocation(context), node.name).let { file ->
+    private suspend fun isOnMegaDownloads(node: TypedFileNode): Boolean =
+        File(getDownloadLocationOrDefaultUseCase(), node.name).let { file ->
             isFileAvailable(file) && file.length() == node.size
         }
 

@@ -122,18 +122,12 @@ interface MegaLocalStorageGateway {
     suspend fun getDownloadLocation(): String?
 
     /**
-     * Get always ask for storage download location value
+     * Get always ask for storage download location value.
+     * Only read to migrate the value to AccountPreferencesGateway.
      *
      * @return isStorageAskAlways as [Boolean]
      */
     suspend fun isAskForDownloadLocation(): Boolean
-
-    /**
-     * Set to always ask for storage download location
-     *
-     * @param isStorageAskAlways
-     */
-    suspend fun setAskForDownloadLocation(isStorageAskAlways: Boolean)
 
     /**
      * @return if should ask the user about set the download location as default

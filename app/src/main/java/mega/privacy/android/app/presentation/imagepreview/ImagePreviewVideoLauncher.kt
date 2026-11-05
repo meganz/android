@@ -15,6 +15,7 @@ import mega.privacy.android.domain.usecase.node.AddImageTypeUseCase
 import mega.privacy.android.domain.usecase.node.GetAlbumLinkNodeContentUriUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderLinkNodeContentUriUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.transfers.downloads.GetDownloadLocationOrDefaultUseCase
 import mega.privacy.android.navigation.MegaNavigator
 import nz.mega.sdk.MegaNode
 import timber.log.Timber
@@ -33,6 +34,7 @@ class ImagePreviewVideoLauncher @Inject constructor(
     private val getNodeContentUriUseCase: GetNodeContentUriUseCase,
     private val getFileTypeInfoUseCase: GetFileTypeInfoUseCase,
     private val megaNavigator: MegaNavigator,
+    private val getDownloadLocationOrDefaultUseCase: GetDownloadLocationOrDefaultUseCase,
     @ApplicationContext private val context: Context,
 ) {
 
@@ -139,7 +141,7 @@ class ImagePreviewVideoLauncher @Inject constructor(
         node: MegaNode,
     ): String? {
         val localPath = FileUtil.getLocalFile(node)
-        return File(FileUtil.getDownloadLocation(context), node.name).let { file ->
+        return File(getDownloadLocationOrDefaultUseCase(), node.name).let { file ->
             if (localPath != null && ((FileUtil.isFileAvailable(file) && file.length() == node.size)
                         || (node.fingerprint == getFingerprintUseCase(localPath)))
             ) {

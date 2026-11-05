@@ -8,7 +8,6 @@ import static mega.privacy.android.app.utils.Constants.TYPE_TEXT_PLAIN;
 import static mega.privacy.android.app.utils.OfflineUtils.getOfflineFile;
 import static mega.privacy.android.app.utils.TimeUtils.formatLongDateTime;
 import static mega.privacy.android.app.utils.Util.getSizeString;
-import static mega.privacy.android.app.utils.Util.isAndroid11OrUpper;
 import static mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER;
 import static nz.mega.sdk.MegaChatApiJava.MEGACHAT_INVALID_HANDLE;
 
@@ -36,14 +35,10 @@ import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.List;
 
-import dagger.hilt.android.EntryPointAccessors;
 import mega.privacy.android.app.MegaOffline;
 import mega.privacy.android.app.MimeTypeList;
 import mega.privacy.android.app.R;
-import mega.privacy.android.app.di.DatabaseHandlerEntryPoint;
 import mega.privacy.android.app.interfaces.SnackbarShower;
-import mega.privacy.android.data.database.DatabaseHandler;
-import mega.privacy.android.data.model.MegaPreferences;
 import nz.mega.sdk.MegaApiJava;
 import nz.mega.sdk.MegaNode;
 import timber.log.Timber;
@@ -87,12 +82,6 @@ public class FileUtil {
 
     public static boolean isInternalIntent(MegaNode node) {
         return !MimeTypeList.typeForName(node.getName()).isVideoNotSupported() && !MimeTypeList.typeForName(node.getName()).isAudioNotSupported();
-    }
-
-    private static boolean isOnMegaDownloads(MegaNode node, Context context) {
-        File f = new File(getDownloadLocation(context), node.getName());
-
-        return isFileAvailable(f) && f.length() == node.getSize();
     }
 
     public static boolean setLocalIntentParams(Context context, MegaOffline offline, Intent intent,
@@ -408,29 +397,6 @@ public class FileUtil {
         // Using cache to save the files for previewing
         File downloadsDir = context.getExternalCacheDir();
         return downloadsDir != null ? downloadsDir : context.getCacheDir();
-    }
-
-    public static String getDownloadLocation(Context context) {
-        if (isAndroid11OrUpper()) {
-            File file = buildDefaultDownloadDir(applicationContext);
-            file.mkdirs();
-            return file.getAbsolutePath();
-        }
-
-        DatabaseHandler dbH = EntryPointAccessors.fromApplication(
-                context,
-                DatabaseHandlerEntryPoint.class).getDbH();
-        MegaPreferences prefs = dbH.getPreferences();
-
-        if (prefs != null
-                && prefs.getStorageAskAlways() != null
-                && !Boolean.parseBoolean(prefs.getStorageAskAlways())
-                && prefs.getStorageDownloadLocation() != null
-                && prefs.getStorageDownloadLocation().compareTo("") != 0) {
-            return prefs.getStorageDownloadLocation();
-        }
-
-        return buildDefaultDownloadDir(applicationContext).getAbsolutePath();
     }
 
     public static boolean isFileAvailable(File file) {

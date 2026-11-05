@@ -1,12 +1,10 @@
 package mega.privacy.android.app.presentation.documentsection
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -52,6 +50,7 @@ import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.offline.MonitorOfflineNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.rubbishbin.GetRubbishBinFolderUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.transfers.downloads.GetDownloadLocationOrDefaultUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.navigation.ExtraConstant
@@ -87,7 +86,7 @@ class DocumentSectionViewModel @Inject constructor(
     private val checkNodeCanBeMovedToTargetNode: CheckNodeCanBeMovedToTargetNode,
     private val getRubbishBinFolderUseCase: GetRubbishBinFolderUseCase,
     private val getNodeAccessUseCase: GetNodeAccessUseCase,
-    @ApplicationContext private val context: Context,
+    private val getDownloadLocationOrDefaultUseCase: GetDownloadLocationOrDefaultUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DocumentSectionUiState())
     internal val uiState = _uiState.asStateFlow()
@@ -237,7 +236,7 @@ class DocumentSectionViewModel @Inject constructor(
     internal suspend fun getLocalFilePath(handle: Long): String? =
         getNodeByHandle(handle)?.let { node ->
             val localPath = FileUtil.getLocalFile(node)
-            val file = File(FileUtil.getDownloadLocation(context), node.name)
+            val file = File(getDownloadLocationOrDefaultUseCase(), node.name)
             if (localPath != null && ((FileUtil.isFileAvailable(file) && file.length() == node.size)
                         || (node.fingerprint == getFingerprintUseCase(localPath)))
             ) {

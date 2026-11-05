@@ -176,6 +176,20 @@ interface AccountPreferencesGateway {
     suspend fun setAskBeforeLargeDownloads(askForConfirmation: Boolean)
 
     /**
+     * Get whether to ask for the download location on every download
+     *
+     * @return the stored value, or null if it has not been stored yet
+     */
+    suspend fun isAskForDownloadLocation(): Boolean?
+
+    /**
+     * Set whether to ask for the download location on every download
+     *
+     * @param askForDownloadLocation true to ask, false otherwise
+     */
+    suspend fun setAskForDownloadLocation(askForDownloadLocation: Boolean)
+
+    /**
      * Clears account preferences except last registered email
      */
     suspend fun clearPreferences()

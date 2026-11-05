@@ -1,7 +1,5 @@
 package mega.privacy.android.app.main;
 
-import static mega.privacy.android.app.utils.FileUtil.getDownloadLocation;
-
 import android.app.Activity;
 import android.content.Context;
 import android.os.Bundle;
@@ -55,7 +53,6 @@ public class ContactFileBaseFragment extends RotatableFragment {
     protected SortOrder orderGetChildren = SortOrder.ORDER_DEFAULT_ASC;
 
     protected MegaPreferences prefs = null;
-    protected String downloadLocationDefaultPath;
     protected DisplayMetrics outMetrics;
 
     protected MegaNodeAdapter adapter;
@@ -74,8 +71,6 @@ public class ContactFileBaseFragment extends RotatableFragment {
         }
 
         prefs = dbH.getPreferences();
-
-        downloadLocationDefaultPath = getDownloadLocation(context);
 
         lastPositionStack = new Stack<>();
 

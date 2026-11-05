@@ -171,7 +171,7 @@ class DocumentSectionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             getRubbishBinFolderUseCase = getRubbishBinFolderUseCase,
             getNodeAccessUseCase = getNodeAccessUseCase,
-            context = mock()
+            getDownloadLocationOrDefaultUseCase = mock(),
         )
     }
 

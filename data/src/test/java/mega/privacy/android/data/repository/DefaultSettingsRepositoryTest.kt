@@ -232,22 +232,46 @@ internal class DefaultSettingsRepositoryTest {
 
     @ParameterizedTest(name = "expected: {0}")
     @ValueSource(booleans = [true, false])
-    fun `test that megaLocalStorageGateway value is returned when isAskForDownloadLocation is invoked`(
+    fun `test that isAskForDownloadLocation returns the account preferences value when it is stored`(
         expected: Boolean,
-    ) =
+    ) = runTest {
+        whenever(accountPreferencesGateway.isAskForDownloadLocation()).thenReturn(expected)
+
+        assertThat(underTest.isAskForDownloadLocation()).isEqualTo(expected)
+        verify(megaLocalStorageGateway, never()).isAskForDownloadLocation()
+    }
+
+    @ParameterizedTest(name = "legacy: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that isAskForDownloadLocation returns and saves the legacy value when account preferences has none`(
+        legacy: Boolean,
+    ) = runTest {
+        whenever(accountPreferencesGateway.isAskForDownloadLocation()).thenReturn(null)
+        whenever(megaLocalStorageGateway.isAskForDownloadLocation()).thenReturn(legacy)
+
+        assertThat(underTest.isAskForDownloadLocation()).isEqualTo(legacy)
+        verify(accountPreferencesGateway).setAskForDownloadLocation(legacy)
+    }
+
+    @Test
+    fun `test that isAskForDownloadLocation returns the legacy value when saving it fails`() =
         runTest {
-            whenever(megaLocalStorageGateway.isAskForDownloadLocation()).thenReturn(expected)
-            assertThat(underTest.isAskForDownloadLocation()).isEqualTo(expected)
+            whenever(accountPreferencesGateway.isAskForDownloadLocation()).thenReturn(null)
+            whenever(megaLocalStorageGateway.isAskForDownloadLocation()).thenReturn(false)
+            whenever(accountPreferencesGateway.setAskForDownloadLocation(false))
+                .thenAnswer { throw IOException() }
+
+            assertThat(underTest.isAskForDownloadLocation()).isFalse()
         }
 
     @ParameterizedTest(name = "expected: {0}")
     @ValueSource(booleans = [true, false])
-    fun `test that megaLocalStorageGateway is set with correct value when setAskForDownloadLocation is invoked`(
+    fun `test that setAskForDownloadLocation saves the value in account preferences`(
         expected: Boolean,
     ) =
         runTest {
             underTest.setAskForDownloadLocation(expected)
-            verify(megaLocalStorageGateway).setAskForDownloadLocation(expected)
+            verify(accountPreferencesGateway).setAskForDownloadLocation(expected)
         }
 
     @ParameterizedTest(name = "expected: {0}")

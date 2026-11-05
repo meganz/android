@@ -182,6 +182,7 @@ import mega.privacy.android.domain.usecase.setting.MonitorSubFolderMediaDiscover
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetThumbnailUseCase
 import mega.privacy.android.domain.usecase.transfers.MonitorTransferEventsUseCase
+import mega.privacy.android.domain.usecase.transfers.downloads.GetDownloadLocationOrDefaultUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.BroadcastTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.IsInTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorTransferOverQuotaUseCase
@@ -296,6 +297,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private val pendingFileLinkPreviewAutoOpen: PendingFileLinkPreviewAutoOpen,
     private val isNodeInRubbishOrDeletedUseCase: IsNodeInRubbishOrDeletedUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
+    private val getDownloadLocationOrDefaultUseCase: GetDownloadLocationOrDefaultUseCase,
 ) : ViewModel() {
 
     val uiState: StateFlow<VideoPlayerUiState>
@@ -1515,8 +1517,8 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         return isOnMegaDownloads(node) || isFingerPrintAvailable
     }
 
-    private fun isOnMegaDownloads(node: TypedFileNode): Boolean =
-        File(FileUtil.getDownloadLocation(context), node.name).let { file ->
+    private suspend fun isOnMegaDownloads(node: TypedFileNode): Boolean =
+        File(getDownloadLocationOrDefaultUseCase(), node.name).let { file ->
             FileUtil.isFileAvailable(file) && file.length() == node.size
         }
 

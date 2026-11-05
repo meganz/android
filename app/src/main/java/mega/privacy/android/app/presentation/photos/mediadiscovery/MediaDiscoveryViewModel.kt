@@ -1,12 +1,10 @@
 package mega.privacy.android.app.presentation.photos.mediadiscovery
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CoroutineDispatcher
@@ -79,6 +77,7 @@ import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
 import mega.privacy.android.domain.usecase.photos.GetPhotosByFolderIdUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorSubFolderMediaDiscoverySettingsUseCase
+import mega.privacy.android.domain.usecase.transfers.downloads.GetDownloadLocationOrDefaultUseCase
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.photos.domain.usecase.GetNodeListByIds
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER
@@ -128,7 +127,7 @@ class MediaDiscoveryViewModel @Inject constructor(
     private val monitorAlmostFullStorageBannerClosingTimestampUseCase: MonitorAlmostFullStorageBannerVisibilityUseCase,
     @DefaultDispatcher val defaultDispatcher: CoroutineDispatcher,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
-    @ApplicationContext private val context: Context,
+    private val getDownloadLocationOrDefaultUseCase: GetDownloadLocationOrDefaultUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MediaDiscoveryViewState())
@@ -658,7 +657,7 @@ class MediaDiscoveryViewModel @Inject constructor(
     ): String? =
         getNodeByHandle(handle)?.let { node ->
             val localPath = FileUtil.getLocalFile(node)
-            File(FileUtil.getDownloadLocation(context), node.name).let { file ->
+            File(getDownloadLocationOrDefaultUseCase(), node.name).let { file ->
                 if (localPath != null && ((FileUtil.isFileAvailable(file) && file.length() == node.size)
                             || (node.fingerprint == getFingerprintUseCase(localPath)))
                 ) {
