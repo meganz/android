@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -58,8 +59,17 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
     /** The document as the file has it: the last parse or the last [markSaved]. */
     private var savedDocument: CsvDocument = initial.document
 
-    private val undoStack = ArrayDeque<CsvDocument>()
-    private val redoStack = ArrayDeque<CsvDocument>()
+    // State lists, so that canUndo and canRedo are observed when the history changes.
+    private val undoStack = mutableStateListOf<CsvDocument>()
+    private val redoStack = mutableStateListOf<CsvDocument>()
+
+    /** True when [undo] changes the table, including when it only commits the text being typed. */
+    override val canUndo: Boolean
+        get() = undoStack.isNotEmpty() || hasUncommittedEdit()
+
+    /** False while a cell holds text that is not committed, because typing ends the redo history. */
+    override val canRedo: Boolean
+        get() = redoStack.isNotEmpty() && !hasUncommittedEdit()
 
     /** True when the table has edits the file does not have, including the cell being edited. */
     val isEdited: Boolean
@@ -188,14 +198,15 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
     override fun undo() {
         commitActiveCell()
         val previous = undoStack.removeLastOrNull() ?: return
-        redoStack.addLast(document)
+        redoStack.add(document)
         document = previous
         reloadActiveField()
     }
 
     override fun redo() {
-        val next = redoStack.removeLastOrNull() ?: return
-        undoStack.addLast(document)
+        if (!canRedo) return
+        val next = redoStack.removeAt(redoStack.lastIndex)
+        undoStack.add(document)
         document = next
         reloadActiveField()
     }
@@ -257,8 +268,8 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
     }
 
     private fun pushUndo() {
-        undoStack.addLast(document)
-        if (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
+        undoStack.add(document)
+        if (undoStack.size > UNDO_LIMIT) undoStack.removeAt(0)
         redoStack.clear()
     }
 

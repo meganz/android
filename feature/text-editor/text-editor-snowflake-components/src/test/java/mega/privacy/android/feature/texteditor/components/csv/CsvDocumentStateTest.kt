@@ -547,4 +547,74 @@ class CsvDocumentStateTest {
 
         assertThat(underTest.rowText(1)).isEqualTo("\"x;y\";2")
     }
+
+    @Test
+    fun `test that canUndo and canRedo are false for a fresh table`() {
+        val underTest = stateOf("a,b", "1,2")
+
+        assertThat(underTest.canUndo).isFalse()
+        assertThat(underTest.canRedo).isFalse()
+    }
+
+    @Test
+    fun `test that canUndo is true while a cell holds text that is not committed`() {
+        val underTest = stateOf("a,b", "1,2")
+
+        underTest.type(CellRef(1, 0), "x")
+
+        assertThat(underTest.canUndo).isTrue()
+    }
+
+    @Test
+    fun `test that canUndo follows the history and canRedo follows the undone steps`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.insertRow(2)
+        assertThat(underTest.canUndo).isTrue()
+
+        underTest.undo()
+
+        assertThat(underTest.canUndo).isFalse()
+        assertThat(underTest.canRedo).isTrue()
+    }
+
+    @Test
+    fun `test that a new edit ends canRedo`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.insertRow(2)
+        underTest.undo()
+
+        underTest.insertColumn(2)
+
+        assertThat(underTest.canRedo).isFalse()
+    }
+
+    @Test
+    fun `test that redo is ignored while a cell holds text that is not committed`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.insertRow(2)
+        underTest.undo()
+        underTest.type(CellRef(1, 0), "x")
+
+        assertThat(underTest.canRedo).isFalse()
+        underTest.redo()
+
+        assertThat(underTest.rowCount).isEqualTo(2)
+        assertThat(underTest.activeField.text.toString()).isEqualTo("x")
+    }
+
+    @Test
+    fun `test that revertToSaved and a new parse end the history`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.insertRow(2)
+        underTest.undo()
+        underTest.insertRow(2)
+
+        underTest.revertToSaved()
+        assertThat(underTest.canUndo).isFalse()
+        assertThat(underTest.canRedo).isFalse()
+
+        underTest.insertRow(2)
+        underTest.replace(CsvFixtures.parse(listOf("c,d")))
+        assertThat(underTest.canUndo).isFalse()
+    }
 }

@@ -89,13 +89,14 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.texteditor.components.EditHistory
 import mega.privacy.android.feature.texteditor.components.MarkdownPreview
 import mega.privacy.android.feature.texteditor.components.TextEditorContent
+import mega.privacy.android.feature.texteditor.components.TextEditorEditModeMenu
 import mega.privacy.android.feature.texteditor.components.TextEditorFastScrollbar
 import mega.privacy.android.feature.texteditor.components.TextEditorLoadingUiDelay
 import mega.privacy.android.feature.texteditor.components.csv.CSV_GRID_MAX_COLUMNS
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownEditInputTransformation
-import mega.privacy.android.feature.texteditor.components.markdown.MarkdownEditModeMenu
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormattingToolbar
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownLinkDialog
@@ -427,6 +428,7 @@ fun TextEditorScreen(
                         markdownFormat?.editMode == MarkdownEditMode.RichText
                     },
                     formattedModeLabel = if (csvFormat != null) CsvTableModeLabel else null,
+                    editHistory = csvDocumentState.takeIf { isEditable && showCsvGrid },
                     onSelectFormattedMode = { isFormatted ->
                         if (csvFormat != null) {
                             viewModel.setCsvTableMode(isFormatted)
@@ -728,6 +730,7 @@ private fun CollapsingTopBar(
     showEditModeSwitch: Boolean,
     isFormattedMode: Boolean,
     formattedModeLabel: String?,
+    editHistory: EditHistory?,
     onSelectFormattedMode: (Boolean) -> Unit,
     showActions: Boolean,
 ) {
@@ -769,6 +772,7 @@ private fun CollapsingTopBar(
                     showEditModeSwitch = showEditModeSwitch,
                     isFormattedMode = isFormattedMode,
                     formattedModeLabel = formattedModeLabel,
+                    editHistory = editHistory,
                     showActions = showActions,
                 )
 
@@ -914,6 +918,7 @@ private fun TextEditorEditModeTopAppBar(
     showEditModeSwitch: Boolean,
     isFormattedMode: Boolean,
     formattedModeLabel: String?,
+    editHistory: EditHistory?,
     showActions: Boolean = true,
 ) {
     MegaTopAppBar(
@@ -927,10 +932,11 @@ private fun TextEditorEditModeTopAppBar(
                     }
                 }
                 if (showEditModeSwitch) {
-                    MarkdownEditModeMenu(
-                        isRichText = isFormattedMode,
-                        onSelectRichText = onSelectFormattedMode,
+                    TextEditorEditModeMenu(
+                        isFormattedMode = isFormattedMode,
+                        onSelectFormattedMode = onSelectFormattedMode,
                         formattedModeLabel = formattedModeLabel,
+                        history = editHistory,
                     )
                 }
                 TopBarActionButton(TextEditorTopBarAction.Save, onSave)
