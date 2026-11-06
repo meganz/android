@@ -23,6 +23,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.monitoring.CrashReporter
@@ -100,6 +101,24 @@ class EncryptedPreferenceDataStoreFactoryTest {
         StreamingAeadConfig.register()
         return KeysetHandle.generateNew(KeyTemplates.get("AES256_GCM_HKDF_4KB"))
             .getPrimitive(RegistryConfiguration.get(), StreamingAead::class.java)
+    }
+
+    /**
+     * Writes real ciphertext under a keyset that [createWithStreamingAead] does not have. The
+     * writer's scope is cancelled first, because DataStore allows one active instance per file.
+     */
+    private suspend fun TestScope.seedEncryptedWithAnotherKeyset(
+        build: MutablePreferences.() -> Unit,
+    ) {
+        val writerScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        PreferenceDataStoreFactory.createEncrypted(
+            context = context,
+            scope = writerScope,
+            streamingAead = inMemoryStreamingAead(),
+            fileName = fileName,
+            crashReporter = mock(),
+        ).edit { it.apply(build) }
+        writerScope.cancel()
     }
 
     private fun seed(file: File, build: MutablePreferences.() -> Unit) {
@@ -187,6 +206,92 @@ class EncryptedPreferenceDataStoreFactoryTest {
             assertThat(fallbackFile().exists()).isFalse()
             assertThat(String(encryptedFile().readBytes(), Charsets.ISO_8859_1))
                 .doesNotContain(enabledKey.name)
+        }
+
+    @Test
+    fun `test that the encrypted store keeps preferences left unencrypted at its own path`() =
+        runTest {
+            seed(encryptedFile()) { this[enabledKey] = true }
+
+            val underTest = createWithStreamingAead()
+
+            assertThat(underTest.data.first()[enabledKey]).isTrue()
+            verify(crashReporter, never()).report(isA<PreferenceDataStoreCorruptionException>())
+            assertThat(String(encryptedFile().readBytes(), Charsets.ISO_8859_1))
+                .doesNotContain(enabledKey.name)
+        }
+
+    @Test
+    fun `test that the encrypted store prefers the fallback file over plaintext at its own path`() =
+        runTest {
+            seed(encryptedFile()) { this[enabledKey] = false }
+            seed(fallbackFile()) { this[enabledKey] = true }
+
+            val underTest = createWithStreamingAead()
+
+            assertThat(underTest.data.first()[enabledKey]).isTrue()
+            verify(crashReporter, never()).report(isA<PreferenceDataStoreCorruptionException>())
+            assertThat(fallbackFile().exists()).isFalse()
+            assertThat(String(encryptedFile().readBytes(), Charsets.ISO_8859_1))
+                .doesNotContain(enabledKey.name)
+        }
+
+    @Test
+    fun `test that the encrypted store keeps plaintext at its own path when the fallback file is empty`() =
+        runTest {
+            seed(encryptedFile()) { this[enabledKey] = true }
+            seed(fallbackFile()) { }
+
+            val underTest = createWithStreamingAead()
+
+            assertThat(underTest.data.first()[enabledKey]).isTrue()
+            verify(crashReporter, never()).report(isA<PreferenceDataStoreCorruptionException>())
+        }
+
+    @Test
+    fun `test that the encrypted store reports a file encrypted with another keyset`() = runTest {
+        seedEncryptedWithAnotherKeyset { this[enabledKey] = true }
+
+        val underTest = createWithStreamingAead()
+
+        assertThat(underTest.data.first().asMap()).isEmpty()
+        verify(crashReporter).report(isA<PreferenceDataStoreCorruptionException>())
+    }
+
+    @Test
+    fun `test that the encrypted store reports another keyset and adopts the fallback file`() =
+        runTest {
+            seedEncryptedWithAnotherKeyset { this[enabledKey] = false }
+            seed(fallbackFile()) { this[enabledKey] = true }
+
+            val underTest = createWithStreamingAead()
+
+            assertThat(underTest.data.first()[enabledKey]).isTrue()
+            verify(crashReporter).report(isA<PreferenceDataStoreCorruptionException>())
+            assertThat(fallbackFile().exists()).isFalse()
+        }
+
+    @Test
+    fun `test that the encrypted store reports an empty file at its own path`() = runTest {
+        encryptedFile().parentFile?.mkdirs()
+        encryptedFile().writeBytes(byteArrayOf())
+
+        val underTest = createWithStreamingAead()
+
+        assertThat(underTest.data.first().asMap()).isEmpty()
+        verify(crashReporter).report(isA<PreferenceDataStoreCorruptionException>())
+    }
+
+    @Test
+    fun `test that the encrypted store reports a file that it cannot read in any format`() =
+        runTest {
+            encryptedFile().parentFile?.mkdirs()
+            encryptedFile().writeBytes(zeroProtobufTag)
+
+            val underTest = createWithStreamingAead()
+
+            assertThat(underTest.data.first().asMap()).isEmpty()
+            verify(crashReporter).report(isA<PreferenceDataStoreCorruptionException>())
         }
 
     private companion object {

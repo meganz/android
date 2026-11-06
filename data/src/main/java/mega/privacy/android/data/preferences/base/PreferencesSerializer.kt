@@ -29,9 +29,16 @@ internal object PreferencesSerializer : Serializer<Preferences> {
     override val defaultValue: Preferences
         get() = emptyPreferences()
 
+    @Throws(IOException::class, CorruptionException::class)
+    override suspend fun readFrom(input: InputStream): Preferences = read(input)
+
+    /**
+     * Non-suspending version of [readFrom], for callers such as a corruption handler that cannot
+     * suspend.
+     */
     @SuppressLint("RestrictedApi")
     @Throws(IOException::class, CorruptionException::class)
-    override suspend fun readFrom(input: InputStream): Preferences {
+    fun read(input: InputStream): Preferences {
         val preferencesProto = PreferencesMapCompat.readFrom(input)
 
         val mutablePreferences = mutablePreferencesOf()
