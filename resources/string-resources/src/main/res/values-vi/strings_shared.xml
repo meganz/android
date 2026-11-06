@@ -155,7 +155,7 @@
     <!-- Play all button title of the video section playlist detail -->
     <string name="video_section_playlist_detail_play_all_button">Phát tất cả</string>
     <!-- Text that indicates that there’s no videos in the video playlist detail to show. -->
-    <string name="video_section_playlist_detail_empty_hint_videos">Không có video</string>
+    <string name="video_section_playlist_detail_empty_hint_videos">Không có video nào</string>
     <!-- Top bar title of the video section video selected page -->
     <string name="video_section_video_selected_top_bar_title">Chọn tệp tin</string>
     <!-- Message when deleting the playlists of the video section playlists tab. %1$d will be replaced the number of deleted playlists -->
@@ -172,7 +172,7 @@
     </plurals>
     <!-- Text of the video section playlist detail video number -->
     <plurals name="video_section_playlist_detail_video_number">
-        <item quantity="other">%1$d vidеos</item>
+        <item quantity="other">%1$d vidеo</item>
     </plurals>
     <!-- Warning shown when the user clicks on a web link and there is no app available at the moment for opening it. -->
     <string name="chat_click_link_in_message_intent_not_available">Bạn có thể không có ứng&#160;dụng nào đã được cài để mở trang web này</string>
@@ -1844,13 +1844,13 @@
         <item quantity="other">%d hình&#160;ảnh</item>
     </plurals>
     <plurals name="title_media_bucket_only_videos">
-        <item quantity="other">%d&#160;videos</item>
+        <item quantity="other">%d video</item>
     </plurals>
     <plurals name="title_media_bucket_images_and_videos">
         <item quantity="other">%1$d hình ảnh&#160;</item>
     </plurals>
     <plurals name="title_media_bucket_images_and_videos_2">
-        <item quantity="other">và %1$d videos</item>
+        <item quantity="other">và %1$d video</item>
     </plurals>
     <plurals name="cloud_drive_undecrypted_file">
         <item quantity="other">[tệp tin chưa giải&#160;mã]</item>
@@ -2470,7 +2470,7 @@
     <string name="share_link_settings_title">Thiết đặt đường liên&#160;kết</string>
     <string name="share_link_set_expiry_date">Đặt ngày hết hạn</string>
     <string name="share_link_expiry_subtitle">Vô hiệu đường liên&#160;kết vào một ngày cụ&#160;thể</string>
-    <string name="share_link_password_subtitle">Hạn chế truy&#160;cập bằng mật&#160;khẩu</string>
+    <string name="share_link_password_subtitle">Dùng mật&#160;khẩu để hạn&#160;chế truy&#160;cập</string>
     <string name="settings_sorting_and_view_mode_title">Kiểu xem và cách sắp&#160;xếp</string>
     <string name="settings_sorting_preference_title">Tùy chỉnh việc sắp&#160;xếp</string>
     <string name="settings_view_mode_preference_title">Tùy chỉnh chế&#160;độ xem</string>
@@ -2770,7 +2770,7 @@
     <string name="share_link_password_dialog_title">Chia&#160;sẻ mật&#160;khẩu đường liên&#160;kết</string>
     <string name="file_type_name_spreadsheet">Trang tính</string>
     <string name="video_player_large_cluster_seek_warning">Việc tua nhanh trong video này có thể chậm</string>
-    <string name="share_link_separate_key_title">Đường liên&#160;kết và chìa&#160;khóa riêng&#160;biệt</string>
+    <string name="share_link_separate_key_title">Tách riêng đường liên&#160;kết và chìa&#160;khóa</string>
     <string name="settings_sync_battery_usage_description">Quá&#160;trình đồng&#160;bộ hóa và sao&#160;lưu sẽ tạm&#160;dừng khi pin còn dưới 20% và không được sạc.</string>
     <string name="deep_link_content_unavailable_dialog_message">Nội&#160;dung bạn đang cố gắng truy&#160;cập không còn khả&#160;dụng cho tài&#160;khoản này.</string>
     <string name="share_link_separate_key_subtitle">Đường liên&#160;kết này sẽ không bao&#160;gồm chìa&#160;khóa giải&#160;mã. Hãy chia&#160;sẻ chìa&#160;khóa thông qua một kênh khác để tăng&#160;cường bảo&#160;mật.</string>
@@ -3312,7 +3312,7 @@
     <string name="sync_card_details_contains_with_size">%1$s · %2$s</string>
     <string name="text_editor_markdown_too_large_warning">Tệp&#160;tin này quá lớn để soạn&#160;thảo giàu định&#160;dạng. Bạn vẫn có&#160;thể chỉnh&#160;sửa dưới dạng văn&#160;bản đơn&#160;thuần.</string>
     <string name="home_pinned_add_pin">Thêm ghim</string>
-    <string name="home_pinned_unpin_item_description">Bỏ ghim %s</string>
+    <string name="home_pinned_unpin_item_description">Tháo ghim %s</string>
     <string name="add_to_home_screen_success">Đã thêm vào Màn hình chính của thiết bị</string>
     <string name="home_screen_shortcut_permission_dialog_title">Cho phép tạo lối&#160;tắt trên màn&#160;hình chính của thiết&#160;bị</string>
     <string name="home_pinned_empty_state_description">Mục được ghim sẽ hiện ở&#160;đây và Trang&#160;Đầu</string>
@@ -3331,7 +3331,7 @@
         <item quantity="other">Đã ghim %d mục</item>
     </plurals>
     <plurals name="home_pinned_items_unpinned">
-        <item quantity="other">Đã bỏ ghim %d mục</item>
+        <item quantity="other">Đã tháo ghim %d mục</item>
     </plurals>
     <string name="home_pinned_move_down_action">Di&#160;chuyển xuống</string>
     <string name="home_pinned_move_up_action">Di&#160;chuyển lên</string>
@@ -3372,4 +3372,23 @@
     <string name="edit_profile_email_verification_message">Địa&#160;chỉ email mới của bạn cần được xác&#160;thực. Kiểm&#160;tra hộp&#160;thư đến của địa&#160;chỉ email mới để tiếp&#160;tục.</string>
     <string name="edit_profile_email_already_in_use_message">Địa chỉ email đã được sử dụng rồi. Hãy nhập một địa chỉ email khác.</string>
     <string name="edit_profile_email_change_already_requested_message">Bạn đã yêu cầu gửi một đường liên kết xác thực cho địa chỉ e-mail này rồi.</string>
+    <string name="btn_join_meeting_as_guest">Tham gia với tư cách khách</string>
+    <string name="account_2fa_lost_authenticator_device_link">Thiết bị có cài app lập xác&#160;thực đã bị mất?</string>
+    <string name="cloud_explorer_choose_picture_title">Chọn ảnh đại diện mới</string>
+    <string name="name_collision_folder_merge_blocked_message">Không thể hợp nhất “%1$s” vì có liên quan đến một thư mục chia sẻ.</string>
+    <string name="home_pinned_unpin_button">Tháo ghim</string>
+    <string name="home_pinned_unavailable_item_title">Mục không khả dụng</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Chọn từ Ổ Mây</string>
+    <string name="home_pinned_unavailable_dialog_message">Mục này đã bị xóa hoặc không còn được chia&#160;sẻ với bạn</string>
+    <string name="home_pinned_unavailable_dialog_title">Mục không còn khả&#160;dụng</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">Nhập từ dịch&#160;vụ đám&#160;mây khác</string>
+    <string name="edit_profile_change_name_title">Đổi tên</string>
+    <string name="edit_profile_enter_first_name_error">Nhập tên của bạn</string>
+    <string name="edit_profile_enter_last_name_error">Nhập họ của bạn</string>
+    <string name="general_edit">Sửa</string>
+    <string name="edit_profile_enter_email_error">Nhập địa chỉ email</string>
+    <string name="edit_profile_same_email_error">Đây là địa chỉ e-mail hiện tại của bạn.</string>
+    <string name="edit_profile_invalid_email_error">Địa chỉ e-mail không phù hợp</string>
+    <string name="switch_account_sheet_add_new_account_title">Thêm tài khoản</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">Chỉ được có một tài&#160;khoản miễn&#160;phí trong bản&#160;kê cùng một lúc</string>
 </resources>

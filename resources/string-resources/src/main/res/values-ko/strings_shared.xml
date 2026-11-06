@@ -3391,4 +3391,14 @@
     <string name="edit_profile_email_verification_message">새 이메일 주소를 확인해야 합니다. 진행하려면 새 이메일 주소의 수신함을 확인하세요.</string>
     <string name="edit_profile_email_already_in_use_message">이메일 주소가 이미 사용 중입니다. 다른 이메일을 입력하세요.</string>
     <string name="edit_profile_email_change_already_requested_message">그 이메일 주소에 대한 확인 링크를 이미 요청하였습니다.</string>
+    <string name="btn_join_meeting_as_guest">손님으로 참여</string>
+    <string name="account_2fa_lost_authenticator_device_link">인증기 장치를 잃어버렸나요?</string>
+    <string name="cloud_explorer_choose_picture_title">사진 선택</string>
+    <string name="edit_profile_change_name_title">이름 변경</string>
+    <string name="edit_profile_enter_first_name_error">이름을 입력하세요</string>
+    <string name="edit_profile_enter_last_name_error">성을 입력하세요</string>
+    <string name="general_edit">수정</string>
+    <string name="edit_profile_enter_email_error">이메일을 입력하세요</string>
+    <string name="edit_profile_same_email_error">이것은 현재 당신의 이메일 주소입니다.</string>
+    <string name="edit_profile_invalid_email_error">잘못된 이메일 주소</string>
 </resources>

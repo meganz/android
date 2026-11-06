@@ -2389,7 +2389,7 @@
     <string name="rewarded_ad_dialog_upgrade_button">Ampliar cuenta a Pro</string>
     <string name="sync_label_this_device">este dispositivo</string>
     <string name="sync_label_device_folder">La carpeta del dispositivo</string>
-    <string name="sync_label_cloud_folder">La carpeta en la nube</string>
+    <string name="sync_label_cloud_folder">carpeta en la nube</string>
     <string name="sync_label_a_sync_or_backup">una sincronización o un backup</string>
     <string name="video_section_add_to_playlist_success">Se ha añadido 1 elemento a “%1$s”</string>
     <plurals name="video_section_add_to_playlists_success">
@@ -3676,4 +3676,17 @@
     <string name="edit_profile_email_verification_message">Es necesario validar tu nueva dirección de correo electrónico. Revisa la bandeja de entrada de la nueva dirección de correo electrónico para continuar.</string>
     <string name="edit_profile_email_already_in_use_message">Este correo ya está asociado a MEGA. Usa otra dirección.</string>
     <string name="edit_profile_email_change_already_requested_message">Ya has solicitado un enlace de confirmación para esa dirección de correo electrónico.</string>
+    <string name="btn_join_meeting_as_guest">Únete como invitado</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">Importar desde otra nube</string>
+    <string name="account_2fa_lost_authenticator_device_link">¿Has perdido tu dispositivo de autenticación?</string>
+    <string name="cloud_explorer_choose_picture_title">Elegir imagen</string>
+    <string name="edit_profile_change_name_title">Cambiar nombre</string>
+    <string name="edit_profile_enter_last_name_error">Introduce tu apellido</string>
+    <string name="edit_profile_enter_first_name_error">Introduce tu nombre</string>
+    <string name="general_edit">Editar</string>
+    <string name="switch_account_sheet_add_new_account_title">Añadir cuenta</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">Solo una cuenta gratuita en el administrador a la vez</string>
+    <string name="edit_profile_enter_email_error">Introduce tu email</string>
+    <string name="edit_profile_same_email_error">Esta es tu dirección de correo electrónico actual.</string>
+    <string name="edit_profile_invalid_email_error">Correo electrónico no válido</string>
 </resources>

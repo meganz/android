@@ -3688,4 +3688,14 @@
     <string name="edit_profile_email_verification_message">Il tuo nuovo indirizzo email deve essere verificato. Controlla la casella di posta elettronica del nuovo indirizzo email per procedere.</string>
     <string name="edit_profile_email_already_in_use_message">Indirizzo email già in uso. Inserisci un altro indirizzo email.</string>
     <string name="edit_profile_email_change_already_requested_message">Hai già richiesto un link di conferma per quell’indirizzo e-mail.</string>
+    <string name="btn_join_meeting_as_guest">Unisciti come ospite</string>
+    <string name="account_2fa_lost_authenticator_device_link">Hai perso il tuo dispositivo autenticatore?</string>
+    <string name="cloud_explorer_choose_picture_title">Scegli un’immagine</string>
+    <string name="edit_profile_change_name_title">Cambia nome</string>
+    <string name="edit_profile_enter_first_name_error">Inserisci il tuo nome</string>
+    <string name="edit_profile_enter_last_name_error">Inserisci il tuo cognome</string>
+    <string name="general_edit">Modifica</string>
+    <string name="edit_profile_enter_email_error">Inserisci la tua email</string>
+    <string name="edit_profile_same_email_error">Questo è il tuo indirizzo e-mail esistente.</string>
+    <string name="edit_profile_invalid_email_error">Indirizzo e-mail non valido</string>
 </resources>

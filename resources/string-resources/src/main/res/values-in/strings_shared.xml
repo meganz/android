@@ -3284,4 +3284,14 @@
     <string name="edit_profile_email_verification_message">Alamat email baru anda perlu divalidasi. Periksa kotak masuk alamat email baru untuk melanjutkan.</string>
     <string name="edit_profile_email_already_in_use_message">Alamat email sudah digunakan. Masukkan alamat email lain.</string>
     <string name="edit_profile_email_change_already_requested_message">Anda telah meminta link konfirmasi untuk alamat e-mail tersebut.</string>
+    <string name="btn_join_meeting_as_guest">Gabung sebagai tamu</string>
+    <string name="account_2fa_lost_authenticator_device_link">Kehilangan perangkat Authenticator anda?</string>
+    <string name="cloud_explorer_choose_picture_title">Pilih gambar</string>
+    <string name="edit_profile_change_name_title">Ganti nama</string>
+    <string name="edit_profile_enter_last_name_error">Masukkan nama belakang anda</string>
+    <string name="edit_profile_enter_first_name_error">Masukkan nama depan anda</string>
+    <string name="general_edit">Edit</string>
+    <string name="edit_profile_enter_email_error">Masukkan email anda</string>
+    <string name="edit_profile_same_email_error">Ini adalah alamat e-mail anda yang sudah ada.</string>
+    <string name="edit_profile_invalid_email_error">Alamat e-mail anda salah</string>
 </resources>

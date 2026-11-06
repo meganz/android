@@ -595,7 +595,7 @@
     <!-- sort option, sort media files by photos first -->
     <string name="sortby_type_photo_first">Ảnh</string>
     <!-- sort option, sort media files by videos first -->
-    <string name="sortby_type_video_first">Vidеos</string>
+    <string name="sortby_type_video_first">Vidеo</string>
     <!-- Passcode with 4 digits -->
     <string name="four_pin_lock">Mã 4 số</string>
     <!-- Passcode with 6 digits -->
@@ -2176,7 +2176,7 @@
     </plurals>
     <!-- Title of a media recents bucket that only contains some videos -->
     <plurals name="title_media_bucket_only_videos">
-        <item quantity="other">%d videos</item>
+        <item quantity="other">%d video</item>
     </plurals>
     <!-- First part of title of a media recents bucket that contains some images and some videos. The full string is '%1$d Images and %2$d Videos'. The string was split in 2 for pluralization. -->
     <plurals name="title_media_bucket_images_and_videos">
@@ -2367,7 +2367,7 @@
     <!-- Text that indicates that there’s no audio to show. The format placeholders are to showing it in different colors. -->
     <string name="homepage_empty_hint_audio">[B]Không có[/B] [A]tệp âm thanh[/A] [B]nào[/B]</string>
     <!-- Text that indicates that there’s no video to show. The format placeholders are to showing it in different colors. -->
-    <string name="homepage_empty_hint_video">[B]Không có[/B] [A]videos[/A] [B]nào[/B]</string>
+    <string name="homepage_empty_hint_video">[B]Không có[/B] [A]đoạn video[/A] [B]nào[/B]</string>
     <!-- Title of the screen to attach GIFs -->
     <string name="search_giphy_title">Tìm trong GIPHY</string>
     <!-- Label indicating an empty search of GIFs. The format placeholders are to showing it in different colors. -->
@@ -3104,7 +3104,7 @@
     <string name="calls_call_screen_bottom_panel_end_call_for_all_option">Gác tất cả</string>
     <!-- Second part of title of a media recents bucket that contains some images and some videos. The full string is '%1$d Images and %2$d Videos'. The string was split in 2 for pluralization. -->
     <plurals name="title_media_bucket_images_and_videos_2">
-        <item quantity="other">và %1$d videos</item>
+        <item quantity="other">và %1$d video</item>
     </plurals>
     <!-- Second part of string, which indicates the content of a folder is some folders and some files. The full string is '%1$d folders · %2$d files'. The string was split in 2 for pluralization. -->
     <plurals name="num_folders_num_files_2">
@@ -3687,7 +3687,7 @@
     <!-- In app notification description text representing the meeting repeats every Saturday. This text is used at the start of the sentence. -->
     <string name="notification_scheduled_meeting_week_day_sentence_start_sat">Thứ7</string>
     <!-- In app notification description text representing the meeting repeats every Sunday. This text is used at the start of the sentence. -->
-    <string name="notification_scheduled_meeting_week_day_sentence_start_sun">CN</string>
+    <string name="notification_scheduled_meeting_week_day_sentence_start_sun">Cn</string>
     <!-- In app notification description text representing the meeting repeats every Monday. This text is used in the middle of the sentence. -->
     <string name="notification_scheduled_meeting_week_day_sentence_middle_mon">Thứ2</string>
     <!-- In app notification description text representing the meeting repeats every Tuesday. This text is used in the middle of the sentence. -->

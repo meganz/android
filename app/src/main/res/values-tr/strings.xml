@@ -1270,7 +1270,7 @@
         <item quantity="other">Dosya adları boş olamaz.</item>
     </plurals>
     <!-- when open PDF Viewer, the pdf that it try to open is damaged or does not exist -->
-    <string name="corrupt_pdf_dialog_text">Hata. PDF dosyası bozuk veya mevcut değil.</string>
+    <string name="corrupt_pdf_dialog_text">Hata. PDF dosyası hasarlı veya mevcut değil.</string>
     <!-- Label to include info of the user email in the feedback form -->
     <string name="user_account_feedback">Kullanıcı hesabı</string>
     <!-- Label shown in MEGA pdf-viewer when it open a PDF save in smartphone storage -->
@@ -1542,7 +1542,7 @@
     <!-- message when a temporary error on logging in is due to SDK is waiting for the server to complete a request due to a rate limit -->
     <string name="login_API_rate">Çok fazla istek denendi. Lütfen bekleyin.</string>
     <!-- when open audio video player, the file that it try to open is damaged or does not exist -->
-    <string name="corrupt_video_dialog_text">Hata. Dosya bozuk veya mevcut değil.</string>
+    <string name="corrupt_video_dialog_text">Hata. Dosya hasarlı veya mevcut değil.</string>
     <!-- Menu option to print the recovery key from Offline section -->
     <string name="context_option_print">Yazdır</string>
     <!-- Message when the recovery key has been successfully saved on the filesystem -->

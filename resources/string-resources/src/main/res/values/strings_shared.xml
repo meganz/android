@@ -2486,8 +2486,6 @@
     <string name="upload_bottom_sheet_action_upload_files">Upload files</string>
     <!--Upload bottom sheet actions to upload folder-->
     <string name="upload_bottom_sheet_action_upload_folder">Upload folder</string>
-    <!--Add menu (Home and Cloud Drive) action that opens the migration tool in the browser, to import files from another cloud storage service such as Google Drive-->
-    <string name="upload_bottom_sheet_action_import_from_another_cloud">Import from another cloud</string>
     <!--Upload bottom sheet actions to scan document-->
     <string name="upload_bottom_sheet_action_menu_scan_document">Scan document</string>
     <!--Upload bottom sheet actions to capture image-->
@@ -4880,4 +4878,32 @@
     <string name="edit_profile_email_already_in_use_message">Email address already in use. Enter another email address.</string>
     <!-- Edit profile screen: message of the email address verification dialog when the user already requested a confirmation link for the new email address -->
     <string name="edit_profile_email_change_already_requested_message">You have already requested a confirmation link for that email address.</string>
+    <!-- Button that joins a meeting as a guest without an account, after the user types a first name and a last name -->
+    <string name="btn_join_meeting_as_guest">Join as a guest</string>
+    <!--Add menu (Home and Cloud Drive) action that opens the migration tool in the browser, to import files from another cloud storage service such as Google Drive-->
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">Import from another cloud</string>
+    <!-- Link on the login 2FA step and on the 2FA verification screen that asks for the code before the user changes the email or password, deletes the account or turns off 2FA. It opens help for a user who no longer has the device with the authenticator app. -->
+    <string name="account_2fa_lost_authenticator_device_link">Lost your authenticator device?</string>
+    <!-- Title for the cloud explorer screen when the user chooses an image from the Cloud drive to set as the profile picture -->
+    <string name="cloud_explorer_choose_picture_title">Choose picture</string>
+    <!-- Option of the bottom sheet to change the profile picture by choosing an image from the Cloud drive -->
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Choose from Cloud drive</string>
+    <!-- Edit profile screen: title of the dialog in which the user changes the first name and the last name of the account -->
+    <string name="edit_profile_change_name_title">Change name</string>
+    <!-- Edit profile screen: error below the first name field of the change name dialog when the user saves an empty first name -->
+    <string name="edit_profile_enter_first_name_error">Enter your first name</string>
+    <!-- Edit profile screen: error below the last name field of the change name dialog when the user saves an empty last name -->
+    <string name="edit_profile_enter_last_name_error">Enter your last name</string>
+    <!-- General “Edit” label, also used as the screen reader text of an edit action such as a pen icon -->
+    <string name="general_edit">Edit</string>
+    <!-- Option that adds another account to the account switcher, so that the user can switch to it. A tap on it opens the login screen. -->
+    <string name="switch_account_sheet_add_new_account_title">Add new account</string>
+    <!-- Subtitle of the option that adds another account to the account switcher. It tells the user that the account switcher can hold only one free account. -->
+    <string name="switch_account_sheet_add_new_account_subtitle">Only one free account in the switcher at a time</string>
+    <!-- Edit profile screen: error below the email address field of the change email address dialog when the user saves an empty email address -->
+    <string name="edit_profile_enter_email_error">Enter your email address</string>
+    <!-- Edit profile screen: error below the email address field of the change email address dialog when the new email address is the same as the current email address of the account -->
+    <string name="edit_profile_same_email_error">This is your existing email address.</string>
+    <!-- Edit profile screen: error below the email address field of the change email address dialog when the new email address does not have a valid format -->
+    <string name="edit_profile_invalid_email_error">Invalid email address</string>
 </resources>
