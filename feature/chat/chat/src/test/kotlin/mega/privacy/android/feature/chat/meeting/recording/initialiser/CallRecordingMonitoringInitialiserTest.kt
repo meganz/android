@@ -409,7 +409,7 @@ class CallRecordingMonitoringInitialiserTest {
 
         monitorRecordedChatsUseCase.stub {
             on { invoke() } doReturn flow {
-                emit(CallRecordingEvent.RecordingEnded(chatId))
+                emit(CallRecordingEvent.RecordingEnded(chatId, null))
                 awaitCancellation()
             }
         }

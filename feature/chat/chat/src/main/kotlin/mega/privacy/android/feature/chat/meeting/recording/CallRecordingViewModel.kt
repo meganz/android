@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +22,7 @@ import mega.privacy.android.domain.usecase.call.MonitorCallRecordingConsentEvent
 import mega.privacy.android.domain.usecase.call.MonitorRecordedChatsUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorCallInChatUseCase
 import mega.privacy.android.feature.chat.meeting.call.isJoined
+import mega.privacy.android.feature.chat.meeting.recording.model.CallRecordingNotice
 import mega.privacy.android.feature.chat.meeting.recording.model.CallRecordingUIState
 import mega.privacy.android.feature.chat.runCatchingCancellable
 import mega.privacy.android.navigation.destination.ChatNavKey
@@ -86,9 +89,11 @@ class CallRecordingViewModel @Inject constructor(
                 .catch { Timber.d(it) }
                 .collectLatest { callRecordingEvent ->
                     _state.update { state ->
+                        val notice = callRecordingEvent.toRecordingNotice()
                         state.copy(
                             isSessionOnRecording = callRecordingEvent.isSessionOnRecording,
-                            participantRecording = (callRecordingEvent as? CallRecordingEvent.Recording)?.participantRecording,
+                            recordingNoticeEvent = notice?.let { triggered(it) }
+                                ?: state.recordingNoticeEvent,
                         )
                     }
                     if (callRecordingEvent.isSessionOnRecording.not()) {
@@ -125,14 +130,18 @@ class CallRecordingViewModel @Inject constructor(
         }
     }
 
+    private fun CallRecordingEvent.toRecordingNotice(): CallRecordingNotice? = when (this) {
+        is CallRecordingEvent.Recording -> participantRecording?.let { CallRecordingNotice.Started(it) }
+        is CallRecordingEvent.RecordingEnded -> participantRecording?.let { CallRecordingNotice.Stopped(it) }
+        else -> null
+    }
+
     /**
-     * Sets participantRecording as null.
+     * Marks the recording notice event as consumed.
      */
-    fun setParticipantRecordingConsumed() {
+    fun onRecordingNoticeConsumed() {
         _state.update { state ->
-            state.copy(
-                participantRecording = null,
-            )
+            state.copy(recordingNoticeEvent = consumed())
         }
     }
 

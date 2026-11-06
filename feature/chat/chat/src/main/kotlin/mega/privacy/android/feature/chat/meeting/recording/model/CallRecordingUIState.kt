@@ -1,18 +1,20 @@
 package mega.privacy.android.feature.chat.meeting.recording.model
 
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.call.CallRecordingConsentStatus
 
 /**
  * Call recording ui state
  *
  * @property isSessionOnRecording
- * @property participantRecording
+ * @property recordingNoticeEvent Notice to show when a participant starts or stops recording.
  * @property callRecordingConsentStatus
  * @property isParticipatingInCall
  */
 data class CallRecordingUIState(
     val isSessionOnRecording: Boolean = false,
-    val participantRecording: String? = null,
+    val recordingNoticeEvent: StateEventWithContent<CallRecordingNotice> = consumed(),
     val callRecordingConsentStatus: CallRecordingConsentStatus = CallRecordingConsentStatus.None,
     val isParticipatingInCall: Boolean = false,
 ) {

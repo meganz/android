@@ -45,9 +45,11 @@ sealed interface CallRecordingEvent {
      * Recording ended
      *
      * @property chatId
+     * @property participantRecording Full name of the participant who stopped the recording.
      */
     data class RecordingEnded(
         override val chatId: Long,
+        val participantRecording: String?,
     ) : CallRecordingEvent {
         override val isSessionOnRecording = false
     }

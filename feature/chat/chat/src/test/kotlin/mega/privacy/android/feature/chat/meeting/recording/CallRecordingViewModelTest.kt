@@ -3,6 +3,8 @@ package mega.privacy.android.feature.chat.meeting.recording
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -18,6 +20,7 @@ import mega.privacy.android.domain.usecase.call.HangChatCallByChatIdUseCase
 import mega.privacy.android.domain.usecase.call.MonitorCallRecordingConsentEventUseCase
 import mega.privacy.android.domain.usecase.call.MonitorRecordedChatsUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorCallInChatUseCase
+import mega.privacy.android.feature.chat.meeting.recording.model.CallRecordingNotice
 import mega.privacy.android.navigation.destination.ChatNavKey
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -109,7 +112,8 @@ class CallRecordingViewModelTest {
             underTest.state.test {
                 val actual = awaitItem()
                 assertThat(actual.isSessionOnRecording).isEqualTo(event.isSessionOnRecording)
-                assertThat(actual.participantRecording).isEqualTo(event.participantRecording)
+                assertThat(actual.recordingNoticeEvent)
+                    .isEqualTo(triggered(CallRecordingNotice.Started("name")))
             }
             verifyNoInteractions(broadcastCallRecordingConsentEventUseCase)
         }
@@ -118,7 +122,7 @@ class CallRecordingViewModelTest {
     fun `test that call recording event is updated and broadcast consent event is invoked if recording stops`() =
         runTest {
             val event =
-                CallRecordingEvent.RecordingEnded(chatId = chatId)
+                CallRecordingEvent.RecordingEnded(chatId = chatId, participantRecording = "name")
 
             whenever(monitorRecordedChatsUseCase()).thenReturn(recordingFlow)
 
@@ -131,6 +135,51 @@ class CallRecordingViewModelTest {
             verify(broadcastCallRecordingConsentEventUseCase, atLeastOnce()).invoke(
                 CallRecordingConsentStatus.None
             )
+        }
+
+    @Test
+    fun `test that recording notice event is triggered with a stopped notice when recording stops`() =
+        runTest {
+            val name = "name"
+            val event = CallRecordingEvent.RecordingEnded(chatId = chatId, participantRecording = name)
+
+            whenever(monitorRecordedChatsUseCase()).thenReturn(recordingFlow)
+
+            init()
+            testScheduler.advanceUntilIdle()
+            recordingFlow.emit(event)
+            underTest.state.map { it.recordingNoticeEvent }.test {
+                assertThat(awaitItem()).isEqualTo(triggered(CallRecordingNotice.Stopped(name)))
+            }
+        }
+
+    @Test
+    fun `test that recording notice event is not triggered when the participant name is unknown`() =
+        runTest {
+            whenever(monitorRecordedChatsUseCase()).thenReturn(recordingFlow)
+
+            init()
+            testScheduler.advanceUntilIdle()
+            recordingFlow.emit(CallRecordingEvent.Recording(chatId = chatId, participantRecording = null))
+            recordingFlow.emit(CallRecordingEvent.RecordingEnded(chatId = chatId, participantRecording = null))
+            underTest.state.map { it.recordingNoticeEvent }.test {
+                assertThat(awaitItem()).isEqualTo(consumed())
+            }
+        }
+
+    @Test
+    fun `test that recording notice event keeps an unconsumed notice when a preexisting recording event is received`() =
+        runTest {
+            val name = "name"
+            whenever(monitorRecordedChatsUseCase()).thenReturn(recordingFlow)
+
+            init()
+            testScheduler.advanceUntilIdle()
+            recordingFlow.emit(CallRecordingEvent.Recording(chatId = chatId, participantRecording = name))
+            recordingFlow.emit(CallRecordingEvent.PreexistingRecording(chatId = chatId))
+            underTest.state.map { it.recordingNoticeEvent }.test {
+                assertThat(awaitItem()).isEqualTo(triggered(CallRecordingNotice.Started(name)))
+            }
         }
 
     @ParameterizedTest(name = " and accepted is {0}")
@@ -162,13 +211,13 @@ class CallRecordingViewModelTest {
         underTest.state.test {
             val item = awaitItem()
             assertThat(item.isSessionOnRecording).isEqualTo(false)
-            assertThat(item.participantRecording).isNull()
+            assertThat(item.recordingNoticeEvent).isEqualTo(consumed())
             assertThat(item.isRecordingConsentAccepted).isNull()
         }
     }
 
     @Test
-    fun `test that set participant recording consumed updates state`() = runTest {
+    fun `test that on recording notice consumed sets recording notice event to consumed`() = runTest {
         val name = "name"
         val event =
             CallRecordingEvent.Recording(chatId = chatId, participantRecording = name)
@@ -178,10 +227,10 @@ class CallRecordingViewModelTest {
         init()
         testScheduler.advanceUntilIdle()
         recordingFlow.emit(event)
-        underTest.state.map { it.participantRecording }.test {
-            assertThat(awaitItem()).isEqualTo(name)
-            underTest.setParticipantRecordingConsumed()
-            assertThat(awaitItem()).isNull()
+        underTest.state.map { it.recordingNoticeEvent }.test {
+            assertThat(awaitItem()).isEqualTo(triggered(CallRecordingNotice.Started(name)))
+            underTest.onRecordingNoticeConsumed()
+            assertThat(awaitItem()).isEqualTo(consumed())
         }
     }
 

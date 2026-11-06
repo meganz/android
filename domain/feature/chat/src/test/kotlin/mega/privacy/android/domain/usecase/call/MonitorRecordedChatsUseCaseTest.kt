@@ -168,10 +168,11 @@ class MonitorRecordedChatsUseCaseTest {
         }
 
     @Test
-    fun `test that when call did not start recorded then SessionOnRecording change with isRecording false emits RecordingEnded`() =
+    fun `test that when call did not start recorded then SessionOnRecording change with isRecording false emits RecordingEnded with the participant name`() =
         runTest {
             val chatId = 301L
             val peerId = 401L
+            val participantName = "Participant Name"
             val activeCallFlow = MutableSharedFlow<List<ChatCall>?>(replay = 0)
             val sessionUpdatesFlow = MutableSharedFlow<ChatSessionUpdatesResult>(replay = 0)
 
@@ -190,12 +191,15 @@ class MonitorRecordedChatsUseCaseTest {
 
             whenever(monitorActiveCallUseCase()).thenReturn(activeCallFlow)
             whenever(monitorChatSessionUpdatesUseCase()).thenReturn(sessionUpdatesFlow)
+            wheneverBlocking { getParticipantFullNameUseCase(peerId) }.thenReturn(participantName)
 
             underTest().test {
                 activeCallFlow.emit(listOf(call))
                 sessionUpdatesFlow.emit(result)
                 advanceUntilIdle()
-                assertThat(awaitItem()).isEqualTo(CallRecordingEvent.RecordingEnded(chatId))
+                assertThat(awaitItem()).isEqualTo(
+                    CallRecordingEvent.RecordingEnded(chatId, participantName),
+                )
                 cancelAndIgnoreRemainingEvents()
             }
         }

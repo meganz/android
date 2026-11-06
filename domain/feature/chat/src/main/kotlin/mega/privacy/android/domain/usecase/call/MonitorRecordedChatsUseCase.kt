@@ -63,7 +63,10 @@ class MonitorRecordedChatsUseCase @Inject constructor(
                         participantRecording = getParticipantFullNameUseCase(session.peerId)
                     )
                 } else {
-                    CallRecordingEvent.RecordingEnded(chatId = call.chatId)
+                    CallRecordingEvent.RecordingEnded(
+                        chatId = call.chatId,
+                        participantRecording = getParticipantFullNameUseCase(session.peerId)
+                    )
                 }
             }
         }

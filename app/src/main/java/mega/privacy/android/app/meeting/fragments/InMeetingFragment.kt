@@ -111,7 +111,7 @@ import mega.privacy.android.domain.entity.meeting.ParticipantsSection
 import mega.privacy.android.domain.entity.meeting.SubtitleCallType
 import mega.privacy.android.domain.entity.meeting.TypeRemoteAVFlagChange
 import mega.privacy.android.feature.chat.meeting.recording.CallRecordingViewModel
-import mega.privacy.android.feature.chat.meeting.recording.model.CallRecordingUIState
+import mega.privacy.android.feature.chat.meeting.recording.model.CallRecordingNotice
 import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.shared.original.core.ui.controls.dialogs.MegaAlertDialog
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
@@ -1272,16 +1272,15 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
             updateParticipantsBottomPanel()
         }
 
-        viewLifecycleOwner.collectFlow(callRecordingViewModel.state) { state: CallRecordingUIState ->
-            if (state.participantRecording != null) {
+        viewLifecycleOwner.collectFlow(callRecordingViewModel.state.map { it.recordingNoticeEvent }
+            .distinctUntilChanged()) { event ->
+            (event as? StateEventWithContentTriggered)?.let {
+                callRecordingViewModel.onRecordingNoticeConsumed()
                 showSnackbar(
-                    SNACKBAR_TYPE, getString(
-                        if (state.isSessionOnRecording) R.string.meetings_call_recording_started_snackbar_message else R.string.meetings_call_recording_stopped_snackbar_message,
-                        state.participantRecording
-                    ),
+                    SNACKBAR_TYPE,
+                    getString(it.content.messageId, it.content.participantName),
                     MEGACHAT_INVALID_HANDLE
                 )
-                callRecordingViewModel.setParticipantRecordingConsumed()
             }
         }
 
@@ -3063,3 +3062,9 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
         }
     }
 }
+
+private val CallRecordingNotice.messageId: Int
+    get() = when (this) {
+        is CallRecordingNotice.Started -> R.string.meetings_call_recording_started_snackbar_message
+        is CallRecordingNotice.Stopped -> R.string.meetings_call_recording_stopped_snackbar_message
+    }
