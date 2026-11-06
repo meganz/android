@@ -8,6 +8,7 @@ import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
 import mega.privacy.android.feature.sync.ui.preview.CombinedThemeLargeFontPreviews
+import mega.privacy.android.shared.resources.R as sharedR
 
 class SyncItemProgressBannerScreenshotTest {
 
@@ -37,6 +38,13 @@ class SyncItemProgressBannerScreenshotTest {
     @Composable
     fun SyncItemBannerPausedByUser() {
         Banner(SyncProgressBanner.PausedByUser, SyncPauseAction.Resume)
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SyncItemBannerSyncError() {
+        Banner(SyncProgressBanner.SyncError(sharedR.string.general_sync_message_node_in_rubbish_bin))
     }
 
     @PreviewTest

@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.sync.ui.model.progress
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 
@@ -27,4 +28,11 @@ internal sealed interface SyncProgressBanner {
 
     /** The user paused the sync; only SyncItemProgressBannerMapper returns it. */
     data object PausedByUser : SyncProgressBanner
+
+    /**
+     * An SDK error stopped the sync; only SyncItemProgressBannerMapper returns it.
+     *
+     * @property messageRes The error text, the same as on the sync card
+     */
+    data class SyncError(@StringRes val messageRes: Int) : SyncProgressBanner
 }

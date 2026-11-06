@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.feature.sync.domain.entity.StallIssueType
 import mega.privacy.android.feature.sync.domain.entity.StalledIssue
@@ -177,6 +178,23 @@ internal class MonitorSyncCardProgressUseCaseTest {
 
             assertThat(cards.getValue(1).pauseAction).isEqualTo(SyncPauseAction.Resume)
             assertThat(cards.getValue(2).pauseAction).isEqualTo(SyncPauseAction.Pause)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that invoke offers resume on the card of a sync stopped by an error`() = runTest {
+        stubInputs(
+            runSnapshot = listed(suspended(1, error = SyncError.REMOTE_NODE_MOVED_TO_RUBBISH)),
+            userPausedIds = emptySet(),
+        )
+
+        createUnderTest()().test {
+            runCurrent()
+            val card = awaitItem().getValue(1)
+
+            assertThat(card.status).isEqualTo(SyncCardStatus.Error)
+            assertThat(card.pauseAction).isEqualTo(SyncPauseAction.Resume)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -576,14 +594,14 @@ internal class MonitorSyncCardProgressUseCaseTest {
         runningSinceMillis = since,
     )
 
-    private fun suspended(id: Long, overQuota: Boolean = false, hasError: Boolean = false) =
+    private fun suspended(id: Long, overQuota: Boolean = false, error: SyncError? = null) =
         SyncWorkState(
             syncId = id,
             runState = SyncRunState.Suspended,
             isStorageOverQuota = overQuota,
             stats = null,
             runningSinceMillis = null,
-            hasError = hasError,
+            error = error,
         )
 
     private fun listed(

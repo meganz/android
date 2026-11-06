@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEnginePauseCause
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineSignals
@@ -327,7 +328,7 @@ internal class GetSyncEngineStateUseCaseTest {
     @Test
     fun `test that invoke ignores stats of a sync with an error`() {
         val result = underTest(
-            inputs(syncs = listOf(running(1, scanning = true, hasError = true)))
+            inputs(syncs = listOf(running(1, scanning = true, error = SyncError.UNKNOWN_ERROR)))
         )
 
         assertThat(result.status).isEqualTo(SyncEngineStatus.UpToDate(isAccountFull = false))
@@ -456,10 +457,10 @@ internal class GetSyncEngineStateUseCaseTest {
         val result = underTest(
             inputs(
                 syncs = listOf(
-                    suspended(1, hasError = true),
-                    disabled(2, hasError = true),
+                    suspended(1, error = SyncError.UNKNOWN_ERROR),
+                    disabled(2, error = SyncError.UNKNOWN_ERROR),
                     suspended(3),
-                    running(4, hasError = true),
+                    running(4, error = SyncError.UNKNOWN_ERROR),
                 ),
             )
         )
@@ -470,7 +471,7 @@ internal class GetSyncEngineStateUseCaseTest {
     @Test
     fun `test that invoke never labels disabled syncs`() {
         val result = underTest(
-            inputs(syncs = listOf(disabled(1, hasError = true)), phase = SyncProgressPhase.UpToDate)
+            inputs(syncs = listOf(disabled(1, error = SyncError.UNKNOWN_ERROR)), phase = SyncProgressPhase.UpToDate)
         )
 
         assertThat(result.status).isEqualTo(SyncEngineStatus.UpToDate(isAccountFull = false))
@@ -523,7 +524,7 @@ internal class GetSyncEngineStateUseCaseTest {
         id: Long,
         scanning: Boolean = false,
         syncing: Boolean = false,
-        hasError: Boolean = false,
+        error: SyncError? = null,
         since: Long = 0L,
         hasStats: Boolean = true,
     ) = SyncWorkState(
@@ -532,25 +533,25 @@ internal class GetSyncEngineStateUseCaseTest {
         isStorageOverQuota = false,
         stats = if (hasStats) SyncStatsSample(scanning, syncing, 0, 0) else null,
         runningSinceMillis = since,
-        hasError = hasError,
+        error = error,
     )
 
-    private fun suspended(id: Long, hasError: Boolean = false) =
-        inState(id, SyncRunState.Suspended, hasError)
+    private fun suspended(id: Long, error: SyncError? = null) =
+        inState(id, SyncRunState.Suspended, error)
 
-    private fun disabled(id: Long, hasError: Boolean = false) =
-        inState(id, SyncRunState.Disabled, hasError)
+    private fun disabled(id: Long, error: SyncError? = null) =
+        inState(id, SyncRunState.Disabled, error)
 
     private fun pending(id: Long) = inState(id, SyncRunState.Pending)
 
     private fun loading(id: Long) = inState(id, SyncRunState.Loading)
 
-    private fun inState(id: Long, state: SyncRunState, hasError: Boolean = false) = SyncWorkState(
+    private fun inState(id: Long, state: SyncRunState, error: SyncError? = null) = SyncWorkState(
         syncId = id,
         runState = state,
         isStorageOverQuota = false,
         stats = null,
         runningSinceMillis = null,
-        hasError = hasError,
+        error = error,
     )
 }

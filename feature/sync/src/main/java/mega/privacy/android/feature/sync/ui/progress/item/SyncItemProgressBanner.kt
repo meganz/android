@@ -112,6 +112,12 @@ private fun BannerContent(
             onActionButtonClick = onResume,
         )
 
+        is SyncProgressBanner.SyncError -> TopErrorBanner(
+            body = stringResource(banner.messageRes),
+            showCancelButton = false,
+            forceRiceTopAppBar = true,
+        )
+
         is SyncProgressBanner.Paused -> when (banner.reason) {
             SyncPauseReason.NoWifi -> TopWarningBanner(
                 body = stringResource(sharedR.string.sync_progress_banner_paused_no_wifi),

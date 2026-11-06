@@ -100,7 +100,7 @@ internal class PauseSyncByUserUseCaseTest {
     @Test
     fun `test that invoke does not pause one sync that has an error in the run snapshot`() =
         runTest {
-            stubSnapshot(seededSnapshot(syncWorkState(1, hasError = true)))
+            stubSnapshot(seededSnapshot(syncWorkState(1, error = SyncError.UNKNOWN_ERROR)))
             stubSyncs(folderPair(1))
 
             val result = underTest(1)
@@ -309,14 +309,14 @@ internal class PauseSyncByUserUseCaseTest {
     private fun syncWorkState(
         id: Long,
         runState: SyncRunState = SyncRunState.Running,
-        hasError: Boolean = false,
+        error: SyncError? = null,
     ) = SyncWorkState(
         syncId = id,
         runState = runState,
         isStorageOverQuota = false,
         stats = null,
         runningSinceMillis = null,
-        hasError = hasError,
+        error = error,
     )
 
     private suspend fun stubSyncs(vararg syncs: FolderPair) {

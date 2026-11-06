@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.feature.sync.domain.entity.SolvedIssue
@@ -386,6 +387,41 @@ class SyncItemProgressViewModelTest {
             runCurrent()
 
             assertThat(expectMostRecentItem().pauseAction).isEqualTo(SyncPauseAction.Resume)
+        }
+    }
+
+    @Test
+    fun `test that uiState disables the pause action when its sync is stopped by an error`() = runTest {
+        runSnapshotFlow.value = runSnapshot(
+            syncWorkState(SYNC_ID, SyncRunState.Suspended, error = SyncError.REMOTE_NODE_MOVED_TO_RUBBISH),
+        )
+        statusFlow.value = status(phase = SyncProgressPhase.Error(SyncError.REMOTE_NODE_MOVED_TO_RUBBISH))
+
+        underTest.uiState.test {
+            runCurrent()
+            val state = expectMostRecentItem()
+
+            assertThat(state.isPauseEnabled).isFalse()
+            assertThat(state.pauseAction).isEqualTo(SyncPauseAction.Resume)
+        }
+    }
+
+    @Test
+    fun `test that uiState enables the pause action again when the error of its sync clears`() = runTest {
+        runSnapshotFlow.value = runSnapshot(
+            syncWorkState(SYNC_ID, SyncRunState.Suspended, error = SyncError.LOCAL_PATH_UNAVAILABLE),
+        )
+
+        underTest.uiState.test {
+            runCurrent()
+            assertThat(expectMostRecentItem().isPauseEnabled).isFalse()
+
+            runSnapshotFlow.value = runSnapshot(syncWorkState(SYNC_ID, SyncRunState.Running))
+            runCurrent()
+
+            val state = expectMostRecentItem()
+            assertThat(state.isPauseEnabled).isTrue()
+            assertThat(state.pauseAction).isEqualTo(SyncPauseAction.Pause)
         }
     }
 

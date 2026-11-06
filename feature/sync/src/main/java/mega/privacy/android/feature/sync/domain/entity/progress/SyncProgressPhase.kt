@@ -1,5 +1,7 @@
 package mega.privacy.android.feature.sync.domain.entity.progress
 
+import mega.privacy.android.domain.entity.sync.SyncError
+
 /**
  * The phase of the current sync run, shared by every sync progress surface.
  */
@@ -26,6 +28,13 @@ internal sealed interface SyncProgressPhase {
      * @property cause Why they are paused
      */
     data class Paused(val cause: SyncPauseCause) : SyncProgressPhase
+
+    /**
+     * Every sync in the snapshot is stopped by an SDK error that is not the storage quota
+     *
+     * @property error The error of the first such sync
+     */
+    data class Error(val error: SyncError) : SyncProgressPhase
 
     /**
      * A run that processed files has just finished

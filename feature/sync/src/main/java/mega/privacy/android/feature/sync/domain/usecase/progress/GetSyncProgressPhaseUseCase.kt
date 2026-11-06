@@ -45,8 +45,13 @@ internal class GetSyncProgressPhaseUseCase @Inject constructor() {
         if (hasWork || unknownStatsUntil != null) {
             return Result(SyncProgressPhase.Checking, unknownStatsUntil)
         }
+        // A resume or a condition change cannot restart a sync that an error stopped, so the error
+        // wins over the items it interrupted.
+        val stoppedError = syncs.takeIf { it.isNotEmpty() && it.all { sync -> sync.isStoppedByError } }
+            ?.firstNotNullOfOrNull { it.error }
+        if (stoppedError != null) return Result(SyncProgressPhase.Error(stoppedError), null)
         val isPaused = (syncs.none { it.runState == SyncRunState.Running } &&
-                syncs.any { it.runState == SyncRunState.Suspended }) ||
+                syncs.any { it.runState == SyncRunState.Suspended && !it.isStoppedByError }) ||
                 runSnapshot.progress.interruptedItems > 0
         if (isPaused) return Result(SyncProgressPhase.Paused(pauseCause(syncs, pauseReason)), null)
         return Result(SyncProgressPhase.UpToDate, null)

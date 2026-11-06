@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseToggle
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkState
@@ -28,8 +29,8 @@ internal class GetSyncPauseToggleUseCaseTest {
     @Test
     fun `test that invoke returns pause all when every sync has an error`() {
         val syncs = listOf(
-            sync(1, SyncRunState.Suspended, hasError = true),
-            sync(2, SyncRunState.Suspended, hasError = true),
+            sync(1, SyncRunState.Suspended, error = SyncError.UNKNOWN_ERROR),
+            sync(2, SyncRunState.Suspended, error = SyncError.UNKNOWN_ERROR),
         )
 
         assertThat(underTest(syncs, setOf(1L, 2L))).isEqualTo(SyncPauseToggle.PauseAll)
@@ -70,7 +71,7 @@ internal class GetSyncPauseToggleUseCaseTest {
     fun `test that invoke ignores syncs with an error`() {
         val syncs = listOf(
             sync(1, SyncRunState.Suspended),
-            sync(2, SyncRunState.Running, hasError = true),
+            sync(2, SyncRunState.Running, error = SyncError.UNKNOWN_ERROR),
         )
 
         assertThat(underTest(syncs, setOf(1L))).isEqualTo(SyncPauseToggle.ResumeAll)
@@ -83,12 +84,12 @@ internal class GetSyncPauseToggleUseCaseTest {
         assertThat(underTest(syncs, setOf(1L, 2L))).isEqualTo(SyncPauseToggle.ResumeAll)
     }
 
-    private fun sync(id: Long, runState: SyncRunState, hasError: Boolean = false) = SyncWorkState(
+    private fun sync(id: Long, runState: SyncRunState, error: SyncError? = null) = SyncWorkState(
         syncId = id,
         runState = runState,
         isStorageOverQuota = false,
         stats = null,
         runningSinceMillis = null,
-        hasError = hasError,
+        error = error,
     )
 }

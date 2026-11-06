@@ -103,7 +103,7 @@ internal class MonitorSyncCardProgressUseCase @Inject constructor(
                 itemsLeft = itemsLeft,
                 uploadSpeed = speeds[sync.syncId]?.uploadSpeed,
                 downloadSpeed = speeds[sync.syncId]?.downloadSpeed,
-                pauseAction = getSyncPauseActionUseCase(isUserPaused, sync.runState),
+                pauseAction = getSyncPauseActionUseCase(isUserPaused, sync),
             )
         }
         return Cards(byId, reevaluateAtMillis)

@@ -26,6 +26,7 @@ internal data class SyncItemProgressUiState(
     val issuesCount: Int = 0,
     val banner: SyncProgressBanner? = null,
     val pauseAction: SyncPauseAction = SyncPauseAction.Pause,
+    val isPauseEnabled: Boolean = true,
     val openIssueEvent: StateEventWithContent<SyncItemIssueTarget> = consumed(),
     val openSettingsEvent: StateEventWithContent<Long> = consumed(),
     val openUpgradeEvent: StateEvent = consumed,

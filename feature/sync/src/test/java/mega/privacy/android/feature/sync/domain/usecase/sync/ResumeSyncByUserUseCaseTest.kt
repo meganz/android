@@ -112,7 +112,7 @@ internal class ResumeSyncByUserUseCaseTest {
     @Test
     fun `test that invoke clears the mark without resuming one sync that has an error in the run snapshot`() =
         runTest {
-            stubSnapshot(seededSnapshot(syncWorkState(1, SyncRunState.Suspended, hasError = true)))
+            stubSnapshot(seededSnapshot(syncWorkState(1, SyncRunState.Suspended, error = SyncError.UNKNOWN_ERROR)))
             whenever(isSyncPausedByTheUserUseCase(1)).thenReturn(true)
 
             val result = underTest(1)
@@ -370,14 +370,14 @@ internal class ResumeSyncByUserUseCaseTest {
     private fun syncWorkState(
         id: Long,
         runState: SyncRunState,
-        hasError: Boolean = false,
+        error: SyncError? = null,
     ) = SyncWorkState(
         syncId = id,
         runState = runState,
         isStorageOverQuota = false,
         stats = null,
         runningSinceMillis = null,
-        hasError = hasError,
+        error = error,
     )
 
     private suspend fun stubSyncs(vararg syncs: FolderPair, markedIds: Set<Long>) {

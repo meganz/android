@@ -94,7 +94,7 @@ internal class SyncWorkStateMapperTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(ints = [2, 4, 5])
-    fun `test that invoke marks hasError when the sync reports an error`(runState: Int) {
+    fun `test that invoke keeps the error when the sync reports an error`(runState: Int) {
         val sync = mockMegaSync(
             backupId = 1L,
             runState = runState,
@@ -103,16 +103,16 @@ internal class SyncWorkStateMapperTest {
         whenever(syncErrorMapper(MegaSync.Error.UNKNOWN_ERROR.swigValue()))
             .thenReturn(SyncError.UNKNOWN_ERROR)
 
-        assertThat(underTest(sync, null, null).hasError).isTrue()
+        assertThat(underTest(sync, null, null).error).isEqualTo(SyncError.UNKNOWN_ERROR)
     }
 
     @Test
-    fun `test that invoke does not mark hasError when the sync reports no error`() {
+    fun `test that invoke sets no error when the sync reports no error`() {
         val sync = mockMegaSync(backupId = 1L, error = MegaSync.Error.NO_SYNC_ERROR.swigValue())
         whenever(syncErrorMapper(MegaSync.Error.NO_SYNC_ERROR.swigValue()))
             .thenReturn(SyncError.NO_SYNC_ERROR)
 
-        assertThat(underTest(sync, null, null).hasError).isFalse()
+        assertThat(underTest(sync, null, null).error).isNull()
     }
 
     @Test

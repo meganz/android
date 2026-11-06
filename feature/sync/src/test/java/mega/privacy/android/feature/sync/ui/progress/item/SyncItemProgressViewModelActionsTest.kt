@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
@@ -168,6 +169,26 @@ class SyncItemProgressViewModelActionsTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `test that handleAction does not call pauseSyncByUserUseCase when its sync is stopped by an error`() =
+        runTest {
+            runSnapshotFlow.value = runSnapshot(
+                syncWorkState(SYNC_ID, SyncRunState.Suspended, error = SyncError.REMOTE_NODE_MOVED_TO_RUBBISH),
+            )
+            statusFlow.value = status(phase = SyncProgressPhase.Error(SyncError.REMOTE_NODE_MOVED_TO_RUBBISH))
+
+            underTest.uiState.test {
+                runCurrent()
+
+                underTest.handleAction(SyncItemProgressAction.TogglePause)
+                runCurrent()
+
+                verify(pauseSyncByUserUseCase, never()).invoke(any())
+                verify(resumeSyncByUserUseCase, never()).invoke(any())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 
     @Test
     fun `test that handleAction toggle pause resumes a sync that the user paused`() = runTest {

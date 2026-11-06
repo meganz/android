@@ -87,10 +87,10 @@ internal class SyncItemProgressStateMapper @Inject constructor(
         )
     }
 
-    // The SDK restores the pending transfers of a suspended sync as paused after a restart, but a
-    // paused sync must show no rows.
+    // The SDK restores the pending transfers of a suspended sync as paused after a restart, and holds
+    // the transfers of a sync that an error stopped, but neither sync must show rows.
     private fun SyncTransferList?.withoutRowsWhilePaused(status: SyncProgressStatus): SyncTransferList? =
-        if (status.phase is SyncProgressPhase.Paused) {
+        if (status.phase is SyncProgressPhase.Paused || status.phase is SyncProgressPhase.Error) {
             this?.copy(items = persistentListOf(), totalCount = 0)
         } else {
             this

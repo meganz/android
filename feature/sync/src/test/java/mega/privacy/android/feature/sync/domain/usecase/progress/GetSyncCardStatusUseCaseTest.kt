@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEpisodeProgress
@@ -37,7 +38,7 @@ internal class GetSyncCardStatusUseCaseTest {
 
     @Test
     fun `test that invoke reports storage full for a suspended sync that also has an sdk error`() {
-        val sync = inState(SyncRunState.Suspended, overQuota = true, hasError = true)
+        val sync = inState(SyncRunState.Suspended, overQuota = true, error = SyncError.STORAGE_OVERQUOTA)
 
         assertThat(invoke(sync).status)
             .isEqualTo(SyncCardStatus.Paused(SyncPauseCause.StorageOverQuota))
@@ -45,7 +46,7 @@ internal class GetSyncCardStatusUseCaseTest {
 
     @Test
     fun `test that invoke ranks storage full above a user pause`() {
-        val sync = inState(SyncRunState.Suspended, overQuota = true, hasError = true)
+        val sync = inState(SyncRunState.Suspended, overQuota = true, error = SyncError.STORAGE_OVERQUOTA)
 
         assertThat(invoke(sync, userPaused = true, reason = SyncPauseReason.NoWifi).status)
             .isEqualTo(SyncCardStatus.Paused(SyncPauseCause.StorageOverQuota))
@@ -53,14 +54,14 @@ internal class GetSyncCardStatusUseCaseTest {
 
     @Test
     fun `test that invoke ranks error above a user pause`() {
-        val sync = inState(SyncRunState.Suspended, hasError = true)
+        val sync = inState(SyncRunState.Suspended, error = SyncError.UNKNOWN_ERROR)
 
         assertThat(invoke(sync, userPaused = true).status).isEqualTo(SyncCardStatus.Error)
     }
 
     @Test
     fun `test that invoke reports error for a running sync with a storage over quota error`() {
-        val sync = running(pending = 5).copy(isStorageOverQuota = true, hasError = true)
+        val sync = running(pending = 5).copy(isStorageOverQuota = true, error = SyncError.STORAGE_OVERQUOTA)
 
         assertThat(invoke(sync).status).isEqualTo(SyncCardStatus.Error)
     }
@@ -175,7 +176,7 @@ internal class GetSyncCardStatusUseCaseTest {
     private fun inState(
         runState: SyncRunState,
         overQuota: Boolean = false,
-        hasError: Boolean = false,
+        error: SyncError? = null,
     ) =
         SyncWorkState(
             syncId = 1,
@@ -183,6 +184,6 @@ internal class GetSyncCardStatusUseCaseTest {
             isStorageOverQuota = overQuota,
             stats = null,
             runningSinceMillis = null,
-            hasError = hasError,
+            error = error,
         )
 }

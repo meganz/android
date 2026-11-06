@@ -2,6 +2,7 @@ package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEpisodeProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
@@ -107,6 +108,15 @@ internal class ResolveSyncProgressStatusUseCaseTest {
         ),
         Arguments.of("transferring", transferring(), SyncProgressPhase.Transferring, null),
         Arguments.of("no syncs", runSnapshot(), SyncProgressPhase.NoSyncs, null),
+        Arguments.of(
+            "stopped by an SDK error after a run",
+            runSnapshot(
+                inState(1, SyncRunState.Suspended, error = SyncError.REMOTE_NODE_MOVED_TO_RUBBISH),
+                processed = 5,
+            ),
+            SyncProgressPhase.Error(SyncError.REMOTE_NODE_MOVED_TO_RUBBISH),
+            null,
+        ),
     )
 
     @Test
@@ -228,12 +238,13 @@ internal class ResolveSyncProgressStatusUseCaseTest {
         runningSinceMillis = since,
     )
 
-    private fun inState(id: Long, state: SyncRunState) = SyncWorkState(
+    private fun inState(id: Long, state: SyncRunState, error: SyncError? = null) = SyncWorkState(
         syncId = id,
         runState = state,
         isStorageOverQuota = false,
         stats = null,
         runningSinceMillis = null,
+        error = error,
     )
 
     private companion object {

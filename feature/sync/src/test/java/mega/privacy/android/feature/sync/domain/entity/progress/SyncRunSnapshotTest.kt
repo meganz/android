@@ -2,6 +2,7 @@ package mega.privacy.android.feature.sync.domain.entity.progress
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentMapOf
+import mega.privacy.android.domain.entity.sync.SyncError
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -14,14 +15,14 @@ internal class SyncRunSnapshotTest {
         syncId: Long = 1L,
         runState: SyncRunState = SyncRunState.Running,
         stats: SyncStatsSample? = sample(),
-        hasError: Boolean = false,
+        error: SyncError? = null,
     ) = SyncWorkState(
         syncId = syncId,
         runState = runState,
         isStorageOverQuota = false,
         stats = stats,
         runningSinceMillis = null,
-        hasError = hasError,
+        error = error,
     )
 
     private fun sample(
@@ -63,7 +64,7 @@ internal class SyncRunSnapshotTest {
     fun `test that hasTransferWork is true when a sync with an error is pending or loading`(
         state: SyncRunState,
     ) {
-        assertThat(seeded(sync(runState = state, stats = null, hasError = true)).hasTransferWork)
+        assertThat(seeded(sync(runState = state, stats = null, error = SyncError.UNKNOWN_ERROR)).hasTransferWork)
             .isTrue()
     }
 
@@ -91,7 +92,7 @@ internal class SyncRunSnapshotTest {
     fun `test that hasTransferWork is false when a running sync with an error reports pending items`() {
         val stats = sample(scanning = true, uploads = 5)
 
-        assertThat(seeded(sync(hasError = true, stats = stats)).hasTransferWork).isFalse()
+        assertThat(seeded(sync(error = SyncError.UNKNOWN_ERROR, stats = stats)).hasTransferWork).isFalse()
     }
 
     @ParameterizedTest(name = "{0}")

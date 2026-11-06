@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.ui.mapper.progress.item
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.domain.entity.SolvedIssue
 import mega.privacy.android.feature.sync.domain.entity.StallIssueType
@@ -181,6 +182,19 @@ class SyncItemProgressStateMapperTest {
         assertThat(offline.activeBody).isEqualTo(
             SyncProgressBody.Paused(SyncEnginePauseCause.Syncs(SyncPauseCause.User), 40)
         )
+    }
+
+    @Test
+    fun `test that invoke shows no rows of the list while the sync is stopped by an error`() {
+        val result = map(
+            status = status(phase = SyncProgressPhase.Error(SyncError.REMOTE_NODE_MOVED_TO_RUBBISH)),
+            engine = engine(status = SyncEngineStatus.UpToDate(false)),
+            pendingList = list(listOf(active(entry(7), status = SyncTransferStatus.Paused))),
+            rowStates = mapOf(7 to rowState(status = SyncTransferStatus.Paused)),
+        )
+
+        assertThat(result.activeBody).isEqualTo(SyncProgressBody.UpToDate(false))
+        assertThat(result.queuedCount).isEqualTo(0)
     }
 
     @Test

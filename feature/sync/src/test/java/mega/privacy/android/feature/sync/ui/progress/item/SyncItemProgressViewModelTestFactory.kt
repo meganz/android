@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
@@ -49,6 +50,7 @@ import mega.privacy.android.feature.sync.ui.mapper.progress.item.SyncItemProgres
 import mega.privacy.android.feature.sync.ui.progress.blockers
 import mega.privacy.android.feature.sync.ui.progress.engine
 import mega.privacy.android.feature.sync.ui.progress.status
+import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -119,7 +121,7 @@ internal fun createSyncItemProgressViewModel(
     clearSolvedIssueByIdUseCase: ClearSolvedIssueByIdUseCase = mock(),
     setSyncByWiFiUseCase: SetSyncByWiFiUseCase = mock(),
     syncItemProgressBannerMapper: SyncItemProgressBannerMapper =
-        SyncItemProgressBannerMapper(SyncProgressBannerMapper()),
+        SyncItemProgressBannerMapper(SyncProgressBannerMapper(), DeviceFolderUINodeErrorMessageMapper()),
     syncItemProgressStateMapper: SyncItemProgressStateMapper = SyncItemProgressStateMapper(
         bodyMapper = SyncProgressBodyMapper(activeMapper = SyncActiveTransferUiModelMapper()),
         completedMapper = SyncCompletedTransferUiModelMapper(),
@@ -188,14 +190,18 @@ internal fun solvedIssue(id: Int, syncId: Long = SYNC_ID) = SolvedIssue(
     solvedAt = NOW_MILLIS - id,
 )
 
-internal fun syncWorkState(syncId: Long = SYNC_ID, runState: SyncRunState = SyncRunState.Running) =
-    SyncWorkState(
-        syncId = syncId,
-        runState = runState,
-        isStorageOverQuota = false,
-        stats = null,
-        runningSinceMillis = null,
-    )
+internal fun syncWorkState(
+    syncId: Long = SYNC_ID,
+    runState: SyncRunState = SyncRunState.Running,
+    error: SyncError? = null,
+) = SyncWorkState(
+    syncId = syncId,
+    runState = runState,
+    isStorageOverQuota = false,
+    stats = null,
+    runningSinceMillis = null,
+    error = error,
+)
 
 internal fun runSnapshot(vararg syncs: SyncWorkState) = SyncRunSnapshot(
     isSeeded = true,

@@ -183,7 +183,7 @@ private fun SyncItemProgressTopBar(
     onMoreClick: () -> Unit,
 ) {
     val pauseAction = uiState.pauseAction
-    val isPauseEnabled = uiState.activeBody !is SyncProgressBody.Loading
+    val isPauseEnabled = uiState.activeBody !is SyncProgressBody.Loading && uiState.isPauseEnabled
     val actions = remember(pauseAction, isPauseEnabled, onAction, onMoreClick) {
         val (pauseMenuAction, pauseEvent) = when (pauseAction) {
             SyncPauseAction.Pause -> SyncItemProgressMenuAction.Pause(enabled = isPauseEnabled) to

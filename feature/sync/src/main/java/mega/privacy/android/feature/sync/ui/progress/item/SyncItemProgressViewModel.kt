@@ -48,7 +48,6 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressPhase
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStatus
-import mega.privacy.android.feature.sync.domain.entity.progress.SyncRunState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferFilter
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
@@ -56,6 +55,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowContext
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferSpeeds
+import mega.privacy.android.feature.sync.domain.entity.progress.SyncWorkState
 import mega.privacy.android.feature.sync.domain.usecase.progress.ApplyUserPauseToSyncProgressUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.ClearCompletedSyncTransferUseCase
 import mega.privacy.android.feature.sync.domain.usecase.progress.ClearSyncCompletedTransfersOfSyncUseCase
@@ -152,12 +152,27 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
     }
 
     /**
+     * The narrowed work state of the sync, null until it is known. It emits on a change of the run state
+     * or of the error stop only, because the stats change every second.
+     */
+    private val monitoredSyncWorkState: StateFlow<SyncWorkState?> by lazy(LazyThreadSafetyMode.NONE) {
+        monitorSyncRunSnapshotUseCase()
+            .map { it.narrowedTo(syncId).syncs.firstOrNull() }
+            .distinctUntilChanged { old, new ->
+                old?.runState == new?.runState && old?.isStoppedByError == new?.isStoppedByError
+            }
+            .flowOn(defaultDispatcher)
+            .catch { Timber.e(it, "Failed to monitor the run state of one sync") }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+    }
+
+    /**
      * The derived pause action, null until the run state is known. The screen and the settle wait
      * share one subscription, so that both see the same value at the same time.
      */
     private val monitoredPauseAction: StateFlow<SyncPauseAction?> by lazy(LazyThreadSafetyMode.NONE) {
-        combine(monitorIsPausedByUser(), monitorRunState()) { isPausedByUser, runState ->
-            runState?.let { getSyncPauseActionUseCase(isPausedByUser, it) }
+        combine(monitorIsPausedByUser(), monitoredSyncWorkState) { isPausedByUser, sync ->
+            sync?.let { getSyncPauseActionUseCase(isPausedByUser, it) }
         }
             .flowOn(defaultDispatcher)
             .catch { Timber.e(it, "Failed to monitor the pause action of one sync") }
@@ -217,10 +232,11 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
     /**
      * Reads the action the screen shows at the tap and shows the opposite at once, because the SDK
      * reports no result for a sync pause. A tap while a toggle runs or settles, or within
-     * [TOGGLE_TAP_GUARD] of the previous tap, is ignored.
+     * [TOGGLE_TAP_GUARD] of the previous tap, is ignored. A tap on a sync that an error stopped is
+     * ignored too, because the pause use cases reject it.
      */
     private fun togglePause() {
-        if (pauseJob?.isActive == true) return
+        if (pauseJob?.isActive == true || !uiState.value.isPauseEnabled) return
         val action = uiState.value.pauseAction
         val target = action.opposite()
         pauseJob = viewModelScope.launch {
@@ -288,6 +304,8 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
         inputs.copy(isPausedByUser = isPausedByUser)
     }.combine(monitorPauseAction()) { inputs, pauseAction ->
         inputs.copy(pauseAction = pauseAction)
+    }.combine(monitorIsPauseEnabled()) { inputs, isEnabled ->
+        inputs.copy(isPauseEnabled = isEnabled)
     }.combine(monitorCompletedDays()) { inputs, days ->
         inputs.copy(completedDays = days)
     }.combine(monitorSyncStalledIssuesBySyncUseCase(syncId).nullUntilFirst()) { inputs, issues ->
@@ -325,13 +343,12 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
         monitoredPauseAction,
     ) { target, _ -> target ?: monitoredPauseAction.value ?: SyncPauseAction.Pause }
 
+    /** The pause use cases reject a sync that an error stopped, so its action is disabled. */
+    private fun monitorIsPauseEnabled(): Flow<Boolean> =
+        monitoredSyncWorkState.map { it?.isStoppedByError != true }.distinctUntilChanged()
+
     private fun monitorIsPausedByUser(): Flow<Boolean> =
         monitorUserPausedSyncIdsUseCase().map { syncId in it }.distinctUntilChanged()
-
-    private fun monitorRunState(): Flow<SyncRunState?> = monitorSyncRunSnapshotUseCase()
-        .map { it.narrowedTo(syncId).syncs.firstOrNull()?.runState }
-        .onStart { emit(null) }
-        .distinctUntilChanged()
 
     /** Groups only when the completed list emits, because the grouping reads the clock and every row. */
     private fun monitorCompletedDays(): Flow<List<Pair<SyncCompletedDay, List<SyncCompletedTransfer>>>?> =
@@ -395,7 +412,7 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
             solvedIssues = solvedIssues,
             banner = banner,
             pauseAction = pauseAction,
-        )
+        ).copy(isPauseEnabled = isPauseEnabled)
     }
 
     /**
@@ -437,6 +454,7 @@ internal class SyncItemProgressViewModel @AssistedInject constructor(
         val isRootNodeReady: Boolean = false,
         val isPausedByUser: Boolean = false,
         val pauseAction: SyncPauseAction = SyncPauseAction.Pause,
+        val isPauseEnabled: Boolean = true,
         val completedDays: List<Pair<SyncCompletedDay, List<SyncCompletedTransfer>>>? = null,
         val issues: List<StalledIssue>? = null,
         val solvedIssues: List<SolvedIssue>? = null,

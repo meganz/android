@@ -10,17 +10,21 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressBannerMapper
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
+import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
 import javax.inject.Inject
 
-/** Maps one sync's status, blockers and shown rows to its primary banner, including the user pause. */
+/** Maps one sync's status, blockers and shown rows to its primary banner, including the user pause and error stop. */
 internal class SyncItemProgressBannerMapper @Inject constructor(
     private val bannerMapper: SyncProgressBannerMapper,
+    private val errorMessageMapper: DeviceFolderUINodeErrorMessageMapper,
 ) {
 
     /**
      * Returns the banner of [SyncProgressBannerMapper], except that a `User` pause cause shows
-     * [SyncProgressBanner.PausedByUser] unless Offline or a quota banner applies. [status] must come
-     * from [mega.privacy.android.feature.sync.domain.usecase.progress.ApplyUserPauseToSyncProgressUseCase].
+     * [SyncProgressBanner.PausedByUser] and an `Error` phase shows [SyncProgressBanner.SyncError], unless
+     * Offline or a quota banner applies. [status] must come from
+     * [mega.privacy.android.feature.sync.domain.usecase.progress.ApplyUserPauseToSyncProgressUseCase].
      * Returns null until the status is seeded and the engine state is known.
      */
     operator fun invoke(
@@ -39,18 +43,26 @@ internal class SyncItemProgressBannerMapper @Inject constructor(
             rowStates = rowStates,
             isRetryingTransferOverQuota = isRetryingTransferOverQuota,
         )
-        val isPausedByUser = (status.phase as? SyncProgressPhase.Paused)?.cause == SyncPauseCause.User
-        // Repeats the base gate so that a user pause shows nothing while the engine state is unknown.
+        val phase = status.phase
+        val ownBanner = when {
+            phase is SyncProgressPhase.Error -> SyncProgressBanner.SyncError(
+                errorMessageMapper(phase.error) ?: sharedR.string.general_sync_message_unknown_error
+            )
+
+            (phase as? SyncProgressPhase.Paused)?.cause == SyncPauseCause.User -> SyncProgressBanner.PausedByUser
+            else -> null
+        }
+        // Repeats the base gate so that the banners of this sync show nothing while the engine state is unknown.
         val isKnown = status.isSeeded && engine != null && engine.status != SyncEngineStatus.NotSeeded
-        if (!isKnown || !isPausedByUser) return banner
-        // A resume cannot lift Offline or a quota banner, so they stay first. The user pause ranks above the
-        // condition and transfer pause banners because the user can undo it at once.
+        if (!isKnown || ownBanner == null) return banner
+        // A resume or an error fix cannot lift Offline or a quota banner, so they stay first. The banners of
+        // this sync rank above the condition and transfer pause banners because they describe this sync.
         return when (banner) {
             SyncProgressBanner.Offline,
             SyncProgressBanner.StorageOverQuota,
             SyncProgressBanner.TransferOverQuota -> banner
 
-            else -> SyncProgressBanner.PausedByUser
+            else -> ownBanner
         }
     }
 }

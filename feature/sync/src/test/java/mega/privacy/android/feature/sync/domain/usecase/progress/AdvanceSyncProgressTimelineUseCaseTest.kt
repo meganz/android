@@ -2,6 +2,7 @@ package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEpisodeProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseReasonInput
@@ -146,6 +147,20 @@ internal class AdvanceSyncProgressTimelineUseCaseTest {
     )
 
     @Test
+    fun `test that invoke sets no idle start when a busy sync stops with an SDK error`() {
+        val stopped = runSnapshot(
+            inState(1, SyncRunState.Suspended, error = SyncError.REMOTE_NODE_MOVED_TO_RUBBISH),
+            processed = 5,
+            interrupted = 5,
+        )
+
+        val result = underTest(busy(), input(stopped), NOW)
+
+        assertThat(result.isBusy).isFalse()
+        assertThat(result.idleStartMillis).isNull()
+    }
+
+    @Test
     fun `test that invoke keeps the input`() {
         val input = input(idle(), SyncPauseReasonInput.Known(SyncPauseReason.NoWifi))
 
@@ -212,12 +227,13 @@ internal class AdvanceSyncProgressTimelineUseCaseTest {
         runningSinceMillis = since,
     )
 
-    private fun inState(id: Long, state: SyncRunState) = SyncWorkState(
+    private fun inState(id: Long, state: SyncRunState, error: SyncError? = null) = SyncWorkState(
         syncId = id,
         runState = state,
         isStorageOverQuota = false,
         stats = null,
         runningSinceMillis = null,
+        error = error,
     )
 
     private companion object {

@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEpisodeProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncMediaType
@@ -257,7 +258,7 @@ internal class ReconcileSyncTransfersUseCaseTest {
 
     @Test
     fun `test that invoke ignores the stats of a running sync with an error`() = runTest {
-        runSnapshot.value = seeded(sync(hasError = true, stats = SyncStatsSample(false, false, 5, 0)))
+        runSnapshot.value = seeded(sync(error = SyncError.UNKNOWN_ERROR, stats = SyncStatsSample(false, false, 5, 0)))
         store.value = storeWith(7)
         startReconciling()
 
@@ -462,14 +463,14 @@ internal class ReconcileSyncTransfersUseCaseTest {
         syncId: Long = 1L,
         runState: SyncRunState = SyncRunState.Running,
         stats: SyncStatsSample? = SyncStatsSample(false, false, 0, 0),
-        hasError: Boolean = false,
+        error: SyncError? = null,
     ) = SyncWorkState(
         syncId = syncId,
         runState = runState,
         isStorageOverQuota = false,
         stats = stats,
         runningSinceMillis = null,
-        hasError = hasError,
+        error = error,
     )
 
     private fun seeded(vararg syncs: SyncWorkState) = SyncRunSnapshot(

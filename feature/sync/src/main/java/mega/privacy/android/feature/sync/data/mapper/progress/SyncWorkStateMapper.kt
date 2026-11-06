@@ -33,7 +33,7 @@ internal class SyncWorkStateMapper @Inject constructor(
             isStorageOverQuota = syncError == SyncError.STORAGE_OVERQUOTA,
             stats = if (isRunning) stats else null,
             runningSinceMillis = if (isRunning) runningSinceMillis else null,
-            hasError = syncError != SyncError.NO_SYNC_ERROR,
+            error = syncError.takeUnless { it == SyncError.NO_SYNC_ERROR },
             localRoot = sync.localFolder,
         )
     }

@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.domain.entity.progress
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.sync.SyncError
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -72,13 +73,40 @@ internal class SyncWorkStateTest {
             workState(SyncRunState.Running, sample(uploads = 3)),
             workState(SyncRunState.Suspended),
         ).forEach { state ->
-            assertThat(state.copy(hasError = true).hasWork)
-                .isEqualTo(state.copy(hasError = false).hasWork)
+            assertThat(state.copy(error = SyncError.UNKNOWN_ERROR).hasWork)
+                .isEqualTo(state.copy(error = null).hasWork)
         }
     }
 
     @Test
     fun `test that pendingItems sums uploads and downloads`() {
         assertThat(sample(uploads = 2, downloads = 3).pendingItems).isEqualTo(5)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = SyncRunState::class, names = ["Suspended", "Disabled"])
+    fun `test that isStoppedByError is true when a stopped sync reports an error`(state: SyncRunState) {
+        assertThat(workState(state).copy(error = SyncError.REMOTE_NODE_MOVED_TO_RUBBISH).isStoppedByError)
+            .isTrue()
+    }
+
+    @Test
+    fun `test that isStoppedByError is false when the sync is suspended over its storage quota`() {
+        val state = workState(SyncRunState.Suspended)
+            .copy(isStorageOverQuota = true, error = SyncError.STORAGE_OVERQUOTA)
+
+        assertThat(state.isStoppedByError).isFalse()
+    }
+
+    @Test
+    fun `test that isStoppedByError is false when a running sync reports an error`() {
+        val state = workState(SyncRunState.Running, sample(uploads = 1)).copy(error = SyncError.UNKNOWN_ERROR)
+
+        assertThat(state.isStoppedByError).isFalse()
+    }
+
+    @Test
+    fun `test that isStoppedByError is false when a suspended sync reports no error`() {
+        assertThat(workState(SyncRunState.Suspended).isStoppedByError).isFalse()
     }
 }

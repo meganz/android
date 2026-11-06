@@ -26,7 +26,7 @@ internal class AdvanceSyncProgressTimelineUseCase @Inject constructor(
         val idleStart = when {
             !input.runSnapshot.isSeeded -> null
             isBusy -> null
-            result.phase is SyncProgressPhase.Paused -> null
+            result.phase.isHeld() -> null
             result.phase == SyncProgressPhase.NoSyncs -> null
             // An idle cold start, such as a start-up rescan that found nothing, never shows Completed
             previous == null -> null
@@ -46,7 +46,7 @@ internal class AdvanceSyncProgressTimelineUseCase @Inject constructor(
     private fun busyEndedAt(previous: SyncProgressTimeline, now: Long): Long? {
         val endedAt = minOf(now, busyEnd(previous.input, previous.busyUntilMillis ?: now, now))
         val phaseAtEnd = getPhase(previous.input, endedAt).phase
-        return endedAt.takeUnless { phaseAtEnd is SyncProgressPhase.Paused }
+        return endedAt.takeUnless { phaseAtEnd.isHeld() }
     }
 
     // The phase use case re-evaluates at the earliest unknown-stats cap only, so a Checking held
@@ -67,6 +67,10 @@ internal class AdvanceSyncProgressTimelineUseCase @Inject constructor(
             pauseReason = (input.reason as? SyncPauseReasonInput.Known)?.reason,
             nowMillis = now,
         )
+
+    // A run that ends with an error stop never shows Completed, as a run that ends paused.
+    private fun SyncProgressPhase.isHeld() =
+        this is SyncProgressPhase.Paused || this is SyncProgressPhase.Error
 
     private fun SyncProgressPhase.isBusy() =
         this == SyncProgressPhase.Transferring || this == SyncProgressPhase.Checking

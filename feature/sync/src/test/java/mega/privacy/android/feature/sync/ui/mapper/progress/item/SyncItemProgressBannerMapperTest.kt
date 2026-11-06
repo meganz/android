@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.ui.mapper.progress.item
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEnginePauseCause
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEngineState
@@ -19,6 +20,8 @@ import mega.privacy.android.feature.sync.ui.progress.blockers
 import mega.privacy.android.feature.sync.ui.progress.engine
 import mega.privacy.android.feature.sync.ui.progress.list
 import mega.privacy.android.feature.sync.ui.progress.status
+import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -28,7 +31,7 @@ class SyncItemProgressBannerMapperTest {
 
     @BeforeEach
     fun setUp() {
-        underTest = SyncItemProgressBannerMapper(SyncProgressBannerMapper())
+        underTest = SyncItemProgressBannerMapper(SyncProgressBannerMapper(), DeviceFolderUINodeErrorMessageMapper())
     }
 
     @Test
@@ -113,8 +116,47 @@ class SyncItemProgressBannerMapperTest {
         assertThat(result).isNull()
     }
 
+    @Test
+    fun `test that invoke returns the sync error banner with the card text when the sync is stopped by an error`() {
+        val result = map(status = stoppedByError(), engine = engine(status = SyncEngineStatus.UpToDate(false)))
+
+        assertThat(result)
+            .isEqualTo(SyncProgressBanner.SyncError(sharedR.string.general_sync_message_node_in_rubbish_bin))
+    }
+
+    @Test
+    fun `test that invoke returns the sync error banner over the transfers paused banner when the sync is stopped by an error`() {
+        val result = map(
+            status = stoppedByError(),
+            blockers = blockers(areTransfersPaused = true),
+            engine = engine(status = SyncEngineStatus.Paused(SyncEnginePauseCause.TransfersPaused)),
+        )
+
+        assertThat(result)
+            .isEqualTo(SyncProgressBanner.SyncError(sharedR.string.general_sync_message_node_in_rubbish_bin))
+    }
+
+    @Test
+    fun `test that invoke returns the offline banner over the sync error banner when the device is offline`() {
+        val result = map(
+            status = stoppedByError(),
+            blockers = blockers(isOffline = true),
+            engine = engine(status = SyncEngineStatus.Offline),
+        )
+
+        assertThat(result).isEqualTo(SyncProgressBanner.Offline)
+    }
+
+    @Test
+    fun `test that invoke returns no banner when the sync is stopped by an error and the engine state is not known yet`() {
+        assertThat(map(status = stoppedByError(), engine = null)).isNull()
+    }
+
     private fun userPaused() =
         status(phase = SyncProgressPhase.Paused(SyncPauseCause.User), interrupted = 10)
+
+    private fun stoppedByError() =
+        status(phase = SyncProgressPhase.Error(SyncError.REMOTE_NODE_MOVED_TO_RUBBISH))
 
     private fun conditionPaused(reason: SyncPauseReason) = status(
         phase = SyncProgressPhase.Paused(SyncPauseCause.Condition(reason)),

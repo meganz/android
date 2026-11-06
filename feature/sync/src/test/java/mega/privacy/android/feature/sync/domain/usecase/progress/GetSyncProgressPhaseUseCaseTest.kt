@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.domain.usecase.progress
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.feature.sync.domain.entity.SyncPauseReason
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncEpisodeProgress
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseCause
@@ -183,6 +184,63 @@ internal class GetSyncProgressPhaseUseCaseTest {
     }
 
     @Test
+    fun `test that invoke returns Paused with StorageOverQuota when a suspended sync reports the storage quota error`() {
+        val result = underTest(
+            runSnapshot(
+                inState(1, SyncRunState.Suspended, overQuota = true, error = SyncError.STORAGE_OVERQUOTA),
+            ),
+            pauseReason = null,
+            nowMillis = 0,
+        )
+
+        assertThat(result.phase).isEqualTo(SyncProgressPhase.Paused(SyncPauseCause.StorageOverQuota))
+    }
+
+    @Test
+    fun `test that invoke returns Error when the only sync is suspended with an SDK error`() {
+        val result = underTest(
+            runSnapshot(inState(1, SyncRunState.Suspended, error = SyncError.REMOTE_NODE_MOVED_TO_RUBBISH)),
+            pauseReason = null,
+            nowMillis = 0,
+        )
+
+        assertThat(result).isEqualTo(
+            GetSyncProgressPhaseUseCase.Result(
+                SyncProgressPhase.Error(SyncError.REMOTE_NODE_MOVED_TO_RUBBISH),
+                reevaluateAtMillis = null,
+            )
+        )
+    }
+
+    @Test
+    fun `test that invoke returns Error when a sync with an SDK error holds interrupted items`() {
+        val result = underTest(
+            runSnapshot(
+                inState(1, SyncRunState.Suspended, error = SyncError.LOCAL_PATH_UNAVAILABLE),
+                interrupted = 5,
+            ),
+            pauseReason = SyncPauseReason.NoWifi,
+            nowMillis = 0,
+        )
+
+        assertThat(result.phase).isEqualTo(SyncProgressPhase.Error(SyncError.LOCAL_PATH_UNAVAILABLE))
+    }
+
+    @Test
+    fun `test that invoke returns UpToDate when one sync has an SDK error and the others are idle`() {
+        val result = underTest(
+            runSnapshot(
+                inState(1, SyncRunState.Suspended, error = SyncError.REMOTE_NODE_MOVED_TO_RUBBISH),
+                inState(2, SyncRunState.Disabled),
+            ),
+            pauseReason = null,
+            nowMillis = 0,
+        )
+
+        assertThat(result.phase).isEqualTo(SyncProgressPhase.UpToDate)
+    }
+
+    @Test
     fun `test that invoke returns Paused with the condition when a pause reason exists`() {
         val result = underTest(
             runSnapshot(inState(1, SyncRunState.Suspended)),
@@ -349,11 +407,17 @@ internal class GetSyncProgressPhaseUseCaseTest {
         runningSinceMillis = since,
     )
 
-    private fun inState(id: Long, state: SyncRunState, overQuota: Boolean = false) = SyncWorkState(
+    private fun inState(
+        id: Long,
+        state: SyncRunState,
+        overQuota: Boolean = false,
+        error: SyncError? = null,
+    ) = SyncWorkState(
         syncId = id,
         runState = state,
         isStorageOverQuota = overQuota,
         stats = null,
         runningSinceMillis = null,
+        error = error,
     )
 }

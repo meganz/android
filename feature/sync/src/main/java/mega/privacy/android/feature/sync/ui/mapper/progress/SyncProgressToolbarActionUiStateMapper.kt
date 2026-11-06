@@ -83,7 +83,7 @@ internal class SyncProgressToolbarActionUiStateMapper @Inject constructor() {
     private fun SyncProgressPhase.isTransferring(): Boolean = when (this) {
         SyncProgressPhase.Transferring -> true
         SyncProgressPhase.NoSyncs, SyncProgressPhase.Checking, is SyncProgressPhase.Paused,
-        SyncProgressPhase.Completed, SyncProgressPhase.UpToDate -> false
+        is SyncProgressPhase.Error, SyncProgressPhase.Completed, SyncProgressPhase.UpToDate -> false
     }
 
     private fun progressIndicator(percent: Int?): SyncProgressIndicator =
