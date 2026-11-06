@@ -36,6 +36,7 @@ import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeNameCollision
 import mega.privacy.android.domain.entity.node.NodeShareContentUri
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.exception.NotEnoughQuotaMegaException
@@ -56,10 +57,10 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFullNameUseCase
 import mega.privacy.android.domain.usecase.contact.InviteContactWithHandleUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
-import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
 import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.node.ImportTypedNodesUseCase
+import mega.privacy.android.domain.usecase.node.ResolveFileTypeInfoUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
@@ -120,7 +121,7 @@ class ChatRoomActionsViewModelTest {
     private val isAvailableOfflineUseCase = mock<IsAvailableOfflineUseCase>()
     private val removeOfflineNodeUseCase = mock<RemoveOfflineNodeUseCase>()
     private val importTypedNodesUseCase = mock<ImportTypedNodesUseCase>()
-    private val getFileTypeInfoByContentUseCase = mock<GetFileTypeInfoByContentUseCase>()
+    private val resolveFileTypeInfoUseCase = mock<ResolveFileTypeInfoUseCase>()
     private val getMessageIdsByTypeUseCase = mock<GetMessageIdsByTypeUseCase>()
     private val getNodePreviewFileUseCase = mock<GetNodePreviewFileUseCase>()
     private val applicableMessageActionsMapper = mock<ApplicableMessageActionsMapper>()
@@ -134,6 +135,9 @@ class ChatRoomActionsViewModelTest {
         monitorPausedTransfersUseCase.stub { on { invoke() } doReturn pausedTransfers }
         getMyUserHandleUseCase.stub { onBlocking { invoke() } doReturn MY_HANDLE }
         monitorLeaveChatUseCase.stub { on { invoke() } doReturn leaveChatRequests }
+        resolveFileTypeInfoUseCase.stub {
+            onBlocking { invoke(any()) } doAnswer { it.getArgument<TypedFileNode>(0).type }
+        }
 
         underTest = ChatRoomActionsViewModel(
             monitorPausedTransfersUseCase = monitorPausedTransfersUseCase,
@@ -154,7 +158,7 @@ class ChatRoomActionsViewModelTest {
             isAvailableOfflineUseCase = isAvailableOfflineUseCase,
             removeOfflineNodeUseCase = removeOfflineNodeUseCase,
             importTypedNodesUseCase = importTypedNodesUseCase,
-            getFileTypeInfoByContentUseCase = getFileTypeInfoByContentUseCase,
+            resolveFileTypeInfoUseCase = resolveFileTypeInfoUseCase,
             getMessageIdsByTypeUseCase = getMessageIdsByTypeUseCase,
             getNodePreviewFileUseCase = getNodePreviewFileUseCase,
             applicableMessageActionsMapper = applicableMessageActionsMapper,
@@ -186,7 +190,7 @@ class ChatRoomActionsViewModelTest {
             isAvailableOfflineUseCase,
             removeOfflineNodeUseCase,
             importTypedNodesUseCase,
-            getFileTypeInfoByContentUseCase,
+            resolveFileTypeInfoUseCase,
             getMessageIdsByTypeUseCase,
             getNodePreviewFileUseCase,
             applicableMessageActionsMapper,
@@ -905,7 +909,7 @@ class ChatRoomActionsViewModelTest {
     fun `test that onOpenFile uses the type from the content when the extension gives no type`() =
         runTest {
             val message = attachment(type = UnMappedFileTypeInfo("file"))
-            getFileTypeInfoByContentUseCase.stub {
+            resolveFileTypeInfoUseCase.stub {
                 onBlocking { invoke(message.fileNode) } doReturn
                         TextFileTypeInfo("text/plain", "")
             }

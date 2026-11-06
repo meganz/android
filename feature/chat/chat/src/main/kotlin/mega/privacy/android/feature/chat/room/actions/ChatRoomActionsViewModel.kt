@@ -31,7 +31,6 @@ import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.TextFileTypeInfo
-import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.chat.ChatMessageType
 import mega.privacy.android.domain.entity.chat.messages.ContactAttachmentMessage
@@ -59,10 +58,10 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetParticipantFullNameUseCase
 import mega.privacy.android.domain.usecase.contact.InviteContactWithHandleUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
-import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
 import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.node.ImportTypedNodesUseCase
+import mega.privacy.android.domain.usecase.node.ResolveFileTypeInfoUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
@@ -106,7 +105,7 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
     private val isAvailableOfflineUseCase: IsAvailableOfflineUseCase,
     private val removeOfflineNodeUseCase: RemoveOfflineNodeUseCase,
     private val importTypedNodesUseCase: ImportTypedNodesUseCase,
-    private val getFileTypeInfoByContentUseCase: GetFileTypeInfoByContentUseCase,
+    private val resolveFileTypeInfoUseCase: ResolveFileTypeInfoUseCase,
     private val getMessageIdsByTypeUseCase: GetMessageIdsByTypeUseCase,
     private val getNodePreviewFileUseCase: GetNodePreviewFileUseCase,
     private val applicableMessageActionsMapper: ApplicableMessageActionsMapper,
@@ -386,13 +385,7 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
 
     private suspend fun openFile(message: NodeAttachmentMessage) {
         val file = message.fileNode
-        // A file name without a known extension does not give the type, so the type comes from
-        // the content of the file.
-        val fileType = if (file.type is UnMappedFileTypeInfo) {
-            getFileTypeInfoByContentUseCase(file)
-        } else {
-            file.type
-        }
+        val fileType = resolveFileTypeInfoUseCase(file)
         when {
             fileType is ImageFileTypeInfo -> sendActionEvent(
                 ChatRoomActionEvent.OpenImageViewer(
