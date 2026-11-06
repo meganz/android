@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -1209,6 +1210,22 @@ internal class TextEditorComposeViewModelTest {
             assertThat(state.isNoInternetError).isFalse()
             assertThat(state.errorEvent).isEqualTo(consumed)
             assertThat(state.isLoading).isFalse()
+        }
+
+    @Test
+    fun `test that isLoading is false when content flow completes without chunks in View mode`() =
+        runTest {
+            doReturn(emptyFlow<List<String>>())
+                .whenever(getTextContentForTextEditorUseCase)
+                .invoke(any<Long>(), anyOrNull(), any())
+            initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, localPath = "/some/empty.txt")
+            advanceUntilIdle()
+
+            val state = underTest.uiState.value
+            assertThat(state.isLoading).isFalse()
+            assertThat(state.errorEvent).isEqualTo(consumed)
+            assertThat(state.totalLineCount).isEqualTo(0)
+            assertThat(state.isFullyLoaded).isTrue()
         }
 
     @Test
