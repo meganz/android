@@ -49,6 +49,7 @@ import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.feature.passcode.components.ExcludeHostViewFromAutofill
 import mega.privacy.android.feature.passcode.components.PasscodeField
 import mega.privacy.android.feature.passcode.presentation.model.PasscodeEntryStage
 import mega.privacy.android.feature.passcode.presentation.model.PasscodeTypeOption
@@ -204,6 +205,7 @@ private fun PasscodeInput(
 
 @Composable
 private fun PasswordField(onPasscodeEntered: (String) -> Unit) {
+    ExcludeHostViewFromAutofill()
     var password by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {

@@ -1,9 +1,11 @@
 package mega.privacy.android.feature.passcode.components
 
 import android.text.InputType
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties.Text
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -154,5 +156,19 @@ class PasscodeFieldTest {
         val textField = composeRule.onNodeWithTag(PASSCODE_FIELD_TAG)
         textField.assertIsFocused()
 
+    }
+
+    @Test
+    fun `test that the host view is excluded from autofill while the passcode field is shown`() {
+        lateinit var host: View
+        composeRule.setContent {
+            host = LocalView.current.parent as View
+            PasscodeField(onComplete = {})
+        }
+
+        composeRule.runOnIdle {
+            assertThat(host.importantForAutofill)
+                .isEqualTo(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS)
+        }
     }
 }

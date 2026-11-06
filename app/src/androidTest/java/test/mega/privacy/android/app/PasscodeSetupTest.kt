@@ -194,7 +194,6 @@ class PasscodeSetupTest {
         runBlocking { enableBiometricsUseCase() }
 
         click(By.res(CHANGE_PASSCODE_TILE), LOAD_TIMEOUT, "change-passcode-tile")
-        dismissAutofillIfShown()
 
         awaitObject(By.text(str("reset_pin_title")), LOAD_TIMEOUT, "change-passcode-title")
         typePasscode("5678")
@@ -320,7 +319,6 @@ class PasscodeSetupTest {
 
     private fun startPasscodeSetup() {
         click(By.res(ENABLE_PASSCODE_TILE), LOAD_TIMEOUT, "enable-passcode-tile")
-        dismissAutofillIfShown()
         awaitObject(By.text(str("unlock_pin_title")), LOAD_TIMEOUT, "set-passcode-title")
     }
 
@@ -452,18 +450,6 @@ class PasscodeSetupTest {
 
     private fun clickText(text: String, name: String) = click(By.text(text), LOAD_TIMEOUT, name)
 
-    /**
-     * On real devices Google's password autofill can overlay a "Use your saved password?" dialog
-     * the moment a PIN/password field gains focus, blocking the screen underneath. Dismiss it if
-     * it appears; on devices without saved credentials this is a short no-op wait.
-     */
-    private fun dismissAutofillIfShown() {
-        if (device.wait(Until.hasObject(By.res(AUTOFILL_DISMISS_BUTTON)), 2_000)) {
-            device.findObject(By.res(AUTOFILL_DISMISS_BUTTON)).click()
-            device.wait(Until.gone(By.res(AUTOFILL_DISMISS_BUTTON)), LOAD_TIMEOUT)
-        }
-    }
-
     private fun scrollToText(text: String) {
         val deadline = SystemClock.uptimeMillis() + LOAD_TIMEOUT
         while (SystemClock.uptimeMillis() < deadline) {
@@ -510,9 +496,6 @@ class PasscodeSetupTest {
         const val POLL_INTERVAL_MS = 100L
         const val BACK_STEP_TIMEOUT = 2_000L
         const val MAX_SCROLL_SWIPES = 12
-
-        /** Cancel button of the Google Play services password-autofill overlay. */
-        const val AUTOFILL_DISMISS_BUTTON = "android:id/autofill_dialog_no"
 
         /** Main navigation item test tag for the Menu tab (`MenuHomeScreen` destination). */
         const val MENU_NAV_ITEM_TAG = "main_navigation:navigation_item_MenuHomeScreen"

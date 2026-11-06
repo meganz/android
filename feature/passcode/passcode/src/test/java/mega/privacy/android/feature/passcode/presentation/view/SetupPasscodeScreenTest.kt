@@ -1,5 +1,7 @@
 package mega.privacy.android.feature.passcode.presentation.view
 
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +103,16 @@ class SetupPasscodeScreenTest {
         setContent(passcodeType = PasscodeUIType.Alphanumeric(false))
 
         composeRule.onNodeWithTag(SETUP_PASSCODE_PASSWORD_FIELD_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the host view is excluded from autofill for an alphanumeric passcode`() {
+        setContent(passcodeType = PasscodeUIType.Alphanumeric(false))
+
+        composeRule.runOnIdle {
+            assertThat(hostView().importantForAutofill)
+                .isEqualTo(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS)
+        }
     }
 
     @Test
@@ -281,6 +293,9 @@ class SetupPasscodeScreenTest {
         PasscodeEntryStage.Confirmation(firstEntry = "1234", showMismatchError = showMismatchError)
 
     private fun string(resId: Int) = composeRule.activity.getString(resId)
+
+    private fun hostView(): View =
+        composeRule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
 
     private fun setContent(
         passcodeType: PasscodeUIType = PasscodeUIType.Pin(false, 4),

@@ -56,6 +56,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.feature.passcode.biometric.hasBiometricCapability
+import mega.privacy.android.feature.passcode.components.ExcludeHostViewFromAutofill
 import mega.privacy.android.feature.passcode.components.PasscodeField
 import mega.privacy.android.feature.passcode.presentation.PasscodeUnlockViewModel
 import mega.privacy.android.feature.passcode.presentation.model.PasscodeUIType
@@ -218,6 +219,9 @@ private fun PasscodeContent(
             ShowPasswordField(onPasswordEntered)
         } else {
             if (passcodeType is PasscodeUIType.Alphanumeric) {
+                // Only the passcode is excluded. The forgot passcode field takes the account
+                // password, so an autofill service may fill it.
+                ExcludeHostViewFromAutofill()
                 ShowPasswordField(onPasscodeEntered)
             } else if (passcodeType is PasscodeUIType.Pin) {
                 PasscodeField(

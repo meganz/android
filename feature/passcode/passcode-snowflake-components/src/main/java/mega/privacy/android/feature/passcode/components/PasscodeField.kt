@@ -30,7 +30,8 @@ import mega.android.core.ui.tokens.theme.DSTokens
 internal const val PASSCODE_FIELD_TAG = "passcode_field:text_field"
 
 /**
- * Passcode field
+ * Passcode field. The host view is excluded from autofill while the field is shown, see
+ * [ExcludeHostViewFromAutofill].
  *
  * @param onComplete Function to call once full passcode has been entered
  * @param modifier applied to the text field itself, so a test tag on it replaces
@@ -56,6 +57,7 @@ fun PasscodeField(
         )
     },
 ) {
+    ExcludeHostViewFromAutofill()
     var passcodeValue by remember {
         mutableStateOf("")
     }

@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.passcode.presentation.view
 
 import android.content.Context
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.biometric.BiometricPrompt
 import androidx.biometric.BiometricPrompt.CryptoObject
@@ -258,6 +260,43 @@ internal class PasscodeViewTest {
     }
 
     @Test
+    fun `test that the host view is excluded from autofill when an alphanumeric passcode is requested`() {
+        displayPasscodeViewWithState(
+            PasscodeUnlockState.Data(
+                passcodeType = PasscodeUIType.Alphanumeric(false),
+                failedAttempts = 0,
+                logoutWarning = false,
+                themeMode = ThemeMode.System
+            )
+        )
+
+        composeTestRule.runOnIdle {
+            assertThat(hostView().importantForAutofill)
+                .isEqualTo(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS)
+        }
+    }
+
+    @Test
+    fun `test that the host view is not excluded from autofill when the account password is requested for a forgotten passcode`() {
+        displayPasscodeViewWithState(
+            PasscodeUnlockState.Data(
+                passcodeType = PasscodeUIType.Pin(false, 4),
+                failedAttempts = 1,
+                logoutWarning = false,
+                themeMode = ThemeMode.System
+            )
+        )
+
+        composeTestRule.onNodeWithTag(FORGOT_PASSCODE_BUTTON_TAG)
+            .performClick()
+
+        composeTestRule.runOnIdle {
+            assertThat(hostView().importantForAutofill)
+                .isNotEqualTo(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS)
+        }
+    }
+
+    @Test
     fun `test that setText unlocks with the passcode when it is the expected length`() {
         displayPasscodeViewWithState(pinState(digits = 4))
 
@@ -473,6 +512,9 @@ internal class PasscodeViewTest {
 
         assertThat(analyticsRule.events).contains(PasscodeLogoutButtonPressedEvent)
     }
+
+    private fun hostView(): View =
+        composeTestRule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
 
     private fun pinState(digits: Int) = PasscodeUnlockState.Data(
         passcodeType = PasscodeUIType.Pin(false, digits),
