@@ -449,6 +449,19 @@ internal class TextEditorComposeViewModelTest {
     }
 
     @Test
+    fun `test that saveFile writes the rows and columns inserted in the table`() = runTest {
+        stubSave()
+        val document = openCsvInEdit("a;b", "\"x\";1")
+        document.insertRow(1)
+        document.insertColumn(2)
+
+        underTest.saveFile()
+        advanceUntilIdle()
+
+        assertThat(savedText()).isEqualTo("a;b;\n;;\nx;1;")
+    }
+
+    @Test
     fun `test that isContentDirty is true after a cell edit and false without one`() = runTest {
         val document = openCsvInEdit("a,b", "1,2")
         assertThat(underTest.isContentDirty()).isFalse()

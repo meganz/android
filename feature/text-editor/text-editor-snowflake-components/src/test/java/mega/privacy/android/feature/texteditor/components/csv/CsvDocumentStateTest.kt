@@ -310,4 +310,160 @@ class CsvDocumentStateTest {
         assertThat(underTest.isEdited).isFalse()
         assertThat(underTest.rowCells(0)).containsExactly("c", "d").inOrder()
     }
+
+    private val CsvDocumentState.serialized: String
+        get() = CsvSerializer.serialize(document)
+
+    @Test
+    fun `test that insertRow adds an empty row and keeps the other rows unedited`() {
+        val underTest = stateOf("a;b", "x;\"q\"")
+
+        underTest.insertRow(1)
+
+        assertThat(underTest.serialized).isEqualTo("a;b\n;\nx;\"q\"")
+        assertThat(underTest.document.rows[2]).isInstanceOf(CsvRow.Raw::class.java)
+        assertThat(underTest.isEdited).isTrue()
+    }
+
+    @Test
+    fun `test that insertRow below the last row appends a row`() {
+        val underTest = stateOf("a,b", "1,2")
+
+        underTest.insertRow(2)
+
+        assertThat(underTest.rowCount).isEqualTo(3)
+        assertThat(underTest.serialized).isEqualTo("a,b\n1,2\n,")
+    }
+
+    @Test
+    fun `test that insertRow keeps the row start lines sorted`() {
+        val underTest = stateOf("a", "1", "2")
+
+        underTest.insertRow(1)
+        underTest.insertRow(underTest.rowCount)
+
+        assertThat(underTest.document.rowStartLines).containsExactly(0, 1, 1, 2, 2).inOrder()
+        assertThat(underTest.rowForLine(2)).isEqualTo(4)
+    }
+
+    @Test
+    fun `test that deleteRow removes the row and its start line`() {
+        val underTest = stateOf("a,b", "1,2", "3,4")
+
+        underTest.deleteRow(1)
+
+        assertThat(underTest.serialized).isEqualTo("a,b\n3,4")
+        assertThat(underTest.document.rowStartLines).containsExactly(0, 2).inOrder()
+    }
+
+    @Test
+    fun `test that deleteRow keeps the last row`() {
+        val underTest = stateOf("a,b")
+
+        underTest.deleteRow(0)
+
+        assertThat(underTest.canDeleteRow).isFalse()
+        assertThat(underTest.rowCount).isEqualTo(1)
+        assertThat(underTest.isEdited).isFalse()
+    }
+
+    @Test
+    fun `test that insertColumn adds an empty field to every row and pads short rows`() {
+        val underTest = stateOf("a,b,c", "1")
+
+        underTest.insertColumn(0)
+
+        assertThat(underTest.columnCount).isEqualTo(4)
+        assertThat(underTest.serialized).isEqualTo(",a,b,c\n,1,,")
+    }
+
+    @Test
+    fun `test that insertColumn right of the last column appends a column`() {
+        val underTest = stateOf("a,b", "1,2")
+
+        underTest.insertColumn(2)
+
+        assertThat(underTest.serialized).isEqualTo("a,b,\n1,2,")
+        assertThat(underTest.rowCells(1)).containsExactly("1", "2", "").inOrder()
+    }
+
+    @Test
+    fun `test that deleteColumn removes the field from every row`() {
+        val underTest = stateOf("a,b,c", "1,2,3")
+
+        underTest.deleteColumn(1)
+
+        assertThat(underTest.columnCount).isEqualTo(2)
+        assertThat(underTest.serialized).isEqualTo("a,c\n1,3")
+    }
+
+    @Test
+    fun `test that deleteColumn keeps the last column`() {
+        val underTest = stateOf("a", "1")
+
+        underTest.deleteColumn(0)
+
+        assertThat(underTest.canDeleteColumn).isFalse()
+        assertThat(underTest.serialized).isEqualTo("a\n1")
+    }
+
+    @Test
+    fun `test that a structural edit commits the focused cell and stops editing`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.type(CellRef(1, 0), "x")
+
+        underTest.insertRow(0)
+
+        assertThat(underTest.focusedCell).isNull()
+        assertThat(underTest.rowCells(2)).containsExactly("x", "2").inOrder()
+    }
+
+    @Test
+    fun `test that undo reverts a structural edit and redo applies it again`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.deleteColumn(0)
+
+        underTest.undo()
+        assertThat(underTest.serialized).isEqualTo("a,b\n1,2")
+        assertThat(underTest.columnCount).isEqualTo(2)
+
+        underTest.redo()
+        assertThat(underTest.serialized).isEqualTo("b\n2")
+    }
+
+    @Test
+    fun `test that setCell renames a header as one undo step and stops editing`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.focusCell(CellRef(1, 0))
+
+        underTest.setCell(CellRef(0, 1), "total")
+
+        assertThat(underTest.rowCells(0)).containsExactly("a", "total").inOrder()
+        assertThat(underTest.focusedCell).isNull()
+        underTest.undo()
+        assertThat(underTest.rowCells(0)).containsExactly("a", "b").inOrder()
+    }
+
+    @Test
+    fun `test that setCell with the same value changes nothing`() {
+        val underTest = stateOf("a,b", "1,2")
+
+        underTest.setCell(CellRef(0, 0), "a")
+
+        assertThat(underTest.isEdited).isFalse()
+    }
+
+    @Test
+    fun `test that columnText returns the column values one per line`() {
+        val underTest = stateOf("a,b", "1", "3,4")
+
+        assertThat(underTest.columnText(1)).isEqualTo("b\n\n4")
+    }
+
+    @Test
+    fun `test that rowText returns the row as the file has it`() {
+        val underTest = stateOf("a;b", "\"x;y\";2")
+
+        assertThat(underTest.rowText(1)).isEqualTo("\"x;y\";2")
+    }
 }

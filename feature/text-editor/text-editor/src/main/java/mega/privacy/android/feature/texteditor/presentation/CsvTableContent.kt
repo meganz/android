@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.texteditor.presentation
 
+import android.content.ClipData
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -12,20 +13,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import kotlinx.coroutines.launch
+import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.privacy.android.feature.texteditor.components.TextEditorFastScrollbar
+import mega.privacy.android.feature.texteditor.components.csv.CellRef
 import mega.privacy.android.feature.texteditor.components.csv.CsvCellValueDialog
+import mega.privacy.android.feature.texteditor.components.csv.CsvColumnAction
+import mega.privacy.android.feature.texteditor.components.csv.CsvColumnMenuContent
+import mega.privacy.android.feature.texteditor.components.csv.CsvCornerMenuContent
 import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
 import mega.privacy.android.feature.texteditor.components.csv.CsvGrid
+import mega.privacy.android.feature.texteditor.components.csv.CsvRowAction
+import mega.privacy.android.feature.texteditor.components.csv.CsvRowMenuContent
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * The CSV table as the text editor shows it: the parser's warning banner, the grid with its fast
- * scrollbar, and the cell value dialog opened by a long press.
+ * scrollbar, the column and row menus, and the cell value dialog opened by a long press.
  *
- * @param editable true in Edit mode, where a tap on a cell edits it
+ * @param editable true in Edit mode, where a tap on a cell edits it and the menus also rename,
+ *   insert and delete
  * @param restoreLine a source line to scroll the table to once; the table maps it to its row
  * @param onTopLine reports the source line of the first visible row, so that Edit mode opens at
  *   that line
@@ -42,6 +59,12 @@ internal fun CsvTableContent(
 ) {
     var warningDismissed by rememberSaveable { mutableStateOf(false) }
     var cellDialog by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var renameColumn by remember { mutableStateOf<Int?>(null) }
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val copy: (String) -> Unit = { text ->
+        scope.launch { clipboard.setClipEntry(ClipData.newPlainText(CsvClipLabel, text).toClipEntry()) }
+    }
 
     // In Edit mode the keyboard covers the lower rows; the padding keeps the focused cell above it.
     Column(modifier = if (editable) modifier.imePadding() else modifier) {
@@ -62,6 +85,47 @@ internal fun CsvTableContent(
                 onTopRow = { row -> onTopLine(state.rowStartLine(row)) },
                 onCellLongPress = { row, column -> cellDialog = row to column },
                 cellEditor = state.takeIf { editable },
+                columnMenu = { column, onDismiss ->
+                    CsvColumnMenuContent(
+                        editable = editable,
+                        canRename = state.firstRowIsHeader,
+                        canDelete = state.canDeleteColumn,
+                        onAction = { action ->
+                            onDismiss()
+                            when (action) {
+                                CsvColumnAction.Rename -> renameColumn = column
+                                CsvColumnAction.Copy -> copy(state.columnText(column))
+                                CsvColumnAction.InsertLeft -> state.insertColumn(column)
+                                CsvColumnAction.InsertRight -> state.insertColumn(column + 1)
+                                CsvColumnAction.Delete -> state.deleteColumn(column)
+                            }
+                        },
+                    )
+                },
+                rowMenu = { row, onDismiss ->
+                    CsvRowMenuContent(
+                        editable = editable,
+                        canDelete = state.canDeleteRow,
+                        onAction = { action ->
+                            onDismiss()
+                            when (action) {
+                                CsvRowAction.Copy -> copy(state.rowText(row))
+                                CsvRowAction.InsertAbove -> state.insertRow(row)
+                                CsvRowAction.InsertBelow -> state.insertRow(row + 1)
+                                CsvRowAction.Delete -> state.deleteRow(row)
+                            }
+                        },
+                    )
+                },
+                cornerMenu = { onDismiss ->
+                    CsvCornerMenuContent(
+                        firstRowIsHeader = state.firstRowIsHeader,
+                        onToggleHeaderRow = {
+                            onDismiss()
+                            state.firstRowIsHeader = !state.firstRowIsHeader
+                        },
+                    )
+                },
             )
             TextEditorFastScrollbar(
                 state = lazyListState,
@@ -89,8 +153,47 @@ internal fun CsvTableContent(
             onDismiss = { cellDialog = null },
         )
     }
+
+    val column = renameColumn
+    if (column != null && column < state.columnCount && state.rowCount > 0) {
+        CsvRenameColumnDialog(
+            name = state.rowCells(0).getOrElse(column) { "" },
+            onRename = { name ->
+                renameColumn = null
+                state.setCell(CellRef(0, column), name)
+            },
+            onDismiss = { renameColumn = null },
+        )
+    }
 }
+
+@Composable
+private fun CsvRenameColumnDialog(
+    name: String,
+    onRename: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(name) }
+    BasicInputDialog(
+        title = CsvRenameColumnTitle,
+        inputValue = text,
+        onValueChange = { text = it },
+        positiveButtonText = stringResource(sharedR.string.general_action_save),
+        onPositiveButtonClicked = { onRename(text) },
+        negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
+        onNegativeButtonClicked = onDismiss,
+        capitalization = KeyboardCapitalization.Sentences,
+        onDismiss = onDismiss,
+        modifier = Modifier.testTag(CSV_RENAME_COLUMN_DIALOG_TAG),
+    )
+}
+
+internal const val CSV_RENAME_COLUMN_DIALOG_TAG = "csv_table:rename_column_dialog"
 
 // TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
 private const val CsvRowTooltipTemplate = "Row %1\$d"
 private const val CsvColumnTitleTemplate = "Column %1\$d"
+private const val CsvRenameColumnTitle = "Rename column"
+
+/** Not shown to the user; it names the clip for the clipboard service only. */
+private const val CsvClipLabel = "CSV"

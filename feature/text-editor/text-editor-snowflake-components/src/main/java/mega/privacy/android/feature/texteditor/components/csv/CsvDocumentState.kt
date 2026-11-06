@@ -113,11 +113,46 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
         return true
     }
 
-    /** Commits the focused cell and stops editing. */
-    fun clearFocus() {
+    override fun clearFocus() {
         commitActiveCell()
         focusedCell = null
     }
+
+    /** False for the last row, because the table always keeps one row. */
+    val canDeleteRow: Boolean get() = rowCount > 1
+
+    /** False for the last column, because the table always keeps one column. */
+    val canDeleteColumn: Boolean get() = columnCount > 1
+
+    /** Inserts an empty row at [index], from 0 to [rowCount]. */
+    fun insertRow(index: Int) = applyStructuralEdit { it.withRowInserted(index) }
+
+    fun deleteRow(index: Int) {
+        if (canDeleteRow) applyStructuralEdit { it.withRowDeleted(index) }
+    }
+
+    /** Inserts an empty column at [index], from 0 to [columnCount]. */
+    fun insertColumn(index: Int) = applyStructuralEdit { it.withColumnInserted(index) }
+
+    fun deleteColumn(index: Int) {
+        if (canDeleteColumn) applyStructuralEdit { it.withColumnDeleted(index) }
+    }
+
+    /** Sets the cell at [cell] to [value] as one undo step, for example to rename a column. */
+    fun setCell(cell: CellRef, value: String) {
+        clearFocus()
+        if (cellText(cell) == value) return
+        pushUndo()
+        document = document.withCell(cell.row, cell.column, value)
+    }
+
+    /** The values of column [column] from the first row to the last, one per line. */
+    fun columnText(column: Int): String =
+        document.rows.indices.joinToString("\n") { document.cellsOf(it).getOrElse(column) { "" } }
+
+    /** Row [row] as the file has it: one CSV line, or the lines of a multi-line record. */
+    fun rowText(row: Int): String =
+        CsvSerializer.serializeRow(document.rows[row], document.delimiter)
 
     override fun undo() {
         commitActiveCell()
@@ -180,6 +215,16 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
         return activeField.text.toString() != cellText(cell)
     }
 
+    /**
+     * Stops editing before the rows or columns move, because the focused cell would then point at
+     * another cell.
+     */
+    private fun applyStructuralEdit(edit: (CsvDocument) -> CsvDocument) {
+        clearFocus()
+        pushUndo()
+        document = edit(document)
+    }
+
     private fun pushUndo() {
         undoStack.addLast(document)
         if (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
@@ -188,7 +233,7 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
 
     private fun reloadActiveField() {
         val cell = focusedCell ?: return
-        if (cell.row >= rowCount) {
+        if (cell.row >= rowCount || cell.column >= columnCount) {
             focusedCell = null
         } else {
             activeField.setTextAndPlaceCursorAtEnd(cellText(cell))

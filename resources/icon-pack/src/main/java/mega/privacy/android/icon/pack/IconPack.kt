@@ -234,6 +234,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinSolidVideoImageVec
 import mega.privacy.android.icon.pack.vectors.createSmallThinOutlineArrowDownCircleImageVector
 import mega.privacy.android.icon.pack.vectors.createSmallThinOutlineArrowDownImageVector
 import mega.privacy.android.icon.pack.vectors.createSmallThinOutlineArrowUpImageVector
+import mega.privacy.android.icon.pack.vectors.createSmallThinOutlineBrowserImageVector
 import mega.privacy.android.icon.pack.vectors.createSmallThinOutlineCheckImageVector
 import mega.privacy.android.icon.pack.vectors.createSmallThinOutlineChevronDownImageVector
 import mega.privacy.android.icon.pack.vectors.createSmallThinOutlineChevronUpImageVector
@@ -921,6 +922,9 @@ public object IconPack : IconPackInterface {
 
                 override val ArrowUp: ImageVector by
                         lazy { createSmallThinOutlineArrowUpImageVector() }
+
+                override val Browser: ImageVector by
+                        lazy { createSmallThinOutlineBrowserImageVector() }
 
                 override val Check: ImageVector by lazy { createSmallThinOutlineCheckImageVector() }
 

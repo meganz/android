@@ -72,6 +72,7 @@ interface IconPackInterface {
                 val ClockRotate: ImageVector
                 val Music: ImageVector
                 val Waveform: ImageVector
+                val Browser: ImageVector
             }
 
             /**

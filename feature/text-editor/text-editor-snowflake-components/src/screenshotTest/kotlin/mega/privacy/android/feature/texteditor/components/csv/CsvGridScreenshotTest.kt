@@ -85,6 +85,29 @@ class CsvGridScreenshotTest {
                     document = document,
                     lazyListState = rememberLazyListState(),
                     cellEditor = document,
+                    columnMenu = { _, _ -> },
+                    rowMenu = { _, _ -> },
+                    cornerMenu = {},
+                )
+            }
+        }
+    }
+
+    /** A table without a header row shows the column letters above the rows. */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun GridWithoutHeader() {
+        AndroidThemeForPreviews {
+            val document = rememberDocument(lines)
+            remember(document) { document.firstRowIsHeader = false }
+            Box(modifier = Modifier.height(280.dp)) {
+                CsvGrid(
+                    document = document,
+                    lazyListState = rememberLazyListState(),
+                    columnMenu = { _, _ -> },
+                    rowMenu = { _, _ -> },
+                    cornerMenu = {},
                 )
             }
         }

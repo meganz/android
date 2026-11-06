@@ -82,14 +82,43 @@ class CsvDocument(
      */
     fun withCell(row: Int, column: Int, value: String): CsvDocument {
         val cells = cellsOf(row).toPersistentList().replacingAt(column, value)
-        return CsvDocument(
-            rows = rows.replacingAt(row, CsvRow.Edited(cells)),
-            delimiter = delimiter,
-            columnCount = columnCount,
-            preamble = preamble,
-            rowStartLines = rowStartLines,
+        return copy(rows = rows.replacingAt(row, CsvRow.Edited(cells)))
+    }
+
+    /**
+     * A copy with an empty row inserted at [index]. The other rows keep their source text. The new
+     * row takes the start line of the row it pushes down, so that [rowStartLines] stays sorted
+     * until the next parse.
+     */
+    fun withRowInserted(index: Int): CsvDocument {
+        val startLine = rowStartLines.getOrElse(index) { rowStartLines.lastOrNull() ?: 0 }
+        return copy(
+            rows = rows.addingAt(index, CsvRow.Edited(List(columnCount) { "" }.toPersistentList())),
+            rowStartLines = rowStartLines.addingAt(index.coerceAtMost(rowStartLines.size), startLine),
         )
     }
+
+    /** A copy without row [index]. The other rows keep their source text. */
+    fun withRowDeleted(index: Int): CsvDocument = copy(
+        rows = rows.removingAt(index),
+        rowStartLines = if (index < rowStartLines.size) rowStartLines.removingAt(index) else rowStartLines,
+    )
+
+    /**
+     * A copy with an empty column inserted at [index]. Every row gets one more field, so every
+     * row becomes [CsvRow.Edited]; a short row is padded up to [columnCount] first, so that the
+     * new column lines up in the file.
+     */
+    fun withColumnInserted(index: Int): CsvDocument = copy(
+        rows = mapRows { cells -> cells.addingAt(index, "") },
+        columnCount = columnCount + 1,
+    )
+
+    /** A copy without column [index]. Every row becomes [CsvRow.Edited], as for an insert. */
+    fun withColumnDeleted(index: Int): CsvDocument = copy(
+        rows = mapRows { cells -> cells.removingAt(index) },
+        columnCount = columnCount - 1,
+    )
 
     /** Cells of row [index], padded with empty strings up to [columnCount]. */
     fun cellsOf(index: Int): List<String> {
@@ -100,6 +129,21 @@ class CsvDocument(
         if (cells.size >= columnCount) return cells
         return cells + List(columnCount - cells.size) { "" }
     }
+
+    private fun mapRows(transform: (PersistentList<String>) -> PersistentList<String>): PersistentList<CsvRow> =
+        rows.indices.map { CsvRow.Edited(transform(cellsOf(it).toPersistentList())) }.toPersistentList()
+
+    private fun copy(
+        rows: PersistentList<CsvRow> = this.rows,
+        columnCount: Int = this.columnCount,
+        rowStartLines: PersistentList<Int> = this.rowStartLines,
+    ): CsvDocument = CsvDocument(
+        rows = rows,
+        delimiter = delimiter,
+        columnCount = columnCount,
+        preamble = preamble,
+        rowStartLines = rowStartLines,
+    )
 }
 
 /**

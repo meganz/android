@@ -28,6 +28,9 @@ interface GridCellEditor {
     /** Writes the focused cell's text into the document, then edits the cell in [move]. */
     fun moveFocus(move: CellMove)
 
+    /** Writes the focused cell's text into the document and stops editing. */
+    fun clearFocus()
+
     fun undo()
 
     fun redo()

@@ -2,6 +2,7 @@ package mega.privacy.android.feature.texteditor.components.csv
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -86,6 +87,36 @@ class CsvGridTest {
                     document = state,
                     lazyListState = rememberLazyListState(),
                     cellEditor = state,
+                    columnMenu = { column, onDismiss ->
+                        CsvColumnMenuContent(
+                            editable = true,
+                            canRename = true,
+                            canDelete = state.canDeleteColumn,
+                            onAction = {
+                                onDismiss()
+                                if (it == CsvColumnAction.Delete) state.deleteColumn(column)
+                            },
+                        )
+                    },
+                    cornerMenu = { onDismiss ->
+                        CsvCornerMenuContent(
+                            firstRowIsHeader = state.firstRowIsHeader,
+                            onToggleHeaderRow = {
+                                onDismiss()
+                                state.firstRowIsHeader = !state.firstRowIsHeader
+                            },
+                        )
+                    },
+                    rowMenu = { row, onDismiss ->
+                        CsvRowMenuContent(
+                            editable = true,
+                            canDelete = state.canDeleteRow,
+                            onAction = {
+                                onDismiss()
+                                if (it == CsvRowAction.InsertBelow) state.insertRow(row + 1)
+                            },
+                        )
+                    },
                 )
             }
         }
@@ -121,5 +152,119 @@ class CsvGridTest {
 
         assertThat(state.rowCells(1)).containsExactly("Alicia", "10").inOrder()
         assertThat(state.focusedCell).isEqualTo(CellRef(1, 1))
+    }
+
+    @Test
+    fun `test that a tap on a header cell opens the column menu and does not edit the cell`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithText("amount").performClick()
+
+        composeRule.onNodeWithTag(CSV_COLUMN_MENU_ITEM_TAG + CsvColumnAction.Rename.name)
+            .assertIsDisplayed()
+        assertThat(state.focusedCell).isNull()
+    }
+
+    @Test
+    fun `test that a column menu row acts on the tapped column and closes the menu`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+        composeRule.onNodeWithText("name").performClick()
+
+        composeRule.onNodeWithTag(CSV_COLUMN_MENU_ITEM_TAG + CsvColumnAction.Delete.name)
+            .performClick()
+
+        assertThat(state.rowCells(0)).containsExactly("amount")
+        composeRule.onNodeWithTag(CSV_COLUMN_MENU_ITEM_TAG + CsvColumnAction.Delete.name)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that a table without a header row shows column letters that open the column menu`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+        composeRule.runOnIdle { state.firstRowIsHeader = false }
+
+        composeRule.onNodeWithText("B").performClick()
+
+        composeRule.onNodeWithTag(CSV_COLUMN_MENU_ITEM_TAG + CsvColumnAction.Copy.name)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that a table with a header row shows no column letters`() {
+        setEditableGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithTag(CSV_GRID_COLUMN_LETTER_TAG + 0).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that opening a menu stops editing the focused cell`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+        composeRule.onNodeWithText("Alice").performClick()
+
+        composeRule.onNodeWithText("amount").performClick()
+
+        assertThat(state.focusedCell).isNull()
+        composeRule.onNodeWithTag(CSV_GRID_CELL_FIELD_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that a tap on a row number opens the row menu for that row`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithTag(CSV_GRID_GUTTER_TAG + 1).performClick()
+        composeRule.onNodeWithTag(CSV_ROW_MENU_ITEM_TAG + CsvRowAction.InsertBelow.name)
+            .performClick()
+
+        assertThat(state.rowCount).isEqualTo(3)
+        assertThat(state.rowCells(2)).containsExactly("", "").inOrder()
+    }
+
+    @Test
+    fun `test that the row menu disables delete when one row is left`() {
+        val state = setEditableGrid("name,amount")
+        composeRule.runOnIdle { state.firstRowIsHeader = false }
+
+        composeRule.onNodeWithTag(CSV_GRID_GUTTER_TAG + 0).performClick()
+
+        composeRule.onNodeWithTag(CSV_ROW_MENU_ITEM_TAG + CsvRowAction.Delete.name)
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun `test that the header row has no row menu and its corner shows only the header toggle`() {
+        setEditableGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithTag(CSV_GRID_GUTTER_TAG + 0).assertDoesNotExist()
+        composeRule.onNodeWithTag(CSV_GRID_CORNER_TAG).performClick()
+
+        composeRule.onNodeWithTag(CSV_CORNER_MENU_HEADER_TOGGLE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(CSV_ROW_MENU_ITEM_TAG + CsvRowAction.Delete.name)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the corner menu turns the header off and on again`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithTag(CSV_GRID_CORNER_TAG).performClick()
+        composeRule.onNodeWithTag(CSV_CORNER_MENU_HEADER_TOGGLE_TAG).performClick()
+        assertThat(state.firstRowIsHeader).isFalse()
+
+        composeRule.onNodeWithTag(CSV_GRID_COLUMN_LETTER_TAG + 0).assertIsDisplayed()
+        composeRule.onNodeWithTag(CSV_GRID_CORNER_TAG).performClick()
+        composeRule.onNodeWithTag(CSV_CORNER_MENU_HEADER_TOGGLE_TAG).performClick()
+
+        assertThat(state.firstRowIsHeader).isTrue()
+    }
+
+    @Test
+    fun `test that the first row menu has no header toggle when the header is off`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+        composeRule.runOnIdle { state.firstRowIsHeader = false }
+
+        composeRule.onNodeWithTag(CSV_GRID_GUTTER_TAG + 0).performClick()
+
+        composeRule.onNodeWithTag(CSV_ROW_MENU_ITEM_TAG + CsvRowAction.Copy.name).assertIsDisplayed()
+        composeRule.onNodeWithTag(CSV_CORNER_MENU_HEADER_TOGGLE_TAG).assertDoesNotExist()
     }
 }

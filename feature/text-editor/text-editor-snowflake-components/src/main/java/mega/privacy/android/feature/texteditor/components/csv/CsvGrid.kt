@@ -3,9 +3,11 @@ package mega.privacy.android.feature.texteditor.components.csv
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,13 +23,16 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,15 +60,18 @@ import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+import mega.android.core.ui.components.image.MegaIcon
+import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.icon.pack.IconPack
 
 /** Test tag of the grid's list; rows carry [CSV_GRID_ROW_TAG] + the row index. */
 const val CSV_GRID_TAG = "csv_grid"
@@ -71,6 +79,15 @@ const val CSV_GRID_ROW_TAG = "csv_grid:row:"
 
 /** Test tag of the text field in the focused cell. */
 const val CSV_GRID_CELL_FIELD_TAG = "csv_grid:cell_field"
+
+/** Test tag of the top-left corner, above the row numbers. */
+const val CSV_GRID_CORNER_TAG = "csv_grid:corner"
+
+/** Test tag of a column letter; the tag ends with the column index. */
+const val CSV_GRID_COLUMN_LETTER_TAG = "csv_grid:column_letter:"
+
+/** Test tag of a row number cell; the tag ends with the row index. */
+const val CSV_GRID_GUTTER_TAG = "csv_grid:gutter:"
 
 /**
  * A table of a [GridDocument]: one lazily composed row per document row, a sticky header row,
@@ -81,6 +98,12 @@ const val CSV_GRID_CELL_FIELD_TAG = "csv_grid:cell_field"
  * scroll to any row exactly and the fast scrollbar maps linearly to rows. The full value of a
  * cell is reached with a long press.
  *
+ * A tap on a header cell opens the [columnMenu] and a tap on a row number opens the [rowMenu],
+ * anchored to what was tapped; the column or row stays highlighted while its menu is open. A
+ * table without a header row shows a bar of column letters (A, B, C) above the rows instead, so
+ * that every table has a tap target per column. The bar is outside the list, so item index still
+ * equals row index.
+ *
  * Item index equals row index: the header, when shown, is item 0 and row 0.
  *
  * @param restoreRow a row to scroll to once (for example from Continue Where Left Off); the
@@ -88,6 +111,11 @@ const val CSV_GRID_CELL_FIELD_TAG = "csv_grid:cell_field"
  * @param onTopRow called with the first visible row whenever it changes
  * @param onCellLongPress called with the row and column of a long-pressed cell
  * @param cellEditor edits the cells; null keeps the table read-only
+ * @param columnMenu the menu of a column; it calls `onDismiss` to close. Null keeps header taps
+ *   for the [cellEditor]
+ * @param rowMenu the menu of a row; it calls `onDismiss` to close
+ * @param cornerMenu the menu of the top-left corner, above the row numbers, for settings of the
+ *   whole table; it calls `onDismiss` to close
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -100,7 +128,24 @@ fun CsvGrid(
     onTopRow: (Int) -> Unit = {},
     onCellLongPress: ((row: Int, column: Int) -> Unit)? = null,
     cellEditor: GridCellEditor? = null,
+    columnMenu: (@Composable (column: Int, onDismiss: () -> Unit) -> Unit)? = null,
+    rowMenu: (@Composable (row: Int, onDismiss: () -> Unit) -> Unit)? = null,
+    cornerMenu: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
 ) {
+    var menuTarget by remember { mutableStateOf<GridMenuTarget?>(null) }
+    val menus = remember(columnMenu, rowMenu, cornerMenu, cellEditor, menuTarget) {
+        GridMenus(
+            target = menuTarget,
+            columnMenu = columnMenu,
+            rowMenu = rowMenu,
+            cornerMenu = cornerMenu,
+            open = { target ->
+                cellEditor?.clearFocus()
+                menuTarget = target
+            },
+            dismiss = { menuTarget = null },
+        )
+    }
     val rowCount = document.rowCount
     val columnCount = document.columnCount
     val hasHeader = document.firstRowIsHeader && rowCount > 0
@@ -132,21 +177,52 @@ fun CsvGrid(
         onRestoreConsumed()
     }
 
-    LazyColumn(
-        state = lazyListState,
-        contentPadding = PaddingValues(bottom = GridBottomContentPadding),
-        modifier = modifier
-            .fillMaxSize()
-            .testTag(CSV_GRID_TAG)
-            .semantics { collectionInfo = CollectionInfo(rowCount, columnCount) },
-    ) {
-        if (hasHeader) {
-            stickyHeader(key = 0) {
+    Column(modifier = modifier.fillMaxSize()) {
+        if (!hasHeader && columnMenu != null) {
+            ColumnLetterBar(
+                columnWidths = columnWidths,
+                gutterWidth = gutterWidth,
+                horizontalScroll = horizontalScroll,
+                colors = colors,
+                styles = styles,
+                menus = menus,
+            )
+        }
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = PaddingValues(bottom = GridBottomContentPadding),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .testTag(CSV_GRID_TAG)
+                .semantics { collectionInfo = CollectionInfo(rowCount, columnCount) },
+        ) {
+            if (hasHeader) {
+                stickyHeader(key = 0) {
+                    CsvRowView(
+                        row = 0,
+                        rowNumber = null,
+                        cells = document.rowCells(0),
+                        header = true,
+                        columnWidths = columnWidths,
+                        gutterWidth = gutterWidth,
+                        horizontalScroll = horizontalScroll,
+                        colors = colors,
+                        styles = styles,
+                        onCellLongPress = onCellLongPress,
+                        cellEditor = cellEditor,
+                        menus = menus,
+                    )
+                }
+            }
+            val firstDataRow = if (hasHeader) 1 else 0
+            items(count = rowCount - firstDataRow, key = { it + firstDataRow }) { index ->
+                val row = index + firstDataRow
                 CsvRowView(
-                    row = 0,
-                    rowNumber = null,
-                    cells = document.rowCells(0),
-                    header = true,
+                    row = row,
+                    rowNumber = row + 1 - firstDataRow,
+                    cells = document.rowCells(row),
+                    header = false,
                     columnWidths = columnWidths,
                     gutterWidth = gutterWidth,
                     horizontalScroll = horizontalScroll,
@@ -154,27 +230,85 @@ fun CsvGrid(
                     styles = styles,
                     onCellLongPress = onCellLongPress,
                     cellEditor = cellEditor,
+                    menus = menus,
                 )
             }
         }
-        val firstDataRow = if (hasHeader) 1 else 0
-        items(count = rowCount - firstDataRow, key = { it + firstDataRow }) { index ->
-            val row = index + firstDataRow
-            CsvRowView(
-                row = row,
-                rowNumber = row + 1 - firstDataRow,
-                cells = document.rowCells(row),
-                header = false,
-                columnWidths = columnWidths,
-                gutterWidth = gutterWidth,
-                horizontalScroll = horizontalScroll,
-                colors = colors,
-                styles = styles,
-                onCellLongPress = onCellLongPress,
-                cellEditor = cellEditor,
-            )
+    }
+}
+
+/**
+ * The column letters of a table without a header row. Styled like the row-number gutter, as a
+ * ruler around the table rather than as a header row. It is as high as the header row it
+ * replaces, so that turning the header off or on moves no row borders, only their text.
+ */
+@Composable
+private fun ColumnLetterBar(
+    columnWidths: List<Dp>,
+    gutterWidth: Dp,
+    horizontalScroll: ScrollState,
+    colors: CsvGridColors,
+    styles: CsvGridStyles,
+    menus: GridMenus,
+) {
+    val divider = colors.divider
+    val selectedColumn = (menus.target as? GridMenuTarget.Column)?.column
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(GridRowHeight)
+            .background(colors.headerBackground)
+            .drawWithContent {
+                drawContent()
+                drawLine(divider, Offset(0f, size.height), Offset(size.width, size.height))
+            },
+    ) {
+        CornerButton(gutterWidth = gutterWidth, divider = divider, menus = menus)
+        Row(modifier = Modifier.horizontalScroll(horizontalScroll)) {
+            columnWidths.forEachIndexed { column, width ->
+                Box(
+                    modifier = Modifier
+                        .width(width)
+                        .fillMaxHeight()
+                        .drawBehind {
+                            if (column == selectedColumn) drawRect(colors.selection)
+                            drawLine(
+                                divider,
+                                Offset(size.width, 0f),
+                                Offset(size.width, size.height)
+                            )
+                        }
+                        .clickable { menus.open(GridMenuTarget.Column(column, LetterBarRow)) }
+                        .testTag(CSV_GRID_COLUMN_LETTER_TAG + column),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(text = columnLetters(column), style = styles.gutter, maxLines = 1)
+                    val columnMenu = menus.columnMenu
+                    val target = menus.target
+                    if (
+                        columnMenu != null &&
+                        target is GridMenuTarget.Column &&
+                        target.column == column &&
+                        target.anchorRow == LetterBarRow
+                    ) {
+                        TableDropdownMenu(onDismiss = menus.dismiss) { columnMenu(column, menus.dismiss) }
+                    }
+                }
+            }
         }
     }
+}
+
+/** The spreadsheet name of column [index]: A to Z, then AA, AB and so on. */
+internal fun columnLetters(index: Int): String {
+    val builder = StringBuilder()
+    var remaining = index + 1
+    while (remaining > 0) {
+        val digit = (remaining - 1) % 26
+        builder.append('A' + digit)
+        remaining = (remaining - 1) / 26
+    }
+    return builder.reverse().toString()
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -191,8 +325,13 @@ private fun CsvRowView(
     styles: CsvGridStyles,
     onCellLongPress: ((row: Int, column: Int) -> Unit)?,
     cellEditor: GridCellEditor?,
+    menus: GridMenus,
 ) {
     val focusedColumn = cellEditor?.focusedCell?.takeIf { it.row == row }?.column
+    val target = menus.target
+    val rowSelected = target is GridMenuTarget.Row && target.row == row
+    val selectedColumn = (target as? GridMenuTarget.Column)?.column
+    val selection = colors.selection
     val textStyle = if (header) styles.header else styles.cell
     val gutterStyle = styles.gutter
     val divider = colors.divider
@@ -208,19 +347,36 @@ private fun CsvRowView(
             }
             .testTag(CSV_GRID_ROW_TAG + row),
     ) {
-        Box(
-            modifier = Modifier
-                .width(gutterWidth)
-                .fillMaxHeight()
-                .background(colors.headerBackground)
-                .drawBehind {
-                    drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height))
+        if (header) {
+            CornerButton(gutterWidth = gutterWidth, divider = divider, menus = menus)
+        } else {
+            Box(
+                modifier = Modifier
+                    .width(gutterWidth)
+                    .fillMaxHeight()
+                    .background(colors.headerBackground)
+                    .drawBehind {
+                        if (rowSelected) drawRect(selection)
+                        drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height))
+                    }
+                    .then(
+                        if (menus.rowMenu != null) {
+                            Modifier.clickable { menus.open(GridMenuTarget.Row(row)) }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .testTag(CSV_GRID_GUTTER_TAG + row)
+                    .padding(horizontal = GutterPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (rowNumber != null) {
+                    BasicText(text = rowNumber.toString(), style = gutterStyle, maxLines = 1)
                 }
-                .padding(horizontal = GutterPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (rowNumber != null) {
-                BasicText(text = rowNumber.toString(), style = gutterStyle, maxLines = 1)
+                val rowMenu = menus.rowMenu
+                if (rowMenu != null && rowSelected) {
+                    TableDropdownMenu(onDismiss = menus.dismiss) { rowMenu(row, menus.dismiss) }
+                }
             }
         }
         Row(modifier = Modifier.horizontalScroll(horizontalScroll)) {
@@ -231,7 +387,12 @@ private fun CsvRowView(
                         .width(width)
                         .fillMaxHeight()
                         .drawBehind {
-                            drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height))
+                            if (rowSelected || column == selectedColumn) drawRect(selection)
+                            drawLine(
+                                divider,
+                                Offset(size.width, 0f),
+                                Offset(size.width, size.height)
+                            )
                             if (column == focusedColumn) {
                                 val inset = FocusedBorderWidth.toPx() / 2
                                 drawRect(
@@ -246,9 +407,15 @@ private fun CsvRowView(
                             }
                         }
                         .then(
-                            if (onCellLongPress != null || cellEditor != null) {
+                            if (onCellLongPress != null || cellEditor != null || menus.columnMenu != null) {
                                 Modifier.combinedClickable(
-                                    onClick = { cellEditor?.focusCell(CellRef(row, column)) },
+                                    onClick = {
+                                        if (header && menus.columnMenu != null) {
+                                            menus.open(GridMenuTarget.Column(column, row))
+                                        } else {
+                                            cellEditor?.focusCell(CellRef(row, column))
+                                        }
+                                    },
                                     onLongClick = onCellLongPress?.let { { it(row, column) } },
                                 )
                             } else {
@@ -275,6 +442,15 @@ private fun CsvRowView(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    val columnMenu = menus.columnMenu
+                    if (
+                        columnMenu != null &&
+                        target is GridMenuTarget.Column &&
+                        target.column == column &&
+                        target.anchorRow == row
+                    ) {
+                        TableDropdownMenu(onDismiss = menus.dismiss) { columnMenu(column, menus.dismiss) }
                     }
                 }
             }
@@ -323,6 +499,79 @@ private fun FocusedCellField(editor: GridCellEditor, textStyle: TextStyle, curso
     )
 }
 
+/**
+ * The top-left corner above the row numbers: the header row's number cell, or the letter bar's
+ * corner when the first row is not the header. It opens the [GridMenus.cornerMenu], which holds
+ * the header setting only, so that no row action can delete or replace the header row.
+ */
+@Composable
+private fun CornerButton(gutterWidth: Dp, divider: Color, menus: GridMenus) {
+    val cornerMenu = menus.cornerMenu
+    Box(
+        modifier = Modifier
+            .width(gutterWidth)
+            .fillMaxHeight()
+            .drawBehind {
+                drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height))
+            }
+            .then(
+                if (cornerMenu != null) {
+                    Modifier.clickable { menus.open(GridMenuTarget.Corner) }
+                } else {
+                    Modifier
+                },
+            )
+            .testTag(CSV_GRID_CORNER_TAG),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (cornerMenu != null) {
+            // The browser icon has a top band, which stands for the header row.
+            MegaIcon(
+                imageVector = IconPack.Small.Thin.Outline.Browser,
+                tint = IconColor.Secondary,
+                contentDescription = CornerMenuDescription,
+            )
+            if (menus.target == GridMenuTarget.Corner) {
+                TableDropdownMenu(onDismiss = menus.dismiss) { cornerMenu(menus.dismiss) }
+            }
+        }
+    }
+}
+
+/** A row or a column whose menu is open. */
+private sealed interface GridMenuTarget {
+    data class Row(val row: Int) : GridMenuTarget
+
+    /** The top-left corner, above the row numbers. */
+    data object Corner : GridMenuTarget
+
+    /** [anchorRow] is the row of the tapped cell, where the menu opens, or [LetterBarRow]. */
+    data class Column(val column: Int, val anchorRow: Int) : GridMenuTarget
+}
+
+/** The open menu, if any, and the menus the grid was given. */
+private class GridMenus(
+    val target: GridMenuTarget?,
+    val columnMenu: (@Composable (column: Int, onDismiss: () -> Unit) -> Unit)?,
+    val rowMenu: (@Composable (row: Int, onDismiss: () -> Unit) -> Unit)?,
+    val cornerMenu: (@Composable (onDismiss: () -> Unit) -> Unit)?,
+    val open: (GridMenuTarget) -> Unit,
+    val dismiss: () -> Unit,
+)
+
+/** Called inside the tapped cell's Box, so that the popup is anchored to that cell. */
+@Composable
+private fun TableDropdownMenu(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    DropdownMenu(
+        expanded = true,
+        onDismissRequest = onDismiss,
+        shape = DSTokens.shapes.medium,
+        containerColor = DSTokens.colors.background.surface1,
+    ) {
+        content()
+    }
+}
+
 @Immutable
 private data class CsvGridColors(
     val text: Color,
@@ -330,6 +579,7 @@ private data class CsvGridColors(
     val headerBackground: Color,
     val divider: Color,
     val focusedBorder: Color,
+    val selection: Color,
 )
 
 @Composable
@@ -339,6 +589,7 @@ private fun rememberCsvGridColors(): CsvGridColors = CsvGridColors(
     headerBackground = DSTokens.colors.background.surface1,
     divider = DSTokens.colors.border.strong,
     focusedBorder = DSTokens.colors.border.strongSelected,
+    selection = DSTokens.colors.components.selectionControl.copy(alpha = SelectionAlpha),
 )
 
 @Immutable
@@ -414,11 +665,17 @@ private fun gutterWidth(rowCount: Int): Dp {
 const val CSV_GRID_MAX_COLUMNS = 1_000
 
 private val GridRowHeight = 40.dp
+
+/** [GridMenuTarget.Column.anchorRow] of a menu opened from the column letters. */
+private const val LetterBarRow = -1
 private val CellPadding = 8.dp
 private val GutterPadding = 6.dp
 private val GutterDigitWidth = 8.dp
 private val GutterMinWidth = 36.dp
 private val FocusedBorderWidth = 2.dp
+
+/** The highlight of a row or column whose menu is open lets the cell text show through. */
+private const val SelectionAlpha = 0.16f
 private val ColumnMinWidth = 72.dp
 
 /** A column wider than this would push every other column off a phone screen. */
@@ -433,3 +690,6 @@ private val GridBottomContentPadding = 80.dp
  * the editor chunks text at 50k characters.
  */
 private const val CellDisplayMaxChars = 500
+
+// TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
+private const val CornerMenuDescription = "Header row options"
