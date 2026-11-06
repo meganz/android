@@ -224,6 +224,43 @@ internal class MonitorSyncCardProgressUseCaseTest {
     }
 
     @Test
+    fun `test that invoke reports a null percent when the sync is paused after its run finished`() =
+        runTest {
+            stubInputs(runSnapshot = listed(suspended(1), fractions = mapOf(1L to 1f)))
+
+            createUnderTest()().test {
+                runCurrent()
+                val card = awaitItem().getValue(1)
+
+                assertThat(card.status).isEqualTo(SyncCardStatus.Paused(SyncPauseCause.User))
+                assertThat(card.percent).isNull()
+                assertThat(card.itemsLeft).isEqualTo(0)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke keeps the capped percent when a full paused run still has interrupted items`() =
+        runTest {
+            stubInputs(
+                runSnapshot = listed(
+                    suspended(1),
+                    fractions = mapOf(1L to 1f),
+                    interrupted = mapOf(1L to 3),
+                )
+            )
+
+            createUnderTest()().test {
+                runCurrent()
+                val card = awaitItem().getValue(1)
+
+                assertThat(card.percent).isEqualTo(99)
+                assertThat(card.itemsLeft).isEqualTo(3)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `test that invoke reports the interrupted items as items left while paused`() = runTest {
         stubInputs(
             runSnapshot = listed(

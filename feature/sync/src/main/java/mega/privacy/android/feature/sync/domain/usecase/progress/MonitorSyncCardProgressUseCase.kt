@@ -95,10 +95,12 @@ internal class MonitorSyncCardProgressUseCase @Inject constructor(
                 reevaluateAtMillis = minOf(wakeAt, reevaluateAtMillis ?: wakeAt)
             }
             val isSuspended = sync.runState == SyncRunState.Suspended
+            val itemsLeft =
+                if (isSuspended) progress.interruptedItems else progress.remainingItems
             sync.syncId to SyncCardProgress(
                 status = result.status,
-                percent = percent(result.status, progress.fraction),
-                itemsLeft = if (isSuspended) progress.interruptedItems else progress.remainingItems,
+                percent = percent(result.status, progress.fraction, itemsLeft),
+                itemsLeft = itemsLeft,
                 uploadSpeed = speeds[sync.syncId]?.uploadSpeed,
                 downloadSpeed = speeds[sync.syncId]?.downloadSpeed,
                 pauseAction = getSyncPauseActionUseCase(isUserPaused, sync.runState),
@@ -107,10 +109,12 @@ internal class MonitorSyncCardProgressUseCase @Inject constructor(
         return Cards(byId, reevaluateAtMillis)
     }
 
-    // Only a completed run may show 100 %, so the card stops at 99 while work remains.
-    private fun percent(status: SyncCardStatus, fraction: Float?): Int? =
+    // Only a completed run may show 100 %, so the card stops at 99 while work remains. A paused
+    // run that finished has nothing left, so it shows no percent.
+    private fun percent(status: SyncCardStatus, fraction: Float?, itemsLeft: Int): Int? =
         fraction
             ?.takeIf { status == SyncCardStatus.Updating || status is SyncCardStatus.Paused }
+            ?.takeIf { !(status is SyncCardStatus.Paused && it >= 1f && itemsLeft == 0) }
             ?.let { floor(it * 100).toInt().coerceIn(0, 99) }
 
     private data class PauseInputs(val reason: SyncPauseReason?, val userPausedIds: Set<Long>)
