@@ -54,6 +54,7 @@ import mega.privacy.android.domain.usecase.folderlink.FetchFolderNodesUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildInfoUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildrenNodesUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildrenPageUseCase
+import mega.privacy.android.domain.usecase.filelink.GetNewFormatPublicLinkUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderParentNodeUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetPublicChildNodeFromIdUseCase
 import mega.privacy.android.domain.usecase.folderlink.LoginToFolderUseCase
@@ -113,6 +114,7 @@ internal class FolderLinkViewModel @AssistedInject constructor(
     private val removeViewedLinkByUrlUseCase: RemoveViewedLinkByUrlUseCase,
     private val queryAdsUseCase: QueryAdsUseCase,
     private val handleToBase64UseCase: HandleToBase64UseCase,
+    private val getNewFormatPublicLinkUseCase: GetNewFormatPublicLinkUseCase,
     private val monitorFolderViewTypeUseCase: MonitorFolderViewTypeUseCase,
     private val monitorFolderSortOrderUseCase: MonitorFolderSortOrderUseCase,
     private val setFolderViewTypeUseCase: SetFolderViewTypeUseCase,
@@ -125,6 +127,7 @@ internal class FolderLinkViewModel @AssistedInject constructor(
     private val _uiState = MutableStateFlow(
         FolderLinkUiState(
             url = args.uriString,
+            shareUrl = args.uriString?.let { getNewFormatPublicLinkUseCase(it) },
             isOpenedAtEntryFolder = args.entryFolderHandle != null,
             sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.FOLDER_LINK].sortOptions,
         )

@@ -60,6 +60,7 @@ import mega.privacy.android.domain.usecase.StopAudioService
 import mega.privacy.android.domain.usecase.account.GetAccountTypeUseCase
 import mega.privacy.android.domain.usecase.advertisements.QueryAdsUseCase
 import mega.privacy.android.domain.usecase.file.GetFileUriUseCase
+import mega.privacy.android.domain.usecase.filelink.GetNewFormatPublicLinkUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicLinkInformationUseCase
 import mega.privacy.android.domain.usecase.folderlink.ContainsMediaItemUseCase
 import mega.privacy.android.domain.usecase.folderlink.FetchFolderNodesUseCase
@@ -151,6 +152,7 @@ class FolderLinkViewModelTest {
     private val getCookieSettingsUseCase = mock<GetCookieSettingsUseCase>()
     private val saveViewedLinkUseCase: SaveViewedLinkUseCase = mock()
     private val removeViewedLinkByUrlUseCase: RemoveViewedLinkByUrlUseCase = mock()
+    private val getNewFormatPublicLinkUseCase: GetNewFormatPublicLinkUseCase = mock()
 
     @BeforeEach
     fun setup() {
@@ -195,7 +197,8 @@ class FolderLinkViewModelTest {
             getPublicLinkInformationUseCase,
             queryAdsUseCase,
             saveViewedLinkUseCase,
-            removeViewedLinkByUrlUseCase
+            removeViewedLinkByUrlUseCase,
+            getNewFormatPublicLinkUseCase,
         )
     }
 
@@ -238,7 +241,8 @@ class FolderLinkViewModelTest {
             queryAdsUseCase = queryAdsUseCase,
             getCookieSettingsUseCase = getCookieSettingsUseCase,
             saveViewedLinkUseCase = saveViewedLinkUseCase,
-            removeViewedLinkByUrlUseCase = removeViewedLinkByUrlUseCase
+            removeViewedLinkByUrlUseCase = removeViewedLinkByUrlUseCase,
+            getNewFormatPublicLinkUseCase = getNewFormatPublicLinkUseCase,
         )
     }
 
@@ -393,6 +397,25 @@ class FolderLinkViewModelTest {
                 )
             )
         }
+
+    @Test
+    fun `test that handleIntent sets shareUrl to the new format link`() = runTest {
+        val folderLink = "https://mega.nz/#F!abc!key"
+        val newFormatLink = "https://mega.nz/folder/abc#key"
+        whenever(getNewFormatPublicLinkUseCase(folderLink)).thenReturn(newFormatLink)
+        val intent = mock<Intent> {
+            on { action }.thenReturn(Constants.ACTION_OPEN_MEGA_FOLDER_LINK)
+            on { dataString }.thenReturn(folderLink)
+        }
+
+        underTest.handleIntent(intent)
+
+        underTest.state.test {
+            val state = awaitItem()
+            assertThat(state.url).isEqualTo(folderLink)
+            assertThat(state.shareUrl).isEqualTo(newFormatLink)
+        }
+    }
 
     @Test
     fun `test that saveViewedLinkUseCase is not called when fetchNodes fails`() =

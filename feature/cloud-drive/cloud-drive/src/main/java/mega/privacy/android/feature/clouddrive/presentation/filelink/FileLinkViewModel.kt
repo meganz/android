@@ -23,6 +23,7 @@ import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.exception.PublicNodeException
 import mega.privacy.android.domain.usecase.HasCredentialsUseCase
 import mega.privacy.android.domain.usecase.advertisements.QueryAdsUseCase
+import mega.privacy.android.domain.usecase.filelink.GetNewFormatPublicLinkUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicNodeUseCase
 import mega.privacy.android.domain.usecase.viewedlinks.RemoveViewedLinkByUrlUseCase
 import mega.privacy.android.domain.usecase.viewedlinks.SaveViewedLinkUseCase
@@ -45,6 +46,7 @@ internal class FileLinkViewModel @AssistedInject constructor(
     private val fileTypeIconMapper: FileTypeIconMapper,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val pendingFileLinkPreviewAutoOpen: PendingFileLinkPreviewAutoOpen,
+    private val getNewFormatPublicLinkUseCase: GetNewFormatPublicLinkUseCase,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -95,6 +97,7 @@ internal class FileLinkViewModel @AssistedInject constructor(
                     _uiState.update {
                         it.copy(
                             url = url,
+                            shareUrl = getNewFormatPublicLinkUseCase(url),
                             contentState = FileLinkContentState.Loaded(
                                 iconRes = iconRes,
                                 thumbnailData = thumbnailData,

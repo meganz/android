@@ -30,6 +30,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 @Immutable
 data class FolderLinkUiState(
     val url: String? = null,
+    val shareUrl: String? = null,
     val contentState: FolderLinkContentState = FolderLinkContentState.Loading,
     val paged: PagedNodes<TypedNode> = PagedNodes(),
     val isPaged: Boolean = false,

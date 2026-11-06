@@ -17,6 +17,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
  *
  * @property isInitialState             Whether it is initial state
  * @property url                        Url of the folder
+ * @property shareUrl                   Url of the folder to share, in the new link format
  * @property folderSubHandle            Handle of the folder link
  * @property isLoginComplete            Whether is login is successfully completed
  * @property isNodesFetched             Whether nodes are fetched
@@ -48,6 +49,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 data class FolderLinkState(
     val isInitialState: Boolean = true,
     val url: String? = null,
+    val shareUrl: String? = null,
     val folderSubHandle: String? = null,
     val isLoginComplete: Boolean = false,
     val isNodesFetched: Boolean = false,

@@ -164,7 +164,7 @@ internal fun FileLinkScreenContent(
                     if (uiState.contentState is FileLinkContentState.Loaded) {
                         add(MenuActionWithClick(PublicLinkShareAction) {
                             context.startPublicLinkShareIntent(
-                                link = uiState.url,
+                                link = uiState.shareUrl,
                                 title = uiState.title.get(context)
                             )
                         })

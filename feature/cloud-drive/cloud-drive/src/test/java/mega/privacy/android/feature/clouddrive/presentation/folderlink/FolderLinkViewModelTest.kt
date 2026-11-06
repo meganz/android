@@ -40,6 +40,7 @@ import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.StopAudioService
 import mega.privacy.android.domain.usecase.advertisements.QueryAdsUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.filelink.GetNewFormatPublicLinkUseCase
 import mega.privacy.android.domain.usecase.folderlink.ContainsMediaItemUseCase
 import mega.privacy.android.domain.usecase.folderlink.FetchFolderNodesUseCase
 import mega.privacy.android.domain.usecase.folderlink.GetFolderLinkChildInfoUseCase
@@ -113,6 +114,7 @@ internal class FolderLinkViewModelTest {
     private val removeViewedLinkByUrlUseCase: RemoveViewedLinkByUrlUseCase = mock()
     private val queryAdsUseCase: QueryAdsUseCase = mock()
     private val handleToBase64UseCase: HandleToBase64UseCase = mock()
+    private val getNewFormatPublicLinkUseCase: GetNewFormatPublicLinkUseCase = mock()
     private val monitorFolderViewTypeUseCase: MonitorFolderViewTypeUseCase = mock()
     private val monitorFolderSortOrderUseCase: MonitorFolderSortOrderUseCase = mock()
     private val setFolderViewTypeUseCase: SetFolderViewTypeUseCase = mock()
@@ -149,6 +151,7 @@ internal class FolderLinkViewModelTest {
             removeViewedLinkByUrlUseCase = removeViewedLinkByUrlUseCase,
             queryAdsUseCase = queryAdsUseCase,
             handleToBase64UseCase = handleToBase64UseCase,
+            getNewFormatPublicLinkUseCase = getNewFormatPublicLinkUseCase,
             monitorFolderViewTypeUseCase = monitorFolderViewTypeUseCase,
             monitorFolderSortOrderUseCase = monitorFolderSortOrderUseCase,
             setFolderViewTypeUseCase = setFolderViewTypeUseCase,
@@ -182,6 +185,7 @@ internal class FolderLinkViewModelTest {
             removeViewedLinkByUrlUseCase,
             queryAdsUseCase,
             handleToBase64UseCase,
+            getNewFormatPublicLinkUseCase,
             monitorFolderViewTypeUseCase,
             monitorFolderSortOrderUseCase,
             setFolderViewTypeUseCase,
@@ -447,6 +451,27 @@ internal class FolderLinkViewModelTest {
 
         underTest.uiState.test {
             assertThat(awaitItem().url).isEqualTo(url)
+        }
+    }
+
+    @Test
+    fun `test that shareUrl is set to the new format link when uriString is provided`() = runTest {
+        val url = "https://mega.nz/#F!abc!key"
+        val newFormatUrl = "https://mega.nz/folder/abc#key"
+        whenever(hasCredentialsUseCase()).thenReturn(false)
+        whenever(getNewFormatPublicLinkUseCase(url)).thenReturn(newFormatUrl)
+        whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.SUCCESS)
+        whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
+            FetchFolderNodesResult()
+        )
+        stubNodeViewItemMapper()
+        initViewModel(FolderLinkViewModel.Args(uriString = url))
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            val state = awaitItem()
+            assertThat(state.url).isEqualTo(url)
+            assertThat(state.shareUrl).isEqualTo(newFormatUrl)
         }
     }
 

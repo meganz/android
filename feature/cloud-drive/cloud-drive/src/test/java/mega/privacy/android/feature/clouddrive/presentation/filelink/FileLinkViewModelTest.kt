@@ -19,6 +19,7 @@ import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.domain.exception.PublicNodeException
 import mega.privacy.android.domain.usecase.HasCredentialsUseCase
 import mega.privacy.android.domain.usecase.advertisements.QueryAdsUseCase
+import mega.privacy.android.domain.usecase.filelink.GetNewFormatPublicLinkUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicNodeUseCase
 import mega.privacy.android.domain.usecase.viewedlinks.RemoveViewedLinkByUrlUseCase
 import mega.privacy.android.domain.usecase.viewedlinks.SaveViewedLinkUseCase
@@ -54,6 +55,7 @@ internal class FileLinkViewModelTest {
     private val fileTypeIconMapper: FileTypeIconMapper = mock()
     private val durationInSecondsTextMapper = DurationInSecondsTextMapper()
     private val pendingFileLinkPreviewAutoOpen = PendingFileLinkPreviewAutoOpen()
+    private val getNewFormatPublicLinkUseCase: GetNewFormatPublicLinkUseCase = mock()
 
     private lateinit var underTest: FileLinkViewModel
 
@@ -64,6 +66,7 @@ internal class FileLinkViewModelTest {
             hasCredentialsUseCase,
             saveViewedLinkUseCase,
             removeViewedLinkByUrlUseCase,
+            getNewFormatPublicLinkUseCase,
             queryAdsUseCase,
             fileTypeIconMapper,
         )
@@ -79,6 +82,7 @@ internal class FileLinkViewModelTest {
             fileTypeIconMapper = fileTypeIconMapper,
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             pendingFileLinkPreviewAutoOpen = pendingFileLinkPreviewAutoOpen,
+            getNewFormatPublicLinkUseCase = getNewFormatPublicLinkUseCase,
             args = FileLinkViewModel.Args(uriString = uriString),
         )
     }
@@ -110,6 +114,24 @@ internal class FileLinkViewModelTest {
 
         underTest.uiState.test {
             assertThat(awaitItem().url).isEqualTo(url)
+        }
+    }
+
+    @Test
+    fun `test that shareUrl is set to the new format link when the node is fetched`() = runTest {
+        val url = "https://mega.nz/#!abc!key"
+        val newFormatUrl = "https://mega.nz/file/abc#key"
+        val node = mockFileNode()
+        whenever(hasCredentialsUseCase()).thenReturn(false)
+        whenever(getPublicNodeUseCase(url)).thenReturn(node)
+        whenever(getNewFormatPublicLinkUseCase(url)).thenReturn(newFormatUrl)
+        initViewModel(uriString = url)
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            val state = awaitItem()
+            assertThat(state.url).isEqualTo(url)
+            assertThat(state.shareUrl).isEqualTo(newFormatUrl)
         }
     }
 

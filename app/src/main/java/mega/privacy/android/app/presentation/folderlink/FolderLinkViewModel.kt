@@ -56,6 +56,7 @@ import mega.privacy.android.domain.usecase.StopAudioService
 import mega.privacy.android.domain.usecase.account.GetAccountTypeUseCase
 import mega.privacy.android.domain.usecase.advertisements.QueryAdsUseCase
 import mega.privacy.android.domain.usecase.file.GetFileUriUseCase
+import mega.privacy.android.domain.usecase.filelink.GetNewFormatPublicLinkUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicLinkInformationUseCase
 import mega.privacy.android.domain.usecase.folderlink.ContainsMediaItemUseCase
 import mega.privacy.android.domain.usecase.folderlink.FetchFolderNodesUseCase
@@ -132,6 +133,7 @@ class FolderLinkViewModel @Inject constructor(
     private val queryAdsUseCase: QueryAdsUseCase,
     private val saveViewedLinkUseCase: SaveViewedLinkUseCase,
     private val removeViewedLinkByUrlUseCase: RemoveViewedLinkByUrlUseCase,
+    private val getNewFormatPublicLinkUseCase: GetNewFormatPublicLinkUseCase,
 ) : ViewModel() {
 
     /**
@@ -613,7 +615,13 @@ class FolderLinkViewModel @Inject constructor(
                         }
                     }
                 }
-                _state.update { it.copy(url = folderUrl, folderSubHandle = folderSubHandle) }
+                _state.update {
+                    it.copy(
+                        url = folderUrl,
+                        shareUrl = getNewFormatPublicLinkUseCase(url),
+                        folderSubHandle = folderSubHandle,
+                    )
+                }
             } ?: Timber.w("url NULL")
         }
     }

@@ -462,7 +462,7 @@ class FolderLinkComposeActivity : BaseActivity(),
     }
 
     private fun onShareClicked() {
-        MegaNodeUtil.shareLink(this, viewModel.state.value.url, viewModel.state.value.title)
+        MegaNodeUtil.shareLink(this, viewModel.state.value.shareUrl, viewModel.state.value.title)
     }
 
     private fun showAskForDecryptionKeyDialog() {

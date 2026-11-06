@@ -180,7 +180,7 @@ internal fun FolderLinkScreen(
                         if (isLoaded && uiState.isRootFolder) {
                             add(MenuActionWithClick(PublicLinkShareAction) {
                                 context.startPublicLinkShareIntent(
-                                    link = uiState.url,
+                                    link = uiState.shareUrl,
                                     title = uiState.title.get(context)
                                 )
                             })

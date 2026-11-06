@@ -8,6 +8,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 @Immutable
 data class FileLinkUiState(
     val url: String? = null,
+    val shareUrl: String? = null,
     val contentState: FileLinkContentState = FileLinkContentState.Loading,
     val fileNode: PublicLinkFile? = null,
     val hasCredentials: Boolean = false,
