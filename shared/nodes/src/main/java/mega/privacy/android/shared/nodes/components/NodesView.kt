@@ -104,6 +104,13 @@ fun <T : TypedNode> NodesView(
         gridState = gridState,
     )
 
+    StayAtTopOnItemsChangeEffect(
+        items = items,
+        isListView = isListView,
+        listState = listState,
+        gridState = gridState,
+    )
+
     if (onVisibleRangeChanged != null) {
         VisibleRangeEffect(
             isListView = isListView,
@@ -251,6 +258,45 @@ private fun ScrollToTopOnSortChangeEffect(
         }
     }
 }
+
+/**
+ * Keeps the list or the grid at the top when [items] changes while the list or the grid is
+ * scrolled to the top, so that items added above the first visible item, such as a new file in a
+ * folder sorted newest first, become visible.
+ *
+ * The lazy layouts anchor the scroll position to the key of the first visible item, so without
+ * the scroll to index 0 an item added above that item stays above the viewport. The check runs
+ * in a [SideEffect] because at that point the layout state still describes the frame before the
+ * change to [items], and [LazyListState.requestScrollToItem] replaces the key-based position in
+ * the next measure.
+ */
+@Composable
+private fun StayAtTopOnItemsChangeEffect(
+    items: List<*>,
+    isListView: Boolean,
+    listState: LazyListState,
+    gridState: LazyGridState,
+) {
+    val lastItems = remember { LastItems() }
+    SideEffect {
+        val itemsChanged = lastItems.value.let { it != null && it !== items }
+        lastItems.value = items
+        if (!itemsChanged) return@SideEffect
+        if (isListView) {
+            if (listState.isAtTop()) listState.requestScrollToItem(0)
+        } else {
+            if (gridState.isAtTop()) gridState.requestScrollToItem(0)
+        }
+    }
+}
+
+private class LastItems(var value: List<*>? = null)
+
+private fun LazyListState.isAtTop() =
+    !isScrollInProgress && firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
+
+private fun LazyGridState.isAtTop() =
+    !isScrollInProgress && firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
 
 private class SortChangeScrollResetState private constructor(
     private var sortKey: String,

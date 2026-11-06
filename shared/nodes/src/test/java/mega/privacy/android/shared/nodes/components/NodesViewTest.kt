@@ -340,6 +340,54 @@ class NodesViewTest {
         assertThat(gridState.firstVisibleItemIndex).isEqualTo(0)
     }
 
+    private fun prependSortableItems(count: Int = 1) {
+        sortableItems = (1..count).map { previewFolderNodeUiItem(id = 100L + it) } + sortableItems
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `test that NodesView shows the item added above the list when the list is at the top`() {
+        val listState = LazyListState()
+        setSortableContent(isListView = true, listState = listState, gridState = LazyGridState())
+
+        prependSortableItems()
+
+        assertThat(listState.firstVisibleItemIndex).isEqualTo(0)
+        assertThat(listState.firstVisibleItemScrollOffset).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that NodesView shows the row added above the grid when the grid is at the top`() {
+        val gridState = LazyGridState()
+        setSortableContent(isListView = false, listState = LazyListState(), gridState = gridState)
+
+        prependSortableItems(count = 2)
+
+        assertThat(gridState.firstVisibleItemIndex).isEqualTo(0)
+        assertThat(gridState.firstVisibleItemScrollOffset).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that NodesView keeps the visible item in place when an item is added above a scrolled list`() {
+        val listState = LazyListState(firstVisibleItemIndex = 30)
+        setSortableContent(isListView = true, listState = listState, gridState = LazyGridState())
+
+        prependSortableItems()
+
+        assertThat(listState.firstVisibleItemIndex).isEqualTo(31)
+    }
+
+    @Test
+    fun `test that NodesView keeps the visible item in place when an item is added above a list scrolled within the first item`() {
+        val listState = LazyListState(firstVisibleItemIndex = 0, firstVisibleItemScrollOffset = 10)
+        setSortableContent(isListView = true, listState = listState, gridState = LazyGridState())
+
+        prependSortableItems()
+
+        assertThat(listState.firstVisibleItemIndex).isEqualTo(1)
+        assertThat(listState.firstVisibleItemScrollOffset).isEqualTo(10)
+    }
+
     private var showContent by mutableStateOf(true)
 
     private fun setRestorableContent(listState: LazyListState) {
