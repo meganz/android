@@ -33,7 +33,6 @@ import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.TextFileTypeInfo
-import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.ZipFileTypeInfo
 import mega.privacy.android.domain.entity.chat.ChatNodeHistoryFileEvent
@@ -57,9 +56,9 @@ import mega.privacy.android.domain.usecase.chat.message.nodehistory.MonitorChatN
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.CheckChatNodesNameCollisionAndCopyUseCase
-import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
 import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
+import mega.privacy.android.domain.usecase.node.ResolveFileTypeInfoUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.feature.chat.files.mapper.ChatFileNavKeyMapper
 import mega.privacy.android.feature.chat.files.mapper.ForwardMessagesResultMapper
@@ -98,7 +97,7 @@ class SharedFilesViewModel @AssistedInject constructor(
     private val signalChatPresenceActivity: SignalChatPresenceActivity,
     private val getNodeContentUriUseCase: GetNodeContentUriUseCase,
     private val getNodePreviewFileUseCase: GetNodePreviewFileUseCase,
-    private val getFileTypeInfoByContentUseCase: GetFileTypeInfoByContentUseCase,
+    private val resolveFileTypeInfoUseCase: ResolveFileTypeInfoUseCase,
     private val chatFileNavKeyMapper: ChatFileNavKeyMapper,
     private val forwardMessagesResultMapper: ForwardMessagesResultMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -327,14 +326,7 @@ class SharedFilesViewModel @AssistedInject constructor(
     }
 
     private suspend fun contentOf(file: ChatFile): FileNodeContent {
-        // A file name without a known extension does not give the type, so the type comes from
-        // the content of the file.
-        val type = if (file.type is UnMappedFileTypeInfo) {
-            getFileTypeInfoByContentUseCase(file) ?: file.type
-        } else {
-            file.type
-        }
-        return when (type) {
+        return when (resolveFileTypeInfoUseCase(file)) {
             is ImageFileTypeInfo -> FileNodeContent.ImageForChat(
                 allAttachmentMessageIds = history.value?.entries.orEmpty().map { it.messageId },
             )

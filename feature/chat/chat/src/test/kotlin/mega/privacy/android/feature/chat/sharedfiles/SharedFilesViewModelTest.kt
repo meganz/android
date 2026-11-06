@@ -42,6 +42,7 @@ import mega.privacy.android.domain.entity.node.NodeNameCollision
 import mega.privacy.android.domain.entity.node.NodeNameCollisionType
 import mega.privacy.android.domain.entity.node.NodeNameCollisionWithActionResult
 import mega.privacy.android.domain.entity.node.NodeNameCollisionsResult
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.node.chat.ChatFile
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
@@ -57,9 +58,9 @@ import mega.privacy.android.domain.usecase.chat.message.nodehistory.MonitorChatN
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.CheckChatNodesNameCollisionAndCopyUseCase
-import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
 import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
+import mega.privacy.android.domain.usecase.node.ResolveFileTypeInfoUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.feature.chat.files.mapper.ChatFileNavKeyMapper
 import mega.privacy.android.feature.chat.files.mapper.ForwardMessagesResultMapper
@@ -119,7 +120,7 @@ class SharedFilesViewModelTest {
     private val signalChatPresenceActivity = mock<SignalChatPresenceActivity>()
     private val getNodeContentUriUseCase = mock<GetNodeContentUriUseCase>()
     private val getNodePreviewFileUseCase = mock<GetNodePreviewFileUseCase>()
-    private val getFileTypeInfoByContentUseCase = mock<GetFileTypeInfoByContentUseCase>()
+    private val resolveFileTypeInfoUseCase = mock<ResolveFileTypeInfoUseCase>()
     private val chatFileNavKeyMapper = mock<ChatFileNavKeyMapper>()
     private val forwardMessagesResultMapper = mock<ForwardMessagesResultMapper>()
 
@@ -138,6 +139,11 @@ class SharedFilesViewModelTest {
         monitorConnectivityUseCase.stub { on { invoke() } doReturn flowOf(true) }
         isAnonymousModeUseCase.stub { on { invoke() } doReturn false }
         monitorStorageStateEventUseCase.stub { on { invoke() } doReturn storageState }
+        resolveFileTypeInfoUseCase.stub {
+            onBlocking { invoke(any()) } doSuspendableAnswer {
+                it.getArgument<TypedFileNode>(0).type
+            }
+        }
 
         underTest = SharedFilesViewModel(
             getChatRoomUseCase = getChatRoomUseCase,
@@ -156,7 +162,7 @@ class SharedFilesViewModelTest {
             signalChatPresenceActivity = signalChatPresenceActivity,
             getNodeContentUriUseCase = getNodeContentUriUseCase,
             getNodePreviewFileUseCase = getNodePreviewFileUseCase,
-            getFileTypeInfoByContentUseCase = getFileTypeInfoByContentUseCase,
+            resolveFileTypeInfoUseCase = resolveFileTypeInfoUseCase,
             chatFileNavKeyMapper = chatFileNavKeyMapper,
             forwardMessagesResultMapper = forwardMessagesResultMapper,
             applicationScope = applicationScope,
@@ -184,7 +190,7 @@ class SharedFilesViewModelTest {
             signalChatPresenceActivity,
             getNodeContentUriUseCase,
             getNodePreviewFileUseCase,
-            getFileTypeInfoByContentUseCase,
+            resolveFileTypeInfoUseCase,
             chatFileNavKeyMapper,
             forwardMessagesResultMapper,
         )
@@ -876,11 +882,10 @@ class SharedFilesViewModelTest {
 
             assertThat(awaitOpenFile()).isEqualTo(SharedFileOpening.Viewer(viewer))
         }
-        verifyNoInteractions(getFileTypeInfoByContentUseCase)
     }
 
     @Test
-    fun `test that onOpenFile emits Viewer when the type of an unmapped file is resolved from its content`() =
+    fun `test that onOpenFile emits Viewer when the resolved type of an unmapped file has a viewer`() =
         runTest {
             val message = message(2L)
             val content = NodeContentUri.RemoteContentUri("http://127.0.0.1/file", false)
@@ -888,7 +893,7 @@ class SharedFilesViewModelTest {
             val viewer = LegacyTextEditorNavKey(chatId = CHAT_ID, messageId = 2L)
             stubPages(ChatNodeHistoryPage(listOf(message), hasMore = true))
             stubFiles(mapOf(2L to file))
-            getFileTypeInfoByContentUseCase.stub {
+            resolveFileTypeInfoUseCase.stub {
                 onBlocking { invoke(file) } doReturn PdfFileTypeInfo
             }
             getNodeContentUriUseCase.stub { onBlocking { invoke(file) } doReturn content }
@@ -907,12 +912,13 @@ class SharedFilesViewModelTest {
         }
 
     @Test
-    fun `test that onOpenFile emits Options when the type of an unmapped file cannot be resolved`() =
+    fun `test that onOpenFile emits Options when the resolved type of an unmapped file is unmapped`() =
         runTest {
-            val file = typedFile(2L, UnMappedFileTypeInfo(""))
+            val type = UnMappedFileTypeInfo("")
+            val file = typedFile(2L, type)
             stubPages(ChatNodeHistoryPage(listOf(message(2L)), hasMore = true))
             stubFiles(mapOf(2L to file))
-            getFileTypeInfoByContentUseCase.stub { onBlocking { invoke(file) } doReturn null }
+            resolveFileTypeInfoUseCase.stub { onBlocking { invoke(file) } doReturn type }
 
             underTest.uiState.test {
                 historyEvents.emit(ChatNodeHistoryFileEvent.HistoryOpened)
