@@ -517,6 +517,10 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                         _uiState.update { it.copy(totalLineCount = fullContentLines.size) }
                     }
                 }
+            // An empty local file emits no chunk, so View mode must leave the loading state here.
+            if (_uiState.value.isLoading && args.mode != TextEditorMode.Edit) {
+                _uiState.update { it.copy(isLoading = false) }
+            }
             formatSession.onLoadComplete()
             val linesSnapshot = fullContentLines.toList()
             lastSavedContent = withContext(defaultDispatcher) {
