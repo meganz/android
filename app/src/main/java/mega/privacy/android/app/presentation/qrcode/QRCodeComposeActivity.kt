@@ -15,6 +15,7 @@ import mega.privacy.android.app.activities.contract.NameCollisionActivityContrac
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.app.utils.Constants.SNACKBAR_TYPE
 import mega.privacy.android.core.sharedcomponents.extension.isDarkMode
+import mega.privacy.android.core.sharedcomponents.snackbar.isClipboardCopyConfirmationRequired
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.node.NameCollision
 import mega.privacy.android.domain.entity.uri.UriPath
@@ -81,7 +82,11 @@ class QRCodeComposeActivity : PasscodeActivity() {
                     onDeleteQRCode = viewModel::deleteQRCode,
                     onResetQRCode = viewModel::resetQRCode,
                     onScanQrCodeClicked = { viewModel.scanCode(this) },
-                    onCopyLinkClicked = viewModel::copyContactLink,
+                    onCopyLinkClicked = {
+                        viewModel.copyContactLink(
+                            showConfirmation = isClipboardCopyConfirmationRequired()
+                        )
+                    },
                     onViewContactClicked = ::onViewContact,
                     onInviteContactClicked = viewModel::sendInvite,
                     onResultMessageConsumed = viewModel::resetResultMessage,

@@ -63,6 +63,7 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.formatter.LinkFormatter
 import mega.privacy.android.core.sharedcomponents.extension.isDarkMode
+import mega.privacy.android.core.sharedcomponents.snackbar.isClipboardCopyConfirmationRequired
 import mega.privacy.android.domain.entity.photos.Album
 import mega.privacy.android.domain.entity.photos.Photo
 import mega.privacy.android.feature.photos.R
@@ -214,20 +215,24 @@ fun AlbumGetLinkScreen(
                 onCopyLink = { link ->
                     clipboardManager.setText(AnnotatedString(link))
 
-                    coroutineScope.launch {
-                        snackbarQueue.queueMessage(
-                            resources.getQuantityString(
-                                sharedR.plurals.album_link_copied_success_message,
-                                1,
+                    if (isClipboardCopyConfirmationRequired()) {
+                        coroutineScope.launch {
+                            snackbarQueue.queueMessage(
+                                resources.getQuantityString(
+                                    sharedR.plurals.album_link_copied_success_message,
+                                    1,
+                                )
                             )
-                        )
+                        }
                     }
                 },
                 onCopyKey = { key ->
                     clipboardManager.setText(AnnotatedString(key))
 
-                    coroutineScope.launch {
-                        snackbarQueue.queueMessage(resources.getString(sharedR.string.album_get_link_copy_key_success_message))
+                    if (isClipboardCopyConfirmationRequired()) {
+                        coroutineScope.launch {
+                            snackbarQueue.queueMessage(resources.getString(sharedR.string.album_get_link_copy_key_success_message))
+                        }
                     }
                 },
             )

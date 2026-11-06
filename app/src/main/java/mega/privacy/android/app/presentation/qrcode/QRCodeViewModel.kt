@@ -189,12 +189,16 @@ class QRCodeViewModel @Inject constructor(
 
     /**
      * Copy contact link to system clip board
+     *
+     * @param showConfirmation true to show a message after the link is copied
      */
-    fun copyContactLink() {
+    fun copyContactLink(showConfirmation: Boolean) {
         Timber.d("copyLink")
         (uiState.value.myQRCodeState as? MyCodeUIState.QRCodeAvailable)?.let {
             copyToClipBoard(label = "contact link", it.contactLink)
-            setResultMessage(sharedR.string.general_link_copied_clipboard)
+            if (showConfirmation) {
+                setResultMessage(sharedR.string.general_link_copied_clipboard)
+            }
         }
     }
 

@@ -58,6 +58,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.core.qr.rememberQrCodeBitmap
+import mega.privacy.android.core.sharedcomponents.snackbar.isClipboardCopyConfirmationRequired
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.contact.qrcode.mycode.model.MyQrCodeError
 import mega.privacy.android.feature.contact.qrcode.mycode.model.MyQrCodeMessage
@@ -159,7 +160,9 @@ internal fun MyQrCodeScreen(
             event = uiState.message,
             onConsumed = onMessageConsumed,
         ) { message ->
-            snackbarHostState?.showAutoDurationSnackbar(message.toText(context))
+            if (message != MyQrCodeMessage.ContactLinkCopied || isClipboardCopyConfirmationRequired()) {
+                snackbarHostState?.showAutoDurationSnackbar(message.toText(context))
+            }
         }
         EventEffect(
             event = (uiState as? MyQrCodeUiState.QRCodeAvailable)?.shareEvent ?: consumed(),

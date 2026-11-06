@@ -1,18 +1,24 @@
 package mega.privacy.android.feature.photos.presentation.albums.getmultiplelinks
 
+import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import mega.privacy.android.domain.entity.photos.Album
 import mega.privacy.android.domain.entity.photos.AlbumId
 import mega.privacy.android.domain.entity.photos.AlbumLink
 import mega.privacy.android.feature.photos.presentation.albums.getlink.AlbumSummary
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
+import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.annotation.Config
 
 /**
@@ -143,5 +149,57 @@ class AlbumGetMultipleLinksScreenComposeTest {
 
         composeTestRule.onNodeWithTag(ALBUM_GET_MULTIPLE_LINKS_COPY_ALL_BUTTON_TAG)
             .assertDoesNotExist()
+    }
+
+    @Config(sdk = [32])
+    @Test
+    fun `test that copy all shows the links copied snackbar when the system has no copy confirmation`() {
+        setContentWithTwoLinks()
+
+        composeTestRule.onNodeWithTag(ALBUM_GET_MULTIPLE_LINKS_COPY_ALL_BUTTON_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        val expected = ApplicationProvider.getApplicationContext<Context>().resources
+            .getQuantityString(sharedR.plurals.album_link_copied_success_message, 2)
+        verifyBlocking(snackbarQueue) { queueMessage(expected) }
+    }
+
+    @Test
+    fun `test that copy all does not show a snackbar when the system shows a copy confirmation`() {
+        setContentWithTwoLinks()
+
+        composeTestRule.onNodeWithTag(ALBUM_GET_MULTIPLE_LINKS_COPY_ALL_BUTTON_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        verifyNoInteractions(snackbarQueue)
+    }
+
+    private fun setContentWithTwoLinks() {
+        val albumIds = listOf(AlbumId(1L), AlbumId(2L))
+        val albumSummaries = albumIds.associateWith { albumId ->
+            AlbumSummary(
+                album = Album.UserAlbum(
+                    id = albumId,
+                    title = "Album ${albumId.id}",
+                    cover = null,
+                    creationTime = 0L,
+                    modificationTime = 0L,
+                    isExported = false,
+                ),
+                numPhotos = 1,
+            )
+        }
+        val links = albumIds.associateWith { AlbumLink("https://mega.nz/album${it.id}") }
+
+        composeTestRule.setContent {
+            AlbumGetMultipleLinksContent(
+                albumSummaries = albumSummaries,
+                links = links,
+                albumLinksList = links.values.map { it.link },
+                onDownloadImage = { _, _ -> },
+                isSystemInDarkTheme = false,
+                snackbarEventQueue = snackbarQueue,
+            )
+        }
     }
 }

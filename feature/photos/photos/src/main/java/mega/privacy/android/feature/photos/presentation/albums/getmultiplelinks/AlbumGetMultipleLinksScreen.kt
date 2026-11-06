@@ -57,6 +57,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.sharedcomponents.extension.isDarkMode
+import mega.privacy.android.core.sharedcomponents.snackbar.isClipboardCopyConfirmationRequired
 import mega.privacy.android.domain.entity.photos.AlbumId
 import mega.privacy.android.domain.entity.photos.AlbumLink
 import mega.privacy.android.domain.entity.photos.Photo
@@ -266,8 +267,10 @@ internal fun AlbumGetMultipleLinksContent(
                     val links = albumLinksList.joinToString(System.lineSeparator())
                     clipboardManager.setText(AnnotatedString(links))
 
-                    coroutineScope.launch {
-                        snackbarEventQueue.queueMessage(message)
+                    if (isClipboardCopyConfirmationRequired()) {
+                        coroutineScope.launch {
+                            snackbarEventQueue.queueMessage(message)
+                        }
                     }
                 }
             )

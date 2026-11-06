@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import mega.privacy.android.app.R
 import mega.privacy.android.shared.account.presentation.mapper.AvatarContentMapper
 import mega.privacy.android.shared.account.presentation.model.PhotoAvatarContent
+import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.app.presentation.qrcode.mapper.MyQRCodeTextErrorMapper
 import mega.privacy.android.app.presentation.qrcode.mycode.model.MyCodeUIState
 import mega.privacy.android.core.sharedcomponents.scanner.BarcodeScanResult
@@ -59,7 +60,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.File
@@ -160,8 +163,32 @@ class QRCodeViewModelTest {
     @Test
     fun `test that no contact link text can be copied to clipboard when it is initial state`() =
         runTest {
-            underTest.copyContactLink()
+            underTest.copyContactLink(showConfirmation = true)
             verifyNoInteractions(copyToClipBoard)
+        }
+
+    @Test
+    fun `test that copyContactLink shows the link copied message when showConfirmation is true`() =
+        runTest {
+            prepareQRCode()
+
+            underTest.copyContactLink(showConfirmation = true)
+
+            verify(copyToClipBoard).invoke(any(), eq(initialContactLink))
+            val result = underTest.uiState.value.resultMessage
+            assertThat((result as? StateEventWithContentTriggered)?.content?.first)
+                .isEqualTo(sharedR.string.general_link_copied_clipboard)
+        }
+
+    @Test
+    fun `test that copyContactLink does not show a message when showConfirmation is false`() =
+        runTest {
+            prepareQRCode()
+
+            underTest.copyContactLink(showConfirmation = false)
+
+            verify(copyToClipBoard).invoke(any(), eq(initialContactLink))
+            assertThat(underTest.uiState.value.resultMessage).isInstanceOf(consumed().javaClass)
         }
 
     @Test
