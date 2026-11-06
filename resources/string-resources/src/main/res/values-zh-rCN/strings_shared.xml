@@ -3372,4 +3372,38 @@
     <string name="edit_profile_email_verification_message">您的新电子邮件地址需要验证。检查新电子邮件地址的收件箱以继续。</string>
     <string name="edit_profile_email_already_in_use_message">电子邮件地址已被使用。请输入另一个电子邮件地址。</string>
     <string name="edit_profile_email_change_already_requested_message">您已经为此电子邮件地址请求了确认链接。</string>
+    <plurals name="sync_progress_preparing_title">
+        <item quantity="other">正在准备 %1$s 个文件</item>
+    </plurals>
+    <string name="btn_join_meeting_as_guest">以访客身份加入</string>
+    <string name="account_2fa_lost_authenticator_device_link">丢失了您的身份验证设备？</string>
+    <string name="cloud_explorer_choose_picture_title">选择图片</string>
+    <string name="sync_progress_in_progress_header">进行中 (%1$s)</string>
+    <string name="sync_progress_queued_header">排队中 (%1$s)</string>
+    <string name="edit_profile_change_name_title">更改名字</string>
+    <string name="edit_profile_enter_first_name_error">输入您的名字</string>
+    <string name="edit_profile_enter_last_name_error">输入您的姓氏</string>
+    <string name="general_edit">编辑</string>
+    <string name="edit_profile_enter_email_error">请输入您的电子邮件地址</string>
+    <string name="edit_profile_same_email_error">这是您当前的电子邮件地址。</string>
+    <string name="edit_profile_invalid_email_error">电子邮件地址无效</string>
+    <plurals name="sync_progress_more_files_waiting">
+        <item quantity="other">以及 %1$s 个文件在等待</item>
+    </plurals>
+    <string name="home_pinned_add_pin">添加置顶项</string>
+    <string name="sync_progress_issues_needs_attention_header">需要您的注意</string>
+    <string name="sync_progress_issues_resolved_header">已解决</string>
+    <string name="sync_card_details_show">查看详情</string>
+    <string name="sync_card_details_hide">隐藏详情</string>
+    <string name="text_editor_markdown_too_large_warning">该文件过大，无法进行格式化编辑。您仍然可以以纯文本方式编辑它。</string>
+    <string name="home_pinned_empty_state_description">它们会在这里和主页显示</string>
+    <string name="home_pinned_pin_button">置顶</string>
+    <string name="home_pinned_limit_reached">您最多可以置顶 %d 个项目</string>
+    <plurals name="home_pinned_items_pinned">
+        <item quantity="other">%d 个项目已置顶</item>
+    </plurals>
+    <string name="home_pinned_edit_title">编辑已置顶项</string>
+    <string name="home_pinned_edit_subtitle">拖动以重新排序</string>
+    <string name="home_pinned_unpin_item_description">取消置顶 %s</string>
+    <string name="home_pinned_reorder_item_description">重新排序 %s</string>
 </resources>

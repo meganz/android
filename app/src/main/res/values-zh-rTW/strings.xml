@@ -1791,7 +1791,7 @@
     <!-- Title of compression queue size option in settings -->
     <string name="settings_video_compression_queue_size_title">如果要壓縮的影片大於</string>
     <!-- Text of the alert when a FREE user tries to disable the RB scheduler -->
-    <string name="settings_rb_scheduler_alert_disabling">若要停用垃圾筒自動清理或設定更長的保留期，您需要訂閱我們的方案。</string>
+    <string name="settings_rb_scheduler_alert_disabling">若要停用自動清空垃圾筒功能或設定更長的保留期，您需要訂閱我們的方案。</string>
     <!-- Picker text to choose custom retention time. This option indicates several days -->
     <string name="hint_days">日</string>
     <!-- Title of the option to generate a public chat link -->

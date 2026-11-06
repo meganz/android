@@ -3654,4 +3654,14 @@
     <string name="edit_profile_email_verification_message">Votre nouvelle adresse courriel doit être validée. Vérifiez la boîte de réception de la nouvelle adresse courriel afin de poursuivre.</string>
     <string name="edit_profile_email_already_in_use_message">L’adresse courriel est déjà utilisée. Saisissez une adresse courriel différente.</string>
     <string name="edit_profile_email_change_already_requested_message">Vous avez déjà demandé un lien de confirmation pour cette adresse courriel.</string>
+    <string name="btn_join_meeting_as_guest">Me joindre en tant qu’invité</string>
+    <string name="account_2fa_lost_authenticator_device_link">Avez-vous perdu votre appareil d’authentification ?</string>
+    <string name="cloud_explorer_choose_picture_title">Choisir une photo</string>
+    <string name="edit_profile_change_name_title">Changer le nom</string>
+    <string name="edit_profile_enter_last_name_error">Saisissez votre nom de famille</string>
+    <string name="edit_profile_enter_first_name_error">Saisissez votre prénom</string>
+    <string name="general_edit">Modifier</string>
+    <string name="edit_profile_enter_email_error">Saisissez votre adresse courriel</string>
+    <string name="edit_profile_same_email_error">Ceci est votre adresse courriel existante.</string>
+    <string name="edit_profile_invalid_email_error">L’adresse courriel est invalide</string>
 </resources>

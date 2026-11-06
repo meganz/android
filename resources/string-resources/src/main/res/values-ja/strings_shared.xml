@@ -3407,4 +3407,18 @@
     <string name="edit_profile_email_verification_message">新しいメールアドレスを検証する必要があります。新しいメールアドレスの受信箱を確認して続行してください。</string>
     <string name="edit_profile_email_already_in_use_message">そのメールアドレスはすでに使用されています。別のメールアドレスをご入力ください。</string>
     <string name="edit_profile_email_change_already_requested_message">すでにそのメールアドレス用の確認リンクを要求しています。</string>
+    <string name="btn_join_meeting_as_guest">ゲストとして参加</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">別のクラウドからインポート</string>
+    <string name="account_2fa_lost_authenticator_device_link">オーセンティケータ端末を紛失しましたか？</string>
+    <string name="cloud_explorer_choose_picture_title">アバターを選択</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">クラウドドライブから選択</string>
+    <string name="edit_profile_change_name_title">名前を変更</string>
+    <string name="edit_profile_enter_first_name_error">名を入力してください</string>
+    <string name="edit_profile_enter_last_name_error">姓を入力してください</string>
+    <string name="general_edit">編集</string>
+    <string name="switch_account_sheet_add_new_account_title">新しいアカウントを追加</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">アカウントスイッチャー（切り替え）に追加できる無料アカウントは、一度に1つまでです</string>
+    <string name="edit_profile_enter_email_error">メールアドレスを入力</string>
+    <string name="edit_profile_same_email_error">これはあなたの既存のメールアドレスです。</string>
+    <string name="edit_profile_invalid_email_error">メールアドレスが無効です</string>
 </resources>

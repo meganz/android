@@ -2328,7 +2328,7 @@
     <string name="link_password_dialog_message">Bu bağlantıyı açmak için şifreyi girin.\nŞifreniz yok mu? Bağlantı sahibiyle iletişime geçin.</string>
     <string name="pdf_viewer_error_no_network">İnternet bağlantısı yok. Dosyayı açmak için lütfen yeniden bağlanın.</string>
     <string name="general_error_file_not_found">Bu dosya bulunamadı</string>
-    <string name="pdf_viewer_error_corrupt_or_missing">Hata. PDF dosyası bozuk veya mevcut değil.</string>
+    <string name="pdf_viewer_error_corrupt_or_missing">Hata. PDF dosyası hasarlı veya mevcut değil.</string>
     <string name="pdf_viewer_error_streaming">Dosya açılmaya çalışılırken bir hata oluştu</string>
     <string name="homepage_empty_hint_audio">[B]Hiç[/B] [A]ses[/A] [B]bulunamadı[/B]</string>
     <string name="open_link_dialog_title">Bağlantıyı aç</string>
@@ -2699,7 +2699,7 @@
     <string name="add_contacts_unverified_contact_warning">Bilgi paylaştığınız bazı kişiler sizin tarafınızdan doğrulanmadı. Ek güvenlik sağlamak için, kimlik bilgilerini kişilerde doğrulamanızı öneririz. Doğrulamak istediğiniz kişinin yanındaki üç noktaya ve ardından Bilgi’ye dokunun.</string>
     <string name="contacts_qr_scan_action">QR kodunu tara</string>
     <string name="share_link_access_password_description">Bağlantıyı yalnızca şifreye sahip kişiler açabilir</string>
-    <string name="share_link_password_copied_snackbar">Şifre panonuza kopyalandı</string>
+    <string name="share_link_password_copied_snackbar">Şifre panoya kopyalandı</string>
     <string name="home_do_more_with_mega_album_created_message">“%1$s” albümü oluşturuldu</string>
     <string name="home_do_more_with_mega_see_album_action">Albümü gör</string>
     <string name="campaign_name_with_discount_up_to">%1$s: %%%2$d’e varan indirim</string>
@@ -2984,7 +2984,7 @@
     <string name="audio_player_playing_from_label">[A]%s[/A] klasöründen oynatılıyor</string>
     <string name="video_player_zoom_fit_to_screen">Ekrana sığdır</string>
     <string name="video_player_zoom_fill_screen">Ekranı doldur</string>
-    <string name="password_strength_moderate">Ortalama bir şifre</string>
+    <string name="password_strength_moderate">Şifre orta düzeyde</string>
     <string name="share_link_updated_and_copied_snackbar">Bağlantı güncellendi ve panonuza kopyalandı</string>
     <string name="share_link_key_copied_snackbar">Anahtar panonuza kopyalandı</string>
     <plurals name="share_link_copied_snackbar">
@@ -3557,4 +3557,20 @@
     <string name="edit_profile_email_verification_message">Yeni e-posta adresinizin doğrulanması gerekiyor. Devam etmek için yeni e-posta adresinin gelen kutusunu kontrol edin.</string>
     <string name="edit_profile_email_already_in_use_message">E-posta adresi zaten kullanılıyor. Başka bir e-posta adresi girin.</string>
     <string name="edit_profile_email_change_already_requested_message">Bu e-posta adresi için zaten bir onay bağlantısı istediniz.</string>
+    <string name="name_collision_folder_merge_blocked_message">Paylaşılan bir klasör içerdiği için “%1$s” birleştirilemiyor.</string>
+    <string name="home_pinned_unavailable_dialog_title">Öğe artık mevcut değil</string>
+    <string name="home_pinned_unavailable_dialog_message">Silindi veya artık sizinle paylaşılmıyor</string>
+    <string name="home_pinned_unpin_button">Sabitten kaldır</string>
+    <string name="home_pinned_unavailable_item_title">Mevcut olmayan öğe</string>
+    <string name="btn_join_meeting_as_guest">Misafir olarak katıl</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">Başka bir buluttan içe aktar</string>
+    <string name="account_2fa_lost_authenticator_device_link">Kimlik doğrulayıcı cihazınızı mı kaybettiniz?</string>
+    <string name="cloud_explorer_choose_picture_title">Fotoğraf seç</string>
+    <string name="edit_profile_change_name_title">Adı değiştir</string>
+    <string name="edit_profile_enter_first_name_error">Adınızı girin</string>
+    <string name="edit_profile_enter_last_name_error">Soyadınızı girin</string>
+    <string name="general_edit">Düzenle</string>
+    <string name="edit_profile_enter_email_error">E-posta adresinizi girin</string>
+    <string name="edit_profile_same_email_error">Bu, mevcut e-posta adresinizdir.</string>
+    <string name="edit_profile_invalid_email_error">Geçersiz e-posta adresi</string>
 </resources>

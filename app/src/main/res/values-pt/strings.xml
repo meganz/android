@@ -195,9 +195,9 @@
     <!-- title of the screen where the camera images are uploaded, and name of the folder where camera images are uploaded -->
     <string name="section_photo_sync">Uploads da câmera</string>
     <!-- Capital letters. Incoming shared folders. The title of a tab -->
-    <string name="tab_incoming_shares">Entrada</string>
+    <string name="tab_incoming_shares">Comigo</string>
     <!-- Capital letters. Outgoing shared folders. The title of a tab -->
-    <string name="tab_outgoing_shares">Saída</string>
+    <string name="tab_outgoing_shares">Por mim</string>
     <!-- Capital letters. Files with link. The title of a tab -->
     <string name="tab_links_shares">Links</string>
     <!-- Label for any ‘Incoming shares’ button, link, text, title, etc. - (String as short as possible). -->
@@ -2591,7 +2591,7 @@
     <!-- Button which action is copy the decryption key of a link -->
     <string name="button_copy_key">Copiar a chave</string>
     <!-- Button which action is copy the password of a link -->
-    <string name="button_copy_password">Copiar a senha</string>
+    <string name="button_copy_password">Copiar senha</string>
     <!-- Confirmation shown informing a key link it’s copied to the clipboard -->
     <string name="key_copied_clipboard">Chave copiada para a área de transferência</string>
     <!-- Confirmation shown informing a password link it’s copied to the clipboard -->

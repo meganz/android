@@ -4062,4 +4062,16 @@
     <string name="edit_profile_email_verification_message">يجب التحقق من صحة عنوان بريدك الإلكتروني الجديد. تحقق من البريد الوارد لعنوان البريد الإلكتروني الجديد للمتابعة.</string>
     <string name="edit_profile_email_already_in_use_message">عنوان البريد الإلكتروني مُستخدم بالفعل. أدخل عنوان بريد إلكتروني آخر.</string>
     <string name="edit_profile_email_change_already_requested_message">لقد طلبت بالفعل رابط التأكيد لعنوان البريد الإلكتروني.</string>
+    <string name="btn_join_meeting_as_guest">انضم كضيف</string>
+    <string name="account_2fa_lost_authenticator_device_link">هل أضعت الجهاز الذي تستخدمه للمصادقة؟</string>
+    <string name="cloud_explorer_choose_picture_title">اختر صورة</string>
+    <string name="edit_profile_change_name_title">تغيير الإسم</string>
+    <string name="edit_profile_enter_last_name_error">أدخل اسمك الأخير</string>
+    <string name="edit_profile_enter_first_name_error">أدخل اسمك الأول</string>
+    <string name="general_edit">تعديل</string>
+    <string name="switch_account_sheet_add_new_account_title">إضافة حساب جديد</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">فقط حساب مجاني واحد في مُبدل الحسابات في كل مرة</string>
+    <string name="edit_profile_enter_email_error">أدخل بريدك الإلكتروني</string>
+    <string name="edit_profile_same_email_error">هذا هو عنوان بريدك الإلكتروني الحالي.</string>
+    <string name="edit_profile_invalid_email_error">عنوان البريد الإلكتروني غير صالح</string>
 </resources>

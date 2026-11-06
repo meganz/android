@@ -3393,4 +3393,14 @@
     <string name="edit_profile_email_verification_message">อีเมลใหม่ของคุณยังไม่ได้รับการยืนยัน ตรวจสอบกล่องจดหมายของอีเมลใหม่เพื่อดำเนินการต่อ</string>
     <string name="edit_profile_email_already_in_use_message">ที่อยู่อีเมลนี้ถูกใช้งานแล้ว กรอกอีเมลอื่น</string>
     <string name="edit_profile_email_change_already_requested_message">คุณได้ส่งคำขอลิงก์ยืนยันสำหรับที่อยู่อีเมลนั้นแล้ว</string>
+    <string name="btn_join_meeting_as_guest">เข้าร่วมในฐานะแขกรับเชิญ</string>
+    <string name="account_2fa_lost_authenticator_device_link">อุปกรณ์ตัวรับรองความถูกต้องของคุณสูญหายหรือไม่</string>
+    <string name="cloud_explorer_choose_picture_title">เลือกภาพ</string>
+    <string name="edit_profile_change_name_title">เปลี่ยนชื่อ</string>
+    <string name="edit_profile_enter_first_name_error">กรอกชื่อของคุณ</string>
+    <string name="edit_profile_enter_last_name_error">กรอกนามสกุลของคุณ</string>
+    <string name="general_edit">แก้ไข</string>
+    <string name="edit_profile_enter_email_error">กรอกที่อยู่อีเมลของคุณ</string>
+    <string name="edit_profile_same_email_error">นี่คืออีเมลที่คุณมีอยู่</string>
+    <string name="edit_profile_invalid_email_error">ที่อยู่อีเมลไม่ถูกต้อง</string>
 </resources>

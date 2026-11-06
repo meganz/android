@@ -3865,4 +3865,14 @@
     <string name="edit_profile_email_verification_message">Новый адрес электронной почты нужно подтвердить. Проверьте электронную почту, чтобы продолжить.</string>
     <string name="edit_profile_email_already_in_use_message">Адрес электронной почты уже используется. Введите другой адрес электронной почты.</string>
     <string name="edit_profile_email_change_already_requested_message">Вы уже запрашивали ссылку подтверждения для этого адреса.</string>
+    <string name="btn_join_meeting_as_guest">Зайти как гость</string>
+    <string name="account_2fa_lost_authenticator_device_link">Потеряли аутентификационное устройство?</string>
+    <string name="cloud_explorer_choose_picture_title">Выбрать изображение</string>
+    <string name="edit_profile_change_name_title">Изменить имя</string>
+    <string name="edit_profile_enter_first_name_error">Введите своё имя</string>
+    <string name="edit_profile_enter_last_name_error">Введите свою фамилию</string>
+    <string name="general_edit">Редактировать</string>
+    <string name="edit_profile_enter_email_error">Введите адрес электронной почты</string>
+    <string name="edit_profile_same_email_error">Это ваш существующий адрес электронной почты.</string>
+    <string name="edit_profile_invalid_email_error">Неверный адрес электронной почты</string>
 </resources>

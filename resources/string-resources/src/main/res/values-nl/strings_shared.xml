@@ -3554,4 +3554,23 @@
     <string name="edit_profile_email_verification_message">Uw nieuwe e-mailadres moet worden gevalideerd. Controleer de inbox van het nieuwe e-mailadres om verder te gaan.</string>
     <string name="edit_profile_email_already_in_use_message">E-mailadres is al in gebruik. Voer een ander e-mailadres in.</string>
     <string name="edit_profile_email_change_already_requested_message">U heeft al een bevestigingslink voor dat e-mailadres gevraagd.</string>
+    <string name="btn_join_meeting_as_guest">Aansluiten als gast</string>
+    <string name="account_2fa_lost_authenticator_device_link">Bent u uw Authenticatie apparaat verloren?</string>
+    <string name="cloud_explorer_choose_picture_title">Kies afbeelding</string>
+    <string name="edit_profile_change_name_title">Wijzig naam</string>
+    <string name="edit_profile_enter_first_name_error">Voer uw voornaam in</string>
+    <string name="edit_profile_enter_last_name_error">Voer uw achternaam in</string>
+    <string name="general_edit">Bewerken</string>
+    <string name="edit_profile_enter_email_error">Vul uw email in</string>
+    <string name="edit_profile_same_email_error">Dit is uw bestaande e-mailadres.</string>
+    <string name="edit_profile_invalid_email_error">Ongeldig e-mailadres</string>
+    <string name="name_collision_folder_merge_blocked_message">“%1$s” kan niet worden samengevoegd omdat er een gedeelde map bij betrokken is.</string>
+    <string name="home_pinned_unavailable_dialog_title">Artikel niet langer beschikbaar</string>
+    <string name="home_pinned_unavailable_dialog_message">Het is verwijderd of wordt niet langer met je gedeeld</string>
+    <string name="home_pinned_unpin_button">Losmaken</string>
+    <string name="home_pinned_unavailable_item_title">Onbeschikbaar item</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">Importeren vanuit een andere cloud</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Kies uit Cloudschijf</string>
+    <string name="switch_account_sheet_add_new_account_title">Nieuw account toevoegen</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">Slechts één gratis account tegelijk in de schakelaar</string>
 </resources>

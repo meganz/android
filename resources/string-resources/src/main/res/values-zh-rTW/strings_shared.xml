@@ -3402,4 +3402,14 @@
     <string name="edit_profile_email_verification_message">您的新電子郵件地址需要驗證。檢查新電子郵件地址的收件匣以繼續。</string>
     <string name="edit_profile_email_already_in_use_message">電子郵件地址已被使用。請輸入另一個電子郵件地址。</string>
     <string name="edit_profile_email_change_already_requested_message">你已經為此電子郵件地址申請一封連結確認信。</string>
+    <string name="btn_join_meeting_as_guest">以訪客身份加入</string>
+    <string name="account_2fa_lost_authenticator_device_link">遺失您的身份驗證裝置了？</string>
+    <string name="cloud_explorer_choose_picture_title">選擇照片</string>
+    <string name="edit_profile_change_name_title">更改名稱</string>
+    <string name="edit_profile_enter_first_name_error">輸入您的名字</string>
+    <string name="edit_profile_enter_last_name_error">輸入您的姓氏</string>
+    <string name="general_edit">編輯</string>
+    <string name="edit_profile_enter_email_error">請輸入您的電子信箱地址</string>
+    <string name="edit_profile_same_email_error">這是您目前的電子郵件地址。</string>
+    <string name="edit_profile_invalid_email_error">無效的電子郵件信箱</string>
 </resources>

@@ -3774,7 +3774,7 @@
     <string name="zip_browser_error_insufficient_storage_description">Zwolnij miejsce na urządzeniu, a następnie ponownie otwórz plik ZIP</string>
     <string name="zip_browser_error_offline_title">Nie można wczytać pliku ZIP</string>
     <string name="zip_browser_error_offline_description">Sprawdź swoje połączenie internetowe i spróbuj ponownie</string>
-    <string name="zip_browser_error_damaged_title">Nie mogę otworzyć pliku ZIP</string>
+    <string name="zip_browser_error_damaged_title">Nie można otworzyć pliku ZIP</string>
     <string name="zip_browser_error_damaged_description">\“%1$s\“ jest uszkodzony lub niekompletny</string>
     <string name="zip_browser_not_enough_space_title">Brak wolnego miejsca</string>
     <string name="zip_browser_not_enough_space_message">Zwolnij co najmniej %1$s na swoim urządzeniu, aby otworzyć „%2$s”</string>
@@ -3866,4 +3866,18 @@
     <string name="edit_profile_email_verification_message">Twój nowy adres email musi zostać zweryfikowany. Sprawdź skrzynkę odbiorczą nowego adres email aby kontynuować.</string>
     <string name="edit_profile_email_already_in_use_message">Adres e-mail już używany. Wprowadź inny adres email.</string>
     <string name="edit_profile_email_change_already_requested_message">Link potwierdzający został już wygenerowany dla podanego adresu e-mail.</string>
+    <string name="btn_join_meeting_as_guest">Dołącz jako gość</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">Importuj z innej chmury</string>
+    <string name="account_2fa_lost_authenticator_device_link">Zgubiłeś swoje urządzenie?</string>
+    <string name="cloud_explorer_choose_picture_title">Wybierz zdjęcie</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Wybierz z dysku w chmurze</string>
+    <string name="edit_profile_change_name_title">Zmień nazwę</string>
+    <string name="edit_profile_enter_first_name_error">Wprowadź swoje imię</string>
+    <string name="edit_profile_enter_last_name_error">Wprowadź swoje imię</string>
+    <string name="general_edit">Edytuj</string>
+    <string name="switch_account_sheet_add_new_account_title">Dodaj nowe konto</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">W przełączniku kont może być naraz tylko jedno darmowe konto</string>
+    <string name="edit_profile_enter_email_error">Wprowadź swój adres e-mail</string>
+    <string name="edit_profile_same_email_error">Jest to Twój dotychczasowy adres e-mail.</string>
+    <string name="edit_profile_invalid_email_error">Niepoprawny adres e-mail</string>
 </resources>
