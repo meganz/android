@@ -14,7 +14,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressStat
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferList
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferListItem
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferRowState
-import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.isInProgress
 import mega.privacy.android.feature.sync.domain.usecase.progress.band
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncCompletedTransferUiModelMapper
 import mega.privacy.android.feature.sync.ui.mapper.progress.SyncProgressBodyMapper
@@ -72,8 +72,7 @@ internal class SyncItemProgressStateMapper @Inject constructor(
         )
         val items = (activeBody as? SyncProgressBody.Transfers)?.items.orEmpty()
         val rows = items.filterIsInstance<SyncActiveListItem.Row>()
-        val inProgress = rows.count { it.model.status in IN_PROGRESS_STATUSES }
-        val beyondRows = items.filterIsInstance<SyncActiveListItem.MoreWaiting>().sumOf { it.count }
+        val inProgress = rows.count { it.model.status.isInProgress }
         return SyncItemProgressUiState(
             title = title,
             selectedTab = selectedTab,
@@ -81,7 +80,7 @@ internal class SyncItemProgressStateMapper @Inject constructor(
             completedBody = completedBodyOf(completedDays, isRootNodeReady),
             issuesBody = issuesBodyOf(issues, solvedIssues),
             inProgressCount = inProgress,
-            queuedCount = rows.size - inProgress + beyondRows,
+            queuedCount = rows.size - inProgress,
             issuesCount = issues?.size ?: 0,
             banner = banner,
             pauseAction = pauseAction,
@@ -120,13 +119,5 @@ internal class SyncItemProgressStateMapper @Inject constructor(
         issues == null || solvedIssues == null -> SyncItemIssuesBody.Loading
         issues.isEmpty() && solvedIssues.isEmpty() -> SyncItemIssuesBody.Empty
         else -> SyncItemIssuesBody.Issues(issues.toImmutableList(), solvedIssues.toImmutableList())
-    }
-
-    private companion object {
-        val IN_PROGRESS_STATUSES = setOf(
-            SyncTransferStatus.Starting,
-            SyncTransferStatus.Transferring,
-            SyncTransferStatus.Completing,
-        )
     }
 }

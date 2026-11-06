@@ -8,6 +8,7 @@ package mega.privacy.android.feature.sync.domain.entity.progress
  * @property interruptedItems Files left pending by syncs suspended during this run
  * @property fraction Share of the run done; null while indeterminate; never decreases within an episode
  * @property remainingItems Files still to finish, lowered by the store's completions while the stats lag
+ * @property finishingItems Files the store has finished that the stats still count as pending
  */
 internal data class SyncEpisodeProgress(
     val episodeId: Long,
@@ -16,6 +17,7 @@ internal data class SyncEpisodeProgress(
     val interruptedItems: Int,
     val fraction: Float?,
     val remainingItems: Int = pendingItems,
+    val finishingItems: Int = 0,
 ) {
     val totalItems: Int get() = processedItems + remainingItems
 

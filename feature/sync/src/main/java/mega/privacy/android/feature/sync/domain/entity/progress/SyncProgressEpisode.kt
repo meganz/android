@@ -94,6 +94,7 @@ internal data class SyncProgressEpisode(
         interruptedItems = interruptions.values.sumOf { it.pendingItems },
         fraction = fraction,
         remainingItems = remainingItems,
+        finishingItems = (processedItems - statsProcessedItems).coerceAtLeast(0),
     )
 
     companion object {

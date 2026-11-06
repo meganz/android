@@ -128,6 +128,19 @@ internal class SyncActiveListTest {
     }
 
     @Test
+    fun `test that SyncActiveList shows no queued header when only the footer is present`() {
+        setList(
+            body(row(1), row(2), SyncActiveListItem.MoreWaiting(4)),
+            inProgressCount = 2,
+            queuedCount = 0,
+        )
+
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_ACTIVE_QUEUED_HEADER).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(TEST_TAG_SYNC_ACTIVE_MORE_WAITING).assertIsDisplayed()
+        assertThat(topOf(TEST_TAG_SYNC_ACTIVE_MORE_WAITING)).isGreaterThan(topOf(rowTag(2)))
+    }
+
+    @Test
     fun `test that an in progress row shows the percent then the size then the speed`() {
         setList(body(row(7)), inProgressCount = 1, queuedCount = 0)
         val context = composeTestRule.activity

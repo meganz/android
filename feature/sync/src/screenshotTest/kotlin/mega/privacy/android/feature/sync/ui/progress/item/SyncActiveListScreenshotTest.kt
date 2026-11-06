@@ -40,8 +40,8 @@ class SyncActiveListScreenshotTest {
                     ),
                     row(3, "Notes.pdf", status = SyncTransferStatus.Starting, progressPermille = 0),
                 ),
-                inProgressCount = 3,
-                queuedCount = 0,
+                inProgressCount = 2,
+                queuedCount = 1,
             )
         }
     }
@@ -60,7 +60,24 @@ class SyncActiveListScreenshotTest {
                     SyncActiveListItem.MoreWaiting(40),
                 ),
                 inProgressCount = 0,
-                queuedCount = 44,
+                queuedCount = 4,
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SyncActiveListFooterOnly() {
+        AndroidThemeForPreviews {
+            ActiveList(
+                items = listOf(
+                    row(1, "IMG_2343353.jpg", progressPermille = 750, totalBytes = MB, speed = 4_404_019L),
+                    row(2, "IMG_2343354.jpg", status = SyncTransferStatus.Completing, progressPermille = 1000),
+                    SyncActiveListItem.MoreWaiting(12),
+                ),
+                inProgressCount = 2,
+                queuedCount = 0,
             )
         }
     }
@@ -184,7 +201,7 @@ class SyncActiveListScreenshotTest {
                 SyncActiveListItem.MoreWaiting(163),
             ),
             inProgressCount = 5,
-            queuedCount = 167,
+            queuedCount = 4,
         )
     }
 

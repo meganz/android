@@ -33,6 +33,7 @@ internal fun status(
     processed: Int = 0,
     fraction: Float? = null,
     remaining: Int = pending,
+    finishing: Int = 0,
 ) = SyncProgressStatus(
     isSeeded = isSeeded,
     phase = phase,
@@ -43,6 +44,7 @@ internal fun status(
         interruptedItems = interrupted,
         fraction = fraction,
         remainingItems = remaining,
+        finishingItems = finishing,
     ),
 )
 

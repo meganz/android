@@ -48,8 +48,9 @@ internal fun SyncActiveTransferUiModel.toInProgressTransfer(): InProgressTransfe
 }
 
 private fun SyncTransferStatus.toTransferState(): TransferState = when (this) {
-    SyncTransferStatus.Starting, SyncTransferStatus.Transferring -> TransferState.STATE_ACTIVE
-    SyncTransferStatus.Queued -> TransferState.STATE_QUEUED
+    SyncTransferStatus.Transferring -> TransferState.STATE_ACTIVE
+    // A Starting row has sent no bytes and is listed under Queued, so it reads as queued, not as a 0 B/s speed.
+    SyncTransferStatus.Starting, SyncTransferStatus.Queued -> TransferState.STATE_QUEUED
     SyncTransferStatus.Paused, SyncTransferStatus.PausedInQueue -> TransferState.STATE_PAUSED
     SyncTransferStatus.Retrying,
     SyncTransferStatus.OutOfStorageSpace,

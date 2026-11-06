@@ -12,7 +12,7 @@ import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBody
 /**
  * The state of the progress screen of one sync: typed values only, no text. The three bodies are always
  * filled, so a tab switch changes only [selectedTab]. [inProgressCount] and [queuedCount] are 0 unless
- * [activeBody] is `Transfers`; [queuedCount] also counts the files that have no row.
+ * [activeBody] is `Transfers`; [queuedCount] counts the queued rows only, because the footer has its own count.
  */
 @Immutable
 internal data class SyncItemProgressUiState(

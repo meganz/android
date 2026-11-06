@@ -29,14 +29,13 @@ import org.junit.jupiter.api.TestInstance
 internal class SyncActiveSectionsTest {
 
     @Test
-    fun `test that toSections puts starting transferring and completing rows in progress`() {
+    fun `test that toSections puts transferring and completing rows in progress`() {
         val result = body(
-            row(1, SyncTransferStatus.Starting),
             row(2, SyncTransferStatus.Transferring),
             row(3, SyncTransferStatus.Completing),
         ).toSections()
 
-        assertThat(result.inProgress.map { it.tag }).containsExactly(1, 2, 3).inOrder()
+        assertThat(result.inProgress.map { it.tag }).containsExactly(2, 3).inOrder()
         assertThat(result.queued).isEmpty()
     }
 
@@ -44,6 +43,7 @@ internal class SyncActiveSectionsTest {
     fun `test that toSections puts every other row in queued`() {
         val result = body(
             row(1, SyncTransferStatus.Queued),
+            row(7, SyncTransferStatus.Starting),
             row(2, SyncTransferStatus.Retrying),
             row(3, SyncTransferStatus.OutOfStorageSpace),
             row(4, SyncTransferStatus.OutOfTransferQuota),
@@ -52,7 +52,7 @@ internal class SyncActiveSectionsTest {
         ).toSections()
 
         assertThat(result.inProgress).isEmpty()
-        assertThat(result.queued).hasSize(6)
+        assertThat(result.queued).hasSize(7)
     }
 
     @Test
@@ -127,7 +127,7 @@ internal class SyncActiveSectionsTest {
 
         assertThat(result.moreWaiting).isGreaterThan(0)
         assertThat(result.inProgress.size).isEqualTo(state.inProgressCount)
-        assertThat(result.queued.size + result.moreWaiting).isEqualTo(state.queuedCount)
+        assertThat(result.queued.size).isEqualTo(state.queuedCount)
     }
 
     private fun body(vararg items: SyncActiveListItem) =

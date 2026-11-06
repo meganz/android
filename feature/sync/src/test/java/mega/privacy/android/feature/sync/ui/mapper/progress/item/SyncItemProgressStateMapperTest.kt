@@ -184,20 +184,25 @@ class SyncItemProgressStateMapperTest {
     }
 
     @Test
-    fun `test that invoke counts starting, transferring and completing rows as in progress`() {
+    fun `test that invoke counts transferring and completing rows as in progress`() {
         val result = map(
-            status = status(pending = 3),
-            pendingList = list(
-                rows(
-                    SyncTransferStatus.Starting,
-                    SyncTransferStatus.Transferring,
-                    SyncTransferStatus.Completing,
-                )
-            ),
+            status = status(pending = 2),
+            pendingList = list(rows(SyncTransferStatus.Transferring, SyncTransferStatus.Completing)),
         )
 
-        assertThat(result.inProgressCount).isEqualTo(3)
+        assertThat(result.inProgressCount).isEqualTo(2)
         assertThat(result.queuedCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that invoke counts a Starting row as queued`() {
+        val result = map(
+            status = status(pending = 2),
+            pendingList = list(rows(SyncTransferStatus.Starting, SyncTransferStatus.Transferring)),
+        )
+
+        assertThat(result.inProgressCount).isEqualTo(1)
+        assertThat(result.queuedCount).isEqualTo(1)
     }
 
     @Test
@@ -221,7 +226,7 @@ class SyncItemProgressStateMapperTest {
     }
 
     @Test
-    fun `test that invoke adds the pending files beyond the rows to the queued count`() {
+    fun `test that invoke excludes the footer from queuedCount`() {
         val result = map(
             status = status(pending = 250),
             pendingList = list(rows(SyncTransferStatus.Transferring, SyncTransferStatus.Queued)),
@@ -230,7 +235,7 @@ class SyncItemProgressStateMapperTest {
         val items = (result.activeBody as SyncProgressBody.Transfers).items
         assertThat(items.last()).isEqualTo(SyncActiveListItem.MoreWaiting(248))
         assertThat(result.inProgressCount).isEqualTo(1)
-        assertThat(result.queuedCount).isEqualTo(249)
+        assertThat(result.queuedCount).isEqualTo(1)
     }
 
     @Test

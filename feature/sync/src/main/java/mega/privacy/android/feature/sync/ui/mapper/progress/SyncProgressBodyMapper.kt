@@ -93,9 +93,13 @@ internal class SyncProgressBodyMapper @Inject constructor(
             )
         }
         // The episode count also covers the rows beyond the window and the work that has no
-        // row, so the footer agrees with the files left.
-        val moreWaiting =
-            if (showMoreWaiting) (status.progress.remainingItems - rows.size).coerceAtLeast(0) else 0
+        // row. The stats still count a file whose transfer has finished until its commit, and
+        // that file has no row, so the finishing files are not waiting.
+        val moreWaiting = if (showMoreWaiting) {
+            (status.progress.remainingItems - status.progress.finishingItems - rows.size).coerceAtLeast(0)
+        } else {
+            0
+        }
         val withFooter = if (moreWaiting > 0) items + SyncActiveListItem.MoreWaiting(moreWaiting) else items
         return SyncProgressBody.Transfers(items = withFooter.toImmutableList())
     }

@@ -557,6 +557,26 @@ class SyncProgressBodyMapperTest {
     }
 
     @Test
+    fun `test that invoke omits the MoreWaiting footer when the remaining files are finishing`() {
+        val result = map(status = status(pending = 8, remaining = 8, finishing = 4), list = list(rows(1, 2, 3, 4)))
+
+        val items = (result as SyncProgressBody.Transfers).items
+        assertThat(items).hasSize(4)
+        assertThat(items.filterIsInstance<SyncActiveListItem.MoreWaiting>()).isEmpty()
+    }
+
+    @Test
+    fun `test that invoke counts MoreWaiting when files remain beyond the finishing ones`() {
+        val result = map(
+            status = status(pending = 50, remaining = 50, finishing = 4),
+            list = list(rows(1, 2, 3, 4, 5, 6, 7, 8)),
+        )
+
+        val items = (result as SyncProgressBody.Transfers).items
+        assertThat(items.last()).isEqualTo(SyncActiveListItem.MoreWaiting(38))
+    }
+
+    @Test
     fun `test that invoke returns Preparing with the remaining items when the stats report more pending items`() {
         val result = map(
             status = status(phase = SyncProgressPhase.Transferring, pending = 312, remaining = 40),

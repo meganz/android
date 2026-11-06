@@ -48,7 +48,7 @@ internal class SyncActiveTransferInProgressTransferTest {
     }
 
     private fun statesByStatus() = listOf(
-        Arguments.of(SyncTransferStatus.Starting, TransferState.STATE_ACTIVE),
+        Arguments.of(SyncTransferStatus.Starting, TransferState.STATE_QUEUED),
         Arguments.of(SyncTransferStatus.Transferring, TransferState.STATE_ACTIVE),
         Arguments.of(SyncTransferStatus.Queued, TransferState.STATE_QUEUED),
         Arguments.of(SyncTransferStatus.Paused, TransferState.STATE_PAUSED),

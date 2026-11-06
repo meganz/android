@@ -89,6 +89,31 @@ internal class SyncProgressEpisodeTest {
     }
 
     @Test
+    fun `test that toProgress reports finishingItems when store completions lead the stats`() {
+        val progress = episodeWith(
+            counters = mapOf(1L to Counter(discovered = 20, pending = 8, awaitingScanEnd = false)),
+            completions = reading(counted = 16, processed = 16, processedAtSample = 12, remainingAtSample = 8),
+        ).toProgress()
+
+        assertThat(progress.finishingItems).isEqualTo(4)
+    }
+
+    @Test
+    fun `test that toProgress reports zero finishingItems when there is no reading`() {
+        val progress = episodeWith(
+            counters = mapOf(1L to Counter(discovered = 20, pending = 8, awaitingScanEnd = false)),
+            completions = reading(
+                counted = 16,
+                processed = 16,
+                processedAtSample = 12,
+                remainingAtSample = 8,
+            ).copy(hasReading = false),
+        ).toProgress()
+
+        assertThat(progress.finishingItems).isEqualTo(0)
+    }
+
+    @Test
     fun `test that toProgress reports the pending items as the remaining items when no store reading was applied`() {
         val progress = episodeWith(
             counters = mapOf(1L to Counter(discovered = 10, pending = 4, awaitingScanEnd = false)),

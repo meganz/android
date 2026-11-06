@@ -30,6 +30,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStatus
+import mega.privacy.android.feature.sync.domain.entity.progress.isInProgress
 import mega.privacy.android.feature.sync.ui.model.progress.SyncActiveListItem
 import mega.privacy.android.feature.sync.ui.model.progress.SyncActiveTransferUiModel
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBody
@@ -43,17 +44,14 @@ internal data class SyncActiveSections(
     val moreWaiting: Int,
 )
 
-/**
- * A row is in progress when its status is Starting, Transferring or Completing; every other row is
- * queued. This must stay the rule of the state's in progress count, so the headers match the rows.
- */
+/** A row is in progress when its status [isInProgress]; every other row is queued. */
 internal fun SyncProgressBody.Transfers.toSections(): SyncActiveSections {
     val inProgress = mutableListOf<SyncActiveTransferUiModel>()
     val queued = mutableListOf<SyncActiveTransferUiModel>()
     var moreWaiting = 0
     items.forEach { item ->
         when (item) {
-            is SyncActiveListItem.Row -> if (item.model.status in IN_PROGRESS_STATUSES) {
+            is SyncActiveListItem.Row -> if (item.model.status.isInProgress) {
                 inProgress += item.model
             } else {
                 queued += item.model
@@ -71,7 +69,7 @@ internal fun SyncProgressBody.Transfers.toSections(): SyncActiveSections {
 
 private val SyncActiveSections.hasInProgressSection get() = inProgress.isNotEmpty()
 
-private val SyncActiveSections.hasQueuedSection get() = queued.isNotEmpty() || moreWaiting > 0
+private val SyncActiveSections.hasQueuedSection get() = queued.isNotEmpty()
 
 /**
  * The index of the first item of [visibleKeys] (top first) that stays in the same section and band,
@@ -246,12 +244,6 @@ private fun MoreWaitingFooter(count: Int, formattedCount: String) {
     )
 }
 
-private val IN_PROGRESS_STATUSES = setOf(
-    SyncTransferStatus.Starting,
-    SyncTransferStatus.Transferring,
-    SyncTransferStatus.Completing,
-)
-
 // Row keys are Int tags, so these String keys can never clash with a row.
 private const val IN_PROGRESS_HEADER_KEY = "header:in_progress"
 private const val QUEUED_HEADER_KEY = "header:queued"
@@ -282,7 +274,7 @@ private fun SyncActiveListPreview() {
                 ).toImmutableList(),
             ),
             inProgressCount = 2,
-            queuedCount = 164,
+            queuedCount = 1,
         )
     }
 }

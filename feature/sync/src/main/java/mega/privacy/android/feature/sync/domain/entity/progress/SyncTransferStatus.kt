@@ -13,3 +13,10 @@ internal enum class SyncTransferStatus {
     Completing,
     Completed,
 }
+
+/**
+ * True when the row has sent bytes and still runs. A Starting row has sent none, so it is queued.
+ * The Active tab's sections and header counts both read this, so they always agree.
+ */
+internal val SyncTransferStatus.isInProgress: Boolean
+    get() = this == SyncTransferStatus.Transferring || this == SyncTransferStatus.Completing
