@@ -96,8 +96,7 @@ class ChatListHeadersScreenshotTest {
         AndroidThemeForPreviews {
             ChatMessageHeaderRow(
                 item = item,
-                unreadMessagesText = "5 unread messages",
-                todayText = "Today",
+                unreadCount = 5,
                 senderName = "Ann Smith",
                 zoneId = ZoneOffset.UTC,
                 today = today,
@@ -112,14 +111,6 @@ class ChatListHeadersScreenshotTest {
                 isNoteToSelf = isNoteToSelf,
                 title = "Book club",
                 subtitle = subtitle,
-                infoText = "MEGA protects your communications with our zero-knowledge " +
-                        "encryption system providing essential safety assurances:",
-                confidentialityTitle = "Confidentiality",
-                confidentialityText = "Only the author and intended recipients are able to " +
-                        "decipher and read the content.",
-                authenticityTitle = "Authenticity",
-                authenticityText = "The system ensures that the data received is from the " +
-                        "sender displayed, and its content has not been manipulated during transit.",
             )
         }
     }

@@ -87,9 +87,6 @@ class InvalidMessageRowScreenshotTest {
                     onReactionLongClick = { _, _ -> },
                     onMoreReactionsClick = {},
                 ),
-                signatureInvalidText = "Invalid message signature",
-                formatInvalidText = "Invalid message format",
-                metaInvalidText = "Message contains invalid metadata",
             )
         }
     }

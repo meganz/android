@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -24,9 +25,8 @@ import java.util.Locale
  * header, the date separator and the time separator.
  *
  * @param item The headers to show.
- * @param unreadMessagesText Text of the unread messages header, for example "5 unread messages".
- * The row shows it only when [ChatListItem.MessageHeaderItem.showsUnreadHeader] is true.
- * @param todayText Text of the date separator for a message sent today.
+ * @param unreadCount Number of unread messages to show in the unread messages header. The row
+ * shows the header only when [ChatListItem.MessageHeaderItem.showsUnreadHeader] is true.
  * @param senderName Name of the user who sent the message, or null to show only the time. The
  * time separator does not show the name of the current user, so the row ignores it when
  * [ChatListItem.MessageHeaderItem.isShownAsMine] is true. The caller must give null in a chat
@@ -38,13 +38,13 @@ import java.util.Locale
 @Composable
 fun ChatMessageHeaderRow(
     item: ChatListItem.MessageHeaderItem,
-    unreadMessagesText: String,
-    todayText: String,
+    unreadCount: Int,
     senderName: String?,
     modifier: Modifier = Modifier,
     zoneId: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zoneId),
 ) {
+    val todayText = stringResource(sharedR.string.label_today)
     val yesterdayText = stringResource(sharedR.string.label_yesterday)
     val locale = Locale.getDefault()
     val dateText = remember(item.timeSent, todayText, yesterdayText, zoneId, today, locale) {
@@ -63,7 +63,11 @@ fun ChatMessageHeaderRow(
     Column(modifier = modifier.fillMaxWidth()) {
         if (item.showsUnreadHeader) {
             ChatUnreadMessageView(
-                content = unreadMessagesText,
+                content = pluralStringResource(
+                    sharedR.plurals.number_unread_messages,
+                    unreadCount,
+                    unreadCount,
+                ),
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
@@ -91,8 +95,7 @@ private fun ChatMessageHeaderRowPreview() {
                 showsDate = true,
                 showsUnreadHeader = true,
             ),
-            unreadMessagesText = "5 unread messages",
-            todayText = "Today",
+            unreadCount = 5,
             senderName = "Ann",
         )
     }

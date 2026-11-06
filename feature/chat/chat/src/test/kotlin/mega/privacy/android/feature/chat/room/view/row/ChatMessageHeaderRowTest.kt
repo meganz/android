@@ -6,11 +6,14 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.core.ui.test.fromPluralId
 import mega.privacy.android.feature.chat.components.CHAT_UNREAD_MESSAGE_VIEW_TAG
 import mega.privacy.android.feature.chat.components.DATE_HEADER_TAG
 import mega.privacy.android.feature.chat.components.TIME_HEADER_TIME_TAG
 import mega.privacy.android.feature.chat.components.TIME_HEADER_USER_NAME_TAG
 import mega.privacy.android.feature.chat.room.model.ChatListItem
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,8 +30,7 @@ class ChatMessageHeaderRowTest {
         composeRule.setContent {
             ChatMessageHeaderRow(
                 item = item,
-                unreadMessagesText = UNREAD_TEXT,
-                todayText = TODAY_TEXT,
+                unreadCount = UNREAD_COUNT,
                 senderName = senderName,
                 zoneId = ZoneOffset.UTC,
                 today = today,
@@ -41,7 +43,9 @@ class ChatMessageHeaderRowTest {
         setRow(headerItem(showsUnreadHeader = true))
 
         composeRule.onNodeWithTag(CHAT_UNREAD_MESSAGE_VIEW_TAG, useUnmergedTree = true)
-            .assertTextEquals(UNREAD_TEXT)
+            .assertTextEquals(
+                fromPluralId(sharedR.plurals.number_unread_messages, UNREAD_COUNT)
+            )
     }
 
     @Test
@@ -57,7 +61,7 @@ class ChatMessageHeaderRowTest {
         setRow(headerItem(showsDate = true))
 
         composeRule.onNodeWithTag(DATE_HEADER_TAG, useUnmergedTree = true)
-            .assertTextEquals(TODAY_TEXT)
+            .assertTextEquals(fromId(sharedR.string.label_today))
     }
 
     @Test
@@ -123,8 +127,7 @@ class ChatMessageHeaderRowTest {
     private val today = LocalDate.of(2026, 10, 27)
 
     private companion object {
-        const val UNREAD_TEXT = "5 unread messages"
-        const val TODAY_TEXT = "Today"
+        const val UNREAD_COUNT = 5
         const val SENDER_NAME = "Ann"
     }
 }

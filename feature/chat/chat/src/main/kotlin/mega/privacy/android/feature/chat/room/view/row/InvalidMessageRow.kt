@@ -27,9 +27,6 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param senderAvatar The avatar to draw next to the message, or null to leave the avatar place
  * empty.
  * @param callbacks The actions of the row.
- * @param signatureInvalidText Text for [InvalidMessageReason.SignatureInvalid].
- * @param formatInvalidText Text for [InvalidMessageReason.FormatInvalid].
- * @param metaInvalidText Text for [InvalidMessageReason.MetaInvalid].
  * @param modifier [Modifier]
  * @param avatarAlignment Vertical alignment of [senderAvatar] next to the message.
  */
@@ -40,9 +37,6 @@ fun InvalidMessageRow(
     isSelected: Boolean,
     senderAvatar: ChatSenderAvatar?,
     callbacks: ChatMessageRowCallbacks,
-    signatureInvalidText: String,
-    formatInvalidText: String,
-    metaInvalidText: String,
     modifier: Modifier = Modifier,
     avatarAlignment: Alignment.Vertical = Alignment.Bottom,
 ) {
@@ -56,13 +50,16 @@ fun InvalidMessageRow(
         avatarAlignment = avatarAlignment,
     ) {
         ChatErrorBubble(
-            errorText = when (item.reason) {
-                InvalidMessageReason.SignatureInvalid -> signatureInvalidText
-                InvalidMessageReason.FormatInvalid -> formatInvalidText
-                InvalidMessageReason.MetaInvalid -> metaInvalidText
-                InvalidMessageReason.Unrecognised ->
-                    stringResource(sharedR.string.error_message_unrecognizable)
-            },
+            errorText = stringResource(
+                when (item.reason) {
+                    InvalidMessageReason.SignatureInvalid ->
+                        sharedR.string.error_message_invalid_signature
+
+                    InvalidMessageReason.FormatInvalid -> sharedR.string.error_message_invalid_format
+                    InvalidMessageReason.MetaInvalid -> sharedR.string.error_meta_message_invalid
+                    InvalidMessageReason.Unrecognised -> sharedR.string.error_message_unrecognizable
+                }
+            ),
         )
     }
 }
@@ -100,9 +97,6 @@ private fun InvalidMessageRowPreview() {
                 onReactionLongClick = { _, _ -> },
                 onMoreReactionsClick = {},
             ),
-            signatureInvalidText = "Invalid message signature",
-            formatInvalidText = "Invalid message format",
-            metaInvalidText = "Message contains invalid metadata",
         )
     }
 }

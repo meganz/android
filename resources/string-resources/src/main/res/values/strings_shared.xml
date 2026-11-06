@@ -4913,6 +4913,29 @@
     <string name="edit_profile_same_email_error">This is your existing email address.</string>
     <!-- Edit profile screen: error below the email address field of the change email address dialog when the new email address does not have a valid format -->
     <string name="edit_profile_invalid_email_error">Invalid email address</string>
+    <!-- Chat room: error text shown in place of a message whose signature the app cannot verify, so the app does not show its content -->
+    <string name="error_message_invalid_signature">Invalid message signature</string>
+    <!-- Chat room: error text shown in place of a message that the app cannot read because its format is not valid -->
+    <string name="error_message_invalid_format">Invalid message format</string>
+    <!-- Chat room: error text shown in place of a message that the app cannot show because its metadata, for example a rich link preview or a location, is not valid -->
+    <string name="error_meta_message_invalid">Message contains invalid metadata</string>
+    <!-- Chat room: date separator above the messages sent today -->
+    <string name="label_today">Today</string>
+    <!-- Chat room: header above the oldest unread message when the user opens a chat. %1$s is the number of unread messages, for example 5 -->
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s unread message</item>
+        <item quantity="other">%1$s unread messages</item>
+    </plurals>
+    <!-- Chat room: paragraph in the header at the start of the chat history, above the paragraphs about confidentiality and authenticity -->
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA protects your communications with our zero-knowledge encryption system providing essential safety assurances:</string>
+    <!-- Chat room: title of the paragraph about confidentiality in the header at the start of the chat history -->
+    <string name="title_mega_confidentiality_empty_screen">Confidentiality</string>
+    <!-- Chat room: paragraph about confidentiality in the header at the start of the chat history -->
+    <string name="mega_confidentiality_empty_screen">Only the author and intended recipients are able to decipher and read the content.</string>
+    <!-- Chat room: title of the paragraph about authenticity in the header at the start of the chat history -->
+    <string name="title_mega_authenticity_empty_screen">Authenticity</string>
+    <!-- Chat room: paragraph about authenticity in the header at the start of the chat history -->
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">The system ensures that the data received is from the sender displayed, and its content has not been manipulated during transit.</string>
     <!-- Header of the section on the Settings screen that lists the settings of each app feature, for example Appearance, Camera uploads and Security -->
     <string name="settings_section_features">Features</string>
     <!-- Title of the Security settings screen, and of the row on the Settings screen that opens it. The screen has the security settings, for example the passcode lock and the recovery key -->

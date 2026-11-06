@@ -34,11 +34,6 @@ import mega.privacy.android.shared.resources.R as sharedR
  * chat.
  * @param subtitle Text below [title], for example the date and time of a scheduled meeting, or
  * null to show no subtitle.
- * @param infoText Paragraph below the title of a chat.
- * @param confidentialityTitle Title of the paragraph about confidentiality.
- * @param confidentialityText Paragraph about confidentiality.
- * @param authenticityTitle Title of the paragraph about authenticity.
- * @param authenticityText Paragraph about authenticity.
  * @param modifier [Modifier]
  */
 @Composable
@@ -46,11 +41,6 @@ fun FirstMessageHeaderRow(
     isNoteToSelf: Boolean,
     title: String?,
     subtitle: String?,
-    infoText: String,
-    confidentialityTitle: String,
-    confidentialityText: String,
-    authenticityTitle: String,
-    authenticityText: String,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -88,20 +78,26 @@ fun FirstMessageHeaderRow(
                     }
                 }
             }
-            Paragraph(text = infoText)
+            Paragraph(
+                text = stringResource(sharedR.string.chat_chatroom_first_message_header_mega_info_text),
+            )
             Column {
                 SubtitleWithIcon(
-                    subtitle = confidentialityTitle,
+                    subtitle = stringResource(sharedR.string.title_mega_confidentiality_empty_screen),
                     icon = IconPack.Medium.Thin.Outline.Lock,
                 )
-                Paragraph(text = confidentialityText)
+                Paragraph(text = stringResource(sharedR.string.mega_confidentiality_empty_screen))
             }
             Column {
                 SubtitleWithIcon(
-                    subtitle = authenticityTitle,
+                    subtitle = stringResource(sharedR.string.title_mega_authenticity_empty_screen),
                     icon = IconPack.Medium.Thin.Outline.CheckCircle,
                 )
-                Paragraph(text = authenticityText)
+                Paragraph(
+                    text = stringResource(
+                        sharedR.string.chat_chatroom_first_message_header_authenticity_info_text
+                    ),
+                )
             }
         }
     }
@@ -147,11 +143,6 @@ private fun FirstMessageHeaderRowPreview(
             isNoteToSelf = isNoteToSelf,
             title = "Book club",
             subtitle = null,
-            infoText = "MEGA protects your communications with our zero-knowledge encryption system providing essential safety assurances:",
-            confidentialityTitle = "Confidentiality",
-            confidentialityText = "Only the author and intended recipients are able to decipher and read the content.",
-            authenticityTitle = "Authenticity",
-            authenticityText = "The system ensures that the data received is from the sender displayed, and its content has not been manipulated during transit.",
         )
     }
 }
