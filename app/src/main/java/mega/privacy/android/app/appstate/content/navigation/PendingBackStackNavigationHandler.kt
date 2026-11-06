@@ -43,12 +43,14 @@ class PendingBackStackNavigationHandler(
         if (hasRootNode.not()) {
             val rootNodeDestinations = removeRootNodeRequiredDestinations()
             backstack.pendingNavigations =
-                rootNodeDestinations.asPendingNavigations() + backstack.pendingNavigations
+                rootNodeDestinations.withoutPasscode()
+                    .asPendingNavigations() + backstack.pendingNavigations
         }
         if (currentAuthStatus.isLoggedIn.not()) {
             val authRequiredDestinations = replaceAuthRequiredDestinations(initialLoginDestination)
             backstack.pendingNavigations =
-                authRequiredDestinations.asPendingNavigations() + backstack.pendingNavigations
+                authRequiredDestinations.withoutPasscode()
+                    .asPendingNavigations() + backstack.pendingNavigations
         }
         ensureNotEmpty()
         onPasscodeStateChanged(isPasscodeLocked)
@@ -430,6 +432,13 @@ class PendingBackStackNavigationHandler(
         logBackStack("deferred behind passcode : ${navigation.destinations}")
         return true
     }
+
+    /**
+     * Removes [passcodeDestination], because only [isPasscodeLocked] decides when the passcode
+     * screen is on the back stack. A copy in `pendingNavigations` is replayed after the app unlocks
+     * and shows the passcode screen again while [isPasscodeLocked] is false.
+     */
+    private fun List<NavKey>.withoutPasscode() = filterNot { it == passcodeDestination }
 
     private fun showPasscodeScreen() {
         if (backstack.isNotEmpty() && backstack.last() == passcodeDestination) {

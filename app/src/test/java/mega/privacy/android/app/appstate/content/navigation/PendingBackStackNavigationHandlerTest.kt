@@ -833,6 +833,73 @@ class PendingBackStackNavigationHandlerTest {
             assertThat(tempBackStack.last()).isEqualTo(PasscodeDestination)
         }
 
+    @Test
+    fun `test that passcode is not shown after unlock when the handler is recreated before the root node loads`() =
+        runTest {
+            val tempBackStack = PendingBackStack<NavKey>(
+                NavBackStack(
+                    DefaultLandingScreen,
+                    FetchingContentNavKey(initialSession, false),
+                    PasscodeDestination,
+                )
+            )
+            val tempHandler = initHandler(
+                backStack = tempBackStack,
+                authStatus = PendingBackStackNavigationHandler.AuthStatus.LoggedIn(initialSession),
+                hasRoot = false,
+                isPasscodeLocked = true,
+            )
+
+            tempHandler.onPasscodeStateChanged(false)
+            tempHandler.onRootNodeChange(RootNodeState(exists = true))
+
+            assertThat(tempBackStack).doesNotContain(PasscodeDestination)
+            assertThat(tempBackStack.pending).doesNotContain(PasscodeDestination)
+        }
+
+    @Test
+    fun `test that passcode is not shown after unlock when the handler is recreated before login completes`() =
+        runTest {
+            val tempBackStack =
+                PendingBackStack<NavKey>(NavBackStack(Destination1, PasscodeDestination))
+            val tempHandler = initHandler(
+                backStack = tempBackStack,
+                authStatus = PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn,
+                hasRoot = false,
+                isPasscodeLocked = true,
+            )
+
+            tempHandler.onLoginChange(PendingBackStackNavigationHandler.AuthStatus.LoggedIn("newSession"))
+            tempHandler.onPasscodeStateChanged(false)
+            tempHandler.onRootNodeChange(RootNodeState(exists = true))
+
+            assertThat(tempBackStack).doesNotContain(PasscodeDestination)
+            assertThat(tempBackStack.pending).doesNotContain(PasscodeDestination)
+        }
+
+    @Test
+    fun `test that passcode is shown when the handler is recreated before the root node loads and the app is locked`() =
+        runTest {
+            val tempBackStack = PendingBackStack<NavKey>(
+                NavBackStack(
+                    DefaultLandingScreen,
+                    FetchingContentNavKey(initialSession, false),
+                    PasscodeDestination,
+                )
+            )
+            val tempHandler = initHandler(
+                backStack = tempBackStack,
+                authStatus = PendingBackStackNavigationHandler.AuthStatus.LoggedIn(initialSession),
+                hasRoot = false,
+                isPasscodeLocked = true,
+            )
+
+            assertThat(tempBackStack.last()).isEqualTo(PasscodeDestination)
+
+            tempHandler.onRootNodeChange(RootNodeState(exists = true))
+
+            assertThat(tempBackStack.last()).isEqualTo(PasscodeDestination)
+        }
 
     @Test
     fun `test that if initial passcode lock is enabled passcode destination is added on top of stack`() =
