@@ -9,18 +9,32 @@ import android.os.Handler
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.data.gateway.AppEventGateway
+import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.mapper.EventMapper
+import mega.privacy.android.data.model.GlobalUpdate
 import mega.privacy.android.domain.entity.ConnectivityState
+import mega.privacy.android.domain.entity.Event
+import mega.privacy.android.domain.entity.NetworkActivityChannel
+import mega.privacy.android.domain.entity.NetworkActivityEvent
+import mega.privacy.android.domain.entity.NetworkActivityType
+import mega.privacy.android.domain.entity.UnknownEvent
+import nz.mega.sdk.MegaEvent
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
@@ -35,6 +49,9 @@ class DefaultNetworkRepositoryTest {
 
     private val context = mock<Context>()
     private val connectivityManager = mock<ConnectivityManager>()
+    private val megaApi = mock<MegaApiGateway>()
+    private val appEventGateway = mock<AppEventGateway>()
+    private val eventMapper = mock<EventMapper>()
     private val wifiNetwork = mock<Network>()
     private val mobileNetwork = mock<Network>()
     private val vpnNetwork = mock<Network>()
@@ -45,15 +62,23 @@ class DefaultNetworkRepositoryTest {
         on { isConnected } doReturn true
     }
 
+    private val sslVerificationFailed = MutableSharedFlow<Unit>()
+    private val logout = MutableSharedFlow<Boolean>()
+    private val globalUpdates = MutableSharedFlow<GlobalUpdate>()
+    private val megaEvent = mock<MegaEvent>()
+
     @BeforeEach
     fun resetMocks() {
-        reset(context, connectivityManager)
+        reset(context, connectivityManager, megaApi, appEventGateway, eventMapper)
         whenever(context.getSystemService(ConnectivityManager::class.java))
             .thenReturn(connectivityManager)
         whenever(context.getSystemService(Context.CONNECTIVITY_SERVICE))
             .thenReturn(connectivityManager)
         @Suppress("DEPRECATION")
         whenever(connectivityManager.activeNetworkInfo).thenReturn(connectedNetworkInfo)
+        whenever(appEventGateway.monitorSslVerificationFailed()).thenReturn(sslVerificationFailed)
+        whenever(appEventGateway.monitorLogout()).thenReturn(logout)
+        whenever(megaApi.globalUpdates).thenReturn(globalUpdates)
     }
 
     @Test
@@ -166,12 +191,92 @@ class DefaultNetworkRepositoryTest {
             }
         }
 
+    @Test
+    fun `test that monitorSecureConnectionUnavailable returns false when nothing has failed`() =
+        runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+            val underTest = createRepository()
+
+            assertThat(underTest.monitorSecureConnectionUnavailable().value).isFalse()
+        }
+
+    @Test
+    fun `test that monitorSecureConnectionUnavailable returns true when SSL verification fails`() =
+        runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+            val underTest = createRepository()
+
+            sslVerificationFailed.emit(Unit)
+
+            assertThat(underTest.monitorSecureConnectionUnavailable().value).isTrue()
+        }
+
+    @Test
+    fun `test that monitorSecureConnectionUnavailable emits once when SSL verification fails again`() =
+        runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+            val underTest = createRepository()
+
+            underTest.monitorSecureConnectionUnavailable().test {
+                assertThat(awaitItem()).isFalse()
+                sslVerificationFailed.emit(Unit)
+                assertThat(awaitItem()).isTrue()
+                sslVerificationFailed.emit(Unit)
+                sslVerificationFailed.emit(Unit)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `test that monitorSecureConnectionUnavailable returns false when a verified response is received`() =
+        runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+            val underTest = createRepository()
+            sslVerificationFailed.emit(Unit)
+
+            emitEvent(verifiedResponse)
+
+            assertThat(underTest.monitorSecureConnectionUnavailable().value).isFalse()
+        }
+
+    @Test
+    fun `test that monitorSecureConnectionUnavailable returns false when the user logs out`() =
+        runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+            val underTest = createRepository()
+            sslVerificationFailed.emit(Unit)
+
+            logout.emit(true)
+
+            assertThat(underTest.monitorSecureConnectionUnavailable().value).isFalse()
+        }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("provideNotVerifiedEvents")
+    fun `test that monitorSecureConnectionUnavailable stays true when the event is not a verified response`(
+        event: Event,
+    ) = runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+        val underTest = createRepository()
+        sslVerificationFailed.emit(Unit)
+
+        emitEvent(event)
+
+        assertThat(underTest.monitorSecureConnectionUnavailable().value).isTrue()
+    }
+
+    @Test
+    fun `test that monitorSecureConnectionUnavailable stays true when the SDK event is null`() =
+        runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+            val underTest = createRepository()
+            sslVerificationFailed.emit(Unit)
+
+            globalUpdates.emit(GlobalUpdate.OnEvent(null))
+
+            assertThat(underTest.monitorSecureConnectionUnavailable().value).isTrue()
+        }
+
     private fun TestScope.createRepository() = DefaultNetworkRepository(
         context = context,
-        megaApi = mock(),
+        megaApi = megaApi,
         applicationScope = backgroundScope,
         ioDispatcher = StandardTestDispatcher(testScheduler),
-        appEventGateway = mock(),
+        appEventGateway = appEventGateway,
+        eventMapper = eventMapper,
     )
 
     private fun TestScope.captureCallback(): ConnectivityManager.NetworkCallback {
@@ -193,6 +298,26 @@ class DefaultNetworkRepositoryTest {
                 hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)
             } doReturn !isSuspended
         }
+
+    private suspend fun emitEvent(event: Event) {
+        whenever(eventMapper(megaEvent)).thenReturn(event)
+        globalUpdates.emit(GlobalUpdate.OnEvent(megaEvent))
+    }
+
+    private fun provideNotVerifiedEvents() = listOf(
+        verifiedResponse.copy(channel = NetworkActivityChannel.ClientToServer),
+        verifiedResponse.copy(activityType = NetworkActivityType.RequestSent),
+        verifiedResponse.copy(activityType = NetworkActivityType.RequestError),
+        verifiedResponse.copy(isSuccess = false),
+        UnknownEvent(handle = 1L),
+    )
+
+    private val verifiedResponse = NetworkActivityEvent(
+        handle = 1L,
+        channel = NetworkActivityChannel.ServerToClient,
+        activityType = NetworkActivityType.RequestReceived,
+        isSuccess = true,
+    )
 
     companion object {
         private const val DEBOUNCE_MILLIS = 301L

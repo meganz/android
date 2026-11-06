@@ -1,6 +1,7 @@
 package mega.privacy.android.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import mega.privacy.android.domain.entity.ConnectivityState
 
 /**
@@ -61,7 +62,12 @@ interface NetworkRepository {
     suspend fun broadcastSslVerificationFailed()
 
     /**
-     * Monitor SSL verification failed
+     * Monitor whether a secure connection to the API is unavailable.
+     *
+     * The value is true after an SSL verification failure. It is false again after the SDK
+     * receives a verified response from the server, or after logout.
+     *
+     * @return a hot state flow of the current value
      */
-    fun monitorSslVerificationFailed(): Flow<Unit>
+    fun monitorSecureConnectionUnavailable(): StateFlow<Boolean>
 }

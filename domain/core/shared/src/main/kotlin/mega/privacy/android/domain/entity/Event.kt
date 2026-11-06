@@ -122,6 +122,65 @@ data class TransferQuotaStateEvent(
     val state: TransferQuotaState,
 ) : Event
 
+/**
+ * Sub type of [Event] for network activity on an API channel (EVENT_NETWORK_ACTIVITY).
+ *
+ * @property channel the API channel of the activity.
+ * @property activityType the type of the activity.
+ * @property isSuccess true when the SDK reports no error for the activity.
+ */
+data class NetworkActivityEvent(
+    override val handle: Long,
+    val channel: NetworkActivityChannel,
+    val activityType: NetworkActivityType,
+    val isSuccess: Boolean,
+) : Event
+
+/**
+ * API channel of a [NetworkActivityEvent].
+ */
+enum class NetworkActivityChannel {
+    /**
+     * Server to client channel.
+     */
+    ServerToClient,
+
+    /**
+     * Client to server channel.
+     */
+    ClientToServer,
+
+    /**
+     * Channel that the app does not know.
+     */
+    Unknown,
+}
+
+/**
+ * Type of a [NetworkActivityEvent].
+ */
+enum class NetworkActivityType {
+    /**
+     * The SDK sent a request.
+     */
+    RequestSent,
+
+    /**
+     * The SDK received a response.
+     */
+    RequestReceived,
+
+    /**
+     * The request failed.
+     */
+    RequestError,
+
+    /**
+     * Type that the app does not know.
+     */
+    Unknown,
+}
+
 data class UnknownEvent(
     override val handle: Long,
 ) : Event

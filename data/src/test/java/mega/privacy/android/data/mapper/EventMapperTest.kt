@@ -14,6 +14,9 @@ import mega.privacy.android.domain.entity.KeyModifiedEvent
 import mega.privacy.android.domain.entity.LastPurgeEvent
 import mega.privacy.android.domain.entity.MediaInfoReadyEvent
 import mega.privacy.android.domain.entity.MiscFlagsReadyEvent
+import mega.privacy.android.domain.entity.NetworkActivityChannel
+import mega.privacy.android.domain.entity.NetworkActivityEvent
+import mega.privacy.android.domain.entity.NetworkActivityType
 import mega.privacy.android.domain.entity.NodesCurrentEvent
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.StorageStateEvent
@@ -23,6 +26,7 @@ import mega.privacy.android.domain.entity.TransfersResumedEvent
 import mega.privacy.android.domain.entity.transfer.TransferQuotaState
 import mega.privacy.android.domain.entity.UnknownEvent
 import nz.mega.sdk.MegaApiJava
+import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaEvent
 import nz.mega.sdk.MegaIntegerList
 import org.junit.jupiter.api.BeforeAll
@@ -95,6 +99,7 @@ class EventMapperTest {
         arrayOf(MegaEvent.EVENT_KEY_MODIFIED, KeyModifiedEvent::class),
         arrayOf(MegaEvent.EVENT_MISC_FLAGS_READY, MiscFlagsReadyEvent::class),
         arrayOf(MegaEvent.EVENT_LAST_PURGE, LastPurgeEvent::class),
+        arrayOf(MegaEvent.EVENT_NETWORK_ACTIVITY, NetworkActivityEvent::class),
         arrayOf(100, UnknownEvent::class),
     )
 
@@ -192,4 +197,70 @@ class EventMapperTest {
         assertThat(actual.warningTs).isNull()
         assertThat(actual.lastActiveTs).isNull()
     }
+
+    @ParameterizedTest(name = "channel {0}, activity type {1}, error code {2}")
+    @MethodSource("provideNetworkActivityParameters")
+    fun `test that EVENT_NETWORK_ACTIVITY maps channel, activity type and result`(
+        channel: Long,
+        activityType: Long,
+        errorCode: Long,
+        expected: NetworkActivityEvent,
+    ) {
+        megaEvent.stub {
+            on { type }.thenReturn(MegaEvent.EVENT_NETWORK_ACTIVITY)
+            on { handle }.thenReturn(12L)
+            on { getNumber("channel") }.thenReturn(channel)
+            on { getNumber("activity_type") }.thenReturn(activityType)
+            on { getNumber("error_code") }.thenReturn(errorCode)
+        }
+
+        assertThat(underTest(megaEvent)).isEqualTo(expected)
+    }
+
+    private fun provideNetworkActivityParameters() = listOf(
+        arrayOf(
+            MegaEvent.NetworkActivityChannel.SC.swigValue().toLong(),
+            MegaEvent.NetworkActivityType.REQUEST_RECEIVED.swigValue().toLong(),
+            MegaError.API_OK.toLong(),
+            NetworkActivityEvent(
+                handle = 12L,
+                channel = NetworkActivityChannel.ServerToClient,
+                activityType = NetworkActivityType.RequestReceived,
+                isSuccess = true,
+            ),
+        ),
+        arrayOf(
+            MegaEvent.NetworkActivityChannel.CS.swigValue().toLong(),
+            MegaEvent.NetworkActivityType.REQUEST_SENT.swigValue().toLong(),
+            MegaError.API_OK.toLong(),
+            NetworkActivityEvent(
+                handle = 12L,
+                channel = NetworkActivityChannel.ClientToServer,
+                activityType = NetworkActivityType.RequestSent,
+                isSuccess = true,
+            ),
+        ),
+        arrayOf(
+            MegaEvent.NetworkActivityChannel.SC.swigValue().toLong(),
+            MegaEvent.NetworkActivityType.REQUEST_ERROR.swigValue().toLong(),
+            MegaError.API_ESSL.toLong(),
+            NetworkActivityEvent(
+                handle = 12L,
+                channel = NetworkActivityChannel.ServerToClient,
+                activityType = NetworkActivityType.RequestError,
+                isSuccess = false,
+            ),
+        ),
+        arrayOf(
+            99L,
+            99L,
+            MegaError.API_OK.toLong(),
+            NetworkActivityEvent(
+                handle = 12L,
+                channel = NetworkActivityChannel.Unknown,
+                activityType = NetworkActivityType.Unknown,
+                isSuccess = true,
+            ),
+        ),
+    )
 }

@@ -13,6 +13,9 @@ import mega.privacy.android.domain.entity.KeyModifiedEvent
 import mega.privacy.android.domain.entity.LastPurgeEvent
 import mega.privacy.android.domain.entity.MediaInfoReadyEvent
 import mega.privacy.android.domain.entity.MiscFlagsReadyEvent
+import mega.privacy.android.domain.entity.NetworkActivityChannel
+import mega.privacy.android.domain.entity.NetworkActivityEvent
+import mega.privacy.android.domain.entity.NetworkActivityType
 import mega.privacy.android.domain.entity.NodesCurrentEvent
 import mega.privacy.android.domain.entity.RequestStatusProgressEvent
 import mega.privacy.android.domain.entity.StorageStateEvent
@@ -21,6 +24,7 @@ import mega.privacy.android.domain.entity.StreamOverQuotaEvent
 import mega.privacy.android.domain.entity.TransferQuotaStateEvent
 import mega.privacy.android.domain.entity.TransfersResumedEvent
 import mega.privacy.android.domain.entity.UnknownEvent
+import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaEvent
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
@@ -149,6 +153,15 @@ internal class EventMapper @Inject constructor(
             )
         }
 
+        MegaEvent.EVENT_NETWORK_ACTIVITY -> {
+            NetworkActivityEvent(
+                handle = megaEvent.handle,
+                channel = mapNetworkActivityChannel(megaEvent.getNumber(KEY_CHANNEL)),
+                activityType = mapNetworkActivityType(megaEvent.getNumber(KEY_ACTIVITY_TYPE)),
+                isSuccess = megaEvent.getNumber(KEY_ERROR_CODE) == MegaError.API_OK.toLong(),
+            )
+        }
+
         else -> {
             UnknownEvent(
                 handle = megaEvent.handle,
@@ -156,10 +169,26 @@ internal class EventMapper @Inject constructor(
         }
     }
 
+    private fun mapNetworkActivityChannel(value: Long) = when (value.toInt()) {
+        MegaEvent.NetworkActivityChannel.SC.swigValue() -> NetworkActivityChannel.ServerToClient
+        MegaEvent.NetworkActivityChannel.CS.swigValue() -> NetworkActivityChannel.ClientToServer
+        else -> NetworkActivityChannel.Unknown
+    }
+
+    private fun mapNetworkActivityType(value: Long) = when (value.toInt()) {
+        MegaEvent.NetworkActivityType.REQUEST_SENT.swigValue() -> NetworkActivityType.RequestSent
+        MegaEvent.NetworkActivityType.REQUEST_RECEIVED.swigValue() -> NetworkActivityType.RequestReceived
+        MegaEvent.NetworkActivityType.REQUEST_ERROR.swigValue() -> NetworkActivityType.RequestError
+        else -> NetworkActivityType.Unknown
+    }
+
     companion object {
         private const val KEY_TS = "ts"
         private const val KEY_REASON = "reason"
         private const val KEY_WARNING_TS = "warningTs"
         private const val KEY_LAST_ACTIVE_TS = "lastActiveTs"
+        private const val KEY_CHANNEL = "channel"
+        private const val KEY_ACTIVITY_TYPE = "activity_type"
+        private const val KEY_ERROR_CODE = "error_code"
     }
 }

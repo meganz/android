@@ -29,6 +29,8 @@ import com.google.android.material.snackbar.BaseTransientBottomBar.LENGTH_LONG
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.snackbar.Snackbar.SnackbarLayout
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.activities.settingsActivities.FileManagementPreferencesActivity
@@ -85,7 +87,7 @@ import mega.privacy.android.domain.usecase.GetAccountDetailsUseCase
 import mega.privacy.android.domain.usecase.domainmigration.GetDomainNameUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.SaveAccountCredentialsUseCase
-import mega.privacy.android.domain.usecase.network.MonitorSslVerificationFailedUseCase
+import mega.privacy.android.domain.usecase.network.MonitorSecureConnectionUnavailableUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorCookieSettingsSavedUseCase
 import mega.privacy.android.feature.payment.presentation.billing.BillingViewModel
 import mega.privacy.android.navigation.contract.queue.dialog.AppDialogsEventQueue
@@ -144,7 +146,7 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
     lateinit var monitorCookieSettingsSavedUseCase: MonitorCookieSettingsSavedUseCase
 
     @Inject
-    lateinit var monitorSslVerificationFailedUseCase: MonitorSslVerificationFailedUseCase
+    lateinit var monitorSecureConnectionUnavailableUseCase: MonitorSecureConnectionUnavailableUseCase
 
     @Inject
     lateinit var saveAccountCredentialsUseCase: SaveAccountCredentialsUseCase
@@ -246,7 +248,9 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
             }
         }
 
-        collectFlow(monitorSslVerificationFailedUseCase()) {
+        // drop(1) skips the value at subscription, because collectFlow subscribes again on
+        // each start and the dialog must show only when a failure starts.
+        collectFlow(monitorSecureConnectionUnavailableUseCase().drop(1).filter { it }) {
             Timber.d("BROADCAST TO MANAGE A SSL VERIFICATION ERROR")
             if (sslErrorDialog?.isShowing != true) {
                 showSSLErrorDialog()

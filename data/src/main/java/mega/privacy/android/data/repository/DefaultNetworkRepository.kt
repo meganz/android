@@ -20,18 +20,29 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.gateway.AppEventGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.mapper.EventMapper
+import mega.privacy.android.data.model.GlobalUpdate
 import mega.privacy.android.domain.entity.ConnectivityState
+import mega.privacy.android.domain.entity.NetworkActivityChannel
+import mega.privacy.android.domain.entity.NetworkActivityEvent
+import mega.privacy.android.domain.entity.NetworkActivityType
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.NetworkRepository
@@ -56,6 +67,7 @@ internal class DefaultNetworkRepository @Inject constructor(
     @ApplicationScope private val applicationScope: CoroutineScope,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val appEventGateway: AppEventGateway,
+    private val eventMapper: EventMapper,
 ) : NetworkRepository {
 
     private val connectivityManager = getSystemService(context, ConnectivityManager::class.java)
@@ -211,6 +223,22 @@ internal class DefaultNetworkRepository @Inject constructor(
         appEventGateway.broadcastSslVerificationFailed()
     }
 
-    override fun monitorSslVerificationFailed(): Flow<Unit> =
-        appEventGateway.monitorSslVerificationFailed()
+    override fun monitorSecureConnectionUnavailable(): StateFlow<Boolean> =
+        secureConnectionUnavailable
+
+    private val secureConnectionUnavailable: StateFlow<Boolean> = merge(
+        appEventGateway.monitorSslVerificationFailed().map { true },
+        appEventGateway.monitorLogout().map { false },
+        monitorVerifiedResponse().map { false },
+    ).catch { Timber.e(it, "MonitorSecureConnectionUnavailable Exception") }
+        .stateIn(applicationScope, SharingStarted.Eagerly, false)
+
+    private fun monitorVerifiedResponse(): Flow<NetworkActivityEvent> = megaApi.globalUpdates
+        .filterIsInstance<GlobalUpdate.OnEvent>()
+        .mapNotNull { (event) -> event?.let { eventMapper(it) } as? NetworkActivityEvent }
+        .filter {
+            it.channel == NetworkActivityChannel.ServerToClient
+                    && it.activityType == NetworkActivityType.RequestReceived
+                    && it.isSuccess
+        }
 }
