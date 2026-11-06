@@ -89,6 +89,10 @@ class MediaPlayerFacade @Inject constructor(
     @Volatile
     private var isSubtitleHidden = false
 
+    /** The play order captured before [addSubtitle] replaced the playlist, with the ids it covers. */
+    @Volatile
+    private var playOrderBeforeSubtitle: Pair<ShuffleOrder, List<String>>? = null
+
     @Volatile
     private var hasSwitchTrackOnInit = false
 
@@ -285,6 +289,7 @@ class MediaPlayerFacade @Inject constructor(
         shuffleOrder?.let {
             exoPlayer.shuffleOrder = it
         }
+        playOrderBeforeSubtitle = null
         player = MediaMegaPlayer(exoPlayer)
         playerNotificationManager?.setPlayer(player)
         return exoPlayer
@@ -438,6 +443,7 @@ class MediaPlayerFacade @Inject constructor(
     }
 
     override fun setShuffleOrder(newShuffleOrder: ShuffleOrder) {
+        playOrderBeforeSubtitle = null
         if (exoPlayer.shuffleModeEnabled && newShuffleOrder.length > 2) {
             runCatching {
                 exoPlayer.shuffleOrder = newShuffleOrder
@@ -449,6 +455,7 @@ class MediaPlayerFacade @Inject constructor(
 
     override fun setShuffleEnabled(enabled: Boolean) {
         if (!::exoPlayer.isInitialized) return
+        playOrderBeforeSubtitle = null
         exoPlayer.shuffleModeEnabled = enabled
         if (enabled) {
             runCatching {
@@ -523,6 +530,7 @@ class MediaPlayerFacade @Inject constructor(
             exoPlayer.release()
         }
         hasSwitchTrackOnInit = false
+        playOrderBeforeSubtitle = null
     }
 
     override fun playerSeekTo(index: Int) {
@@ -533,9 +541,15 @@ class MediaPlayerFacade @Inject constructor(
         player?.seekTo(positionInMs)
     }
 
+    private fun currentMediaIds() =
+        (0 until exoPlayer.mediaItemCount).map { exoPlayer.getMediaItemAt(it).mediaId }
+
     override fun buildPlaySources(mediaPlaySources: MediaPlaySources) {
         with(mediaPlaySources) {
             runCatching {
+                val stashed = playOrderBeforeSubtitle
+                playOrderBeforeSubtitle = null
+
                 val mediaSources = convertMediaItemsToMediaSources(mediaItems)
 
                 if (newIndexForCurrentItem == INVALID_VALUE) {
@@ -570,6 +584,13 @@ class MediaPlayerFacade @Inject constructor(
                             )
                         }
                     }
+                }
+
+                // Adding an item back gives it a random slot.
+                val (oldOrder, oldIds) = stashed ?: return@runCatching
+                if (currentMediaIds() == oldIds) {
+                    exoPlayer.shuffleOrder = oldOrder
+                    playOrderBeforeSubtitle = stashed
                 }
             }.onFailure { e ->
                 Timber.e(e, "Error building play sources")
@@ -685,6 +706,9 @@ class MediaPlayerFacade @Inject constructor(
                     .createMediaSource(subtitle, C.TIME_UNSET)
                 val mergedSource = MergingMediaSource(false, true, videoSource, subtitleSource)
                 val oldPosition = player.currentPosition
+                playOrderBeforeSubtitle = if (exoPlayer.shuffleModeEnabled) {
+                    exoPlayer.shuffleOrder to currentMediaIds()
+                } else null
                 playerStop()
                 exoPlayer.setMediaSource(mergedSource, oldPosition)
                 exoPlayer.prepare()
