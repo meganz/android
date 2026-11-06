@@ -40,7 +40,7 @@ class CsvTableMenusScreenshotTest {
     @Composable
     fun CornerMenu() {
         MenuContainer {
-            CsvCornerMenuContent(firstRowIsHeader = true, onToggleHeaderRow = {})
+            CsvCornerMenuContent(firstRowIsHeader = true, enabled = true, onToggleHeaderRow = {})
         }
     }
 

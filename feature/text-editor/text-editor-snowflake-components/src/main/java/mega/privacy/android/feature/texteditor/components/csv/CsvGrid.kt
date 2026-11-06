@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -24,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -37,12 +40,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -55,6 +58,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
@@ -66,6 +70,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import mega.android.core.ui.components.image.MegaIcon
@@ -86,6 +91,12 @@ const val CSV_GRID_CORNER_TAG = "csv_grid:corner"
 /** Test tag of a column letter; the tag ends with the column index. */
 const val CSV_GRID_COLUMN_LETTER_TAG = "csv_grid:column_letter:"
 
+/** Test tag of the "Add row" button after the last row. */
+const val CSV_GRID_ADD_ROW_TAG = "csv_grid:add_row"
+
+/** Test tag of the "Add column" button after the last column. */
+const val CSV_GRID_ADD_COLUMN_TAG = "csv_grid:add_column"
+
 /** Test tag of a row number cell; the tag ends with the row index. */
 const val CSV_GRID_GUTTER_TAG = "csv_grid:gutter:"
 
@@ -93,6 +104,9 @@ const val CSV_GRID_GUTTER_TAG = "csv_grid:gutter:"
  * A table of a [GridDocument]: one lazily composed row per document row, a sticky header row,
  * a row-number gutter, and one shared horizontal scroll for every row. Read-only unless a
  * [cellEditor] is given; then a tap on a cell edits it in place.
+ *
+ * Every row scrolls sideways with its own `horizontalScroll` on one shared state, without an
+ * overscroll effect, because the stretch would move only the touched row away from the others.
  *
  * Rows have a fixed height and cells show one line cut with an ellipsis, so that the list can
  * scroll to any row exactly and the fast scrollbar maps linearly to rows. The full value of a
@@ -116,6 +130,9 @@ const val CSV_GRID_GUTTER_TAG = "csv_grid:gutter:"
  * @param rowMenu the menu of a row; it calls `onDismiss` to close
  * @param cornerMenu the menu of the top-left corner, above the row numbers, for settings of the
  *   whole table; it calls `onDismiss` to close
+ * @param onAddRow when given, an "Add row" button follows the last row
+ * @param onAddColumn when given, an "Add column" button follows the last column, in the header
+ *   row or the letter bar
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -131,6 +148,8 @@ fun CsvGrid(
     columnMenu: (@Composable (column: Int, onDismiss: () -> Unit) -> Unit)? = null,
     rowMenu: (@Composable (row: Int, onDismiss: () -> Unit) -> Unit)? = null,
     cornerMenu: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
+    onAddRow: (() -> Unit)? = null,
+    onAddColumn: (() -> Unit)? = null,
 ) {
     var menuTarget by remember { mutableStateOf<GridMenuTarget?>(null) }
     val menus = remember(columnMenu, rowMenu, cornerMenu, cellEditor, menuTarget) {
@@ -158,7 +177,10 @@ fun CsvGrid(
     // The collector below outlives any one onTopRow lambda, so it reads the latest one.
     val currentOnTopRow by rememberUpdatedState(onTopRow)
     LaunchedEffect(lazyListState) {
-        snapshotFlow { lazyListState.firstVisibleItemIndex }
+        // The Add row item follows the last row, so its index is not a row.
+        snapshotFlow {
+            lazyListState.firstVisibleItemIndex.coerceAtMost((document.rowCount - 1).coerceAtLeast(0))
+        }
             .distinctUntilChanged()
             .collect { currentOnTopRow(it) }
     }
@@ -186,6 +208,7 @@ fun CsvGrid(
                 colors = colors,
                 styles = styles,
                 menus = menus,
+                onAddColumn = onAddColumn,
             )
         }
         LazyColumn(
@@ -212,6 +235,7 @@ fun CsvGrid(
                         onCellLongPress = onCellLongPress,
                         cellEditor = cellEditor,
                         menus = menus,
+                        onAddColumn = onAddColumn,
                     )
                 }
             }
@@ -231,7 +255,21 @@ fun CsvGrid(
                     onCellLongPress = onCellLongPress,
                     cellEditor = cellEditor,
                     menus = menus,
+                    onAddColumn = onAddColumn,
                 )
+            }
+            if (onAddRow != null) {
+                item(key = AddRowKey) {
+                    AddButton(
+                        text = AddRowLabel,
+                        onClick = onAddRow,
+                        colors = colors,
+                        styles = styles,
+                        modifier = Modifier
+                            .height(GridRowHeight)
+                            .testTag(CSV_GRID_ADD_ROW_TAG),
+                    )
+                }
             }
         }
     }
@@ -250,33 +288,26 @@ private fun ColumnLetterBar(
     colors: CsvGridColors,
     styles: CsvGridStyles,
     menus: GridMenus,
+    onAddColumn: (() -> Unit)?,
 ) {
     val divider = colors.divider
     val selectedColumn = (menus.target as? GridMenuTarget.Column)?.column
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(GridRowHeight)
-            .background(colors.headerBackground)
-            .drawWithContent {
-                drawContent()
-                drawLine(divider, Offset(0f, size.height), Offset(size.width, size.height))
-            },
+            .height(GridRowHeight),
     ) {
-        CornerButton(gutterWidth = gutterWidth, divider = divider, menus = menus)
-        Row(modifier = Modifier.horizontalScroll(horizontalScroll)) {
+        CornerButton(gutterWidth = gutterWidth, colors = colors, menus = menus)
+        Row(modifier = Modifier.horizontalScroll(horizontalScroll, overscrollEffect = null)) {
             columnWidths.forEachIndexed { column, width ->
                 Box(
                     modifier = Modifier
                         .width(width)
                         .fillMaxHeight()
                         .drawBehind {
+                            drawRect(colors.headerBackground)
                             if (column == selectedColumn) drawRect(colors.selection)
-                            drawLine(
-                                divider,
-                                Offset(size.width, 0f),
-                                Offset(size.width, size.height)
-                            )
+                            drawCellLines(divider)
                         }
                         .clickable { menus.open(GridMenuTarget.Column(column, LetterBarRow)) }
                         .testTag(CSV_GRID_COLUMN_LETTER_TAG + column),
@@ -294,6 +325,9 @@ private fun ColumnLetterBar(
                         TableDropdownMenu(onDismiss = menus.dismiss) { columnMenu(column, menus.dismiss) }
                     }
                 }
+            }
+            if (onAddColumn != null) {
+                AddColumnButton(onClick = onAddColumn, colors = colors, styles = styles)
             }
         }
     }
@@ -326,6 +360,7 @@ private fun CsvRowView(
     onCellLongPress: ((row: Int, column: Int) -> Unit)?,
     cellEditor: GridCellEditor?,
     menus: GridMenus,
+    onAddColumn: (() -> Unit)?,
 ) {
     val focusedColumn = cellEditor?.focusedCell?.takeIf { it.row == row }?.column
     val target = menus.target
@@ -339,16 +374,10 @@ private fun CsvRowView(
         modifier = Modifier
             .fillMaxWidth()
             .height(GridRowHeight)
-            .background(if (header) colors.headerBackground else Color.Transparent)
-            // Drawn over the children, because the gutter paints its own background.
-            .drawWithContent {
-                drawContent()
-                drawLine(divider, Offset(0f, size.height), Offset(size.width, size.height))
-            }
             .testTag(CSV_GRID_ROW_TAG + row),
     ) {
         if (header) {
-            CornerButton(gutterWidth = gutterWidth, divider = divider, menus = menus)
+            CornerButton(gutterWidth = gutterWidth, colors = colors, menus = menus)
         } else {
             Box(
                 modifier = Modifier
@@ -357,7 +386,7 @@ private fun CsvRowView(
                     .background(colors.headerBackground)
                     .drawBehind {
                         if (rowSelected) drawRect(selection)
-                        drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height))
+                        drawCellLines(divider)
                     }
                     .then(
                         if (menus.rowMenu != null) {
@@ -379,7 +408,7 @@ private fun CsvRowView(
                 }
             }
         }
-        Row(modifier = Modifier.horizontalScroll(horizontalScroll)) {
+        Row(modifier = Modifier.horizontalScroll(horizontalScroll, overscrollEffect = null)) {
             cells.forEachIndexed { column, value ->
                 val width = columnWidths.getOrElse(column) { ColumnMinWidth }
                 Box(
@@ -387,12 +416,9 @@ private fun CsvRowView(
                         .width(width)
                         .fillMaxHeight()
                         .drawBehind {
+                            if (header) drawRect(colors.headerBackground)
                             if (rowSelected || column == selectedColumn) drawRect(selection)
-                            drawLine(
-                                divider,
-                                Offset(size.width, 0f),
-                                Offset(size.width, size.height)
-                            )
+                            drawCellLines(divider)
                             if (column == focusedColumn) {
                                 val inset = FocusedBorderWidth.toPx() / 2
                                 drawRect(
@@ -454,6 +480,15 @@ private fun CsvRowView(
                     }
                 }
             }
+            if (onAddColumn != null) {
+                // Every row ends with a blank slot as wide as the button, so that all rows have the
+                // same width and the shared horizontal scroll reaches the button.
+                if (header) {
+                    AddColumnButton(onClick = onAddColumn, colors = colors, styles = styles)
+                } else {
+                    Spacer(modifier = Modifier.width(AddColumnSlotWidth))
+                }
+            }
         }
     }
 }
@@ -505,15 +540,14 @@ private fun FocusedCellField(editor: GridCellEditor, textStyle: TextStyle, curso
  * the header setting only, so that no row action can delete or replace the header row.
  */
 @Composable
-private fun CornerButton(gutterWidth: Dp, divider: Color, menus: GridMenus) {
+private fun CornerButton(gutterWidth: Dp, colors: CsvGridColors, menus: GridMenus) {
     val cornerMenu = menus.cornerMenu
     Box(
         modifier = Modifier
             .width(gutterWidth)
             .fillMaxHeight()
-            .drawBehind {
-                drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height))
-            }
+            .background(colors.headerBackground)
+            .drawBehind { drawCellLines(colors.divider) }
             .then(
                 if (cornerMenu != null) {
                     Modifier.clickable { menus.open(GridMenuTarget.Corner) }
@@ -535,6 +569,64 @@ private fun CornerButton(gutterWidth: Dp, divider: Color, menus: GridMenus) {
                 TableDropdownMenu(onDismiss = menus.dismiss) { cornerMenu(menus.dismiss) }
             }
         }
+    }
+}
+
+/**
+ * The bottom and end lines of one cell. Each cell draws its own lines rather than each row drawing
+ * one line across the screen, so that the table ends at its last column and the Add column button
+ * after it is outside the table, as the Add row button is. The end is on the left in a
+ * right-to-left layout, where the draw coordinates are not mirrored.
+ */
+private fun DrawScope.drawCellLines(divider: Color) {
+    drawLine(divider, Offset(0f, size.height), Offset(size.width, size.height))
+    val end = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width
+    drawLine(divider, Offset(end, 0f), Offset(end, size.height))
+}
+
+/** The "Add column" button, in a slot as wide as the blank slot that ends every data row. */
+@Composable
+private fun AddColumnButton(onClick: () -> Unit, colors: CsvGridColors, styles: CsvGridStyles) {
+    AddButton(
+        text = AddColumnLabel,
+        onClick = onClick,
+        colors = colors,
+        styles = styles,
+        modifier = Modifier
+            .width(AddColumnSlotWidth)
+            .fillMaxHeight()
+            .testTag(CSV_GRID_ADD_COLUMN_TAG),
+    )
+}
+
+/** A text button with a plus icon, in the grid's own style. */
+@Composable
+private fun AddButton(
+    text: String,
+    onClick: () -> Unit,
+    colors: CsvGridColors,
+    styles: CsvGridStyles,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = CellPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = IconPack.Medium.Thin.Outline.Plus,
+            contentDescription = null,
+            tint = colors.gutterText,
+            modifier = Modifier.size(AddIconSize),
+        )
+        Spacer(modifier = Modifier.width(AddIconSpacing))
+        BasicText(
+            text = text,
+            style = styles.addButton,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -597,6 +689,7 @@ private data class CsvGridStyles(
     val cell: TextStyle,
     val header: TextStyle,
     val gutter: TextStyle,
+    val addButton: TextStyle,
 )
 
 /** Built once per grid rather than once per visible row. */
@@ -613,6 +706,7 @@ private fun rememberCsvGridStyles(colors: CsvGridColors): CsvGridStyles {
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             ),
+            addButton = body.copy(color = colors.gutterText, fontWeight = FontWeight.Medium),
         )
     }
 }
@@ -666,6 +760,14 @@ const val CSV_GRID_MAX_COLUMNS = 1_000
 
 private val GridRowHeight = 40.dp
 
+/** Key of the Add row item, which must not equal a row index key. */
+private const val AddRowKey = "add_row"
+
+/** Holds "Add column" with its icon at the cell padding. */
+private val AddColumnSlotWidth = 136.dp
+private val AddIconSize = 20.dp
+private val AddIconSpacing = 4.dp
+
 /** [GridMenuTarget.Column.anchorRow] of a menu opened from the column letters. */
 private const val LetterBarRow = -1
 private val CellPadding = 8.dp
@@ -693,3 +795,5 @@ private const val CellDisplayMaxChars = 500
 
 // TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
 private const val CornerMenuDescription = "Header row options"
+private const val AddRowLabel = "Add row"
+private const val AddColumnLabel = "Add column"

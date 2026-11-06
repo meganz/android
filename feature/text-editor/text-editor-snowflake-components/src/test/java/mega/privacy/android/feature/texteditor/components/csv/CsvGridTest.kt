@@ -79,6 +79,9 @@ class CsvGridTest {
         composeRule.onNodeWithText("c").assertIsDisplayed()
     }
 
+    private var addedRows = 0
+    private var addedColumns = 0
+
     private fun setEditableGrid(vararg lines: String): CsvDocumentState {
         val state = CsvDocumentState(CsvFixtures.parse(lines.toList()))
         composeRule.setContent {
@@ -101,12 +104,15 @@ class CsvGridTest {
                     cornerMenu = { onDismiss ->
                         CsvCornerMenuContent(
                             firstRowIsHeader = state.firstRowIsHeader,
+                            enabled = state.canShowHeader,
                             onToggleHeaderRow = {
                                 onDismiss()
-                                state.firstRowIsHeader = !state.firstRowIsHeader
+                                state.headerRowEnabled = !state.headerRowEnabled
                             },
                         )
                     },
+                    onAddRow = { addedRows++ },
+                    onAddColumn = { addedColumns++ },
                     rowMenu = { row, onDismiss ->
                         CsvRowMenuContent(
                             editable = true,
@@ -181,7 +187,7 @@ class CsvGridTest {
     @Test
     fun `test that a table without a header row shows column letters that open the column menu`() {
         val state = setEditableGrid("name,amount", "Alice,10")
-        composeRule.runOnIdle { state.firstRowIsHeader = false }
+        composeRule.runOnIdle { state.headerRowEnabled = false }
 
         composeRule.onNodeWithText("B").performClick()
 
@@ -222,7 +228,7 @@ class CsvGridTest {
     @Test
     fun `test that the row menu disables delete when one row is left`() {
         val state = setEditableGrid("name,amount")
-        composeRule.runOnIdle { state.firstRowIsHeader = false }
+        composeRule.runOnIdle { state.headerRowEnabled = false }
 
         composeRule.onNodeWithTag(CSV_GRID_GUTTER_TAG + 0).performClick()
 
@@ -260,11 +266,66 @@ class CsvGridTest {
     @Test
     fun `test that the first row menu has no header toggle when the header is off`() {
         val state = setEditableGrid("name,amount", "Alice,10")
-        composeRule.runOnIdle { state.firstRowIsHeader = false }
+        composeRule.runOnIdle { state.headerRowEnabled = false }
 
         composeRule.onNodeWithTag(CSV_GRID_GUTTER_TAG + 0).performClick()
 
         composeRule.onNodeWithTag(CSV_ROW_MENU_ITEM_TAG + CsvRowAction.Copy.name).assertIsDisplayed()
         composeRule.onNodeWithTag(CSV_CORNER_MENU_HEADER_TOGGLE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that a one-row table can edit its cell and add a row`() {
+        val state = setEditableGrid("name")
+
+        composeRule.onNodeWithTag(CSV_GRID_COLUMN_LETTER_TAG + 0).assertIsDisplayed()
+        composeRule.onNodeWithText("name").performClick()
+        composeRule.onNodeWithTag(CSV_GRID_CELL_FIELD_TAG).assertIsDisplayed()
+
+        composeRule.onNodeWithTag(CSV_GRID_GUTTER_TAG + 0).performClick()
+        composeRule.onNodeWithTag(CSV_ROW_MENU_ITEM_TAG + CsvRowAction.InsertBelow.name)
+            .performClick()
+
+        assertThat(state.rowCount).isEqualTo(2)
+        assertThat(state.firstRowIsHeader).isTrue()
+        composeRule.onNodeWithTag(CSV_GRID_COLUMN_LETTER_TAG + 0).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the corner menu disables the header toggle for a one-row table`() {
+        setEditableGrid("name,amount")
+
+        composeRule.onNodeWithTag(CSV_GRID_CORNER_TAG).performClick()
+
+        composeRule.onNodeWithTag(CSV_CORNER_MENU_HEADER_TOGGLE_TAG).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `test that the add buttons call their handlers`() {
+        setEditableGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).performClick()
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).performClick()
+
+        assertThat(addedRows).isEqualTo(1)
+        assertThat(addedColumns).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the add column button is in the letter bar when the header is off`() {
+        val state = setEditableGrid("name,amount", "Alice,10")
+        composeRule.runOnIdle { state.headerRowEnabled = false }
+
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).performClick()
+
+        assertThat(addedColumns).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that a grid without add handlers shows no add buttons`() {
+        setGrid("name,amount", "Alice,10")
+
+        composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).assertDoesNotExist()
     }
 }

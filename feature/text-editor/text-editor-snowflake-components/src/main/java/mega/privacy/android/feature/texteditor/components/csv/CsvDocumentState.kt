@@ -30,7 +30,22 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
     var diagnostics: List<CsvDiagnostic> by mutableStateOf(initial.diagnostics)
         private set
 
-    override var firstRowIsHeader: Boolean by mutableStateOf(true)
+    /**
+     * The "First row is header" setting. Row 0 is shown as the header only when the table also
+     * has a row under it; see [firstRowIsHeader].
+     */
+    var headerRowEnabled: Boolean by mutableStateOf(true)
+
+    /**
+     * True when row 0 is shown as the header: the setting is on and the table has a row under it.
+     * A one-row table, such as a new file, shows its row as data, because a header row has no row
+     * menu to add rows from and is not edited with a tap.
+     */
+    override val firstRowIsHeader: Boolean
+        get() = headerRowEnabled && canShowHeader
+
+    /** False for a one-row table, because a header needs a row under it. */
+    val canShowHeader: Boolean get() = rowCount > 1
 
     override var contentGeneration: Int by mutableIntStateOf(0)
         private set
@@ -124,11 +139,27 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
     /** False for the last column, because the table always keeps one column. */
     val canDeleteColumn: Boolean get() = columnCount > 1
 
-    /** Inserts an empty row at [index], from 0 to [rowCount]. */
-    fun insertRow(index: Int) = applyStructuralEdit { it.withRowInserted(index) }
+    /**
+     * Inserts an empty row at [index], from 0 to [rowCount]. A row inserted above a first row that
+     * is shown as data turns the header setting off, because the new empty row would otherwise
+     * become the header and push the user's row down as data.
+     */
+    fun insertRow(index: Int) {
+        if (index == 0 && !firstRowIsHeader) headerRowEnabled = false
+        applyStructuralEdit { it.withRowInserted(index) }
+    }
 
     fun deleteRow(index: Int) {
         if (canDeleteRow) applyStructuralEdit { it.withRowDeleted(index) }
+    }
+
+    /**
+     * Inserts an empty row at [index], from 0 to [rowCount], and edits its first cell, so that the
+     * user can type into it.
+     */
+    fun insertRowAndEdit(index: Int) {
+        insertRow(index)
+        focusCell(CellRef(index, 0))
     }
 
     /** Inserts an empty column at [index], from 0 to [columnCount]. */

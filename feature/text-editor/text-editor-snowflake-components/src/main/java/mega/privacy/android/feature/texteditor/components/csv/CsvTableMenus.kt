@@ -99,14 +99,21 @@ fun CsvRowMenuContent(
 /**
  * The menu of the top-left corner, for [CsvGrid]'s `cornerMenu` slot. It holds the header setting
  * only; the header row has no row menu, so that it cannot be deleted or replaced by a row action.
+ *
+ * @param firstRowIsHeader true when row 0 is shown as the header
+ * @param enabled false when the table has one row, which cannot be shown as a header
  */
 @Composable
-fun CsvCornerMenuContent(firstRowIsHeader: Boolean, onToggleHeaderRow: () -> Unit) {
+fun CsvCornerMenuContent(
+    firstRowIsHeader: Boolean,
+    enabled: Boolean,
+    onToggleHeaderRow: () -> Unit,
+) {
     TableMenuItem(
         text = FirstRowIsHeaderLabel,
         onClick = onToggleHeaderRow,
         tag = CSV_CORNER_MENU_HEADER_TOGGLE_TAG,
-        enabled = true,
+        enabled = enabled,
         checked = firstRowIsHeader,
     )
 }

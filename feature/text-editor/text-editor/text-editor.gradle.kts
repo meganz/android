@@ -11,6 +11,11 @@ android {
         abortOnError = true
     }
     namespace = "mega.privacy.android.feature.texteditor"
+    testOptions {
+        unitTests {
+            targetSdk = 34
+        }
+    }
 
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
 }
@@ -42,6 +47,7 @@ dependencies {
     testImplementation(project(":core:analytics:analytics-test"))
     testImplementation(platform(testlib.junit5.bom))
     testImplementation(testlib.bundles.unit.test)
+    testImplementation(testlib.bundles.ui.test)
     testImplementation(testlib.bundles.junit5.api)
 
     // screenshot tests

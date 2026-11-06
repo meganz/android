@@ -88,6 +88,8 @@ class CsvGridScreenshotTest {
                     columnMenu = { _, _ -> },
                     rowMenu = { _, _ -> },
                     cornerMenu = {},
+                    onAddRow = {},
+                    onAddColumn = {},
                 )
             }
         }
@@ -100,7 +102,7 @@ class CsvGridScreenshotTest {
     fun GridWithoutHeader() {
         AndroidThemeForPreviews {
             val document = rememberDocument(lines)
-            remember(document) { document.firstRowIsHeader = false }
+            remember(document) { document.headerRowEnabled = false }
             Box(modifier = Modifier.height(280.dp)) {
                 CsvGrid(
                     document = document,
@@ -108,6 +110,28 @@ class CsvGridScreenshotTest {
                     columnMenu = { _, _ -> },
                     rowMenu = { _, _ -> },
                     cornerMenu = {},
+                    onAddRow = {},
+                    onAddColumn = {},
+                )
+            }
+        }
+    }
+
+    /** A narrow table in Edit mode shows Add column after its last column and Add row after its last row. */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun GridAddButtons() {
+        AndroidThemeForPreviews {
+            val document = rememberDocument(listOf("name,qty", "Pen,3"))
+            Box(modifier = Modifier.height(200.dp)) {
+                CsvGrid(
+                    document = document,
+                    lazyListState = rememberLazyListState(),
+                    cellEditor = document,
+                    cornerMenu = {},
+                    onAddRow = {},
+                    onAddColumn = {},
                 )
             }
         }

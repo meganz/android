@@ -538,6 +538,7 @@ internal class TextEditorComposeViewModelTest {
 
         assertThat(underTest.csvDocument?.rowCount).isEqualTo(1)
         assertThat(underTest.csvDocument?.rowCells(0)).containsExactly("")
+        assertThat(underTest.csvDocument?.firstRowIsHeader).isFalse()
     }
 
     @Test

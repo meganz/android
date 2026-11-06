@@ -38,13 +38,12 @@ class CsvColumnWidthsTest {
     }
 
     @Test
-    fun `test that measurementCandidates returns an empty list per column for a header only file`() {
+    fun `test that measurementCandidates measures the only row of a one-row file as data`() {
         val document = document("a,b,c")
 
         val candidates = CsvColumnWidths.measurementCandidates(document)
 
-        assertThat(candidates).hasSize(3)
-        assertThat(candidates.flatten()).isEmpty()
+        assertThat(candidates).containsExactly(listOf("a"), listOf("b"), listOf("c")).inOrder()
     }
 
     @Test

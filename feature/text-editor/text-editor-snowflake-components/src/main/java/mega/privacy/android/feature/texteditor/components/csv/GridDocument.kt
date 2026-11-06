@@ -11,7 +11,7 @@ interface GridDocument {
     val rowCount: Int
     val columnCount: Int
 
-    /** True when row 0 is a header row: it is shown bold and stays visible while scrolling. */
+    /** True when row 0 is shown as a header row: bold, and visible while the rows scroll. */
     val firstRowIsHeader: Boolean
 
     /**

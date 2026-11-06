@@ -99,7 +99,56 @@ class CsvDocumentStateTest {
 
     @Test
     fun `test that the first row is a header by default`() {
-        assertThat(stateOf("a,b").firstRowIsHeader).isTrue()
+        assertThat(stateOf("a,b", "1,2").firstRowIsHeader).isTrue()
+    }
+
+    @Test
+    fun `test that a one-row table shows no header while the setting is on`() {
+        val underTest = stateOf("a,b")
+
+        assertThat(underTest.headerRowEnabled).isTrue()
+        assertThat(underTest.canShowHeader).isFalse()
+        assertThat(underTest.firstRowIsHeader).isFalse()
+    }
+
+    @Test
+    fun `test that inserting a second row shows the first row as the header`() {
+        val underTest = stateOf("a,b")
+
+        underTest.insertRow(1)
+
+        assertThat(underTest.firstRowIsHeader).isTrue()
+    }
+
+    @Test
+    fun `test that inserting above a one-row table keeps the user's row as data`() {
+        val underTest = stateOf("name,amount")
+
+        underTest.insertRow(0)
+
+        assertThat(underTest.firstRowIsHeader).isFalse()
+        assertThat(underTest.headerRowEnabled).isFalse()
+        assertThat(underTest.rowCells(1)).containsExactly("name", "amount").inOrder()
+    }
+
+    @Test
+    fun `test that inserting above a shown header row keeps the header setting`() {
+        val underTest = stateOf("a,b", "1,2")
+
+        underTest.insertRow(0)
+
+        assertThat(underTest.headerRowEnabled).isTrue()
+        assertThat(underTest.firstRowIsHeader).isTrue()
+    }
+
+    @Test
+    fun `test that deleting the last data row shows the header row as data`() {
+        val underTest = stateOf("a,b", "1,2")
+
+        underTest.deleteRow(1)
+
+        assertThat(underTest.firstRowIsHeader).isFalse()
+        assertThat(underTest.headerRowEnabled).isTrue()
     }
 
     private fun CsvDocumentState.type(cell: CellRef, text: String) {
@@ -344,6 +393,38 @@ class CsvDocumentStateTest {
 
         assertThat(underTest.document.rowStartLines).containsExactly(0, 1, 1, 2, 2).inOrder()
         assertThat(underTest.rowForLine(2)).isEqualTo(4)
+    }
+
+    @Test
+    fun `test that insertRowAndEdit at the end adds an empty last row and edits its first cell`() {
+        val underTest = stateOf("a,b", "1,2")
+
+        underTest.insertRowAndEdit(2)
+
+        assertThat(underTest.rowCount).isEqualTo(3)
+        assertThat(underTest.rowCells(2)).containsExactly("", "").inOrder()
+        assertThat(underTest.focusedCell).isEqualTo(CellRef(2, 0))
+    }
+
+    @Test
+    fun `test that insertRowAndEdit between rows edits the new row and keeps the rows below`() {
+        val underTest = stateOf("a,b", "1,2", "3,4")
+
+        underTest.insertRowAndEdit(1)
+
+        assertThat(underTest.focusedCell).isEqualTo(CellRef(1, 0))
+        assertThat(underTest.rowCells(2)).containsExactly("1", "2").inOrder()
+    }
+
+    @Test
+    fun `test that undo removes a row inserted for editing in one step`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.insertRowAndEdit(2)
+
+        underTest.undo()
+
+        assertThat(underTest.rowCount).isEqualTo(2)
+        assertThat(underTest.focusedCell).isNull()
     }
 
     @Test
