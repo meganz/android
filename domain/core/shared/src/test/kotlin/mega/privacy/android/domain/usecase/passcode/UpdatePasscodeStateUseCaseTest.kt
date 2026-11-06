@@ -39,7 +39,7 @@ internal class UpdatePasscodeStateUseCaseTest {
                 on { getLastPausedTime() }.thenReturn(33L)
             }
 
-            underTest(34L)
+            underTest(currentTime = 34L, isColdStart = false)
 
             verify(passcodeRepository).setLocked(true)
         }
@@ -53,7 +53,7 @@ internal class UpdatePasscodeStateUseCaseTest {
             on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(false))
         }
 
-        underTest(12L)
+        underTest(currentTime = 12L, isColdStart = true)
 
         verify(passcodeRepository, never()).setLocked(any())
     }
@@ -73,7 +73,7 @@ internal class UpdatePasscodeStateUseCaseTest {
                 on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(false))
             }
 
-            underTest.invoke(resumedTime)
+            underTest.invoke(currentTime = resumedTime, isColdStart = false)
 
             verify(passcodeRepository).setLocked(true)
         }
@@ -92,13 +92,13 @@ internal class UpdatePasscodeStateUseCaseTest {
             on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(false))
         }
 
-        underTest.invoke(resumedTime)
+        underTest.invoke(currentTime = resumedTime, isColdStart = false)
 
         verify(passcodeRepository, never()).setLocked(any())
     }
 
     @Test
-    internal fun `test that locked state is not set to true if last paused time is null`() =
+    internal fun `test that state is not set to locked when last paused time is null and it is not a cold start`() =
         runTest {
             Mockito.clearInvocations(passcodeRepository)
             val timeout = 800L
@@ -112,7 +112,7 @@ internal class UpdatePasscodeStateUseCaseTest {
                 on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(false))
             }
 
-            underTest.invoke(resumedTime)
+            underTest.invoke(currentTime = resumedTime, isColdStart = false)
 
             verify(passcodeRepository, never()).setLocked(true)
         }
@@ -131,9 +131,61 @@ internal class UpdatePasscodeStateUseCaseTest {
                 on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(true))
             }
 
-            underTest.invoke(resumedTime)
+            underTest.invoke(currentTime = resumedTime, isColdStart = false)
 
             verify(passcodeRepository, never()).setLocked(true)
         }
 
+    @Test
+    internal fun `test that state is set to locked when timeout is immediate and the last stop was a configuration change on a cold start`() =
+        runTest {
+            Mockito.clearInvocations(passcodeRepository)
+
+            passcodeRepository.stub {
+                on { monitorPasscodeTimeOut() }.thenReturn(hotFlow(PasscodeTimeout.Immediate))
+                on { monitorIsPasscodeEnabled() }.thenReturn(hotFlow(true))
+                on { getLastPausedTime() }.thenReturn(1L)
+                on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(true))
+            }
+
+            underTest.invoke(currentTime = 2L, isColdStart = true)
+
+            verify(passcodeRepository).setLocked(true)
+        }
+
+    @Test
+    internal fun `test that state is set to locked when last paused time is null on a cold start`() =
+        runTest {
+            Mockito.clearInvocations(passcodeRepository)
+
+            passcodeRepository.stub {
+                on { monitorPasscodeTimeOut() }.thenReturn(hotFlow(PasscodeTimeout.TimeSpan(800L)))
+                on { monitorIsPasscodeEnabled() }.thenReturn(hotFlow(true))
+                on { getLastPausedTime() }.thenReturn(null)
+                on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(false))
+            }
+
+            underTest.invoke(currentTime = 1L, isColdStart = true)
+
+            verify(passcodeRepository).setLocked(true)
+        }
+
+    @Test
+    internal fun `test that state is not set to locked when the elapsed time is shorter than the timeout on a cold start`() =
+        runTest {
+            Mockito.clearInvocations(passcodeRepository)
+            val timeout = 800L
+            val lastLockedTime = 1L
+
+            passcodeRepository.stub {
+                on { monitorPasscodeTimeOut() }.thenReturn(hotFlow(PasscodeTimeout.TimeSpan(timeout)))
+                on { monitorIsPasscodeEnabled() }.thenReturn(hotFlow(true))
+                on { getLastPausedTime() }.thenReturn(lastLockedTime)
+                on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(false))
+            }
+
+            underTest.invoke(currentTime = lastLockedTime + timeout - 1, isColdStart = true)
+
+            verify(passcodeRepository, never()).setLocked(any())
+        }
 }

@@ -6,6 +6,7 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.passcode.SetAppPausedTimeUseCase
 import mega.privacy.android.domain.usecase.passcode.UpdatePasscodeStateUseCase
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,11 +23,17 @@ class PasscodeLifeCycleObserver @Inject constructor(
     @ApplicationScope private val scope: dagger.Lazy<CoroutineScope>,
 ) : PasscodeProcessLifeCycleObserver {
 
+    private val isFirstStart = AtomicBoolean(true)
+
     override fun onStart(data: PasscodeProcessLifeCycleEventData) {
+        // Read `isFirstStart` before `launch` so that each `onStart` call keeps its own
+        // `isColdStart` value, even if the coroutines run in a different order.
+        val isColdStart = isFirstStart.getAndSet(false)
         scope.get().launch {
-            Timber.d("App started")
+            Timber.d("App started, cold start: $isColdStart")
             updatePasscodeStateUseCase.get()(
-                currentTime = System.currentTimeMillis()
+                currentTime = System.currentTimeMillis(),
+                isColdStart = isColdStart,
             )
         }
     }

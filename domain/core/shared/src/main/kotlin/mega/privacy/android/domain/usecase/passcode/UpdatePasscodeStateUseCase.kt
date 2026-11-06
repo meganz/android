@@ -18,18 +18,21 @@ class UpdatePasscodeStateUseCase @Inject constructor(
      * Invoke
      *
      * @param currentTime
+     * @param isColdStart true for the first start of the process. The configuration change status
+     * is valid only within one process, so a cold start ignores it. On a cold start, a null last
+     * paused time also locks, because the process ended in the foreground.
      */
-    suspend operator fun invoke(currentTime: Long) {
+    suspend operator fun invoke(currentTime: Long, isColdStart: Boolean) {
         if (passcodeRepository.monitorIsPasscodeEnabled().firstOrNull() != true) return
         val isConfigurationChanged = passcodeRepository.monitorConfigurationChangedStatus().first()
 
         when (val timeOut = passcodeRepository.monitorPasscodeTimeOut().firstOrNull()) {
             PasscodeTimeout.Immediate -> {
-                if (!isConfigurationChanged) passcodeRepository.setLocked(true)
+                if (isColdStart || !isConfigurationChanged) passcodeRepository.setLocked(true)
             }
 
             is PasscodeTimeout.TimeSpan -> {
-                checkTimeSpan(currentTime, timeOut.milliseconds)
+                checkTimeSpan(currentTime, timeOut.milliseconds, isColdStart)
             }
 
             null -> return
@@ -41,20 +44,32 @@ class UpdatePasscodeStateUseCase @Inject constructor(
     private suspend fun checkTimeSpan(
         currentTime: Long,
         timeOutMilliseconds: Long,
+        isColdStart: Boolean,
     ) {
         if (shouldLock(
                 passcodeRepository.getLastPausedTime(),
                 currentTime,
-                timeOutMilliseconds
+                timeOutMilliseconds,
+                isColdStart,
             )
         ) passcodeRepository.setLocked(
             true
         )
     }
 
+    /**
+     * Returns true if the passcode must lock. On a warm start, a null [lastPaused] can mean that
+     * `onStop` has not stored the paused time yet, so the function does not lock. On a cold start,
+     * a null [lastPaused] means that the process ended in the foreground, so the function locks.
+     */
     private fun shouldLock(
         lastPaused: Long?,
         currentTime: Long,
         timeOutMilliseconds: Long,
-    ) = lastPaused != null && currentTime - lastPaused >= timeOutMilliseconds
+        isColdStart: Boolean,
+    ) = if (lastPaused == null) {
+        isColdStart
+    } else {
+        currentTime - lastPaused >= timeOutMilliseconds
+    }
 }
