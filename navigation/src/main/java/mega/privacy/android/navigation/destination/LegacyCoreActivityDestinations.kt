@@ -5,6 +5,7 @@ import androidx.annotation.Keep
 import androidx.navigation3.runtime.NavKey
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeContentUri
@@ -441,12 +442,20 @@ data class ExternalImageViewerNavKey(
     override fun toString() = "ExternalImageViewerNavKey(mimeType=$mimeType)"
 }
 
+/**
+ * Opens the legacy image viewer.
+ *
+ * @property nodeIds the IDs of the nodes that the image viewer pages through. This field is not
+ * serialized, because the list has no size limit and the saved back stack goes through a Binder
+ * transaction, which can fail with `TransactionTooLargeException`. The entry reads the list once
+ * and then removes the key, so a key restored from saved state has no list.
+ */
 @Serializable
 data class LegacyImageViewerNavKey(
     val nodeHandle: Long,
     val parentNodeHandle: Long,
     val nodeSourceType: Int? = null,
-    val nodeIds: List<Long>? = null,
+    @Transient val nodeIds: List<Long>? = null,
     val isInShare: Boolean = false,
     val url: String? = null,
     val bucketId: String? = null,
