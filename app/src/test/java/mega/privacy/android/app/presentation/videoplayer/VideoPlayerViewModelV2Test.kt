@@ -170,6 +170,9 @@ import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.RUBBISH_BIN_ADA
 import mega.privacy.mobile.analytics.event.LockButtonPressedEvent
 import mega.privacy.mobile.analytics.event.OffOptionForHideSubtitlePressedEvent
 import mega.privacy.mobile.analytics.event.UnlockButtonPressedEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerOpenedWithShuffleOnEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerShuffleDisabledEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerShuffleEnabledEvent
 import mega.privacy.mobile.analytics.event.VideoPlaybackAviStartedEvent
 import mega.privacy.mobile.analytics.event.VideoPlaybackMkvStartedEvent
 import mega.privacy.mobile.analytics.event.VideoPlaybackMovStartedEvent
@@ -616,6 +619,55 @@ class VideoPlayerViewModelV2Test {
             assertThat(awaitItem().isShuffleEnabled).isTrue()
             cancelAndConsumeRemainingEvents()
         }
+    }
+
+    @Test
+    fun `test that toggleShuffleEnabled reports turning shuffle on and off`() = runTest {
+        initViewModel()
+
+        underTest.toggleShuffleEnabled()
+        underTest.toggleShuffleEnabled()
+
+        assertThat(analyticsExtension.events)
+            .containsAtLeast(VideoPlayerShuffleEnabledEvent, VideoPlayerShuffleDisabledEvent)
+            .inOrder()
+    }
+
+    @Test
+    fun `test that opening the player with the saved shuffle state on is reported`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+        whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
+
+        initViewModel()
+        testScheduler.advanceUntilIdle()
+
+        assertThat(analyticsExtension.events).contains(VideoPlayerOpenedWithShuffleOnEvent)
+    }
+
+    @Test
+    fun `test that opening the player with the saved shuffle state off reports nothing`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+            whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(false))
+
+            initViewModel()
+            testScheduler.advanceUntilIdle()
+
+            assertThat(analyticsExtension.events)
+                .doesNotContain(VideoPlayerOpenedWithShuffleOnEvent)
+        }
+
+    @Test
+    fun `test that nothing is reported while the feature flag is off`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(false)
+        // On, so only the flag can stop the report.
+        whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
+
+        initViewModel()
+        testScheduler.advanceUntilIdle()
+
+        assertThat(analyticsExtension.events)
+            .doesNotContain(VideoPlayerOpenedWithShuffleOnEvent)
     }
 
     @Test

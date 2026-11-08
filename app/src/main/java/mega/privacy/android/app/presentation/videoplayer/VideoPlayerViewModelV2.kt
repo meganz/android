@@ -210,6 +210,9 @@ import mega.privacy.mobile.analytics.event.VideoPlaybackMovStartedEvent
 import mega.privacy.mobile.analytics.event.VideoPlaybackMp4StartedEvent
 import mega.privacy.mobile.analytics.event.VideoPlaybackOtherStartedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerIsActivatedEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerOpenedWithShuffleOnEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerShuffleDisabledEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerShuffleEnabledEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import timber.log.Timber
 import java.io.File
@@ -559,6 +562,9 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         val enabled = uiState.updateAndGet {
             it.copy(isShuffleEnabled = !it.isShuffleEnabled)
         }.isShuffleEnabled
+        Analytics.tracker.trackEvent(
+            if (enabled) VideoPlayerShuffleEnabledEvent else VideoPlayerShuffleDisabledEvent
+        )
         applyShuffleToPlayer(enabled)
         val previousSave = saveShuffleJob
         saveShuffleJob = applicationScope.launch {
@@ -664,7 +670,10 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             .onSuccess { enabled ->
                 uiState.update { it.copy(isShuffleEnabled = enabled) }
                 // The player applies it on its next timeline change, which the queue build is.
-                if (enabled) applyShuffleToPlayer(enabled = true)
+                if (enabled) {
+                    Analytics.tracker.trackEvent(VideoPlayerOpenedWithShuffleOnEvent)
+                    applyShuffleToPlayer(enabled = true)
+                }
             }
             .onFailure { Timber.e(it, "Failed to read the saved video shuffle state") }
     }
