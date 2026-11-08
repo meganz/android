@@ -88,7 +88,6 @@ import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.OFFER
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.PRIVACY_SUITE_HEADER
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.PRIVACY_SUITE_ITEM
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.TOOLBAR
-import mega.privacy.android.app.presentation.logout.LogoutConfirmationDialogM3NavKey
 import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
 import mega.privacy.android.feature.payment.components.OfferBanner
 import mega.privacy.android.feature.payment.components.rememberOfferExpired
@@ -99,6 +98,7 @@ import mega.privacy.android.navigation.contract.NavDrawerItem
 import mega.privacy.android.navigation.destination.MyAccountNavKey
 import mega.privacy.android.navigation.destination.NotificationsNavKey
 import mega.privacy.android.navigation.destination.SubscriptionOfferNavKey
+import mega.privacy.android.navigation.destination.LogoutConfirmationDialogM3NavKey
 import mega.privacy.android.navigation.destination.TestPasswordNavKey
 import mega.privacy.android.navigation.payment.SubscriptionOfferSource
 import mega.privacy.android.shared.original.core.ui.utils.composeLet

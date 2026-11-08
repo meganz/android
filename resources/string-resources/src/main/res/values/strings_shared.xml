@@ -4906,4 +4906,8 @@
     <string name="edit_profile_same_email_error">This is your existing email address.</string>
     <!-- Edit profile screen: error below the email address field of the change email address dialog when the new email address does not have a valid format -->
     <string name="edit_profile_invalid_email_error">Invalid email address</string>
+    <!-- Header of the section on the Settings screen that lists the settings of each app feature, for example Appearance, Camera uploads and Security -->
+    <string name="settings_section_features">Features</string>
+    <!-- Title of the Security settings screen, and of the row on the Settings screen that opens it. The screen has the security settings, for example the passcode lock and the recovery key -->
+    <string name="settings_section_security">Security</string>
 </resources>

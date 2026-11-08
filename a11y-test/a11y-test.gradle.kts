@@ -30,6 +30,7 @@ dependencies {
     // the modules that own them and the modules declaring their UI-state types are compile-time
     // dependencies until each of those screens is swept by its own module.
     androidTestImplementation(project(":feature:settings"))
+    androidTestImplementation(project(":core:navigation-contract"))
     androidTestImplementation(project(":feature:transfers:transfers"))
     androidTestImplementation(project(":feature:payment:payment-snowflake-components"))
     androidTestImplementation(project(":domain:core:common"))
@@ -37,5 +38,6 @@ dependencies {
     androidTestImplementation(project(":resources:string-resources"))
     androidTestImplementation(lib.mega.core.ui)
     androidTestImplementation(lib.kotlinx.collections.immutable)
+    androidTestImplementation(lib.compose.state.events)
     androidTestImplementation(testlib.truth)
 }

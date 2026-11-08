@@ -5,11 +5,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import kotlinx.serialization.Serializable
 import mega.privacy.android.navigation.contract.transparent.transparentMetadata
-
-@Serializable
-data object LogoutConfirmationDialogM3NavKey : NavKey
+import mega.privacy.android.navigation.destination.LogoutConfirmationDialogM3NavKey
 
 fun EntryProviderScope<NavKey>.logoutConfirmationDialogDestination(
     navigateBack: () -> Unit,
