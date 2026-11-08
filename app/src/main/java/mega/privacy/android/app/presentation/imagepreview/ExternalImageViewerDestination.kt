@@ -56,7 +56,7 @@ private fun ExternalImageViewerRoute(
     val context = LocalContext.current
     val externalImageViewModel =
         hiltViewModel<ExternalImageViewerViewModel, ExternalImageViewerViewModel.Factory>(
-            creationCallback = { it.create(key.localFilePath) }
+            creationCallback = { it.create(key) }
         )
     val entryViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current)
     val imagePreviewViewModelStoreOwner = remember(entryViewModelStoreOwner) {
@@ -95,7 +95,7 @@ private fun ExternalImageViewerRoute(
             onUploadToCloudDrive = {
                 // The upload reads the copy, because the read grant of the original uri can be
                 // removed before the upload completes.
-                externalImageViewModel.onUploadStarted()
+                externalImageViewModel.onSaveToCloudDrive()
                 navigationHandler.navigate(ShareFilesToMegaNavKey(listOf(UriPath(key.copyUri))))
                 // The navigation handler queues the upload while the user is logged out, but it
                 // shows login only when the back stack is empty. Login must be pushed here, so
