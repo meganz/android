@@ -977,29 +977,39 @@ class MyAccountViewModel @Inject constructor(
      * @param newEmail
      * @return
      */
-    fun changeEmail(context: Context, newEmail: String): String? {
-        return when {
-            newEmail == getEmail() -> context.getString(R.string.mail_same_as_old)
-            !EMAIL_ADDRESS.matcher(newEmail)
-                .matches() -> context.getString(R.string.error_invalid_email)
-
-            is2FaEnabled -> {
+    fun changeEmail(context: Context, newEmail: String): String? =
+        when (val result = requestEmailChange(newEmail)) {
+            ChangeEmailRequestResult.SameAsCurrentEmail -> context.getString(R.string.mail_same_as_old)
+            ChangeEmailRequestResult.InvalidEmail -> context.getString(R.string.error_invalid_email)
+            is ChangeEmailRequestResult.Requires2FA -> {
                 context.startActivity(
                     Intent(context, VerifyTwoFactorActivity::class.java)
                         .putExtra(VerifyTwoFactorActivity.KEY_VERIFY_TYPE, CHANGE_MAIL_2FA)
-                        .putExtra(VerifyTwoFactorActivity.KEY_NEW_EMAIL, newEmail)
+                        .putExtra(VerifyTwoFactorActivity.KEY_NEW_EMAIL, result.newEmail)
                 )
 
                 CHECKING_2FA
             }
 
-            else -> {
-                viewModelScope.launch {
-                    val changeEmailResult = runCatching { changeEmailUseCase(newEmail) }
-                    _state.update { it.copy(changeEmailResult = changeEmailResult) }
-                }
-                null
+            ChangeEmailRequestResult.Started -> null
+        }
+
+    /**
+     * Validates the new email and, if 2FA is not enabled, starts the request to change the email
+     *
+     * @param newEmail
+     * @return [ChangeEmailRequestResult]
+     */
+    fun requestEmailChange(newEmail: String): ChangeEmailRequestResult = when {
+        newEmail == getEmail() -> ChangeEmailRequestResult.SameAsCurrentEmail
+        !EMAIL_ADDRESS.matcher(newEmail).matches() -> ChangeEmailRequestResult.InvalidEmail
+        is2FaEnabled -> ChangeEmailRequestResult.Requires2FA(newEmail)
+        else -> {
+            viewModelScope.launch {
+                val changeEmailResult = runCatching { changeEmailUseCase(newEmail) }
+                _state.update { it.copy(changeEmailResult = changeEmailResult) }
             }
+            ChangeEmailRequestResult.Started
         }
     }
 

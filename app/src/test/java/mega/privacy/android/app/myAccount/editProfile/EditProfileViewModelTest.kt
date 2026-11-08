@@ -10,16 +10,24 @@ import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.extensions.withCoroutineExceptions
+import mega.privacy.android.app.presentation.editProfile.EditProfileDialog
 import mega.privacy.android.app.presentation.editProfile.EditProfileViewModel
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.AccountType
+import mega.privacy.android.domain.entity.UserAccount
+import mega.privacy.android.domain.entity.contacts.OnlineStatus
+import mega.privacy.android.domain.entity.contacts.UserChatStatus
 import mega.privacy.android.domain.entity.user.UserChanges
 import mega.privacy.android.domain.exception.MegaException
+import mega.privacy.android.domain.usecase.GetAccountDetailsUseCase
 import mega.privacy.android.domain.usecase.GetMyAvatarColorUseCase
 import mega.privacy.android.domain.usecase.MonitorMyAvatarFile
 import mega.privacy.android.domain.usecase.MonitorUserUpdates
 import mega.privacy.android.domain.usecase.avatar.GetMyAvatarFileUseCase
+import mega.privacy.android.domain.usecase.chat.GetCurrentUserStatusUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserFirstName
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserLastName
+import mega.privacy.android.domain.usecase.contact.MonitorMyChatOnlineStatusUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.offline.HasOfflineFilesUseCase
 import mega.privacy.android.domain.usecase.transfers.OngoingTransfersExistUseCase
@@ -33,6 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.whenever
 import java.io.File
@@ -57,6 +66,10 @@ internal class EditProfileViewModelTest {
     private val getCurrentUserLastName: GetCurrentUserLastName = mock()
     private lateinit var userUpdates: Channel<UserChanges>
     private val monitorUserUpdates: MonitorUserUpdates = mock()
+    private val getAccountDetailsUseCase = mock<GetAccountDetailsUseCase>()
+    private val getCurrentUserStatusUseCase = mock<GetCurrentUserStatusUseCase>()
+    private val monitorMyChatOnlineStatusUseCase = mock<MonitorMyChatOnlineStatusUseCase>()
+    private lateinit var myChatOnlineStatus: MutableSharedFlow<OnlineStatus>
 
     @BeforeEach
     fun setUp() {
@@ -80,6 +93,32 @@ internal class EditProfileViewModelTest {
         // Set up monitorUserUpdates mock
         userUpdates = Channel()
         whenever(monitorUserUpdates()).thenReturn(userUpdates.consumeAsFlow())
+        reset(getAccountDetailsUseCase, getCurrentUserStatusUseCase, monitorMyChatOnlineStatusUseCase)
+        stubAccount()
+        getCurrentUserStatusUseCase.stub {
+            onBlocking { invoke() }.doReturn(UserChatStatus.Invalid)
+        }
+        myChatOnlineStatus = MutableSharedFlow()
+        whenever(monitorMyChatOnlineStatusUseCase()).thenReturn(myChatOnlineStatus)
+    }
+
+    private fun stubAccount(
+        isBusinessAccount: Boolean = false,
+        isMasterBusinessAccount: Boolean = false,
+        accountType: AccountType = AccountType.FREE,
+    ) {
+        getAccountDetailsUseCase.stub {
+            onBlocking { invoke(false) }.doReturn(
+                UserAccount(
+                    userId = null,
+                    email = "email@example.com",
+                    fullName = null,
+                    isBusinessAccount = isBusinessAccount,
+                    isMasterBusinessAccount = isMasterBusinessAccount,
+                    accountTypeIdentifier = accountType,
+                )
+            )
+        }
     }
 
     private fun createViewModel(
@@ -109,6 +148,9 @@ internal class EditProfileViewModelTest {
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
             ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            getAccountDetailsUseCase = getAccountDetailsUseCase,
+            getCurrentUserStatusUseCase = getCurrentUserStatusUseCase,
+            monitorMyChatOnlineStatusUseCase = monitorMyChatOnlineStatusUseCase,
         )
     }
 
@@ -241,6 +283,9 @@ internal class EditProfileViewModelTest {
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
             ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            getAccountDetailsUseCase = getAccountDetailsUseCase,
+            getCurrentUserStatusUseCase = getCurrentUserStatusUseCase,
+            monitorMyChatOnlineStatusUseCase = monitorMyChatOnlineStatusUseCase,
         )
 
         val result = testViewModel.getFirstName()
@@ -277,6 +322,9 @@ internal class EditProfileViewModelTest {
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
             ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            getAccountDetailsUseCase = getAccountDetailsUseCase,
+            getCurrentUserStatusUseCase = getCurrentUserStatusUseCase,
+            monitorMyChatOnlineStatusUseCase = monitorMyChatOnlineStatusUseCase,
         )
 
         val result = testViewModel.getFirstName()
@@ -311,6 +359,9 @@ internal class EditProfileViewModelTest {
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
             ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            getAccountDetailsUseCase = getAccountDetailsUseCase,
+            getCurrentUserStatusUseCase = getCurrentUserStatusUseCase,
+            monitorMyChatOnlineStatusUseCase = monitorMyChatOnlineStatusUseCase,
         )
 
         val result = testViewModel.getFirstName()
@@ -346,6 +397,9 @@ internal class EditProfileViewModelTest {
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
             ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            getAccountDetailsUseCase = getAccountDetailsUseCase,
+            getCurrentUserStatusUseCase = getCurrentUserStatusUseCase,
+            monitorMyChatOnlineStatusUseCase = monitorMyChatOnlineStatusUseCase,
         )
 
         val result = testViewModel.getFirstName()
@@ -385,11 +439,97 @@ internal class EditProfileViewModelTest {
             hasOfflineFilesUseCase = hasOfflineFilesUseCase,
             ongoingTransfersExistUseCase = ongoingTransfersExistUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            getAccountDetailsUseCase = getAccountDetailsUseCase,
+            getCurrentUserStatusUseCase = getCurrentUserStatusUseCase,
+            monitorMyChatOnlineStatusUseCase = monitorMyChatOnlineStatusUseCase,
         )
 
         val result = testViewModel.getFirstName()
 
         assertThat(result).isEqualTo(unicodeFirstName)
+    }
+
+    @Test
+    internal fun `test that canEditNameAndEmail is false when the account is a business sub-user`() =
+        runTest {
+            stubAccount(isBusinessAccount = true, accountType = AccountType.BUSINESS)
+
+            createViewModel().state.test {
+                assertThat(awaitItem().canEditNameAndEmail).isFalse()
+            }
+        }
+
+    @Test
+    internal fun `test that canEditNameAndEmail is true when the account is a business administrator`() =
+        runTest {
+            stubAccount(
+                isBusinessAccount = true,
+                isMasterBusinessAccount = true,
+                accountType = AccountType.BUSINESS,
+            )
+
+            createViewModel().state.test {
+                assertThat(awaitItem().canEditNameAndEmail).isTrue()
+            }
+        }
+
+    @Test
+    internal fun `test that canEditNameAndEmail is true when the account is a pro flexi account`() =
+        runTest {
+            stubAccount(isBusinessAccount = true, accountType = AccountType.PRO_FLEXI)
+
+            createViewModel().state.test {
+                assertThat(awaitItem().canEditNameAndEmail).isTrue()
+            }
+        }
+
+    @Test
+    internal fun `test that canEditNameAndEmail is true when getAccountDetailsUseCase fails`() =
+        runTest {
+            getAccountDetailsUseCase.stub {
+                onBlocking { invoke(false) }.thenAnswer { throw MegaException(1, "error") }
+            }
+
+            createViewModel().state.test {
+                assertThat(awaitItem().canEditNameAndEmail).isTrue()
+            }
+        }
+
+    @Test
+    internal fun `test that userChatStatus is set from getCurrentUserStatusUseCase`() = runTest {
+        getCurrentUserStatusUseCase.stub {
+            onBlocking { invoke() }.doReturn(UserChatStatus.Busy)
+        }
+
+        createViewModel().state.test {
+            assertThat(awaitItem().userChatStatus).isEqualTo(UserChatStatus.Busy)
+        }
+    }
+
+    @Test
+    internal fun `test that userChatStatus is updated when monitorMyChatOnlineStatusUseCase emits`() =
+        runTest {
+            val testViewModel = createViewModel()
+
+            myChatOnlineStatus.emit(
+                OnlineStatus(userHandle = 1L, status = UserChatStatus.Away, inProgress = false)
+            )
+
+            testViewModel.state.test {
+                assertThat(awaitItem().userChatStatus).isEqualTo(UserChatStatus.Away)
+            }
+        }
+
+    @Test
+    internal fun `test that showDialog sets the dialog and dismissDialog clears it`() = runTest {
+        val testViewModel = createViewModel()
+
+        testViewModel.showDialog(EditProfileDialog.RemovePhoneNumber(isModify = true))
+        assertThat(testViewModel.state.value.dialog)
+            .isEqualTo(EditProfileDialog.RemovePhoneNumber(isModify = true))
+
+        testViewModel.dismissDialog()
+        assertThat(testViewModel.state.value.dialog).isNull()
     }
 
     @Test

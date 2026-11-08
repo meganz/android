@@ -10,14 +10,18 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.user.UserChanges
 import mega.privacy.android.domain.qualifier.IoDispatcher
+import mega.privacy.android.domain.usecase.GetAccountDetailsUseCase
 import mega.privacy.android.domain.usecase.GetMyAvatarColorUseCase
 import mega.privacy.android.domain.usecase.MonitorMyAvatarFile
 import mega.privacy.android.domain.usecase.MonitorUserUpdates
 import mega.privacy.android.domain.usecase.avatar.GetMyAvatarFileUseCase
+import mega.privacy.android.domain.usecase.chat.GetCurrentUserStatusUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserFirstName
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserLastName
+import mega.privacy.android.domain.usecase.contact.MonitorMyChatOnlineStatusUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.offline.HasOfflineFilesUseCase
 import mega.privacy.android.domain.usecase.transfers.OngoingTransfersExistUseCase
@@ -41,6 +45,9 @@ class EditProfileViewModel @Inject constructor(
     private val hasOfflineFilesUseCase: HasOfflineFilesUseCase,
     private val ongoingTransfersExistUseCase: OngoingTransfersExistUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val getAccountDetailsUseCase: GetAccountDetailsUseCase,
+    private val getCurrentUserStatusUseCase: GetCurrentUserStatusUseCase,
+    private val monitorMyChatOnlineStatusUseCase: MonitorMyChatOnlineStatusUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditProfileState())
 
@@ -71,11 +78,53 @@ class EditProfileViewModel @Inject constructor(
                     }
                 }
         }
+        viewModelScope.launch {
+            monitorMyChatOnlineStatusUseCase()
+                .catch { Timber.w("Exception monitoring my chat online status: $it") }
+                .collect { onlineStatus ->
+                    _state.update { it.copy(userChatStatus = onlineStatus.status) }
+                }
+        }
         getUserFistName(false)
         getUserLastName(false)
         checkOfflineFiles()
         checkOngoingTransfers()
         checkCloudExplorerEnabled()
+        checkCanEditNameAndEmail()
+        getUserChatStatus()
+    }
+
+    private fun checkCanEditNameAndEmail() = viewModelScope.launch {
+        runCatching { getAccountDetailsUseCase(forceRefresh = false) }
+            .onSuccess { account ->
+                val isBusinessSubUser = account.isBusinessAccount
+                        && account.accountTypeIdentifier == AccountType.BUSINESS
+                        && !account.isMasterBusinessAccount
+                _state.update { it.copy(canEditNameAndEmail = !isBusinessSubUser) }
+            }
+            .onFailure { Timber.w("Exception getting account details.", it) }
+    }
+
+    private fun getUserChatStatus() = viewModelScope.launch {
+        runCatching { getCurrentUserStatusUseCase() }
+            .onSuccess { status -> _state.update { it.copy(userChatStatus = status) } }
+            .onFailure { Timber.w("Exception getting current user chat status.", it) }
+    }
+
+    /**
+     * Show a dialog
+     *
+     * @param dialog
+     */
+    fun showDialog(dialog: EditProfileDialog) {
+        _state.update { it.copy(dialog = dialog) }
+    }
+
+    /**
+     * Dismiss the dialog that is shown
+     */
+    fun dismissDialog() {
+        _state.update { it.copy(dialog = null) }
     }
 
     private fun getUserFistName(forceRefresh: Boolean) = viewModelScope.launch {

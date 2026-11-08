@@ -945,6 +945,50 @@ internal class MyAccountViewModelTest {
             verifyNoInteractions(getPreviewUseCase, setAvatarUseCase)
         }
 
+    @Test
+    fun `test that requestEmailChange returns SameAsCurrentEmail when the email does not change`() =
+        runTest {
+            whenever(getCurrentUserEmail()).thenReturn("current@example.com")
+            initializeViewModel()
+
+            assertThat(underTest.requestEmailChange("current@example.com"))
+                .isEqualTo(ChangeEmailRequestResult.SameAsCurrentEmail)
+            verifyNoInteractions(changeEmailUseCase)
+        }
+
+    @Test
+    fun `test that requestEmailChange returns InvalidEmail when the email format is not valid`() =
+        runTest {
+            assertThat(underTest.requestEmailChange("not-an-email"))
+                .isEqualTo(ChangeEmailRequestResult.InvalidEmail)
+            verifyNoInteractions(changeEmailUseCase)
+        }
+
+    @Test
+    fun `test that requestEmailChange returns Requires2FA when multi-factor authentication is enabled`() =
+        runTest {
+            whenever(isMultiFactorAuthEnabledUseCase()).thenReturn(true)
+            underTest.checkMultiFactorAuthenticationState()
+            advanceUntilIdle()
+
+            assertThat(underTest.requestEmailChange("new@example.com"))
+                .isEqualTo(ChangeEmailRequestResult.Requires2FA("new@example.com"))
+            verifyNoInteractions(changeEmailUseCase)
+        }
+
+    @Test
+    fun `test that requestEmailChange starts the change and sets changeEmailResult when the email is valid`() =
+        runTest {
+            whenever(changeEmailUseCase("new@example.com")).thenReturn("new@example.com")
+
+            assertThat(underTest.requestEmailChange("new@example.com"))
+                .isEqualTo(ChangeEmailRequestResult.Started)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.changeEmailResult?.getOrNull())
+                .isEqualTo("new@example.com")
+        }
+
     @AfterEach
     fun resetMocks() {
         Dispatchers.resetMain()

@@ -17,6 +17,14 @@ enum class AppFeatures(override val description: String, private val defaultValu
     Feature {
 
     /**
+     * Enable compose implementation of the edit profile screen
+     */
+    EditProfileComposeUI(
+        "Enable compose implementation of the edit profile screen",
+        false,
+    ),
+
+    /**
      * Custom chat avatar
      */
     CustomChatAvatar(
