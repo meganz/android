@@ -2,6 +2,9 @@ package mega.privacy.android.feature.texteditor.presentation.format
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -15,6 +18,7 @@ import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorComposeUiState
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -35,11 +39,26 @@ class CsvFormatSessionTest {
         return CsvFormatSession(
             state = newUiState().formatStateHandle(),
             editorLines = lines,
-            replaceEditorText = { written += it },
+            replaceEditorLines = { written += it.joinToString("\n") },
             scope = this,
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
             editMaxCells = editMaxCells,
         )
+    }
+
+    /** Runs work at once, or, while [paused], only when the test calls [resume]. */
+    private class GatedDispatcher : CoroutineDispatcher() {
+        var paused = false
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (paused) queue.addLast(block) else block.run()
+        }
+
+        fun resume() {
+            paused = false
+            while (queue.isNotEmpty()) queue.removeFirst().run()
+        }
     }
 
     private val isTooLargeToEdit: Boolean
@@ -171,6 +190,76 @@ class CsvFormatSessionTest {
 
         assertThat(written).containsExactly("name;note\nx;\"quoted\"\ny;\"a;b\"")
         assertThat(underTest.hasChanges()).isFalse()
+    }
+
+    @Test
+    fun `test that flushInBackground writes the table and marks it saved`() = runTest {
+        val underTest = session()
+        underTest.load("a,b", "1,2").type(CellRef(1, 1), "9")
+
+        underTest.flushInBackground()
+
+        assertThat(written).containsExactly("a,b\n1,9")
+        assertThat(underTest.hasChanges()).isFalse()
+    }
+
+    @Test
+    fun `test that flushInBackground keeps an edit that reaches the table while it writes as unsaved`() = runTest {
+        val background = GatedDispatcher()
+        val underTest = gatedSession(background)
+        val document = underTest.load("a,b", "1,2")
+        document.type(CellRef(1, 1), "9")
+        background.paused = true
+
+        val flush = launch { underTest.flushInBackground() }
+        runCurrent()
+        document.insertRow(2)
+        background.resume()
+        flush.join()
+
+        assertThat(written).containsExactly("a,b\n1,9")
+        assertThat(underTest.hasChanges()).isTrue()
+    }
+
+    private fun TestScope.gatedSession(background: GatedDispatcher) = CsvFormatSession(
+        state = newUiState().formatStateHandle(),
+        editorLines = { emptyList() },
+        replaceEditorLines = { written += it.joinToString("\n") },
+        scope = this,
+        defaultDispatcher = background,
+    )
+
+    @Test
+    fun `test that flushInBackground waits for a column edit in progress and saves it`() = runTest {
+        val background = GatedDispatcher()
+        val underTest = gatedSession(background)
+        val document = underTest.load("a,b", "1,2")
+        background.paused = true
+
+        launch { document.insertColumn(2) }
+        runCurrent()
+        val flush = launch { underTest.flushInBackground() }
+        runCurrent()
+        background.resume()
+        flush.join()
+
+        assertThat(written).containsExactly("a,b,\n1,2,")
+        assertThat(underTest.hasChanges()).isFalse()
+    }
+
+    @Test
+    fun `test that setEditMode is ignored while a column edit is in progress`() = runTest {
+        val background = GatedDispatcher()
+        val underTest = gatedSession(background)
+        val document = underTest.load("a,b", "1,2")
+        background.paused = true
+        launch { document.insertColumn(2) }
+        runCurrent()
+
+        underTest.setEditMode(CsvEditMode.PlainText)
+
+        assertThat(editMode).isEqualTo(CsvEditMode.Table)
+        background.resume()
     }
 
     @Test

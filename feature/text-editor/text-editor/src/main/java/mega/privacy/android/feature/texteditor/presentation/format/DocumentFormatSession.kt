@@ -25,6 +25,12 @@ internal interface DocumentFormatSession {
      */
     fun flush()
 
+    /**
+     * As [flush], for a caller that can wait. A format whose edits take long to write, such as a
+     * large table, writes them off the main thread.
+     */
+    suspend fun flushInBackground() = flush()
+
     /** True when the format holds edits the editor's text does not have yet. */
     fun hasChanges(): Boolean
 

@@ -2,12 +2,18 @@ package mega.privacy.android.feature.texteditor.components.csv
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import kotlin.coroutines.CoroutineContext
 
 class CsvDocumentStateTest {
 
     private fun stateOf(vararg lines: String): CsvDocumentState =
-        CsvDocumentState(CsvFixtures.parse(lines.toList()))
+        CsvDocumentState(CsvFixtures.parse(lines.toList()), computeDispatcher = Dispatchers.Unconfined)
 
     @Test
     fun `test that rowCells pads a short row to the column count`() {
@@ -324,10 +330,14 @@ class CsvDocumentStateTest {
 
     /** Four rows, so that a column edit rewrites 4 rows. */
     private fun fourRowStateWithBudget(budget: Int) =
-        CsvDocumentState(CsvFixtures.parse(listOf("a", "1", "2", "3")), undoRowsBudget = budget)
+        CsvDocumentState(
+            CsvFixtures.parse(listOf("a", "1", "2", "3")),
+            undoRowsBudget = budget,
+            computeDispatcher = Dispatchers.Unconfined,
+        )
 
     @Test
-    fun `test that the undo history drops the oldest column edits over the rows budget`() {
+    fun `test that the undo history drops the oldest column edits over the rows budget`() = runTest {
         val underTest = fourRowStateWithBudget(budget = 10)
         repeat(3) { underTest.insertColumn(underTest.columnCount) }
 
@@ -337,7 +347,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that the undo history keeps the newest edit when it alone is over the rows budget`() {
+    fun `test that the undo history keeps the newest edit when it alone is over the rows budget`() = runTest {
         val underTest = fourRowStateWithBudget(budget = 2)
         underTest.insertColumn(1)
         underTest.insertColumn(2)
@@ -348,7 +358,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that cell edits after column edits drop the oldest entry over the rows budget`() {
+    fun `test that cell edits after column edits drop the oldest entry over the rows budget`() = runTest {
         val underTest = fourRowStateWithBudget(budget = 10)
         underTest.insertColumn(1)
         underTest.insertColumn(2)
@@ -364,7 +374,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that redo applies again the steps that remain after the rows budget dropped one`() {
+    fun `test that redo applies again the steps that remain after the rows budget dropped one`() = runTest {
         val underTest = fourRowStateWithBudget(budget = 10)
         repeat(3) { underTest.insertColumn(underTest.columnCount) }
         repeat(10) { underTest.undo() }
@@ -391,6 +401,70 @@ class CsvDocumentStateTest {
 
         assertThat(underTest.columnText(0, maxLength = 14)).isEqualTo("name\nAlice\nBob")
         assertThat(underTest.columnText(0, maxLength = 13)).isNull()
+    }
+
+    /** Runs column edits only when the test calls [runAll], so that a test sees the edit in progress. */
+    private class PausedDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        fun runAll() {
+            while (queue.isNotEmpty()) queue.removeFirst().run()
+        }
+    }
+
+    private val columnEditDispatcher = PausedDispatcher()
+
+    private fun stateWithPausedColumnEdits() =
+        CsvDocumentState(
+            CsvFixtures.parse(listOf("a,b", "1,2")),
+            computeDispatcher = columnEditDispatcher,
+        )
+
+    @Test
+    fun `test that a column edit makes the table busy until the new document is applied`() = runTest {
+        val underTest = stateWithPausedColumnEdits()
+
+        val insert = async { underTest.insertColumn(2) }
+        runCurrent()
+        assertThat(underTest.isBusy).isTrue()
+        assertThat(underTest.canUndo).isFalse()
+
+        columnEditDispatcher.runAll()
+        assertThat(insert.await()).isTrue()
+        assertThat(underTest.isBusy).isFalse()
+        assertThat(underTest.columnCount).isEqualTo(3)
+    }
+
+    @Test
+    fun `test that a second column edit is refused while one is in progress`() = runTest {
+        val underTest = stateWithPausedColumnEdits()
+
+        val first = async { underTest.insertColumn(2) }
+        runCurrent()
+        val second = underTest.deleteColumn(0)
+        columnEditDispatcher.runAll()
+
+        assertThat(second).isFalse()
+        assertThat(first.await()).isTrue()
+        assertThat(underTest.rowCells(0)).containsExactly("a", "b", "").inOrder()
+    }
+
+    @Test
+    fun `test that revertToSaved cancels a column edit in progress`() = runTest {
+        val underTest = stateWithPausedColumnEdits()
+
+        val insert = async { underTest.insertColumn(2) }
+        runCurrent()
+        underTest.revertToSaved()
+        columnEditDispatcher.runAll()
+
+        assertThat(insert.await()).isFalse()
+        assertThat(underTest.isBusy).isFalse()
+        assertThat(underTest.columnCount).isEqualTo(2)
     }
 
     @Test
@@ -520,7 +594,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that insertColumn adds an empty field to every row and pads short rows`() {
+    fun `test that insertColumn adds an empty field to every row and pads short rows`() = runTest {
         val underTest = stateOf("a,b,c", "1")
 
         underTest.insertColumn(0)
@@ -530,7 +604,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that insertColumn right of the last column appends a column`() {
+    fun `test that insertColumn right of the last column appends a column`() = runTest {
         val underTest = stateOf("a,b", "1,2")
 
         underTest.insertColumn(2)
@@ -540,7 +614,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that deleteColumn removes the field from every row`() {
+    fun `test that deleteColumn removes the field from every row`() = runTest {
         val underTest = stateOf("a,b,c", "1,2,3")
 
         underTest.deleteColumn(1)
@@ -550,7 +624,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that deleteColumn keeps the last column`() {
+    fun `test that deleteColumn keeps the last column`() = runTest {
         val underTest = stateOf("a", "1")
 
         underTest.deleteColumn(0)
@@ -571,7 +645,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that undo reverts a structural edit and redo applies it again`() {
+    fun `test that undo reverts a structural edit and redo applies it again`() = runTest {
         val underTest = stateOf("a,b", "1,2")
         underTest.deleteColumn(0)
 
@@ -649,7 +723,7 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that a new edit ends canRedo`() {
+    fun `test that a new edit ends canRedo`() = runTest {
         val underTest = stateOf("a,b", "1,2")
         underTest.insertRow(2)
         underTest.undo()

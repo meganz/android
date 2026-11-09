@@ -18,7 +18,8 @@ import mega.privacy.android.feature.texteditor.presentation.model.FormatState
  * mode alike. In Edit mode the table edits its cells, and [flush] writes them back as CSV text.
  *
  * @param editorLines the editor's lines, read again after plain text edits
- * @param replaceEditorText replaces the editor's whole text with the table written as CSV
+ * @param replaceEditorLines replaces the editor's whole text with the lines of the table written
+ *   as CSV
  * @param scope the ViewModel scope, in which the rows are parsed again after plain text edits
  * @param defaultDispatcher where parsing runs
  * @param editMaxCells the most cells (rows times columns) a table may have to be edited as a table
@@ -26,7 +27,7 @@ import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 internal class CsvFormatSession(
     private val state: FormatStateHandle<FormatState.Csv>,
     private val editorLines: () -> List<String>,
-    private val replaceEditorText: (String) -> Unit,
+    private val replaceEditorLines: (List<String>) -> Unit,
     private val scope: CoroutineScope,
     private val defaultDispatcher: CoroutineDispatcher,
     private val editMaxCells: Long = CSV_TABLE_EDIT_MAX_CELLS,
@@ -59,8 +60,28 @@ internal class CsvFormatSession(
         val document = document ?: return
         document.commitActiveCell()
         if (!document.isEdited) return
-        replaceEditorText(CsvSerializer.serialize(document.document))
+        replaceEditorLines(CsvSerializer.serialize(document.document).split("\n"))
         document.markSaved()
+    }
+
+    /**
+     * Writes and splits the table on [defaultDispatcher], because a large table takes seconds.
+     * It waits for a column edit in progress, so that the edit is saved, and the table takes no
+     * edits while it writes. The document is read once, so an edit that still reaches it stays
+     * unsaved instead of being marked as saved.
+     */
+    override suspend fun flushInBackground() {
+        val document = document ?: return
+        document.whileBusy {
+            document.commitActiveCell()
+            if (!document.isEdited) return@whileBusy
+            val edited = document.document
+            val lines = withContext(defaultDispatcher) {
+                CsvSerializer.serialize(edited).split("\n")
+            }
+            replaceEditorLines(lines)
+            document.markSaved(edited)
+        }
     }
 
     override fun hasChanges(): Boolean = document?.isEdited == true
@@ -77,7 +98,8 @@ internal class CsvFormatSession(
      * brought up to date.
      */
     fun setEditMode(mode: CsvEditMode) {
-        if (state.current?.editMode == mode) return
+        // A column edit in progress would land in the table after its text was written.
+        if (state.current?.editMode == mode || document?.isBusy == true) return
         when (mode) {
             CsvEditMode.PlainText -> {
                 flush()
@@ -112,7 +134,8 @@ internal class CsvFormatSession(
      */
     private fun publish(result: CsvParseResult) {
         val current = state.current?.document
-        val document = current?.apply { replace(result) } ?: CsvDocumentState(result)
+        val document = current?.apply { replace(result) }
+            ?: CsvDocumentState(result, computeDispatcher = defaultDispatcher)
         val isTooLargeToEdit = document.rowCount.toLong() * document.columnCount > editMaxCells
         if (document !== current || state.current?.isTooLargeToEdit != isTooLargeToEdit) {
             state.update { it.copy(document = document, isTooLargeToEdit = isTooLargeToEdit) }

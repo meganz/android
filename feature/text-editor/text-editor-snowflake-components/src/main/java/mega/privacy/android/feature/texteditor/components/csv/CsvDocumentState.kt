@@ -8,6 +8,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The CSV document as the grid observes it: the latest parser snapshot plus the per-row cell
@@ -22,11 +26,14 @@ import androidx.compose.runtime.setValue
  * instance, because a later parser snapshot or an edit replaces the instance.
  *
  * @param undoRowsBudget how many rewritten rows the undo history may hold in total; see [pushUndo]
+ * @param computeDispatcher where a column insert or delete builds the new document, because it
+ *   rewrites every row
  */
 @Stable
 class CsvDocumentState(
     initial: CsvParseResult,
     private val undoRowsBudget: Int = UNDO_REWRITTEN_ROWS_BUDGET,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : GridDocument, GridCellEditor {
 
     var document: CsvDocument by mutableStateOf(initial.document)
@@ -59,6 +66,20 @@ class CsvDocumentState(
     override var focusedCell: CellRef? by mutableStateOf(null)
         private set
 
+    /**
+     * True while a column insert or delete builds the new document, or while [whileBusy] runs.
+     * The table must not take edits meanwhile, because the work reads the document from before
+     * them.
+     */
+    var isBusy: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * Completes when the column edit in progress ends. It also identifies that edit, so that
+     * [dropEditingState] can cancel it.
+     */
+    private var pendingColumnEdit: CompletableDeferred<Unit>? = null
+
     override val activeField = TextFieldState()
 
     /** The document as the file has it: the last parse or the last [markSaved]. */
@@ -70,11 +91,11 @@ class CsvDocumentState(
 
     /** True when [undo] changes the table, including when it only commits the text being typed. */
     override val canUndo: Boolean
-        get() = undoStack.isNotEmpty() || hasUncommittedEdit()
+        get() = !isBusy && (undoStack.isNotEmpty() || hasUncommittedEdit())
 
     /** False while a cell holds text that is not committed, because typing ends the redo history. */
     override val canRedo: Boolean
-        get() = redoStack.isNotEmpty() && !hasUncommittedEdit()
+        get() = !isBusy && redoStack.isNotEmpty() && !hasUncommittedEdit()
 
     /** True when the table has edits the file does not have, including the cell being edited. */
     val isEdited: Boolean
@@ -177,12 +198,14 @@ class CsvDocumentState(
         focusCell(CellRef(index, 0))
     }
 
-    /** Inserts an empty column at [index], from 0 to [columnCount]. */
-    fun insertColumn(index: Int) = applyStructuralEdit(rowCount) { it.withColumnInserted(index) }
+    /**
+     * Inserts an empty column at [index], from 0 to [columnCount]. Returns false when the column
+     * was not inserted, because another column edit was in progress or the edit was cancelled.
+     */
+    suspend fun insertColumn(index: Int): Boolean = applyColumnEdit { it.withColumnInserted(index) }
 
-    fun deleteColumn(index: Int) {
-        if (canDeleteColumn) applyStructuralEdit(rowCount) { it.withColumnDeleted(index) }
-    }
+    suspend fun deleteColumn(index: Int): Boolean =
+        canDeleteColumn && applyColumnEdit { it.withColumnDeleted(index) }
 
     /** Sets the cell at [cell] to [value] as one undo step, for example to rename a column. */
     fun setCell(cell: CellRef, value: String) {
@@ -241,9 +264,23 @@ class CsvDocumentState(
         reloadActiveField()
     }
 
-    /** The file now has [document]; called after the table's text is written to the editor. */
-    fun markSaved() {
-        savedDocument = document
+    /**
+     * Runs [block] with [isBusy] on, after the column edit in progress ends, so that the table
+     * takes no edits while [block] reads the document, for example while it is written for a save.
+     */
+    suspend fun <T> whileBusy(block: suspend () -> T): T {
+        pendingColumnEdit?.await()
+        isBusy = true
+        try {
+            return block()
+        } finally {
+            isBusy = false
+        }
+    }
+
+    /** The file now has [saved]; called after the table's text is written to the editor. */
+    fun markSaved(saved: CsvDocument = document) {
+        savedDocument = saved
     }
 
     /** Drops every edit the file does not have, and stops editing. */
@@ -298,6 +335,33 @@ class CsvDocumentState(
     }
 
     /**
+     * A column edit rewrites every row, which takes seconds on a large table, so the new document
+     * is built on [computeDispatcher]. It is dropped when the document changed meanwhile or a new
+     * parse or a revert cancelled it.
+     */
+    private suspend fun applyColumnEdit(edit: (CsvDocument) -> CsvDocument): Boolean {
+        if (isBusy) return false
+        clearFocus()
+        val before = document
+        val pending = CompletableDeferred<Unit>()
+        pendingColumnEdit = pending
+        isBusy = true
+        try {
+            val next = withContext(computeDispatcher) { edit(before) }
+            if (pendingColumnEdit !== pending || document !== before) return false
+            pushUndo(before.rows.size)
+            document = next
+            return true
+        } finally {
+            if (pendingColumnEdit === pending) {
+                pendingColumnEdit = null
+                isBusy = false
+            }
+            pending.complete(Unit)
+        }
+    }
+
+    /**
      * Keeps [document] for undo before an edit that rewrites [rewrittenRows] rows. A column edit
      * rewrites every row, so its snapshot shares no row with the next one; the oldest entries are
      * dropped while the history holds more than [undoRowsBudget] rewritten rows or more than
@@ -322,6 +386,8 @@ class CsvDocumentState(
     }
 
     private fun dropEditingState() {
+        pendingColumnEdit = null
+        isBusy = false
         focusedCell = null
         undoStack.clear()
         redoStack.clear()

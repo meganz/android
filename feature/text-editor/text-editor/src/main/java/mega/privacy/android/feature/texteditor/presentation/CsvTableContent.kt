@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.dialogs.BasicInputDialog
+import mega.android.core.ui.components.indicators.InfiniteProgressBarIndicator
 import mega.privacy.android.feature.texteditor.components.TextEditorFastScrollbar
 import mega.privacy.android.feature.texteditor.components.csv.CellRef
 import mega.privacy.android.feature.texteditor.components.csv.CsvCellValueDialog
@@ -70,13 +71,17 @@ internal fun CsvTableContent(
     val clipboard = LocalClipboard.current
     val snackbarHostState = LocalSnackBarHostState.current
     val scope = rememberCoroutineScope()
+    // The table takes no edits while a column insert or delete builds the new table.
+    val canEdit = editable && !state.isBusy
     // A new column is named first when it has a header cell; otherwise its first cell is edited.
     val insertColumn: (Int) -> Unit = { column ->
-        state.insertColumn(column)
-        if (state.firstRowIsHeader) {
-            renameColumn = column
-        } else {
-            state.focusCell(CellRef(0, column))
+        scope.launch {
+            if (!state.insertColumn(column)) return@launch
+            if (state.firstRowIsHeader) {
+                renameColumn = column
+            } else {
+                state.focusCell(CellRef(0, column))
+            }
         }
     }
     // A column of a large file takes long to build, and clip data over the binder transaction
@@ -114,10 +119,10 @@ internal fun CsvTableContent(
                 onRestoreConsumed = onRestoreConsumed,
                 onTopRow = { row -> onTopLine(state.rowStartLine(row)) },
                 onCellLongPress = { row, column -> cellDialog = CellRef(row, column) },
-                cellEditor = state.takeIf { editable },
+                cellEditor = state.takeIf { canEdit },
                 columnMenu = { column, onDismiss ->
                     CsvColumnMenuContent(
-                        editable = editable,
+                        editable = canEdit,
                         canRename = state.firstRowIsHeader,
                         canDelete = state.canDeleteColumn,
                         onAction = { action ->
@@ -130,14 +135,14 @@ internal fun CsvTableContent(
 
                                 CsvColumnAction.InsertLeft -> insertColumn(column)
                                 CsvColumnAction.InsertRight -> insertColumn(column + 1)
-                                CsvColumnAction.Delete -> state.deleteColumn(column)
+                                CsvColumnAction.Delete -> scope.launch { state.deleteColumn(column) }
                             }
                         },
                     )
                 },
                 rowMenu = { row, onDismiss ->
                     CsvRowMenuContent(
-                        editable = editable,
+                        editable = canEdit,
                         canDelete = state.canDeleteRow,
                         onAction = { action ->
                             onDismiss()
@@ -163,12 +168,12 @@ internal fun CsvTableContent(
                         },
                     )
                 },
-                onAddRow = if (editable) {
+                onAddRow = if (canEdit) {
                     { state.insertRowAndEdit(state.rowCount) }
                 } else {
                     null
                 },
-                onAddColumn = if (editable) {
+                onAddColumn = if (canEdit) {
                     { insertColumn(state.columnCount) }
                 } else {
                     null
@@ -183,6 +188,13 @@ internal fun CsvTableContent(
                     .fillMaxHeight(),
                 tooltipText = { row, _ -> CsvRowTooltipTemplate.format(row + 1) },
             )
+            if (state.isBusy) {
+                InfiniteProgressBarIndicator(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .testTag(CSV_TABLE_BUSY_INDICATOR_TAG),
+                )
+            }
         }
     }
 
@@ -238,6 +250,7 @@ private fun CsvRenameColumnDialog(
 }
 
 internal const val CSV_RENAME_COLUMN_DIALOG_TAG = "csv_table:rename_column_dialog"
+internal const val CSV_TABLE_BUSY_INDICATOR_TAG = "csv_table:busy_indicator"
 
 // TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
 private const val CsvRowTooltipTemplate = "Row %1\$d"

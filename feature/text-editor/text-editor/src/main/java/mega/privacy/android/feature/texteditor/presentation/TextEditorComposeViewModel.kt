@@ -307,7 +307,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 is FormatState.Csv -> CsvFormatSession(
                     state = _uiState.formatStateHandle(),
                     editorLines = { fullContentLines },
-                    replaceEditorText = ::replaceEditText,
+                    replaceEditorLines = ::replaceEditLines,
                     scope = viewModelScope,
                     defaultDispatcher = defaultDispatcher,
                 )
@@ -580,9 +580,9 @@ class TextEditorComposeViewModel @AssistedInject constructor(
      * chunks are built again, and the edit counts as unsaved because the text differs from the
      * file.
      */
-    private fun replaceEditText(text: String) {
+    private fun replaceEditLines(lines: List<String>) {
         fullContentLines.clear()
-        fullContentLines.addAll(text.split("\n"))
+        fullContentLines.addAll(lines)
         chunkStates.clear()
         chunkOriginals.clear()
         chunkSelections.clear()
@@ -1005,11 +1005,11 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     /** Flushes all chunk edits and persists the full document. No-op in View mode. */
     fun saveFile() {
         if (_uiState.value.mode == TextEditorMode.View) return
-        formatSession.flush()
-        flushAllActiveChunks()
-        rebuildLinesFromChunks()
-        val snapshot = fullContentLines.toList()
         viewModelScope.launch {
+            formatSession.flushInBackground()
+            flushAllActiveChunks()
+            rebuildLinesFromChunks()
+            val snapshot = fullContentLines.toList()
             val state = _uiState.value
             val fullTextToSave = withContext(defaultDispatcher) {
                 snapshot.joinToString("\n")

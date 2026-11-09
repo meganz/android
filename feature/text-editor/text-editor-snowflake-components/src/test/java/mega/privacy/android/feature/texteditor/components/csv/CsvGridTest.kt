@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.texteditor.components.csv
 
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,8 +86,12 @@ class CsvGridTest {
     private var addedColumns = 0
 
     private fun setEditableGrid(vararg lines: String): CsvDocumentState {
-        val state = CsvDocumentState(CsvFixtures.parse(lines.toList()))
+        val state = CsvDocumentState(
+            CsvFixtures.parse(lines.toList()),
+            computeDispatcher = Dispatchers.Unconfined,
+        )
         composeRule.setContent {
+            val scope = rememberCoroutineScope()
             AndroidThemeForPreviews {
                 CsvGrid(
                     document = state,
@@ -97,7 +104,9 @@ class CsvGridTest {
                             canDelete = state.canDeleteColumn,
                             onAction = {
                                 onDismiss()
-                                if (it == CsvColumnAction.Delete) state.deleteColumn(column)
+                                if (it == CsvColumnAction.Delete) {
+                                    scope.launch { state.deleteColumn(column) }
+                                }
                             },
                         )
                     },

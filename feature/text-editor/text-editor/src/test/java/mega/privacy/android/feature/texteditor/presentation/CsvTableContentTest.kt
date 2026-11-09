@@ -33,9 +33,12 @@ import mega.privacy.android.feature.texteditor.components.csv.CsvColumnAction
 import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
 import mega.privacy.android.feature.texteditor.components.csv.CsvParser
 import mega.privacy.android.feature.texteditor.components.csv.CsvRowAction
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.coroutines.CoroutineContext
 
 @RunWith(AndroidJUnit4::class)
 class CsvTableContentTest {
@@ -47,7 +50,10 @@ class CsvTableContentTest {
     private var state = stateOf("name,amount", "Alice,10")
 
     private fun stateOf(vararg lines: String) =
-        CsvDocumentState(CsvParser().apply { feed(lines.toList()) }.finish())
+        CsvDocumentState(
+            CsvParser().apply { feed(lines.toList()) }.finish(),
+            computeDispatcher = Dispatchers.Unconfined,
+        )
 
     private val snackbarHostState = SnackbarHostState()
 
@@ -222,4 +228,40 @@ class CsvTableContentTest {
         ApplicationProvider.getApplicationContext<Context>()
             .getSystemService(ClipboardManager::class.java)
             .primaryClip?.getItemAt(0)?.text?.toString()
+
+    @Test
+    fun `test that the table shows progress and takes no edits while a column insert runs`() {
+        val background = GatedDispatcher().apply { paused = true }
+        state = CsvDocumentState(
+            CsvParser().apply { feed(listOf("name,amount", "Alice,10")) }.finish(),
+            computeDispatcher = background,
+        )
+        setContent(editable = true)
+
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).performClick()
+
+        composeRule.onNodeWithTag(CSV_TABLE_BUSY_INDICATOR_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).assertDoesNotExist()
+
+        background.resume()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(CSV_TABLE_BUSY_INDICATOR_TAG).assertDoesNotExist()
+        assertThat(state.columnCount).isEqualTo(3)
+    }
+
+    /** Runs work at once, or, while [paused], only when the test calls [resume]. */
+    private class GatedDispatcher : CoroutineDispatcher() {
+        var paused = false
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (paused) queue.addLast(block) else block.run()
+        }
+
+        fun resume() {
+            paused = false
+            while (queue.isNotEmpty()) queue.removeFirst().run()
+        }
+    }
 }
