@@ -1154,9 +1154,8 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     ) {
         val playerItems = withCurrentItemRestored(videoPlayerItems, mediaItems, firstPlayHandle)
 
-        // A node that produces no MediaItem still gets a row, so a row's position is not its
-        // index in the player. MediaItem.mediaId carries the node handle; on a repeated handle
-        // the first media item wins, the way seekToByHandle resolves a handle.
+        // MediaItem.mediaId carries the node handle; on a repeated handle the first media item
+        // wins, the way seekToByHandle resolves a handle.
         val playerIndexByHandle = buildMap {
             playerItems.forEachIndexed { index, mediaItem ->
                 mediaItem.mediaId.toLongOrNull()?.let { putIfAbsent(it, index) }
@@ -1476,15 +1475,17 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             }
         }.awaitAll().filterNotNull()
 
-        // Failed items are dropped from the queue, so the playing index must be located in
-        // the final list — the precomputed full-list index only drives the
-        // Previous/Playing/Next labels, which stay valid relative to the playing item.
+        // A node with no media item gets no row, except the one being played.
+        val playableItems = builtItems.filter {
+            it.second != null || it.first.nodeHandle == firstPlayHandle
+        }
+
         val playingIndexInQueue =
-            builtItems.indexOfFirst { it.first.nodeHandle == firstPlayHandle }
+            playableItems.indexOfFirst { it.first.nodeHandle == firstPlayHandle }
 
         updatePlaybackSources(
-            videoPlayerItems = builtItems.map { it.first },
-            mediaItems = builtItems.mapNotNull { it.second },
+            videoPlayerItems = playableItems.map { it.first },
+            mediaItems = playableItems.mapNotNull { it.second },
             title = title,
             currentPlayingIndex = playingIndexInQueue,
             firstPlayHandle = firstPlayHandle

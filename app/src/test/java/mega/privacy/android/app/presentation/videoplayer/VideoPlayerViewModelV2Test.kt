@@ -1796,7 +1796,7 @@ class VideoPlayerViewModelV2Test {
     }
 
     @Test
-    fun `test that items are numbered by their place in the media items when a node yields none`() =
+    fun `test that a node is given no queue row when it yields no media item`() =
         runTest {
             val intent = mock<Intent>()
             initPlaybackWithUnplayableNodes(
@@ -1811,19 +1811,15 @@ class VideoPlayerViewModelV2Test {
 
                 underTest.uiState.test {
                     val actual = awaitItem()
-                    // The queue still shows every node, with the same labels.
-                    assertThat(actual.items.map { it.nodeHandle }).containsExactly(1L, 2L, 3L)
+                    assertThat(actual.items.map { it.nodeHandle }).containsExactly(2L, 3L)
                         .inOrder()
                     assertThat(actual.items.map { it.type }).containsExactly(
-                        MediaQueueItemType.Previous,
                         MediaQueueItemType.Playing,
                         MediaQueueItemType.Next,
                     ).inOrder()
                     assertThat(actual.mediaPlaySources?.mediaItems).hasSize(2)
-                    // Handle 1 is not in the player, and 2 and 3 sit at its indices 0 and 1 —
-                    // not at their positions 1 and 2 in the queue.
                     assertThat(actual.items.map { it.playerIndex })
-                        .containsExactly(INVALID_VALUE, 0, 1).inOrder()
+                        .containsExactly(0, 1).inOrder()
                     assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(0)
                     cancelAndConsumeRemainingEvents()
                 }
@@ -1861,8 +1857,8 @@ class VideoPlayerViewModelV2Test {
     fun `test that the playing item is put back after the nodes that did yield media items`() =
         runTest {
             val intent = mock<Intent>()
-            // Rows 2 and 3 yield nothing, and row 3 is the one being played. Only row 1
-            // reaches the player, so the playing item belongs after it, not at row 3.
+            // Nodes 2 and 3 yield nothing, and 3 is the one being played, so only 2 loses
+            // its row.
             initPlaybackWithUnplayableNodes(
                 intent = intent,
                 playingHandle = 3L,
@@ -1875,10 +1871,12 @@ class VideoPlayerViewModelV2Test {
 
                 underTest.uiState.test {
                     val actual = awaitItem()
+                    assertThat(actual.items.map { it.nodeHandle }).containsExactly(1L, 3L)
+                        .inOrder()
                     assertThat(actual.mediaPlaySources?.mediaItems?.map { it.mediaId })
                         .containsExactly("1", "3").inOrder()
                     assertThat(actual.items.map { it.playerIndex })
-                        .containsExactly(0, INVALID_VALUE, 1).inOrder()
+                        .containsExactly(0, 1).inOrder()
                     assertThat(actual.mediaPlaySources?.newIndexForCurrentItem).isEqualTo(1)
                     cancelAndConsumeRemainingEvents()
                 }
@@ -1907,8 +1905,6 @@ class VideoPlayerViewModelV2Test {
                 )
                 advanceUntilIdle()
 
-                // Handle 2 is queue row 1, and the player holds it at 0 because handle 1
-                // produced no media item.
                 val captor = argumentCaptor<MediaPlaySources>()
                 verify(mediaPlayerGateway).buildPlaySources(captor.capture())
                 assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(0)
@@ -2027,7 +2023,7 @@ class VideoPlayerViewModelV2Test {
                 underTest.onMediaItemTransition(handle = "3", isUpdateName = true)
                 advanceUntilIdle()
 
-                // Handle 3 is queue row 2, and the player holds it at 1.
+                // Handle 3 is queue row 1, and the player holds it at 1.
                 val captor = argumentCaptor<MediaPlaySources>()
                 verify(mediaPlayerGateway).buildPlaySources(captor.capture())
                 assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(1)
