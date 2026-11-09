@@ -2034,6 +2034,67 @@ internal class TextEditorComposeViewModelTest {
         verify(snackbarEventQueue)
             .queueMessage(sharedR.string.general_request_failed_message)
         assertThat(underTest.uiState.value.errorEvent).isEqualTo(consumed)
+        assertThat(underTest.uiState.value.isSaving).isFalse()
+    }
+
+    /** Holds the save use case until [release] completes, so that a test sees the save in progress. */
+    private suspend fun stubSaveWaitingFor(release: CompletableDeferred<Unit>) {
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+            .doSuspendableAnswer {
+                release.await()
+                TextEditorSaveResult.UploadRequired(
+                    tempPath = "/tmp/report.csv",
+                    parentHandle = 1L,
+                    isEditMode = true,
+                    fromHome = false,
+                )
+            }
+    }
+
+    @Test
+    fun `test that saveFile sets isSaving until the save completes`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        stubSaveWaitingFor(release)
+        openCsvInEdit("a,b", "1,2").type(CellRef(1, 0), "9")
+
+        underTest.saveFile()
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.isSaving).isTrue()
+
+        release.complete(Unit)
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.isSaving).isFalse()
+    }
+
+    @Test
+    fun `test that saveFile is ignored while a save runs`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        stubSaveWaitingFor(release)
+        openCsvInEdit("a,b", "1,2").type(CellRef(1, 0), "9")
+
+        underTest.saveFile()
+        advanceUntilIdle()
+        underTest.saveFile()
+        release.complete(Unit)
+        advanceUntilIdle()
+
+        verify(saveTextContentForTextEditorUseCase).invoke(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `test that setCsvTableMode is ignored while a save runs`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        stubSaveWaitingFor(release)
+        openCsvInEdit("a,b", "1,2")
+
+        underTest.saveFile()
+        advanceUntilIdle()
+        underTest.setCsvTableMode(isTable = false)
+
+        val format = underTest.uiState.value.formatState as FormatState.Csv
+        assertThat(format.editMode).isEqualTo(CsvEditMode.Table)
+        release.complete(Unit)
+        advanceUntilIdle()
     }
 
     @Test

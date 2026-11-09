@@ -561,11 +561,13 @@ class TextEditorComposeViewModel @AssistedInject constructor(
 
     /** Picks an edit mode directly, as the top bar's plain/rich menu does. */
     fun setRichTextMode(isRichText: Boolean) {
+        if (_uiState.value.isSaving) return
         markdownSession?.setRichTextMode(isRichText)
     }
 
     /** Switches a CSV file's Edit mode between the table and the plain text. */
     fun setCsvTableMode(isTable: Boolean) {
+        if (_uiState.value.isSaving) return
         val session = formatSession as? CsvFormatSession ?: return
         if (isTable) {
             // The table is parsed again from the text, so it must include the plain text edits.
@@ -1002,68 +1004,77 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         _uiState.update { it.copy(showDiscardDialog = false) }
     }
 
-    /** Flushes all chunk edits and persists the full document. No-op in View mode. */
+    /** Flushes all chunk edits and persists the full document. No-op in View mode and while a save runs. */
     fun saveFile() {
-        if (_uiState.value.mode == TextEditorMode.View) return
+        if (_uiState.value.mode == TextEditorMode.View || _uiState.value.isSaving) return
+        _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            formatSession.flushInBackground()
-            flushAllActiveChunks()
-            rebuildLinesFromChunks()
-            val snapshot = fullContentLines.toList()
-            val state = _uiState.value
-            val fullTextToSave = withContext(defaultDispatcher) {
-                snapshot.joinToString("\n")
+            try {
+                writeFile()
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
             }
-            val wasCreateMode = state.mode == TextEditorMode.Create
-            runCatching {
-                saveTextContentForTextEditorUseCase(
-                    nodeHandle = resolvedNodeHandle,
-                    text = fullTextToSave,
-                    fileName = state.fileName.ifEmpty { "untitled.txt" },
-                    mode = state.mode,
-                    fromHome = args.fromHome,
-                )
-            }.fold(
-                onSuccess = { saveResult ->
-                    when (saveResult) {
-                        is TextEditorSaveResult.UploadRequired -> {
-                            lastSavedContent = fullTextToSave
-                            _uiState.update {
-                                it.copy(
-                                    mode = TextEditorMode.View,
-                                    totalLineCount = fullContentLines.size,
-                                    contentVersion = it.contentVersion + 1,
-                                    transferEvent = triggered(
-                                        TransferTriggerEvent.StartUpload.TextFile(
-                                            path = saveResult.tempPath,
-                                            destinationId = NodeId(saveResult.parentHandle),
-                                            isEditMode = saveResult.isEditMode,
-                                            fromHomePage = saveResult.fromHome,
-                                        )
-                                    ),
-                                )
-                            }
-                            clearEditState()
-                            rebuildStartLineCache()
-                            formatSession.onContentReplaced()
-                            if (!wasCreateMode) {
-                                snackbarEventQueue.queueMessage(sharedR.string.general_changes_saved)
-                            }
-                            emitCloseEvent()
-                        }
-                    }
-                },
-                onFailure = { e ->
-                    Timber.e(e, "Text editor: failed to save content")
-                    // The edited document must stay on screen rather than be replaced by the
-                    // error screen, so the unsaved changes survive for the user to save again.
-                    snackbarEventQueue.queueMessage(
-                        e.presentableMessageRes()
-                            ?: sharedR.string.general_request_failed_message
-                    )
-                },
-            )
         }
+    }
+
+    private suspend fun writeFile() {
+        formatSession.flushInBackground()
+        flushAllActiveChunks()
+        rebuildLinesFromChunks()
+        val snapshot = fullContentLines.toList()
+        val state = _uiState.value
+        val fullTextToSave = withContext(defaultDispatcher) {
+            snapshot.joinToString("\n")
+        }
+        val wasCreateMode = state.mode == TextEditorMode.Create
+        runCatching {
+            saveTextContentForTextEditorUseCase(
+                nodeHandle = resolvedNodeHandle,
+                text = fullTextToSave,
+                fileName = state.fileName.ifEmpty { "untitled.txt" },
+                mode = state.mode,
+                fromHome = args.fromHome,
+            )
+        }.fold(
+            onSuccess = { saveResult ->
+                when (saveResult) {
+                    is TextEditorSaveResult.UploadRequired -> {
+                        lastSavedContent = fullTextToSave
+                        _uiState.update {
+                            it.copy(
+                                mode = TextEditorMode.View,
+                                totalLineCount = fullContentLines.size,
+                                contentVersion = it.contentVersion + 1,
+                                transferEvent = triggered(
+                                    TransferTriggerEvent.StartUpload.TextFile(
+                                        path = saveResult.tempPath,
+                                        destinationId = NodeId(saveResult.parentHandle),
+                                        isEditMode = saveResult.isEditMode,
+                                        fromHomePage = saveResult.fromHome,
+                                    )
+                                ),
+                            )
+                        }
+                        clearEditState()
+                        rebuildStartLineCache()
+                        formatSession.onContentReplaced()
+                        if (!wasCreateMode) {
+                            snackbarEventQueue.queueMessage(sharedR.string.general_changes_saved)
+                        }
+                        emitCloseEvent()
+                    }
+                }
+            },
+            onFailure = { e ->
+                Timber.e(e, "Text editor: failed to save content")
+                // The edited document must stay on screen rather than be replaced by the
+                // error screen, so the unsaved changes survive for the user to save again.
+                snackbarEventQueue.queueMessage(
+                    e.presentableMessageRes()
+                        ?: sharedR.string.general_request_failed_message
+                )
+            },
+        )
     }
 
     /**

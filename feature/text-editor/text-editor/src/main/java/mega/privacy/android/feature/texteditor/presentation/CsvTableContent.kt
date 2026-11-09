@@ -47,6 +47,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  *
  * @param editable true in Edit mode, where a tap on a cell edits it, the menus also rename,
  *   insert and delete, and Add row and Add column buttons end the table
+ * @param isSaving true while the editor saves; the table then takes no edits, because the editor
+ *   closes when the save completes
  * @param restoreLine a source line to scroll the table to once; the table maps it to its row
  * @param onTopLine reports the source line of the first visible row, so that Edit mode opens at
  *   that line
@@ -60,6 +62,7 @@ internal fun CsvTableContent(
     onRestoreConsumed: () -> Unit,
     onTopLine: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    isSaving: Boolean = false,
 ) {
     var warningDismissed by rememberSaveable { mutableStateOf(false) }
     // Saveable, so that an open dialog stays open after a configuration change; the table itself
@@ -71,8 +74,9 @@ internal fun CsvTableContent(
     val clipboard = LocalClipboard.current
     val snackbarHostState = LocalSnackBarHostState.current
     val scope = rememberCoroutineScope()
-    // The table takes no edits while a column insert or delete builds the new table.
-    val canEdit = editable && !state.isBusy
+    // The table takes no edits while a column insert or delete builds the new table, or while the
+    // editor saves.
+    val canEdit = editable && !state.isBusy && !isSaving
     // A new column is named first when it has a header cell; otherwise its first cell is edited.
     val insertColumn: (Int) -> Unit = { column ->
         scope.launch {

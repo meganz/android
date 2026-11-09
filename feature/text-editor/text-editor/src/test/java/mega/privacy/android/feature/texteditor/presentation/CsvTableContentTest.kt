@@ -57,7 +57,7 @@ class CsvTableContentTest {
 
     private val snackbarHostState = SnackbarHostState()
 
-    private fun setContent(editable: Boolean): StateRestorationTester =
+    private fun setContent(editable: Boolean, isSaving: Boolean = false): StateRestorationTester =
         StateRestorationTester(composeRule).apply {
             setContent {
                 AndroidThemeForPreviews {
@@ -69,6 +69,7 @@ class CsvTableContentTest {
                             restoreLine = null,
                             onRestoreConsumed = {},
                             onTopLine = {},
+                            isSaving = isSaving,
                         )
                     }
                 }
@@ -248,6 +249,17 @@ class CsvTableContentTest {
 
         composeRule.onNodeWithTag(CSV_TABLE_BUSY_INDICATOR_TAG).assertDoesNotExist()
         assertThat(state.columnCount).isEqualTo(3)
+    }
+
+    @Test
+    fun `test that the table takes no edits while the editor saves`() {
+        setContent(editable = true, isSaving = true)
+
+        composeRule.onNodeWithText("Alice").performClick()
+
+        assertThat(state.focusedCell).isNull()
+        composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).assertDoesNotExist()
     }
 
     /** Runs work at once, or, while [paused], only when the test calls [resume]. */

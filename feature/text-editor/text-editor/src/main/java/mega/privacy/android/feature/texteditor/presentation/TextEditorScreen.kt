@@ -251,7 +251,7 @@ fun TextEditorScreen(
         null
     }
     val focusedChunk = uiState.focusedEditChunk
-    val isChunkReadOnly: (Int) -> Boolean = if (isEditable) {
+    val isChunkReadOnly: (Int) -> Boolean = if (isEditable && !uiState.isSaving) {
         remember(focusedChunk) { { idx: Int -> abs(idx - focusedChunk) > 1 } }
     } else {
         remember { { _: Int -> true } }
@@ -503,6 +503,7 @@ fun TextEditorScreen(
                             CsvTableContent(
                                 state = csvState,
                                 editable = isEditable,
+                                isSaving = uiState.isSaving,
                                 lazyListState = csvListState,
                                 restoreLine = uiState.restorePreviewLine,
                                 onRestoreConsumed = viewModel::consumeRestorePreviewLine,

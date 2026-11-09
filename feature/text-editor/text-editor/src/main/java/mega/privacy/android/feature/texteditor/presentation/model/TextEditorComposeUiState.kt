@@ -23,6 +23,7 @@ internal const val INVALID_NODE_HANDLE = -1L
  * @param showDiscardDialog True when the discard-changes confirmation dialog should be shown (Edit/Create, unsaved changes).
  * @param exitAfterCreateDiscardEvent One-shot event when Create mode user confirms discard; UI should pop without save.
  * @param isRestoringContent True while content is being reverted/updated in background (e.g. discard); show loading overlay.
+ * @param isSaving True from the start of a save until it succeeds or fails; the editor takes no edits and no second save meanwhile.
  * @param nodeEffectEvent One-shot effect for manage link, share, or send to chat; consumed by the app host.
  * @param shareErrorEvent One-shot event fired when the share public-link could not be resolved; the UI shows a snackbar.
  * @param sendToChatErrorEvent One-shot event fired when attaching nodes to chat fails; the UI shows a snackbar.
@@ -39,6 +40,7 @@ data class TextEditorComposeUiState(
     val showDiscardDialog: Boolean = false,
     val exitAfterCreateDiscardEvent: StateEvent = consumed,
     val isRestoringContent: Boolean = false,
+    val isSaving: Boolean = false,
     val bottomBarActions: List<TextEditorBottomBarAction> = emptyList(),
     val nodeEffectEvent: StateEventWithContent<TextEditorNodeEffect> = consumed(),
     val shareErrorEvent: StateEvent = consumed,
