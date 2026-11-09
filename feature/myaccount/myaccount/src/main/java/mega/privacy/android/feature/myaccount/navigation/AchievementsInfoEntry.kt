@@ -20,6 +20,8 @@ internal fun EntryProviderScope<NavKey>.achievementsInfo() {
         )
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-        AchievementsInfoView(uiState = uiState)
+        AchievementsLegacyTheme {
+            AchievementsInfoView(uiState = uiState)
+        }
     }
 }
