@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -34,6 +35,7 @@ import mega.privacy.android.feature.sync.ui.model.StalledIssueUiItem
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemIssuesBody
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressAction
 import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_ISSUE_ROW_CHEVRON
+import mega.privacy.android.feature.sync.ui.views.TEST_TAG_SYNC_ISSUE_ROW_PATH
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.SyncProgressResolvedIssueSwipeToClearEvent
@@ -295,6 +297,36 @@ internal class SyncItemIssuesContentTest {
             .assertIsDisplayed()
     }
 
+    @Test
+    fun `test that a needs attention row shows its folder path when the path is known`() {
+        setContent(needsAttention = persistentListOf(stalled("issue-1", path = PATH)))
+
+        composeTestRule.onNode(
+            hasTestTag(TEST_TAG_SYNC_ISSUE_ROW_PATH) and
+                    hasAnyAncestor(hasTestTag(stalledIssueRowTag("issue-1"))),
+            useUnmergedTree = true,
+        ).assertTextEquals(PATH)
+    }
+
+    @Test
+    fun `test that a needs attention row shows no path line when the path is empty`() {
+        setContent(needsAttention = persistentListOf(stalled("issue-1", path = "")))
+
+        composeTestRule.onAllNodes(hasTestTag(TEST_TAG_SYNC_ISSUE_ROW_PATH), useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that a resolved row shows its folder path when the path is known`() {
+        setContent(resolved = persistentListOf(solved(9, localPath = PATH)))
+
+        composeTestRule.onNode(
+            hasTestTag(TEST_TAG_SYNC_ISSUE_ROW_PATH) and
+                    hasAnyAncestor(hasTestTag(solvedIssueRowTag(9))),
+            useUnmergedTree = true,
+        ).assertTextEquals(PATH)
+    }
+
     private fun setContent(
         body: SyncItemIssuesBody = issuesBody,
         needsAttention: ImmutableList<StalledIssueUiItem> = persistentListOf(),
@@ -320,6 +352,7 @@ internal class SyncItemIssuesContentTest {
                 resolutionActionType = StalledIssueResolutionActionType.CHOOSE_LOCAL_FILE,
             ),
         ),
+        path: String = "",
     ) = StalledIssueUiItem(
         id = id,
         syncId = 1L,
@@ -329,7 +362,7 @@ internal class SyncItemIssuesContentTest {
         conflictName = "Conflict $id",
         nodeNames = emptyList(),
         displayedName = "File $id.jpg",
-        displayedPath = "",
+        displayedPath = path,
         icon = IconPackR.drawable.ic_image_medium_solid,
         detailedInfo = StalledIssueDetailedInfo("", ""),
         actions = actions,
@@ -339,10 +372,11 @@ internal class SyncItemIssuesContentTest {
         id: Int,
         day: SyncCompletedDay? = SyncCompletedDay.Today,
         outcome: String = OUTCOME,
+        localPath: String = "",
     ) = SolvedIssueUiItem(
         nodeIds = emptyList(),
         nodeNames = listOf("Solved $id.jpg"),
-        localPaths = emptyList(),
+        localPaths = listOf(localPath),
         resolutionExplanation = outcome,
         icon = IconPackR.drawable.ic_image_medium_solid,
         id = id,
@@ -351,5 +385,6 @@ internal class SyncItemIssuesContentTest {
 
     private companion object {
         const val OUTCOME = "Rename all items"
+        const val PATH = "/s1/deep1"
     }
 }

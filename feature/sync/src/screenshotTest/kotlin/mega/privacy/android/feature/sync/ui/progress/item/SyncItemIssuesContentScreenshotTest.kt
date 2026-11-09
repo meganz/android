@@ -86,6 +86,7 @@ private fun stalled(
     name: String,
     reason: String,
     hasActions: Boolean = true,
+    path: String = "",
 ) = StalledIssueUiItem(
     id = id,
     syncId = 1L,
@@ -95,7 +96,7 @@ private fun stalled(
     conflictName = reason,
     nodeNames = emptyList(),
     displayedName = name,
-    displayedPath = "",
+    displayedPath = path,
     icon = IconPackR.drawable.ic_image_medium_solid,
     detailedInfo = StalledIssueDetailedInfo("", ""),
     actions = if (hasActions) {
@@ -110,11 +111,17 @@ private fun stalled(
     },
 )
 
-private fun solved(id: Int, name: String, outcome: String, day: SyncCompletedDay?) =
+private fun solved(
+    id: Int,
+    name: String,
+    outcome: String,
+    day: SyncCompletedDay?,
+    path: String = "",
+) =
     SolvedIssueUiItem(
         nodeIds = emptyList(),
         nodeNames = listOf(name),
-        localPaths = emptyList(),
+        localPaths = listOf(path),
         resolutionExplanation = outcome,
         icon = IconPackR.drawable.ic_pdf_medium_solid,
         id = id,
@@ -122,18 +129,19 @@ private fun solved(id: Int, name: String, outcome: String, day: SyncCompletedDay
     )
 
 private val needsAttentionRows = persistentListOf(
-    stalled("1", "IMG_2041.jpg", "Local and remote changes conflict"),
+    stalled("1", "IMG_2041.jpg", "Local and remote changes conflict", path = "/Camera/2026"),
     stalled(
         "2",
         "Summer holidays in the mountains with the whole family 2026 final edit.jpg",
         "File names are too similar",
+        path = "/Photos/Holidays",
     ),
     stalled("3", "notes.txt", "Can't read the file", hasActions = false),
 )
 
 private val resolvedRows = persistentListOf(
-    solved(1, "Invoice.pdf", "Choose the file stored in MEGA", SyncCompletedDay.Today),
-    solved(2, "Report.pdf", "Rename all items", SyncCompletedDay.Yesterday),
+    solved(1, "Invoice.pdf", "Choose the file stored in MEGA", SyncCompletedDay.Today, "/Work/2026"),
+    solved(2, "Report.pdf", "Rename all items", SyncCompletedDay.Yesterday, "/Work/Reports"),
     solved(3, "Plan.pdf", "Choose the local file", SyncCompletedDay.Date(20444L)),
     solved(4, "Old.pdf", "Choose the last modified file", null),
 )
@@ -143,9 +151,16 @@ private val longNeedsAttentionRows = persistentListOf(
         "1",
         "Summer holidays in the mountains with the whole family 2026 final edit.jpg",
         "Local and remote changes conflict and the app cannot decide which file to keep",
+        path = "/Family archive/Photos 2026/Summer holidays/Mountains/Day three/Edited",
     ),
 )
 
 private val longResolvedRows = persistentListOf(
-    solved(1, "Quarterly report draft.pdf", "Merge folders and rename files", SyncCompletedDay.Yesterday),
+    solved(
+        1,
+        "Quarterly report draft.pdf",
+        "Merge folders and rename files",
+        SyncCompletedDay.Yesterday,
+        "/Work/Finance/Reports/Quarterly",
+    ),
 )

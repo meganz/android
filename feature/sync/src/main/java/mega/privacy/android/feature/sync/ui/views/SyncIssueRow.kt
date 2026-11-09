@@ -3,6 +3,7 @@ package mega.privacy.android.feature.sync.ui.views
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,8 +24,9 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.icon.pack.IconPack
 
 /**
- * One issue row: a 32 dp file icon, a one-line title, an optional reason or outcome, and a chevron
- * when the row is clickable. The row has no background; the caller places it on a surface.
+ * One issue row: a 32 dp file icon, a one-line title, an optional one-line folder [path], an
+ * optional reason or outcome, and a chevron when the row is clickable. The row has no background;
+ * the caller places it on a surface.
  */
 @Composable
 internal fun SyncIssueRow(
@@ -32,6 +34,7 @@ internal fun SyncIssueRow(
     @DrawableRes icon: Int,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    path: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     GenericListItem(
@@ -46,14 +49,28 @@ internal fun SyncIssueRow(
             )
         },
         subtitle = {
-            subtitle?.let {
-                MegaText(
-                    text = it,
-                    textColor = TextColor.Secondary,
-                    style = AppTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Column {
+                path?.takeIf { it.isNotBlank() }?.let {
+                    // The start is cut so that the nearest folder stays, because it is the part
+                    // that tells two rows with the same name apart.
+                    MegaText(
+                        text = it,
+                        textColor = TextColor.Secondary,
+                        style = AppTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.StartEllipsis,
+                        modifier = Modifier.testTag(TEST_TAG_SYNC_ISSUE_ROW_PATH),
+                    )
+                }
+                subtitle?.let {
+                    MegaText(
+                        text = it,
+                        textColor = TextColor.Secondary,
+                        style = AppTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         },
         leadingElement = {
@@ -81,3 +98,4 @@ internal fun SyncIssueRow(
 }
 
 internal const val TEST_TAG_SYNC_ISSUE_ROW_CHEVRON = "sync_issue_row:chevron"
+internal const val TEST_TAG_SYNC_ISSUE_ROW_PATH = "sync_issue_row:path"

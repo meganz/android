@@ -24,6 +24,7 @@ class StalledIssueResolutionScreenshotTest {
                 icon = IconPackR.drawable.ic_folder_medium_solid,
                 conflictName = "Names would clash in the local folder",
                 nodeName = "Competitors documentation",
+                nodePath = "/Work/Marketing/Research",
                 actions = listOf(
                     StalledIssueResolutionAction(
                         actionName = "Rename all items",

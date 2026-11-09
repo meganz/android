@@ -33,11 +33,12 @@ internal fun IssuesResolutionDialog(
     actions: List<StalledIssueResolutionAction>,
     actionSelected: (action: StalledIssueResolutionAction) -> Unit,
     modifier: Modifier = Modifier,
+    nodePath: String = "",
 ) {
     Column(
         modifier = modifier.verticalScroll(rememberScrollState())
     ) {
-        FolderHeader(icon, conflictName, nodeName)
+        FolderHeader(icon, conflictName, nodeName, nodePath)
 
         actions.forEachIndexed { index: Int, action: StalledIssueResolutionAction ->
             IssueResolutionAction(
@@ -56,6 +57,7 @@ private fun FolderHeader(
     icon: Int,
     conflictName: String,
     nodeName: String,
+    nodePath: String,
 ) {
     Row(
         modifier = Modifier
@@ -84,6 +86,14 @@ private fun FolderHeader(
                     .testTag(TEST_TAG_STALLED_ISSUE_CARD_TEXT_NODE_NAME),
                 style = AppTheme.typography.bodyLarge
             )
+            if (nodePath.isNotEmpty()) {
+                MegaText(
+                    text = nodePath,
+                    textColor = TextColor.Secondary,
+                    modifier = Modifier.testTag(TEST_TAG_STALLED_ISSUE_CARD_TEXT_NODE_PATH),
+                    style = AppTheme.typography.bodyMedium,
+                )
+            }
             MegaText(
                 text = conflictName,
                 textColor = TextColor.Brand,
@@ -123,6 +133,7 @@ internal fun IssuesResolutionDialogPreview() {
             icon = iconPackR.drawable.ic_generic_medium_solid,
             conflictName = "Conflict A",
             nodeName = "some file",
+            nodePath = "/Camera uploads/2026/Holidays",
             actions = listOf(
                 StalledIssueResolutionAction(
                     "Choose local file",

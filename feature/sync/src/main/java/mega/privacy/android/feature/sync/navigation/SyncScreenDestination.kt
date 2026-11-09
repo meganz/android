@@ -237,6 +237,7 @@ fun EntryProviderScope<NavKey>.syncScreens(
                 icon = issue.icon,
                 conflictName = issue.conflictName,
                 nodeName = issue.displayedName,
+                nodePath = issue.displayedPath,
                 actions = issue.actions,
                 actionSelected = { action ->
                     navigationHandler.navigate(

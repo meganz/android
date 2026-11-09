@@ -100,6 +100,7 @@ private fun IssuesList(
                     title = issue.displayedName,
                     icon = issue.icon,
                     subtitle = issue.conflictName.ifBlank { null },
+                    path = issue.displayedPath,
                     onClick = if (issue.actions.isNotEmpty()) {
                         { onAction(SyncItemProgressAction.OpenIssue(issue.id)) }
                     } else {
@@ -134,6 +135,7 @@ private fun IssuesList(
                         title = item.nodeNames.firstOrNull() ?: item.localPaths.firstOrNull().orEmpty(),
                         icon = item.icon,
                         subtitle = resolvedSubtitle(item),
+                        path = item.localPaths.firstOrNull(),
                         modifier = clearActionModifier.then(
                             item.id?.let { Modifier.testTag(solvedIssueRowTag(it)) } ?: Modifier
                         ),
