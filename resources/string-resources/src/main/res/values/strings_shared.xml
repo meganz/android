@@ -3717,6 +3717,13 @@
     <string name="settings_customise_navigation_max_items_snackbar">Max %1$d items reached. Remove an item to add another.</string>
     <!-- Customise navigation settings screen: snackbar shown when trying to remove a section while at the minimum. Placeholder is the minimum number of sections -->
     <string name="settings_customise_navigation_min_items_snackbar">Minimum of %1$d items required</string>
+    <!-- Customise navigation settings screen: title of the warning banner shown in place of the navigation bar preview when more sections are switched on than the navigation bar can show -->
+    <string name="settings_customise_navigation_too_many_items_title">Too many items</string>
+    <!-- Customise navigation settings screen: body of the warning banner shown in place of the navigation bar preview when more sections are switched on than the navigation bar can show. The selection cannot be saved until the user switches off sections. First placeholder is the maximum number of sections, which is always more than one. Second placeholder is the number of sections the user must switch off -->
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">You can have up to %1$d items. Turn off %2$d to save.</item>
+        <item quantity="other">You can have up to %1$d items. Turn off %2$d to save.</item>
+    </plurals>
     <!-- Contact requests: label for the tab listing received (incoming) contact requests -->
     <string name="tab_received_requests">Received requests</string>
     <!-- Contact requests: label for the tab listing sent (outgoing) contact requests -->

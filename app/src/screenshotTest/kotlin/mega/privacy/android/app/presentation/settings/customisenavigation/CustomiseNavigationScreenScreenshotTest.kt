@@ -1,21 +1,12 @@
 package mega.privacy.android.app.presentation.settings.customisenavigation
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import de.palm.composestateevents.consumed
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
-import mega.android.core.ui.theme.spacing.LocalSpacing
-import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.CustomiseNavigationUiState
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.NavigationItemUiModel
 import mega.privacy.android.icon.pack.IconPack
@@ -23,8 +14,8 @@ import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Baselines for [CustomiseNavigationScreen]: the default arrangement, the full
- * selection, the max-items snackbar with the counter in its error state, shown when saving
- * a selection with too many items, and the default arrangement in landscape.
+ * selection, the too many items warning in place of the preview bar with the counter in its
+ * warning state, and the default arrangement in landscape.
  */
 class CustomiseNavigationScreenScreenshotTest {
 
@@ -63,23 +54,16 @@ class CustomiseNavigationScreenScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
-    fun CustomiseNavigationScreenMaxItemsSnackbar() {
+    fun CustomiseNavigationScreenTooManyItems() {
         AndroidThemeForPreviews {
-            ScreenWithSnackbar(
-                message = stringResource(
-                    sharedR.string.settings_customise_navigation_max_items_snackbar,
-                    MAX_NAVIGATION_BAR_ITEMS,
+            CustomiseNavigationScreen(
+                state = data(
+                    selected = listOf(drive, media, chat, shares),
+                    available = emptyList(),
                 ),
-            ) {
-                CustomiseNavigationScreen(
-                    state = data(
-                        selected = listOf(drive, media, chat, shares),
-                        available = emptyList(),
-                    ),
-                    onBackPressed = {},
-                    onSave = {},
-                )
-            }
+                onBackPressed = {},
+                onSave = {},
+            )
         }
     }
 
@@ -113,37 +97,6 @@ class CustomiseNavigationScreenScreenshotTest {
                 onBackPressed = {},
                 onSave = {},
             )
-        }
-    }
-
-    /**
-     * Renders [content] with a MEGA-styled snackbar pinned to the bottom.
-     *
-     * The production snackbar goes through a [androidx.compose.material3.SnackbarHost]
-     * that shows nothing until a `showSnackbar` call animates it in, so it cannot be
-     * captured in a static preview. This mirrors core-ui `MegaSnackbar` styling on a
-     * plain slot-based [Snackbar] instead.
-     */
-    @Composable
-    private fun ScreenWithSnackbar(
-        message: String,
-        content: @Composable () -> Unit,
-    ) {
-        Box {
-            content()
-            Snackbar(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(
-                        start = LocalSpacing.current.x8,
-                        end = LocalSpacing.current.x8,
-                        bottom = LocalSpacing.current.x12,
-                    ),
-                containerColor = DSTokens.colors.components.toastBackground,
-                contentColor = DSTokens.colors.text.inverse,
-            ) {
-                Text(text = message)
-            }
         }
     }
 
@@ -197,7 +150,6 @@ class CustomiseNavigationScreenScreenshotTest {
     )
 
     private companion object {
-        const val MAX_NAVIGATION_BAR_ITEMS = 5
         const val LANDSCAPE_DEVICE =
             "spec:width=411dp,height=891dp,dpi=420,orientation=landscape,cutout=punch_hole"
     }
