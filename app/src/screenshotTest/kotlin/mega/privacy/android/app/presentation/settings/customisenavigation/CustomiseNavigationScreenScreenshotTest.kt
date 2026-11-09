@@ -1,5 +1,6 @@
 package mega.privacy.android.app.presentation.settings.customisenavigation
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Snackbar
@@ -8,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import de.palm.composestateevents.consumed
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -21,8 +23,8 @@ import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Baselines for [CustomiseNavigationScreen]: the default arrangement, the full
- * selection, and the max-items snackbar with the counter in its error state, shown when saving
- * a selection with too many items.
+ * selection, the max-items snackbar with the counter in its error state, shown when saving
+ * a selection with too many items, and the default arrangement in landscape.
  */
 class CustomiseNavigationScreenScreenshotTest {
 
@@ -78,6 +80,39 @@ class CustomiseNavigationScreenScreenshotTest {
                     onSave = {},
                 )
             }
+        }
+    }
+
+    /**
+     * In landscape, the Save button must have the same horizontal insets as the cards above it.
+     */
+    @PreviewTest
+    @Preview(
+        showBackground = true,
+        backgroundColor = 0xFF121212,
+        name = "1-Dark theme",
+        uiMode = Configuration.UI_MODE_NIGHT_YES,
+        apiLevel = 33,
+        device = LANDSCAPE_DEVICE,
+    )
+    @Preview(
+        showBackground = true,
+        name = "2-Light theme",
+        uiMode = Configuration.UI_MODE_NIGHT_NO,
+        apiLevel = 33,
+        device = LANDSCAPE_DEVICE,
+    )
+    @Composable
+    fun CustomiseNavigationScreenLandscape() {
+        AndroidThemeForPreviews {
+            CustomiseNavigationScreen(
+                state = data(
+                    selected = listOf(drive, media),
+                    available = listOf(chat, shares),
+                ),
+                onBackPressed = {},
+                onSave = {},
+            )
         }
     }
 
@@ -163,5 +198,7 @@ class CustomiseNavigationScreenScreenshotTest {
 
     private companion object {
         const val MAX_NAVIGATION_BAR_ITEMS = 5
+        const val LANDSCAPE_DEVICE =
+            "spec:width=411dp,height=891dp,dpi=420,orientation=landscape,cutout=punch_hole"
     }
 }
