@@ -47,8 +47,8 @@ import mega.privacy.android.domain.usecase.GetUserFullNameUseCase
 import mega.privacy.android.domain.usecase.MonitorMyAvatarFile
 import mega.privacy.android.domain.usecase.MonitorUserUpdates
 import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCase
-import mega.privacy.android.domain.usecase.account.IsAchievementsEnabledUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
+import mega.privacy.android.domain.usecase.account.MonitorAchievementsEnabledUseCase
 import mega.privacy.android.domain.usecase.avatar.GetMyAvatarFileUseCase
 import mega.privacy.android.domain.usecase.billing.DismissSubscriptionOfferMenuCampaignUseCase
 import mega.privacy.android.domain.usecase.billing.MonitorDismissedSubscriptionOfferMenuCampaignsUseCase
@@ -90,7 +90,7 @@ class MenuViewModel @Inject constructor(
     private val getUserFullNameUseCase: GetUserFullNameUseCase,
     private val getCurrentUserEmail: GetCurrentUserEmail,
     private val monitorUserUpdates: MonitorUserUpdates,
-    private val isAchievementsEnabledUseCase: IsAchievementsEnabledUseCase,
+    private val monitorAchievementsEnabledUseCase: MonitorAchievementsEnabledUseCase,
     private val checkPasswordReminderUseCase: CheckPasswordReminderUseCase,
     private val monitorNotSeenUserAlertsCountUseCase: MonitorNotSeenUserAlertsCountUseCase,
     private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase,
@@ -182,7 +182,10 @@ class MenuViewModel @Inject constructor(
     private fun setMenuItems() {
         viewModelScope.launch {
             combine(
-                flow { emit(isAchievementsEnabledUseCase()) }.catch { emit(false) },
+                monitorAchievementsEnabledUseCase().catch {
+                    Timber.e(it, "Error monitoring whether achievements are enabled")
+                    emit(false)
+                },
                 monitorAccountDetailUseCase().map { it.levelDetail?.accountType }
                     .catch { emit(null) }
                     .distinctUntilChanged(),

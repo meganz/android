@@ -5,12 +5,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import mega.privacy.android.app.activities.destinations.achievement
 import mega.privacy.android.domain.entity.Feature
 import mega.privacy.android.domain.entity.navigation.ConditionallyEnabled
 import mega.privacy.android.domain.entity.navigation.MultiFlagged
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.domain.usecase.account.IsAchievementsEnabledUseCase
+import mega.privacy.android.domain.usecase.account.MonitorAchievementsEnabledUseCase
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.MainNavItem
 import mega.privacy.android.navigation.contract.MainNavItemBadge
@@ -35,10 +36,11 @@ import timber.log.Timber
  * cannot be shown inside the navigation bar. Like the Menu row, it is only enabled when
  * achievements are enabled for the account.
  *
- * @param isAchievementsEnabledUseCase checks whether achievements are enabled for the account.
+ * @param monitorAchievementsEnabledUseCase monitors whether achievements are enabled for the
+ * account.
  */
 class AchievementsNavItem(
-    private val isAchievementsEnabledUseCase: IsAchievementsEnabledUseCase,
+    private val monitorAchievementsEnabledUseCase: MonitorAchievementsEnabledUseCase,
 ) : MainNavItem, MultiFlagged, ConditionallyEnabled {
     override val id: String = "achievements"
     override val feature: Feature = ApiFeatures.CustomisableBottomNavigation
@@ -62,8 +64,10 @@ class AchievementsNavItem(
     override val drawerAnalyticsEventIdentifier: NavigationEventIdentifier =
         MyMenuAchievementsNavigationItemEvent
 
-    override suspend fun isEnabled(): Boolean =
-        runCatching { isAchievementsEnabledUseCase() }
-            .onFailure { Timber.e(it, "Error checking whether achievements are enabled") }
-            .getOrDefault(false)
+    override fun monitorEnabled(): Flow<Boolean> =
+        monitorAchievementsEnabledUseCase()
+            .catch {
+                Timber.e(it, "Error checking whether achievements are enabled")
+                emit(false)
+            }
 }

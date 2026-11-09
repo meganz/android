@@ -58,7 +58,7 @@ import mega.privacy.android.data.filewrapper.FileWrapper
 import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.data.qualifier.MegaApiFolder
-import mega.privacy.android.domain.usecase.account.IsAchievementsEnabledUseCase
+import mega.privacy.android.domain.usecase.account.MonitorAchievementsEnabledUseCase
 import mega.privacy.android.domain.usecase.account.contactrequest.MonitorContactRequestsUseCase
 import mega.privacy.android.domain.usecase.login.DisableChatApiUseCase
 import mega.privacy.android.feature.chat.navigation.ChatDialogDestinations
@@ -143,8 +143,8 @@ internal class AppModule {
     @Provides
     @IntoSet
     fun provideAchievementsNavItem(
-        isAchievementsEnabledUseCase: IsAchievementsEnabledUseCase,
-    ): MainNavItem = AchievementsNavItem(isAchievementsEnabledUseCase)
+        monitorAchievementsEnabledUseCase: MonitorAchievementsEnabledUseCase,
+    ): MainNavItem = AchievementsNavItem(monitorAchievementsEnabledUseCase)
 
     @Provides
     @IntoSet

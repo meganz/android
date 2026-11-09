@@ -2,6 +2,9 @@ package mega.privacy.android.domain.usecase.featureflag
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.Feature
 import mega.privacy.android.domain.entity.navigation.ConditionallyEnabled
@@ -13,6 +16,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.wheneverBlocking
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -121,20 +126,81 @@ class GetEnabledFlaggedItemsUseCaseTest {
             underTest(setOf(item)).test {
                 assertThat(awaitItem()).isEmpty()
             }
-            assertThat(item.isEnabledCallCount).isEqualTo(0)
+            assertThat(item.monitorEnabledCallCount).isEqualTo(0)
         }
+
+    @Test
+    fun `test that invoke adds a conditionally enabled item when its condition becomes met`() =
+        runTest {
+            val staticItem = TestFlagged(enabledFeature)
+            val item = TestConditionallyEnabled(enabledFeature, isConditionMet = false)
+
+            underTest(setOf(staticItem, item)).test {
+                assertThat(awaitItem()).containsExactly(staticItem)
+
+                item.condition.value = true
+
+                assertThat(awaitItem()).containsExactly(staticItem, item).inOrder()
+            }
+        }
+
+    @Test
+    fun `test that invoke removes a conditionally enabled item when its condition is no longer met`() =
+        runTest {
+            val staticItem = TestFlagged(enabledFeature)
+            val item = TestConditionallyEnabled(enabledFeature, isConditionMet = true)
+
+            underTest(setOf(item, staticItem)).test {
+                assertThat(awaitItem()).containsExactly(item, staticItem).inOrder()
+
+                item.condition.value = false
+
+                assertThat(awaitItem()).containsExactly(staticItem)
+            }
+        }
+
+    @Test
+    fun `test that invoke reads the feature flags only once when a condition changes`() =
+        runTest {
+            val item = TestConditionallyEnabled(enabledFeature, isConditionMet = false)
+
+            underTest(setOf(item)).test {
+                awaitItem()
+                item.condition.value = true
+                awaitItem()
+            }
+            verify(getFeatureFlagValueUseCase, times(1)).invoke(enabledFeature)
+        }
+
+    @Test
+    fun `test that invoke removes only the failing item when a condition throws`() = runTest {
+        val staticItem = TestFlagged(enabledFeature)
+        val failingItem = TestFailingConditionallyEnabled(enabledFeature)
+        val item = TestConditionallyEnabled(enabledFeature, isConditionMet = true)
+
+        underTest(setOf(staticItem, failingItem, item)).test {
+            assertThat(awaitItem()).containsExactly(staticItem, item).inOrder()
+        }
+    }
 
     private data class TestFlagged(override val feature: Feature) : Flagged
 
+    private class TestFailingConditionallyEnabled(
+        override val feature: Feature,
+    ) : Flagged, ConditionallyEnabled {
+        override fun monitorEnabled(): Flow<Boolean> = flow { throw RuntimeException() }
+    }
+
     private class TestConditionallyEnabled(
         override val feature: Feature,
-        private val isConditionMet: Boolean,
+        isConditionMet: Boolean,
     ) : Flagged, ConditionallyEnabled {
-        var isEnabledCallCount = 0
+        val condition = MutableStateFlow(isConditionMet)
+        var monitorEnabledCallCount = 0
 
-        override suspend fun isEnabled(): Boolean {
-            isEnabledCallCount++
-            return isConditionMet
+        override fun monitorEnabled(): Flow<Boolean> {
+            monitorEnabledCallCount++
+            return condition
         }
     }
 
