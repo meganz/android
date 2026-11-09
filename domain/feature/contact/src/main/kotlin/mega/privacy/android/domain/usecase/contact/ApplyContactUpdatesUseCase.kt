@@ -53,7 +53,8 @@ class ApplyContactUpdatesUseCase @Inject constructor(
             updatedContact =
                 updatedContact.copy(contactData = updatedContact.contactData.copy(avatarUri = file))
         }
-        if (UserChanges.AuthenticationInformation in selectedUserChange) {
+        // The SDK reports a credential change on the current user, not on the contact.
+        if (userUpdate.changes.values.any { it.contains(UserChanges.AuthenticationInformation) }) {
             runCatching {
                 contactsRepository.areCredentialsVerified(contactItem.email)
             }.onSuccess {

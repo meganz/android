@@ -13,13 +13,18 @@ import mega.privacy.android.domain.repository.ContactsRepository
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ApplyContactUpdatesUseCaseTest {
     private val repository = mock<ContactsRepository>()
     private val userId = UserId(123456L)
+    private val ownUserId = UserId(654321L)
     private lateinit var userUpdate: UserUpdate
     private val mockContactData = ContactData(
         alias = "Iron Man",
@@ -103,4 +108,39 @@ class ApplyContactUpdatesUseCaseTest {
         val contact = underTest(contactItem, userUpdate)
         assertEquals("updated@gmail.com", contact.email)
     }
+
+    @Test
+    fun `test that credentials are not verified when authentication update is received for own user after reset`() =
+        runTest {
+            userUpdate = UserUpdate(
+                changes = mapOf(ownUserId to listOf(UserChanges.AuthenticationInformation)),
+                emailMap = emptyMap(),
+            )
+            whenever(repository.areCredentialsVerified(contactItem.email)).thenReturn(false)
+            val contact = underTest(contactItem, userUpdate)
+            assertFalse(contact.areCredentialsVerified)
+        }
+
+    @Test
+    fun `test that credentials are verified when authentication update is received for own user after mark as verified`() =
+        runTest {
+            userUpdate = UserUpdate(
+                changes = mapOf(ownUserId to listOf(UserChanges.AuthenticationInformation)),
+                emailMap = emptyMap(),
+            )
+            whenever(repository.areCredentialsVerified(contactItem.email)).thenReturn(true)
+            val contact = underTest(contactItem.copy(areCredentialsVerified = false), userUpdate)
+            assertTrue(contact.areCredentialsVerified)
+        }
+
+    @Test
+    fun `test that credentials are not checked when update has no authentication change`() =
+        runTest {
+            userUpdate = UserUpdate(
+                changes = mapOf(ownUserId to listOf(UserChanges.Alias)),
+                emailMap = emptyMap(),
+            )
+            underTest(contactItem, userUpdate)
+            verify(repository, never()).areCredentialsVerified(any())
+        }
 }
