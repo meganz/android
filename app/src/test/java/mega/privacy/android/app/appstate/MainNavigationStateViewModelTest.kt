@@ -1,5 +1,6 @@
 package mega.privacy.android.app.appstate
 
+import android.R as androidR
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -103,7 +104,7 @@ class MainNavigationStateViewModelTest {
             on { destination }.thenReturn(TestMainNavItemNavKey)
             on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
             on { availableOffline }.thenReturn(true)
-            on { label }.thenReturn(android.R.string.ok)
+            on { label }.thenReturn(androidR.string.ok)
             on { analyticsEventIdentifier }.thenReturn(mock())
             on { icon }.thenReturn(Icons.Default.Home)
         }
@@ -133,7 +134,7 @@ class MainNavigationStateViewModelTest {
             on { destination }.thenReturn(TestMainNavItemNavKey)
             on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
             on { availableOffline }.thenReturn(true)
-            on { label }.thenReturn(android.R.string.ok)
+            on { label }.thenReturn(androidR.string.ok)
             on { analyticsEventIdentifier }.thenReturn(mock())
             on { icon }.thenReturn(Icons.Default.Home)
         }
@@ -147,7 +148,7 @@ class MainNavigationStateViewModelTest {
                 on { destination }.thenReturn(TestMainNavItemNavKey)
                 on { preferredSlot }.thenReturn(PreferredSlot.Ordered(2))
                 on { availableOffline }.thenReturn(true)
-                on { label }.thenReturn(android.R.string.cancel)
+                on { label }.thenReturn(androidR.string.cancel)
                 on { analyticsEventIdentifier }.thenReturn(mock())
                 on { icon }.thenReturn(Icons.Default.Settings)
             }
@@ -177,7 +178,7 @@ class MainNavigationStateViewModelTest {
             on { destination }.thenReturn(TestMainNavItemNavKey)
             on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
             on { availableOffline }.thenReturn(true)
-            on { label }.thenReturn(android.R.string.ok)
+            on { label }.thenReturn(androidR.string.ok)
             on { analyticsEventIdentifier }.thenReturn(mock())
             on { icon }.thenReturn(Icons.Default.Home)
         }
@@ -191,7 +192,7 @@ class MainNavigationStateViewModelTest {
                 on { destination }.thenReturn(TestMainNavItemNavKey)
                 on { preferredSlot }.thenReturn(PreferredSlot.Ordered(2))
                 on { availableOffline }.thenReturn(true)
-                on { label }.thenReturn(android.R.string.cancel)
+                on { label }.thenReturn(androidR.string.cancel)
                 on { analyticsEventIdentifier }.thenReturn(mock())
                 on { icon }.thenReturn(Icons.Default.Settings)
             }
@@ -228,7 +229,7 @@ class MainNavigationStateViewModelTest {
             on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
             on { availableOffline }.thenReturn(true)
             on { analyticsEventIdentifier }.thenReturn(mock())
-            on { label }.thenReturn(android.R.string.ok)
+            on { label }.thenReturn(androidR.string.ok)
             on { icon }.thenReturn(Icons.Default.Home)
         }
         val expected = setOf(mainNavItem)
@@ -255,7 +256,7 @@ class MainNavigationStateViewModelTest {
                 on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
                 on { availableOffline }.thenReturn(false)
                 on { analyticsEventIdentifier }.thenReturn(mock())
-                on { label }.thenReturn(android.R.string.ok)
+                on { label }.thenReturn(androidR.string.ok)
                 on { icon }.thenReturn(Icons.Default.Home)
             }
             val expected = setOf(mainNavItem)
@@ -281,7 +282,7 @@ class MainNavigationStateViewModelTest {
             on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
             on { availableOffline }.thenReturn(false)
             on { analyticsEventIdentifier }.thenReturn(mock())
-            on { label }.thenReturn(android.R.string.ok)
+            on { label }.thenReturn(androidR.string.ok)
             on { icon }.thenReturn(Icons.Default.Home)
         }
         val expected = setOf(mainNavItem)
@@ -363,7 +364,7 @@ class MainNavigationStateViewModelTest {
             on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
             on { availableOffline }.thenReturn(false)
             on { analyticsEventIdentifier }.thenReturn(mock())
-            on { label }.thenReturn(android.R.string.ok)
+            on { label }.thenReturn(androidR.string.ok)
             on { icon }.thenReturn(Icons.Default.Home)
             on { badge }.thenReturn(null)
         }
@@ -373,7 +374,7 @@ class MainNavigationStateViewModelTest {
             on { preferredSlot }.thenReturn(PreferredSlot.Ordered(2))
             on { availableOffline }.thenReturn(true)
             on { analyticsEventIdentifier }.thenReturn(mock())
-            on { label }.thenReturn(android.R.string.cancel)
+            on { label }.thenReturn(androidR.string.cancel)
             on { icon }.thenReturn(Icons.Default.Settings)
             on { badge }.thenReturn(null)
         }
@@ -451,10 +452,10 @@ class MainNavigationStateViewModelTest {
                 .test {
                     val item = awaitItem()
                     assertThat(item.mainNavItems.map { it.label }).containsExactly(
-                        android.R.string.ok,
-                        android.R.string.cancel,
-                        android.R.string.copy,
-                        android.R.string.paste,
+                        androidR.string.ok,
+                        androidR.string.cancel,
+                        androidR.string.copy,
+                        androidR.string.paste,
                     ).inOrder()
                     assertThat(item.initialDestination).isEqualTo(defaultStartScreen)
                     cancelAndIgnoreRemainingEvents()
@@ -476,10 +477,10 @@ class MainNavigationStateViewModelTest {
                 .filterIsInstance<MainNavState.Data>()
                 .test {
                     assertThat(awaitItem().mainNavItems.map { it.label }).containsExactly(
-                        android.R.string.ok,
-                        android.R.string.copy,
-                        android.R.string.cancel,
-                        android.R.string.paste,
+                        androidR.string.ok,
+                        androidR.string.copy,
+                        androidR.string.cancel,
+                        androidR.string.paste,
                     ).inOrder()
                     cancelAndIgnoreRemainingEvents()
                 }
@@ -505,20 +506,62 @@ class MainNavigationStateViewModelTest {
                 .filterIsInstance<MainNavState.Data>()
                 .test {
                     assertThat(awaitItem().mainNavItems.map { it.label }).containsExactly(
-                        android.R.string.ok,
-                        android.R.string.cancel,
-                        android.R.string.copy,
-                        android.R.string.paste,
+                        androidR.string.ok,
+                        androidR.string.cancel,
+                        androidR.string.copy,
+                        androidR.string.paste,
                     ).inOrder()
 
                     preference.value = NavigationItemsPreference(listOf("home", "media", "drive"))
 
                     assertThat(awaitItem().mainNavItems.map { it.label }).containsExactly(
-                        android.R.string.ok,
-                        android.R.string.copy,
-                        android.R.string.cancel,
-                        android.R.string.paste,
+                        androidR.string.ok,
+                        androidR.string.copy,
+                        androidR.string.cancel,
+                        androidR.string.paste,
                     ).inOrder()
+                    cancelAndIgnoreRemainingEvents()
+                }
+        }
+
+    @Test
+    fun `test that main nav items show a saved item when the item becomes enabled`() =
+        runTest {
+            stubConnectivity()
+            stubEmptyStartScreenPreference()
+            stubNavigationItemsPreference(
+                NavigationItemsPreference(listOf("home", "drive", "media"))
+            )
+            stubCustomisableNavigationFlag(enabled = true)
+            val home = homeItem()
+            val drive = driveItem()
+            val media = mediaItem()
+            val menu = menuItem()
+            val enabledItems = MutableStateFlow(setOf(home, drive, menu))
+            getEnabledFlaggedItemsUseCase.stub {
+                on { invoke(any<Set<MainNavItem>>()) }.thenReturn(enabledItems)
+            }
+
+            initUnderTest(setOf(home, drive, media, menu))
+
+            underTest.state
+                .filterIsInstance<MainNavState.Data>()
+                .test {
+                    assertThat(awaitItem().mainNavItems.map { it.label }).containsExactly(
+                        androidR.string.ok,
+                        androidR.string.cancel,
+                        androidR.string.paste,
+                    ).inOrder()
+
+                    enabledItems.value = setOf(home, drive, media, menu)
+
+                    assertThat(expectMostRecentItem().mainNavItems.map { it.label })
+                        .containsExactly(
+                            androidR.string.ok,
+                            androidR.string.cancel,
+                            androidR.string.copy,
+                            androidR.string.paste,
+                        ).inOrder()
                     cancelAndIgnoreRemainingEvents()
                 }
         }
@@ -576,7 +619,7 @@ class MainNavigationStateViewModelTest {
             val hiddenItem = driveItem()
             val noSlotItem = navItem(
                 id = "offline",
-                label = android.R.string.cut,
+                label = androidR.string.cut,
                 preferredSlot = PreferredSlot.None,
             )
 
@@ -609,10 +652,10 @@ class MainNavigationStateViewModelTest {
                 .test {
                     val item = awaitItem()
                     assertThat(item.mainNavItems.map { it.label }).containsExactly(
-                        android.R.string.ok,
-                        android.R.string.cancel,
-                        android.R.string.copy,
-                        android.R.string.paste,
+                        androidR.string.ok,
+                        androidR.string.cancel,
+                        androidR.string.copy,
+                        androidR.string.paste,
                     ).inOrder()
                     assertThat(item.initialDestination).isEqualTo(TestNavKey("home"))
                     cancelAndIgnoreRemainingEvents()
@@ -822,7 +865,7 @@ class MainNavigationStateViewModelTest {
         destination: MainNavItemNavKey,
         availableOffline: Boolean,
         preferredSlot: PreferredSlot = PreferredSlot.None,
-    ) = navItem(id = id, label = android.R.string.ok, preferredSlot = preferredSlot).stub {
+    ) = navItem(id = id, label = androidR.string.ok, preferredSlot = preferredSlot).stub {
         on { this.destination }.thenReturn(destination)
         on { this.availableOffline }.thenReturn(availableOffline)
     }
@@ -849,7 +892,7 @@ class MainNavigationStateViewModelTest {
         on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
         on { availableOffline }.thenReturn(true)
         on { analyticsEventIdentifier }.thenReturn(mock())
-        on { label }.thenReturn(android.R.string.ok)
+        on { label }.thenReturn(androidR.string.ok)
         on { icon }.thenReturn(Icons.Default.Home)
     })
 
@@ -911,25 +954,25 @@ class MainNavigationStateViewModelTest {
 
     private fun homeItem() = navItem(
         id = "home",
-        label = android.R.string.ok,
+        label = androidR.string.ok,
         preferredSlot = PreferredSlot.First,
     )
 
     private fun driveItem() = navItem(
         id = "drive",
-        label = android.R.string.cancel,
+        label = androidR.string.cancel,
         preferredSlot = PreferredSlot.Ordered(1),
     )
 
     private fun mediaItem() = navItem(
         id = "media",
-        label = android.R.string.copy,
+        label = androidR.string.copy,
         preferredSlot = PreferredSlot.Ordered(2),
     )
 
     private fun menuItem() = navItem(
         id = "menu",
-        label = android.R.string.paste,
+        label = androidR.string.paste,
         preferredSlot = PreferredSlot.Last,
     )
 

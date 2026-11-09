@@ -57,8 +57,8 @@ import mega.privacy.android.domain.usecase.GetUserFullNameUseCase
 import mega.privacy.android.domain.usecase.MonitorMyAvatarFile
 import mega.privacy.android.domain.usecase.MonitorUserUpdates
 import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCase
-import mega.privacy.android.domain.usecase.account.IsAchievementsEnabledUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
+import mega.privacy.android.domain.usecase.account.MonitorAchievementsEnabledUseCase
 import mega.privacy.android.domain.usecase.avatar.GetMyAvatarFileUseCase
 import mega.privacy.android.domain.usecase.billing.DismissSubscriptionOfferMenuCampaignUseCase
 import mega.privacy.android.domain.usecase.billing.MonitorDismissedSubscriptionOfferMenuCampaignsUseCase
@@ -128,7 +128,7 @@ class MenuViewModelTest {
     private val getUserFullNameUseCase = mock<GetUserFullNameUseCase>()
     private val getCurrentUserEmail = mock<GetCurrentUserEmail>()
     private val monitorUserUpdates = mock<MonitorUserUpdates>()
-    private val isAchievementsEnabledUseCase = mock<IsAchievementsEnabledUseCase>()
+    private val monitorAchievementsEnabledUseCase = mock<MonitorAchievementsEnabledUseCase>()
     private val checkPasswordReminderUseCase = mock<CheckPasswordReminderUseCase>()
     private val monitorNotSeenUserAlertsCountUseCase = mock<MonitorNotSeenUserAlertsCountUseCase>()
     private val monitorNodeUpdatesUseCase = mock<MonitorNodeUpdatesUseCase>()
@@ -180,7 +180,7 @@ class MenuViewModelTest {
             getUserFullNameUseCase,
             getCurrentUserEmail,
             monitorUserUpdates,
-            isAchievementsEnabledUseCase,
+            monitorAchievementsEnabledUseCase,
             checkPasswordReminderUseCase,
             monitorNotSeenUserAlertsCountUseCase,
             monitorNodeUpdatesUseCase,
@@ -197,6 +197,7 @@ class MenuViewModelTest {
         )
         stubNoDismissedCampaign()
         whenever(monitorSubscriptionOfferUseCase()).thenReturn(flowOf(Result.success(null)))
+        whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(false))
     }
 
     private fun stubNoDismissedCampaign() {
@@ -231,7 +232,7 @@ class MenuViewModelTest {
         monitorConnectivityUseCase.stub {
             on { invoke() }.thenReturn(flowOf(false))
         }
-        whenever(isAchievementsEnabledUseCase()).doReturn(false)
+        whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(false))
         initUnderTest()
 
         val initialState = underTest.uiState.value
@@ -1098,7 +1099,7 @@ class MenuViewModelTest {
             on { invoke() }.thenReturn(flow { awaitCancellation() })
         }
 
-        whenever(isAchievementsEnabledUseCase()).thenReturn(true)
+        whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(true))
 
         monitorNodeUpdatesUseCase.stub {
             on { invoke() }.thenReturn(flow { awaitCancellation() })
@@ -1352,7 +1353,7 @@ class MenuViewModelTest {
             getUserFullNameUseCase = getUserFullNameUseCase,
             getCurrentUserEmail = getCurrentUserEmail,
             monitorUserUpdates = monitorUserUpdates,
-            isAchievementsEnabledUseCase = isAchievementsEnabledUseCase,
+            monitorAchievementsEnabledUseCase = monitorAchievementsEnabledUseCase,
             checkPasswordReminderUseCase = checkPasswordReminderUseCase,
             monitorNotSeenUserAlertsCountUseCase = monitorNotSeenUserAlertsCountUseCase,
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
@@ -1543,7 +1544,7 @@ class MenuViewModelTest {
     @Test
     fun `test that achievements item is included when achievements are enabled`() = runTest {
         stubDefaultDependencies()
-        whenever(isAchievementsEnabledUseCase()).thenReturn(true)
+        whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(true))
 
         val menuItems = mapOf(
             10 to CurrentPlanItem,
@@ -1561,7 +1562,7 @@ class MenuViewModelTest {
             assertThat(state.myAccountItems.itemFor(StorageItem)).isNotNull()
             assertThat(state.myAccountItems.itemFor(AchievementsItem)).isNotNull() // AchievementsItem should be included
             assertThat(state.myAccountItems.itemFor(RubbishBinItem)).isNotNull()
-            verify(isAchievementsEnabledUseCase).invoke()
+            verify(monitorAchievementsEnabledUseCase).invoke()
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1569,7 +1570,7 @@ class MenuViewModelTest {
     @Test
     fun `test that achievements item is filtered out when achievements are disabled`() = runTest {
         stubDefaultDependencies()
-        whenever(isAchievementsEnabledUseCase()).thenReturn(false)
+        whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(false))
 
         val menuItems = mapOf(
             10 to CurrentPlanItem,
@@ -1587,16 +1588,16 @@ class MenuViewModelTest {
             assertThat(state.myAccountItems.itemFor(StorageItem)).isNotNull()
             assertThat(state.myAccountItems.itemFor(AchievementsItem)).isNull() // AchievementsItem should be filtered out
             assertThat(state.myAccountItems.itemFor(RubbishBinItem)).isNotNull()
-            verify(isAchievementsEnabledUseCase).invoke()
+            verify(monitorAchievementsEnabledUseCase).invoke()
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `test that achievements item is not included when IsAchievementsEnabled throws exception`() =
+    fun `test that achievements item is not included when MonitorAchievementsEnabled throws exception`() =
         runTest {
             stubDefaultDependencies()
-            whenever(isAchievementsEnabledUseCase()).thenThrow(RuntimeException("Achievements check failed"))
+            whenever(monitorAchievementsEnabledUseCase()).thenReturn(flow { throw RuntimeException("Achievements check failed") })
 
             val menuItems = mapOf(
                 10 to CurrentPlanItem,
@@ -1615,16 +1616,16 @@ class MenuViewModelTest {
                 assertThat(state.myAccountItems.itemFor(StorageItem)).isNotNull()
                 assertThat(state.myAccountItems.itemFor(AchievementsItem)).isNull() // AchievementsItem should not be included
                 assertThat(state.myAccountItems.itemFor(RubbishBinItem)).isNotNull()
-                verify(isAchievementsEnabledUseCase).invoke()
+                verify(monitorAchievementsEnabledUseCase).invoke()
                 cancelAndIgnoreRemainingEvents()
             }
         }
 
     @Test
-    fun `test that achievements item is not included when IsAchievementsEnabled returns false`() =
+    fun `test that achievements item is not included when MonitorAchievementsEnabled emits false`() =
         runTest {
             stubDefaultDependencies()
-            whenever(isAchievementsEnabledUseCase()).thenReturn(false)
+            whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(false))
 
             val menuItems = mapOf(
                 10 to CurrentPlanItem,
@@ -1643,7 +1644,7 @@ class MenuViewModelTest {
                 assertThat(state.myAccountItems.itemFor(StorageItem)).isNotNull()
                 assertThat(state.myAccountItems.itemFor(AchievementsItem)).isNull() // AchievementsItem should not be included
                 assertThat(state.myAccountItems.itemFor(RubbishBinItem)).isNotNull()
-                verify(isAchievementsEnabledUseCase).invoke()
+                verify(monitorAchievementsEnabledUseCase).invoke()
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -1651,7 +1652,7 @@ class MenuViewModelTest {
     @Test
     fun `test that achievements filtering works with only achievements item`() = runTest {
         stubDefaultDependencies()
-        whenever(isAchievementsEnabledUseCase()).thenReturn(false)
+        whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(false))
 
         val menuItems = mapOf(
             40 to AchievementsItem
@@ -1662,7 +1663,7 @@ class MenuViewModelTest {
         underTest.uiState.test {
             val state = awaitItem()
             assertThat(state.myAccountItems).isEmpty() // AchievementsItem should be filtered out
-            verify(isAchievementsEnabledUseCase).invoke()
+            verify(monitorAchievementsEnabledUseCase).invoke()
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1671,7 +1672,7 @@ class MenuViewModelTest {
     fun `test that achievements filtering works with achievements enabled and only achievements item`() =
         runTest {
             stubDefaultDependencies()
-            whenever(isAchievementsEnabledUseCase()).thenReturn(true)
+            whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(true))
 
             val menuItems = mapOf(
                 40 to AchievementsItem
@@ -1683,10 +1684,29 @@ class MenuViewModelTest {
                 val state = awaitItem()
                 assertThat(state.myAccountItems).hasSize(1)
                 assertThat(state.myAccountItems.itemFor(AchievementsItem)).isNotNull() // AchievementsItem should be included
-                verify(isAchievementsEnabledUseCase).invoke()
+                verify(monitorAchievementsEnabledUseCase).invoke()
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that achievements item is added when achievements become enabled`() = runTest {
+        stubDefaultDependencies()
+        val isAchievementsEnabled = MutableStateFlow(false)
+        whenever(monitorAchievementsEnabledUseCase()).thenReturn(isAchievementsEnabled)
+
+        initUnderTest(menuItems = mapOf(40 to AchievementsItem))
+
+        underTest.uiState.test {
+            assertThat(awaitItem().myAccountItems.itemFor(AchievementsItem)).isNull()
+
+            isAchievementsEnabled.value = true
+
+            assertThat(expectMostRecentItem().myAccountItems.itemFor(AchievementsItem))
+                .isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `test that logout triggers test password screen event when password reminder is required`() =
