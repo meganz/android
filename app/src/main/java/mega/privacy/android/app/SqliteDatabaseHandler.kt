@@ -387,11 +387,6 @@ class SqliteDatabaseHandler @Inject constructor(
         }
     }
 
-    override fun setPreferredSortCameraUpload(order: String?) {
-        Timber.d("set sort camera upload order: %s", order)
-        setStringValue(TABLE_PREFERENCES, KEY_PREFERRED_SORT_CAMERA_UPLOAD, order)
-    }
-
     override fun setPreferredSortOthers(order: String?) {
         val selectQuery = "SELECT * FROM $TABLE_PREFERENCES"
         val values = ContentValues()

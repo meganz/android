@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -42,6 +43,7 @@ private const val SHOW_COPYRIGHT = "SHOW_COPYRIGHT"
 private const val TRANSFERS_PAUSED = "TRANSFERS_PAUSED"
 private const val ASK_BEFORE_LARGE_DOWNLOADS = "ASK_BEFORE_LARGE_DOWNLOADS"
 private const val ASK_FOR_DOWNLOAD_LOCATION = "ASK_FOR_DOWNLOAD_LOCATION"
+private const val CAMERA_SORT_ORDER = "CAMERA_SORT_ORDER"
 
 private val Context.accountPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = accountPreferenceFileName,
@@ -77,6 +79,7 @@ class AccountPreferencesDataStore @Inject constructor(
     private val transfersPausedKey = booleanPreferencesKey(TRANSFERS_PAUSED)
     private val askBeforeLargeDownloadsKey = booleanPreferencesKey(ASK_BEFORE_LARGE_DOWNLOADS)
     private val askForDownloadLocationKey = booleanPreferencesKey(ASK_FOR_DOWNLOAD_LOCATION)
+    private val cameraSortOrderKey = intPreferencesKey(CAMERA_SORT_ORDER)
 
     override suspend fun setDisplay2FADialog(show2FA: Boolean) {
         context.accountPreferencesDataStore.edit {
@@ -252,6 +255,19 @@ class AccountPreferencesDataStore @Inject constructor(
         withContext(ioDispatcher) {
             context.accountPreferencesDataStore.edit {
                 it[askForDownloadLocationKey] = askForDownloadLocation
+            }
+        }
+    }
+
+    override suspend fun getCameraSortOrder(): Int? =
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.monitor(cameraSortOrderKey).firstOrNull()
+        }
+
+    override suspend fun setCameraSortOrder(order: Int) {
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.edit {
+                it[cameraSortOrderKey] = order
             }
         }
     }

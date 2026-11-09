@@ -78,10 +78,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
         dbHandler.get().setPreferredSortCloud(order.toString())
     }
 
-    override suspend fun setCameraSortOrder(order: Int) = withContext(databaseDispatcher) {
-        dbHandler.get().setPreferredSortCameraUpload(order.toString())
-    }
-
     override suspend fun setOthersSortOrder(order: Int) = withContext(databaseDispatcher) {
         dbHandler.get().setPreferredSortOthers(order.toString())
     }

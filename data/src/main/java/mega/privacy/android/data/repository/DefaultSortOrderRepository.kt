@@ -9,11 +9,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.gateway.MegaLocalStorageGateway
+import mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.SortOrderMapper
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.SortOrderRepository
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,6 +24,7 @@ import javax.inject.Singleton
  *
  * @property ioDispatcher
  * @property megaLocalStorageGateway
+ * @property accountPreferencesGateway
  * @property sortOrderMapper
  * @property sortOrderIntMapper
  */
@@ -29,6 +32,7 @@ import javax.inject.Singleton
 internal class DefaultSortOrderRepository @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val megaLocalStorageGateway: MegaLocalStorageGateway,
+    private val accountPreferencesGateway: AccountPreferencesGateway,
     private val sortOrderMapper: SortOrderMapper,
     private val sortOrderIntMapper: SortOrderIntMapper,
 ) : SortOrderRepository {
@@ -36,7 +40,12 @@ internal class DefaultSortOrderRepository @Inject constructor(
     private val othersSortOrderFlow = MutableStateFlow<SortOrder?>(null)
 
     override suspend fun getCameraSortOrder(): SortOrder? = withContext(ioDispatcher) {
-        sortOrderMapper(megaLocalStorageGateway.getCameraSortOrder())
+        val order = accountPreferencesGateway.getCameraSortOrder()
+            ?: megaLocalStorageGateway.getCameraSortOrder().also { legacy ->
+                runCatching { accountPreferencesGateway.setCameraSortOrder(legacy) }
+                    .onFailure { Timber.w(it, "Failed to migrate camera sort order to DataStore") }
+            }
+        sortOrderMapper(order)
     }
 
     override fun monitorCloudSortOrder(): Flow<SortOrder?> =
@@ -91,7 +100,7 @@ internal class DefaultSortOrderRepository @Inject constructor(
     }
 
     override suspend fun setCameraSortOrder(order: SortOrder) = withContext(ioDispatcher) {
-        megaLocalStorageGateway.setCameraSortOrder(sortOrderIntMapper(order))
+        accountPreferencesGateway.setCameraSortOrder(sortOrderIntMapper(order))
     }
 
     override suspend fun setCloudSortOrder(order: SortOrder) = withContext(ioDispatcher) {

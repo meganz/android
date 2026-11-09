@@ -190,6 +190,20 @@ interface AccountPreferencesGateway {
     suspend fun setAskForDownloadLocation(askForDownloadLocation: Boolean)
 
     /**
+     * Get the sort order of the Camera Uploads timeline
+     *
+     * @return the stored order as a MegaApi ORDER_* value, or null if it has not been stored yet
+     */
+    suspend fun getCameraSortOrder(): Int?
+
+    /**
+     * Set the sort order of the Camera Uploads timeline
+     *
+     * @param order a MegaApi ORDER_* value
+     */
+    suspend fun setCameraSortOrder(order: Int)
+
+    /**
      * Clears account preferences except last registered email
      */
     suspend fun clearPreferences()

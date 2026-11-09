@@ -6,6 +6,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.gateway.MegaLocalStorageGateway
+import mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.SortOrderMapper
 import mega.privacy.android.data.mapper.SortOrderMapperImpl
@@ -21,9 +22,11 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -31,6 +34,7 @@ internal class DefaultSortOrderRepositoryTest {
     private lateinit var underTest: DefaultSortOrderRepository
 
     private val megaLocalStorageGateway = mock<MegaLocalStorageGateway>()
+    private val accountPreferencesGateway = mock<AccountPreferencesGateway>()
     private val sortOrderMapper = mock<SortOrderMapper>()
     private val sortOrderIntMapper = mock<SortOrderIntMapper>()
 
@@ -43,37 +47,54 @@ internal class DefaultSortOrderRepositoryTest {
         underTest = DefaultSortOrderRepository(
             ioDispatcher = UnconfinedTestDispatcher(),
             megaLocalStorageGateway = megaLocalStorageGateway,
+            accountPreferencesGateway = accountPreferencesGateway,
             sortOrderMapper = sortOrderMapper,
             sortOrderIntMapper = sortOrderIntMapper,
         )
     }
 
     @BeforeEach
-    fun resetMocks() = reset(megaLocalStorageGateway, sortOrderMapper, sortOrderIntMapper)
+    fun resetMocks() = reset(
+        megaLocalStorageGateway,
+        accountPreferencesGateway,
+        sortOrderMapper,
+        sortOrderIntMapper,
+    )
 
     @Test
-    fun `test that get camera sort order return type is sort order`() = runTest {
-        val order = MegaApiJava.ORDER_DEFAULT_ASC
-        whenever(megaLocalStorageGateway.getCameraSortOrder()).thenReturn(order)
-        whenever(sortOrderMapper.invoke(order)).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
-        assertThat(underTest.getCameraSortOrder()).isInstanceOf(SortOrder::class.java)
-    }
-
-    @Test
-    fun `test that get camera sort order invokes get camera sort order of gateway`() =
+    fun `test that getCameraSortOrder returns the account preferences value when it is stored`() =
         runTest {
-            val order = MegaApiJava.ORDER_DEFAULT_ASC
-            whenever(megaLocalStorageGateway.getCameraSortOrder()).thenReturn(order)
-            underTest.getCameraSortOrder()
-            verify(megaLocalStorageGateway).getCameraSortOrder()
+            val order = MegaApiJava.ORDER_MODIFICATION_ASC
+            whenever(accountPreferencesGateway.getCameraSortOrder()).thenReturn(order)
+            whenever(sortOrderMapper(order)).thenReturn(SortOrder.ORDER_MODIFICATION_ASC)
+
+            assertThat(underTest.getCameraSortOrder()).isEqualTo(SortOrder.ORDER_MODIFICATION_ASC)
+            verify(megaLocalStorageGateway, never()).getCameraSortOrder()
+            verify(accountPreferencesGateway, never()).setCameraSortOrder(any())
         }
 
     @Test
-    fun `test that get camera sort order invokes sort order mapper`() = runTest {
-        val order = MegaApiJava.ORDER_DEFAULT_ASC
-        whenever(megaLocalStorageGateway.getCameraSortOrder()).thenReturn(order)
-        underTest.getCameraSortOrder()
-        verify(sortOrderMapper).invoke(order)
+    fun `test that getCameraSortOrder returns and saves the legacy value when account preferences has none`() =
+        runTest {
+            val legacy = MegaApiJava.ORDER_MODIFICATION_ASC
+            whenever(accountPreferencesGateway.getCameraSortOrder()).thenReturn(null)
+            whenever(megaLocalStorageGateway.getCameraSortOrder()).thenReturn(legacy)
+            whenever(sortOrderMapper(legacy)).thenReturn(SortOrder.ORDER_MODIFICATION_ASC)
+
+            assertThat(underTest.getCameraSortOrder()).isEqualTo(SortOrder.ORDER_MODIFICATION_ASC)
+            verify(accountPreferencesGateway).setCameraSortOrder(legacy)
+        }
+
+    @Test
+    fun `test that getCameraSortOrder returns the legacy value when saving it fails`() = runTest {
+        val legacy = MegaApiJava.ORDER_MODIFICATION_ASC
+        whenever(accountPreferencesGateway.getCameraSortOrder()).thenReturn(null)
+        whenever(megaLocalStorageGateway.getCameraSortOrder()).thenReturn(legacy)
+        whenever(accountPreferencesGateway.setCameraSortOrder(legacy))
+            .thenAnswer { throw IOException() }
+        whenever(sortOrderMapper(legacy)).thenReturn(SortOrder.ORDER_MODIFICATION_ASC)
+
+        assertThat(underTest.getCameraSortOrder()).isEqualTo(SortOrder.ORDER_MODIFICATION_ASC)
     }
 
     @Test
@@ -192,12 +213,12 @@ internal class DefaultSortOrderRepositoryTest {
     }
 
     @Test
-    fun `test that set camera sort order invokes set camera sort order of gateway`() = runTest {
+    fun `test that setCameraSortOrder saves the value in account preferences`() = runTest {
         val order = SortOrder.ORDER_MODIFICATION_ASC
         val expected = MegaApiJava.ORDER_MODIFICATION_ASC
         whenever(sortOrderIntMapper.invoke(order)).thenReturn(expected)
         underTest.setCameraSortOrder(order)
-        verify(megaLocalStorageGateway).setCameraSortOrder(expected)
+        verify(accountPreferencesGateway).setCameraSortOrder(expected)
     }
 
     @Test
@@ -374,6 +395,7 @@ internal class DefaultSortOrderRepositoryTest {
         val repository = DefaultSortOrderRepository(
             ioDispatcher = UnconfinedTestDispatcher(),
             megaLocalStorageGateway = gateway,
+            accountPreferencesGateway = accountPreferencesGateway,
             sortOrderMapper = SortOrderMapperImpl(),
             sortOrderIntMapper = SortOrderIntMapper(),
         )
