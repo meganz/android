@@ -131,7 +131,6 @@ object Constants {
     const val ACTION_OPEN_SYNC_MEGA_FOLDER: String = "ACTION_OPEN_SYNC_MEGA_FOLDER"
     const val ACTION_SHOW_WARNING: String = "ACTION_SHOW_WARNING"
     const val ACTION_OPEN_CHAT_LINK: String = "OPEN_CHAT_LINK"
-    const val ACTION_JOIN_OPEN_CHAT_LINK: String = "JOIN_OPEN_CHAT_LINK"
     @Deprecated("Use ShowChatMessagesNavKey for navigation instead of this intent action.")
     const val ACTION_CHAT_SHOW_MESSAGES: String = "CHAT_SHOW_MESSAGES"
     const val ACTION_SHOW_UPGRADE_ACCOUNT: String = "ACTION_SHOW_UPGRADE_ACCOUNT"

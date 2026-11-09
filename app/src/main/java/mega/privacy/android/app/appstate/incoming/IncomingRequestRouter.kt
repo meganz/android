@@ -5,7 +5,6 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.extensions.isHttpScheme
-import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.entity.RegexPatternType
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.file.GetExternalContentMimeTypeUseCase
@@ -42,7 +41,7 @@ class IncomingRequestRouter @Inject constructor(
         return when (intent.action) {
             MegaActivity.ACTION_DEEP_LINKS -> IncomingRequest.MegaLink(uri.toString())
 
-            ACTION_PENDING_DEEP_LINK, Constants.ACTION_JOIN_OPEN_CHAT_LINK ->
+            ACTION_PENDING_DEEP_LINK ->
                 if (intent.type == null && uri.isHttpScheme() && isDeepLink(uri.toString())) {
                     IncomingRequest.MegaLink(uri.toString())
                 } else {

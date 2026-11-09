@@ -2296,7 +2296,7 @@ internal class ChatViewModelTest {
         val chatLink = "https://mega.app/chat/123456789"
         val action = "action"
         val chat = mock<ChatRoom> { on { this.chatId } doReturn chatId }
-        whenever(openChatLinkUseCase(chatLink, chatId, false)).thenReturn(chatId)
+        whenever(openChatLinkUseCase(chatLink, chatId)).thenReturn(chatId)
         whenever(getChatRoomUseCase(chatId)).thenReturn(chat)
         initTestClass(
             action = action,
@@ -2311,38 +2311,87 @@ internal class ChatViewModelTest {
     fun `test that init joins the chat and clears the pending join link when the link is pending`() =
         runTest {
             val chatLink = "https://mega.app/chat/123456789"
+            val chat = mock<ChatRoom> {
+                on { this.chatId } doReturn chatId
+                on { isPreview } doReturn true
+            }
             whenever(chatManagement.pendingJoinLink).thenReturn(chatLink)
-            whenever(openChatLinkUseCase(chatLink, chatId, true)).thenReturn(chatId)
+            whenever(openChatLinkUseCase(chatLink, chatId)).thenReturn(chatId)
+            whenever(getChatRoomUseCase(chatId)).thenReturn(chat)
             initTestClass(
                 action = "OPEN_CHAT_LINK",
                 link = chatLink,
             )
             advanceUntilIdle()
 
-            verify(openChatLinkUseCase).invoke(chatLink, chatId, true)
+            verify(joinPublicChatUseCase).invoke(chatId)
             verify(chatManagement).pendingJoinLink = null
+        }
+
+    @Test
+    fun `test that init does not join the chat again when the pending link chat is already joined`() =
+        runTest {
+            val chatLink = "https://mega.app/chat/123456789"
+            val chat = mock<ChatRoom> {
+                on { this.chatId } doReturn chatId
+                on { isPreview } doReturn false
+            }
+            whenever(chatManagement.pendingJoinLink).thenReturn(chatLink)
+            whenever(openChatLinkUseCase(chatLink, chatId)).thenReturn(chatId)
+            whenever(getChatRoomUseCase(chatId)).thenReturn(chat)
+            initTestClass(
+                action = "OPEN_CHAT_LINK",
+                link = chatLink,
+            )
+            advanceUntilIdle()
+
+            verifyNoInteractions(joinPublicChatUseCase)
         }
 
     @Test
     fun `test that init does not join the chat when another link is pending`() = runTest {
         val chatLink = "https://mega.app/chat/123456789"
+        val chat = mock<ChatRoom> {
+            on { this.chatId } doReturn chatId
+            on { isPreview } doReturn true
+        }
         whenever(chatManagement.pendingJoinLink).thenReturn("https://mega.app/chat/other")
-        whenever(openChatLinkUseCase(chatLink, chatId, false)).thenReturn(chatId)
+        whenever(openChatLinkUseCase(chatLink, chatId)).thenReturn(chatId)
+        whenever(getChatRoomUseCase(chatId)).thenReturn(chat)
         initTestClass(
             action = "OPEN_CHAT_LINK",
             link = chatLink,
         )
         advanceUntilIdle()
 
-        verify(openChatLinkUseCase).invoke(chatLink, chatId, false)
+        verifyNoInteractions(joinPublicChatUseCase)
         verify(chatManagement, never()).pendingJoinLink = null
     }
+
+    @Test
+    fun `test that init opens the chat link without joining when launched with the join action`() =
+        runTest {
+            val chatLink = "https://mega.app/chat/123456789"
+            val chat = mock<ChatRoom> { on { this.chatId } doReturn chatId }
+            whenever(openChatLinkUseCase(chatLink, chatId)).thenReturn(chatId)
+            whenever(getChatRoomUseCase(chatId)).thenReturn(chat)
+            initTestClass(
+                action = "JOIN_OPEN_CHAT_LINK",
+                link = chatLink,
+            )
+            underTest.state.test {
+                assertThat(awaitItem().chatId).isEqualTo(chatId)
+            }
+
+            verify(openChatLinkUseCase).invoke(chatLink, chatId)
+            verifyNoInteractions(joinPublicChatUseCase)
+        }
 
     @Test
     fun `test that join chat failed with general exception when open by chat link`() = runTest {
         val chatLink = "https://mega.app/chat/123456789"
         val action = "action"
-        whenever(openChatLinkUseCase(chatLink, null, false)).thenThrow(RuntimeException())
+        whenever(openChatLinkUseCase(chatLink, null)).thenThrow(RuntimeException())
         initTestClass(
             action = action,
             link = chatLink,
@@ -2359,7 +2408,7 @@ internal class ChatViewModelTest {
         runTest {
             val chatLink = "https://mega.app/chat/123456789"
             val action = "action"
-            whenever(openChatLinkUseCase(chatLink, chatId, false)).thenThrow(
+            whenever(openChatLinkUseCase(chatLink, chatId)).thenThrow(
                 ResourceDoesNotExistChatException()
             )
             initTestClass(

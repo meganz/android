@@ -6,7 +6,6 @@ import androidx.navigation3.runtime.NavKey
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.appstate.MegaActivity
-import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.entity.RegexPatternType
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.file.GetExternalContentMimeTypeUseCase
@@ -113,7 +112,7 @@ class IncomingRequestRouterTest {
     fun `test that fromIntent returns MegaLink when pending intent has an https uri and no type`() {
         val url = "https://mega.nz/chat/abc#key"
         whenever(getDecodedUrlRegexPatternTypeUseCase(url)).thenReturn(RegexPatternType.CHAT_LINK)
-        val intent = mockIntent(Constants.ACTION_JOIN_OPEN_CHAT_LINK, httpsUri(url))
+        val intent = mockIntent(ACTION_PENDING_DEEP_LINK, httpsUri(url))
 
         assertThat(underTest.fromIntent(intent)).isEqualTo(IncomingRequest.MegaLink(url))
     }

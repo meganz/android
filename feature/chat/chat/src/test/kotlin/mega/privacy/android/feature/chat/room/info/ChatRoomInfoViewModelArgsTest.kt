@@ -12,14 +12,12 @@ class ChatRoomInfoViewModelArgsTest {
         val actual = ChatRoomInfoViewModel.Args(
             chatId = 123L,
             chatLink = chatLink,
-            requireJoin = true,
         ).toString()
 
         assertThat(actual).doesNotContain(chatLink)
         assertThat(actual).doesNotContain("secretKey")
         assertThat(actual).contains("chatId=123")
         assertThat(actual).contains("hasChatLink=true")
-        assertThat(actual).contains("requireJoin=true")
     }
 
     @Test
@@ -27,10 +25,8 @@ class ChatRoomInfoViewModelArgsTest {
         val actual = ChatRoomInfoViewModel.Args(
             chatId = 123L,
             chatLink = null,
-            requireJoin = false,
         ).toString()
 
         assertThat(actual).contains("hasChatLink=false")
-        assertThat(actual).contains("requireJoin=false")
     }
 }

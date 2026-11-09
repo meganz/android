@@ -9,7 +9,10 @@ import mega.privacy.android.domain.usecase.chat.link.OpenChatPreviewUseCase
 import javax.inject.Inject
 
 /**
- * Opens a chat from a link and joins if required.
+ * Opens a chat from a link, and rejoins it if the user joined it before.
+ *
+ * The use case never joins a chat that the user did not join before, because a join must
+ * come from a user action on the chat preview (see [JoinPublicChatUseCase]).
  *
  * @property joinPublicChatUseCase
  * @property checkChatLinkUseCase
@@ -26,13 +29,11 @@ class OpenChatLinkUseCase @Inject constructor(
      *
      * @param chatLink Chat link.
      * @param chatId Chat id. Mandatory in case of opening the chat conversation.
-     * @param requireJoin True if needs to be joined to the chat.
      * @return chatId
      */
     suspend operator fun invoke(
         chatLink: String,
         chatId: Long? = null,
-        requireJoin: Boolean = false,
     ): Long {
         var previouslyJoined = false
         var chatPublicHandle: Long? = null
@@ -55,7 +56,7 @@ class OpenChatLinkUseCase @Inject constructor(
             }
         } ?: throw throw ChatRoomDoesNotExistException()
 
-        if (requireJoin || previouslyJoined) {
+        if (previouslyJoined) {
             setChatOpeningWithLinkUseCase(chatRoom.chatId)
             joinPublicChatUseCase(
                 chatId = chatRoom.chatId,

@@ -16,12 +16,7 @@ class ChatSessionRequirementTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(
-        strings = [
-            Constants.ACTION_CHAT_SHOW_MESSAGES,
-            Constants.ACTION_JOIN_OPEN_CHAT_LINK,
-        ]
-    )
+    @ValueSource(strings = [Constants.ACTION_CHAT_SHOW_MESSAGES])
     fun `test that isChatSessionRequired returns true when action is not open chat link`(
         action: String?,
     ) {

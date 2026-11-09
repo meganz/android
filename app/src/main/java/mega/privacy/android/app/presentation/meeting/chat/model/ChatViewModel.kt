@@ -41,7 +41,6 @@ import mega.privacy.android.app.presentation.meeting.chat.view.actions.MessageAc
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.INVALID_LOCATION_MESSAGE_ID
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.compose.ChatArgs
 import mega.privacy.android.app.utils.CacheFolderManager
-import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.nodecomponents.scanner.DocumentScanningError
 import mega.privacy.android.core.nodecomponents.scanner.InsufficientRAMToLaunchDocumentScanner
 import mega.privacy.android.core.nodecomponents.scanner.DocumentScannerHandler
@@ -282,7 +281,6 @@ class ChatViewModel @Inject constructor(
 ) : ViewModel() {
     private val conversationArgs = ChatArgs(savedStateHandle)
     private val chatId = conversationArgs.chatId
-    private val launchAction = conversationArgs.action
     private val chatLink = conversationArgs.link.orEmpty()
 
     private val _state = MutableStateFlow(ChatUiState(chatLink = chatLink))
@@ -397,15 +395,16 @@ class ChatViewModel @Inject constructor(
 
     private fun loadChatOrPreview() {
         if (chatLink.isNotEmpty()) {
-            val requireJoin = launchAction == Constants.ACTION_JOIN_OPEN_CHAT_LINK
-                    || consumePendingJoinLink()
+            val isJoinPending = consumePendingJoinLink()
             viewModelScope.launch {
                 runCatching {
-                    openChatLinkUseCase(
+                    val openedChatId = openChatLinkUseCase(
                         chatLink = chatLink,
                         chatId = chatId,
-                        requireJoin = requireJoin,
                     )
+                    if (isJoinPending && getChatRoomUseCase(openedChatId)?.isPreview == true) {
+                        joinPublicChatUseCase(openedChatId)
+                    }
                 }.onSuccess {
                     loadChatRoom()
                 }.onFailure {

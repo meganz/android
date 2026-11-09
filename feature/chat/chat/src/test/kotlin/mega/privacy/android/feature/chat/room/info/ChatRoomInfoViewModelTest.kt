@@ -269,13 +269,13 @@ class ChatRoomInfoViewModelTest {
     @Test
     fun `test that the chat link is opened before the chat room is loaded`() = runTest {
         stubChatRoom(chatRoom())
-        whenever { openChatLinkUseCase(CHAT_LINK, CHAT_ID, true) } doReturn CHAT_ID
+        whenever { openChatLinkUseCase(CHAT_LINK, CHAT_ID) } doReturn CHAT_ID
 
-        createViewModel(chatLink = CHAT_LINK, requireJoin = true).uiState.test {
+        createViewModel(chatLink = CHAT_LINK).uiState.test {
             awaitData()
             cancelAndIgnoreRemainingEvents()
         }
-        verify(openChatLinkUseCase).invoke(CHAT_LINK, CHAT_ID, true)
+        verify(openChatLinkUseCase).invoke(CHAT_LINK, CHAT_ID)
     }
 
     @Test
@@ -291,7 +291,7 @@ class ChatRoomInfoViewModelTest {
 
     @Test
     fun `test that uiState emits InvalidChatLink when the chat link does not exist`() = runTest {
-        whenever { openChatLinkUseCase(any(), anyOrNull(), any()) } doThrow
+        whenever { openChatLinkUseCase(any(), anyOrNull()) } doThrow
                 ResourceDoesNotExistChatException()
 
         createViewModel(chatLink = CHAT_LINK).uiState.test {
@@ -304,7 +304,7 @@ class ChatRoomInfoViewModelTest {
 
     @Test
     fun `test that uiState emits ChatLinkError when the chat link fails to open`() = runTest {
-        whenever { openChatLinkUseCase(any(), anyOrNull(), any()) } doThrow
+        whenever { openChatLinkUseCase(any(), anyOrNull()) } doThrow
                 RuntimeException()
 
         createViewModel(chatLink = CHAT_LINK).uiState.test {
@@ -1571,7 +1571,6 @@ class ChatRoomInfoViewModelTest {
 
     private fun TestScope.createViewModel(
         chatLink: String? = null,
-        requireJoin: Boolean = false,
     ) = ChatRoomInfoViewModel(
         getChatRoomUseCase = getChatRoomUseCase,
         monitorChatRoomUpdatesUseCase = monitorChatRoomUpdatesUseCase,
@@ -1619,7 +1618,6 @@ class ChatRoomInfoViewModelTest {
         args = ChatRoomInfoViewModel.Args(
             chatId = CHAT_ID,
             chatLink = chatLink,
-            requireJoin = requireJoin,
         ),
     )
 

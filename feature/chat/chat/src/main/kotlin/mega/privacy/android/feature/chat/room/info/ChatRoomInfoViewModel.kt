@@ -175,20 +175,17 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
      *
      * @property chatId Id of the chat room.
      * @property chatLink Chat link the chat room is opened from, if any.
-     * @property requireJoin True when the user must join the chat room of [chatLink], not only
-     * preview it.
      */
     data class Args(
         val chatId: Long,
         val chatLink: String?,
-        val requireJoin: Boolean,
     ) {
         /**
          * Omits [chatLink] because the link grants access to the chat room and must not be
          * written to logs.
          */
         override fun toString() =
-            "Args(chatId=$chatId, hasChatLink=${chatLink != null}, requireJoin=$requireJoin)"
+            "Args(chatId=$chatId, hasChatLink=${chatLink != null})"
     }
 
     private val chatId = args.chatId
@@ -339,7 +336,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private suspend fun openChatLink(): ChatRoomUnavailableReason? {
         val chatLink = args.chatLink?.takeIf { it.isNotBlank() } ?: return null
         return runCatchingCancellable {
-            openChatLinkUseCase(chatLink = chatLink, chatId = chatId, requireJoin = args.requireJoin)
+            openChatLinkUseCase(chatLink = chatLink, chatId = chatId)
         }.fold(
             onSuccess = { null },
             onFailure = {

@@ -129,7 +129,6 @@ class MegaActivityIntentActionHandler @Inject constructor(
 
     private fun isPendingDeepLinkAction(intent: Intent): Boolean =
         intent.action == ACTION_PENDING_DEEP_LINK
-                || intent.action == Constants.ACTION_JOIN_OPEN_CHAT_LINK
 
     suspend fun handleAction(
         intent: Intent,
