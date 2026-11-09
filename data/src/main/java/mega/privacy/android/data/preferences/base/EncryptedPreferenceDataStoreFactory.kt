@@ -68,7 +68,6 @@ fun PreferenceDataStoreFactory.createEncrypted(
         PreferenceDataStore(delegate)
     } catch (e: Exception) {
         Timber.e(e, "Falling back to an unencrypted datastore for $fileName")
-        crashReporter.report(EncryptedPreferenceFallbackException(fileName, e))
         create(
             corruptionHandler = corruptionHandler(fallbackFileName, crashReporter),
             migrations = withAdoptionOf(

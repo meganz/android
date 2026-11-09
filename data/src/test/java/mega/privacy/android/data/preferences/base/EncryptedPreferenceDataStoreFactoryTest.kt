@@ -35,6 +35,7 @@ import org.mockito.kotlin.isA
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.UUID
@@ -177,10 +178,10 @@ class EncryptedPreferenceDataStoreFactoryTest {
     }
 
     @Test
-    fun `test that the fallback is reported when no StreamingAead is available`() = runTest {
+    fun `test that the fallback is not reported when no StreamingAead is available`() = runTest {
         createWithoutStreamingAead()
 
-        verify(crashReporter).report(isA<EncryptedPreferenceFallbackException>())
+        verifyNoInteractions(crashReporter)
     }
 
     @Test
@@ -202,7 +203,6 @@ class EncryptedPreferenceDataStoreFactoryTest {
             val underTest = createWithStreamingAead()
 
             assertThat(underTest.data.first()[enabledKey]).isTrue()
-            verify(crashReporter, never()).report(isA<EncryptedPreferenceFallbackException>())
             assertThat(fallbackFile().exists()).isFalse()
             assertThat(String(encryptedFile().readBytes(), Charsets.ISO_8859_1))
                 .doesNotContain(enabledKey.name)
