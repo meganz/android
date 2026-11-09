@@ -35,7 +35,6 @@ import mega.privacy.mobile.analytics.core.event.identifier.EventIdentifier
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemAddedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemRemovedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemsReorderedEvent
-import mega.privacy.mobile.analytics.event.CustomiseNavigationMaxItemsSnackbarDisplayedEvent
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -85,6 +84,12 @@ class CustomiseNavigationScreenTest {
         label = sharedR.string.navigation_label_shared,
         title = sharedR.string.video_section_videos_location_option_shared_items,
         icon = IconPack.Medium.Thin.Outline.FolderUsers,
+    )
+    private val favouritesItem = NavigationItemUiModel(
+        id = "favourites",
+        label = sharedR.string.system_album_favourites_title,
+        title = sharedR.string.system_album_favourites_title,
+        icon = IconPack.Medium.Thin.Outline.Heart,
     )
     private val menuItem = NavigationItemUiModel(
         id = "menu",
@@ -171,26 +176,86 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
-    fun `test that max items snackbar is shown and onSave is not invoked when saving with six items in the bar`() {
-        val savedIds = mutableListOf<List<String>>()
+    fun `test that too many items warning replaces the preview bar when a fourth item is added between the pinned items`() {
         setScreenContent(
             selected = listOf(driveItem, mediaItem, chatItem),
             available = listOf(sharesItem),
-            onSave = { savedIds += it },
         )
 
         toggleFor(sharesItem.id).performScrollTo().performClick()
-        composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON)
-            .performClick()
 
-        composeTestRule.onNodeWithText(
-            composeTestRule.activity.getString(
-                sharedR.string.settings_customise_navigation_max_items_snackbar,
-                5,
-            )
-        ).assertIsDisplayed()
-        assertThat(savedIds).isEmpty()
-        verify(analyticsTracker).trackEvent(CustomiseNavigationMaxItemsSnackbarDisplayedEvent)
+        tooManyItemsWarning().assertIsDisplayed()
+        composeTestRule.onNodeWithText(tooManyItemsBody(excessItemCount = 1)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.PREVIEW_BAR)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that too many items warning shows the number of items to turn off when two items are over the maximum`() {
+        setScreenContent(
+            selected = listOf(driveItem, mediaItem, chatItem, sharesItem),
+            available = listOf(favouritesItem),
+        )
+
+        toggleFor(favouritesItem.id).performScrollTo().performClick()
+
+        composeTestRule.onNodeWithText(tooManyItemsBody(excessItemCount = 2)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that too many items warning is not shown when the pending selection is within the maximum`() {
+        setScreenContent(
+            selected = listOf(driveItem, mediaItem, chatItem),
+            available = listOf(sharesItem),
+        )
+
+        tooManyItemsWarning().assertDoesNotExist()
+        composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.PREVIEW_BAR)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that preview bar is shown again when an item is turned off to return within the maximum`() {
+        setScreenContent(
+            selected = listOf(driveItem, mediaItem, chatItem),
+            available = listOf(sharesItem),
+        )
+
+        toggleFor(sharesItem.id).performScrollTo().performClick()
+        toggleFor(chatItem.id).performScrollTo().performClick()
+
+        tooManyItemsWarning().assertDoesNotExist()
+        composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.PREVIEW_BAR)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON)
+            .assertIsEnabled()
+    }
+
+    @Test
+    fun `test that save button is disabled when the pending selection is over the maximum`() {
+        setScreenContent(
+            selected = listOf(driveItem, mediaItem, chatItem),
+            available = listOf(sharesItem),
+        )
+
+        toggleFor(sharesItem.id).performScrollTo().performClick()
+
+        composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON)
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun `test that your navigation card does not move when the too many items warning replaces the preview bar`() {
+        setScreenContent(
+            selected = listOf(driveItem, mediaItem, chatItem),
+            available = listOf(sharesItem),
+        )
+        val cardTopBefore = yourNavigationCardTop()
+
+        toggleFor(sharesItem.id).performClick()
+
+        tooManyItemsWarning().assertIsDisplayed()
+        assertThat(yourNavigationCardTop()).isEqualTo(cardTopBefore)
     }
 
     @Test
@@ -208,27 +273,6 @@ class CustomiseNavigationScreenTest {
             CustomiseNavigationScreenTestTags.ITEMS_COUNTER,
             useUnmergedTree = true,
         ).assertTextEquals("2 out of 5")
-    }
-
-    @Test
-    fun `test that snackbar is shown above the save button when saving an invalid selection`() {
-        setScreenContent(
-            selected = listOf(driveItem, mediaItem, chatItem),
-            available = listOf(sharesItem),
-        )
-
-        toggleFor(sharesItem.id).performScrollTo().performClick()
-        val saveButton =
-            composeTestRule.onNodeWithTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON)
-        saveButton.performClick()
-
-        val snackbarBottom = composeTestRule.onNodeWithText(
-            composeTestRule.activity.getString(
-                sharedR.string.settings_customise_navigation_max_items_snackbar,
-                5,
-            )
-        ).getUnclippedBoundsInRoot().bottom
-        assertThat(snackbarBottom).isAtMost(saveButton.getUnclippedBoundsInRoot().top)
     }
 
     @Test
@@ -569,6 +613,22 @@ class CustomiseNavigationScreenTest {
         CustomiseNavigationScreenTestTags.previewBarItem(id),
         useUnmergedTree = true,
     )
+
+    private fun tooManyItemsWarning() = composeTestRule.onNodeWithTag(
+        CustomiseNavigationScreenTestTags.TOO_MANY_ITEMS_WARNING,
+    )
+
+    private fun tooManyItemsBody(excessItemCount: Int) =
+        composeTestRule.activity.resources.getQuantityString(
+            sharedR.plurals.settings_customise_navigation_too_many_items_body,
+            excessItemCount,
+            5,
+            excessItemCount,
+        )
+
+    private fun yourNavigationCardTop() = composeTestRule.onNodeWithTag(
+        CustomiseNavigationScreenTestTags.YOUR_NAVIGATION_CARD,
+    ).getUnclippedBoundsInRoot().top
 
     private fun SemanticsNodeInteraction.performDragDownByRows(rows: Float) =
         performTouchInput {

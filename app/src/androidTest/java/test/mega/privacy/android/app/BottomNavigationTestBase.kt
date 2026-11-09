@@ -469,6 +469,9 @@ abstract class BottomNavigationTestBase {
         /** Mirrors CustomiseNavigationScreenTestTags. */
         const val CUSTOMISE_SAVE_BUTTON_TAG = "customise_navigation_screen:button_save"
         const val CUSTOMISE_RESET_BUTTON_TAG = "customise_navigation_screen:button_reset"
+        const val CUSTOMISE_PREVIEW_BAR_TAG = "customise_navigation_screen:row_preview_bar"
+        const val CUSTOMISE_TOO_MANY_ITEMS_WARNING_TAG =
+            "customise_navigation_screen:banner_too_many_items"
 
         /** Mirror MenuHomeScreenUiTestTags. */
         const val MENU_TOOLBAR_TAG = "menu_home_screen:toolbar"

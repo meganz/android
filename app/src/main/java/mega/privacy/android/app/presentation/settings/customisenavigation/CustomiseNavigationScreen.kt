@@ -1,7 +1,10 @@
 package mega.privacy.android.app.presentation.settings.customisenavigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,25 +18,27 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.palm.composestateevents.consumed
-import kotlinx.coroutines.launch
-import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.MegaScaffold
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.button.PrimaryFilledButton
@@ -46,11 +51,13 @@ import mega.android.core.ui.components.list.MegaReorderableLazyColumn
 import mega.android.core.ui.components.toggle.Toggle
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
-import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.notificationsColor
 import mega.android.core.ui.theme.values.IconColor
+import mega.android.core.ui.theme.values.NotificationsColor
+import mega.android.core.ui.theme.values.SupportColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.presentation.settings.customisenavigation.model.CustomiseNavigationUiState
@@ -65,7 +72,6 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemAddedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemRemovedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationItemsReorderedEvent
-import mega.privacy.mobile.analytics.event.CustomiseNavigationMaxItemsSnackbarDisplayedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationResetButtonPressedEvent
 import mega.privacy.mobile.analytics.event.CustomiseNavigationSaveButtonPressedEvent
 
@@ -75,6 +81,7 @@ import mega.privacy.mobile.analytics.event.CustomiseNavigationSaveButtonPressedE
 internal object CustomiseNavigationScreenTestTags {
     private const val PREFIX = "customise_navigation_screen"
     const val PREVIEW_BAR = "$PREFIX:row_preview_bar"
+    const val TOO_MANY_ITEMS_WARNING = "$PREFIX:banner_too_many_items"
     const val YOUR_NAVIGATION_CARD = "$PREFIX:card_your_navigation"
     const val ITEMS_COUNTER = "$PREFIX:text_items_counter"
     const val AVAILABLE_TO_ADD_CARD = "$PREFIX:card_available_to_add"
@@ -96,28 +103,21 @@ internal fun CustomiseNavigationScreen(
     onSave: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val snackbarHostState = LocalSnackBarHostState.current ?: remember { SnackbarHostState() }
-    CompositionLocalProvider(LocalSnackBarHostState provides snackbarHostState) {
-        when (state) {
-            CustomiseNavigationUiState.Loading -> CustomiseNavigationScaffold(
-                onBackPressed = onBackPressed,
-                modifier = modifier,
-            ) {}
+    when (state) {
+        CustomiseNavigationUiState.Loading -> CustomiseNavigationScaffold(
+            onBackPressed = onBackPressed,
+            modifier = modifier,
+        ) {}
 
-            is CustomiseNavigationUiState.Data -> CustomiseNavigationContent(
-                data = state,
-                onBackPressed = onBackPressed,
-                onSave = onSave,
-                modifier = modifier,
-            )
-        }
+        is CustomiseNavigationUiState.Data -> CustomiseNavigationContent(
+            data = state,
+            onBackPressed = onBackPressed,
+            onSave = onSave,
+            modifier = modifier,
+        )
     }
 }
 
-/**
- * Callers must put the save and reset buttons in [bottomBar] because [MegaScaffold] shows the
- * snackbar above the bottom bar, so the snackbar does not cover the save button.
- */
 @Composable
 private fun CustomiseNavigationScaffold(
     onBackPressed: () -> Unit,
@@ -160,25 +160,6 @@ private fun CustomiseNavigationContent(
     }
     val baseIds = remember(data.baseArrangement) { data.baseArrangement.map { it.id } }
 
-    val snackbarHostState = LocalSnackBarHostState.current
-    val coroutineScope = rememberCoroutineScope()
-    val maxItemsMessage = stringResource(
-        sharedR.string.settings_customise_navigation_max_items_snackbar,
-        MaxNavigationBarItems,
-    )
-
-    fun onSaveClicked() {
-        Analytics.tracker.trackEvent(CustomiseNavigationSaveButtonPressedEvent)
-        if (isOverMaxNavigationItems(pendingIds)) {
-            Analytics.tracker.trackEvent(CustomiseNavigationMaxItemsSnackbarDisplayedEvent)
-            coroutineScope.launch {
-                snackbarHostState?.showAutoDurationSnackbar(maxItemsMessage)
-            }
-        } else {
-            onSave(pendingIds)
-        }
-    }
-
     CustomiseNavigationScaffold(
         onBackPressed = onBackPressed,
         modifier = modifier,
@@ -200,8 +181,11 @@ private fun CustomiseNavigationContent(
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                         .testTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON),
                     text = stringResource(sharedR.string.general_action_save),
-                    enabled = pendingIds != baseIds,
-                    onClick = ::onSaveClicked,
+                    enabled = pendingIds != baseIds && !isOverMaxNavigationItems(pendingIds),
+                    onClick = {
+                        Analytics.tracker.trackEvent(CustomiseNavigationSaveButtonPressedEvent)
+                        onSave(pendingIds)
+                    },
                 )
                 TextOnlyButton(
                     modifier = Modifier
@@ -222,7 +206,7 @@ private fun CustomiseNavigationContent(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            NavigationPreviewBar(
+            NavigationPreviewOrWarning(
                 items = pendingItems,
                 firstItem = data.firstItem,
                 menuItem = data.menuItem,
@@ -273,6 +257,95 @@ private fun CustomiseNavigationContent(
     }
 }
 
+/**
+ * Shows the preview bar, or a warning in its place when [items] cannot be saved because the bar
+ * cannot show all of them. The hidden one is still measured and both fill the taller height, so
+ * that the cards below do not move when the warning replaces the preview bar.
+ */
+@Composable
+private fun NavigationPreviewOrWarning(
+    items: List<NavigationItemUiModel>,
+    firstItem: NavigationItemUiModel,
+    menuItem: NavigationItemUiModel,
+    modifier: Modifier = Modifier,
+) {
+    val excessItemCount = items.size - MaxOrderableMainNavItems
+    val isOverMax = excessItemCount > 0
+    Box(modifier = modifier.height(IntrinsicSize.Max)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hiddenIf(isOverMax),
+        ) {
+            NavigationPreviewBar(
+                items = items,
+                firstItem = firstItem,
+                menuItem = menuItem,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hiddenIf(!isOverMax),
+        ) {
+            TooManyItemsWarningBanner(
+                excessItemCount = excessItemCount.coerceAtLeast(1),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+private fun Modifier.hiddenIf(isHidden: Boolean): Modifier =
+    if (isHidden) alpha(0f).clearAndSetSemantics {} else this
+
+/**
+ * Uses the layout of the Figma Banners component: 16 dp padding and no end space for a dismiss
+ * button. The core-ui InlineWarningBanner has 24 dp padding and always keeps the end space, so
+ * its body wraps and the banner is much taller than the preview bar that it replaces.
+ */
+@Composable
+private fun TooManyItemsWarningBanner(
+    excessItemCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .background(
+                color = notificationsColor(NotificationsColor.NotificationWarning),
+                shape = RoundedCornerShape(8.dp),
+            )
+            .padding(16.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .testTag(CustomiseNavigationScreenTestTags.TOO_MANY_ITEMS_WARNING),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MegaIcon(
+            imageVector = IconPack.Medium.Thin.Outline.AlertCircle,
+            tint = SupportColor.Warning,
+            modifier = Modifier.size(24.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MegaText(
+                text = stringResource(sharedR.string.settings_customise_navigation_too_many_items_title),
+                textColor = TextColor.Primary,
+                style = AppTheme.typography.titleMedium,
+            )
+            MegaText(
+                text = pluralStringResource(
+                    sharedR.plurals.settings_customise_navigation_too_many_items_body,
+                    excessItemCount,
+                    MaxNavigationBarItems,
+                    excessItemCount,
+                ),
+                textColor = TextColor.Primary,
+                style = AppTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
 @Composable
 private fun NavigationPreviewBar(
     items: List<NavigationItemUiModel>,
@@ -283,8 +356,9 @@ private fun NavigationPreviewBar(
     RoundCard(modifier = modifier.testTag(CustomiseNavigationScreenTestTags.PREVIEW_BAR)) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             NavigationPreviewBarSegment(
                 item = firstItem,
@@ -353,7 +427,7 @@ private fun YourNavigationCard(
                         MaxNavigationBarItems,
                     ),
                     textColor = if (selectedCount > MaxNavigationBarItems) {
-                        TextColor.Error
+                        TextColor.Warning
                     } else {
                         TextColor.Secondary
                     },
@@ -548,6 +622,21 @@ private fun CustomiseNavigationScreenFullSelectionPreview() {
             state = previewData(
                 selected = listOf(previewChat, previewDrive, previewMedia),
                 available = listOf(previewShares),
+            ),
+            onBackPressed = {},
+            onSave = {},
+        )
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun CustomiseNavigationScreenTooManyItemsPreview() {
+    AndroidThemeForPreviews {
+        CustomiseNavigationScreen(
+            state = previewData(
+                selected = listOf(previewDrive, previewMedia, previewChat, previewShares),
+                available = emptyList(),
             ),
             onBackPressed = {},
             onSave = {},
