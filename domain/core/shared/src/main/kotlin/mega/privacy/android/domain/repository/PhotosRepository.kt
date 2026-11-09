@@ -11,6 +11,7 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.photos.AlbumPhotoId
 import mega.privacy.android.domain.entity.photos.Photo
+import mega.privacy.android.domain.entity.photos.PhotosPage
 import mega.privacy.android.domain.entity.photos.ImageNodeInfo
 import java.io.File
 
@@ -323,4 +324,20 @@ interface PhotosRepository {
         maxElements: Int,
         offset: Long,
     ): List<ImageNodeInfo>
+
+    /**
+     * List one page of the [Photo]s that match [filter], with one SDK query.
+     *
+     * @param filter the [MediaTimelineFilter] describing the media to list
+     * @param order the [SortOrder] to apply to the results
+     * @param maxElements the maximum number of nodes to read from the SDK
+     * @param offset the zero-based index of the first node to read
+     * @return the [PhotosPage] that starts at [offset]
+     */
+    suspend fun listPhotosByPage(
+        filter: MediaTimelineFilter,
+        order: SortOrder,
+        maxElements: Int,
+        offset: Long,
+    ): PhotosPage
 }

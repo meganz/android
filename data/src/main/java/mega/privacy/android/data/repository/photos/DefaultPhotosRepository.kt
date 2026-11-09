@@ -82,6 +82,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.photos.AlbumId
 import mega.privacy.android.domain.entity.photos.AlbumPhotoId
 import mega.privacy.android.domain.entity.photos.Photo
+import mega.privacy.android.domain.entity.photos.PhotosPage
 import mega.privacy.android.domain.entity.photos.ImageNodeInfo
 import mega.privacy.android.domain.entity.photos.TimelinePreferencesJSON
 import mega.privacy.android.domain.entity.search.SearchCategory
@@ -394,6 +395,27 @@ internal class DefaultPhotosRepository @Inject constructor(
 
         megaApiFacade.getNodesFromMegaNodeList(nodeList)
             .map { ImageNodeInfo(id = NodeId(it.handle), name = it.name) }
+    }
+
+    override suspend fun listPhotosByPage(
+        filter: MediaTimelineFilter,
+        order: SortOrder,
+        maxElements: Int,
+        offset: Long,
+    ): PhotosPage = withContext(ioDispatcher) {
+        val nodeList = megaApiFacade.listAllNodesByPageAtOffset(
+            filter = mediaTimelineListFilterMapper(filter),
+            order = sortOrderIntMapper(order),
+            cancelToken = cancelTokenProvider.getOrCreateCancelToken(),
+            maxElements = maxElements,
+            offset = offset,
+        ) ?: return@withContext PhotosPage(photos = emptyList(), nodeCount = 0, hasMore = false)
+        val nodes = megaApiFacade.getNodesFromMegaNodeList(nodeList)
+        PhotosPage(
+            photos = nodes.mapNotNull { mapMegaNodeToPhotoItem(it) },
+            nodeCount = nodes.size,
+            hasMore = nodes.size == maxElements,
+        )
     }
 
     @Deprecated("Please consider using monitorMediaTypedNodes")

@@ -53,6 +53,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.photos.Photo
+import mega.privacy.android.domain.entity.photos.PhotosPage
 import mega.privacy.android.domain.entity.photos.ImageNodeInfo
 import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchTarget
@@ -566,6 +567,79 @@ class DefaultPhotosRepositoryTest {
             )
 
             assertThat(result).isEmpty()
+        }
+
+    @Test
+    fun `test that listPhotosByPage counts the nodes that do not map to a photo`() = runTest {
+        val sdkFilter = mock<MegaListAllNodesFilter>()
+        val nodeList = mock<MegaNodeList>()
+        val mappedNode = createMegaNode(handle = 1L)
+        val unmappableNode = createMegaNode(handle = 2L)
+        val photo = mock<Photo.Image>()
+        whenever(mediaTimelineListFilterMapper(mediaTimelineFilter)).thenReturn(sdkFilter)
+        whenever(sortOrderIntMapper(SortOrder.ORDER_MODIFICATION_DESC)).thenReturn(8)
+        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(mock())
+        whenever(
+            megaApiGateway.listAllNodesByPageAtOffset(eq(sdkFilter), eq(8), anyOrNull(), eq(2), eq(500L))
+        ).thenReturn(nodeList)
+        whenever(megaApiGateway.getNodesFromMegaNodeList(nodeList))
+            .thenReturn(listOf(mappedNode, unmappableNode))
+        whenever(photoMapper(mappedNode, null, false, false)).thenReturn(photo)
+        whenever(photoMapper(unmappableNode, null, false, false)).thenReturn(null)
+        underTest = createUnderTest()
+
+        val actual = underTest.listPhotosByPage(
+            filter = mediaTimelineFilter,
+            order = SortOrder.ORDER_MODIFICATION_DESC,
+            maxElements = 2,
+            offset = 500L,
+        )
+
+        assertThat(actual).isEqualTo(PhotosPage(photos = listOf(photo), nodeCount = 2, hasMore = true))
+    }
+
+    @Test
+    fun `test that listPhotosByPage returns hasMore false when the page is not full`() = runTest {
+        val nodeList = mock<MegaNodeList>()
+        val node = createMegaNode(handle = 1L)
+        val photo = mock<Photo.Image>()
+        whenever(mediaTimelineListFilterMapper(mediaTimelineFilter)).thenReturn(mock())
+        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(mock())
+        whenever(
+            megaApiGateway.listAllNodesByPageAtOffset(any(), any(), anyOrNull(), any(), any())
+        ).thenReturn(nodeList)
+        whenever(megaApiGateway.getNodesFromMegaNodeList(nodeList)).thenReturn(listOf(node))
+        whenever(photoMapper(node, null, false, false)).thenReturn(photo)
+        underTest = createUnderTest()
+
+        val actual = underTest.listPhotosByPage(
+            filter = mediaTimelineFilter,
+            order = SortOrder.ORDER_MODIFICATION_DESC,
+            maxElements = 2,
+            offset = 0L,
+        )
+
+        assertThat(actual).isEqualTo(PhotosPage(photos = listOf(photo), nodeCount = 1, hasMore = false))
+    }
+
+    @Test
+    fun `test that listPhotosByPage returns an empty page when the gateway returns null`() =
+        runTest {
+            whenever(mediaTimelineListFilterMapper(mediaTimelineFilter)).thenReturn(mock())
+            whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(mock())
+            whenever(
+                megaApiGateway.listAllNodesByPageAtOffset(any(), any(), anyOrNull(), any(), any())
+            ).thenReturn(null)
+            underTest = createUnderTest()
+
+            val actual = underTest.listPhotosByPage(
+                filter = mediaTimelineFilter,
+                order = SortOrder.ORDER_MODIFICATION_DESC,
+                maxElements = 2,
+                offset = 0L,
+            )
+
+            assertThat(actual).isEqualTo(PhotosPage(photos = emptyList(), nodeCount = 0, hasMore = false))
         }
 
     @Test

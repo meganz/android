@@ -8,16 +8,12 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
-import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
-import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.media.MediaAlbum
 import mega.privacy.android.domain.entity.media.MediaTimelineFilter.Favourites
 import mega.privacy.android.domain.entity.media.MediaTimelineFilter.Sensitivity
 import mega.privacy.android.domain.entity.media.SystemAlbum
-import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeChanges
-import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
@@ -60,7 +56,7 @@ class MonitorMediaSystemAlbumsUseCase @Inject constructor(
      * favouriting a photo refreshes just the favourite-scoped albums, and edits no filter cares
      * about - tags, description, label, offline availability - refresh nothing. Covers are
      * otherwise reused, so a cover is only guaranteed fresh for the attributes that drive
-     * [coverAffectingChanges]; consumers must not rely on its other fields staying up to date.
+     * [mediaScopeChanges]; consumers must not rely on its other fields staying up to date.
      *
      * @return Flow of [List<MediaAlbum.System>] that emits updated albums whenever media nodes,
      *         the hidden items setting, or account details change.
@@ -88,7 +84,7 @@ class MonitorMediaSystemAlbumsUseCase @Inject constructor(
 
     private fun monitorAlbumRevisions(albums: List<SystemAlbum>): Flow<List<Int>> =
         monitorNodeUpdatesUseCase()
-            .map { update -> update.coverAffectingChanges() }
+            .map { update -> update.mediaScopeChanges() }
             .runningFold(List(albums.size) { 0 }) { revisions, changes ->
                 revisions.mapIndexed { index, revision ->
                     if (albums[index].isAffectedBy(changes)) {
@@ -99,20 +95,6 @@ class MonitorMediaSystemAlbumsUseCase @Inject constructor(
                 }
             }
 
-    /**
-     * Folder changes are narrowed to those that take a whole media subtree in or out of scope,
-     * because the descendants are not necessarily reported individually. A non-media file only
-     * matters when renamed, since changing the extension can move it across the media boundary.
-     */
-    private fun NodeUpdate.coverAffectingChanges(): Set<NodeChanges> =
-        changes.flatMap { (node, nodeChanges) ->
-            when {
-                node !is FileNode -> nodeChanges.filter { it in SUBTREE_SCOPE_CHANGES }
-                node.isMediaNode() -> nodeChanges
-                else -> nodeChanges.filter { it == NodeChanges.Name }
-            }
-        }.toSet()
-
     private fun SystemAlbum.isAffectedBy(changes: Set<NodeChanges>): Boolean =
         changes.any { change ->
             when (change) {
@@ -120,9 +102,6 @@ class MonitorMediaSystemAlbumsUseCase @Inject constructor(
                 else -> change in COVER_SCOPE_CHANGES
             }
         }
-
-    private fun FileNode.isMediaNode(): Boolean =
-        type is ImageFileTypeInfo || type is VideoFileTypeInfo
 
     private fun monitorSensitivity(): Flow<Sensitivity> = combine(
         monitorShowHiddenItemsUseCase(),
@@ -192,15 +171,6 @@ class MonitorMediaSystemAlbumsUseCase @Inject constructor(
             NodeChanges.Sensitive,
             NodeChanges.Timestamp,
             NodeChanges.Name,
-        )
-
-        // Narrower than COVER_SCOPE_CHANGES: only these move a folder's whole subtree in or out of
-        // album scope. Renaming or re-timestamping a folder leaves its media where it was.
-        val SUBTREE_SCOPE_CHANGES = setOf(
-            NodeChanges.New,
-            NodeChanges.Remove,
-            NodeChanges.Parent,
-            NodeChanges.Sensitive,
         )
     }
 }
