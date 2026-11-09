@@ -7,6 +7,7 @@ import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,10 +19,13 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
 import mega.privacy.android.domain.entity.photos.Photo
 import mega.privacy.android.domain.entity.photos.TimelinePhotosRequest
+import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.RetrievePhotosRecentQueriesUseCase
@@ -47,8 +51,11 @@ class PhotosSearchViewModel @Inject constructor(
     private val albumUiStateMapper: AlbumUiStateMapper,
     private val monitorTimelinePhotosUseCase: Lazy<MonitorTimelinePhotosUseCase>,
     @ApplicationContext private val context: Context,
+    @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
     private val _state: MutableStateFlow<PhotosSearchState> = MutableStateFlow(PhotosSearchState())
+
+    private val saveQueriesMutex = Mutex()
 
     val state: StateFlow<PhotosSearchState> = _state
         .map { it.copy(contentState = computeContentState(it)) }
@@ -187,12 +194,17 @@ class PhotosSearchViewModel @Inject constructor(
         }
     }
 
-    fun updateRecentQueries(query: String) = viewModelScope.launch(defaultDispatcher) {
-        if (query.isBlank()) return@launch
+    fun updateRecentQueries(query: String) {
+        if (query.isBlank()) return
 
-        val recentQueries = (listOf(query) + _state.value.recentQueries).toSet().take(6)
         _state.update {
-            it.copy(recentQueries = recentQueries)
+            it.copy(recentQueries = (listOf(query) + it.recentQueries).toSet().take(6))
+        }
+        // The save reads the newest list under the lock, so that a slower earlier save
+        // cannot overwrite a newer list. It runs in applicationScope, so that it completes
+        // when the user leaves the search screen.
+        applicationScope.launch(defaultDispatcher) {
+            saveQueriesMutex.withLock { saveQueries(_state.value.recentQueries) }
         }
     }
 
@@ -236,9 +248,8 @@ class PhotosSearchViewModel @Inject constructor(
         }
     }
 
-    fun saveQueries() = viewModelScope.launch {
+    private suspend fun saveQueries(queries: List<String>) {
         runCatching {
-            val queries = _state.value.recentQueries
             savePhotosRecentQueriesUseCase(queries)
         }.onFailure {
             Timber.e(it)

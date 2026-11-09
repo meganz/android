@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -31,7 +32,10 @@ import mega.privacy.android.feature.photos.provider.AlbumsDataProvider
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 import java.time.LocalDateTime
@@ -93,6 +97,7 @@ internal class PhotosSearchViewModelTest {
             albumUiStateMapper = albumUiStateMapper,
             monitorTimelinePhotosUseCase = lazyMonitorTimelinePhotosUseCase,
             context = mock(),
+            applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
     }
 
@@ -401,6 +406,42 @@ internal class PhotosSearchViewModelTest {
             assertThat(state.recentQueries).contains("new_query")
             assertThat(state.contentState).isEqualTo(MediaContentState.RecentQueries)
         }
+    }
+
+    @Test
+    fun `test that updateRecentQueries saves the new query before the previous queries`() =
+        runTest {
+            whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(listOf("old_query"))
+
+            initViewModel()
+            photosSearchViewModel.updateRecentQueries("new_query")
+
+            verify(savePhotosRecentQueriesUseCase).invoke(listOf("new_query", "old_query"))
+        }
+
+    @Test
+    fun `test that updateRecentQueries saves the newest list last when two queries are submitted`() =
+        runTest {
+            whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
+
+            initViewModel()
+            photosSearchViewModel.updateRecentQueries("first")
+            photosSearchViewModel.updateRecentQueries("second")
+
+            inOrder(savePhotosRecentQueriesUseCase) {
+                verify(savePhotosRecentQueriesUseCase).invoke(listOf("first"))
+                verify(savePhotosRecentQueriesUseCase).invoke(listOf("second", "first"))
+            }
+        }
+
+    @Test
+    fun `test that updateRecentQueries does not save when the query is blank`() = runTest {
+        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(listOf("old_query"))
+
+        initViewModel()
+        photosSearchViewModel.updateRecentQueries(" ")
+
+        verifyNoInteractions(savePhotosRecentQueriesUseCase)
     }
 
     @Test
