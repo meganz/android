@@ -24,6 +24,7 @@ class CsvBannersScreenshotTest {
                     onDismiss = {},
                 )
                 CsvTooManyColumnsBanner(onDismiss = {})
+                CsvTooLargeToEditBanner(onDismiss = {})
             }
         }
     }

@@ -27,7 +27,10 @@ class CsvFormatSessionTest {
         MutableStateFlow(TextEditorComposeUiState(formatState = FormatState.Csv()))
             .also { uiState = it }
 
-    private fun TestScope.session(lines: () -> List<String> = { emptyList() }): CsvFormatSession {
+    private fun TestScope.session(
+        editMaxCells: Long = CSV_TABLE_EDIT_MAX_CELLS,
+        lines: () -> List<String> = { emptyList() },
+    ): CsvFormatSession {
         written.clear()
         return CsvFormatSession(
             state = newUiState().formatStateHandle(),
@@ -35,8 +38,12 @@ class CsvFormatSessionTest {
             replaceEditorText = { written += it },
             scope = this,
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
+            editMaxCells = editMaxCells,
         )
     }
+
+    private val isTooLargeToEdit: Boolean
+        get() = (uiState.value.formatState as FormatState.Csv).isTooLargeToEdit
 
     private val CsvFormatSession.document: CsvDocumentState?
         get() = (uiState.value.formatState as FormatState.Csv).document
@@ -53,6 +60,32 @@ class CsvFormatSessionTest {
     private fun CsvDocumentState.type(cell: CellRef, text: String) {
         focusCell(cell)
         activeField.setTextAndPlaceCursorAtEnd(text)
+    }
+
+    @Test
+    fun `test that isTooLargeToEdit turns on when the streamed rows pass the cell limit`() = runTest {
+        val underTest = session(editMaxCells = 4)
+
+        underTest.onChunk(listOf("a,b", "1,2"))
+        assertThat(isTooLargeToEdit).isFalse()
+
+        underTest.onChunk(listOf("3,4"))
+        assertThat(isTooLargeToEdit).isTrue()
+    }
+
+    @Test
+    fun `test that isTooLargeToEdit follows the parsed text and not the table edits`() = runTest {
+        var lines = listOf("a,b", "1,2")
+        val underTest = session(lines = { lines }, editMaxCells = 4)
+        val document = underTest.load(*lines.toTypedArray())
+
+        document.insertRow(2)
+        assertThat(isTooLargeToEdit).isFalse()
+
+        lines = listOf("a,b", "1,2", "3,4")
+        underTest.onContentReplaced()
+        advanceUntilIdle()
+        assertThat(isTooLargeToEdit).isTrue()
     }
 
     @Test

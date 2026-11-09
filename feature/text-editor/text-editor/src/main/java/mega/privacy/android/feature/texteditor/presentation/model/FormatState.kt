@@ -35,9 +35,12 @@ sealed interface FormatState {
      *
      * @property document the table state; non-null once the first chunk is parsed
      * @property editMode how Edit mode shows the file
+     * @property isTooLargeToEdit true when the parsed table has more cells than the table edits;
+     *   Edit mode then shows the plain text whatever [editMode] is
      */
     data class Csv(
         val document: CsvDocumentState? = null,
         val editMode: CsvEditMode = CsvEditMode.Table,
+        val isTooLargeToEdit: Boolean = false,
     ) : FormatState
 }

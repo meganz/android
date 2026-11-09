@@ -1548,6 +1548,23 @@ internal class TextEditorComposeViewModelTest {
     }
 
     @Test
+    fun `test that setEditMode is ignored while the file is still loading`() = runTest {
+        doReturn(
+            flow {
+                emit(listOf("first line"))
+                awaitCancellation()
+            },
+        ).whenever(getTextContentForTextEditorUseCase)
+            .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
+        advanceUntilIdle()
+
+        underTest.setEditMode()
+
+        assertThat(underTest.uiState.value.mode).isEqualTo(TextEditorMode.View)
+    }
+
+    @Test
     fun `test that setEditMode creates chunks from loaded content`() = runTest {
         // Use lines long enough so total chars exceed CHUNK_MAX_CHARS per chunk
         val lineContent = "x".repeat(100)

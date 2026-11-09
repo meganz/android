@@ -23,7 +23,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.privacy.android.feature.texteditor.components.TextEditorFastScrollbar
 import mega.privacy.android.feature.texteditor.components.csv.CellRef
@@ -65,6 +68,7 @@ internal fun CsvTableContent(
     }
     var renameColumn by rememberSaveable { mutableStateOf<Int?>(null) }
     val clipboard = LocalClipboard.current
+    val snackbarHostState = LocalSnackBarHostState.current
     val scope = rememberCoroutineScope()
     // A new column is named first when it has a header cell; otherwise its first cell is edited.
     val insertColumn: (Int) -> Unit = { column ->
@@ -75,8 +79,19 @@ internal fun CsvTableContent(
             state.focusCell(CellRef(0, column))
         }
     }
-    val copy: (String) -> Unit = { text ->
-        scope.launch { clipboard.setClipEntry(ClipData.newPlainText(CsvClipLabel, text).toClipEntry()) }
+    // A column of a large file takes long to build, and clip data over the binder transaction
+    // limit (1 MB) crashes the app, so the text is built off the main thread and capped.
+    val copy: (buildText: () -> String?) -> Unit = { buildText ->
+        scope.launch {
+            val text = withContext(Dispatchers.Default) {
+                buildText()?.takeIf { it.length <= CSV_CLIP_MAX_CHARS }
+            }
+            if (text == null) {
+                snackbarHostState?.showSnackbar(CsvTooLargeToCopyMessage)
+            } else {
+                clipboard.setClipEntry(ClipData.newPlainText(CsvClipLabel, text).toClipEntry())
+            }
+        }
     }
 
     // In Edit mode the keyboard covers the lower rows; the padding keeps the focused cell above it.
@@ -109,7 +124,10 @@ internal fun CsvTableContent(
                             onDismiss()
                             when (action) {
                                 CsvColumnAction.Rename -> renameColumn = column
-                                CsvColumnAction.Copy -> copy(state.columnText(column))
+                                CsvColumnAction.Copy -> copy {
+                                    state.columnText(column, maxLength = CSV_CLIP_MAX_CHARS)
+                                }
+
                                 CsvColumnAction.InsertLeft -> insertColumn(column)
                                 CsvColumnAction.InsertRight -> insertColumn(column + 1)
                                 CsvColumnAction.Delete -> state.deleteColumn(column)
@@ -124,7 +142,10 @@ internal fun CsvTableContent(
                         onAction = { action ->
                             onDismiss()
                             when (action) {
-                                CsvRowAction.Copy -> copy(state.rowText(row))
+                                CsvRowAction.Copy -> copy {
+                                    state.rowText(row, maxLength = CSV_CLIP_MAX_CHARS)
+                                }
+
                                 CsvRowAction.InsertAbove -> state.insertRowAndEdit(row)
                                 CsvRowAction.InsertBelow -> state.insertRowAndEdit(row + 1)
                                 CsvRowAction.Delete -> state.deleteRow(row)
@@ -173,9 +194,11 @@ internal fun CsvTableContent(
         } else {
             null
         }
+        val value = state.rowCells(row).getOrElse(column) { "" }
         CsvCellValueDialog(
             title = headerName ?: CsvColumnTitleTemplate.format(column + 1),
-            value = state.rowCells(row).getOrElse(column) { "" },
+            value = value,
+            onCopy = { copy { value } },
             onDismiss = { cellDialog = null },
         )
     }
@@ -220,6 +243,10 @@ internal const val CSV_RENAME_COLUMN_DIALOG_TAG = "csv_table:rename_column_dialo
 private const val CsvRowTooltipTemplate = "Row %1\$d"
 private const val CsvColumnTitleTemplate = "Column %1\$d"
 private const val CsvColumnNameTitle = "Column name"
+private const val CsvTooLargeToCopyMessage = "This is too large to copy."
+
+/** 200 KB of UTF-16 text, well under the binder transaction limit that the clip data must pass. */
+internal const val CSV_CLIP_MAX_CHARS = 100_000
 
 /** Not shown to the user; it names the clip for the clipboard service only. */
 private const val CsvClipLabel = "CSV"

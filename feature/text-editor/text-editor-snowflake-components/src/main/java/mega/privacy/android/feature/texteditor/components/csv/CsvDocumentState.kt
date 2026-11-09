@@ -20,9 +20,14 @@ import androidx.compose.runtime.setValue
  * Cells of an unedited row are split from its source text on demand (see [CsvRow.Raw]), so the
  * cells of the rows the grid shows are cached by row index and validated against the row
  * instance, because a later parser snapshot or an edit replaces the instance.
+ *
+ * @param undoRowsBudget how many rewritten rows the undo history may hold in total; see [pushUndo]
  */
 @Stable
-class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
+class CsvDocumentState(
+    initial: CsvParseResult,
+    private val undoRowsBudget: Int = UNDO_REWRITTEN_ROWS_BUDGET,
+) : GridDocument, GridCellEditor {
 
     var document: CsvDocument by mutableStateOf(initial.document)
         private set
@@ -60,8 +65,8 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
     private var savedDocument: CsvDocument = initial.document
 
     // State lists, so that canUndo and canRedo are observed when the history changes.
-    private val undoStack = mutableStateListOf<CsvDocument>()
-    private val redoStack = mutableStateListOf<CsvDocument>()
+    private val undoStack = mutableStateListOf<UndoEntry>()
+    private val redoStack = mutableStateListOf<UndoEntry>()
 
     /** True when [undo] changes the table, including when it only commits the text being typed. */
     override val canUndo: Boolean
@@ -133,7 +138,7 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
     fun commitActiveCell(): Boolean {
         if (!hasUncommittedEdit()) return false
         val cell = focusedCell ?: return false
-        pushUndo()
+        pushUndo(rewrittenRows = 1)
         document = document.withCell(cell.row, cell.column, activeField.text.toString())
         return true
     }
@@ -156,11 +161,11 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
      */
     fun insertRow(index: Int) {
         if (index == 0 && !firstRowIsHeader) headerRowEnabled = false
-        applyStructuralEdit { it.withRowInserted(index) }
+        applyStructuralEdit(rewrittenRows = 1) { it.withRowInserted(index) }
     }
 
     fun deleteRow(index: Int) {
-        if (canDeleteRow) applyStructuralEdit { it.withRowDeleted(index) }
+        if (canDeleteRow) applyStructuralEdit(rewrittenRows = 1) { it.withRowDeleted(index) }
     }
 
     /**
@@ -173,41 +178,66 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
     }
 
     /** Inserts an empty column at [index], from 0 to [columnCount]. */
-    fun insertColumn(index: Int) = applyStructuralEdit { it.withColumnInserted(index) }
+    fun insertColumn(index: Int) = applyStructuralEdit(rowCount) { it.withColumnInserted(index) }
 
     fun deleteColumn(index: Int) {
-        if (canDeleteColumn) applyStructuralEdit { it.withColumnDeleted(index) }
+        if (canDeleteColumn) applyStructuralEdit(rowCount) { it.withColumnDeleted(index) }
     }
 
     /** Sets the cell at [cell] to [value] as one undo step, for example to rename a column. */
     fun setCell(cell: CellRef, value: String) {
         clearFocus()
         if (cellText(cell) == value) return
-        pushUndo()
+        pushUndo(rewrittenRows = 1)
         document = document.withCell(cell.row, cell.column, value)
     }
 
-    /** The values of column [column] from the first row to the last, one per line. */
-    fun columnText(column: Int): String =
-        document.rows.indices.joinToString("\n") { document.cellsOf(it).getOrElse(column) { "" } }
+    /**
+     * The values of column [column] from the first row to the last, one per line, or null when
+     * the text is longer than [maxLength] characters. It stops at that length, so that a column of
+     * a large file is not built only to be refused, and it reads one [document], so that it can
+     * run off the main thread.
+     */
+    fun columnText(column: Int, maxLength: Int = Int.MAX_VALUE): String? {
+        val document = document
+        val text = StringBuilder()
+        for (row in document.rows.indices) {
+            if (row > 0) text.append('\n')
+            text.append(document.cellsOf(row).getOrElse(column) { "" })
+            if (text.length > maxLength) return null
+        }
+        return text.toString()
+    }
 
-    /** Row [row] as the file has it: one CSV line, or the lines of a multi-line record. */
-    fun rowText(row: Int): String =
-        CsvSerializer.serializeRow(document.rows[row], document.delimiter)
+    /**
+     * Row [row] as the file has it, one CSV line or the lines of a multi-line record, or null when
+     * the text is longer than [maxLength] characters. A row whose cells alone are longer is not
+     * written out, and it reads one [document], so that it can run off the main thread.
+     */
+    fun rowText(row: Int, maxLength: Int = Int.MAX_VALUE): String? {
+        val document = document
+        val csvRow = document.rows[row]
+        val shortestText = when (csvRow) {
+            is CsvRow.Raw -> csvRow.source.length
+            is CsvRow.Edited -> csvRow.cells.sumOf { it.length } + csvRow.cells.size - 1
+        }
+        if (shortestText > maxLength) return null
+        return CsvSerializer.serializeRow(csvRow, document.delimiter).takeIf { it.length <= maxLength }
+    }
 
     override fun undo() {
         commitActiveCell()
         val previous = undoStack.removeLastOrNull() ?: return
-        redoStack.add(document)
-        document = previous
+        redoStack.add(UndoEntry(document, previous.rewrittenRows))
+        document = previous.document
         reloadActiveField()
     }
 
     override fun redo() {
         if (!canRedo) return
         val next = redoStack.removeAt(redoStack.lastIndex)
-        undoStack.add(document)
-        document = next
+        undoStack.add(UndoEntry(document, next.rewrittenRows))
+        document = next.document
         reloadActiveField()
     }
 
@@ -261,15 +291,24 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
      * Stops editing before the rows or columns move, because the focused cell would then point at
      * another cell.
      */
-    private fun applyStructuralEdit(edit: (CsvDocument) -> CsvDocument) {
+    private fun applyStructuralEdit(rewrittenRows: Int, edit: (CsvDocument) -> CsvDocument) {
         clearFocus()
-        pushUndo()
+        pushUndo(rewrittenRows)
         document = edit(document)
     }
 
-    private fun pushUndo() {
-        undoStack.add(document)
-        if (undoStack.size > UNDO_LIMIT) undoStack.removeAt(0)
+    /**
+     * Keeps [document] for undo before an edit that rewrites [rewrittenRows] rows. A column edit
+     * rewrites every row, so its snapshot shares no row with the next one; the oldest entries are
+     * dropped while the history holds more than [undoRowsBudget] rewritten rows or more than
+     * [UNDO_LIMIT] entries. The newest entry is always kept, so that the last edit can be undone.
+     */
+    private fun pushUndo(rewrittenRows: Int) {
+        undoStack.add(UndoEntry(document, rewrittenRows))
+        var total = undoStack.sumOf { it.rewrittenRows.toLong() }
+        while (undoStack.size > 1 && (undoStack.size > UNDO_LIMIT || total > undoRowsBudget)) {
+            total -= undoStack.removeAt(0).rewrittenRows
+        }
         redoStack.clear()
     }
 
@@ -288,6 +327,9 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
         redoStack.clear()
     }
 
+    /** A document kept for undo or redo, and how many rows the edit after it rewrote. */
+    private class UndoEntry(val document: CsvDocument, val rewrittenRows: Int)
+
     private class CachedCells(val row: CsvRow, val columnCount: Int, val cells: List<String>)
 }
 
@@ -297,5 +339,10 @@ class CsvDocumentState(initial: CsvParseResult) : GridDocument, GridCellEditor {
  */
 private const val ROW_CACHE_SIZE = 256
 
-/** Same cap as the rich text editor's undo history. */
-private const val UNDO_LIMIT = 50
+private const val UNDO_LIMIT = 20
+
+/**
+ * 10 column edits on a 100k-row table. Cell and row edits count 1 row each, so they keep all
+ * [UNDO_LIMIT] steps on any table.
+ */
+private const val UNDO_REWRITTEN_ROWS_BUDGET = 1_000_000

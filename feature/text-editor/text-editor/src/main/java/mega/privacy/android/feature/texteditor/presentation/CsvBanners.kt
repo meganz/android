@@ -44,11 +44,30 @@ internal fun CsvTooManyColumnsBanner(
     )
 }
 
+/** Tells the user that Edit mode shows the CSV file as plain text because the table is too large to edit. */
+@Composable
+internal fun CsvTooLargeToEditBanner(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TopWarningBanner(
+        body = CsvTooLargeToEditWarning,
+        showCancelButton = true,
+        onCancelButtonClick = onDismiss,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(TEXT_EDITOR_CSV_TOO_LARGE_TO_EDIT_BANNER_TAG),
+    )
+}
+
 internal const val TEXT_EDITOR_CSV_DIAGNOSTICS_BANNER_TAG = "text_editor:csv_diagnostics_banner"
 internal const val TEXT_EDITOR_CSV_TOO_MANY_COLUMNS_BANNER_TAG = "text_editor:csv_too_many_columns_banner"
+internal const val TEXT_EDITOR_CSV_TOO_LARGE_TO_EDIT_BANNER_TAG = "text_editor:csv_too_large_to_edit_banner"
 
 // TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
 private const val CsvInconsistentColumnsWarning = "Some rows have a different number of columns."
 private const val CsvUnclosedQuoteWarningTemplate = "A quote opened on line %1\$d is not closed."
 private const val CsvTooManyColumnsWarning =
     "This file has too many columns to show as a table. It opens as plain text."
+private const val CsvTooLargeToEditWarning =
+    "This file is too large to edit as a table. It is edited as plain text."

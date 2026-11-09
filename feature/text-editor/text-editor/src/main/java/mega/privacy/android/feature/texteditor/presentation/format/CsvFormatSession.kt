@@ -21,6 +21,7 @@ import mega.privacy.android.feature.texteditor.presentation.model.FormatState
  * @param replaceEditorText replaces the editor's whole text with the table written as CSV
  * @param scope the ViewModel scope, in which the rows are parsed again after plain text edits
  * @param defaultDispatcher where parsing runs
+ * @param editMaxCells the most cells (rows times columns) a table may have to be edited as a table
  */
 internal class CsvFormatSession(
     private val state: FormatStateHandle<FormatState.Csv>,
@@ -28,6 +29,7 @@ internal class CsvFormatSession(
     private val replaceEditorText: (String) -> Unit,
     private val scope: CoroutineScope,
     private val defaultDispatcher: CoroutineDispatcher,
+    private val editMaxCells: Long = CSV_TABLE_EDIT_MAX_CELLS,
 ) : DocumentFormatSession {
 
     /** Parser fed with each streamed chunk; null outside a load. */
@@ -104,12 +106,22 @@ internal class CsvFormatSession(
         state.update { it.copy(document = null) }
     }
 
+    /**
+     * The size limit reads the parsed table, not the edited one, so that the table does not
+     * change to plain text while the user edits it. The text is parsed again when Edit mode ends.
+     */
     private fun publish(result: CsvParseResult) {
         val current = state.current?.document
-        if (current == null) {
-            state.update { it.copy(document = CsvDocumentState(result)) }
-        } else {
-            current.replace(result)
+        val document = current?.apply { replace(result) } ?: CsvDocumentState(result)
+        val isTooLargeToEdit = document.rowCount.toLong() * document.columnCount > editMaxCells
+        if (document !== current || state.current?.isTooLargeToEdit != isTooLargeToEdit) {
+            state.update { it.copy(document = document, isTooLargeToEdit = isTooLargeToEdit) }
         }
     }
 }
+
+/**
+ * A column insert or delete rewrites every row on the main thread and keeps a copy of every row
+ * for undo, so a larger table is edited as plain text.
+ */
+internal const val CSV_TABLE_EDIT_MAX_CELLS = 1_000_000L

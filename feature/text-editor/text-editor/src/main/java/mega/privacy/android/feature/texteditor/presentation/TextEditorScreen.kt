@@ -95,7 +95,6 @@ import mega.privacy.android.feature.texteditor.components.TextEditorContent
 import mega.privacy.android.feature.texteditor.components.TextEditorEditModeMenu
 import mega.privacy.android.feature.texteditor.components.TextEditorFastScrollbar
 import mega.privacy.android.feature.texteditor.components.TextEditorLoadingUiDelay
-import mega.privacy.android.feature.texteditor.components.csv.CSV_GRID_MAX_COLUMNS
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownEditInputTransformation
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormattingToolbar
@@ -211,6 +210,7 @@ fun TextEditorScreen(
     val csvFormat = uiState.formatState as? FormatState.Csv
     var markdownWarningDismissed by rememberSaveable { mutableStateOf(false) }
     var csvTooManyColumnsDismissed by rememberSaveable { mutableStateOf(false) }
+    var csvTooLargeToEditDismissed by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val scrollToHideBehavior =
         rememberScrollToHideBehavior(snapAnimationSpec = tween(FLING_SNAP_ANIMATION_MS))
@@ -282,14 +282,8 @@ fun TextEditorScreen(
 
     val csvDocumentState = csvFormat?.document
     val csvListState = rememberLazyListState()
-    // When a row has more columns than the table can lay out, the file stays in plain text and
-    // a banner says why.
-    val csvHasTooManyColumns = (csvDocumentState?.columnCount ?: 0) > CSV_GRID_MAX_COLUMNS
-    // CSV files render as a table: read-only in View mode, editable in Edit mode unless the user
-    // switched Edit mode to plain text.
-    val showCsvGrid = csvFormat != null && !csvHasTooManyColumns &&
-            (!isEditable || csvFormat.editMode == CsvEditMode.Table)
-    val showCsvModeSwitch = csvFormat != null && !csvHasTooManyColumns
+    val csvDisplay = csvDisplay(csvFormat, isEditable)
+    val showCsvGrid = csvDisplay.showGrid
 
     // snapshotFlow re-emits automatically when layoutInfo.totalItemsCount changes as
     // new chunks are loaded, so chunkCount is intentionally excluded from the key to
@@ -421,7 +415,7 @@ fun TextEditorScreen(
                     onOpenNodeOptions = onOpenNodeOptions,
                     isRenderedPreview = showMarkdownPreview || showCsvGrid,
                     hideLineNumbers = uiState.isMarkdown || showCsvGrid,
-                    showEditModeSwitch = uiState.isWysiwygCapable || showCsvModeSwitch,
+                    showEditModeSwitch = uiState.isWysiwygCapable || csvDisplay.showModeSwitch,
                     isFormattedMode = if (csvFormat != null) {
                         csvFormat.editMode == CsvEditMode.Table
                     } else {
@@ -531,9 +525,14 @@ fun TextEditorScreen(
                                     onDismiss = { markdownWarningDismissed = true },
                                 )
                             }
-                            if (uiState.isCsv && csvHasTooManyColumns && !csvTooManyColumnsDismissed) {
+                            if (csvDisplay.showTooManyColumnsBanner && !csvTooManyColumnsDismissed) {
                                 CsvTooManyColumnsBanner(
                                     onDismiss = { csvTooManyColumnsDismissed = true },
+                                )
+                            }
+                            if (csvDisplay.showTooLargeToEditBanner && !csvTooLargeToEditDismissed) {
+                                CsvTooLargeToEditBanner(
+                                    onDismiss = { csvTooLargeToEditDismissed = true },
                                 )
                             }
                             Box(

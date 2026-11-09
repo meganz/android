@@ -1,6 +1,10 @@
 package mega.privacy.android.feature.texteditor.presentation
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -11,8 +15,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.texteditor.components.csv.CSV_CELL_VALUE_DIALOG_TAG
 import mega.privacy.android.feature.texteditor.components.csv.CSV_COLUMN_MENU_ITEM_TAG
@@ -43,18 +49,22 @@ class CsvTableContentTest {
     private fun stateOf(vararg lines: String) =
         CsvDocumentState(CsvParser().apply { feed(lines.toList()) }.finish())
 
+    private val snackbarHostState = SnackbarHostState()
+
     private fun setContent(editable: Boolean): StateRestorationTester =
         StateRestorationTester(composeRule).apply {
             setContent {
                 AndroidThemeForPreviews {
-                    CsvTableContent(
-                        state = state,
-                        editable = editable,
-                        lazyListState = rememberLazyListState(),
-                        restoreLine = null,
-                        onRestoreConsumed = {},
-                        onTopLine = {},
-                    )
+                    CompositionLocalProvider(LocalSnackBarHostState provides snackbarHostState) {
+                        CsvTableContent(
+                            state = state,
+                            editable = editable,
+                            lazyListState = rememberLazyListState(),
+                            restoreLine = null,
+                            onRestoreConsumed = {},
+                            onTopLine = {},
+                        )
+                    }
                 }
             }
         }
@@ -169,4 +179,47 @@ class CsvTableContentTest {
         assertThat(state.rowCells(1)).containsExactly("name", "amount").inOrder()
         composeRule.onNodeWithTag(CSV_GRID_COLUMN_LETTER_TAG + 0).assertIsDisplayed()
     }
+
+    @Test
+    fun `test that copy column shows a message when the column is too large to copy`() {
+        state = stateOf("name", "x".repeat(CSV_CLIP_MAX_CHARS))
+        setContent(editable = false)
+        composeRule.onNodeWithText("name").performClick()
+
+        composeRule.onNodeWithTag(CSV_COLUMN_MENU_ITEM_TAG + CsvColumnAction.Copy.name).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { snackbarHostState.currentSnackbarData != null }
+        assertThat(snackbarHostState.currentSnackbarData?.visuals?.message)
+            .isEqualTo("This is too large to copy.")
+        assertThat(clipboardText()).isNull()
+    }
+
+    @Test
+    fun `test that copy row writes the row to the clipboard`() {
+        setContent(editable = false)
+        composeRule.onNodeWithTag(CSV_GRID_GUTTER_TAG + 1).performClick()
+
+        composeRule.onNodeWithTag(CSV_ROW_MENU_ITEM_TAG + CsvRowAction.Copy.name).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { clipboardText() != null }
+        assertThat(clipboardText()).isEqualTo("Alice,10")
+    }
+
+    @Test
+    fun `test that copy in the cell value dialog shows a message when the value is too large to copy`() {
+        state = stateOf("name", "x".repeat(CSV_CLIP_MAX_CHARS + 1))
+        setContent(editable = false)
+        composeRule.onNodeWithText("x".repeat(20), substring = true)
+            .performTouchInput { longClick() }
+
+        composeRule.onNodeWithText("Copy").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { snackbarHostState.currentSnackbarData != null }
+        assertThat(clipboardText()).isNull()
+    }
+
+    private fun clipboardText(): String? =
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSystemService(ClipboardManager::class.java)
+            .primaryClip?.getItemAt(0)?.text?.toString()
 }

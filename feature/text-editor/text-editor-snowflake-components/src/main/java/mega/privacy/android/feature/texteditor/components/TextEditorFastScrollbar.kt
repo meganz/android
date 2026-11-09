@@ -46,8 +46,8 @@ import kotlin.math.roundToInt
 private val thumbHeight = 40.dp
 private const val HIDE_DELAY_MILLIS = 900
 
-/** Horizontal offset from the right edge so the handle is not flush to the screen edge (matches core-ui scrollbar). */
-private val thumbEndPadding = 8.dp
+/** How far the thumb extends past the end edge (a fifth of it), as in the core-ui scrollbar. */
+private val thumbEndOverhang = 8.dp
 
 /** Vertical inset at each end of the track so the thumb never sits flush against the toolbar or bottom edge. */
 private val thumbTrackVerticalInset = 4.dp
@@ -55,8 +55,8 @@ private val thumbTrackVerticalInset = 4.dp
 /**
  * Minimum chunk count to compose the scrollbar at all. A single chunk can still span many screens
  * (view mode caps chunks at ~50k chars, so e.g. an XML file under that size is one tall chunk), so
- * this only filters out empty content; whether the thumb is actually visible is decided by
- * [LazyListState.canScrollForward]/[LazyListState.canScrollBackward] via `thumbVisible`.
+ * this only filters out empty content; the thumb shows only while a long list scrolls or the
+ * thumb is pressed, via `thumbVisible`.
  */
 private const val MINIMUM_ITEMS_FOR_SCROLLBAR = 1
 
@@ -72,7 +72,7 @@ private const val MINIMUM_ITEMS_FOR_SCROLLBAR = 1
  *   drag deltas overwrite the pending request instead of cancelling a scroll coroutine per frame,
  *   and snapping by index sidesteps the platform pixel-scroll limit.
  * - Incorporates [LazyListState.firstVisibleItemScrollOffset] for smooth thumb updates on scroll.
- * - Positions the thumb with [thumbEndPadding] from the right edge (matches core-ui scrollbar).
+ * - Positions the thumb [thumbEndOverhang] past the end edge (matches core-ui scrollbar).
  * - Uses the lambda form of [Modifier.offset] so thumb position updates run in the layout phase
  *   without triggering recomposition on every scroll frame.
  */
@@ -128,11 +128,26 @@ fun TextEditorFastScrollbar(
         }
     }
 
+    // derivedStateOf, so that the scroll frames that do not change the result do not recompose.
+    val isLongContent by remember(state, itemCount) {
+        derivedStateOf {
+            val layoutInfo = state.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            isLongContent(
+                averageItemSizePx = if (visibleItems.isEmpty()) 0f else {
+                    visibleItems.sumOf { it.size }.toFloat() / visibleItems.size
+                },
+                itemCount = itemCount,
+                viewportSizePx = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset,
+            )
+        }
+    }
+
     // thumbPressed is a mutableState — observable inside derivedStateOf, no need for it as a key.
     val thumbVisible by remember(state, itemCount) {
         derivedStateOf {
-            itemCount > 0 &&
-                (state.isScrollInProgress || state.canScrollForward || state.canScrollBackward || thumbPressed)
+            thumbPressed || itemCount > 0 && isLongContent && state.isScrollInProgress &&
+                    (state.canScrollForward || state.canScrollBackward)
         }
     }
 
@@ -188,7 +203,6 @@ fun TextEditorFastScrollbar(
             .padding(
                 top = thumbTrackVerticalInset,
                 bottom = thumbTrackVerticalInset,
-                end = thumbEndPadding,
             )
             .onGloballyPositioned { coordinates ->
                 scrollableHeightPixels = (coordinates.size.height - thumbHeightPixels)
@@ -217,6 +231,7 @@ fun TextEditorFastScrollbar(
             ) {
                 Surface(
                     modifier = Modifier
+                        .offset(x = thumbEndOverhang)
                         .pointerInput(Unit) {
                             detectTapGestures(
                                 onPress = {
@@ -441,9 +456,21 @@ internal fun calculateScrollOffset(
 }
 
 /**
+ * True when the content is at least [MINIMUM_SCREENS_FOR_THUMB] screens tall, estimated from the
+ * average size of the visible items. The cloud drive list shows its thumb above 50 items of 72dp,
+ * about 5 screens; the text editor's items (chunks of lines, or table rows) differ too much in
+ * size for an item count.
+ */
+internal fun isLongContent(averageItemSizePx: Float, itemCount: Int, viewportSizePx: Int): Boolean =
+    viewportSizePx > 0 && averageItemSizePx * itemCount >= viewportSizePx * MINIMUM_SCREENS_FOR_THUMB
+
+/** Same content length as the cloud drive list needs for its thumb. */
+private const val MINIMUM_SCREENS_FOR_THUMB = 5
+
+/**
  * Whether the scrollbar should be composed for the given [itemCount] (chunk count, not line count).
  * Returns true for any non-empty list — even a single chunk, which can still span many screens. The
- * thumb only becomes visible when the list is actually scrollable (see `thumbVisible`).
+ * thumb only becomes visible while a long list scrolls (see `thumbVisible`).
  */
 internal fun shouldShowScrollbar(itemCount: Int): Boolean =
     itemCount >= MINIMUM_ITEMS_FOR_SCROLLBAR

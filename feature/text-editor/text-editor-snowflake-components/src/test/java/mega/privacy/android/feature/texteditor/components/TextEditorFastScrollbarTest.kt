@@ -409,4 +409,28 @@ internal class TextEditorFastScrollbarTest {
     fun `test that shouldShowScrollbar returns true when itemCount is large`() {
         assertThat(shouldShowScrollbar(100)).isTrue()
     }
+
+    @Test
+    fun `test that isLongContent returns true for content of five screens`() {
+        assertThat(isLongContent(averageItemSizePx = 100f, itemCount = 50, viewportSizePx = 1000))
+            .isTrue()
+    }
+
+    @Test
+    fun `test that isLongContent returns false for content shorter than five screens`() {
+        assertThat(isLongContent(averageItemSizePx = 100f, itemCount = 49, viewportSizePx = 1000))
+            .isFalse()
+    }
+
+    @Test
+    fun `test that isLongContent returns true for one chunk taller than five screens`() {
+        assertThat(isLongContent(averageItemSizePx = 6000f, itemCount = 1, viewportSizePx = 1000))
+            .isTrue()
+    }
+
+    @Test
+    fun `test that isLongContent returns false before the list is measured`() {
+        assertThat(isLongContent(averageItemSizePx = 0f, itemCount = 50, viewportSizePx = 0))
+            .isFalse()
+    }
 }

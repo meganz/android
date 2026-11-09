@@ -310,9 +310,9 @@ class CsvDocumentStateTest {
     }
 
     @Test
-    fun `test that the undo history keeps the last fifty edits`() {
+    fun `test that the undo history keeps the last twenty edits`() {
         val underTest = stateOf("a")
-        repeat(60) { index ->
+        repeat(30) { index ->
             underTest.type(CellRef(0, 0), "v$index")
             underTest.commitActiveCell()
         }
@@ -320,6 +320,77 @@ class CsvDocumentStateTest {
         repeat(100) { underTest.undo() }
 
         assertThat(underTest.rowCells(0)).containsExactly("v9")
+    }
+
+    /** Four rows, so that a column edit rewrites 4 rows. */
+    private fun fourRowStateWithBudget(budget: Int) =
+        CsvDocumentState(CsvFixtures.parse(listOf("a", "1", "2", "3")), undoRowsBudget = budget)
+
+    @Test
+    fun `test that the undo history drops the oldest column edits over the rows budget`() {
+        val underTest = fourRowStateWithBudget(budget = 10)
+        repeat(3) { underTest.insertColumn(underTest.columnCount) }
+
+        repeat(10) { underTest.undo() }
+
+        assertThat(underTest.columnCount).isEqualTo(2)
+    }
+
+    @Test
+    fun `test that the undo history keeps the newest edit when it alone is over the rows budget`() {
+        val underTest = fourRowStateWithBudget(budget = 2)
+        underTest.insertColumn(1)
+        underTest.insertColumn(2)
+
+        underTest.undo()
+        assertThat(underTest.columnCount).isEqualTo(2)
+        assertThat(underTest.canUndo).isFalse()
+    }
+
+    @Test
+    fun `test that cell edits after column edits drop the oldest entry over the rows budget`() {
+        val underTest = fourRowStateWithBudget(budget = 10)
+        underTest.insertColumn(1)
+        underTest.insertColumn(2)
+        repeat(3) { index ->
+            underTest.type(CellRef(1, 0), "v$index")
+            underTest.commitActiveCell()
+        }
+
+        repeat(10) { underTest.undo() }
+
+        assertThat(underTest.columnCount).isEqualTo(2)
+        assertThat(underTest.rowCells(1)[0]).isEqualTo("1")
+    }
+
+    @Test
+    fun `test that redo applies again the steps that remain after the rows budget dropped one`() {
+        val underTest = fourRowStateWithBudget(budget = 10)
+        repeat(3) { underTest.insertColumn(underTest.columnCount) }
+        repeat(10) { underTest.undo() }
+
+        repeat(10) { underTest.redo() }
+
+        assertThat(underTest.columnCount).isEqualTo(4)
+        assertThat(underTest.canRedo).isFalse()
+    }
+
+    @Test
+    fun `test that rowText returns null when the row is longer than maxLength`() {
+        val underTest = stateOf("a,b", "1,2")
+        underTest.setCell(CellRef(1, 1), "22")
+
+        assertThat(underTest.rowText(1, maxLength = 4)).isEqualTo("1,22")
+        assertThat(underTest.rowText(1, maxLength = 3)).isNull()
+        assertThat(underTest.rowText(0, maxLength = 2)).isNull()
+    }
+
+    @Test
+    fun `test that columnText returns null when the column is longer than maxLength`() {
+        val underTest = stateOf("name", "Alice", "Bob")
+
+        assertThat(underTest.columnText(0, maxLength = 14)).isEqualTo("name\nAlice\nBob")
+        assertThat(underTest.columnText(0, maxLength = 13)).isNull()
     }
 
     @Test

@@ -813,8 +813,13 @@ class TextEditorComposeViewModel @AssistedInject constructor(
      */
     fun shouldPopDestinationOnCleanEditExit(): Boolean = args.mode == TextEditorMode.Edit
 
-    /** Switches to Edit mode, building per-chunk text slices from the loaded content. */
+    /**
+     * Switches to Edit mode, building per-chunk text slices from the loaded content. Ignored while
+     * the file still loads, as after a retry, because the chunks would miss the rest of the file
+     * and a save would cut it.
+     */
     fun setEditMode(focusedChunkIndex: Int = 0) {
+        if (!_uiState.value.isFullyLoaded) return
         buildChunksFromLines()
         chunkStates.clear()
         chunkOriginals.clear()
