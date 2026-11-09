@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.IconButton
@@ -71,7 +71,7 @@ fun ActiveTransferItem(
     // Box isolates animateItem() from SwipeToDismissBox's anchor measure pass (AND-23610).
     Box(
         modifier = modifier
-            .height(68.dp)
+            .heightIn(min = 68.dp)
             .fillMaxWidth()
             .testTag(TEST_TAG_ACTIVE_TRANSFER_ITEM + "_$tag")
     ) {
@@ -92,7 +92,7 @@ fun ActiveTransferItem(
                     else -> {}
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth(),
             enableDismissFromStartToEnd = false,
             enableDismissFromEndToStart = enableSwipeToDismiss,
             onDismiss = { direction ->
@@ -104,14 +104,14 @@ fun ActiveTransferItem(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .background(if (isBeingDragged) DSTokens.colors.background.surface1 else DSTokens.colors.background.pageBackground)
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 12.dp, end = 16.dp)
-                        .weight(1f),
+                        .fillMaxWidth()
+                        .heightIn(min = 66.dp)
+                        .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val subTitle = listOf(

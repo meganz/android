@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,14 +41,15 @@ fun CameraUploadsActiveTransferItem(
 ) {
     Box(
         modifier = modifier
-            .height(68.dp)
+            .heightIn(min = 68.dp)
             .fillMaxWidth()
             .testTag(TEST_TAG_CAMERA_UPLOADS_ACTIVE_TRANSFER_ITEM + "_$tag")
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(start = 12.dp, end = 16.dp),
+                .fillMaxWidth()
+                .heightIn(min = 68.dp)
+                .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val subTitle = listOf(
@@ -118,9 +119,9 @@ fun CameraUploadsInQueueTransferItem(
 ) =
     Row(
         modifier = modifier
-            .height(68.dp)
+            .heightIn(min = 68.dp)
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 16.dp)
+            .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
             .testTag(TEST_TAG_CAMERA_UPLOADS_IN_QUEUE_TRANSFER_ITEM + "_$tag"),
         verticalAlignment = Alignment.CenterVertically
     ) {

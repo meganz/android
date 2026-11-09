@@ -1,5 +1,13 @@
 package mega.privacy.android.feature.transfers.components
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import com.google.common.truth.Truth.assertThat
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,19 +30,34 @@ class CameraUploadsTransferItemTest {
     private val testSpeed = "4.2MB/s"
     private val testTag = 1
 
-    private fun initCameraUploadsActiveTransferItem() {
+    private fun initCameraUploadsActiveTransferItem(fontScale: Float = 1f) {
         composeRule.setContent {
-            CameraUploadsActiveTransferItem(
-                tag = testTag,
-                fileTypeResId = R.drawable.ic_video_medium_solid,
-                previewUri = null,
-                fileName = testName,
-                progressPercentageString = testProgressSizeString,
-                progressSizeString = testProgressPercentString,
-                progress = testProgress,
-                speed = testSpeed,
-            )
+            WithFontScale(fontScale) {
+                CameraUploadsActiveTransferItem(
+                    tag = testTag,
+                    fileTypeResId = R.drawable.ic_video_medium_solid,
+                    previewUri = null,
+                    fileName = testName,
+                    progressPercentageString = testProgressSizeString,
+                    progressSizeString = testProgressPercentString,
+                    progress = testProgress,
+                    speed = testSpeed,
+                )
+            }
         }
+    }
+
+    @Test
+    fun `test that CameraUploadsActiveTransferItem grows to contain the subtitle when fontScale is 2`() {
+        initCameraUploadsActiveTransferItem(fontScale = 2f)
+
+        val itemBounds = composeRule
+            .onNodeWithTag(TEST_TAG_CAMERA_UPLOADS_ACTIVE_TRANSFER_ITEM + "_$testTag")
+            .getUnclippedBoundsInRoot()
+        val subtitleBounds = composeRule.onNodeWithTag(TEST_TAG_ACTIVE_TRANSFER_SUBTITLE)
+            .getUnclippedBoundsInRoot()
+        assertThat(itemBounds.height).isGreaterThan(68.dp)
+        assertThat(subtitleBounds.bottom).isAtMost(itemBounds.bottom)
     }
 
     private fun initCameraUploadsInQueueTransferItemItem() {
@@ -73,4 +96,13 @@ class CameraUploadsTransferItemTest {
             onNodeWithTag(TEST_TAG_ACTIVE_TRANSFER_NAME).assertIsDisplayed()
         }
     }
+}
+
+@Composable
+private fun WithFontScale(fontScale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density = density.density, fontScale = fontScale),
+        content = content,
+    )
 }

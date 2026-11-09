@@ -39,6 +39,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.robolectric.annotation.Config
 import java.math.BigInteger
 
 @RunWith(AndroidJUnit4::class)
@@ -110,7 +111,10 @@ class ActiveTransfersViewTest {
         }
     }
 
+    // Robolectric font metrics make each item taller than 68 dp. The screen must be taller than
+    // the default, so that the item is still in the list after it is dragged 3 positions.
     @Test
+    @Config(qualifiers = "h1000dp")
     fun `test that on reorder preview is called when an item is dragged`() {
         val inProgressTransfers = (1..10).map {
             whenever(viewModel.getUiStateFlow(it)) doReturn MutableStateFlow(state)

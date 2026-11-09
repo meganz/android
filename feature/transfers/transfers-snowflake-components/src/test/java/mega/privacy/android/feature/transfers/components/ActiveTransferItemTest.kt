@@ -1,5 +1,13 @@
 package mega.privacy.android.feature.transfers.components
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import com.google.common.truth.Truth.assertThat
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -156,27 +164,53 @@ class ActiveTransferItemTest {
         areTransfersPaused = false,
     )
 
-    private fun initComposeRuleContent(activeTransferUI: ActiveTransferUI) =
+    @Test
+    fun `test that the item grows to contain the subtitle when fontScale is 2`() {
+        initComposeRuleContent(activeTransferUI(), fontScale = 2f)
+
+        val itemBounds = composeRule.onNodeWithTag(TEST_TAG_ACTIVE_TRANSFER_ITEM + "_$tag")
+            .getUnclippedBoundsInRoot()
+        val subtitleBounds = composeRule.onNodeWithTag(TEST_TAG_ACTIVE_TRANSFER_SUBTITLE)
+            .getUnclippedBoundsInRoot()
+        assertThat(itemBounds.height).isGreaterThan(68.dp)
+        assertThat(subtitleBounds.bottom).isAtMost(itemBounds.bottom)
+    }
+
+    private fun initComposeRuleContent(
+        activeTransferUI: ActiveTransferUI,
+        fontScale: Float = 1f,
+    ) =
         with(activeTransferUI) {
             composeRule.setContent {
-                ActiveTransferItem(
-                    tag = tag,
-                    isDownload = isDownload,
-                    fileTypeResId = fileTypeResId,
-                    previewUri = previewUri,
-                    fileName = fileName,
-                    progressPercentageString = this@ActiveTransferItemTest.progressSizeString,
-                    progressSizeString = this@ActiveTransferItemTest.progressSizeString,
-                    progress = progress,
-                    speed = speed,
-                    isPaused = isPaused,
-                    hasIssues = hasIssues,
-                    isSelected = isSelected,
-                    enableSwipeToDismiss = true,
-                    areTransfersPaused = areTransfersPaused,
-                    onPlayPauseClicked = onPlayPauseClicked,
-                    onSetToCancel = onSetToCancel,
-                )
+                WithFontScale(fontScale) {
+                    ActiveTransferItem(
+                        tag = tag,
+                        isDownload = isDownload,
+                        fileTypeResId = fileTypeResId,
+                        previewUri = previewUri,
+                        fileName = fileName,
+                        progressPercentageString = this@ActiveTransferItemTest.progressSizeString,
+                        progressSizeString = this@ActiveTransferItemTest.progressSizeString,
+                        progress = progress,
+                        speed = speed,
+                        isPaused = isPaused,
+                        hasIssues = hasIssues,
+                        isSelected = isSelected,
+                        enableSwipeToDismiss = true,
+                        areTransfersPaused = areTransfersPaused,
+                        onPlayPauseClicked = onPlayPauseClicked,
+                        onSetToCancel = onSetToCancel,
+                    )
+                }
             }
         }
+}
+
+@Composable
+private fun WithFontScale(fontScale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density = density.density, fontScale = fontScale),
+        content = content,
+    )
 }
