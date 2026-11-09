@@ -614,12 +614,22 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private fun refreshQueueToPlaybackOrder(items: List<VideoPlayerItem> = uiState.value.items) {
         // A rebuild passes through states where the player holds fewer items than the queue;
         // the count is asked for first so those do not walk the whole timeline.
-        if (mediaPlayerGateway.playerItemCount() != items.size) return
+        val playerItemCount = mediaPlayerGateway.playerItemCount()
+        if (playerItemCount != items.size) {
+            Timber.d("Queue not refreshed: $playerItemCount player items for ${items.size} rows")
+            return
+        }
         val order = mediaPlayerGateway.playbackOrderIndices()
-        if (order.size != items.size) return
+        if (order.size != items.size) {
+            Timber.d("Queue not refreshed: play order has ${order.size} entries for ${items.size} rows")
+            return
+        }
         val itemsByPlayerIndex = items.associateBy { it.playerIndex }
         val reordered = order.mapNotNull { itemsByPlayerIndex[it] }
-        if (reordered.size != items.size) return
+        if (reordered.size != items.size) {
+            Timber.d("Queue not refreshed: ${reordered.size} of ${items.size} rows matched a player index")
+            return
+        }
         updatePlaybackStatus(uiState.value.currentPlayingHandle, reordered)
     }
 
