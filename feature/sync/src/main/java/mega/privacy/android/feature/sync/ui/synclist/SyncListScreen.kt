@@ -288,10 +288,12 @@ private fun SyncListContent(
         if (syncFoldersUiState.isStorageOverQuota) {
             SyncStorageQuotaExceedWarning(onUpgradeClick = onOpenUpgradeAccountClicked)
         } else {
-            SyncPermissionWarningBanner(
-                syncPermissionsManager = syncPermissionsManager,
-                isDisableBatteryOptimizationEnabled = syncFoldersUiState.isDisableBatteryOptimizationEnabled
-            )
+            if (isSyncNotEmpty) {
+                SyncPermissionWarningBanner(
+                    syncPermissionsManager = syncPermissionsManager,
+                    isDisableBatteryOptimizationEnabled = syncFoldersUiState.isDisableBatteryOptimizationEnabled
+                )
+            }
             SyncNotificationWarningBanner(syncNotificationState)
             syncFoldersUiState.shownSyncPauseReason?.let { SyncPauseReasonBanner(reason = it) }
         }

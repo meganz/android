@@ -3,6 +3,7 @@ package mega.privacy.android.feature.photos.presentation.timeline
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -32,6 +33,7 @@ import mega.privacy.android.feature.photos.presentation.timeline.component.ENABL
 import mega.privacy.android.feature.photos.presentation.timeline.model.MediaTimePeriod
 import mega.privacy.android.navigation.destination.LegacySettingsCameraUploadsActivityNavKey
 import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -97,6 +99,30 @@ class TimelineTabScreenTest {
             )
 
             onNodeWithTag(TIMELINE_TAB_SCREEN_ENABLE_CU_CONTENT_TAG).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `test that the enable camera uploads content shows the new description without the onboarding text and the enable button when should enable the CU page`() {
+        composeRuleScope {
+            setScreen(
+                mediaCameraUploadUiState = MediaCameraUploadUiState(
+                    enableCameraUploadPageShowing = true,
+                ),
+                timelineFilterUiState = TimelineFilterUiState(
+                    mediaSource = FilterMediaSource.CameraUpload
+                )
+            )
+
+            onNodeWithText(context.getString(sharedR.string.timeline_tab_enable_camera_uploads_description))
+                .performScrollTo()
+                .assertIsDisplayed()
+            onNodeWithText(context.getString(sharedR.string.camera_backup_permission_screen_description))
+                .assertDoesNotExist()
+            onNodeWithTag(ENABLE_CAMERA_UPLOADS_CONTENT_ENABLE_BUTTON_TAG)
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertTextEquals(context.getString(sharedR.string.camera_backup_permission_enable_button_text))
         }
     }
 

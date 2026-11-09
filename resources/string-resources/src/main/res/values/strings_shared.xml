@@ -4910,4 +4910,10 @@
     <string name="settings_section_features">Features</string>
     <!-- Title of the Security settings screen, and of the row on the Settings screen that opens it. The screen has the security settings, for example the passcode lock and the recovery key -->
     <string name="settings_section_security">Security</string>
+    <!-- Timeline tab screen: Description shown below the title when camera uploads is not enabled. The screen asks the user to enable camera uploads. -->
+    <string name="timeline_tab_enable_camera_uploads_description">Camera uploads automatically backs up your photos and videos to your MEGA Cloud drive, so you never have to worry about losing them.</string>
+    <!-- Syncs tab screen: Title of the empty state shown when the user has no syncs and no backups -->
+    <string name="sync_list_empty_state_title">No syncs or backups yet</string>
+    <!-- Syncs tab screen: Message below the empty state title, shown when the user has no syncs and no backups. Two buttons below it let the user add a sync or a backup. -->
+    <string name="sync_list_empty_state_message">Sync a folder on your device with MEGA, or back one up to keep a copy safe</string>
 </resources>

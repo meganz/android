@@ -1,15 +1,15 @@
 package mega.privacy.android.feature.sync.ui.synclist.folders
 
-import android.content.res.Configuration
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -164,29 +163,27 @@ private fun SyncFoldersScreenEmptyState(
     modifier: Modifier = Modifier,
     buttonsEnabled: Boolean = true,
 ) {
-    val isLandscape =
-        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(all = if (isLandscape) 0.dp else 48.dp),
+            .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Image(
             painterResource(R.drawable.no_syncs_placeholder),
             contentDescription = "Sync folders empty state image",
+            modifier = Modifier.size(120.dp),
         )
         MegaText(
-            text = stringResource(id = sharedResR.string.device_center_sync_backup_list_empty_state_title),
+            text = stringResource(id = sharedResR.string.sync_list_empty_state_title),
             textColor = TextColor.Primary,
-            modifier = Modifier.padding(top = 32.dp),
+            modifier = Modifier.padding(top = 24.dp),
             style = AppTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
         )
         MegaText(
-            text = stringResource(id = sharedResR.string.device_center_sync_backup_list_empty_state_message),
+            text = stringResource(id = sharedResR.string.sync_list_empty_state_message),
             textColor = TextColor.Secondary,
             modifier = Modifier
                 .padding(top = 16.dp)
@@ -199,8 +196,8 @@ private fun SyncFoldersScreenEmptyState(
             onClick = onAddNewSyncClicked,
             enabled = buttonsEnabled,
             modifier = Modifier
-                .padding(top = if (isLandscape) 32.dp else 48.dp)
-                .defaultMinSize(minWidth = 232.dp)
+                .padding(top = 24.dp)
+                .widthIn(min = 200.dp)
                 .testTag(TEST_TAG_SYNC_LIST_SCREEN_EMPTY_STATUS_SYNC_BUTTON),
         )
         PrimaryFilledButton(
@@ -209,7 +206,7 @@ private fun SyncFoldersScreenEmptyState(
             enabled = buttonsEnabled,
             modifier = Modifier
                 .padding(top = 24.dp)
-                .defaultMinSize(minWidth = 232.dp)
+                .widthIn(min = 200.dp)
                 .testTag(TEST_TAG_SYNC_LIST_SCREEN_EMPTY_STATUS_BACKUP_BUTTON),
         )
     }

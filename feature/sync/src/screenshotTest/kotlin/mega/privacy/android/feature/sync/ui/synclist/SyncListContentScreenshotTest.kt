@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.android.tools.screenshot.PreviewTest
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.MegaScaffold
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -38,6 +39,18 @@ class SyncListContentScreenshotTest {
             SyncListTabHost(
                 syncFoldersUiState = SyncFoldersUiState(syncUiItems = syncItems),
                 chipContent = { SyncFoldersChipContent() },
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SyncListTabEmpty() {
+        AndroidThemeForPreviews {
+            SyncListTabHost(
+                syncFoldersUiState = SyncFoldersUiState(syncUiItems = persistentListOf()),
+                chipContent = { SyncFoldersChipContent(syncUiItems = persistentListOf()) },
             )
         }
     }
@@ -152,11 +165,12 @@ class SyncListContentScreenshotTest {
 
     @Composable
     private fun SyncFoldersChipContent(
+        syncUiItems: ImmutableList<SyncUiItem> = syncItems,
         isLowBatteryLevel: Boolean = false,
         isStorageOverQuota: Boolean = false,
     ) {
         SyncFoldersScreen(
-            syncUiItems = syncItems,
+            syncUiItems = syncUiItems,
             cardExpanded = {},
             pauseRunClicked = {},
             removeFolderClicked = {},

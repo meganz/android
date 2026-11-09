@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.ui
 
 import androidx.activity.ComponentActivity
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -541,6 +542,42 @@ internal class SyncListRouteTest {
         composeTestRule.onNodeWithText("Folder Name").assertDoesNotExist()
     }
 
+    @Test
+    fun `test that the battery optimisation banner is not displayed when the sync list is empty`() {
+        whenever(syncPermissionsManager.isDisableBatteryOptimizationGranted()).thenReturn(false)
+        whenever(syncFoldersUiState.value).thenReturn(
+            SyncFoldersUiState(
+                syncUiItems = persistentListOf(),
+                isDisableBatteryOptimizationEnabled = true,
+            )
+        )
+
+        setComposeContent()
+        composeTestRule.mainClock.advanceTimeBy(BATTERY_BANNER_DELAY_MILLIS)
+
+        composeTestRule.onNodeWithText(
+            composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the battery optimisation banner is displayed when the sync list has a sync`() {
+        whenever(syncPermissionsManager.isDisableBatteryOptimizationGranted()).thenReturn(false)
+        whenever(syncFoldersUiState.value).thenReturn(
+            SyncFoldersUiState(
+                syncUiItems = synUiItems.toImmutableList(),
+                isDisableBatteryOptimizationEnabled = true,
+            )
+        )
+
+        setComposeContent()
+        composeTestRule.mainClock.advanceTimeBy(BATTERY_BANNER_DELAY_MILLIS)
+
+        composeTestRule.onNodeWithText(
+            composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
+        ).assertIsDisplayed()
+    }
+
     private fun stubProgressCard(status: SyncCardStatus) {
         whenever(syncFoldersUiState.value).thenReturn(
             SyncFoldersUiState(
@@ -587,3 +624,5 @@ internal class SyncListRouteTest {
     }
 
 }
+
+private const val BATTERY_BANNER_DELAY_MILLIS = 2000L
