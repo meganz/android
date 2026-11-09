@@ -15,15 +15,17 @@ import mega.privacy.android.navigation.destination.MegaPassFreeTrialNavKey
 internal fun EntryProviderScope<NavKey>.megaPassFreeTrial() {
     entry<MegaPassFreeTrialNavKey> { navKey ->
         val context = LocalContext.current
-        MegaPassFreeTrialScreen(
-            isReceivedAward = navKey.isReceivedAward,
-            storageAmount = navKey.storageAmount,
-            awardStorageAmount = navKey.awardStorageAmount,
-            durationInDays = navKey.durationInDays,
-            awardDaysLeft = navKey.awardDaysLeft,
-            onInstallButtonClicked = {
-                openInSpecificApp(context, MEGA_PASS_PACKAGE_NAME)
-            }
-        )
+        AchievementsLegacyTheme {
+            MegaPassFreeTrialScreen(
+                isReceivedAward = navKey.isReceivedAward,
+                storageAmount = navKey.storageAmount,
+                awardStorageAmount = navKey.awardStorageAmount,
+                durationInDays = navKey.durationInDays,
+                awardDaysLeft = navKey.awardDaysLeft,
+                onInstallButtonClicked = {
+                    openInSpecificApp(context, MEGA_PASS_PACKAGE_NAME)
+                }
+            )
+        }
     }
 }

@@ -15,15 +15,17 @@ import mega.privacy.android.navigation.destination.MegaVpnFreeTrialNavKey
 internal fun EntryProviderScope<NavKey>.megaVpnFreeTrial() {
     entry<MegaVpnFreeTrialNavKey> { navKey ->
         val context = LocalContext.current
-        MegaVPNFreeTrialScreen(
-            isReceivedAward = navKey.isReceivedAward,
-            storageAmount = navKey.storageAmount,
-            awardStorageAmount = navKey.awardStorageAmount,
-            durationInDays = navKey.durationInDays,
-            awardDaysLeft = navKey.awardDaysLeft,
-            onInstallButtonClicked = {
-                openInSpecificApp(context, MEGA_VPN_PACKAGE_NAME)
-            }
-        )
+        AchievementsLegacyTheme {
+            MegaVPNFreeTrialScreen(
+                isReceivedAward = navKey.isReceivedAward,
+                storageAmount = navKey.storageAmount,
+                awardStorageAmount = navKey.awardStorageAmount,
+                durationInDays = navKey.durationInDays,
+                awardDaysLeft = navKey.awardDaysLeft,
+                onInstallButtonClicked = {
+                    openInSpecificApp(context, MEGA_VPN_PACKAGE_NAME)
+                }
+            )
+        }
     }
 }

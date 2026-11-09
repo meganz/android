@@ -17,6 +17,8 @@ internal fun EntryProviderScope<NavKey>.referralBonus() {
         val viewModel = hiltViewModel<ReferralBonusesViewModel>()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-        ReferralBonusView(uiState = uiState)
+        AchievementsLegacyTheme {
+            ReferralBonusView(uiState = uiState)
+        }
     }
 }
