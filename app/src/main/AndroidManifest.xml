@@ -220,6 +220,37 @@
                 <!-- Please keep this format, otherwise it will cause web intent verification error -->
                 <data android:host="mega.co.nz" />
                 <data android:scheme="https" />
+                <!-- Android does not match the part after #, so path="/" covers all links that start with /#,
+                     for example /#F! and /#!. -->
+                <data android:path="/" />
+                <data android:pathPrefix="/file/" />
+                <data android:pathPrefix="/folder/" />
+                <data android:pathPrefix="/collection/" />
+                <data android:pathPrefix="/chat/" />
+                <data android:pathPrefix="/fm/" />
+                <data android:pathPrefix="/C!" />
+                <data android:pathPrefix="/megadrop/" />
+                <data android:pathPrefix="/filerequest/" />
+                <data android:pathPrefix="/confirm" />
+                <data android:pathPrefix="/newsignup" />
+                <data android:pathPrefix="/cancel" />
+                <data android:pathPrefix="/verify" />
+                <data android:pathPrefix="/emailverify" />
+                <data android:pathPrefix="/businessinvite" />
+                <data android:pathPrefix="/recover" />
+                <data android:pathPrefix="/pwr" />
+                <data android:pathPrefix="/blog" />
+                <data android:path="/pro" />
+                <data android:pathPrefix="/pro/" />
+                <data android:pathPrefix="/propay_" />
+                <data android:pathPrefix="/upgrade" />
+                <data android:path="/settings/camera" />
+                <data android:pathPrefix="/devicecenter" />
+                <data android:pathPrefix="/login" />
+                <data android:pathPrefix="/register" />
+                <data android:pathPrefix="/linux/repo/" />
+                <data android:pathPattern="/MEGA.*\\.exe.*" />
+                <data android:pathPattern="/MEGA.*\\.dmg.*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -230,6 +261,35 @@
                 <data
                     android:host="www.mega.co.nz"
                     android:scheme="https" />
+                <data android:path="/" />
+                <data android:pathPrefix="/file/" />
+                <data android:pathPrefix="/folder/" />
+                <data android:pathPrefix="/collection/" />
+                <data android:pathPrefix="/chat/" />
+                <data android:pathPrefix="/fm/" />
+                <data android:pathPrefix="/C!" />
+                <data android:pathPrefix="/megadrop/" />
+                <data android:pathPrefix="/filerequest/" />
+                <data android:pathPrefix="/confirm" />
+                <data android:pathPrefix="/newsignup" />
+                <data android:pathPrefix="/cancel" />
+                <data android:pathPrefix="/verify" />
+                <data android:pathPrefix="/emailverify" />
+                <data android:pathPrefix="/businessinvite" />
+                <data android:pathPrefix="/recover" />
+                <data android:pathPrefix="/pwr" />
+                <data android:pathPrefix="/blog" />
+                <data android:path="/pro" />
+                <data android:pathPrefix="/pro/" />
+                <data android:pathPrefix="/propay_" />
+                <data android:pathPrefix="/upgrade" />
+                <data android:path="/settings/camera" />
+                <data android:pathPrefix="/devicecenter" />
+                <data android:pathPrefix="/login" />
+                <data android:pathPrefix="/register" />
+                <data android:pathPrefix="/linux/repo/" />
+                <data android:pathPattern="/MEGA.*\\.exe.*" />
+                <data android:pathPattern="/MEGA.*\\.dmg.*" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -240,6 +300,35 @@
                 <!-- Please keep this format, otherwise it will cause web intent verification error -->
                 <data android:host="mega.nz" />
                 <data android:scheme="https" />
+                <data android:path="/" />
+                <data android:pathPrefix="/file/" />
+                <data android:pathPrefix="/folder/" />
+                <data android:pathPrefix="/collection/" />
+                <data android:pathPrefix="/chat/" />
+                <data android:pathPrefix="/fm/" />
+                <data android:pathPrefix="/C!" />
+                <data android:pathPrefix="/megadrop/" />
+                <data android:pathPrefix="/filerequest/" />
+                <data android:pathPrefix="/confirm" />
+                <data android:pathPrefix="/newsignup" />
+                <data android:pathPrefix="/cancel" />
+                <data android:pathPrefix="/verify" />
+                <data android:pathPrefix="/emailverify" />
+                <data android:pathPrefix="/businessinvite" />
+                <data android:pathPrefix="/recover" />
+                <data android:pathPrefix="/pwr" />
+                <data android:pathPrefix="/blog" />
+                <data android:path="/pro" />
+                <data android:pathPrefix="/pro/" />
+                <data android:pathPrefix="/propay_" />
+                <data android:pathPrefix="/upgrade" />
+                <data android:path="/settings/camera" />
+                <data android:pathPrefix="/devicecenter" />
+                <data android:pathPrefix="/login" />
+                <data android:pathPrefix="/register" />
+                <data android:pathPrefix="/linux/repo/" />
+                <data android:pathPattern="/MEGA.*\\.exe.*" />
+                <data android:pathPattern="/MEGA.*\\.dmg.*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -250,6 +339,35 @@
                 <data
                     android:host="www.mega.nz"
                     android:scheme="https" />
+                <data android:path="/" />
+                <data android:pathPrefix="/file/" />
+                <data android:pathPrefix="/folder/" />
+                <data android:pathPrefix="/collection/" />
+                <data android:pathPrefix="/chat/" />
+                <data android:pathPrefix="/fm/" />
+                <data android:pathPrefix="/C!" />
+                <data android:pathPrefix="/megadrop/" />
+                <data android:pathPrefix="/filerequest/" />
+                <data android:pathPrefix="/confirm" />
+                <data android:pathPrefix="/newsignup" />
+                <data android:pathPrefix="/cancel" />
+                <data android:pathPrefix="/verify" />
+                <data android:pathPrefix="/emailverify" />
+                <data android:pathPrefix="/businessinvite" />
+                <data android:pathPrefix="/recover" />
+                <data android:pathPrefix="/pwr" />
+                <data android:pathPrefix="/blog" />
+                <data android:path="/pro" />
+                <data android:pathPrefix="/pro/" />
+                <data android:pathPrefix="/propay_" />
+                <data android:pathPrefix="/upgrade" />
+                <data android:path="/settings/camera" />
+                <data android:pathPrefix="/devicecenter" />
+                <data android:pathPrefix="/login" />
+                <data android:pathPrefix="/register" />
+                <data android:pathPrefix="/linux/repo/" />
+                <data android:pathPattern="/MEGA.*\\.exe.*" />
+                <data android:pathPattern="/MEGA.*\\.dmg.*" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -260,6 +378,35 @@
                 <!-- Please keep this format, otherwise it will cause web intent verification error -->
                 <data android:host="mega.app" />
                 <data android:scheme="https" />
+                <data android:path="/" />
+                <data android:pathPrefix="/file/" />
+                <data android:pathPrefix="/folder/" />
+                <data android:pathPrefix="/collection/" />
+                <data android:pathPrefix="/chat/" />
+                <data android:pathPrefix="/fm/" />
+                <data android:pathPrefix="/C!" />
+                <data android:pathPrefix="/megadrop/" />
+                <data android:pathPrefix="/filerequest/" />
+                <data android:pathPrefix="/confirm" />
+                <data android:pathPrefix="/newsignup" />
+                <data android:pathPrefix="/cancel" />
+                <data android:pathPrefix="/verify" />
+                <data android:pathPrefix="/emailverify" />
+                <data android:pathPrefix="/businessinvite" />
+                <data android:pathPrefix="/recover" />
+                <data android:pathPrefix="/pwr" />
+                <data android:pathPrefix="/blog" />
+                <data android:path="/pro" />
+                <data android:pathPrefix="/pro/" />
+                <data android:pathPrefix="/propay_" />
+                <data android:pathPrefix="/upgrade" />
+                <data android:path="/settings/camera" />
+                <data android:pathPrefix="/devicecenter" />
+                <data android:pathPrefix="/login" />
+                <data android:pathPrefix="/register" />
+                <data android:pathPrefix="/linux/repo/" />
+                <data android:pathPattern="/MEGA.*\\.exe.*" />
+                <data android:pathPattern="/MEGA.*\\.dmg.*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -270,6 +417,35 @@
                 <data
                     android:host="www.mega.app"
                     android:scheme="https" />
+                <data android:path="/" />
+                <data android:pathPrefix="/file/" />
+                <data android:pathPrefix="/folder/" />
+                <data android:pathPrefix="/collection/" />
+                <data android:pathPrefix="/chat/" />
+                <data android:pathPrefix="/fm/" />
+                <data android:pathPrefix="/C!" />
+                <data android:pathPrefix="/megadrop/" />
+                <data android:pathPrefix="/filerequest/" />
+                <data android:pathPrefix="/confirm" />
+                <data android:pathPrefix="/newsignup" />
+                <data android:pathPrefix="/cancel" />
+                <data android:pathPrefix="/verify" />
+                <data android:pathPrefix="/emailverify" />
+                <data android:pathPrefix="/businessinvite" />
+                <data android:pathPrefix="/recover" />
+                <data android:pathPrefix="/pwr" />
+                <data android:pathPrefix="/blog" />
+                <data android:path="/pro" />
+                <data android:pathPrefix="/pro/" />
+                <data android:pathPrefix="/propay_" />
+                <data android:pathPrefix="/upgrade" />
+                <data android:path="/settings/camera" />
+                <data android:pathPrefix="/devicecenter" />
+                <data android:pathPrefix="/login" />
+                <data android:pathPrefix="/register" />
+                <data android:pathPrefix="/linux/repo/" />
+                <data android:pathPattern="/MEGA.*\\.exe.*" />
+                <data android:pathPattern="/MEGA.*\\.dmg.*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
