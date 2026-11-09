@@ -50,16 +50,16 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.Selecti
 import mega.privacy.android.core.sharedcomponents.button.rememberDebouncedCallback
 import mega.privacy.android.core.sharedcomponents.externalfile.ExternalFileBottomBar
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfPageIndicator
-import mega.privacy.android.feature.pdfviewer.presentation.components.PdfSearchResultsBar
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerContent
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerErrorContent
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerPasswordDialog
-import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerSearchTopBar
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerTopBar
 import mega.privacy.android.feature.pdfviewer.presentation.components.getPdfUri
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.search.presentation.component.SearchResultsBar
+import mega.privacy.android.shared.search.presentation.component.SearchTopAppBar
 
 /**
  * Stateless PDF Viewer screen.
@@ -238,10 +238,11 @@ internal fun PdfViewerScreen(
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 if (searchState.isSearchActive) {
-                    PdfViewerSearchTopBar(
-                        query = searchState.query,
-                        onQueryChanged = onSearchQueryChanged,
-                        onClose = onDeactivateSearch,
+                    SearchTopAppBar(
+                        searchText = searchState.query,
+                        placeholderText = stringResource(sharedR.string.pdf_viewer_search_placeholder),
+                        onSearchTextChanged = onSearchQueryChanged,
+                        onBack = onDeactivateSearch,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
@@ -403,7 +404,7 @@ internal fun PdfViewerScreen(
                                 .fillMaxSize()
                                 .padding(innerPadding)
                         ) {
-                            PdfSearchResultsBar(
+                            SearchResultsBar(
                                 label = uiState.searchState.label,
                                 onPrev = onNavigateToPreviousMatch,
                                 onNext = onNavigateToNextMatch,

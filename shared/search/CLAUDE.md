@@ -31,6 +31,7 @@ src/main/java/mega/privacy/android/shared/search/
 
 **Components** (`presentation/component/`)
 - `SearchTopAppBar` — search field + back navigation.
+- `SearchResultsBar` — floating match counter with previous and next buttons, for a search inside a document (PDF viewer).
 - `SearchFilterChips` — horizontal row of filter chips.
 - `SearchFilterBottomSheet` (`SearchFilterBottomSheetContent`) — option picker shown when a chip is tapped.
 - `RecentSearchesView` — recent queries list with clear-all.

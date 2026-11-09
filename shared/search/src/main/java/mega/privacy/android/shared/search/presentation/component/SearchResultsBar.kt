@@ -1,4 +1,4 @@
-package mega.privacy.android.feature.pdfviewer.presentation.components
+package mega.privacy.android.shared.search.presentation.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.image.MegaIcon
@@ -29,22 +30,22 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.icon.pack.IconPack
 
 /**
- * Floating search results toolbar.
+ * Floating results toolbar for a search inside a document.
  *
- * Shows match counter ("1 of 4") and prev/next navigation.
+ * Shows the match counter (for example "1/4") and the previous and next buttons.
  * Position at bottom-center via Modifier.align(Alignment.BottomCenter) from parent Box.
  *
  * Uses `Card` with `CircleShape` matching `MegaFloatingToolbar` styling.
  * Includes `imePadding()` to stay above the keyboard when it's open.
  *
- * @param label formatted label, e.g. "1 of 4" or "No results"
+ * @param label formatted label, for example "1/4"
  * @param onPrev Callback when previous match button is clicked
  * @param onNext Callback when next match button is clicked
  * @param modifier Modifier for the composable
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PdfSearchResultsBar(
+fun SearchResultsBar(
     label: String,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -76,7 +77,9 @@ fun PdfSearchResultsBar(
                 )
                 IconButton(
                     onClick = onPrev,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag(SEARCH_RESULTS_BAR_PREVIOUS_TAG)
                 ) {
                     MegaIcon(
                         painter = rememberVectorPainter(IconPack.Medium.Thin.Outline.ChevronLeft),
@@ -86,7 +89,9 @@ fun PdfSearchResultsBar(
                 }
                 IconButton(
                     onClick = onNext,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag(SEARCH_RESULTS_BAR_NEXT_TAG)
                 ) {
                     MegaIcon(
                         painter = rememberVectorPainter(IconPack.Medium.Thin.Outline.ChevronRight),
@@ -101,12 +106,15 @@ fun PdfSearchResultsBar(
 
 @CombinedThemePreviews
 @Composable
-private fun PdfSearchResultsBarPreviewWithMatches() {
+private fun SearchResultsBarPreview() {
     AndroidThemeForPreviews {
-        PdfSearchResultsBar(
-            label = "1 of 4",
+        SearchResultsBar(
+            label = "1/4",
             onPrev = {},
             onNext = {},
         )
     }
 }
+
+internal const val SEARCH_RESULTS_BAR_PREVIOUS_TAG = "search_results_bar:previous"
+internal const val SEARCH_RESULTS_BAR_NEXT_TAG = "search_results_bar:next"
