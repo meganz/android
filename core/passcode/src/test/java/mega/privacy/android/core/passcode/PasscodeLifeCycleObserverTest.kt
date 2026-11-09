@@ -2,6 +2,7 @@ package mega.privacy.android.core.passcode
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import mega.privacy.android.domain.usecase.passcode.SetAppPausedTimeUseCase
@@ -10,10 +11,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verifyBlocking
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PasscodeLifeCycleObserverTest {
@@ -68,4 +72,28 @@ class PasscodeLifeCycleObserverTest {
             invoke(currentTime = any(), isColdStart = eq(true))
         }
     }
+
+    @Test
+    fun `test that onStop does not throw when the store write fails`() {
+        setAppPausedTimeUseCase.stub {
+            onBlocking { invoke(any(), any()) } doAnswer { throw diskFullException() }
+        }
+
+        underTest.onStop(eventData)
+
+        assertThat(testScope.isActive).isTrue()
+    }
+
+    @Test
+    fun `test that onStart does not throw when the store write fails`() {
+        updatePasscodeStateUseCase.stub {
+            onBlocking { invoke(any(), any()) } doAnswer { throw diskFullException() }
+        }
+
+        underTest.onStart(eventData)
+
+        assertThat(testScope.isActive).isTrue()
+    }
+
+    private fun diskFullException() = IOException("write failed: ENOSPC (No space left on device)")
 }

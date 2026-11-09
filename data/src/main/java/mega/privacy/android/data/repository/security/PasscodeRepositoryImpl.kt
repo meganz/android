@@ -2,6 +2,7 @@ package mega.privacy.android.data.repository.security
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
@@ -18,6 +19,8 @@ import mega.privacy.android.domain.entity.passcode.PasscodeType
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.security.PasscodeRepository
+import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 
 internal class PasscodeRepositoryImpl @Inject constructor(
@@ -28,7 +31,12 @@ internal class PasscodeRepositoryImpl @Inject constructor(
     private val passcodeTypeStringMapper: PasscodeTypeStringMapper,
     @ApplicationScope applicationScope: CoroutineScope,
 ) : PasscodeRepository {
-    private val lockState = passcodeStoreGateway.monitorLockState()
+    private val unsavedLockState = MutableStateFlow<Boolean?>(null)
+
+    private val lockState = combine(
+        passcodeStoreGateway.monitorLockState(),
+        unsavedLockState,
+    ) { stored, unsaved -> unsaved ?: stored }
         .flowOn(ioDispatcher)
         .stateIn(applicationScope, SharingStarted.Eagerly, null)
 
@@ -47,8 +55,20 @@ internal class PasscodeRepositoryImpl @Inject constructor(
         passcodeStoreGateway.getPasscode()
     }
 
+    /**
+     * If the store cannot write the lock state, for example because the device storage is full,
+     * the state is kept in memory and used until a later write succeeds. Without the in-memory
+     * state, the passcode does not lock when the storage is full, because the store keeps the
+     * previous value.
+     */
     override suspend fun setLocked(locked: Boolean) = withContext(ioDispatcher) {
-        passcodeStoreGateway.setLockedState(locked)
+        try {
+            passcodeStoreGateway.setLockedState(locked)
+            unsavedLockState.value = null
+        } catch (e: IOException) {
+            Timber.w(e, "Passcode lock state write failed, the state is kept in memory")
+            unsavedLockState.value = locked
+        }
     }
 
     override fun monitorLockState() = lockState

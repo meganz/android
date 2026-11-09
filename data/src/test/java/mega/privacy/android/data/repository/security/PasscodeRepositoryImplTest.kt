@@ -29,12 +29,14 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -366,4 +368,37 @@ internal class PasscodeRepositoryImplTest {
             assertThat(expectMostRecentItem()).isEqualTo(isConfigurationChanged)
         }
     }
+
+    @Test
+    internal fun `test that monitorLockState emits the unsaved value when the store write fails`() =
+        runTest(dispatcher) {
+            passcodeStoreGateway.stub {
+                onBlocking { setLockedState(true) } doAnswer { throw diskFullException() }
+            }
+            lockStateFlow.emit(false)
+
+            underTest.setLocked(true)
+
+            underTest.monitorLockState().test {
+                assertThat(awaitItem()).isTrue()
+            }
+        }
+
+    @Test
+    internal fun `test that monitorLockState emits the store value when a later write succeeds`() =
+        runTest(dispatcher) {
+            passcodeStoreGateway.stub {
+                onBlocking { setLockedState(true) } doAnswer { throw diskFullException() }
+            }
+            underTest.setLocked(true)
+
+            underTest.setLocked(false)
+            lockStateFlow.emit(false)
+
+            underTest.monitorLockState().test {
+                assertThat(awaitItem()).isFalse()
+            }
+        }
+
+    private fun diskFullException() = IOException("write failed: ENOSPC (No space left on device)")
 }

@@ -6,6 +6,7 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.passcode.SetAppPausedTimeUseCase
 import mega.privacy.android.domain.usecase.passcode.UpdatePasscodeStateUseCase
 import timber.log.Timber
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,20 +32,37 @@ class PasscodeLifeCycleObserver @Inject constructor(
         val isColdStart = isFirstStart.getAndSet(false)
         scope.get().launch {
             Timber.d("App started, cold start: $isColdStart")
-            updatePasscodeStateUseCase.get()(
-                currentTime = System.currentTimeMillis(),
-                isColdStart = isColdStart,
-            )
+            logStoreWriteFailure {
+                updatePasscodeStateUseCase.get()(
+                    currentTime = System.currentTimeMillis(),
+                    isColdStart = isColdStart,
+                )
+            }
         }
     }
 
     override fun onStop(data: PasscodeProcessLifeCycleEventData) {
         scope.get().launch {
             Timber.d("App paused")
-            setAppPausedTimeUseCase.get()(
-                currentTime = System.currentTimeMillis(),
-                isConfigurationChanged = data.isConfigurationChanged
-            )
+            logStoreWriteFailure {
+                setAppPausedTimeUseCase.get()(
+                    currentTime = System.currentTimeMillis(),
+                    isConfigurationChanged = data.isConfigurationChanged
+                )
+            }
+        }
+    }
+
+    /**
+     * When the device storage is full, the passcode store write fails with an [IOException]. The
+     * app cannot recover from a full storage, so the failure is logged as a warning and is not
+     * reported as an exception.
+     */
+    private suspend fun logStoreWriteFailure(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: IOException) {
+            Timber.w(e, "Passcode store write failed")
         }
     }
 }
