@@ -19,3 +19,10 @@ enum class SensitivityFilterOption {
      */
     NonSensitiveOnly,
 }
+
+/**
+ * Whether this filter leaves sensitive (hidden) nodes out of a query. A null filter applies no
+ * sensitivity rule, so nothing is left out.
+ */
+val SensitivityFilterOption?.excludesSensitives: Boolean
+    get() = this == SensitivityFilterOption.NonSensitiveOnly

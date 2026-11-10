@@ -269,7 +269,7 @@ class MediaDiscoveryViewModelTest {
             on { handle } doReturn 1L
         }
         whenever(getNodeListByIds(any())).thenReturn(listOf(megaNode))
-        whenever(getNodeByIdUseCase(NodeId(any()))).thenReturn(node)
+        whenever(getNodeByIdUseCase(NodeId(any()), any())).thenReturn(node)
         underTest.togglePhotoSelection(1L)
         return node
     }

@@ -8,6 +8,7 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.node.FetchChildrenMapper
 import mega.privacy.android.data.mapper.node.FileNodeMapper
+import mega.privacy.android.data.mapper.node.FolderChildInfoMapper
 import mega.privacy.android.data.mapper.node.FolderNodeMapper
 import mega.privacy.android.data.mapper.node.NodeMapper
 import mega.privacy.android.data.mapper.node.NodeMediaTypeMapper
@@ -20,6 +21,8 @@ import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.UnTypedNode
+import nz.mega.sdk.MegaError
+import nz.mega.sdk.MegaFolderChildInfo
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaSync
 import nz.mega.sdk.MegaSyncList
@@ -31,6 +34,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
@@ -39,17 +43,12 @@ class NodeMapperTest {
     val offline = mock<Offline>()
 
     private val megaApiGateway = mock<MegaApiGateway> {
-        on { getNumChildFolders(any()) }.thenReturn(0)
-        on { getNumChildFiles(any()) }.thenReturn(0)
         on { isInRubbish(any()) }.thenReturn(false)
         on { isPendingShare(any()) }.thenReturn(false)
         on { getNumVersions(any()) }.thenReturn(2)
         on { isSensitiveInherited(any()) }.thenReturn(false)
     }
-    private val megaApiFolderGateway = mock<MegaApiFolderGateway> {
-        on { getNumChildFolders(any()) }.thenReturn(0)
-        on { getNumChildFiles(any()) }.thenReturn(0)
-    }
+    private val megaApiFolderGateway = mock<MegaApiFolderGateway>()
 
     private val expectedName = "testName"
     private val expectedSize = 1000L
@@ -100,6 +99,7 @@ class NodeMapperTest {
                 fetChildrenMapper = fetChildrenMapper,
                 stringListMapper = stringListMapper,
                 nodeLabelMapper = nodeLabelMapper,
+                folderChildInfoMapper = FolderChildInfoMapper(),
             ),
             megaLocalRoomGateway = megaLocalRoomGateway,
         )
@@ -155,9 +155,19 @@ class NodeMapperTest {
         val expectedNumberVersion = 2
         val expectedNumChildFolders = 2
         val expectedNumChildFiles = 3
+        val childInfo = mock<MegaFolderChildInfo> {
+            on { error } doReturn MegaError.API_OK
+            on { numFolders } doReturn expectedNumChildFolders
+            on { numFiles } doReturn expectedNumChildFiles
+        }
         whenever(megaApiGateway.getNumVersions(node)).thenReturn(expectedNumberVersion)
-        whenever(megaApiGateway.getNumChildFolders(node)).thenReturn(expectedNumChildFolders)
-        whenever(megaApiGateway.getNumChildFiles(node)).thenReturn(expectedNumChildFiles)
+        whenever(
+            megaApiGateway.getFolderDirectChildInfo(
+                node = node,
+                excludeSensitives = false,
+                queryMimeTypeNum = false,
+            )
+        ).thenReturn(childInfo)
         whenever(megaApiGateway.isInRubbish(node)).thenReturn(true)
         whenever(megaApiGateway.isPendingShare(node)).thenReturn(true)
         whenever(megaLocalRoomGateway.getOfflineInformation(node.handle)).thenReturn(null)
@@ -177,6 +187,8 @@ class NodeMapperTest {
         assertThat(actualAsFolder.isInRubbishBin).isTrue()
         assertThat(actualAsFolder.isPendingShare).isTrue()
         assertThat(actualAsFolder.isSynced).isFalse()
+        assertThat(actualAsFolder.childFolderCount).isEqualTo(expectedNumChildFolders)
+        assertThat(actualAsFolder.childFileCount).isEqualTo(expectedNumChildFiles)
     }
 
     @Test

@@ -80,7 +80,7 @@ internal class GetPrimaryFolderNodeUseCaseTest {
     fun `test that null is returned when the primary folder node retrieved from the provided valid node id is null`() =
         runTest {
             whenever(cameraUploadsRepository.getInvalidHandle()).thenReturn(-1L)
-            whenever(getNodeByIdUseCase(NodeId(any()))).thenReturn(null)
+            whenever(getNodeByIdUseCase(NodeId(any()), any())).thenReturn(null)
 
             assertThat(underTest(NodeId(123456L))).isNull()
         }
@@ -90,7 +90,7 @@ internal class GetPrimaryFolderNodeUseCaseTest {
         runTest {
             whenever(getPrimarySyncHandleUseCase()).thenReturn(123456L)
             whenever(cameraUploadsRepository.getInvalidHandle()).thenReturn(-1L)
-            whenever(getNodeByIdUseCase(NodeId(any()))).thenReturn(null)
+            whenever(getNodeByIdUseCase(NodeId(any()), any())).thenReturn(null)
 
             assertThat(underTest()).isNull()
         }
@@ -101,7 +101,7 @@ internal class GetPrimaryFolderNodeUseCaseTest {
             val invalidHandle = -1L
             whenever(getPrimarySyncHandleUseCase()).thenReturn(123456L)
             whenever(cameraUploadsRepository.getInvalidHandle()).thenReturn(invalidHandle)
-            whenever(getNodeByIdUseCase(NodeId(any()))).thenReturn(null)
+            whenever(getNodeByIdUseCase(NodeId(any()), any())).thenReturn(null)
 
             underTest()
 
@@ -114,7 +114,7 @@ internal class GetPrimaryFolderNodeUseCaseTest {
             val expectedNode = mock<TypedFolderNode>()
             whenever(getPrimarySyncHandleUseCase()).thenReturn(123456L)
             whenever(cameraUploadsRepository.getInvalidHandle()).thenReturn(-1L)
-            whenever(getNodeByIdUseCase(NodeId(any()))).thenReturn(expectedNode)
+            whenever(getNodeByIdUseCase(NodeId(any()), any())).thenReturn(expectedNode)
 
             assertThat(underTest()).isEqualTo(expectedNode)
         }
@@ -124,7 +124,7 @@ internal class GetPrimaryFolderNodeUseCaseTest {
         runTest {
             val expectedNode = mock<TypedFolderNode>()
             whenever(cameraUploadsRepository.getInvalidHandle()).thenReturn(-1L)
-            whenever(getNodeByIdUseCase(NodeId(any()))).thenReturn(expectedNode)
+            whenever(getNodeByIdUseCase(NodeId(any()), any())).thenReturn(expectedNode)
 
             assertThat(underTest(NodeId(123456L))).isEqualTo(expectedNode)
         }

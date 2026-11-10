@@ -111,9 +111,27 @@ class TypedNodeMapperTest {
         )
     }
 
+    @Test
+    fun `test that invoke tells the node mapper to leave sensitive children out of the counts when asked`() =
+        runTest {
+            val megaNode = sdkNode(7L)
+            stubNodeMapper(megaNode, mock<TypedFileNode>())
+
+            underTest(listOf(megaNode), folderTypeData = null, excludeSensitives = true)
+
+            verify(nodeMapper).invoke(
+                megaNode = megaNode,
+                fromFolderLink = false,
+                requireSerializedData = false,
+                offline = null,
+                syncedNodeIds = null,
+                excludeSensitives = true,
+            )
+        }
+
     private suspend fun stubNodeMapper(megaNode: MegaNode, result: TypedFileNode?) {
         whenever(
-            nodeMapper(eq(megaNode), any(), any(), anyOrNull(), anyOrNull())
+            nodeMapper(eq(megaNode), any(), any(), anyOrNull(), anyOrNull(), any())
         ).thenReturn(result)
     }
 

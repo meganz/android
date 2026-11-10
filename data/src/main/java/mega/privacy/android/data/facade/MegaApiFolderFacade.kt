@@ -122,12 +122,6 @@ internal class MegaApiFolderFacade @Inject constructor(
     override fun removeRequestListener(listener: MegaRequestListenerInterface) =
         megaApiFolder.removeRequestListener(listener)
 
-    override suspend fun getNumChildFolders(node: MegaNode): Int =
-        megaApiFolder.getNumChildFolders(node)
-
-    override suspend fun getNumChildFiles(node: MegaNode): Int =
-        megaApiFolder.getNumChildFiles(node)
-
     override suspend fun getParentNode(node: MegaNode): MegaNode? =
         megaApiFolder.getParentNode(node)
 

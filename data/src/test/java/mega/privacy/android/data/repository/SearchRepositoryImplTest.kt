@@ -575,6 +575,70 @@ class SearchRepositoryImplTest {
     }
 
     @Test
+    fun `test that searchPage leaves sensitive children out of the folder counts when asked`() =
+        runTest {
+            stubPageQuery()
+            val nodes = stubMappedNodes(1)
+            whenever(
+                megaApiGateway.searchWithFilter(
+                    filter = anyOrNull(),
+                    order = any(),
+                    megaCancelToken = any(),
+                    megaSearchPage = any(),
+                )
+            ).thenReturn(nodes)
+
+            underTest.searchPage(
+                nodeId = nodeId,
+                order = SortOrder.ORDER_NONE,
+                parameters = SearchParameters(query = "sensitive counts page"),
+                page = PageRequest(offset = 0, limit = 20),
+                folderTypeData = null,
+                sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+            )
+
+            verify(typedNodeMapper).invoke(
+                megaNodes = any(),
+                folderTypeData = anyOrNull(),
+                offlineItems = anyOrNull(),
+                fromFolderLink = any(),
+                excludeSensitives = eq(true),
+            )
+        }
+
+    @Test
+    fun `test that searchPage keeps sensitive children in the folder counts without a sensitivity filter`() =
+        runTest {
+            stubPageQuery()
+            val nodes = stubMappedNodes(1)
+            whenever(
+                megaApiGateway.searchWithFilter(
+                    filter = anyOrNull(),
+                    order = any(),
+                    megaCancelToken = any(),
+                    megaSearchPage = any(),
+                )
+            ).thenReturn(nodes)
+
+            underTest.searchPage(
+                nodeId = nodeId,
+                order = SortOrder.ORDER_NONE,
+                parameters = SearchParameters(query = "page"),
+                page = PageRequest(offset = 0, limit = 20),
+                folderTypeData = null,
+                sensitivityFilter = null,
+            )
+
+            verify(typedNodeMapper).invoke(
+                megaNodes = any(),
+                folderTypeData = anyOrNull(),
+                offlineItems = anyOrNull(),
+                fromFolderLink = any(),
+                excludeSensitives = eq(false),
+            )
+        }
+
+    @Test
     fun `test that searchInFolderLinkPage leaves sensitive nodes out of the sdk query when asked`() =
         runTest {
             stubPageQuery()
@@ -681,6 +745,7 @@ class SearchRepositoryImplTest {
                 folderTypeData = anyOrNull(),
                 offlineItems = anyOrNull(),
                 fromFolderLink = any(),
+                excludeSensitives = any(),
             )
         ).thenAnswer { invocation ->
             @Suppress("UNCHECKED_CAST")

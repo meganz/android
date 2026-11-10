@@ -17,8 +17,10 @@ class CloudNodeOptionsNodeLoader @Inject constructor(
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
 ) : NodeOptionsNodeLoader {
 
-    override suspend fun load(request: NodeOptionsNodeRequest): NodeOptionsNode? =
-        runCatching { getNodeByIdUseCase(request.nodeId) }
-            .getOrNull()
-            ?.let { NodeOptionsNode(node = it, isOwnedByAnotherUser = false) }
+    override suspend fun load(request: NodeOptionsNodeRequest): NodeOptionsNode? = runCatching {
+        getNodeByIdUseCase(
+            id = request.nodeId,
+            excludeSensitives = request.excludeSensitives,
+        )
+    }.getOrNull()?.let { NodeOptionsNode(node = it, isOwnedByAnotherUser = false) }
 }

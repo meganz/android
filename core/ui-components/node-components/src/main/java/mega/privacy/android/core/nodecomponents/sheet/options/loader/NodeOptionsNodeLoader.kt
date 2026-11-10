@@ -28,6 +28,8 @@ interface NodeOptionsNodeLoader : NodeSourceStrategy {
  * @property serializedData The serialized node, for a folder link
  * @property zipFilePath The path of the zip file, for an entry in the zip browser
  * @property zipEntryPath The path of the entry inside the zip file, for an entry in the zip browser
+ * @property excludeSensitives True so that a folder's child counts leave sensitive (hidden)
+ * children out, which matches the list the sheet was opened from
  */
 data class NodeOptionsNodeRequest(
     val nodeId: NodeId,
@@ -38,6 +40,7 @@ data class NodeOptionsNodeRequest(
     val serializedData: String?,
     val zipFilePath: String? = null,
     val zipEntryPath: String? = null,
+    val excludeSensitives: Boolean = false,
 )
 
 /**

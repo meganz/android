@@ -17,10 +17,17 @@ class GetNodeByIdUseCase @Inject constructor(
      * Get nodes by handles
      *
      * @param id [NodeId] of the node
+     * @param excludeSensitives true so that a folder's child counts leave sensitive (hidden)
+     * children out, which matches a list that excludes them
      * @return the [TypedNode] with the given [NodeId] or null if the node was not found
      */
-    suspend operator fun invoke(id: NodeId): TypedNode? =
-        nodeRepository.getNodeById(id)?.let {
-            addNodeType(it as UnTypedNode)
-        }
+    suspend operator fun invoke(
+        id: NodeId,
+        excludeSensitives: Boolean = false,
+    ): TypedNode? = nodeRepository.getNodeById(
+        nodeId = id,
+        excludeSensitives = excludeSensitives,
+    )?.let {
+        addNodeType(it as UnTypedNode)
+    }
 }

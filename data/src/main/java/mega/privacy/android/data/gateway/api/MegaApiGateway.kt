@@ -541,20 +541,6 @@ interface MegaApiGateway {
     suspend fun getPublicLinks(order: Int?): List<MegaNode>
 
     /**
-     * Get child folder number of current folder
-     * @param node current folder node
-     * @return child folder number
-     */
-    suspend fun getNumChildFolders(node: MegaNode): Int
-
-    /**
-     * Get child files number of current folder
-     * @param node current folder node
-     * @return child files number
-     */
-    suspend fun getNumChildFiles(node: MegaNode): Int
-
-    /**
      * Get the counts of a folder's direct children in one query.
      *
      * @param node the parent folder

@@ -27,6 +27,8 @@ internal class NodeMapper @Inject constructor(
      * @param requireSerializedData To se the serializedData only when required and not always
      * @param offline    Offline information if the node is available offline
      * @param syncedNodeIds   Set of synced node ids if the node is in a synced folder
+     * @param excludeSensitives true so that a folder's child counts leave sensitive (hidden)
+     * children out, which matches a list that excludes them
      *
      * @return UntypedNode
      */
@@ -36,6 +38,7 @@ internal class NodeMapper @Inject constructor(
         requireSerializedData: Boolean = false,
         offline: Offline? = null,
         syncedNodeIds: Set<NodeId>? = null,
+        excludeSensitives: Boolean = false,
     ) = if (megaNode.isFolder) {
         folderNodeMapper(
             megaNode = megaNode,
@@ -43,7 +46,8 @@ internal class NodeMapper @Inject constructor(
             requireSerializedData = requireSerializedData,
             isAvailableOffline = offline?.let { megaLocalRoomGateway.isUnderOfflineRoot(it) }
                 ?: false,
-            syncedNodeIds = syncedNodeIds
+            syncedNodeIds = syncedNodeIds,
+            excludeSensitives = excludeSensitives,
         )
     } else {
         fileNodeMapper(

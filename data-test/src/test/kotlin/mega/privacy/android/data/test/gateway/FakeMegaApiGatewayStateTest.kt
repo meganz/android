@@ -155,8 +155,6 @@ class FakeMegaApiGatewayStateTest {
             )
 
             assertThat(underTest.hasChildren(root)).isTrue()
-            assertThat(underTest.getNumChildFolders(root)).isEqualTo(1)
-            assertThat(underTest.getNumChildFiles(root)).isEqualTo(1)
             assertThat(underTest.hasChildren(underTest.nodeTree.rubbishBinNode)).isFalse()
         }
 

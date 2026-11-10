@@ -36,4 +36,23 @@ class GetNodeByIdUseCaseTest {
 
             verify(addNodeType, times(1)).invoke(unTypeNode)
         }
+
+    @Test
+    fun `test that invoke keeps sensitive children in the folder counts by default`() = runTest {
+        val id = NodeId(1L)
+
+        underTest(id)
+
+        verify(nodeRepository).getNodeById(nodeId = id, excludeSensitives = false)
+    }
+
+    @Test
+    fun `test that invoke asks the repository to leave sensitive children out of the folder counts when asked`() =
+        runTest {
+            val id = NodeId(1L)
+
+            underTest(id, excludeSensitives = true)
+
+            verify(nodeRepository).getNodeById(nodeId = id, excludeSensitives = true)
+        }
 }

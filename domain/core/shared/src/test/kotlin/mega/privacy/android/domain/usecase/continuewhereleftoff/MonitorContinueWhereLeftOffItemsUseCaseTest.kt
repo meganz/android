@@ -308,7 +308,7 @@ class MonitorContinueWhereLeftOffItemsUseCaseTest {
                 .thenReturn(flowOf(items))
             whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
             whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
-            whenever(getNodeByIdUseCase(any())).thenReturn(plainNode)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(plainNode)
 
             underTest(10).test {
                 assertThat(awaitItem().items.map { it.nodeHandle }).containsExactly(1L, 2L).inOrder()

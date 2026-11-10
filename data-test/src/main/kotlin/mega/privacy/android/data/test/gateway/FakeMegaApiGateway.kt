@@ -697,16 +697,6 @@ class FakeMegaApiGateway(
             shares.publicLinkNodes()
         }
 
-    override suspend fun getNumChildFolders(node: MegaNode): Int =
-        engine.dispatch(MegaApiGateway::getNumChildFolders, listOf(node)) {
-            nodeTree.childrenOf(node.handle).count { child -> child.isFolder }
-        }
-
-    override suspend fun getNumChildFiles(node: MegaNode): Int =
-        engine.dispatch(MegaApiGateway::getNumChildFiles, listOf(node)) {
-            nodeTree.childrenOf(node.handle).count { child -> !child.isFolder }
-        }
-
     // Null means the counts are unknown: a MegaFolderChildInfo is native and cannot be built here
     override suspend fun getFolderDirectChildInfo(
         node: MegaNode,

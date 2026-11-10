@@ -82,6 +82,7 @@ import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFolder
 import mega.privacy.android.domain.entity.offline.OfflineFolderInfo
 import mega.privacy.android.domain.entity.offline.OfflineNodeInformation
 import mega.privacy.android.domain.entity.search.SensitivityFilterOption
+import mega.privacy.android.domain.entity.search.excludesSensitives
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.user.UserId
 import mega.privacy.android.domain.exception.SynchronisationException
@@ -318,10 +319,17 @@ internal class NodeRepositoryImpl @Inject constructor(
             }
         }
 
-    override suspend fun getNodeById(nodeId: NodeId) = withContext(ioDispatcher) {
+    override suspend fun getNodeById(
+        nodeId: NodeId,
+        excludeSensitives: Boolean,
+    ) = withContext(ioDispatcher) {
         val offline = getOfflineNode(nodeId.longValue)
         megaApiGateway.getMegaNodeByHandle(nodeId.longValue)?.let {
-            convertToUnTypedNode(node = it, offline = offline)
+            convertToUnTypedNode(
+                node = it,
+                offline = offline,
+                excludeSensitives = excludeSensitives,
+            )
         }
     }
 
@@ -550,8 +558,15 @@ internal class NodeRepositoryImpl @Inject constructor(
             }
         }
 
-    private suspend fun convertToUnTypedNode(node: MegaNode, offline: Offline? = null) =
-        nodeMapper(megaNode = node, offline = offline)
+    private suspend fun convertToUnTypedNode(
+        node: MegaNode,
+        offline: Offline? = null,
+        excludeSensitives: Boolean = false,
+    ) = nodeMapper(
+        megaNode = node,
+        offline = offline,
+        excludeSensitives = excludeSensitives,
+    )
 
 
     override suspend fun stopSharingNode(nodeId: NodeId): Unit = withContext(ioDispatcher) {
@@ -1406,12 +1421,14 @@ internal class NodeRepositoryImpl @Inject constructor(
         }
         val offlineItems = offlineItemsDiffer.await()
         val megaNodes = megaNodesDiffer.await()
+        val excludeSensitives = sensitivityFilter.excludesSensitives
 
         megaNodes.mapAsync(getNodeMappingStrategy(megaNodes.size)) { megaNode ->
             typedNodeMapper(
                 megaNode = megaNode,
                 folderTypeData = folderTypeData,
-                offline = offlineItems[megaNode.handle.toString()]
+                offline = offlineItems[megaNode.handle.toString()],
+                excludeSensitives = excludeSensitives,
             )
         }.filterNotNull()
     }
@@ -1441,6 +1458,7 @@ internal class NodeRepositoryImpl @Inject constructor(
                 megaNodes = rows,
                 folderTypeData = folderTypeData,
                 offlineItems = offlineItemsDiffer.await(),
+                excludeSensitives = sensitivityFilter.excludesSensitives,
             )
         }
     }
@@ -1486,6 +1504,7 @@ internal class NodeRepositoryImpl @Inject constructor(
             sortOrderIntMapper(order ?: SortOrder.ORDER_NONE),
             token
         )
+        val excludeSensitives = sensitivityFilter.excludesSensitives
 
         // Emit initial batch immediately
         val initialMegaNodes = allChildren.take(initialBatchSize)
@@ -1494,7 +1513,8 @@ internal class NodeRepositoryImpl @Inject constructor(
                 typedNodeMapper(
                     megaNode = megaNode,
                     folderTypeData = folderTypeData,
-                    offline = offlineItems[megaNode.handle.toString()]
+                    offline = offlineItems[megaNode.handle.toString()],
+                    excludeSensitives = excludeSensitives,
                 )
             }.filterNotNull()
         emit(initialTypedNodes to (allChildren.size > initialBatchSize))
@@ -1508,7 +1528,8 @@ internal class NodeRepositoryImpl @Inject constructor(
                     typedNodeMapper(
                         megaNode = megaNode,
                         folderTypeData = folderTypeData,
-                        offline = offlineItems[megaNode.handle.toString()]
+                        offline = offlineItems[megaNode.handle.toString()],
+                        excludeSensitives = excludeSensitives,
                     )
                 }.filterNotNull()
             }

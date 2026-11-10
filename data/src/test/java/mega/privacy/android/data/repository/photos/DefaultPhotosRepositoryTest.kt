@@ -522,10 +522,10 @@ class DefaultPhotosRepositoryTest {
             whenever(megaApiGateway.getNodesFromMegaNodeList(nodeList))
                 .thenReturn(listOf(mappedMegaNode, unmappableMegaNode))
             whenever(
-                typedNodeMapper(eq(mappedMegaNode), anyOrNull(), anyOrNull(), any(), any())
+                typedNodeMapper(eq(mappedMegaNode), anyOrNull(), anyOrNull(), any(), any(), any())
             ).thenReturn(fileNode)
             whenever(
-                typedNodeMapper(eq(unmappableMegaNode), anyOrNull(), anyOrNull(), any(), any())
+                typedNodeMapper(eq(unmappableMegaNode), anyOrNull(), anyOrNull(), any(), any(), any())
             ).thenReturn(null)
             underTest = createUnderTest()
 

@@ -96,7 +96,7 @@ class FileLinkNodeOptionsNodeLoaderTest {
 
     @Test
     fun `test that load returns null when getNodeByIdUseCase throws`() = runTest {
-        whenever(getNodeByIdUseCase(any())).thenThrow(RuntimeException())
+        whenever(getNodeByIdUseCase(any(), any())).thenThrow(RuntimeException())
 
         assertThat(underTest.load(request(publicLinkUrl = null))).isNull()
     }

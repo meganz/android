@@ -501,7 +501,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         val content = chunks.flatten().joinToString("\n")
 
         assertThat(content).isEqualTo("chat content")
-        verify(getNodeByIdUseCase, never()).invoke(any())
+        verify(getNodeByIdUseCase, never()).invoke(any(), any())
     }
 
     private suspend fun stubRemoteNode(nodeHandle: Long, name: String): TypedFileNode {

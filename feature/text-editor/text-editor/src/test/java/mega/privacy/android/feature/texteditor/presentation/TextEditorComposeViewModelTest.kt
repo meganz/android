@@ -198,7 +198,7 @@ internal class TextEditorComposeViewModelTest {
             getFeatureFlagValueUseCase,
         )
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(null)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
             whenever(getNodeAccessUseCase(any())).thenReturn(null)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getFeatureFlagValueUseCase(any())).thenReturn(true)
@@ -280,7 +280,7 @@ internal class TextEditorComposeViewModelTest {
         doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(null)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
             whenever(getNodeAccessUseCase(any())).thenReturn(null)
         }
         initUnderTest(
@@ -635,7 +635,7 @@ internal class TextEditorComposeViewModelTest {
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             runBlocking {
-                whenever(getNodeByIdUseCase(any())).thenReturn(null)
+                whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
                 whenever(getNodeAccessUseCase(any())).thenReturn(null)
             }
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
@@ -655,7 +655,7 @@ internal class TextEditorComposeViewModelTest {
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             runBlocking {
-                whenever(getNodeByIdUseCase(any())).thenReturn(null)
+                whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
                 whenever(getNodeAccessUseCase(any())).thenReturn(null)
             }
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
@@ -671,7 +671,7 @@ internal class TextEditorComposeViewModelTest {
         doReturn(flowOf(lines.toList())).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(null)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
             whenever(getNodeAccessUseCase(any())).thenReturn(null)
         }
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
@@ -936,7 +936,7 @@ internal class TextEditorComposeViewModelTest {
         doReturn(flowOf(listOf("# Title", "body"))).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(null)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
             whenever(getNodeAccessUseCase(any())).thenReturn(null)
         }
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
@@ -948,7 +948,7 @@ internal class TextEditorComposeViewModelTest {
         doReturn(flowOf(*chunks)).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(null)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
             whenever(getNodeAccessUseCase(any())).thenReturn(null)
         }
     }
@@ -957,7 +957,7 @@ internal class TextEditorComposeViewModelTest {
         doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(null)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
             whenever(getNodeAccessUseCase(any())).thenReturn(null)
         }
     }
@@ -1002,7 +1002,7 @@ internal class TextEditorComposeViewModelTest {
         whenever(node.name).thenReturn("fetched-name.txt")
         whenever(node.exportedData).thenReturn(null)
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(node)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(node)
             whenever(getNodeAccessUseCase(any())).thenReturn(AccessPermission.OWNER)
         }
         doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
@@ -1047,7 +1047,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that onMenuAction Download does not emit transferEvent when node is null`() = runTest {
-        runBlocking { whenever(getNodeByIdUseCase(any())).thenReturn(null) }
+        runBlocking { whenever(getNodeByIdUseCase(any(), any())).thenReturn(null) }
         initUnderTest(nodeHandle = 5L)
         advanceUntilIdle()
 
@@ -1678,7 +1678,7 @@ internal class TextEditorComposeViewModelTest {
         val node = mock<TypedNode>()
         whenever(node.exportedData).thenReturn(mock())
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(node)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(node)
             whenever(getNodeAccessUseCase(any())).thenReturn(AccessPermission.OWNER)
         }
         doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
@@ -1694,7 +1694,7 @@ internal class TextEditorComposeViewModelTest {
         val node = mock<TypedNode>()
         whenever(node.exportedData).thenReturn(mock())
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(node)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(node)
             whenever(getNodeAccessUseCase(any())).thenReturn(AccessPermission.OWNER)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(true)
         }
@@ -2275,7 +2275,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that onBottomBarAction Share triggers shareErrorEvent when exportNodeUseCase throws`() =
         runTest {
             runBlocking {
-                whenever(getNodeByIdUseCase(any())).thenReturn(null)
+                whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
                 whenever(exportNodeUseCase(any(), anyOrNull(), any())).thenThrow(RuntimeException("export failed"))
             }
             initUnderTest(nodeHandle = 5L)
@@ -2482,7 +2482,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that consumeShareErrorEvent resets shareErrorEvent`() = runTest {
         runBlocking {
-            whenever(getNodeByIdUseCase(any())).thenReturn(null)
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
             whenever(exportNodeUseCase(any(), anyOrNull(), any())).thenThrow(RuntimeException())
         }
         initUnderTest(nodeHandle = 5L)
@@ -2999,7 +2999,7 @@ internal class TextEditorComposeViewModelTest {
                 chunkSizeLines = any(),
             )
         ).thenReturn(flowOf(listOf("hello")))
-        whenever(getNodeByIdUseCase(any())).thenReturn(fileLinkPublicNode)
+        whenever(getNodeByIdUseCase(any(), any())).thenReturn(fileLinkPublicNode)
         whenever(getNodeAccessUseCase(any())).thenReturn(null)
     }
 

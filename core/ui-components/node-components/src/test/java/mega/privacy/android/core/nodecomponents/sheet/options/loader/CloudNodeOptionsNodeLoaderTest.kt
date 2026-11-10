@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -57,6 +58,15 @@ class CloudNodeOptionsNodeLoaderTest {
 
         assertThat(underTest.load(request))
             .isEqualTo(NodeOptionsNode(node = node, isOwnedByAnotherUser = false))
+    }
+
+    @Test
+    fun `test that load asks for the node with the sensitivity flag of the request`() = runTest {
+        whenever(getNodeByIdUseCase(nodeId, true)).thenReturn(mock<TypedFileNode>())
+
+        underTest.load(request.copy(excludeSensitives = true))
+
+        verify(getNodeByIdUseCase).invoke(id = nodeId, excludeSensitives = true)
     }
 
     @Test

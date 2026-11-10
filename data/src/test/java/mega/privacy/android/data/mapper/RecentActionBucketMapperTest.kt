@@ -36,7 +36,7 @@ class RecentActionBucketMapperTest {
     @Test
     fun `test that mapper returns correct value`() = runTest {
         whenever(
-            nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())
+            nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())
         ).thenReturn(mock<FileNode>())
         val actual = underTest.invoke(
             megaRecentActionBucket = recentActionBucket,

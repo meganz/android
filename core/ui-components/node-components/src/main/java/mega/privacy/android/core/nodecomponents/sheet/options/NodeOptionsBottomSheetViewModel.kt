@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -48,7 +49,9 @@ import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeDeletedFromBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
+import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.offline.MonitorOfflineNodeUpdatesUseCase
+import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
 import mega.privacy.android.domain.usecase.transfers.offline.MonitorOfflineDownloadInProgressUseCase
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
@@ -64,6 +67,8 @@ import timber.log.Timber
  * @property isNodeInRubbishBinUseCase
  * @property isNodeInBackupsUseCase
  * @property monitorConnectivityUseCase
+ * @property monitorHiddenNodesEnabledUseCase
+ * @property monitorShowHiddenItemsUseCase
  */
 @HiltViewModel(assistedFactory = NodeOptionsBottomSheetViewModel.Factory::class)
 class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
@@ -79,6 +84,8 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
     private val monitorOfflineFileAvailabilityUseCase: MonitorOfflineFileAvailabilityUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val monitorNodeUpdatesById: MonitorNodeUpdatesById,
+    private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
+    private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
     private val nodeMenuProviderRegistry: NodeMenuProviderRegistry,
     nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
@@ -151,7 +158,7 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
         bottomSheetOptionsJob = viewModelScope.launch {
             val nodeId = NodeId(nodeId)
             val options = nodeMenuProviderRegistry.getBottomSheetOptions(nodeSourceType)
-            val deferredNode = async { loadNode(nodeId) }
+            val deferredNode = async { loadNode(nodeId, excludesHiddenNodes()) }
             val deferredPermission = async {
                 runCatching { getNodeAccessPermission(nodeId) }.getOrNull()
             }
@@ -181,7 +188,7 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
                 nodeList = listOf(effectiveNode),
                 nodeSourceType = nodeSourceType,
                 highlightedNodeId = null,
-                // The sheet shows the node's own sensitivity; it doesn't read the hidden nodes setting
+                // The sheet shows the node's own sensitivity whatever the hidden nodes setting is
                 isHiddenNodesEnabled = true,
                 highlightedNames = null,
                 isContactVerificationOn = false,
@@ -201,7 +208,10 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
         }
     }
 
-    private suspend fun loadNode(nodeId: NodeId): NodeOptionsNode? = runCatching {
+    private suspend fun loadNode(
+        nodeId: NodeId,
+        excludeSensitives: Boolean,
+    ): NodeOptionsNode? = runCatching {
         loaders[nodeSourceType].load(
             NodeOptionsNodeRequest(
                 nodeId = nodeId,
@@ -212,9 +222,19 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
                 serializedData = serializedData,
                 zipFilePath = zipFilePath,
                 zipEntryPath = zipEntryPath,
+                excludeSensitives = excludeSensitives,
             )
         )
     }.getOrNull()
+
+    /**
+     * The same rule the node lists apply, so that the folder counts in the sheet header match the
+     * row the sheet was opened from. Read once per load, because the sheet is dismissed long before
+     * the user changes the setting.
+     */
+    private suspend fun excludesHiddenNodes(): Boolean = policy.excludesHiddenNodes &&
+            runCatching { monitorHiddenNodesEnabledUseCase().first() }.getOrDefault(false) &&
+            !runCatching { monitorShowHiddenItemsUseCase().first() }.getOrDefault(true)
 
     private suspend fun loadIsInBackups(nodeId: NodeId, isInRubbish: Boolean): Boolean =
         runCatching {

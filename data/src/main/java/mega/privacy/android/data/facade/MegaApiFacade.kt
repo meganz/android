@@ -444,10 +444,6 @@ internal class MegaApiFacade @Inject constructor(
             megaApi.getPublicLinks(order)
 
 
-    override suspend fun getNumChildFolders(node: MegaNode): Int = megaApi.getNumChildFolders(node)
-
-    override suspend fun getNumChildFiles(node: MegaNode): Int = megaApi.getNumChildFiles(node)
-
     override suspend fun getFolderDirectChildInfo(
         node: MegaNode,
         excludeSensitives: Boolean,

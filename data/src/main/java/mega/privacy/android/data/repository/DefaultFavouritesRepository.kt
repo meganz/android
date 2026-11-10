@@ -52,7 +52,7 @@ internal class DefaultFavouritesRepository @Inject constructor(
                 sortOrderIntMapper(SortOrder.ORDER_NONE),
                 token,
             )
-            mapNodesToFavouriteInfo(nodes)
+            mapNodesToFavouriteInfo(nodes, excludeSensitives)
         }
 
     override suspend fun removeFavourites(nodeIds: List<NodeId>) {
@@ -67,12 +67,16 @@ internal class DefaultFavouritesRepository @Inject constructor(
     /**
      * Convert the MegaNode list to FavouriteInfo list
      * @param nodes List<MegaNode>
+     * @param excludeSensitives exclude hidden nodes
      * @return FavouriteInfo list
      */
-    private suspend fun mapNodesToFavouriteInfo(nodes: List<MegaNode>) =
-        nodes.mapNotNull { megaNode ->
-            nodeMapper(
-                megaNode,
-            )
-        }
+    private suspend fun mapNodesToFavouriteInfo(
+        nodes: List<MegaNode>,
+        excludeSensitives: Boolean,
+    ) = nodes.mapNotNull { megaNode ->
+        nodeMapper(
+            megaNode = megaNode,
+            excludeSensitives = excludeSensitives,
+        )
+    }
 }

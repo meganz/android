@@ -43,7 +43,7 @@ class GetAllowedSharingPermissionsUseCaseTest {
 
     @Test
     fun `test that NodeNotFoundException is thrown when node is not found`() = runTest {
-        getNodeByIdUseCase.stub { on { invoke(any()) }.thenReturn(null) }
+        getNodeByIdUseCase.stub { on { invoke(any(), any()) }.thenReturn(null) }
         assertThrows<NodeDoesNotExistsException> {
             underTest(nodeId = NodeId(1L))
         }
@@ -51,7 +51,7 @@ class GetAllowedSharingPermissionsUseCaseTest {
 
     @Test
     fun `test that all permissions are returned for non backup nodes`() = runTest {
-        getNodeByIdUseCase.stub { on { invoke(any()) }.thenReturn(mock()) }
+        getNodeByIdUseCase.stub { on { invoke(any(), any()) }.thenReturn(mock()) }
         checkBackupNodeTypeUseCase.stub { on { invoke(any()) }.thenReturn(BackupNodeType.NonBackupNode) }
         val result = underTest(nodeId = NodeId(1L))
         assertThat(result).containsExactlyElementsIn(AccessPermission.entries)
@@ -65,7 +65,7 @@ class GetAllowedSharingPermissionsUseCaseTest {
     )
     fun `test that only read permission is returned for backup node`(backupType: BackupNodeType) =
         runTest {
-            getNodeByIdUseCase.stub { on { invoke(any()) }.thenReturn(mock()) }
+            getNodeByIdUseCase.stub { on { invoke(any(), any()) }.thenReturn(mock()) }
             checkBackupNodeTypeUseCase.stub { on { invoke(any()) }.thenReturn(backupType) }
             val result = underTest(nodeId = NodeId(1L))
             assertThat(result).containsExactly(AccessPermission.READ)

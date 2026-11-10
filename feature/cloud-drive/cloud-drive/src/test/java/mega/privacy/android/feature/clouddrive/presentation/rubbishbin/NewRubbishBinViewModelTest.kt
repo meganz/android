@@ -352,7 +352,7 @@ class NewRubbishBinViewModelTest {
         val nodeName = "Test Folder"
         val mockNode = mock<TypedNode>()
         whenever(mockNode.name).thenReturn(nodeName)
-        whenever(getNodeByIdUseCase(any())).thenReturn(mockNode)
+        whenever(getNodeByIdUseCase(any(), any())).thenReturn(mockNode)
         whenever(
             nodeViewItemMapper(
                 nodeList = any(),
@@ -383,7 +383,7 @@ class NewRubbishBinViewModelTest {
         whenever(monitorAccountDetailUseCase()).thenReturn(accountDetailFakeFlow)
         whenever(isConnectedToInternetUseCase()).thenReturn(true)
         whenever(monitorOfflineModeEnabledUseCase()).thenReturn(flowOf(false))
-        whenever(getNodeByIdUseCase(any())).thenReturn(null)
+        whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
         whenever(
             nodeViewItemMapper(
                 nodeList = any(),

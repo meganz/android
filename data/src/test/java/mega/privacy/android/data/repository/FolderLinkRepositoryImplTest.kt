@@ -156,7 +156,7 @@ class FolderLinkRepositoryImplTest {
         val parentNode = mock<MegaNode>()
         whenever(megaApiFolderGateway.getMegaNodeByHandle(nodeId.longValue)).thenReturn(megaNode)
         whenever(megaApiFolderGateway.getParentNode(megaNode)).thenReturn(parentNode)
-        whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(untypedNode)
+        whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())).thenReturn(untypedNode)
 
         assertThat(underTest.getParentNode(nodeId)).isEqualTo(untypedNode)
     }
@@ -180,7 +180,7 @@ class FolderLinkRepositoryImplTest {
         val megaNode = mock<MegaNode>()
         whenever(megaApiGateway.base64ToHandle(base64Handle)).thenReturn(handle)
         whenever(megaApiFolderGateway.getMegaNodeByHandle(handle)).thenReturn(megaNode)
-        whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(untypedNode)
+        whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())).thenReturn(untypedNode)
 
         assertThat(underTest.getFolderLinkNode(base64Handle)).isEqualTo(untypedNode)
     }
@@ -253,7 +253,7 @@ class FolderLinkRepositoryImplTest {
         val id = 1L
         whenever(megaApiFolderGateway.getMegaNodeByHandle(id)).thenReturn(megaNode)
         whenever(megaApiFolderGateway.authorizeNode(megaNode)).thenReturn(megaNode)
-        whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(untypedNode)
+        whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())).thenReturn(untypedNode)
         val actual = underTest.getChildNode(NodeId(id))
         assertThat(actual).isEqualTo(untypedNode)
     }
@@ -264,7 +264,7 @@ class FolderLinkRepositoryImplTest {
         val id = 1L
         whenever(megaApiFolderGateway.getMegaNodeByHandle(id)).thenReturn(megaNode)
         whenever(megaApiFolderGateway.authorizeNode(megaNode)).thenReturn(megaNode)
-        whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(untypedNode)
+        whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())).thenReturn(untypedNode)
         underTest.getChildNode(NodeId(id))
         verify(megaApiFolderGateway).authorizeNode(megaNode)
     }
@@ -276,7 +276,7 @@ class FolderLinkRepositoryImplTest {
             val id = 1L
             whenever(megaApiFolderGateway.getMegaNodeByHandle(id)).thenReturn(megaNode)
             whenever(megaApiFolderGateway.authorizeNode(megaNode)).thenReturn(megaNode)
-            whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(untypedNode)
+            whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())).thenReturn(untypedNode)
             underTest.getChildNode(NodeId(id))
             verify(nodeMapper).invoke(
                 megaNode,
@@ -356,6 +356,7 @@ class FolderLinkRepositoryImplTest {
             folderTypeData = anyOrNull(),
             offlineItems = anyOrNull(),
             fromFolderLink = eq(true),
+            excludeSensitives = any(),
         )
     }
 
@@ -431,6 +432,7 @@ class FolderLinkRepositoryImplTest {
                 folderTypeData = anyOrNull(),
                 offlineItems = anyOrNull(),
                 fromFolderLink = any(),
+                excludeSensitives = any(),
             )
         ).thenAnswer { invocation ->
             @Suppress("UNCHECKED_CAST")

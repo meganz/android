@@ -26,6 +26,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.UnTypedNode
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SensitivityFilterOption
+import mega.privacy.android.domain.entity.search.excludesSensitives
 import mega.privacy.android.domain.extension.getNodeMappingStrategy
 import mega.privacy.android.domain.extension.mapAsync
 import mega.privacy.android.domain.qualifier.IoDispatcher
@@ -100,6 +101,7 @@ internal class SearchRepositoryImpl @Inject constructor(
                 megaNodes = rows,
                 folderTypeData = folderTypeData,
                 offlineItems = offlineItems.await(),
+                excludeSensitives = sensitivityFilter.excludesSensitives,
             )
         }
     }

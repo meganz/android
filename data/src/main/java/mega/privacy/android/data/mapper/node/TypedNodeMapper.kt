@@ -29,6 +29,8 @@ internal class TypedNodeMapper @Inject constructor(
      * @param offline Optional offline information
      * @param fromFolderLink Whether the node is from a folder link
      * @param requireSerializedData Whether to include serialized data
+     * @param excludeSensitives true so that a folder's child counts leave sensitive (hidden)
+     * children out, which matches a list that excludes them
      * @return The converted TypedNode
      */
     suspend operator fun invoke(
@@ -37,13 +39,15 @@ internal class TypedNodeMapper @Inject constructor(
         offline: Offline? = null,
         fromFolderLink: Boolean = false,
         requireSerializedData: Boolean = false,
+        excludeSensitives: Boolean = false,
     ): TypedNode? {
         val unTypedNode = nodeMapper(
             megaNode = megaNode,
             fromFolderLink = fromFolderLink,
             requireSerializedData = requireSerializedData,
             offline = offline,
-            syncedNodeIds = folderTypeData?.syncedNodeIds
+            syncedNodeIds = folderTypeData?.syncedNodeIds,
+            excludeSensitives = excludeSensitives,
         ) ?: return null
         return when (unTypedNode) {
             is TypedNode -> unTypedNode
@@ -70,18 +74,22 @@ internal class TypedNodeMapper @Inject constructor(
      * @param folderTypeData Pre-fetched data for folder type determination
      * @param offlineItems the offline nodes by handle, null when the nodes have no offline state
      * @param fromFolderLink Whether the nodes are from a folder link
+     * @param excludeSensitives true so that a folder's child counts leave sensitive (hidden)
+     * children out, which matches a list that excludes them
      */
     suspend operator fun invoke(
         megaNodes: List<MegaNode>,
         folderTypeData: FolderTypeData?,
         offlineItems: Map<String, Offline>? = null,
         fromFolderLink: Boolean = false,
+        excludeSensitives: Boolean = false,
     ): List<TypedNode> = megaNodes.mapAsync(getNodeMappingStrategy(megaNodes.size)) { megaNode ->
         invoke(
             megaNode = megaNode,
             folderTypeData = folderTypeData,
             offline = offlineItems?.get(megaNode.handle.toString()),
             fromFolderLink = fromFolderLink,
+            excludeSensitives = excludeSensitives,
         )
     }.filterNotNull()
 }

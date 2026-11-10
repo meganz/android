@@ -116,9 +116,11 @@ interface NodeRepository {
      * Get node by id
      *
      * @param nodeId
+     * @param excludeSensitives true so that a folder's child counts leave sensitive (hidden)
+     * children out, which matches a list that excludes them
      * @return The node if found else null
      */
-    suspend fun getNodeById(nodeId: NodeId): Node?
+    suspend fun getNodeById(nodeId: NodeId, excludeSensitives: Boolean = false): Node?
 
     /**
      * Get parent node id

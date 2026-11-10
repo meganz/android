@@ -132,20 +132,6 @@ interface MegaApiFolderGateway {
     fun removeRequestListener(listener: MegaRequestListenerInterface)
 
     /**
-     * Get child folder number of current folder
-     * @param node current folder node
-     * @return child folder number
-     */
-    suspend fun getNumChildFolders(node: MegaNode): Int
-
-    /**
-     * Get child files number of current folder
-     * @param node current folder node
-     * @return child files number
-     */
-    suspend fun getNumChildFiles(node: MegaNode): Int
-
-    /**
      * Get the parent node of a MegaNode
      *
      * @param node

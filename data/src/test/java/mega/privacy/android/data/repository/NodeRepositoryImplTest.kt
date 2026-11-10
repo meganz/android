@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -959,8 +960,6 @@ internal class NodeRepositoryImplTest {
         whenever(cacheGateway.getThumbnailCacheFolderPath()).thenReturn("thumbnail_path")
         whenever(megaApiGateway.hasVersion(megaNode)).thenReturn(true)
         whenever(megaApiGateway.getNumVersions(megaNode)).thenReturn(2)
-        whenever(megaApiGateway.getNumChildFolders(megaNode)).thenReturn(2)
-        whenever(megaApiGateway.getNumChildFiles(megaNode)).thenReturn(3)
         whenever(megaApiGateway.isPendingShare(megaNode)).thenReturn(true)
         whenever(megaApiGateway.isInRubbish(megaNode)).thenReturn(true)
         whenever(fileTypeInfoMapper.invoke(megaNode.name, megaNode.duration))
@@ -2190,7 +2189,7 @@ internal class NodeRepositoryImplTest {
         @Test
         fun `test that monitorNodeUpdates emits an empty update when no node can be mapped`() =
             runTest {
-                whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull()))
+                whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any()))
                     .thenReturn(null)
                 val updatesFlow = MutableSharedFlow<GlobalUpdate>()
                 val underTest = createUnderTest(updatesFlow)
@@ -2222,7 +2221,7 @@ internal class NodeRepositoryImplTest {
             runTest {
                 val failingMegaNode = mock<MegaNode>()
                 val counter = AtomicLong(1)
-                whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull()))
+                whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any()))
                     .thenAnswer { invocation ->
                         if (invocation.getArgument<MegaNode>(0) === failingMegaNode) {
                             throw RuntimeException("mapping failed")
@@ -2256,7 +2255,7 @@ internal class NodeRepositoryImplTest {
 
         private suspend fun stubNodeMapping() {
             val counter = AtomicLong(1)
-            whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull()))
+            whenever(nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any()))
                 .thenAnswer { createFileNode(counter.getAndIncrement()) }
             whenever(nodeUpdateMapper(any())).thenReturn(listOf(NodeChanges.New))
         }
@@ -2420,6 +2419,117 @@ internal class NodeRepositoryImplTest {
         }
 
     @Test
+    fun `test that getTypedChildrenPage leaves sensitive children out of the folder counts when the filter leaves them out`() =
+        runTest {
+            stubChildrenPage(megaNodes = listOf(mock<MegaNode>()))
+
+            underTest.getTypedChildrenPage(
+                nodeId = NodeId(1L),
+                order = SortOrder.ORDER_DEFAULT_ASC,
+                page = PageRequest(offset = 0, limit = 5),
+                folderTypeData = null,
+                sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+            )
+
+            verify(typedNodeMapper).invoke(
+                megaNodes = any(),
+                folderTypeData = anyOrNull(),
+                offlineItems = anyOrNull(),
+                fromFolderLink = any(),
+                excludeSensitives = eq(true),
+            )
+        }
+
+    @Test
+    fun `test that getTypedChildrenPage keeps sensitive children in the folder counts when the filter is disabled`() =
+        runTest {
+            stubChildrenPage(megaNodes = listOf(mock<MegaNode>()))
+
+            underTest.getTypedChildrenPage(
+                nodeId = NodeId(1L),
+                order = SortOrder.ORDER_DEFAULT_ASC,
+                page = PageRequest(offset = 0, limit = 5),
+                folderTypeData = null,
+                sensitivityFilter = SensitivityFilterOption.Disabled,
+            )
+
+            verify(typedNodeMapper).invoke(
+                megaNodes = any(),
+                folderTypeData = anyOrNull(),
+                offlineItems = anyOrNull(),
+                fromFolderLink = any(),
+                excludeSensitives = eq(false),
+            )
+        }
+
+    @Test
+    fun `test that getTypedNodesById leaves sensitive children out of the folder counts when the filter leaves them out`() =
+        runTest {
+            val megaNode = stubChildrenQuery()
+
+            underTest.getTypedNodesById(
+                nodeId = NodeId(1L),
+                order = null,
+                folderTypeData = null,
+                sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+            )
+
+            verify(typedNodeMapper).invoke(
+                megaNode = eq(megaNode),
+                folderTypeData = anyOrNull(),
+                offline = anyOrNull(),
+                fromFolderLink = any(),
+                requireSerializedData = any(),
+                excludeSensitives = eq(true),
+            )
+        }
+
+    @Test
+    fun `test that getTypedNodesById keeps sensitive children in the folder counts without a sensitivity filter`() =
+        runTest {
+            val megaNode = stubChildrenQuery()
+
+            underTest.getTypedNodesById(
+                nodeId = NodeId(1L),
+                order = null,
+                folderTypeData = null,
+                sensitivityFilter = null,
+            )
+
+            verify(typedNodeMapper).invoke(
+                megaNode = eq(megaNode),
+                folderTypeData = anyOrNull(),
+                offline = anyOrNull(),
+                fromFolderLink = any(),
+                requireSerializedData = any(),
+                excludeSensitives = eq(false),
+            )
+        }
+
+    @Test
+    fun `test that getTypedNodesByIdInChunks leaves sensitive children out of the folder counts when the filter leaves them out`() =
+        runTest {
+            val megaNode = stubChildrenQuery()
+
+            underTest.getTypedNodesByIdInChunks(
+                nodeId = NodeId(1L),
+                order = null,
+                initialBatchSize = 10,
+                folderTypeData = null,
+                sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+            ).first()
+
+            verify(typedNodeMapper).invoke(
+                megaNode = eq(megaNode),
+                folderTypeData = anyOrNull(),
+                offline = anyOrNull(),
+                fromFolderLink = any(),
+                requireSerializedData = any(),
+                excludeSensitives = eq(true),
+            )
+        }
+
+    @Test
     fun `test that getTypedChildrenPage returns an empty page without a mapping context when the folder is empty`() =
         runTest {
             stubChildrenPage(megaNodes = emptyList())
@@ -2504,6 +2614,90 @@ internal class NodeRepositoryImplTest {
 
     private fun mockMegaNode(handle: Long) = mock<MegaNode> { on { this.handle } doReturn handle }
 
+    @Test
+    fun `test that getNodeById leaves sensitive children out of the folder counts when asked`() =
+        runTest {
+            val megaNode = mock<MegaNode> { on { handle } doReturn 1L }
+            whenever(megaApiGateway.getMegaNodeByHandle(1L)).thenReturn(megaNode)
+
+            underTest.getNodeById(NodeId(1L), excludeSensitives = true)
+
+            verify(nodeMapper).invoke(
+                megaNode = eq(megaNode),
+                fromFolderLink = any(),
+                requireSerializedData = any(),
+                offline = anyOrNull(),
+                syncedNodeIds = anyOrNull(),
+                excludeSensitives = eq(true),
+            )
+        }
+
+    @Test
+    fun `test that getNodeById keeps sensitive children in the folder counts by default`() =
+        runTest {
+            val megaNode = mock<MegaNode> { on { handle } doReturn 1L }
+            whenever(megaApiGateway.getMegaNodeByHandle(1L)).thenReturn(megaNode)
+
+            underTest.getNodeById(NodeId(1L))
+
+            verify(nodeMapper).invoke(
+                megaNode = eq(megaNode),
+                fromFolderLink = any(),
+                requireSerializedData = any(),
+                offline = anyOrNull(),
+                syncedNodeIds = anyOrNull(),
+                excludeSensitives = eq(false),
+            )
+        }
+
+    /**
+     * Stubs a children query that returns one SDK node, which the typed node mapper maps to a
+     * typed node, and returns that SDK node
+     */
+    private suspend fun stubChildrenQuery(): MegaNode {
+        val megaNode = mock<MegaNode> { on { handle } doReturn 7L }
+        val filter = mock<MegaSearchFilter>()
+        val token = mock<MegaCancelToken>()
+        clearInvocations(typedNodeMapper)
+        whenever(
+            megaSearchFilterMapper(
+                parentHandle = anyOrNull(),
+                searchQuery = any(),
+                searchTarget = any(),
+                searchCategory = anyOrNull(),
+                modificationDate = anyOrNull(),
+                creationDate = anyOrNull(),
+                description = anyOrNull(),
+                tag = anyOrNull(),
+                useAndForTextQuery = any(),
+                sensitivityFilter = anyOrNull(),
+                favouriteOnly = eq(false),
+            )
+        ).thenReturn(filter)
+        whenever(sortOrderIntMapper(any(), any())).thenReturn(0)
+        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
+        whenever(
+            megaApiGateway.getChildren(
+                filter = eq(filter),
+                order = any(),
+                megaCancelToken = eq(token),
+                megaSearchPage = anyOrNull(),
+            )
+        ).thenReturn(listOf(megaNode))
+        whenever(megaLocalRoomGateway.getAllOfflineInfo()).thenReturn(emptyList())
+        whenever(
+            typedNodeMapper(
+                megaNode = any(),
+                folderTypeData = anyOrNull(),
+                offline = anyOrNull(),
+                fromFolderLink = any(),
+                requireSerializedData = any(),
+                excludeSensitives = any(),
+            )
+        ).thenReturn(mock<TypedNode>())
+        return megaNode
+    }
+
     private suspend fun stubChildrenPage(megaNodes: List<MegaNode>) {
         val filter = mock<MegaSearchFilter>()
         val searchPage = mock<MegaSearchPage>()
@@ -2542,6 +2736,7 @@ internal class NodeRepositoryImplTest {
                 folderTypeData = anyOrNull(),
                 offlineItems = anyOrNull(),
                 fromFolderLink = any(),
+                excludeSensitives = any(),
             )
         ).thenAnswer { invocation ->
             @Suppress("UNCHECKED_CAST")

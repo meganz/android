@@ -83,7 +83,7 @@ class DefaultFavouritesRepositoryTest {
             whenever(megaApiGateway.searchWithFilter(eq(filter), any(), eq(token), anyOrNull()))
                 .thenReturn(listOf(node))
             whenever(
-                nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())
+                nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())
             ).thenReturn(favouriteInfo)
 
             val actual = underTest.getAllFavorites()
@@ -116,7 +116,7 @@ class DefaultFavouritesRepositoryTest {
             whenever(megaApiGateway.searchWithFilter(eq(filter), any(), eq(token), anyOrNull()))
                 .thenReturn(listOf(node))
             whenever(
-                nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())
+                nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())
             ).thenReturn(favouriteInfo)
 
             val actual = underTest.getAllFavorites(excludeSensitives = true)
@@ -127,6 +127,14 @@ class DefaultFavouritesRepositoryTest {
                 any(),
                 eq(token),
                 anyOrNull(),
+            )
+            verify(nodeMapper).invoke(
+                megaNode = eq(node),
+                fromFolderLink = any(),
+                requireSerializedData = any(),
+                offline = anyOrNull(),
+                syncedNodeIds = anyOrNull(),
+                excludeSensitives = eq(true),
             )
         }
 
