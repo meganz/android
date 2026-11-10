@@ -33,6 +33,7 @@ import coil3.request.crossfade
 import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
 import mega.privacy.android.feature.mediaplayer.data.model.EmbeddedArtwork
+import mega.privacy.android.feature.mediaplayer.presentation.model.DoubleTapSeekFeedback
 import mega.privacy.android.icon.pack.R as iconPackR
 
 /**
@@ -54,6 +55,8 @@ import mega.privacy.android.icon.pack.R as iconPackR
 fun AudioPlayerLandscapeContent(
     isPlaying: Boolean,
     isLoading: Boolean,
+    doubleTapSeekEnabled: Boolean,
+    doubleTapSeekFeedback: DoubleTapSeekFeedback?,
     controlsEnabled: Boolean,
     nextEnabled: Boolean,
     currentPosition: Long,
@@ -79,6 +82,8 @@ fun AudioPlayerLandscapeContent(
     onToggleMode: () -> Unit,
     onSeekForward15: () -> Unit,
     onSeekBackward15: () -> Unit,
+    onDoubleTapSeekForward: () -> Unit,
+    onDoubleTapSeekBackward: () -> Unit,
     onSpeedClicked: () -> Unit,
     onSleepTimerClicked: () -> Unit,
     contentPadding: PaddingValues,
@@ -105,7 +110,13 @@ fun AudioPlayerLandscapeContent(
 
     val backgroundLoaded = thumbnailLoaded || topLoaded || embeddedLoaded
 
-    Box(modifier = modifier.fillMaxSize()) {
+    DoubleTapSeekArea(
+        enabled = doubleTapSeekEnabled,
+        onDoubleTapForward = onDoubleTapSeekForward,
+        onDoubleTapBackward = onDoubleTapSeekBackward,
+        modifier = modifier.fillMaxSize(),
+        feedback = doubleTapSeekFeedback,
+    ) {
         AudioPlayerGradientBackground(modifier = Modifier.fillMaxSize())
 
         if (thumbnailData != null) {
@@ -262,6 +273,8 @@ private fun PreviewAudioPlayerLandscapeContent() {
         AudioPlayerLandscapeContent(
             isPlaying = false,
             isLoading = false,
+            doubleTapSeekEnabled = true,
+            doubleTapSeekFeedback = null,
             controlsEnabled = true,
             nextEnabled = true,
             currentPosition = 45_000L,
@@ -287,6 +300,8 @@ private fun PreviewAudioPlayerLandscapeContent() {
             onToggleMode = {},
             onSeekForward15 = {},
             onSeekBackward15 = {},
+            onDoubleTapSeekForward = {},
+            onDoubleTapSeekBackward = {},
             onSpeedClicked = {},
             onSleepTimerClicked = {},
             contentPadding = PaddingValues(),

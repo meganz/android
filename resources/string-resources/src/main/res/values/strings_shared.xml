@@ -3375,6 +3375,8 @@
     <string name="audio_player_podcast_mode_label">Podcast mode</string>
     <!-- Audio player: label for the mode-toggle button when the player is in music mode -->
     <string name="audio_player_music_mode_label">Music mode</string>
+    <!-- Audio player: label shown over the player while double taps move the playback position. %1$d is the number of seconds moved so far, negative when the taps move towards the start of the track, and the + flag makes the sign always show, for example "+10s" or "-10s". The "s" is the abbreviation for seconds and may be localised -->
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
     <!-- Add contacts picker (share flow): placeholder of the free-text input used to type the email address of someone who is not yet a contact -->
     <string name="add_contacts_manual_email_placeholder">Enter email address</string>
     <!-- Add contacts picker (share flow): accessibility label of the button that adds the typed email address to the selection -->

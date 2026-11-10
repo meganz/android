@@ -10,6 +10,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,6 +57,7 @@ import mega.privacy.android.feature.mediaplayer.data.model.AudioQueueItem
 import mega.privacy.android.feature.mediaplayer.data.model.EmbeddedArtwork
 import mega.privacy.android.feature.mediaplayer.presentation.mapper.ArtworkGlowColorMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
+import mega.privacy.android.feature.mediaplayer.presentation.model.DoubleTapSeekFeedback
 import mega.privacy.android.feature.mediaplayer.presentation.model.PlaybackSpeedSource
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerOption
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerState
@@ -607,6 +609,413 @@ class AudioPlayerViewModelTest {
                 verify(gateway).seekTo(0L)
             }
         }
+
+    @Test
+    fun `test that the seek buttons do not chain`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.seekForward15()
+            underTest.seekForward15()
+
+            verify(gateway, times(2)).seekTo(45_000L)
+        }
+    }
+
+    @Test
+    fun `test that doubleTapSeekForward moves 10 seconds`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+
+            verify(gateway).seekTo(40_000L)
+        }
+    }
+
+    @Test
+    fun `test that a second double tap continues from the position the first one asked for`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+                awaitItem() // Data
+                underTest.doubleTapSeekForward()
+                // The reported position is deliberately left where it was: the player reports
+                // where the first tap landed only later, and the second tap must not measure
+                // from it.
+                underTest.doubleTapSeekForward()
+
+                verify(gateway).seekTo(50_000L)
+            }
+        }
+
+    @Test
+    fun `test that doubleTapSeekBackward clamps to zero`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 5_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekBackward()
+
+            verify(gateway).seekTo(0L)
+        }
+    }
+
+    @Test
+    fun `test that doubleTapSeekForward clamps to the duration`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(currentPositionMs = 115_000L, durationMs = 120_000L)
+            )
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+
+            verify(gateway).seekTo(120_000L)
+        }
+    }
+
+    @Test
+    fun `test that a double tap measures from the reported position once the chain window passes`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+                awaitItem() // Data
+                underTest.doubleTapSeekForward()
+                advanceClock(1.seconds)
+                underTest.doubleTapSeekForward()
+
+                verify(gateway, times(2)).seekTo(40_000L)
+            }
+        }
+
+    @Test
+    fun `test that a double tap forward and back leaves the position where it started`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            underTest.doubleTapSeekBackward()
+
+            verify(gateway).seekTo(30_000L)
+        }
+    }
+
+    @Test
+    fun `test that seekTo ends the chain so the next double tap measures from the new position`() =
+        runTest {
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+                awaitItem() // Data
+                underTest.doubleTapSeekForward()
+                underTest.seekTo(120_000L)
+                gatewayPlayerState.emit(audioControllerState(currentPositionMs = 120_000L))
+                awaitItem() // Data
+                underTest.doubleTapSeekForward()
+
+                verify(gateway).seekTo(130_000L)
+            }
+        }
+
+    @Test
+    fun `test that skipToNext ends the chain`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            underTest.skipToNext()
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 0L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+
+            verify(gateway).seekTo(10_000L)
+        }
+    }
+
+    @Test
+    fun `test that seekForward15 ends the chain`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            underTest.seekForward15()
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 45_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+
+            verify(gateway).seekTo(55_000L)
+        }
+    }
+
+    @Test
+    fun `test that a double tap drops the seek the previous one has not issued yet`() = runTest {
+        val callCheckGate = CompletableDeferred<Unit>()
+        whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer {
+            callCheckGate.await()
+            false
+        }
+
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            underTest.doubleTapSeekForward()
+            callCheckGate.complete(Unit)
+            advanceUntilIdle()
+
+            verify(gateway).seekTo(50_000L)
+            verify(gateway, never()).seekTo(40_000L)
+        }
+    }
+
+    @Test
+    fun `test that skipToNext drops the seek a double tap has not issued yet`() = runTest {
+        val callCheckGate = CompletableDeferred<Unit>()
+        whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer {
+            callCheckGate.await()
+            false
+        }
+
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            underTest.skipToNext()
+            callCheckGate.complete(Unit)
+            advanceUntilIdle()
+
+            verify(gateway, never()).seekTo(40_000L)
+            verify(gateway).skipToNext()
+        }
+    }
+
+    @Test
+    fun `test that restartFromBeginning ends the chain`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(
+                audioControllerState(
+                    currentMediaItemHandle = 123456L,
+                    currentPositionMs = 30_000L,
+                )
+            )
+            awaitItem() // Data
+            audioResumeEventQueue.emit(
+                AudioResumeEvent(mediaHandle = 123456L, resumePositionMs = 60_000L)
+            )
+            underTest.doubleTapSeekForward()
+            underTest.restartFromBeginning()
+            gatewayPlayerState.emit(
+                audioControllerState(
+                    currentMediaItemHandle = 123456L,
+                    currentPositionMs = 0L,
+                )
+            )
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+
+            verify(gateway).seekTo(10_000L)
+        }
+    }
+
+    @Test
+    fun `test that the chain window is measured from the last tap`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            advanceClock(700.milliseconds)
+            underTest.doubleTapSeekForward()
+            advanceClock(700.milliseconds)
+            underTest.doubleTapSeekForward()
+
+            verify(gateway).seekTo(60_000L)
+        }
+    }
+
+    @Test
+    fun `test that a double tap refused by an ongoing call does not chain`() = runTest {
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            whenever(isParticipatingInChatCallUseCase()).thenReturn(false)
+            underTest.doubleTapSeekForward()
+
+            verify(gateway).seekTo(40_000L)
+        }
+    }
+
+    @Test
+    fun `test that skipToPrevious drops the seek a double tap has not issued yet`() = runTest {
+        val callCheckGate = CompletableDeferred<Unit>()
+        whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer {
+            callCheckGate.await()
+            false
+        }
+
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            underTest.skipToPrevious()
+            callCheckGate.complete(Unit)
+            advanceUntilIdle()
+
+            verify(gateway, never()).seekTo(40_000L)
+            verify(gateway).skipToPrevious()
+        }
+    }
+
+    @Test
+    fun `test that skipToPreviousMediaItem drops the seek a double tap has not issued yet`() =
+        runTest {
+            val callCheckGate = CompletableDeferred<Unit>()
+            whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer {
+                callCheckGate.await()
+                false
+            }
+
+            underTest.uiState.test {
+                awaitItem() // Loading
+                gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+                awaitItem() // Data
+                underTest.doubleTapSeekForward()
+                underTest.skipToPreviousMediaItem()
+                callCheckGate.complete(Unit)
+                advanceUntilIdle()
+
+                verify(gateway, never()).seekTo(40_000L)
+                verify(gateway).skipToPreviousMediaItem()
+            }
+        }
+
+    @Test
+    fun `test that a track change ends the chain`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            gatewayPlayerState.emit(
+                audioControllerState(currentPositionMs = 0L, currentMediaItemId = "next")
+            )
+            awaitItem() // Data for the new track
+            underTest.doubleTapSeekForward()
+
+            verify(gateway).seekTo(10_000L)
+        }
+    }
+
+    @Test
+    fun `test that the overlay adds up while the taps keep going the same way`() = runTest {
+        underTest.doubleTapSeekFeedback.test {
+            assertThat(awaitItem()).isNull()
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            underTest.doubleTapSeekForward()
+            assertThat(awaitItem()).isEqualTo(DoubleTapSeekFeedback(forward = true, seconds = 10))
+            underTest.doubleTapSeekForward()
+            assertThat(awaitItem()).isEqualTo(DoubleTapSeekFeedback(forward = true, seconds = 20))
+        }
+    }
+
+    @Test
+    fun `test that the overlay starts again when the taps turn back`() = runTest {
+        underTest.doubleTapSeekFeedback.test {
+            assertThat(awaitItem()).isNull()
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            underTest.doubleTapSeekForward()
+            assertThat(awaitItem()).isEqualTo(DoubleTapSeekFeedback(forward = true, seconds = 10))
+            underTest.doubleTapSeekBackward()
+            assertThat(awaitItem()).isEqualTo(DoubleTapSeekFeedback(forward = false, seconds = 10))
+        }
+    }
+
+    @Test
+    fun `test that the overlay reports nothing when the position cannot move`() = runTest {
+        underTest.doubleTapSeekFeedback.test {
+            assertThat(awaitItem()).isNull()
+            gatewayPlayerState.emit(
+                audioControllerState(currentPositionMs = 120_000L, durationMs = 120_000L)
+            )
+            underTest.doubleTapSeekForward()
+
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `test that a seek reported after the window has passed leaves the overlay off`() =
+        runTest {
+            whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer {
+                delay(2.seconds)
+                false
+            }
+            underTest.doubleTapSeekFeedback.test {
+                assertThat(awaitItem()).isNull()
+                gatewayPlayerState.emit(
+                    audioControllerState(currentPositionMs = 30_000L, durationMs = 300_000L)
+                )
+                underTest.doubleTapSeekForward()
+                advanceClock(3.seconds)
+
+                // Nothing is left to clear the run once its window has gone, so the seek must
+                // not report one as it lands.
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `test that the overlay clears once the chain window passes`() = runTest {
+        underTest.doubleTapSeekFeedback.test {
+            assertThat(awaitItem()).isNull()
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            underTest.doubleTapSeekForward()
+            assertThat(awaitItem()).isEqualTo(DoubleTapSeekFeedback(forward = true, seconds = 10))
+            advanceClock(1.seconds)
+            assertThat(awaitItem()).isNull()
+        }
+    }
+
+    @Test
+    fun `test that a double tap refused by an ongoing call reports no overlay`() = runTest {
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
+        underTest.doubleTapSeekFeedback.test {
+            assertThat(awaitItem()).isNull()
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            underTest.doubleTapSeekForward()
+
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `test that no seek event is reported for a double tap`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+            underTest.doubleTapSeekForward()
+            underTest.doubleTapSeekBackward()
+
+            verify(analyticsTracker, never()).trackEvent(AudioPlayerForward15SecondsEvent)
+            verify(analyticsTracker, never()).trackEvent(AudioPlayerBack15SecondsEvent)
+        }
+    }
 
     @Test
     fun `test that toggleShuffle enables shuffle when current state has shuffle disabled`() =
@@ -2703,17 +3112,30 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that the 15 second seeks track their events`() = runTest {
+    fun `test that seekForward15 tracks the forward event only`() = runTest {
         underTest.uiState.test {
             awaitItem() // Loading
             gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
             awaitItem() // Data
 
             underTest.seekForward15()
-            underTest.seekBackward15()
 
             verify(analyticsTracker).trackEvent(AudioPlayerForward15SecondsEvent)
+            verify(analyticsTracker, never()).trackEvent(AudioPlayerBack15SecondsEvent)
+        }
+    }
+
+    @Test
+    fun `test that seekBackward15 tracks the backward event only`() = runTest {
+        underTest.uiState.test {
+            awaitItem() // Loading
+            gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
+            awaitItem() // Data
+
+            underTest.seekBackward15()
+
             verify(analyticsTracker).trackEvent(AudioPlayerBack15SecondsEvent)
+            verify(analyticsTracker, never()).trackEvent(AudioPlayerForward15SecondsEvent)
         }
     }
 

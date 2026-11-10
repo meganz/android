@@ -46,6 +46,8 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineChevronDown
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineChevronLeftImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineChevronRightImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineChevronUpDownImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineChevronsLeftImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineChevronsRightImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineCircleSmallImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineClockPlayImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineClockRotateImageVector
@@ -379,6 +381,12 @@ public object IconPack : IconPackInterface {
 
                 override val ChevronUpDown: ImageVector by
                         lazy { createMediumThinOutlineChevronUpDownImageVector() }
+
+                override val ChevronsLeft: ImageVector by
+                        lazy { createMediumThinOutlineChevronsLeftImageVector() }
+
+                override val ChevronsRight: ImageVector by
+                        lazy { createMediumThinOutlineChevronsRightImageVector() }
 
                 override val CircleSmall: ImageVector by
                         lazy { createMediumThinOutlineCircleSmallImageVector() }

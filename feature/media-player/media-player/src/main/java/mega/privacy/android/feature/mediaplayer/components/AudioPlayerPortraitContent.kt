@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import mega.android.core.ui.theme.AndroidTheme
+import mega.privacy.android.feature.mediaplayer.presentation.model.DoubleTapSeekFeedback
 import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 
 /**
@@ -35,6 +36,8 @@ import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 fun AudioPlayerPortraitContent(
     isPlaying: Boolean,
     isPhaseTwoEnabled: Boolean,
+    doubleTapSeekEnabled: Boolean,
+    doubleTapSeekFeedback: DoubleTapSeekFeedback?,
     artworkGlowColor: Color?,
     onArtworkLoaded: (Bitmap?) -> Unit,
     isLoading: Boolean,
@@ -66,6 +69,8 @@ fun AudioPlayerPortraitContent(
     onToggleMode: () -> Unit,
     onSeekForward15: () -> Unit,
     onSeekBackward15: () -> Unit,
+    onDoubleTapSeekForward: () -> Unit,
+    onDoubleTapSeekBackward: () -> Unit,
     onSpeedClicked: () -> Unit,
     onSleepTimerClicked: () -> Unit,
     onSwipeToNext: () -> Unit,
@@ -77,70 +82,82 @@ fun AudioPlayerPortraitContent(
         modifier = modifier.fillMaxSize(),
         glowColor = artworkGlowColor,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = contentPadding.calculateTopPadding(), start = 16.dp, end = 16.dp)
-                .navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        DoubleTapSeekArea(
+            enabled = doubleTapSeekEnabled,
+            onDoubleTapForward = onDoubleTapSeekForward,
+            onDoubleTapBackward = onDoubleTapSeekBackward,
+            modifier = Modifier.fillMaxSize(),
+            feedback = doubleTapSeekFeedback,
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
-
-            AudioArtworkCarousel(
-                artwork = artwork,
-                previousArtwork = previousArtwork,
-                nextArtwork = nextArtwork,
-                trackKey = trackKey,
-                // Buffering is not a pause: a track change buffers for a moment, and the artwork
-                // must not shrink and grow again across it.
-                isPlaybackActive = isPlaying || isLoading,
-                isPhaseTwoEnabled = isPhaseTwoEnabled,
-                onArtworkLoaded = onArtworkLoaded,
-                swipeEnabled = swipeToChangeTrackEnabled,
-                onSwipeToNext = onSwipeToNext,
-                onSwipeToPrevious = onSwipeToPrevious,
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .testTag(AUDIO_PLAYER_ARTWORK_TAG),
-            )
+                    .fillMaxSize()
+                    .padding(
+                        top = contentPadding.calculateTopPadding(),
+                        start = 16.dp,
+                        end = 16.dp,
+                    )
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(modifier = Modifier.height(24.dp))
 
-            Spacer(modifier = Modifier.height(12.dp))
+                AudioArtworkCarousel(
+                    artwork = artwork,
+                    previousArtwork = previousArtwork,
+                    nextArtwork = nextArtwork,
+                    trackKey = trackKey,
+                    // Buffering is not a pause: a track change buffers for a moment, and the
+                    // artwork must not shrink and grow again across it.
+                    isPlaybackActive = isPlaying || isLoading,
+                    isPhaseTwoEnabled = isPhaseTwoEnabled,
+                    onArtworkLoaded = onArtworkLoaded,
+                    swipeEnabled = swipeToChangeTrackEnabled,
+                    onSwipeToNext = onSwipeToNext,
+                    onSwipeToPrevious = onSwipeToPrevious,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .testTag(AUDIO_PLAYER_ARTWORK_TAG),
+                )
 
-            AudioMetadataSection(
-                title = title,
-                artist = artist,
-            )
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Spacer(modifier = Modifier.height(24.dp))
+                AudioMetadataSection(
+                    title = title,
+                    artist = artist,
+                )
 
-            AudioPlayerController(
-                currentPosition = currentPosition,
-                duration = duration,
-                isPlaying = isPlaying,
-                isLoading = isLoading,
-                controlsEnabled = controlsEnabled,
-                nextEnabled = nextEnabled,
-                isPodcastMode = isPodcastMode,
-                shuffleEnabled = shuffleEnabled,
-                repeatMode = repeatMode,
-                currentPlaybackSpeed = currentPlaybackSpeed,
-                sleepTimerLabel = sleepTimerLabel,
-                sleepTimerActive = sleepTimerActive,
-                sleepTimerContentDescription = sleepTimerContentDescription,
-                onSeekTo = onSeekTo,
-                onPlayPauseClicked = onPlayPauseClicked,
-                onNextClicked = onNextClicked,
-                onPreviousClicked = onPreviousClicked,
-                onShuffleClicked = onShuffleClicked,
-                onRepeatClicked = onRepeatClicked,
-                onToggleMode = onToggleMode,
-                onPlaylistClicked = onPlaylistClicked,
-                onSeekForward15 = onSeekForward15,
-                onSeekBackward15 = onSeekBackward15,
-                onSpeedClicked = onSpeedClicked,
-                onSleepTimerClicked = onSleepTimerClicked,
-            )
+                Spacer(modifier = Modifier.height(24.dp))
+
+                AudioPlayerController(
+                    currentPosition = currentPosition,
+                    duration = duration,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    controlsEnabled = controlsEnabled,
+                    nextEnabled = nextEnabled,
+                    isPodcastMode = isPodcastMode,
+                    shuffleEnabled = shuffleEnabled,
+                    repeatMode = repeatMode,
+                    currentPlaybackSpeed = currentPlaybackSpeed,
+                    sleepTimerLabel = sleepTimerLabel,
+                    sleepTimerActive = sleepTimerActive,
+                    sleepTimerContentDescription = sleepTimerContentDescription,
+                    onSeekTo = onSeekTo,
+                    onPlayPauseClicked = onPlayPauseClicked,
+                    onNextClicked = onNextClicked,
+                    onPreviousClicked = onPreviousClicked,
+                    onShuffleClicked = onShuffleClicked,
+                    onRepeatClicked = onRepeatClicked,
+                    onToggleMode = onToggleMode,
+                    onPlaylistClicked = onPlaylistClicked,
+                    onSeekForward15 = onSeekForward15,
+                    onSeekBackward15 = onSeekBackward15,
+                    onSpeedClicked = onSpeedClicked,
+                    onSleepTimerClicked = onSleepTimerClicked,
+                )
+            }
         }
     }
 }
@@ -151,6 +168,8 @@ private fun PreviewAudioPlayerPortraitContent() {
     AndroidTheme(isDark = true) {
         AudioPlayerPortraitContent(
             isPhaseTwoEnabled = true,
+            doubleTapSeekEnabled = true,
+            doubleTapSeekFeedback = null,
             artworkGlowColor = null,
             onArtworkLoaded = {},
             isPlaying = false,
@@ -183,6 +202,8 @@ private fun PreviewAudioPlayerPortraitContent() {
             onToggleMode = {},
             onSeekForward15 = {},
             onSeekBackward15 = {},
+            onDoubleTapSeekForward = {},
+            onDoubleTapSeekBackward = {},
             onSpeedClicked = {},
             onSleepTimerClicked = {},
             onSwipeToNext = {},

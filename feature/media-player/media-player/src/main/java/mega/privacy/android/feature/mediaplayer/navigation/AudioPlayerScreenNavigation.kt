@@ -117,6 +117,7 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
         val isPodcastMode by viewModel.isPodcastMode.collectAsStateWithLifecycle()
         val isPhaseTwoEnabled by viewModel.isPhaseTwoEnabled.collectAsStateWithLifecycle()
         val isInCall by viewModel.isInCall.collectAsStateWithLifecycle()
+        val doubleTapSeekFeedback by viewModel.doubleTapSeekFeedback.collectAsStateWithLifecycle()
         val artworkGlowColor by viewModel.artworkGlowColor.collectAsStateWithLifecycle()
         val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
 
@@ -205,6 +206,9 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
             onToggleMode = viewModel::togglePlayerMode,
             onSeekForward15 = viewModel::seekForward15,
             onSeekBackward15 = viewModel::seekBackward15,
+            onDoubleTapSeekForward = viewModel::doubleTapSeekForward,
+            onDoubleTapSeekBackward = viewModel::doubleTapSeekBackward,
+            doubleTapSeekFeedback = doubleTapSeekFeedback,
             onSpeedClicked = { showSpeedSheet = true },
             onSleepTimerClicked = { showSleepTimerSheet = true },
             sleepTimerState = sleepTimerState,

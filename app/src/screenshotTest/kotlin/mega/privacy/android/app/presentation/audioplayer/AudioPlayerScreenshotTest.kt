@@ -40,6 +40,8 @@ class AudioPlayerScreenshotTest {
                 onToggleMode = {},
                 onSeekForward15 = {},
                 onSeekBackward15 = {},
+                onDoubleTapSeekForward = {},
+                onDoubleTapSeekBackward = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
             )
@@ -76,6 +78,8 @@ class AudioPlayerScreenshotTest {
                 onToggleMode = {},
                 onSeekForward15 = {},
                 onSeekBackward15 = {},
+                onDoubleTapSeekForward = {},
+                onDoubleTapSeekBackward = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
             )
@@ -112,6 +116,8 @@ class AudioPlayerScreenshotTest {
                 onToggleMode = {},
                 onSeekForward15 = {},
                 onSeekBackward15 = {},
+                onDoubleTapSeekForward = {},
+                onDoubleTapSeekBackward = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
             )
@@ -147,6 +153,8 @@ class AudioPlayerScreenshotTest {
                 onToggleMode = {},
                 onSeekForward15 = {},
                 onSeekBackward15 = {},
+                onDoubleTapSeekForward = {},
+                onDoubleTapSeekBackward = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
             )
@@ -185,6 +193,8 @@ class AudioPlayerScreenshotTest {
                 onToggleMode = {},
                 onSeekForward15 = {},
                 onSeekBackward15 = {},
+                onDoubleTapSeekForward = {},
+                onDoubleTapSeekBackward = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
             )
@@ -220,6 +230,8 @@ class AudioPlayerScreenshotTest {
                 onToggleMode = {},
                 onSeekForward15 = {},
                 onSeekBackward15 = {},
+                onDoubleTapSeekForward = {},
+                onDoubleTapSeekBackward = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
             )

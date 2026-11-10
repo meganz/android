@@ -149,6 +149,8 @@ interface IconPackInterface {
                 val ChevronLeft: ImageVector
                 val ChevronUpDown: ImageVector
                 val ChevronDown: ImageVector
+                val ChevronsRight: ImageVector
+                val ChevronsLeft: ImageVector
                 val CircleSmall: ImageVector
                 val ClockPlay: ImageVector
                 val ClockRotate: ImageVector

@@ -53,6 +53,7 @@ import mega.privacy.android.feature.mediaplayer.components.AudioPlayerLandscapeC
 import mega.privacy.android.feature.mediaplayer.components.AudioPlayerPortraitContent
 import mega.privacy.android.feature.mediaplayer.components.AudioPlayerWindowEffect
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
+import mega.privacy.android.feature.mediaplayer.presentation.model.DoubleTapSeekFeedback
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerState
 import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 import mega.privacy.android.shared.resources.R as sharedR
@@ -140,8 +141,11 @@ fun AudioPlayerScreen(
     onToggleMode: () -> Unit,
     onSeekForward15: () -> Unit,
     onSeekBackward15: () -> Unit,
+    onDoubleTapSeekForward: () -> Unit,
+    onDoubleTapSeekBackward: () -> Unit,
     onSpeedClicked: () -> Unit,
     onSleepTimerClicked: () -> Unit,
+    doubleTapSeekFeedback: DoubleTapSeekFeedback? = null,
     modifier: Modifier = Modifier,
     sleepTimerState: SleepTimerState = SleepTimerState.Inactive,
     queueContent: (@Composable (Modifier, LazyListState) -> Unit)? = null,
@@ -297,6 +301,13 @@ fun AudioPlayerScreen(
                         }
                     }
 
+                    // The queue overlay covers the player, and there is nothing to steer before
+                    // the screen has any player data at all.
+                    val contentGesturesEnabled = isPhaseTwoEnabled &&
+                            contentControlsEnabled &&
+                            !overlayOnScreen &&
+                            !isInCall
+
                     AudioPlayerContent(
                         isLandscape = isLandscape,
                         isPlaying = contentIsPlaying,
@@ -339,16 +350,15 @@ fun AudioPlayerScreen(
                         onToggleMode = onToggleMode,
                         onSeekForward15 = onSeekForward15,
                         onSeekBackward15 = onSeekBackward15,
+                        onDoubleTapSeekForward = onDoubleTapSeekForward,
+                        onDoubleTapSeekBackward = onDoubleTapSeekBackward,
                         onSpeedClicked = onSpeedClicked,
                         onSleepTimerClicked = onSleepTimerClicked,
                         onSwipeToNext = onSwipeToNext,
                         onSwipeToPrevious = onSwipeToPrevious,
-                        // The queue overlay covers the player, and no track can be named before
-                        // the screen has any player data at all.
-                        swipeToChangeTrackEnabled = isPhaseTwoEnabled &&
-                                contentControlsEnabled &&
-                                !overlayOnScreen &&
-                                !isInCall,
+                        swipeToChangeTrackEnabled = contentGesturesEnabled,
+                        doubleTapSeekEnabled = contentGesturesEnabled,
+                        doubleTapSeekFeedback = doubleTapSeekFeedback,
                         artwork = contentArtwork,
                         previousArtwork = contentPreviousArtwork,
                         nextArtwork = contentNextArtwork,
@@ -519,6 +529,8 @@ private fun AudioPlayerContent(
     currentPlaybackSpeed: Float,
     sleepTimerState: SleepTimerState,
     swipeToChangeTrackEnabled: Boolean,
+    doubleTapSeekEnabled: Boolean,
+    doubleTapSeekFeedback: DoubleTapSeekFeedback?,
     artwork: TrackArtwork?,
     previousArtwork: TrackArtwork?,
     nextArtwork: TrackArtwork?,
@@ -534,6 +546,8 @@ private fun AudioPlayerContent(
     onToggleMode: () -> Unit,
     onSeekForward15: () -> Unit,
     onSeekBackward15: () -> Unit,
+    onDoubleTapSeekForward: () -> Unit,
+    onDoubleTapSeekBackward: () -> Unit,
     onSpeedClicked: () -> Unit,
     onSleepTimerClicked: () -> Unit,
     onSwipeToNext: () -> Unit,
@@ -556,6 +570,8 @@ private fun AudioPlayerContent(
         AudioPlayerLandscapeContent(
             isPlaying = isPlaying,
             isLoading = isLoading,
+            doubleTapSeekEnabled = doubleTapSeekEnabled,
+            doubleTapSeekFeedback = doubleTapSeekFeedback,
             controlsEnabled = controlsEnabled,
             nextEnabled = nextEnabled,
             currentPosition = currentPosition,
@@ -582,6 +598,8 @@ private fun AudioPlayerContent(
             onToggleMode = onToggleMode,
             onSeekForward15 = onSeekForward15,
             onSeekBackward15 = onSeekBackward15,
+            onDoubleTapSeekForward = onDoubleTapSeekForward,
+            onDoubleTapSeekBackward = onDoubleTapSeekBackward,
             onSpeedClicked = onSpeedClicked,
             onSleepTimerClicked = onSleepTimerClicked,
             modifier = modifier.testTag(AUDIO_PLAYER_CONTENT_TAG),
@@ -617,11 +635,15 @@ private fun AudioPlayerContent(
             onToggleMode = onToggleMode,
             onSeekForward15 = onSeekForward15,
             onSeekBackward15 = onSeekBackward15,
+            onDoubleTapSeekForward = onDoubleTapSeekForward,
+            onDoubleTapSeekBackward = onDoubleTapSeekBackward,
             onSpeedClicked = onSpeedClicked,
             onSleepTimerClicked = onSleepTimerClicked,
             onSwipeToNext = onSwipeToNext,
             onSwipeToPrevious = onSwipeToPrevious,
             swipeToChangeTrackEnabled = swipeToChangeTrackEnabled,
+            doubleTapSeekEnabled = doubleTapSeekEnabled,
+            doubleTapSeekFeedback = doubleTapSeekFeedback,
             artwork = artwork,
             previousArtwork = previousArtwork,
             nextArtwork = nextArtwork,
@@ -653,6 +675,8 @@ private fun PreviewAudioPlayerScreenLoading() {
         onToggleMode = {},
         onSeekForward15 = {},
         onSeekBackward15 = {},
+        onDoubleTapSeekForward = {},
+        onDoubleTapSeekBackward = {},
         onSpeedClicked = {},
         onSleepTimerClicked = {},
     )
@@ -707,6 +731,8 @@ private fun PreviewAudioPlayerScreenPodcastMode() {
         onToggleMode = {},
         onSeekForward15 = {},
         onSeekBackward15 = {},
+        onDoubleTapSeekForward = {},
+        onDoubleTapSeekBackward = {},
         onSpeedClicked = {},
         onSleepTimerClicked = {},
     )
@@ -761,6 +787,8 @@ private fun PreviewAudioPlayerScreenMusicMode() {
         onToggleMode = {},
         onSeekForward15 = {},
         onSeekBackward15 = {},
+        onDoubleTapSeekForward = {},
+        onDoubleTapSeekBackward = {},
         onSpeedClicked = {},
         onSleepTimerClicked = {},
     )
@@ -815,6 +843,8 @@ private fun PreviewAudioPlayerScreenPaused() {
         onToggleMode = {},
         onSeekForward15 = {},
         onSeekBackward15 = {},
+        onDoubleTapSeekForward = {},
+        onDoubleTapSeekBackward = {},
         onSpeedClicked = {},
         onSleepTimerClicked = {},
     )

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,7 @@ import mega.privacy.android.feature.mediaplayer.data.mapper.RepeatToggleModeByEx
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
 import mega.privacy.android.feature.mediaplayer.presentation.mapper.ArtworkGlowColorMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
+import mega.privacy.android.feature.mediaplayer.presentation.model.DoubleTapSeekFeedback
 import mega.privacy.android.feature.mediaplayer.presentation.model.PlaybackSpeedSource
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerOption
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerState
@@ -89,6 +91,7 @@ import mega.privacy.mobile.analytics.event.AudioPlayerSpeedChangeTo_1_75XEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import timber.log.Timber
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -166,6 +169,30 @@ class AudioPlayerViewModel @Inject constructor(
      * flag has read true.
      */
     val isInCall: StateFlow<Boolean> = _isInCall.asStateFlow()
+
+    private var doubleTapChainJob: Job? = null
+
+    private var doubleTapSeekJob: Job? = null
+
+    /**
+     * The position the last double tap asked the player for, or `null` once the next tap is too
+     * late to continue from it.
+     */
+    private var lastDoubleTapTargetMs: Long? = null
+
+    private var doubleTapChainSeconds = 0
+
+    private var doubleTapChainForward = true
+
+    private val _doubleTapSeekFeedback = MutableStateFlow<DoubleTapSeekFeedback?>(null)
+
+    /**
+     * How far the current run of double taps has moved the position, or `null` when no run is
+     * on. Published once the seek reaches the player, so a tap refused during a call shows
+     * nothing.
+     */
+    val doubleTapSeekFeedback: StateFlow<DoubleTapSeekFeedback?> =
+        _doubleTapSeekFeedback.asStateFlow()
 
     private val _artworkGlowColor = MutableStateFlow<Color?>(null)
 
@@ -389,19 +416,29 @@ class AudioPlayerViewModel @Inject constructor(
      * Runs [action] unless a MEGA call is ongoing: starting or steering playback would grab
      * audio focus from the call, so the attempt is refused and announced instead. Pausing is
      * never routed through here — silencing the player during a call is always allowed.
+     *
+     * [onRefused] lets a caller undo what it recorded before the refusal was known. It belongs
+     * to the caller: the check is shared, so this cannot tell whose bookkeeping it would be
+     * undoing.
      */
-    private fun runUnlessInCall(action: () -> Unit) {
+    private fun runUnlessInCall(onRefused: () -> Unit = {}, action: () -> Unit): Job =
         viewModelScope.launch {
             val inCall = runCatching { isParticipatingInChatCallUseCase() }
-                .onFailure { Timber.e(it, "Failed to check ongoing call state") }
+                .onFailure {
+                    if (it !is CancellationException) {
+                        Timber.e(it, "Failed to check ongoing call state")
+                    }
+                }
                 .getOrDefault(false)
+            // runCatching swallows the cancellation too, so a superseded call would still act.
+            ensureActive()
             if (inCall) {
                 _controlBlockedByCall.value = triggered
+                onRefused()
             } else {
                 action()
             }
         }
-    }
 
     private fun observeResumeEvents() {
         viewModelScope.launch {
@@ -619,6 +656,8 @@ class AudioPlayerViewModel @Inject constructor(
         }
 
         if (prev.currentMediaItemId != current.currentMediaItemId) {
+            // The chain belongs to the track it started on, and so does a seek still in flight.
+            cancelDoubleTapSeek()
             current.currentMediaItemHandle?.let { fetchNodeName(it) }
             if (_sleepTimerState.value is SleepTimerState.EndOfTrack &&
                 current.currentMediaItemId != endOfTrackSourceItemId
@@ -848,14 +887,17 @@ class AudioPlayerViewModel @Inject constructor(
     }
 
     fun seekTo(positionMs: Long) {
+        cancelDoubleTapSeek()
         runUnlessInCall { gateway.seekTo(positionMs) }
     }
 
     fun skipToNext() {
+        cancelDoubleTapSeek()
         runUnlessInCall { gateway.skipToNext() }
     }
 
     fun skipToPrevious() {
+        cancelDoubleTapSeek()
         runUnlessInCall { gateway.skipToPrevious() }
     }
 
@@ -867,6 +909,7 @@ class AudioPlayerViewModel @Inject constructor(
      * current track had played.
      */
     fun skipToPreviousMediaItem() {
+        cancelDoubleTapSeek()
         runUnlessInCall { gateway.skipToPreviousMediaItem() }
     }
 
@@ -884,25 +927,107 @@ class AudioPlayerViewModel @Inject constructor(
         )
     }
 
-    fun seekForward15() {
+    fun seekForward15() = seekButton(SeekDirection.Forward)
+
+    fun seekBackward15() = seekButton(SeekDirection.Backward)
+
+    private fun seekButton(direction: SeekDirection) {
+        cancelDoubleTapSeek()
         val state = currentControllerState ?: return
-        val target = if (state.durationMs > 0) {
-            minOf(state.currentPositionMs + SEEK_15_SECONDS_MS, state.durationMs)
-        } else {
-            state.currentPositionMs + SEEK_15_SECONDS_MS
-        }
+        val target =
+            seekTarget(direction, state.currentPositionMs, SEEK_15_SECONDS_MS, state.durationMs)
         runUnlessInCall {
-            Analytics.tracker.trackEvent(AudioPlayerForward15SecondsEvent)
+            Analytics.tracker.trackEvent(
+                if (direction == SeekDirection.Forward) {
+                    AudioPlayerForward15SecondsEvent
+                } else {
+                    AudioPlayerBack15SecondsEvent
+                }
+            )
             gateway.seekTo(target)
         }
     }
 
-    fun seekBackward15() {
+    fun doubleTapSeekForward() = doubleTapSeek(SeekDirection.Forward)
+
+    fun doubleTapSeekBackward() = doubleTapSeek(SeekDirection.Backward)
+
+    /**
+     * Seeks by [DOUBLE_TAP_SEEK_STEP], continuing from the previous tap while it is inside
+     * [SEEK_CHAIN_WINDOW].
+     */
+    private fun doubleTapSeek(direction: SeekDirection) {
         val state = currentControllerState ?: return
-        runUnlessInCall {
-            Analytics.tracker.trackEvent(AudioPlayerBack15SecondsEvent)
-            gateway.seekTo(maxOf(0L, state.currentPositionMs - SEEK_15_SECONDS_MS))
+        // A tap that follows another measures from the position that one asked for: the
+        // reported position lags a seek, and the second tap would undo the first.
+        val baseMs = lastDoubleTapTargetMs ?: state.currentPositionMs
+        val target =
+            seekTarget(direction, baseMs, DOUBLE_TAP_SEEK_STEP.inWholeMilliseconds, state.durationMs)
+        lastDoubleTapTargetMs = target
+
+        // A run only adds up while it keeps going the same way. Turning back starts a new one,
+        // because the overlay reports distance travelled in one direction, not net movement.
+        // The distance is what the player actually moves, which is less than a full step once
+        // the target is clamped at either end of the track.
+        val forward = direction == SeekDirection.Forward
+        val movedSeconds = (abs(target - baseMs) / 1000.0).roundToInt()
+        val continuesRun = forward == doubleTapChainForward && doubleTapChainSeconds > 0
+        doubleTapChainForward = forward
+        doubleTapChainSeconds =
+            if (continuesRun) doubleTapChainSeconds + movedSeconds else movedSeconds
+        doubleTapChainJob?.cancel()
+        doubleTapChainJob = viewModelScope.launch {
+            delay(SEEK_CHAIN_WINDOW)
+            clearDoubleTapRun()
         }
+        // One seek in flight at a time: the in-call check suspends on the SDK, so two taps left
+        // to race can report back in the wrong order and leave the player on the earlier target.
+        doubleTapSeekJob?.cancel()
+        doubleTapSeekJob = runUnlessInCall(
+            action = {
+                // Read at the moment of publishing, not when the tap was handled: the in-call
+                // check can outlast the window, and a snapshot taken before it would put a run
+                // back on screen that nothing is left to clear.
+                _doubleTapSeekFeedback.value = doubleTapChainSeconds
+                    .takeIf { it > 0 }
+                    ?.let { DoubleTapSeekFeedback(forward = doubleTapChainForward, seconds = it) }
+                gateway.seekTo(target)
+            },
+            // A refused tap moved nothing, so the chain it was counted into must not stand.
+            onRefused = ::endDoubleTapChain,
+        )
+    }
+
+    private fun seekTarget(
+        direction: SeekDirection,
+        baseMs: Long,
+        offsetMs: Long,
+        durationMs: Long,
+    ): Long = when (direction) {
+        SeekDirection.Forward ->
+            if (durationMs > 0) minOf(baseMs + offsetMs, durationMs) else baseMs + offsetMs
+
+        SeekDirection.Backward -> maxOf(0L, baseMs - offsetMs)
+    }
+
+    private fun endDoubleTapChain() {
+        doubleTapChainJob?.cancel()
+        clearDoubleTapRun()
+    }
+
+    private fun clearDoubleTapRun() {
+        lastDoubleTapTargetMs = null
+        doubleTapChainSeconds = 0
+        _doubleTapSeekFeedback.value = null
+    }
+
+    /**
+     * Ends the chain and drops a tap's seek that has not reached the player yet, so that it
+     * cannot land after the move that replaced it.
+     */
+    private fun cancelDoubleTapSeek() {
+        doubleTapSeekJob?.cancel()
+        endDoubleTapChain()
     }
 
     /**
@@ -1075,6 +1200,7 @@ class AudioPlayerViewModel @Inject constructor(
         val currentHandle = (playerState.value as? AudioPlayerUiState.Data)?.currentPlayingHandle
         if (currentHandle != handle) return
         Analytics.tracker.trackEvent(AudioPlayerRestartFromBeginningEvent)
+        cancelDoubleTapSeek()
         gateway.seekTo(0L)
         // The snackbar sits where the user dismisses the screen from, so leaving right after
         // tapping Restart is a natural gesture; on viewModelScope the delete would be cancelled
@@ -1133,6 +1259,19 @@ class AudioPlayerViewModel @Inject constructor(
         // The 12-minute threshold is defined in the design specification.
         private const val PODCAST_MODE_DURATION_MS = 12 * 60 * 1_000L
         private const val SEEK_15_SECONDS_MS = 15_000L
+
+        /**
+         * How far one double tap on the content area moves the position. The design
+         * specification gives 10 seconds; the buttons stay at 15.
+         */
+        private val DOUBLE_TAP_SEEK_STEP = 10.seconds
+
+        /**
+         * How long after a double tap the next one still continues from its target. Must stay
+         * above the player's position polling interval, 500ms, so that a tap after the window
+         * reads a position the previous seek has already reached.
+         */
+        private val SEEK_CHAIN_WINDOW = 1.seconds
         private val SLEEP_TIMER_TICK = 1.seconds
         private const val END_OF_TRACK_THRESHOLD_MS = 1_500L
 
@@ -1160,3 +1299,5 @@ class AudioPlayerViewModel @Inject constructor(
         private const val FROM_ALBUM_SHARING = 2041
     }
 }
+
+private enum class SeekDirection { Forward, Backward }

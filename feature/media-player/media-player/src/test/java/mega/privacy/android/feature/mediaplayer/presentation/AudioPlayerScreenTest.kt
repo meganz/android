@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -46,7 +48,11 @@ import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_ARTWORK_
 import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_CURRENT_ARTWORK_TAG
 import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_NEIGHBOUR_ARTWORK_TAG
 import mega.privacy.android.feature.mediaplayer.components.AudioMetadataSection
+import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_DOUBLE_TAP_SEEK_AREA_TAG
+import mega.privacy.android.feature.mediaplayer.components.DoubleTapSeekArea
+import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_DOUBLE_TAP_SEEK_OVERLAY_TAG
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
+import mega.privacy.android.feature.mediaplayer.presentation.model.DoubleTapSeekFeedback
 import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 import org.junit.Rule
 import org.junit.Test
@@ -135,11 +141,14 @@ class AudioPlayerScreenTest {
         onToggleMode: () -> Unit = {},
         onSeekForward15: () -> Unit = {},
         onSeekBackward15: () -> Unit = {},
+        onDoubleTapSeekForward: () -> Unit = {},
+        onDoubleTapSeekBackward: () -> Unit = {},
         onSpeedClicked: () -> Unit = {},
         onSleepTimerClicked: () -> Unit = {},
         onSwipeToNext: () -> Unit = {},
         onSwipeToPrevious: () -> Unit = {},
         onArtworkLoaded: (Bitmap?) -> Unit = {},
+        doubleTapSeekFeedback: DoubleTapSeekFeedback? = null,
         queueContent: (@Composable (Modifier, LazyListState) -> Unit)? = null,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         // A restoration test has to set the content through its own tester instead.
@@ -166,10 +175,13 @@ class AudioPlayerScreenTest {
                     onToggleMode = onToggleMode,
                     onSeekForward15 = onSeekForward15,
                     onSeekBackward15 = onSeekBackward15,
+                    onDoubleTapSeekForward = onDoubleTapSeekForward,
+                    onDoubleTapSeekBackward = onDoubleTapSeekBackward,
                     onSpeedClicked = onSpeedClicked,
                     onSleepTimerClicked = onSleepTimerClicked,
                     onSwipeToNext = onSwipeToNext,
                     onSwipeToPrevious = onSwipeToPrevious,
+                    doubleTapSeekFeedback = doubleTapSeekFeedback,
                     queueContent = queueContent,
                 )
             }
@@ -473,6 +485,175 @@ class AudioPlayerScreenTest {
 
     // endregion
 
+    // region Double tap to seek
+
+    @Test
+    fun `test that onDoubleTapSeekForward is invoked when the right half is double tapped`() {
+        val onDoubleTapSeekForward = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = true,
+            onDoubleTapSeekForward = onDoubleTapSeekForward,
+        )
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_DOUBLE_TAP_SEEK_AREA_TAG).performTouchInput {
+            doubleClick(centerRight)
+        }
+
+        verify(onDoubleTapSeekForward).invoke()
+    }
+
+    @Test
+    fun `test that onDoubleTapSeekBackward is invoked when the left half is double tapped`() {
+        val onDoubleTapSeekBackward = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = true,
+            onDoubleTapSeekBackward = onDoubleTapSeekBackward,
+        )
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_DOUBLE_TAP_SEEK_AREA_TAG).performTouchInput {
+            doubleClick(centerLeft)
+        }
+
+        verify(onDoubleTapSeekBackward).invoke()
+    }
+
+    @Test
+    fun `test that onDoubleTapSeekForward is invoked when the artwork is double tapped`() {
+        val onDoubleTapSeekForward = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = true,
+            onDoubleTapSeekForward = onDoubleTapSeekForward,
+        )
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_ARTWORK_TAG, useUnmergedTree = true)
+            .performTouchInput { doubleClick(centerRight) }
+
+        verify(onDoubleTapSeekForward).invoke()
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE_QUALIFIERS)
+    fun `test that onDoubleTapSeekForward is invoked when the right half is double tapped in landscape`() {
+        val onDoubleTapSeekForward = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = true,
+            onDoubleTapSeekForward = onDoubleTapSeekForward,
+        )
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_DOUBLE_TAP_SEEK_AREA_TAG, useUnmergedTree = true)
+            .performTouchInput { doubleClick(centerRight) }
+
+        verify(onDoubleTapSeekForward).invoke()
+    }
+
+    @Test
+    fun `test that the seek overlay is not shown when no run of taps is reported`() {
+        setContent(uiState = defaultData(isLoading = false), isPhaseTwoEnabled = true)
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_DOUBLE_TAP_SEEK_OVERLAY_TAG)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the seek overlay reports the run of taps`() {
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = true,
+            doubleTapSeekFeedback = DoubleTapSeekFeedback(forward = true, seconds = 20),
+        )
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_DOUBLE_TAP_SEEK_OVERLAY_TAG)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("+20s").assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the seek overlay reports a backward run with its own label`() {
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = true,
+            doubleTapSeekFeedback = DoubleTapSeekFeedback(forward = false, seconds = 10),
+        )
+
+        composeTestRule.onNodeWithText("-10s").assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the seek overlay stays on the tapped side in a right to left layout`() {
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = true,
+            doubleTapSeekFeedback = DoubleTapSeekFeedback(forward = true, seconds = 10),
+            layoutDirection = LayoutDirection.Rtl,
+        )
+
+        // The gesture reads the tapped half in absolute coordinates, so the report must not
+        // move to the other side with the layout direction.
+        val screen = composeTestRule.onRoot().getBoundsInRoot()
+        val label = composeTestRule.onNodeWithText("+10s").getBoundsInRoot()
+        assertThat(label.left.value)
+            .isGreaterThan((screen.left.value + screen.right.value) / 2)
+    }
+
+    @Test
+    fun `test that the seek overlay is not drawn while the gesture is switched off`() {
+        composeTestRule.setContent {
+            AndroidTheme(isDark = true) {
+                DoubleTapSeekArea(
+                    enabled = false,
+                    onDoubleTapForward = {},
+                    onDoubleTapBackward = {},
+                    modifier = Modifier.fillMaxSize(),
+                    feedback = DoubleTapSeekFeedback(forward = true, seconds = 10),
+                ) {
+                    Box(modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_DOUBLE_TAP_SEEK_OVERLAY_TAG)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that a double tap still seeks while the overlay is on screen`() {
+        val onDoubleTapSeekForward = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = true,
+            onDoubleTapSeekForward = onDoubleTapSeekForward,
+            doubleTapSeekFeedback = DoubleTapSeekFeedback(forward = true, seconds = 10),
+        )
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_DOUBLE_TAP_SEEK_AREA_TAG).performTouchInput {
+            doubleClick(centerRight)
+        }
+
+        verify(onDoubleTapSeekForward).invoke()
+    }
+
+    @Test
+    fun `test that a double tap does nothing when the phase two flag is off`() {
+        val onDoubleTapSeekForward = mock<() -> Unit>()
+        setContent(
+            uiState = defaultData(isLoading = false),
+            isPhaseTwoEnabled = false,
+            onDoubleTapSeekForward = onDoubleTapSeekForward,
+        )
+
+        composeTestRule.onNodeWithTag(AUDIO_PLAYER_DOUBLE_TAP_SEEK_AREA_TAG).performTouchInput {
+            doubleClick(centerRight)
+        }
+
+        verifyNoInteractions(onDoubleTapSeekForward)
+    }
+
+    // endregion
+
     // region Podcast mode – callbacks
 
     @Test
@@ -751,6 +932,8 @@ class AudioPlayerScreenTest {
                 onToggleMode = {},
                 onSeekForward15 = {},
                 onSeekBackward15 = {},
+                onDoubleTapSeekForward = {},
+                onDoubleTapSeekBackward = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
                 queueContent = { queueModifier, _ ->
@@ -1258,6 +1441,8 @@ class AudioPlayerScreenTest {
                 onToggleMode = {},
                 onSeekForward15 = {},
                 onSeekBackward15 = {},
+                onDoubleTapSeekForward = {},
+                onDoubleTapSeekBackward = {},
                 onSpeedClicked = {},
                 onSleepTimerClicked = {},
                 onSwipeToNext = onSwipeToNext,
