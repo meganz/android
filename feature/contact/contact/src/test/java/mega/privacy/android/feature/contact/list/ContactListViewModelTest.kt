@@ -336,6 +336,7 @@ class ContactListViewModelTest {
         val chatCall = mock<mega.privacy.android.domain.entity.call.ChatCall> {
             on { hasLocalAudio } doReturn true
             on { hasLocalVideo } doReturn false
+            on { callId } doReturn 456L
         }
         whenever(startCallUseCase(chatId = 789L, audio = true, video = false)).thenReturn(chatCall)
 
@@ -346,6 +347,7 @@ class ContactListViewModelTest {
             assertThat(state.startCallEvent).isInstanceOf(StateEventWithContentTriggered::class.java)
             val data = (state.startCallEvent as StateEventWithContentTriggered).content
             assertThat(data.chatId).isEqualTo(789L)
+            assertThat(data.callId).isEqualTo(456L)
             assertThat(data.isExistingCall).isFalse()
             assertThat(data.hasLocalAudio).isTrue()
             assertThat(data.hasLocalVideo).isFalse()

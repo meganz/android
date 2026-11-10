@@ -235,6 +235,7 @@ class ContactListViewModel @Inject constructor(
                                 hasLocalAudio = call?.hasLocalAudio ?: audio,
                                 hasLocalVideo = call?.hasLocalVideo ?: video,
                                 isExistingCall = false,
+                                callId = call?.callId,
                             )
                         )
                     )

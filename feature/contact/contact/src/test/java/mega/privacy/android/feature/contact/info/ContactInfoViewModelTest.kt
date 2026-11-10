@@ -804,6 +804,7 @@ class ContactInfoViewModelTest {
                         hasLocalAudio = true,
                         hasLocalVideo = true,
                         isExistingCall = false,
+                        callId = 1L,
                     )
                 )
                 cancelAndIgnoreRemainingEvents()

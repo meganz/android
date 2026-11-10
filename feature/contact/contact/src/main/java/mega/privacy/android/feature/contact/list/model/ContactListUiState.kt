@@ -47,10 +47,12 @@ sealed interface ContactListUiState {
  * @property hasLocalAudio Whether local audio is enabled.
  * @property hasLocalVideo Whether local video is enabled.
  * @property isExistingCall Whether there is already an active call in the chat.
+ * @property callId Id of the call that was started, or null when no call was started.
  */
 data class CallEventData(
     val chatId: Long,
     val hasLocalAudio: Boolean,
     val hasLocalVideo: Boolean,
     val isExistingCall: Boolean,
+    val callId: Long? = null,
 )

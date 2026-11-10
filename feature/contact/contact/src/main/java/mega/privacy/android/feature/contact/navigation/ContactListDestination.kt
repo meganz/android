@@ -118,6 +118,7 @@ fun ContactsEntry(
                         MeetingNavKeyInfo.ReturnToInProgressCall(isGuest = false)
                     } else {
                         MeetingNavKeyInfo.StartOutgoingCall(
+                            callId = data.callId,
                             isAudioEnable = data.hasLocalAudio,
                             isVideoEnable = data.hasLocalVideo,
                         )

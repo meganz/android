@@ -114,6 +114,7 @@ sealed interface MeetingNavKeyInfo {
 
     @Serializable
     data class StartOutgoingCall(
+        val callId: Long?,
         val isAudioEnable: Boolean,
         val isVideoEnable: Boolean,
     ) : MeetingNavKeyInfo

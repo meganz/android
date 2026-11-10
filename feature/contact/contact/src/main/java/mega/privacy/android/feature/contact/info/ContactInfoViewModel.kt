@@ -297,6 +297,7 @@ internal class ContactInfoViewModel @AssistedInject constructor(
                                 hasLocalAudio = call?.hasLocalAudio ?: true,
                                 hasLocalVideo = call?.hasLocalVideo ?: withVideo,
                                 isExistingCall = false,
+                                callId = call?.callId,
                             )
                         )
                     )
