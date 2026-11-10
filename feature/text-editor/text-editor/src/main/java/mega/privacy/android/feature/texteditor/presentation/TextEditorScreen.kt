@@ -546,6 +546,9 @@ fun TextEditorScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 searchMatch = csvSearch?.currentMatch.takeIf { isCsvSearchActive },
                                 searchMatchRequest = csvSearch?.matchRequest ?: 0,
+                                searchQuery = csvSearch?.matchedQuery
+                                    ?.takeIf { isCsvSearchActive }
+                                    .orEmpty(),
                             )
                         } else {
                             DelayedLoadingIndicator()

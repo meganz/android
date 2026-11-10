@@ -63,7 +63,10 @@ import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -138,6 +141,8 @@ const val CSV_GRID_GUTTER_TAG = "csv_grid:gutter:"
  *   outlines it, without focusing it, so that the keyboard does not open
  * @param searchMatchRequest a change scrolls to [searchMatch] again, also when it is the same
  *   cell, for example when the user asks again for the only match
+ * @param searchQuery the query of the search matches; the grid highlights it in the cell text,
+ *   with a stronger colour in [searchMatch]. Empty highlights nothing
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -157,6 +162,7 @@ fun CsvGrid(
     onAddColumn: (() -> Unit)? = null,
     searchMatch: CellRef? = null,
     searchMatchRequest: Int = 0,
+    searchQuery: String = "",
 ) {
     var menuTarget by remember { mutableStateOf<GridMenuTarget?>(null) }
     val menus = remember(columnMenu, rowMenu, cornerMenu, cellEditor, menuTarget) {
@@ -254,6 +260,7 @@ fun CsvGrid(
                         menus = menus,
                         onAddColumn = onAddColumn,
                         searchMatch = searchMatch,
+                        searchQuery = searchQuery,
                     )
                 }
             }
@@ -275,6 +282,7 @@ fun CsvGrid(
                     menus = menus,
                     onAddColumn = onAddColumn,
                     searchMatch = searchMatch,
+                    searchQuery = searchQuery,
                 )
             }
             if (onAddRow != null) {
@@ -381,6 +389,7 @@ private fun CsvRowView(
     menus: GridMenus,
     onAddColumn: (() -> Unit)?,
     searchMatch: CellRef?,
+    searchQuery: String,
 ) {
     val focusedColumn = cellEditor?.focusedCell?.takeIf { it.row == row }?.column
     val matchColumn = searchMatch?.takeIf { it.row == row }?.column
@@ -483,12 +492,40 @@ private fun CsvRowView(
                             cursorColor = colors.text,
                         )
                     } else {
-                        BasicText(
-                            text = value.take(CellDisplayMaxChars),
-                            style = textStyle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        val isMatch = column == matchColumn
+                        val shown = value.take(CellDisplayMaxChars).let {
+                            if (isMatch) {
+                                rememberMatchSnippet(
+                                    text = it,
+                                    query = searchQuery,
+                                    style = textStyle,
+                                    maxWidth = width - CellPadding * 2,
+                                )
+                            } else {
+                                it
+                            }
+                        }
+                        val highlighted = highlightMatches(
+                            text = shown,
+                            query = searchQuery,
+                            style = if (isMatch) styles.currentMatch else styles.otherMatch,
                         )
+                        // The String overload lays out faster, so cells without a match use it.
+                        if (highlighted == null) {
+                            BasicText(
+                                text = shown,
+                                style = textStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            BasicText(
+                                text = highlighted,
+                                style = textStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     val columnMenu = menus.columnMenu
                     if (
@@ -510,6 +547,60 @@ private fun CsvRowView(
                     Spacer(modifier = Modifier.width(AddColumnSlotWidth))
                 }
             }
+        }
+    }
+}
+
+/**
+ * [text] with every occurrence of [query], ignoring case, in [style].
+ *
+ * @return null when [text] does not contain [query], or when [query] is shorter than
+ *   [CSV_SEARCH_MIN_QUERY_LENGTH], because [CsvSearch] does not find such a query either
+ */
+internal fun highlightMatches(text: String, query: String, style: SpanStyle): AnnotatedString? {
+    if (query.length < CSV_SEARCH_MIN_QUERY_LENGTH) return null
+    var start = text.indexOf(query, ignoreCase = true)
+    if (start < 0) return null
+    return buildAnnotatedString {
+        append(text)
+        while (start >= 0) {
+            addStyle(style, start, start + query.length)
+            start = text.indexOf(query, startIndex = start + query.length, ignoreCase = true)
+        }
+    }
+}
+
+/**
+ * The text of the current search match cell, so that the first occurrence of [query] shows. A
+ * cell shows one line with an ellipsis, so an occurrence after a line break, or after the end of
+ * the line that fits, is hidden. Then the text starts [MatchContextChars] before the occurrence,
+ * after an ellipsis, but not before the line that holds it.
+ *
+ * @param fits true when the given start of [text], followed by an ellipsis, fits on one line
+ */
+internal fun matchSnippet(text: String, query: String, fits: (String) -> Boolean): String {
+    if (query.length < CSV_SEARCH_MIN_QUERY_LENGTH) return text
+    val start = text.indexOf(query, ignoreCase = true)
+    if (start < 0) return text
+    val lineStart = text.lastIndexOfAny(charArrayOf('\n', '\r'), startIndex = start - 1) + 1
+    if (lineStart == 0 && fits(text.substring(0, start + query.length))) return text
+    val from = maxOf(lineStart, start - MatchContextChars)
+    return if (from == 0) text else MatchSnippetEllipsis + text.substring(from)
+}
+
+/** [matchSnippet] measured with the cell style; only the current match cell measures. */
+@Composable
+private fun rememberMatchSnippet(text: String, query: String, style: TextStyle, maxWidth: Dp): String {
+    val textMeasurer = rememberTextMeasurer()
+    val maxWidthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
+    return remember(text, query, style, maxWidthPx, textMeasurer) {
+        matchSnippet(text, query) { prefix ->
+            textMeasurer.measure(
+                text = prefix + MatchSnippetEllipsis,
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+            ).size.width <= maxWidthPx
         }
     }
 }
@@ -724,6 +815,9 @@ private data class CsvGridColors(
     val divider: Color,
     val focusedBorder: Color,
     val selection: Color,
+    val currentMatch: Color,
+    val otherMatch: Color,
+    val matchText: Color,
 )
 
 @Composable
@@ -734,6 +828,10 @@ private fun rememberCsvGridColors(): CsvGridColors = CsvGridColors(
     divider = DSTokens.colors.border.strong,
     focusedBorder = DSTokens.colors.border.strongSelected,
     selection = DSTokens.colors.components.selectionControl.copy(alpha = SelectionAlpha),
+    currentMatch = DSTokens.colors.support.warning,
+    otherMatch = DSTokens.colors.notifications.notificationWarning,
+    // The current match colour is light in both themes, so its text is dark in both themes.
+    matchText = DSTokens.colors.text.onColorInverse,
 )
 
 @Immutable
@@ -742,6 +840,8 @@ private data class CsvGridStyles(
     val header: TextStyle,
     val gutter: TextStyle,
     val addButton: TextStyle,
+    val currentMatch: SpanStyle,
+    val otherMatch: SpanStyle,
 )
 
 /** Built once per grid rather than once per visible row. */
@@ -759,6 +859,8 @@ private fun rememberCsvGridStyles(colors: CsvGridColors): CsvGridStyles {
                 textAlign = TextAlign.Center,
             ),
             addButton = body.copy(color = colors.gutterText, fontWeight = FontWeight.Medium),
+            currentMatch = SpanStyle(color = colors.matchText, background = colors.currentMatch),
+            otherMatch = SpanStyle(background = colors.otherMatch),
         )
     }
 }
@@ -844,6 +946,10 @@ private val GridBottomContentPadding = 80.dp
  * the editor chunks text at 50k characters.
  */
 private const val CellDisplayMaxChars = 500
+
+/** Enough text before a match to show the word that holds it. */
+private const val MatchContextChars = 8
+private const val MatchSnippetEllipsis = "\u2026"
 
 // TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
 private const val CornerMenuDescription = "Header row options"

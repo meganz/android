@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -354,6 +355,67 @@ class CsvGridTest {
         composeRule.waitForIdle()
         return listState
     }
+
+    @Test
+    fun `test that the grid highlights the search query in the cells with a stronger style in the current match`() {
+        val state = CsvDocumentState(CsvFixtures.parse(listOf("Name,City", "anna,Paris", "Bob,Annecy")))
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(
+                    document = state,
+                    lazyListState = rememberLazyListState(),
+                    searchMatch = CellRef(1, 0),
+                    searchQuery = "AN",
+                )
+            }
+        }
+
+        val current = spansOf("anna")
+        val other = spansOf("Annecy")
+        assertThat(current.map { it.start until it.end }).containsExactly(0 until 2)
+        assertThat(other.map { it.start until it.end }).containsExactly(0 until 2)
+        assertThat(current.single().item).isNotEqualTo(other.single().item)
+        assertThat(spansOf("Paris")).isEmpty()
+    }
+
+    @Test
+    fun `test that the grid highlights nothing when the search query is empty`() {
+        val state = CsvDocumentState(CsvFixtures.parse(listOf("a,b", "anna,x")))
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(document = state, lazyListState = rememberLazyListState())
+            }
+        }
+
+        assertThat(spansOf("anna")).isEmpty()
+    }
+
+    @Test
+    fun `test that the grid shows the current match of a cell from the line that holds it`() {
+        val state = CsvDocumentState(
+            CsvFixtures.parse(listOf("a,b", "\"first line", "second needle\",needle")),
+        )
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(
+                    document = state,
+                    lazyListState = rememberLazyListState(),
+                    searchMatch = CellRef(1, 0),
+                    searchQuery = "needle",
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("\u2026second needle").assertIsDisplayed()
+        assertThat(spansOf("\u2026second needle").map { it.start until it.end })
+            .containsExactly(8 until 14)
+    }
+
+    private fun spansOf(text: String) = composeRule.onNodeWithText(text)
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.Text]
+        .single()
+        .spanStyles
 
     @Test
     fun `test that the grid scrolls the search match into view on both axes`() {

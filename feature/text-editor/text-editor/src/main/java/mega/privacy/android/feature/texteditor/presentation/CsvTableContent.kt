@@ -54,6 +54,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  *   that line
  * @param searchMatch the current search match, which the table scrolls to and outlines
  * @param searchMatchRequest a change scrolls to [searchMatch] again
+ * @param searchQuery the query of the search matches, which the table highlights in the cells
  */
 @Composable
 internal fun CsvTableContent(
@@ -67,6 +68,7 @@ internal fun CsvTableContent(
     isSaving: Boolean = false,
     searchMatch: CellRef? = null,
     searchMatchRequest: Int = 0,
+    searchQuery: String = "",
 ) {
     var warningDismissed by rememberSaveable { mutableStateOf(false) }
     // Saveable, so that an open dialog stays open after a configuration change; the table itself
@@ -189,6 +191,7 @@ internal fun CsvTableContent(
                 },
                 searchMatch = searchMatch,
                 searchMatchRequest = searchMatchRequest,
+                searchQuery = searchQuery,
             )
             TextEditorFastScrollbar(
                 state = lazyListState,
