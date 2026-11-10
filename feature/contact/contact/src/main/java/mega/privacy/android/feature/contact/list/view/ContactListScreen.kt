@@ -39,6 +39,8 @@ import mega.privacy.android.feature.contact.list.model.ContactListMessage
 import mega.privacy.android.feature.contact.list.model.ContactListUiState
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.feature.contact.components.ContactListLoadingView
+import mega.privacy.android.navigation.contract.state.isMainNavBarRoot
+import mega.privacy.android.navigation.destination.ContactsNavKey
 import mega.privacy.android.shared.contact.model.AvatarData
 import mega.privacy.android.shared.contact.model.ContactItemUiState
 import mega.privacy.android.shared.resources.R as sharedR
@@ -68,6 +70,8 @@ import mega.privacy.mobile.analytics.event.ContactItemSelectedEvent
  * @param onMessageEventConsumed
  * @param onNavigateToChat
  * @param onStartCallTriggered
+ * @param onBackClick invoked from the top bar back button, which is shown unless Contacts is the
+ * current navigation bar destination.
  * @param modifier
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +93,7 @@ fun ContactListScreen(
     onMessageEventConsumed: () -> Unit,
     onNavigateToChat: (chatId: Long) -> Unit,
     onStartCallTriggered: (CallEventData) -> Unit,
+    onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var searchActive by rememberSaveable { mutableStateOf(false) }
@@ -124,7 +129,11 @@ fun ContactListScreen(
         topBar = {
             MegaSearchTopAppBar(
                 title = stringResource(sharedR.string.general_section_contacts),
-                navigationType = AppBarNavigationType.None,
+                navigationType = if (isMainNavBarRoot(ContactsNavKey::class)) {
+                    AppBarNavigationType.None
+                } else {
+                    AppBarNavigationType.Back(onBackClick)
+                },
                 query = searchText,
                 isSearchingMode = searchActive,
                 onQueryChanged = {
@@ -300,6 +309,7 @@ private fun ContactListScreenPreview(
             onMessageEventConsumed = {},
             onNavigateToChat = {},
             onStartCallTriggered = {},
+            onBackClick = {},
         )
     }
 }
@@ -315,6 +325,15 @@ private class ContactListUiStateProvider :
             ),
             recentlyAddedContacts = persistentListOf(previewContact(4L, "Charlie")),
             incomingRequestCount = 2,
+            openChatEvent = consumed(),
+            startCallEvent = consumed(),
+            messageEvent = consumed(),
+            storageOverQuotaEvent = consumed,
+        ),
+        ContactListUiState.Data(
+            contacts = emptyMap(),
+            recentlyAddedContacts = persistentListOf(),
+            incomingRequestCount = 1,
             openChatEvent = consumed(),
             startCallEvent = consumed(),
             messageEvent = consumed(),

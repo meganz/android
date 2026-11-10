@@ -62,12 +62,23 @@ internal fun ContactListContent(
     val isEmpty = state.contacts.isEmpty()
 
     if (isEmpty && !searchActive) {
-        EmptyContactsView(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(contentPadding)
-                .testTag(CONTACT_LIST_EMPTY_TAG),
-        )
+                .padding(contentPadding),
+        ) {
+            RequestsActionItem(
+                incomingRequestCount = state.incomingRequestCount,
+                onClick = onRequestsClick,
+            )
+            GroupsActionItem(onClick = onGroupsClick)
+            EmptyContactsView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .testTag(CONTACT_LIST_EMPTY_TAG),
+            )
+        }
         return
     }
 
@@ -79,22 +90,13 @@ internal fun ContactListContent(
     ) {
         if (!searchActive) {
             item(key = "requests_action") {
-                ContactActionItem(
-                    iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.UserPlus),
-                    label = stringResource(sharedR.string.contacts_section_requests),
-                    badgeCount = state.incomingRequestCount,
-                    testTag = CONTACT_LIST_REQUESTS_ACTION_TAG,
+                RequestsActionItem(
+                    incomingRequestCount = state.incomingRequestCount,
                     onClick = onRequestsClick,
                 )
             }
             item(key = "groups_action") {
-                ContactActionItem(
-                    iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.Users),
-                    label = stringResource(sharedR.string.contacts_section_groups),
-                    badgeCount = 0,
-                    testTag = CONTACT_LIST_GROUPS_ACTION_TAG,
-                    onClick = onGroupsClick,
-                )
+                GroupsActionItem(onClick = onGroupsClick)
             }
 
             if (state.recentlyAddedContacts.isNotEmpty()) {
@@ -134,6 +136,28 @@ internal fun ContactListContent(
             }
         }
     }
+}
+
+@Composable
+private fun RequestsActionItem(incomingRequestCount: Int, onClick: () -> Unit) {
+    ContactActionItem(
+        iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.UserPlus),
+        label = stringResource(sharedR.string.contacts_section_requests),
+        badgeCount = incomingRequestCount,
+        testTag = CONTACT_LIST_REQUESTS_ACTION_TAG,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun GroupsActionItem(onClick: () -> Unit) {
+    ContactActionItem(
+        iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.Users),
+        label = stringResource(sharedR.string.contacts_section_groups),
+        badgeCount = 0,
+        testTag = CONTACT_LIST_GROUPS_ACTION_TAG,
+        onClick = onClick,
+    )
 }
 
 /**

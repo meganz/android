@@ -2,6 +2,7 @@ package mega.privacy.android.feature.contact.list.view
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.navigation3.runtime.NavKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.consumed
@@ -30,6 +32,8 @@ import kotlinx.collections.immutable.toImmutableList
 import mega.android.core.ui.components.contact.state.ContactItemStatus
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.feature.contact.list.model.ContactListUiState
+import mega.privacy.android.navigation.contract.state.LocalTopLevelNavKeyClass
+import mega.privacy.android.navigation.destination.ContactsNavKey
 import mega.privacy.android.shared.contact.model.AvatarData
 import mega.privacy.android.shared.contact.model.ContactItemUiState
 import mega.privacy.mobile.analytics.event.AddContactFABEvent
@@ -39,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import kotlin.reflect.KClass
 
 @RunWith(AndroidJUnit4::class)
 class ContactListScreenTest {
@@ -172,6 +177,35 @@ class ContactListScreenTest {
     }
 
     @Test
+    fun `test that requests and groups actions are displayed when there are no contacts`() {
+        setScreen(dataState(contacts = emptyMap(), incomingRequestCount = 1))
+
+        composeTestRule.onNodeWithTag(CONTACT_LIST_REQUESTS_ACTION_TAG).assertIsDisplayed()
+        composeTestRule
+            .onNodeWithTag("$CONTACT_LIST_REQUESTS_ACTION_TAG:badge", useUnmergedTree = true)
+            .assertExists()
+        composeTestRule.onNodeWithTag(CONTACT_LIST_GROUPS_ACTION_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that requests action click invokes onRequestsClick when there are no contacts`() {
+        var clicked = false
+        setScreen(dataState(contacts = emptyMap()), onRequestsClick = { clicked = true })
+
+        composeTestRule.onNodeWithTag(CONTACT_LIST_REQUESTS_ACTION_TAG).performClick()
+        assert(clicked)
+    }
+
+    @Test
+    fun `test that groups action click invokes onGroupsClick when there are no contacts`() {
+        var clicked = false
+        setScreen(dataState(contacts = emptyMap()), onGroupsClick = { clicked = true })
+
+        composeTestRule.onNodeWithTag(CONTACT_LIST_GROUPS_ACTION_TAG).performClick()
+        assert(clicked)
+    }
+
+    @Test
     fun `test that bottom sheet appears when more is tapped on a contact`() {
         val contacts = mapOf("A" to listOf(contact(1L, "Alice", email = "a@test.com")))
         setScreen(dataState(contacts = contacts))
@@ -279,9 +313,38 @@ class ContactListScreenTest {
 
     @Test
     fun `test that search action toggles into search mode`() {
-        setScreen(dataState())
+        setScreenInNavigationBar(topLevelNavKeyClass = ContactsNavKey::class)
         composeTestRule.onNode(searchActionMatcher).performClick()
-        composeTestRule.onNodeWithContentDescription("Navigation Icon").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(NAVIGATION_ICON_DESCRIPTION).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that no back button is shown when contacts is the navigation bar destination`() {
+        setScreenInNavigationBar(topLevelNavKeyClass = ContactsNavKey::class)
+
+        composeTestRule.onNodeWithContentDescription(NAVIGATION_ICON_DESCRIPTION)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that back button invokes onBackClick when another section is the navigation bar destination`() {
+        var backClicked = false
+        setScreenInNavigationBar(
+            topLevelNavKeyClass = OtherSectionNavKey::class,
+            onBackClick = { backClicked = true },
+        )
+
+        composeTestRule.onNodeWithContentDescription(NAVIGATION_ICON_DESCRIPTION).performClick()
+
+        assertThat(backClicked).isTrue()
+    }
+
+    @Test
+    fun `test that a back button is shown when hosted outside the main navigation display`() {
+        setScreenInNavigationBar(topLevelNavKeyClass = null)
+
+        composeTestRule.onNodeWithContentDescription(NAVIGATION_ICON_DESCRIPTION)
+            .assertIsDisplayed()
     }
 
     @Test
@@ -334,6 +397,19 @@ class ContactListScreenTest {
         }
     }
 
+    private object OtherSectionNavKey : NavKey
+
+    private fun setScreenInNavigationBar(
+        topLevelNavKeyClass: KClass<out NavKey>?,
+        onBackClick: () -> Unit = {},
+    ) {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalTopLevelNavKeyClass provides topLevelNavKeyClass) {
+                ContactListScreenUnderTest(state = dataState(), onBackClick = onBackClick)
+            }
+        }
+    }
+
     private fun setRestorableScreen(
         state: ContactListUiState,
         onRemoveContact: (String) -> Unit = {},
@@ -356,6 +432,7 @@ class ContactListScreenTest {
         onSendFileToContact: (String) -> Unit = {},
         onShareContact: (String, Long) -> Unit = { _, _ -> },
         onRemoveContact: (String) -> Unit = {},
+        onBackClick: () -> Unit = {},
     ) {
         ContactListScreen(
             state = state,
@@ -374,6 +451,7 @@ class ContactListScreenTest {
             onMessageEventConsumed = {},
             onNavigateToChat = {},
             onStartCallTriggered = {},
+            onBackClick = onBackClick,
         )
     }
 
@@ -408,3 +486,5 @@ class ContactListScreenTest {
         email = email,
     )
 }
+
+private const val NAVIGATION_ICON_DESCRIPTION = "Navigation Icon"
