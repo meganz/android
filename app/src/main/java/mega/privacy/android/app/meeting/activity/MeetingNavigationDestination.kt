@@ -128,7 +128,6 @@ fun EntryProviderScope<NavKey>.legacyMeetingScreen(
                         val chatMgmt = chatManagement.get()
                         if (meetingInfo.answer) {
                             setChatVideoInDeviceUseCase.get().invoke()
-                            chatMgmt.removeJoiningCallChatId(key.chatId)
                             rtcAudioManagerGateway.get().stopIncomingCallAlert(key.chatId)
                             CallUtil.clearIncomingCallNotification(meetingInfo.callId)
                         }

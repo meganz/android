@@ -313,7 +313,6 @@ class ChatTabsViewModel @Inject constructor(
                                         audio = true
                                     )?.takeIf { it.chatId != megaChatApiGateway.getChatInvalidHandle() }
                                         ?.let { call ->
-                                            chatManagement.removeJoiningCallChatId(chatId)
                                             rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
                                             CallUtil.clearIncomingCallNotification(call.callId)
                                             openCurrentCall(call, enablePasscode)

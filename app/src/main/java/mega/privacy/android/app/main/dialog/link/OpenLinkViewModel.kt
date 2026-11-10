@@ -239,8 +239,6 @@ internal class OpenLinkViewModel @AssistedInject constructor(
      * @param chatId    Chat Id.
      */
     private fun answerCall(chatId: Long) {
-        chatManagement.addJoiningCallChatId(chatId)
-
         applicationScope.launch {
             Timber.d("Answer call")
             runCatching {
@@ -248,7 +246,6 @@ internal class OpenLinkViewModel @AssistedInject constructor(
                 answerChatCallUseCase(chatId = chatId, video = false, audio = true)
             }.onSuccess { call ->
                 call?.apply {
-                    chatManagement.removeJoiningCallChatId(chatId)
                     rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
                     CallUtil.clearIncomingCallNotification(callId)
                     openCall(call = call)

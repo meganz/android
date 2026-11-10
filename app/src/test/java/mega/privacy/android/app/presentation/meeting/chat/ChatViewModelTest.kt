@@ -2246,9 +2246,7 @@ internal class ChatViewModelTest {
         }
 
         underTest.onAnswerCall()
-        verify(chatManagement).addJoiningCallChatId(chatId)
-        verify(chatManagement).removeJoiningCallChatId(chatId)
-        verifyNoMoreInteractions(chatManagement)
+        verifyNoInteractions(chatManagement)
 
         if (success) {
             verify(rtcAudioManagerGateway).stopIncomingCallAlert(chatId)

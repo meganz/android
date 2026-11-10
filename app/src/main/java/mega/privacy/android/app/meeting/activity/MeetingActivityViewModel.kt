@@ -1889,18 +1889,7 @@ class MeetingActivityViewModel @Inject constructor(
                     return@launch
                 }
 
-                CallUtil.amIParticipatingInThisMeeting(chatId) -> {
-                    Timber.d("Already participating in this call")
-                    return@launch
-                }
-
-                chatManagement.isAlreadyJoiningCall(chatId) -> {
-                    Timber.d("The call has been answered")
-                    return@launch
-                }
-
                 else -> {
-                    chatManagement.addJoiningCallChatId(chatId)
                     setChatVideoInDeviceUseCase()
                     runCatching {
                         answerChatCallUseCase(
@@ -1909,7 +1898,6 @@ class MeetingActivityViewModel @Inject constructor(
                             audio = enableAudio
                         )
                     }.onSuccess { chatCall ->
-                        chatManagement.removeJoiningCallChatId(chatId)
                         rtcAudioManagerController.stopIncomingCallAlert(chatId)
                         if (chatCall == null) {
                             finishMeetingActivity()

@@ -94,9 +94,6 @@ class ChatManagement @Inject constructor(
     // List of chat ids to control if a chat is already leaving.
     private val leavingChatIds: MutableList<Long> = mutableListOf()
 
-    // List of chats ids to control if I'm trying to join the call
-    private val joiningCallChatIds: MutableList<Long> = mutableListOf()
-
     // List of chats with speaker activated in the call
     private val hashMapSpeaker = HashMap<Long, Boolean>()
 
@@ -191,30 +188,6 @@ class ChatManagement @Inject constructor(
      * @return True if there is already leaving the chat or false otherwise
      */
     fun isAlreadyLeaving(leaveChatId: Long) = leavingChatIds.contains(leaveChatId)
-
-    /**
-     * Add joining call chat ID
-     *
-     * @param joiningCallChatId The joining call chat ID
-     */
-    fun addJoiningCallChatId(joiningCallChatId: Long) = joiningCallChatIds.add(joiningCallChatId)
-
-    /**
-     * Remove joining call chat ID
-     *
-     * @param joiningCallChatId The joining call chat ID
-     */
-    fun removeJoiningCallChatId(joiningCallChatId: Long) =
-        joiningCallChatIds.remove(joiningCallChatId)
-
-    /**
-     * Check if there is already joining to a call
-     *
-     * @param joiningCallChatId The call chat ID to check
-     * @return True if there is already joining to the call or false otherwise
-     */
-    fun isAlreadyJoiningCall(joiningCallChatId: Long) =
-        joiningCallChatIds.contains(joiningCallChatId)
 
     /**
      * Get speaker status

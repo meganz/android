@@ -2,10 +2,15 @@ package mega.privacy.android.data.repository
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mega.privacy.android.data.gateway.AppEventGateway
@@ -42,11 +47,13 @@ import nz.mega.sdk.MegaChatScheduledMeeting
 import nz.mega.sdk.MegaChatScheduledMeetingOccurr
 import nz.mega.sdk.MegaChatScheduledMeetingOccurrList
 import nz.mega.sdk.MegaHandleList
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -116,9 +123,12 @@ class CallRepositoryImplTest {
 
     private val appEventGateway = mock<AppEventGateway>()
 
+    private lateinit var applicationScope: CoroutineScope
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        applicationScope = CoroutineScope(SupervisorJob() + testDispatcher)
 
         underTest = CallRepositoryImpl(
             megaChatApiGateway = megaChatApiGateway,
@@ -135,6 +145,7 @@ class CallRepositoryImplTest {
             megaChatPeerListMapper = megaChatPeerListMapper,
             megaHandleListMapper = megaHandleListMapper,
             appEventGateway = appEventGateway,
+            applicationScope = applicationScope,
         )
 
         whenever(megaChatRoom.chatId).thenReturn(chatId)
@@ -142,6 +153,11 @@ class CallRepositoryImplTest {
         whenever(megaChatScheduledMeeting.chatId()).thenReturn(chatId)
         whenever(megaChatCall.callId).thenReturn(callId)
         whenever(megaChatScheduledMeeting.schedId()).thenReturn(schedId)
+    }
+
+    @After
+    fun tearDown() {
+        applicationScope.cancel()
     }
 
     @Test
@@ -284,6 +300,99 @@ class CallRepositoryImplTest {
         verify(chatRequestMapper).invoke(megaChatRequest)
 
         assertThat(result).isEqualTo(chatRequest)
+    }
+
+    @Test
+    fun `test that answerChatCall sends one request and returns its result to all callers when they answer the same chat at the same time`() =
+        runTest {
+            val listeners = captureAnswerChatCallListeners()
+            whenever(chatRequestMapper(megaChatRequest)).thenReturn(chatRequest)
+
+            val first = async { underTest.answerChatCall(chatId, video, audio) }
+            val second = async { underTest.answerChatCall(chatId, !video, !audio) }
+            runCurrent()
+            listeners.single().onRequestFinish(mock(), megaChatRequest, megaChatErrorSuccess)
+
+            assertThat(first.await()).isEqualTo(chatRequest)
+            assertThat(second.await()).isEqualTo(chatRequest)
+            verify(megaChatApiGateway).answerChatCall(eq(chatId), eq(video), eq(audio), any())
+            verify(megaChatApiGateway, never())
+                .answerChatCall(eq(chatId), eq(!video), eq(!audio), any())
+        }
+
+    @Test
+    fun `test that answerChatCall sends one request per chat when different chats are answered at the same time`() =
+        runTest {
+            val otherChatId = chatId + 1
+            val otherMegaChatRequest = mock<MegaChatRequest>()
+            val otherChatRequest = mock<ChatRequest>()
+            val listeners = captureAnswerChatCallListeners()
+            whenever(chatRequestMapper(megaChatRequest)).thenReturn(chatRequest)
+            whenever(chatRequestMapper(otherMegaChatRequest)).thenReturn(otherChatRequest)
+
+            val first = async { underTest.answerChatCall(chatId, video, audio) }
+            val second = async { underTest.answerChatCall(otherChatId, video, audio) }
+            runCurrent()
+            assertThat(listeners).hasSize(2)
+            listeners[0].onRequestFinish(mock(), megaChatRequest, megaChatErrorSuccess)
+            listeners[1].onRequestFinish(mock(), otherMegaChatRequest, megaChatErrorSuccess)
+
+            assertThat(first.await()).isEqualTo(chatRequest)
+            assertThat(second.await()).isEqualTo(otherChatRequest)
+            verify(megaChatApiGateway).answerChatCall(eq(chatId), any(), any(), any())
+            verify(megaChatApiGateway).answerChatCall(eq(otherChatId), any(), any(), any())
+        }
+
+    @Test
+    fun `test that answerChatCall fails for all callers and a later answer sends a new request when the request fails`() =
+        runTest {
+            val megaChatErrorFailure = mock<MegaChatError> {
+                on { errorCode }.thenReturn(MegaChatError.ERROR_ACCESS)
+            }
+            val listeners = captureAnswerChatCallListeners()
+            whenever(chatRequestMapper(megaChatRequest)).thenReturn(chatRequest)
+
+            val first = async { runCatching { underTest.answerChatCall(chatId, video, audio) } }
+            val second = async { runCatching { underTest.answerChatCall(chatId, video, audio) } }
+            runCurrent()
+            listeners.single().onRequestFinish(mock(), megaChatRequest, megaChatErrorFailure)
+
+            assertThat(first.await().isFailure).isTrue()
+            assertThat(second.await().isFailure).isTrue()
+
+            val retry = async { underTest.answerChatCall(chatId, video, audio) }
+            runCurrent()
+            assertThat(listeners).hasSize(2)
+            listeners[1].onRequestFinish(mock(), megaChatRequest, megaChatErrorSuccess)
+
+            assertThat(retry.await()).isEqualTo(chatRequest)
+            verify(megaChatApiGateway, times(2)).answerChatCall(eq(chatId), any(), any(), any())
+        }
+
+    @Test
+    fun `test that answerChatCall returns the result to the other caller when the first caller is cancelled`() =
+        runTest {
+            val listeners = captureAnswerChatCallListeners()
+            whenever(chatRequestMapper(megaChatRequest)).thenReturn(chatRequest)
+
+            val first = async { underTest.answerChatCall(chatId, video, audio) }
+            val second = async { underTest.answerChatCall(chatId, video, audio) }
+            runCurrent()
+            first.cancel()
+            runCurrent()
+            listeners.single().onRequestFinish(mock(), megaChatRequest, megaChatErrorSuccess)
+
+            assertThat(second.await()).isEqualTo(chatRequest)
+            assertThat(first.isCancelled).isTrue()
+            verify(megaChatApiGateway).answerChatCall(eq(chatId), any(), any(), any())
+        }
+
+    private fun captureAnswerChatCallListeners(): List<OptionalMegaChatRequestListenerInterface> {
+        val listeners = mutableListOf<OptionalMegaChatRequestListenerInterface>()
+        whenever(megaChatApiGateway.answerChatCall(any(), any(), any(), any())).thenAnswer {
+            listeners.add(it.arguments[3] as OptionalMegaChatRequestListenerInterface)
+        }
+        return listeners
     }
 
     @Test

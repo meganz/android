@@ -100,6 +100,10 @@ interface CallRepository {
     /**
      * Answers call.
      *
+     * Only one answer per chat is sent at a time. A caller that asks to answer a call while an
+     * answer for the same chat is in progress gets the result of that answer, and its
+     * [enabledVideo] and [enabledAudio] values are not used.
+     *
      * @param chatId            The Chat id.
      * @param enabledVideo      True for audio-video call, false for audio call
      * @param enabledAudio      True for answering a call with audio (mute disabled)

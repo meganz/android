@@ -1147,18 +1147,15 @@ class ChatViewModel @Inject constructor(
     fun onAnswerCall() {
         setUsersCallLimitReminder(enabled = true)
         viewModelScope.launch {
-            chatManagement.addJoiningCallChatId(chatId)
             runCatching {
                 answerChatCallUseCase(chatId = chatId, video = false, audio = true)
             }.onSuccess { call ->
                 call?.apply {
-                    chatManagement.removeJoiningCallChatId(chatId)
                     rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
                     _state.update { state -> state.copy(isStartingCall = true) }
                 }
             }.onFailure {
                 Timber.w("Exception answering call: $it")
-                chatManagement.removeJoiningCallChatId(chatId)
             }
         }
     }

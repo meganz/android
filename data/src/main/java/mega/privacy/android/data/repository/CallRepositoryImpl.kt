@@ -1,6 +1,10 @@
 package mega.privacy.android.data.repository
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +16,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.extensions.getChatRequestListener
 import mega.privacy.android.data.gateway.AppEventGateway
@@ -41,6 +47,7 @@ import mega.privacy.android.domain.entity.chat.ChatScheduledRules
 import mega.privacy.android.domain.entity.chat.ChatVideoUpdate
 import mega.privacy.android.domain.entity.meeting.FakeIncomingCallState
 import mega.privacy.android.domain.entity.meeting.ResultOccurrenceUpdate
+import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.CallRepository
 import timber.log.Timber
@@ -64,6 +71,9 @@ import javax.inject.Singleton
  * @property megaChatPeerListMapper                 [MegaChatPeerListMapper]
  * @property appEventGateway                        [AppEventGateway]
  * @property dispatcher                             [CoroutineDispatcher]
+ * @property applicationScope                       [CoroutineScope] that runs call answers, so that
+ *                                                  a cancelled caller does not cancel an answer
+ *                                                  that other callers wait for
  */
 @Singleton
 internal class CallRepositoryImpl @Inject constructor(
@@ -81,11 +91,14 @@ internal class CallRepositoryImpl @Inject constructor(
     private val megaChatPeerListMapper: MegaChatPeerListMapper,
     private val appEventGateway: AppEventGateway,
     @IoDispatcher private val dispatcher: CoroutineDispatcher,
+    @ApplicationScope private val applicationScope: CoroutineScope,
 ) : CallRepository {
 
     private val fakeIncomingCalls = ConcurrentHashMap<Long, FakeIncomingCallState>()
     private val fakeIncomingCallsFlow = MutableSharedFlow<Map<Long, FakeIncomingCallState>>()
     private val hangingCallIds = ConcurrentHashMap.newKeySet<Long>()
+    private val answerChatCallMutex = Mutex()
+    private val answerChatCallRequests = mutableMapOf<Long, Deferred<ChatRequest>>()
 
     private val monitorCallRecordingConsentEvent: MutableStateFlow<CallRecordingConsentStatus> =
         MutableStateFlow(CallRecordingConsentStatus.None)
@@ -194,20 +207,36 @@ internal class CallRepositoryImpl @Inject constructor(
         chatId: Long,
         enabledVideo: Boolean,
         enabledAudio: Boolean,
-    ): ChatRequest = withContext(dispatcher) {
-        suspendCancellableCoroutine { continuation ->
-            val callback = continuation.getChatRequestListener(
-                methodName = "answerChatCall",
-                chatRequestMapper::invoke
-            )
-
-            megaChatApiGateway.answerChatCall(
-                chatId,
-                enabledVideo,
-                enabledAudio,
-                callback
-            )
+    ): ChatRequest = answerChatCallMutex.withLock {
+        answerChatCallRequests.getOrPut(chatId) {
+            applicationScope.async(dispatcher) {
+                try {
+                    sendAnswerChatCall(chatId, enabledVideo, enabledAudio)
+                } finally {
+                    withContext(NonCancellable) {
+                        answerChatCallMutex.withLock { answerChatCallRequests.remove(chatId) }
+                    }
+                }
+            }
         }
+    }.await()
+
+    private suspend fun sendAnswerChatCall(
+        chatId: Long,
+        enabledVideo: Boolean,
+        enabledAudio: Boolean,
+    ): ChatRequest = suspendCancellableCoroutine { continuation ->
+        val callback = continuation.getChatRequestListener(
+            methodName = "answerChatCall",
+            chatRequestMapper::invoke
+        )
+
+        megaChatApiGateway.answerChatCall(
+            chatId,
+            enabledVideo,
+            enabledAudio,
+            callback
+        )
     }
 
     override suspend fun hangChatCall(
