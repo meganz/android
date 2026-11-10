@@ -48,7 +48,6 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.core.nodecomponents.action.SingleNodeActionHandler
 import mega.privacy.android.core.nodecomponents.components.selectionmode.SelectionModeBottomBar
 import mega.privacy.android.core.sharedcomponents.button.rememberDebouncedCallback
-import mega.privacy.android.core.sharedcomponents.externalfile.ExternalFileBottomBar
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfPageIndicator
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerContent
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerErrorContent
@@ -74,7 +73,8 @@ import mega.privacy.android.shared.search.presentation.component.SearchTopAppBar
  * @param onDismissPasswordDialog Callback to dismiss the password dialog
  * @param onPasswordInputChanged Callback when the user edits the password input field
  * @param onRetry Callback to retry loading
- * @param onUploadToCloudDrive Callback to upload file to cloud drive
+ * @param onUploadToCloudDrive Callback to upload an externally-opened file to Cloud Drive. Shown as
+ *  the Save to MEGA action in the top bar for external files only.
  * @param onActivateSearch Callback to activate search mode
  * @param onDeactivateSearch Callback to deactivate search mode
  * @param onSearchQueryChanged Callback when search query changes
@@ -258,6 +258,7 @@ internal fun PdfViewerScreen(
                             onOpenNodeOptions = onMoreClicked,
                             showMoreAction = !uiState.isExternalFile && !uiState.isFromZip,
                             showActions = isDocumentReady,
+                            onSaveToMega = onUploadToCloudDrive.takeIf { uiState.isExternalFile },
                             onShare = guardedShare,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -265,26 +266,16 @@ internal fun PdfViewerScreen(
                 }
             },
             bottomBar = {
-                if (uiState.isExternalFile && !searchState.isSearchActive) {
-                    AnimatedVisibility(
-                        visible = chromeVisible,
-                        enter = slideInVertically { it } + fadeIn(),
-                        exit = slideOutVertically { it } + fadeOut(),
-                    ) {
-                        ExternalFileBottomBar(onUploadToCloudDrive = onUploadToCloudDrive)
-                    }
-                } else {
-                    AnimatedVisibility(
-                        visible = chromeVisible,
-                        enter = slideInVertically { it } + fadeIn(),
-                        exit = slideOutVertically { it } + fadeOut(),
-                    ) {
-                        SelectionModeBottomBar(
-                            visible = showFloatingToolbar,
-                            actions = bottomBarActions,
-                            onActionPressed = debouncedNodeAction,
-                        )
-                    }
+                AnimatedVisibility(
+                    visible = chromeVisible,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    SelectionModeBottomBar(
+                        visible = showFloatingToolbar,
+                        actions = bottomBarActions,
+                        onActionPressed = debouncedNodeAction,
+                    )
                 }
             },
             // The viewer is immersive, so it must not show the top banner (for example, the

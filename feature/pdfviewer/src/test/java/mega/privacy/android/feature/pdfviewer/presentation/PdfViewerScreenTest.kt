@@ -33,9 +33,11 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.feature.pdfviewer.presentation.components.PDF_PAGE_INDICATOR_TAG
 import mega.privacy.android.feature.pdfviewer.presentation.components.PDF_VIEWER_ERROR_CONTENT_TAG
 import mega.privacy.android.feature.pdfviewer.presentation.components.PDF_VIEWER_PASSWORD_DIALOG_TAG
+import mega.privacy.android.feature.pdfviewer.presentation.components.PdfSaveToMegaAction
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfShareAction
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerSource
+import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Before
 import org.junit.Rule
@@ -504,25 +506,64 @@ class PdfViewerScreenTest {
         verify(onPasswordInputChanged).invoke()
     }
 
-    @Test
-    fun `test that onUploadToCloudDrive is invoked when upload button is clicked for external file`() {
-        setContent(
-            defaultState(
-                source = PdfViewerSource.ExternalFile(
-                    contentUri = "content://external/sample.pdf",
-                    fileName = "sample.pdf",
-                ),
-                isExternalFile = true,
-                totalPages = 1,
-            ),
-        )
+    // region top bar save to MEGA
+    private val saveToMegaTag = PdfSaveToMegaAction.testTag
 
-        val uploadLabel =
-            composeTestRule.activity.getString(sharedR.string.photos_save_to_cloud_drive_button_text)
-        composeTestRule.onNodeWithText(uploadLabel).performClick()
+    private fun externalFileState() = defaultState(
+        source = PdfViewerSource.ExternalFile(
+            contentUri = "content://external/sample.pdf",
+            fileName = "sample.pdf",
+        ),
+        isExternalFile = true,
+        totalPages = 1,
+    )
+
+    @Test
+    fun `test that onUploadToCloudDrive is invoked when the save to MEGA action is clicked for an external file`() {
+        setContent(externalFileState())
+
+        composeTestRule.onNodeWithTag(saveToMegaTag).performClick()
 
         verify(onUploadToCloudDrive).invoke()
     }
+
+    @Test
+    fun `test that save to MEGA action is not displayed when the file is not external`() {
+        setContent(defaultState())
+
+        composeTestRule.onNodeWithTag(saveToMegaTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that save to MEGA action is not displayed while an external file is loading`() {
+        setContent(externalFileState().copy(isLoading = true))
+
+        composeTestRule.onNodeWithTag(saveToMegaTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that save to cloud drive bottom button is not displayed for an external file`() {
+        setContent(externalFileState())
+
+        val uploadLabel =
+            composeTestRule.activity.getString(sharedR.string.photos_save_to_cloud_drive_button_text)
+        composeTestRule.onNodeWithText(uploadLabel).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that top bar shows search then save to MEGA then share for an external file`() {
+        setContent(uiState = externalFileState(), onShare = {})
+
+        val searchX = composeTestRule.onNodeWithTag(CommonMenuAction.Search.testTag)
+            .fetchSemanticsNode().boundsInRoot.left
+        val saveX = composeTestRule.onNodeWithTag(saveToMegaTag)
+            .fetchSemanticsNode().boundsInRoot.left
+        val shareX = composeTestRule.onNodeWithTag(PdfShareAction.testTag)
+            .fetchSemanticsNode().boundsInRoot.left
+
+        assertThat(listOf(searchX, saveX, shareX)).isInStrictOrder()
+    }
+    // endregion top bar save to MEGA
 
     // region floating bottom toolbar
     private val downloadAction = DownloadMenuAction()

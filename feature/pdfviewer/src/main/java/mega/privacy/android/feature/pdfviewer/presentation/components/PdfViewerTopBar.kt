@@ -20,7 +20,8 @@ import mega.privacy.android.navigation.contract.menu.CommonMenuAction
  * @param showMoreAction Whether to show the More (node options) button. False for external files.
  * @param showActions Whether to show the Search/More actions. False while the PDF is still loading.
  * @param modifier Modifier for the composable
- * @param showMoreAction Whether to show the More (node options) button. False for external files.
+ * @param onSaveToMega Callback to save the PDF to MEGA. Null hides the Save to MEGA action.
+ *  Only set for externally-opened PDFs.
  * @param onShare Callback to share the PDF. Null hides the Share action. Shares the public link
  *  for file links and the file itself for externally-opened PDFs (decided by the caller).
  */
@@ -33,6 +34,7 @@ internal fun PdfViewerTopBar(
     modifier: Modifier = Modifier,
     showMoreAction: Boolean = true,
     showActions: Boolean = true,
+    onSaveToMega: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
 ) {
     MegaTopAppBar(
@@ -42,6 +44,9 @@ internal fun PdfViewerTopBar(
         actions = buildList {
             if (showActions) {
                 add(MenuActionWithClick(CommonMenuAction.Search) { onSearch() })
+                if (onSaveToMega != null) {
+                    add(MenuActionWithClick(PdfSaveToMegaAction) { onSaveToMega() })
+                }
                 if (onShare != null) {
                     add(MenuActionWithClick(PdfShareAction) { onShare() })
                 }
@@ -62,6 +67,22 @@ private fun PreviewPdfViewerTopBar() {
             onBack = {},
             onSearch = {},
             onOpenNodeOptions = {}
+        )
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun PreviewPdfViewerTopBarExternalFile() {
+    AndroidThemeForPreviews {
+        PdfViewerTopBar(
+            title = "Document.pdf",
+            onBack = {},
+            onSearch = {},
+            onOpenNodeOptions = {},
+            showMoreAction = false,
+            onSaveToMega = {},
+            onShare = {},
         )
     }
 }
