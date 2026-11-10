@@ -73,7 +73,7 @@ class RecentActionBucketMapperTest {
             handleIncoming = "",
         )
         whenever(
-            nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull())
+            nodeMapper(any(), any(), any(), anyOrNull(), anyOrNull(), any())
         ).thenReturn(mock<FileNode>())
 
         underTest.invoke(
@@ -88,6 +88,7 @@ class RecentActionBucketMapperTest {
             requireSerializedData = any(),
             offline = eq(offline),
             syncedNodeIds = anyOrNull(),
+            excludeSensitives = any(),
         )
         verify(nodeMapper).invoke(
             megaNode = eq(notSavedNode),
@@ -95,6 +96,7 @@ class RecentActionBucketMapperTest {
             requireSerializedData = any(),
             offline = isNull(),
             syncedNodeIds = anyOrNull(),
+            excludeSensitives = any(),
         )
     }
 }
