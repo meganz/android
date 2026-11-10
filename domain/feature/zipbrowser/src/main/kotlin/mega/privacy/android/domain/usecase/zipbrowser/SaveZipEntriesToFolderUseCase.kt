@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
 import mega.privacy.android.domain.entity.zipbrowser.ZipBatchExtractionState
+import mega.privacy.android.domain.entity.zipbrowser.ZipBatchPasswordRequest
 import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.repository.ZipArchiveRepository
 import java.io.File
@@ -32,6 +33,8 @@ class SaveZipEntriesToFolderUseCase @Inject constructor(
      * @param destination where to copy to: a folder path, a file uri or a document tree uri
      * @param intoFolderNamed when set, everything goes into a new folder of this name inside
      * [destination] rather than straight into it, as extracting a whole archive does
+     * @param passwordRequest asks for the password when an entry needs one, null to record such an
+     * entry as failed
      */
     operator fun invoke(
         archivePath: String,
@@ -39,6 +42,7 @@ class SaveZipEntriesToFolderUseCase @Inject constructor(
         destination: UriPath,
         password: CharArray? = null,
         intoFolderNamed: String? = null,
+        passwordRequest: ZipBatchPasswordRequest? = null,
     ): Flow<ZipBatchExtractionState> = flow {
         val (index, files) = prepareZipBatch(zipArchiveRepository, archivePath, entryPaths)
             ?: return@flow
@@ -59,9 +63,11 @@ class SaveZipEntriesToFolderUseCase @Inject constructor(
         try {
             val outcome = runZipBatch(
                 files = files,
-                extract = { entry ->
+                password = password,
+                passwordRequest = passwordRequest,
+                extract = { entry, entryPassword ->
                     zipArchiveRepository.extractEntryToFolder(
-                        archivePath, entry.path, stagingPath, password,
+                        archivePath, entry.path, stagingPath, entryPassword,
                     )
                 },
                 deliver = { entry, extractedPath ->

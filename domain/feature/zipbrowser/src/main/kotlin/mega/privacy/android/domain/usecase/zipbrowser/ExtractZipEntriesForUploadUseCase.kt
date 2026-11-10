@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import mega.privacy.android.domain.entity.zipbrowser.ZipBatchExtractionState
+import mega.privacy.android.domain.entity.zipbrowser.ZipBatchPasswordRequest
 import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.repository.ZipArchiveRepository
 import java.io.File
@@ -28,12 +29,15 @@ class ExtractZipEntriesForUploadUseCase @Inject constructor(
      * @param entryPaths the selected entries; a folder stands for everything below it
      * @param intoFolderNamed when set, everything is put inside one folder of this name, which is
      * then the only root, as extracting a whole archive does
+     * @param passwordRequest asks for the password when an entry needs one, null to record such an
+     * entry as failed
      */
     operator fun invoke(
         archivePath: String,
         entryPaths: List<String>,
         password: CharArray? = null,
         intoFolderNamed: String? = null,
+        passwordRequest: ZipBatchPasswordRequest? = null,
     ): Flow<ZipBatchExtractionState> = flow {
         val (index, files) = prepareZipBatch(zipArchiveRepository, archivePath, entryPaths)
             ?: return@flow
@@ -53,9 +57,11 @@ class ExtractZipEntriesForUploadUseCase @Inject constructor(
         val outcome = try {
             runZipBatch(
                 files = files,
-                extract = { entry ->
+                password = password,
+                passwordRequest = passwordRequest,
+                extract = { entry, entryPassword ->
                     zipArchiveRepository.extractEntryToFolder(
-                        archivePath, entry.path, outputFolder.path, password,
+                        archivePath, entry.path, outputFolder.path, entryPassword,
                     )
                 },
                 deliver = { _, extractedPath -> extractedPath },

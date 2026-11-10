@@ -30,7 +30,11 @@ class ExtractZipEntriesUseCase @Inject constructor(
 
         val outcome = runZipBatch(
             files = files,
-            extract = { entry -> zipArchiveRepository.extractEntry(archivePath, entry.path, password) },
+            password = password,
+            passwordRequest = null,
+            extract = { entry, entryPassword ->
+                zipArchiveRepository.extractEntry(archivePath, entry.path, entryPassword)
+            },
             deliver = { _, extractedPath -> extractedPath },
         ) ?: return@flow
 

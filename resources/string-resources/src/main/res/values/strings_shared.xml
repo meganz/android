@@ -5007,4 +5007,20 @@
     <string name="zip_browser_preview_damaged_dialog_message">“%1$s” is damaged and can’t be opened. If someone else sent you this zip file, ask them to send a new copy.</string>
     <!-- Announced by a screen reader while an archive entry is being prepared for preview. -->
     <string name="zip_browser_preparing_preview">Preparing preview</string>
+    <!-- Snackbar shown when the user taps a file inside a zip file and that one file could not be extracted to be opened, while the rest of the zip file is fine. -->
+    <string name="zip_browser_error_entry_failed_title">Can’t open this file</string>
+    <!-- Snackbar shown when the user taps a file inside a zip file whose name could not be decoded. -->
+    <string name="zip_browser_error_unreadable_name">Can’t open this file because its name can’t be read</string>
+    <!-- Snackbar shown after files from a zip file were saved into a folder on the device. %1$d is how many files or folders were saved, %2$s is the name of the folder they were saved into. -->
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">Downloaded %1$d item to “%2$s”</item>
+        <item quantity="other">Downloaded %1$d items to “%2$s”</item>
+    </plurals>
+    <!-- Snackbar shown after taking files out of a zip file when some of them could not be extracted. %1$d is how many files or folders failed. -->
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">%1$d item couldn’t be extracted</item>
+        <item quantity="other">%1$d items couldn’t be extracted</item>
+    </plurals>
+    <!-- Snackbar shown when taking files out of a zip file stopped because the internet connection was lost. -->
+    <string name="zip_browser_extract_stopped_offline">Extraction stopped because you’re offline. Check your internet connection and try again.</string>
 </resources>

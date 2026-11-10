@@ -23,6 +23,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.File
@@ -153,6 +154,81 @@ class ExtractZipEntriesForUploadUseCaseTest {
         assertThat(finished.rootPaths).containsExactly(File(staging, "notes.txt").path)
     }
 
+    @Test
+    fun `test that invoke keeps the extracted files and the structure when a password is given during the batch`() =
+        runTest {
+            stubIndex(
+                entry(0, "photos", isDirectory = true),
+                entry(1, "photos/plain.jpg"),
+                entry(2, "photos/secret.jpg"),
+            )
+            stubLockedExtraction("photos/secret.jpg")
+            val requests = mutableListOf<Pair<String, ZipArchiveException>>()
+
+            val finished = underTest(
+                archivePath = ARCHIVE,
+                entryPaths = listOf("photos"),
+                passwordRequest = { entryPath, cause ->
+                    requests += entryPath to cause
+                    PASSWORD
+                },
+            ).toList().last() as ZipBatchExtractionState.Finished
+
+            assertThat(requests)
+                .containsExactly("photos/secret.jpg" to ZipArchiveException.PasswordRequired)
+            assertThat(finished.failures).isEmpty()
+            assertThat(finished.extractedPaths).containsExactly(
+                File(staging, "photos/plain.jpg").path,
+                File(staging, "photos/secret.jpg").path,
+            )
+            assertThat(finished.rootPaths).containsExactly(File(staging, "photos").path)
+            verify(zipArchiveRepository, times(1)).extractEntryToFolder(
+                eq(ARCHIVE), eq("photos/plain.jpg"), any(), anyOrNull(),
+            )
+        }
+
+    @Test
+    fun `test that invoke asks again when the archive rejects the password`() = runTest {
+        stubIndex(entry(0, "secret.jpg"))
+        stubLockedExtraction("secret.jpg")
+        val causes = mutableListOf<ZipArchiveException>()
+        val wrong = "wrong".toCharArray()
+
+        underTest(
+            archivePath = ARCHIVE,
+            entryPaths = listOf("secret.jpg"),
+            passwordRequest = { _, cause ->
+                causes += cause
+                if (causes.size == 1) wrong else PASSWORD
+            },
+        ).toList()
+
+        assertThat(causes).containsExactly(
+            ZipArchiveException.PasswordRequired,
+            ZipArchiveException.WrongPassword,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that invoke stops asking for the password after the request is declined`() =
+        runTest {
+            stubIndex(entry(0, "a.jpg"), entry(1, "b.jpg"))
+            stubLockedExtraction("a.jpg", "b.jpg")
+            var requestCount = 0
+
+            val finished = underTest(
+                archivePath = ARCHIVE,
+                entryPaths = listOf("a.jpg", "b.jpg"),
+                passwordRequest = { _, _ ->
+                    requestCount++
+                    null
+                },
+            ).toList().last() as ZipBatchExtractionState.Finished
+
+            assertThat(requestCount).isEqualTo(1)
+            assertThat(finished.failures.keys).containsExactly("a.jpg", "b.jpg")
+        }
+
     private fun stubExtraction(folder: File) {
         whenever(zipArchiveRepository.extractEntryToFolder(any(), any(), any(), anyOrNull()))
             .doAnswer { invocation ->
@@ -161,6 +237,29 @@ class ExtractZipEntriesForUploadUseCaseTest {
                     writeText("extracted")
                 }
                 flowOf(ZipExtractionState.Completed(target.absolutePath))
+            }
+    }
+
+    private fun stubLockedExtraction(vararg lockedPaths: String) {
+        whenever(zipArchiveRepository.extractEntryToFolder(any(), any(), any(), anyOrNull()))
+            .doAnswer { invocation ->
+                val entryPath = invocation.arguments[1] as String
+                val password = invocation.arguments[3] as CharArray?
+                when {
+                    entryPath in lockedPaths && password == null ->
+                        flowOf(ZipExtractionState.Failed(ZipArchiveException.PasswordRequired))
+
+                    entryPath in lockedPaths && !password.contentEquals(PASSWORD) ->
+                        flowOf(ZipExtractionState.Failed(ZipArchiveException.WrongPassword))
+
+                    else -> {
+                        val target = File(staging, entryPath).apply {
+                            parentFile?.mkdirs()
+                            writeText("extracted")
+                        }
+                        flowOf(ZipExtractionState.Completed(target.path))
+                    }
+                }
             }
     }
 
@@ -188,5 +287,6 @@ class ExtractZipEntriesForUploadUseCaseTest {
 
     private companion object {
         const val ARCHIVE = "/storage/a.zip"
+        val PASSWORD = "123456".toCharArray()
     }
 }

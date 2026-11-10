@@ -250,6 +250,41 @@ class SaveZipEntriesToFolderUseCaseTest {
         assertThat(progress.map { it.bytesDone }).containsExactly(0L, 10L, 10L, 40L).inOrder()
     }
 
+    @Test
+    fun `test that invoke copies the locked file into the same folder when a password is given during the batch`() =
+        runTest {
+            stubIndex(
+                entry(0, "docs", isDirectory = true),
+                entry(1, "docs/plain.txt"),
+                entry(2, "docs/secret.txt"),
+            )
+            whenever(zipArchiveRepository.extractEntryToFolder(any(), any(), any(), anyOrNull()))
+                .doAnswer { invocation ->
+                    val entryPath = invocation.arguments[1] as String
+                    if (entryPath == "docs/secret.txt" && invocation.arguments[3] == null) {
+                        flowOf(ZipExtractionState.Failed(ZipArchiveException.PasswordRequired))
+                    } else {
+                        File(staging, entryPath).apply {
+                            parentFile?.mkdirs()
+                            writeText("extracted")
+                        }
+                        flowOf(ZipExtractionState.Completed(File(staging, entryPath).absolutePath))
+                    }
+                }
+
+            val finished = underTest(
+                archivePath = ARCHIVE,
+                entryPaths = listOf("docs"),
+                destination = destination,
+                passwordRequest = { _, _ -> "123456".toCharArray() },
+            ).toList().last() as ZipBatchExtractionState.Finished
+
+            assertThat(finished.failures).isEmpty()
+            assertThat(finished.extractedPaths)
+                .containsExactly("docs/plain.txt", "docs/secret.txt").inOrder()
+            assertThat(finished.rootPaths).containsExactly("docs")
+        }
+
     private fun stubExtraction() {
         whenever(zipArchiveRepository.extractEntryToFolder(any(), any(), any(), anyOrNull()))
             .doAnswer { invocation ->

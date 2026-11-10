@@ -465,13 +465,16 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
     /**
      * Guards against an entry path that climbs out of the destination, which would otherwise let an
      * archive write anywhere the app can write.
+     *
+     * The target is returned below [destinationRoot] as the caller gave it, not in canonical form,
+     * because callers match the extracted path against the destination path. On Android the cache
+     * folder is `/data/user/0/<package>` and its canonical form is `/data/data/<package>`.
      */
     private fun resolveWithinDestination(destinationRoot: File, entryPath: String): File? {
         val root = destinationRoot.canonicalFile
         val target = File(root, entryPath).canonicalFile
-        return target.takeIf {
-            it.path.startsWith(root.path + File.separator)
-        }
+        if (!target.path.startsWith(root.path + File.separator)) return null
+        return File(destinationRoot.absoluteFile, target.relativeTo(root).path)
     }
 
     private fun allocateBytesFor(destinationRoot: File, bytes: Long): Long {

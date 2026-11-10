@@ -36,6 +36,7 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import java.io.File
+import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -255,12 +256,26 @@ class ZipArchiveRepositoryImplTest {
         @TempDir dir: File,
     ) = runTest {
         val archive = archive(dir).absolutePath
-        val archiveFolder = File(dir, "archive-folder").apply { mkdirs() }
+        val archiveFolder = linkedFolder(dir, "archive-folder")
         stubMiss(archive, archiveFolder)
 
         underTest.extractEntry(archive, ENTRY).toList()
 
-        verify(zipExtractionCache).prune(setOf(File(archiveFolder, ENTRY).canonicalPath))
+        verify(zipExtractionCache).prune(setOf(File(archiveFolder, ENTRY).absolutePath))
+    }
+
+    @Test
+    fun `test that extractEntryToFolder returns the path below the destination when it is reached through a link`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = archive(dir).absolutePath
+        val destination = linkedFolder(dir, "staging")
+
+        val states = underTest.extractEntryToFolder(archive, ENTRY, destination.path, null).toList()
+
+        assertThat(states.last())
+            .isEqualTo(ZipExtractionState.Completed(File(destination, ENTRY).absolutePath))
+        assertThat(File(destination, ENTRY).readText()).isEqualTo(CONTENT)
     }
 
     @Test
@@ -376,7 +391,7 @@ class ZipArchiveRepositoryImplTest {
             ZipExtractionState.InProgress(CONTENT.length.toLong(), CONTENT.length.toLong())
         )
         assertThat(states.last())
-            .isEqualTo(ZipExtractionState.Completed(File(archiveFolder, ENTRY).canonicalPath))
+            .isEqualTo(ZipExtractionState.Completed(File(archiveFolder, ENTRY).absolutePath))
     }
 
     @Test
@@ -399,6 +414,17 @@ class ZipArchiveRepositoryImplTest {
 
         verify(zipExtractionCache).clearProtected()
         verify(zipExtractionCache, never()).clear()
+    }
+
+    /**
+     * A folder reached through a symbolic link, as the app cache folder is on Android, so its path
+     * differs from its canonical path.
+     */
+    private fun linkedFolder(dir: File, name: String): File {
+        val target = File(dir, "$name-target").apply { mkdirs() }
+        val link = File(dir, name)
+        Files.createSymbolicLink(link.toPath(), target.toPath())
+        return link
     }
 
     private fun stubMiss(archive: String, archiveFolder: File) {

@@ -7,6 +7,7 @@ import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveEntry
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
 import mega.privacy.android.domain.entity.zipbrowser.ZipBatchExtractionState
+import mega.privacy.android.domain.entity.zipbrowser.ZipBatchPasswordRequest
 import mega.privacy.android.domain.entity.zipbrowser.ZipExtractionState
 import mega.privacy.android.domain.repository.ZipArchiveRepository
 
@@ -64,14 +65,22 @@ internal suspend fun FlowCollector<ZipBatchExtractionState>.prepareZipBatch(
  * not come out at the end. Losing the connection to a cloud archive is different: every file left
  * would fail the same way, so the batch stops there and reports the connection instead.
  *
- * @param extract the progress of taking one file out, ending in Completed or Failed
+ * A file that fails because of the password is extracted again with the password that
+ * [passwordRequest] returns, and the files after it use that password too.
+ *
+ * @param password the password to start with, null when the batch has none
+ * @param passwordRequest asks for a password when a file needs one, null to record such a file as
+ * failed
+ * @param extract the progress of taking one file out with a password, ending in Completed or Failed
  * @param deliver takes an extracted file to where it is going and returns where it ended up;
  * throwing records the file as failed
  * @return null when the batch was stopped, after emitting why
  */
 internal suspend fun FlowCollector<ZipBatchExtractionState>.runZipBatch(
     files: List<ZipArchiveEntry>,
-    extract: (ZipArchiveEntry) -> Flow<ZipExtractionState>,
+    password: CharArray?,
+    passwordRequest: ZipBatchPasswordRequest?,
+    extract: (entry: ZipArchiveEntry, password: CharArray?) -> Flow<ZipExtractionState>,
     deliver: suspend (entry: ZipArchiveEntry, extractedPath: String) -> String,
 ): ZipBatchOutcome? {
     val bytesTotal = files.sumOf { it.size }
@@ -79,6 +88,8 @@ internal suspend fun FlowCollector<ZipBatchExtractionState>.runZipBatch(
     val failures = linkedMapOf<String, ZipArchiveException>()
     var bytesDone = 0L
     var lastEmittedBytes = 0L
+    var currentPassword = password
+    var isPasswordDeclined = false
 
     files.forEachIndexed { position, entry ->
         emit(
@@ -88,31 +99,50 @@ internal suspend fun FlowCollector<ZipBatchExtractionState>.runZipBatch(
 
         var extractedPath: String? = null
         var failure: ZipArchiveException? = null
-        try {
-            extract(entry).collect { state ->
-                when (state) {
-                    is ZipExtractionState.InProgress -> {
-                        val current = bytesDone + state.bytesExtracted.coerceIn(0L, entry.size)
-                        // Per-file progress can arrive for every buffer written; one step of the
-                        // whole batch is all a progress bar can show anyway.
-                        if ((current - lastEmittedBytes) * PROGRESS_STEPS >= bytesTotal) {
-                            emit(
-                                ZipBatchExtractionState.InProgress(
-                                    position, files.size, entry.path, current, bytesTotal,
+        var shouldExtract = true
+        while (shouldExtract) {
+            extractedPath = null
+            failure = null
+            try {
+                extract(entry, currentPassword).collect { state ->
+                    when (state) {
+                        is ZipExtractionState.InProgress -> {
+                            val current = bytesDone + state.bytesExtracted.coerceIn(0L, entry.size)
+                            // Per-file progress can arrive for every buffer written; one step of the
+                            // whole batch is all a progress bar can show anyway.
+                            if ((current - lastEmittedBytes) * PROGRESS_STEPS >= bytesTotal) {
+                                emit(
+                                    ZipBatchExtractionState.InProgress(
+                                        position, files.size, entry.path, current, bytesTotal,
+                                    )
                                 )
-                            )
-                            lastEmittedBytes = current
+                                lastEmittedBytes = current
+                            }
                         }
-                    }
 
-                    is ZipExtractionState.Completed -> extractedPath = state.absolutePath
-                    is ZipExtractionState.Failed -> failure = state.cause
+                        is ZipExtractionState.Completed -> extractedPath = state.absolutePath
+                        is ZipExtractionState.Failed -> failure = state.cause
+                    }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (throwable: Throwable) {
+                failure = throwable.asArchiveException(entry.path)
+            }
+
+            val cause = failure
+            shouldExtract = false
+            if (cause != null && cause.isAboutThePassword && passwordRequest != null &&
+                !isPasswordDeclined
+            ) {
+                val newPassword = passwordRequest.requestPassword(entry.path, cause)
+                if (newPassword == null) {
+                    isPasswordDeclined = true
+                } else {
+                    currentPassword = newPassword
+                    shouldExtract = true
                 }
             }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (throwable: Throwable) {
-            failure = throwable.asArchiveException(entry.path)
         }
 
         val cause = failure
@@ -143,6 +173,9 @@ internal suspend fun FlowCollector<ZipBatchExtractionState>.runZipBatch(
     }
     return ZipBatchOutcome(delivered, failures)
 }
+
+private val ZipArchiveException.isAboutThePassword: Boolean
+    get() = this == ZipArchiveException.PasswordRequired || this == ZipArchiveException.WrongPassword
 
 internal fun Throwable.asArchiveException(entryPath: String? = null): ZipArchiveException =
     this as? ZipArchiveException

@@ -25,6 +25,8 @@ dependencies {
     implementation(project(":navigation"))
     implementation(project(":shared:nodes"))
     implementation(project(":domain:core:shared"))
+    implementation(project(":domain:core:transfer"))
+    implementation(project(":domain:feature:node"))
     implementation(project(":domain:feature:zipbrowser"))
     implementation(project(":resources:icon-pack"))
     implementation(project(":resources:string-resources"))
@@ -42,7 +44,6 @@ dependencies {
 
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))
-    testImplementation(project(":domain:feature:node"))
     testImplementation(platform(testlib.junit5.bom))
     testImplementation(testlib.bundles.ui.test)
     testImplementation(testlib.bundles.unit.test)
