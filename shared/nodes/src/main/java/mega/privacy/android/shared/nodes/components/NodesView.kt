@@ -36,6 +36,7 @@ import mega.privacy.android.shared.nodes.selection.NodeSelectionState
  *
  * @param items List of [TypedNodeItem]
  * @param onMenuClicked three dots click
+ * @param hasMenu whether a row shows the three dots, for a list where some rows offer no options
  * @param onItemClicked callback for item click
  * @param onLongClicked callback for long item click
  * @param sortConfiguration the sort order of the list, the list and grid scroll back to the top once the re-sorted items arrive
@@ -87,6 +88,7 @@ fun <T : TypedNode> NodesView(
     onEnterMediaDiscoveryClick: () -> Unit = {},
     listContentPadding: PaddingValues = PaddingValues(0.dp),
     onVisibleRangeChanged: ((IntRange) -> Unit)? = null,
+    hasMenu: (T) -> Boolean = { true },
 ) {
     var showTakenDownDialog by rememberSaveable { mutableStateOf(false) }
     val onNodeClicked: (T) -> Unit = { node ->
@@ -152,6 +154,7 @@ fun <T : TypedNode> NodesView(
             isNextPageLoading = isNextPageLoading,
             onRetryLoadMore = onRetryLoadMore,
             onMenuClick = onMenuClicked,
+            hasMenu = hasMenu,
             onItemClicked = onNodeClicked,
             onLongClick = onLongClicked,
             onEnterMediaDiscoveryClick = onEnterMediaDiscoveryClick,
@@ -175,6 +178,7 @@ fun <T : TypedNode> NodesView(
             isNextPageLoading = isNextPageLoading,
             onRetryLoadMore = onRetryLoadMore,
             onMenuClicked = onMenuClicked,
+            hasMenu = hasMenu,
             onItemClicked = onNodeClicked,
             onLongClicked = onLongClicked,
             onEnterMediaDiscoveryClick = onEnterMediaDiscoveryClick,

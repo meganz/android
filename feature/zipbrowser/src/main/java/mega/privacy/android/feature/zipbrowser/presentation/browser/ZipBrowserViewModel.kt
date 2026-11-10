@@ -64,6 +64,8 @@ import mega.privacy.android.feature.zipbrowser.model.ZipBrowserListState
 import mega.privacy.android.feature.zipbrowser.model.ZipBrowserUiState
 import mega.privacy.android.feature.zipbrowser.model.ZipEntryOpenState
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
+import mega.privacy.android.feature.zipbrowser.presentation.preview.ZipEntryPreviewSiblings
+import mega.privacy.android.navigation.destination.ZipEntryPreviewNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.mapper.ZipEntryNodeMapper
@@ -99,6 +101,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
     private val getOrCreateDownloadLocationUseCase: GetOrCreateDownloadLocationUseCase,
     private val getDocumentEntityUseCase: GetDocumentEntityUseCase,
     private val zipArchivePasswords: ZipArchivePasswords,
+    private val zipEntryPreviewSiblings: ZipEntryPreviewSiblings,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -531,6 +534,14 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
 
             ZipBrowserAction.Retry -> loadRequests.update { it + 1 }
         }
+    }
+
+    /**
+     * Stores the entries that the preview [key] of [file] pages through. The caller must call it
+     * before it navigates to [key].
+     */
+    fun putPreviewSiblings(key: ZipEntryPreviewNavKey, file: ZipEntryTypedFileNode) {
+        zipEntryPreviewSiblings.put(key, siblingPathsOf(file))
     }
 
     /**

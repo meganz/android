@@ -59,6 +59,9 @@ import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
+import mega.privacy.android.navigation.destination.ZipEntryPreviewNavKey
+import mega.privacy.android.feature.zipbrowser.presentation.preview.ZipEntryPreviewSiblings
+import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -104,10 +107,12 @@ class ZipBrowserViewModelTest {
 
     private val zipEntryNodeMapper = ZipEntryNodeMapper(getFileTypeInfoByNameUseCase)
     private lateinit var zipArchivePasswords: ZipArchivePasswords
+    private lateinit var zipEntryPreviewSiblings: ZipEntryPreviewSiblings
 
     @BeforeEach
     fun setUp() {
         zipArchivePasswords = ZipArchivePasswords()
+        zipEntryPreviewSiblings = ZipEntryPreviewSiblings()
         whenever(getFileTypeInfoByNameUseCase(any(), any()))
             .thenReturn(UnMappedFileTypeInfo(extension = "bin"))
         whenever(monitorViewType()).thenReturn(flowOf(ViewType.LIST))
@@ -1025,6 +1030,34 @@ class ZipBrowserViewModelTest {
     }
 
     @Test
+    fun `test that putPreviewSiblings stores the files of the folder that open in the same viewer`() =
+        runTest {
+            stubIndex(
+                entry(0, "b.jpg"),
+                entry(1, "a.jpg"),
+                entry(2, "c.pdf"),
+                entry(3, "folder", isDirectory = true),
+            )
+            val image = StaticImageFileTypeInfo(mimeType = "image/jpeg", extension = "jpg")
+            whenever(getFileTypeInfoByNameUseCase(eq("a.jpg"), any())).thenReturn(image)
+            whenever(getFileTypeInfoByNameUseCase(eq("b.jpg"), any())).thenReturn(image)
+            val key = ZipEntryPreviewNavKey(zipFilePath = ARCHIVE, entryPath = "b.jpg")
+
+            underTest.uiState.test {
+                val file = awaitData().items
+                    .map { it.node }
+                    .filterIsInstance<ZipEntryTypedFileNode>()
+                    .first { it.entryPath == "b.jpg" }
+
+                underTest.putPreviewSiblings(key, file)
+
+                assertThat(zipEntryPreviewSiblings.peek(ARCHIVE, "b.jpg"))
+                    .containsExactly("a.jpg", "b.jpg")
+                    .inOrder()
+            }
+        }
+
+    @Test
     fun `test that rejectIfNameUnreadable lets a readable entry through`() = runTest {
         stubIndex(entry(0, NESTED_ARCHIVE))
 
@@ -1167,6 +1200,7 @@ class ZipBrowserViewModelTest {
         getOrCreateDownloadLocationUseCase = getOrCreateDownloadLocationUseCase,
         getDocumentEntityUseCase = getDocumentEntityUseCase,
         zipArchivePasswords = zipArchivePasswords,
+        zipEntryPreviewSiblings = zipEntryPreviewSiblings,
         args = ZipBrowserViewModel.Args(
             archivePath = ARCHIVE,
             entryPath = entryPath,

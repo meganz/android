@@ -1,12 +1,20 @@
 package mega.privacy.android.feature.zipbrowser.presentation.browser.view
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
+import mega.android.core.ui.components.indicators.LargeHUD
 import mega.android.core.ui.model.LocalizedText
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.test.weblate.WeblateContentDescriptionScreenshot
 import mega.privacy.android.core.test.weblate.WeblateSnackbarScreenshot
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
@@ -163,6 +171,24 @@ class ZipBrowserContentScreenshotTest {
                 snackbarText = stringResource(sharedR.string.zip_browser_error_unreadable_name),
             ) {
                 Content(viewType = ViewType.LIST)
+            }
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun ZipBrowserContentOpeningEntry() {
+        AndroidThemeForPreviews {
+            WeblateContentDescriptionScreenshot(
+                description = stringResource(sharedR.string.zip_browser_opening_entry, "Report.pdf"),
+                tooltipAlignment = Alignment.Center,
+                tooltipOffset = DpOffset(x = 0.dp, y = 56.dp),
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Content(viewType = ViewType.LIST)
+                    LargeHUD(modifier = Modifier.align(Alignment.Center))
+                }
             }
         }
     }

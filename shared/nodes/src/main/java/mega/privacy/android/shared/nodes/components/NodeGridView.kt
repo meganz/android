@@ -25,6 +25,7 @@ import mega.privacy.android.shared.nodes.selection.NodeSelectionState
  * @param items List of [TypedNodeItem]
  * @param nodeSelectionState selection state, read per item so a selection change only recomposes visible items
  * @param onMenuClicked three dots click
+ * @param hasMenu whether an item shows the three dots
  * @param onItemClicked on item click
  * @param onLongClicked on long item click
  * @param onEnterMediaDiscoveryClick on enter media discovery click
@@ -62,6 +63,7 @@ internal fun <T : TypedNode> NodeGridView(
     showChangeViewType: Boolean = true,
     inSelectionMode: Boolean = false,
     listContentPadding: PaddingValues = PaddingValues(0.dp),
+    hasMenu: (T) -> Boolean = { true },
 ) {
     FastScrollLazyVerticalGrid(
         state = gridState,
@@ -112,7 +114,11 @@ internal fun <T : TypedNode> NodeGridView(
                 highlightText = highlightText,
                 onClick = { onItemClicked(nodeUiItem.node) },
                 onLongClick = { onLongClicked(nodeUiItem.node) },
-                onMenuClick = { onMenuClicked(nodeUiItem.node) },
+                onMenuClick = if (hasMenu(nodeUiItem.node)) {
+                    { onMenuClicked(nodeUiItem.node) }
+                } else {
+                    null
+                },
                 isSensitive = nodeUiItem.isSensitive,
                 showBlurEffect = nodeUiItem.showBlurEffect,
                 isHighlighted = nodeUiItem.isHighlighted,

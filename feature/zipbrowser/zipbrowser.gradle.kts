@@ -24,6 +24,7 @@ dependencies {
     implementation(project(":core:ui-components:node-components"))
     implementation(project(":navigation"))
     implementation(project(":shared:nodes"))
+    implementation(project(":shared:search"))
     implementation(project(":domain:core:shared"))
     implementation(project(":domain:core:transfer"))
     implementation(project(":domain:feature:node"))

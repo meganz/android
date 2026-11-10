@@ -27,6 +27,7 @@ import mega.privacy.android.shared.nodes.selection.NodeSelectionState
  * @param items list of [TypedNodeItem] to show
  * @param nodeSelectionState selection state, read per item so a selection change only recomposes visible items
  * @param onMenuClick callback to handle menu click
+ * @param hasMenu whether a row shows the menu button
  * @param onItemClicked callback to handle item click
  * @param onLongClick callback to handle long click
  * @param onEnterMediaDiscoveryClick callback to handle media discovery click
@@ -63,6 +64,7 @@ internal fun <T : TypedNode> NodeListView(
     showChangeViewType: Boolean = true,
     listContentPadding: PaddingValues = PaddingValues(0.dp),
     inSelectionMode: Boolean = false,
+    hasMenu: (T) -> Boolean = { true },
 ) {
     FastScrollLazyColumn(
         state = listState,
@@ -117,7 +119,11 @@ internal fun <T : TypedNode> NodeListView(
                 isSensitive = nodeUiItem.isSensitive,
                 showBlurEffect = nodeUiItem.showBlurEffect,
                 isHighlighted = nodeUiItem.isHighlighted,
-                onMoreClicked = { onMenuClick(nodeUiItem.node) },
+                onMoreClicked = if (hasMenu(nodeUiItem.node)) {
+                    { onMenuClick(nodeUiItem.node) }
+                } else {
+                    null
+                },
                 onItemClicked = { onItemClicked(nodeUiItem.node) },
                 onLongClicked = { onLongClick(nodeUiItem.node) },
             )
