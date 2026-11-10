@@ -1181,8 +1181,9 @@ ArrayList<String> getCoverageModuleList(List<String> unitTestModules) {
  * Build a Map of build statistics for the current Jenkins build.
  * Reads env vars + currentBuild + params, returns a Map. No I/O, safe to call from any post block.
  *
- * @param agentAcquiredMs   When the agent was acquired and execution started on a slave
- *                          (System.currentTimeMillis() captured at the top of the first agent stage).
+ * @param agentAcquiredMs   When the first stage of the build started its work, after it acquired
+ *                          its agent and checked out the repository (the build start time if no
+ *                          stage ran).
  * @param stageDurationsMs  map keyed by 'build_apk_ms', 'unit_test_ms', 'lint_ms'.
  *                          Missing keys are emitted as null (stage never ran or was skipped).
  * @param stageNodeNames    map keyed by 'build_apk', 'unit_test', 'lint' — agent name that ran
@@ -1190,9 +1191,12 @@ ArrayList<String> getCoverageModuleList(List<String> unitTestModules) {
  * @param status            currentBuild.currentResult (SUCCESS / FAILURE / UNSTABLE / ABORTED).
  * @param skipped           true if the build was skipped (Draft/WIP MR).
  * @param codeReviewOnly    true if only the Code Review stage ran.
+ * @param stageQueueWaitsMs map keyed like stageNodeNames — time in ms from the build start until
+ *                          the stage started its work: the wait for the agent plus the checkout.
+ *                          Missing keys emit null.
  */
 Map collectBuildStats(long agentAcquiredMs, Map stageDurationsMs, Map stageNodeNames,
-                      String status, boolean skipped, boolean codeReviewOnly) {
+                      String status, boolean skipped, boolean codeReviewOnly, Map stageQueueWaitsMs) {
     long endMs = System.currentTimeMillis()
     long scheduledMs = (currentBuild.timeInMillis ?: agentAcquiredMs) as long
     long queueWaitMs = Math.max(0L, agentAcquiredMs - scheduledMs)
@@ -1222,8 +1226,16 @@ Map collectBuildStats(long agentAcquiredMs, Map stageDurationsMs, Map stageNodeN
             code_review : stageNodeNames['code_review'],
     ]
 
+    Map stageQueueWaits = [
+            build_apk   : stageQueueWaitsMs['build_apk'],
+            unit_test   : stageQueueWaitsMs['unit_test'],
+            lint        : stageQueueWaitsMs['lint'],
+            weblate_gate: stageQueueWaitsMs['weblate_gate'],
+            code_review : stageQueueWaitsMs['code_review'],
+    ]
+
     return [
-            schema_version  : 2,
+            schema_version  : 3,
             status          : status?.toLowerCase(),
             skipped         : skipped,
             code_review_only: codeReviewOnly,
@@ -1244,6 +1256,7 @@ Map collectBuildStats(long agentAcquiredMs, Map stageDurationsMs, Map stageNodeN
             total_ms        : endMs - scheduledMs,
             stages          : stages,
             nodes           : nodes,
+            stage_queue_wait_ms: stageQueueWaits,
     ]
 }
 

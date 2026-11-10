@@ -13,17 +13,28 @@ LINT_REPORT_SUMMARY_MAP = [:]
 // What the lint table covers, so a narrowed run does not read as a clean full one.
 LINT_SCOPE_NOTE = ""
 
-// Per-stage timing for build-stats collection. Keys: 'build_apk_ms', 'unit_test_ms', 'lint_ms',
-// 'weblate_gate_ms', 'code_review_ms'.
+// Per-stage timing for build-stats collection. STAGE_START_MS is the time when the stage started
+// its work: after it acquired its agent and checked out the repository. Keyed by stage:
+// 'build_apk', 'unit_test', 'lint', 'weblate_gate', 'code_review'.
+// STAGE_DURATIONS_MS uses the same keys with an '_ms' suffix, e.g. 'build_apk_ms'.
 STAGE_START_MS = [:]
 STAGE_DURATIONS_MS = [:]
 
-// Per-stage agent name. Keys: 'build_apk', 'unit_test', 'lint', 'weblate_gate', 'code_review'.
+// Per-stage agent name, keyed like STAGE_START_MS.
 STAGE_NODE_NAMES = [:]
 
-// Captured at the top of the first agent-running stage so queue-wait (scheduled → agent acquired)
-// can be separated from execution time. Null until the agent is acquired.
-AGENT_ACQUIRED_TIME = null
+// The commit that the stages checked out. The pipeline has no top-level agent, so env.GIT_COMMIT
+// is set only inside a stage, and the pipeline post block reads this value instead.
+BUILT_COMMIT = null
+
+// Execution limit of one stage. Successful Unit Test runs took up to 51 min in Oct and Nov 2026.
+// The pipeline timeout also covers the time that stages wait for agents, so it must be longer.
+STAGE_TIMEOUT_MINUTES = 60
+
+// Limit for the agent of the post block of an aborted build. disableConcurrentBuilds holds the
+// newer build in the queue until the aborted build ends, so the aborted build must not wait long
+// for an agent only to upload its stats.
+ABORTED_POST_AGENT_TIMEOUT_MINUTES = 2
 
 MERGE_REQUEST_FILE_CHANGES_MESSAGE = ""
 COVERAGE_SUMMARY = ""
@@ -41,8 +52,15 @@ NODE_LABELS = 'mac-jenkins-slave-android'
 // Short, off-critical-path stages. The OR keeps them schedulable when the Intel agent is offline.
 LIGHT_NODE_LABELS = 'mac-jenkins-slave-android || mac-intel'
 
-// Daemon is reused across a stage's Gradle invocations and bounded by the idle timeout below,
-// since agents run multiple executors and an explicit stop would hit a sibling stage's daemon.
+JAVA_HOME_DIR = "/opt/buildtools/zulu25.36.205-ca-jdk25.0.4.1-macosx/Contents/Home"
+
+// Tools that every stage needs on PATH. They are added with withEnv on the stage agent. The
+// pipeline has no top-level agent, so a pipeline-level PATH would be set before any stage has an
+// agent, and its "$PATH" part would not be the PATH of the agent.
+CI_TOOLS_PATH = "/opt/buildtools/android-sdk/cmake/3.22.1/bin:/Applications/MEGAcmd.app/Contents/MacOS:${JAVA_HOME_DIR}/bin:/opt/brew/bin:/opt/brew/opt/gnu-sed/libexec/gnubin:/opt/brew/opt/gnu-tar/libexec/gnubin:/opt/buildtools/android-sdk/platform-tools:/opt/buildtools/android-sdk/build-tools/30.0.3"
+
+// Daemon is reused across a stage's Gradle invocations and is stopped by the idle timeout below
+// (180 s) after the stage ends. Each agent has one executor, so no other stage runs on the agent at the same time.
 GRADLE_CI = "./gradlew --no-watch-fs -Dorg.gradle.daemon.idletimeout=180000"
 
 /**
@@ -66,17 +84,22 @@ WEBLATE_CHECK_CMD = "weblate_check"
 AFFECTED_MODULES_SHADOW_REPORT_FILE = "affected_modules_shadow.json"
 
 /**
- * common.groovy file with common methods
+ * common.groovy file with common methods. Each stage loads it on its own agent. It is a binding
+ * variable, not a local one, so that the methods of this script can set and read it.
  */
-def common
+common = null
 
 pipeline {
-    agent { label NODE_LABELS }
+    // Each stage acquires its own agent and releases it when the stage ends. A build never holds
+    // an executor while it waits for another one, so builds cannot block each other.
+    agent none
     options {
         // Stop the build early in case of compile or test failures
         skipStagesAfterUnstable()
         buildDiscarder(logRotator(numToKeepStr: '3', artifactNumToKeepStr: '1'))
-        timeout(time: 1, unit: 'HOURS')
+        // Includes the time that stages and the post block wait for agents. Each stage also has
+        // STAGE_TIMEOUT_MINUTES.
+        timeout(time: 3, unit: 'HOURS')
         gitLabConnection('GitLabConnection')
         // A newer push makes the running build's result irrelevant; free its agents.
         disableConcurrentBuilds(abortPrevious: true)
@@ -90,11 +113,8 @@ pipeline {
         GRADLE_CACHE_TOKEN = credentials('GRADLE_CACHE_TOKEN')
 
         NDK_ROOT = "/opt/buildtools/android-sdk/ndk/27.1.12297006"
-        JAVA_HOME = "/opt/buildtools/zulu25.36.205-ca-jdk25.0.4.1-macosx/Contents/Home"
+        JAVA_HOME = "${JAVA_HOME_DIR}"
         ANDROID_HOME = "/opt/buildtools/android-sdk"
-
-        // PATH for necessary commands
-        PATH = "/opt/buildtools/android-sdk/cmake/3.22.1/bin:/Applications/MEGAcmd.app/Contents/MacOS:${JAVA_HOME}/bin:/opt/brew/bin:/opt/brew/opt/gnu-sed/libexec/gnubin:/opt/brew/opt/gnu-tar/libexec/gnubin:/opt/buildtools/android-sdk/platform-tools:/opt/buildtools/android-sdk/build-tools/30.0.3:$PATH"
 
         // Jenkins build log will be saved in this file.
         CONSOLE_LOG_FILE = "console.txt"
@@ -102,146 +122,34 @@ pipeline {
         IS_CI_BUILD = 'true'
     }
     post {
+        // Declarative runs `always` for every completion status, including the NOT_BUILT of a
+        // build superseded by `abortPrevious` and the UNSTABLE of a build with failing tests.
         always {
             script {
-                // Declarative runs `always` for every completion status, including the
-                // NOT_BUILT of a build superseded by `abortPrevious` and the UNSTABLE of a
-                // build with failing tests. A build superseded while still queueing has no
-                // workspace, so common.groovy cannot be loaded there; losing those stats
-                // must not change the build result.
-                try {
-                    common = load('jenkinsfile/common.groovy')
-                    common.recordBuildStats(
-                            common.collectBuildStats(
-                                    AGENT_ACQUIRED_TIME ?: BUILD_START_TIME,
-                                    STAGE_DURATIONS_MS,
-                                    STAGE_NODE_NAMES,
-                                    currentBuild.currentResult,
-                                    shouldSkipBuild(),
-                                    isCodeReviewOnly()
-                            )
-                    )
-                } catch (Exception e) {
-                    println("[build-stats] skipped: ${e}")
+                // No stage ran and the build is not a skipped Draft build: the build was stopped
+                // before its first stage acquired an agent. There is nothing to report.
+                if (common == null && !shouldSkipBuild()) {
+                    println("[build-stats] skipped: no stage ran")
+                    return
                 }
-            }
-        }
-        failure {
-            script {
-                common = load('jenkinsfile/common.groovy')
-
-                // download Jenkins console log
-                common.downloadJenkinsConsoleLog(CONSOLE_LOG_FILE)
-
-                // upload Jenkins console log
-                String mrNumber = common.getMrNumber()
-                String folder = "android-build/MR-${mrNumber}"
-                String jenkinsLog = common.uploadFileToArtifactory(folder, CONSOLE_LOG_FILE)
-
-                // upload unit test reports for failed modules only, wrapped in a collapsible details tag
-                String unitTestResult = ""
-                if (!UNIT_TEST_RESULT_LINK_MAP.isEmpty()) {
-                    unitTestResult += "<details><summary><b>Failed Unit Test Results</b></summary>"
-
-                    boolean first = true
-                    for (def module in UNIT_TEST_RESULT_LINK_MAP.keySet()) {
-                        String result = UNIT_TEST_RESULT_LINK_MAP[module]
-                        if (first) {
-                            unitTestResult += "$module Unit Test: [$module test report](${result})"
-                            first = false
-                        } else {
-                            unitTestResult += "<br>$module Unit Test: [$module test report](${result})"
+                String result = currentBuild.currentResult
+                if (result == 'ABORTED' || result == 'NOT_BUILT') {
+                    // An aborted build only uploads its stats, so it waits for an agent for a short
+                    // time only. The timeout also covers the wait in the queue.
+                    try {
+                        timeout(time: ABORTED_POST_AGENT_TIMEOUT_MINUTES, unit: 'MINUTES') {
+                            reportOnLightAgent(result)
                         }
+                    } catch (Exception e) {
+                        println("[build-stats] skipped: ${e}")
                     }
-
-                    unitTestResult += "</details>"
-                }
-
-                // Calculate build duration
-                String duration = getBuildDurationStr()
-
-                String lintSummaryMessage = ""
-                if (BUILD_STEP == "Lint Check" && !LINT_REPORT_SUMMARY_MAP.isEmpty()) {
-                    lintSummaryMessage = "\n\n" + buildLintSummaryTable(JSON_LINT_REPORT_LINK, LINT_REPORT_SUMMARY_MAP)
-                }
-
-                def failureMessage = ":x: Build Failed(Build: ${env.BUILD_NUMBER}) (Duration: ${duration})" +
-                        "<br/>Failure Stage: ${BUILD_STEP}" +
-                        "<br/>Last Commit Message: ${getLastCommitMessage()}" +
-                        "Last Commit ID: ${env.GIT_COMMIT}" +
-                        "<br/>Build Log: [${env.CONSOLE_LOG_FILE}](${jenkinsLog})" +
-                        unitTestResult +
-                        lintSummaryMessage
-                common.sendToMR(failureMessage)
-            }
-        }
-        success {
-            script {
-                common = load('jenkinsfile/common.groovy')
-
-                // Weblate-only runs skip the generic message: the stage posts its own result comment
-                if (common.hasGitLabMergeRequest() && !isWeblateCheckOnly()) {
-                    // If CI build is skipped due to Draft status, send a comment to MR
-                    if (shouldSkipBuild()) {
-                        def skipMessage = ":raising_hand: Android CI Pipeline Build Skipped! <BR/> " +
-                                "Newly triggered builds will resume after you have removed <b>Draft:</b> or " +
-                                "<b>WIP:</b> from the beginning of MR title."
-                        common.sendToMR(skipMessage)
-                    } else {
-                        String coverageMessage = buildLintSummaryTable(JSON_LINT_REPORT_LINK, LINT_REPORT_SUMMARY_MAP) + "\n\n" +
-                                COVERAGE_SUMMARY
-
-                        String duration = getBuildDurationStr()
-                        String buildMessage = ":white_check_mark: Build Succeeded!(Build: ${env.BUILD_NUMBER}) (Duration: ${duration})\n\n" +
-                                "**Last Commit:** (${env.GIT_COMMIT})" + getLastCommitMessage() +
-                                "\n\n**Build Warnings:**\n" + BUILD_WARNINGS + "\n\n"
-
-                        // Create the String to be posted as a comment in Gitlab
-                        String mergeRequestMessage
-                        if (!MERGE_REQUEST_FILE_CHANGES_MESSAGE.isBlank()) {
-                            mergeRequestMessage = buildMessage + MERGE_REQUEST_FILE_CHANGES_MESSAGE + "\n\n" + coverageMessage
-                        } else {
-                            mergeRequestMessage = buildMessage + coverageMessage
-                        }
-
-                        common.sendToMR(mergeRequestMessage)
-                    }
+                } else {
+                    reportOnLightAgent(result)
                 }
             }
-        }
-        cleanup {
-            // delete whole workspace after each build, to save Jenkins storage
-            cleanWs(cleanWhenFailure: true)
         }
     }
     stages {
-        stage('Load Common Script') {
-            steps {
-                script {
-                    AGENT_ACQUIRED_TIME = System.currentTimeMillis()
-                    BUILD_STEP = 'Preparation'
-
-                    common = load('jenkinsfile/common.groovy')
-                }
-            }
-        }
-        stage('Preparation') {
-            when {
-                expression { !shouldSkipBuild() }
-            }
-            steps {
-                script {
-                    BUILD_STEP = "Preparation"
-                    common.withStageStatus('CI: Preparation') {
-                        sh("rm -fv ${CONSOLE_LOG_FILE}")
-                        sh("set")
-                        sh("rm -fv unit_test_result*.zip")
-                        sh("rm -frv $ARCHIVE_FOLDER")
-                        sh("mkdir -p ${WORKSPACE}/${ARCHIVE_FOLDER}")
-                    }
-                }
-            }
-        }
         stage("Build, Test, Lint and Code Review") {
             when {
                 expression { !shouldSkipBuild() }
@@ -251,14 +159,13 @@ pipeline {
                 stage('Build APK (GMS+QA)') {
                     agent { label NODE_LABELS }
                     when {
+                        beforeAgent true
                         expression { !shouldSkipBuild() && !isCodeReviewOnly() && !isWeblateCheckOnly() }
                     }
                     steps {
 
                         script {
-                            common.withStageStatus('CI: Build APK (GMS+QA)') {
-                                STAGE_START_MS['build_apk_ms'] = System.currentTimeMillis()
-                                STAGE_NODE_NAMES['build_apk'] = env.NODE_NAME
+                            runStage('build_apk', 'CI: Build APK (GMS+QA)') {
                                 util.useArtifactory() {
                                     sh "set -o pipefail && ${GRADLE_CI} app:assembleGmsDebug app:assembleGmsQa 2>&1 | tee ${GMS_APK_BUILD_LOG}"
                                 }
@@ -300,10 +207,7 @@ pipeline {
                     post {
                         always {
                             script {
-                                def s = STAGE_START_MS['build_apk_ms']
-                                if (s != null) {
-                                    STAGE_DURATIONS_MS['build_apk_ms'] = System.currentTimeMillis() - s
-                                }
+                                recordStageDuration('build_apk')
                                 try {
                                     BUILD_WARNINGS = getBuildWarnings()
                                 } catch (Exception e) {
@@ -323,14 +227,14 @@ pipeline {
                 } //stage('Build APK (GMS+QA)')
 
                 stage('Unit Test and Code Coverage') {
+                    agent { label NODE_LABELS }
                     when {
+                        beforeAgent true
                         expression { !shouldSkipBuild() && !isCodeReviewOnly() && !isWeblateCheckOnly() }
                     }
                     steps {
                         script {
-                            STAGE_START_MS['unit_test_ms'] = System.currentTimeMillis()
-                            STAGE_NODE_NAMES['unit_test'] = env.NODE_NAME
-                            common.withStageStatus('CI: Unit Test and Code Coverage') {
+                            runStage('unit_test', 'CI: Unit Test and Code Coverage') {
                                 util.useArtifactory() {
                                     def moduleList = common.getUnitTestModuleList()
                                     def failedModules = []
@@ -391,10 +295,7 @@ pipeline {
                     post {
                         always {
                             script {
-                                def s = STAGE_START_MS['unit_test_ms']
-                                if (s != null) {
-                                    STAGE_DURATIONS_MS['unit_test_ms'] = System.currentTimeMillis() - s
-                                }
+                                recordStageDuration('unit_test')
                             }
                         }
                         failure {
@@ -402,21 +303,21 @@ pipeline {
                                 BUILD_STEP = "Unit Test and Code Coverage"
                             }
                         }
-                        // No cleanWs: this stage shares the pipeline agent, whose workspace the
-                        // pipeline post blocks still need. The pipeline-level cleanup wipes it.
+                        cleanup {
+                            cleanWs(cleanWhenFailure: true)
+                        }
                     }
                 } //stage('Unit Test and Code Coverage')
 
                 stage('Lint Check') {
                     agent { label NODE_LABELS }
                     when {
+                        beforeAgent true
                         expression { !shouldSkipBuild() && !isCodeReviewOnly() && !isWeblateCheckOnly() }
                     }
                     steps {
                         script {
-                            common.withStageStatus('CI: Lint Check') {
-                                STAGE_START_MS['lint_ms'] = System.currentTimeMillis()
-                                STAGE_NODE_NAMES['lint'] = env.NODE_NAME
+                            runStage('lint', 'CI: Lint Check') {
                                 def lintModules = common.getLintModuleList()
                                 Map lintSelection = common.affectedSelection(
                                         lintModules, common.getAffectedModules(
@@ -467,10 +368,7 @@ pipeline {
                     post {
                         always {
                             script {
-                                def s = STAGE_START_MS['lint_ms']
-                                if (s != null) {
-                                    STAGE_DURATIONS_MS['lint_ms'] = System.currentTimeMillis() - s
-                                }
+                                recordStageDuration('lint')
                             }
                         }
                         failure {
@@ -487,14 +385,12 @@ pipeline {
                 stage('Weblate Strings Check') {
                     agent { label LIGHT_NODE_LABELS }
                     when {
+                        beforeAgent true
                         expression { isWeblateCheckOnly() || (!shouldSkipBuild() && !isCodeReviewOnly()) }
                     }
                     steps {
                         script {
-                            common.withStageStatus('CI: Weblate Strings Check') {
-                                STAGE_START_MS['weblate_gate_ms'] = System.currentTimeMillis()
-                                STAGE_NODE_NAMES['weblate_gate'] = env.NODE_NAME
-
+                            runStage('weblate_gate', 'CI: Weblate Strings Check') {
                                 def sourceBranch = env.CHANGE_BRANCH ?: env.gitlabSourceBranch ?: env.GIT_BRANCH
                                 def targetBranch = env.GITLAB_OA_TARGET_BRANCH ?: env.CHANGE_TARGET ?: env.gitlabTargetBranch ?: 'develop'
                                 util.useGitLab() {
@@ -526,10 +422,7 @@ pipeline {
                     post {
                         always {
                             script {
-                                def s = STAGE_START_MS['weblate_gate_ms']
-                                if (s != null) {
-                                    STAGE_DURATIONS_MS['weblate_gate_ms'] = System.currentTimeMillis() - s
-                                }
+                                recordStageDuration('weblate_gate')
                             }
                         }
                         failure {
@@ -546,17 +439,15 @@ pipeline {
                 stage('Code Review') {
                     agent { label LIGHT_NODE_LABELS }
                     when {
+                        beforeAgent true
                         expression { shouldRunCodeReview() }
                     }
                     steps {
                         script {
-                            STAGE_START_MS['code_review_ms'] = System.currentTimeMillis()
-                            STAGE_NODE_NAMES['code_review'] = env.NODE_NAME
-
                             // The review is advisory: its errors are reported to the MR and shown as a
                             // failed GitLab stage, but they must never fail the build itself.
                             try {
-                                common.withStageStatus('CI: Code Review') {
+                                runStage('code_review', 'CI: Code Review') {
                                     def skillFile = common.checkoutProcessSkill('android-code-review')
                                     def targetBranch = env.GITLAB_OA_TARGET_BRANCH ?: 'develop'
 
@@ -596,10 +487,7 @@ pipeline {
                     post {
                         always {
                             script {
-                                def s = STAGE_START_MS['code_review_ms']
-                                if (s != null) {
-                                    STAGE_DURATIONS_MS['code_review_ms'] = System.currentTimeMillis() - s
-                                }
+                                recordStageDuration('code_review')
                             }
                             archiveArtifacts artifacts: "${CODE_REVIEW_OUTPUT_FILE},${CODE_REVIEW_SUMMARY_FILE},${CODE_REVIEW_ERROR_REPORT_FILE}", allowEmptyArchive: true
                         }
@@ -611,6 +499,204 @@ pipeline {
             }
         }
     }
+}
+
+/**
+ * Runs [body] on the agent of the current stage and reports it to GitLab as the status [statusName].
+ *
+ * The pipeline has no top-level agent, so each stage loads common.groovy on its own agent and adds
+ * CI_TOOLS_PATH to the PATH of that agent. The timeout starts after the stage acquired its agent,
+ * so it limits only the work of the stage.
+ *
+ * @param key stage key in STAGE_START_MS and STAGE_NODE_NAMES, e.g. 'build_apk'
+ * @param statusName name of the GitLab commit status, e.g. 'CI: Lint Check'
+ */
+void runStage(String key, String statusName, Closure body) {
+    STAGE_START_MS[key] = System.currentTimeMillis()
+    STAGE_NODE_NAMES[key] = env.NODE_NAME
+    if (BUILT_COMMIT == null) {
+        BUILT_COMMIT = env.GIT_COMMIT
+    }
+    common = load('jenkinsfile/common.groovy')
+    withEnv(["PATH+CI_TOOLS=${CI_TOOLS_PATH}"]) {
+        timeout(time: STAGE_TIMEOUT_MINUTES, unit: 'MINUTES') {
+            common.withStageStatus(statusName, body)
+        }
+    }
+}
+
+/**
+ * Records how long the stage [key] ran on its agent. Does nothing if the stage did not start.
+ */
+void recordStageDuration(String key) {
+    def start = STAGE_START_MS[key]
+    if (start != null) {
+        STAGE_DURATIONS_MS[key + '_ms'] = System.currentTimeMillis() - start
+    }
+}
+
+/**
+ * Runs [reportBuildResult] on a light agent. The pipeline post block calls it after all stages
+ * have released their agents, so the build holds no executor while it waits for this one, and the
+ * request cannot block other builds.
+ */
+void reportOnLightAgent(String result) {
+    node(LIGHT_NODE_LABELS) {
+        withEnv(["PATH+CI_TOOLS=${CI_TOOLS_PATH}"]) {
+            try {
+                reportBuildResult(result)
+            } finally {
+                deleteDir()
+            }
+        }
+    }
+}
+
+/**
+ * Records the build stats and posts the result comment to the merge request. Runs in the pipeline
+ * post block, on an agent that it acquired after all stages released their agents.
+ *
+ * In a skipped Draft build no stage ran, so this method checks out the repository to load
+ * common.groovy.
+ *
+ * @param result currentBuild.currentResult
+ */
+void reportBuildResult(String result) {
+    if (common == null) {
+        BUILT_COMMIT = checkout(scm).GIT_COMMIT
+        common = load('jenkinsfile/common.groovy')
+    }
+    if (BUILT_COMMIT != null) {
+        env.GIT_COMMIT = BUILT_COMMIT
+    }
+
+    // Losing the stats must not change the build result.
+    try {
+        common.recordBuildStats(
+                common.collectBuildStats(
+                        firstStageStartMs(),
+                        STAGE_DURATIONS_MS,
+                        STAGE_NODE_NAMES,
+                        result,
+                        shouldSkipBuild(),
+                        isCodeReviewOnly(),
+                        stageQueueWaitsMs()
+                )
+        )
+    } catch (Exception e) {
+        println("[build-stats] skipped: ${e}")
+    }
+
+    if (result == 'FAILURE') {
+        postFailureMessage()
+    } else if (result == 'SUCCESS') {
+        postSuccessMessage()
+    }
+}
+
+/**
+ * @return the time when the first stage started its work, or BUILD_START_TIME if no stage ran
+ */
+long firstStageStartMs() {
+    Long first = null
+    for (def key in STAGE_START_MS.keySet()) {
+        long start = STAGE_START_MS[key]
+        if (first == null || start < first) {
+            first = start
+        }
+    }
+    return first ?: BUILD_START_TIME
+}
+
+/**
+ * @return per stage, the time in ms from the build start until the stage started its work. This
+ * is the wait for the agent plus the checkout of the repository.
+ */
+Map stageQueueWaitsMs() {
+    Map waits = [:]
+    for (def key in STAGE_START_MS.keySet()) {
+        waits[key] = STAGE_START_MS[key] - BUILD_START_TIME
+    }
+    return waits
+}
+
+void postFailureMessage() {
+    // download Jenkins console log
+    common.downloadJenkinsConsoleLog(CONSOLE_LOG_FILE)
+
+    // upload Jenkins console log
+    String mrNumber = common.getMrNumber()
+    String folder = "android-build/MR-${mrNumber}"
+    String jenkinsLog = common.uploadFileToArtifactory(folder, CONSOLE_LOG_FILE)
+
+    // upload unit test reports for failed modules only, wrapped in a collapsible details tag
+    String unitTestResult = ""
+    if (!UNIT_TEST_RESULT_LINK_MAP.isEmpty()) {
+        unitTestResult += "<details><summary><b>Failed Unit Test Results</b></summary>"
+
+        boolean first = true
+        for (def module in UNIT_TEST_RESULT_LINK_MAP.keySet()) {
+            String result = UNIT_TEST_RESULT_LINK_MAP[module]
+            if (first) {
+                unitTestResult += "$module Unit Test: [$module test report](${result})"
+                first = false
+            } else {
+                unitTestResult += "<br>$module Unit Test: [$module test report](${result})"
+            }
+        }
+
+        unitTestResult += "</details>"
+    }
+
+    // Calculate build duration
+    String duration = getBuildDurationStr()
+
+    String lintSummaryMessage = ""
+    if (BUILD_STEP == "Lint Check" && !LINT_REPORT_SUMMARY_MAP.isEmpty()) {
+        lintSummaryMessage = "\n\n" + buildLintSummaryTable(JSON_LINT_REPORT_LINK, LINT_REPORT_SUMMARY_MAP)
+    }
+
+    def failureMessage = ":x: Build Failed(Build: ${env.BUILD_NUMBER}) (Duration: ${duration})" +
+            "<br/>Failure Stage: ${BUILD_STEP}" +
+            "<br/>Last Commit Message: ${getLastCommitMessage()}" +
+            "Last Commit ID: ${env.GIT_COMMIT}" +
+            "<br/>Build Log: [${env.CONSOLE_LOG_FILE}](${jenkinsLog})" +
+            unitTestResult +
+            lintSummaryMessage
+    common.sendToMR(failureMessage)
+}
+
+void postSuccessMessage() {
+    // Weblate-only runs skip the generic message: the stage posts its own result comment
+    if (!common.hasGitLabMergeRequest() || isWeblateCheckOnly()) {
+        return
+    }
+    // If CI build is skipped due to Draft status, send a comment to MR
+    if (shouldSkipBuild()) {
+        def skipMessage = ":raising_hand: Android CI Pipeline Build Skipped! <BR/> " +
+                "Newly triggered builds will resume after you have removed <b>Draft:</b> or " +
+                "<b>WIP:</b> from the beginning of MR title."
+        common.sendToMR(skipMessage)
+        return
+    }
+
+    String coverageMessage = buildLintSummaryTable(JSON_LINT_REPORT_LINK, LINT_REPORT_SUMMARY_MAP) + "\n\n" +
+            COVERAGE_SUMMARY
+
+    String duration = getBuildDurationStr()
+    String buildMessage = ":white_check_mark: Build Succeeded!(Build: ${env.BUILD_NUMBER}) (Duration: ${duration})\n\n" +
+            "**Last Commit:** (${env.GIT_COMMIT})" + getLastCommitMessage() +
+            "\n\n**Build Warnings:**\n" + BUILD_WARNINGS + "\n\n"
+
+    // Create the String to be posted as a comment in Gitlab
+    String mergeRequestMessage
+    if (!MERGE_REQUEST_FILE_CHANGES_MESSAGE.isBlank()) {
+        mergeRequestMessage = buildMessage + MERGE_REQUEST_FILE_CHANGES_MESSAGE + "\n\n" + coverageMessage
+    } else {
+        mergeRequestMessage = buildMessage + coverageMessage
+    }
+
+    common.sendToMR(mergeRequestMessage)
 }
 
 /**
