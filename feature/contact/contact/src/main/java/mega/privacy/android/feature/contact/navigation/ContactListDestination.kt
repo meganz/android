@@ -125,5 +125,6 @@ fun ContactsEntry(
                 )
             )
         },
+        onBackClick = navigationHandler::back,
     )
 }
