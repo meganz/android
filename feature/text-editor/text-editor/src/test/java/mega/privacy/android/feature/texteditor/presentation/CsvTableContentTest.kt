@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 import kotlin.coroutines.CoroutineContext
 
 @RunWith(AndroidJUnit4::class)
@@ -57,6 +58,8 @@ class CsvTableContentTest {
 
     private val snackbarHostState = SnackbarHostState()
 
+    private val openedLinks = mutableListOf<String>()
+
     private fun setContent(editable: Boolean, isSaving: Boolean = false): StateRestorationTester =
         StateRestorationTester(composeRule).apply {
             setContent {
@@ -70,6 +73,7 @@ class CsvTableContentTest {
                             onRestoreConsumed = {},
                             onTopLine = {},
                             isSaving = isSaving,
+                            onLinkClick = { openedLinks += it },
                         )
                     }
                 }
@@ -96,6 +100,29 @@ class CsvTableContentTest {
         restorationTester.emulateSavedInstanceStateRestore()
 
         composeRule.onNodeWithTag(CSV_RENAME_COLUMN_DIALOG_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    // Native graphics, because the default text measurement maps every touch to the text end.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `test that a tap on a cell link opens it in View mode`() {
+        state = CsvDocumentState(CsvParser().apply { feed(listOf("site", "https://mega.io")) }.finish())
+        setContent(editable = false)
+
+        composeRule.onNodeWithText("https://mega.io", useUnmergedTree = true).performClick()
+
+        assertThat(openedLinks).containsExactly("https://mega.io")
+    }
+
+    @Test
+    fun `test that a tap on a cell link edits the cell in Edit mode`() {
+        state = CsvDocumentState(CsvParser().apply { feed(listOf("site", "https://mega.io")) }.finish())
+        setContent(editable = true)
+
+        composeRule.onNodeWithText("https://mega.io", useUnmergedTree = true).performClick()
+
+        assertThat(openedLinks).isEmpty()
+        assertThat(state.focusedCell).isEqualTo(CellRef(1, 0))
     }
 
     @Test
@@ -242,7 +269,10 @@ class CsvTableContentTest {
         composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).performClick()
 
         composeRule.onNodeWithTag(CSV_TABLE_BUSY_INDICATOR_TAG).assertIsDisplayed()
-        composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).assertDoesNotExist()
+        // The buttons stay, so that the table does not change size, but take no taps.
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).performClick()
+        assertThat(state.rowCount).isEqualTo(2)
 
         background.resume()
         composeRule.waitForIdle()
@@ -257,9 +287,13 @@ class CsvTableContentTest {
 
         composeRule.onNodeWithText("Alice").performClick()
 
+        composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).performClick()
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).performClick()
+        composeRule.waitForIdle()
+
         assertThat(state.focusedCell).isNull()
-        composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).assertDoesNotExist()
-        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).assertDoesNotExist()
+        assertThat(state.rowCount).isEqualTo(2)
+        assertThat(state.columnCount).isEqualTo(2)
     }
 
     /** Runs work at once, or, while [paused], only when the test calls [resume]. */

@@ -1,5 +1,7 @@
 package mega.privacy.android.feature.texteditor.presentation
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,6 +61,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,6 +118,7 @@ import mega.privacy.android.feature.texteditor.presentation.model.TextEditorBott
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorNodeEffect
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorTopBarAction
 import mega.privacy.android.icon.pack.R as IconPackR
+import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.navigation.extensions.rememberMegaResultContract
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
@@ -125,6 +129,7 @@ import mega.privacy.mobile.analytics.core.event.identifier.MenuItemEventIdentifi
 import mega.privacy.mobile.analytics.event.TextEditorPlainTextModeMenuItemEvent
 import mega.privacy.mobile.analytics.event.TextEditorRichTextModeMenuItemEvent
 import kotlin.math.abs
+import timber.log.Timber
 
 /** Epsilon in px for float comparison when deciding if top bar is fully hidden. */
 private const val BARS_HIDDEN_EPSILON_PX = 1f
@@ -549,6 +554,10 @@ fun TextEditorScreen(
                                 searchQuery = csvSearch?.matchedQuery
                                     ?.takeIf { isCsvSearchActive }
                                     .orEmpty(),
+                                // The file's links open as written, without the noplans parameter.
+                                onLinkClick = { url ->
+                                    megaNavigator.launchUrl(context, url, appendNoPlansParam = false)
+                                },
                             )
                         } else {
                             DelayedLoadingIndicator()
@@ -1174,6 +1183,23 @@ private fun richSelectionFormats(
 private fun RichDocumentState.isCodeBlockFocused(): Boolean =
     focusedIndex?.let { blocks.getOrNull(it) } is CodeBlockEditState
 
+/**
+ * Opens a link of a CSV cell. A web link opens as written, without the noplans parameter,
+ * because it is the file's content. An email link opens the email app, because [MegaNavigator.launchUrl]
+ * opens a browser first.
+ */
+private fun openCellLink(context: Context, navigator: MegaNavigator, url: String) {
+    if (url.startsWith(MailtoScheme)) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_SENDTO, url.toUri()))
+        } catch (e: ActivityNotFoundException) {
+            Timber.w(e, "No app opens email links")
+        }
+    } else {
+        navigator.launchUrl(context, url, appendNoPlansParam = false)
+    }
+}
+
 private val StructuralFormatActions = setOf(
     MarkdownFormatAction.BulletList,
     MarkdownFormatAction.OrderedList,
@@ -1198,3 +1224,5 @@ internal const val TEXT_EDITOR_MARKDOWN_TOO_LARGE_BANNER_TAG =
 // TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
 private const val CsvTableModeLabel = "Table"
 private const val CsvSearchPlaceholder = "Search in table"
+
+private const val MailtoScheme = "mailto:"

@@ -29,6 +29,8 @@ dependencies {
     implementation(androidx.material3)
     implementation(lib.kotlinx.collections.immutable)
     implementation(lib.logging.timber)
+    // PatternsCompat: the Linkify patterns for the links in the CSV table cells.
+    implementation(lib.kotlin.ktx)
 
     // Markdown parsing for the in-house Compose reader (CommonMark + GFM tables). No UI dep.
     implementation(lib.commonmark.java)

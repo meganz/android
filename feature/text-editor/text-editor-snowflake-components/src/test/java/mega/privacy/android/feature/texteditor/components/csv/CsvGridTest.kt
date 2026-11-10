@@ -10,6 +10,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -24,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class CsvGridTest {
@@ -335,6 +339,41 @@ class CsvGridTest {
     }
 
     @Test
+    fun `test that the grid keeps the add column button on screen in every frame after a column is added at the end`() {
+        val header = List(10) { "h$it" }.joinToString(",")
+        val state = CsvDocumentState(
+            CsvFixtures.parse(listOf(header, header)),
+            computeDispatcher = Dispatchers.Unconfined,
+        )
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                val scope = rememberCoroutineScope()
+                CsvGrid(
+                    document = state,
+                    lazyListState = rememberLazyListState(),
+                    cellEditor = state,
+                    onAddColumn = { scope.launch { state.insertColumn(state.columnCount) } },
+                )
+            }
+        }
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).performClick()
+
+        // Every frame, also the first one that lays out the new column, shows the button.
+        repeat(3) {
+            composeRule.mainClock.advanceTimeByFrame()
+            val rootRight = composeRule.onRoot().getUnclippedBoundsInRoot().right
+            val buttonRight = composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG)
+                .getUnclippedBoundsInRoot().right
+            assertThat(buttonRight.value).isAtMost(rootRight.value)
+        }
+        assertThat(state.columnCount).isEqualTo(11)
+    }
+
+    @Test
     fun `test that a grid without add handlers shows no add buttons`() {
         setGrid("name,amount", "Alice,10")
 
@@ -409,6 +448,65 @@ class CsvGridTest {
         composeRule.onNodeWithText("\u2026second needle").assertIsDisplayed()
         assertThat(spansOf("\u2026second needle").map { it.start until it.end })
             .containsExactly(8 until 14)
+    }
+
+    @Test
+    // Native graphics, because the default text measurement maps every touch to the text end.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `test that a tap on a cell link calls onLinkClick with the address`() {
+        val state = CsvDocumentState(CsvFixtures.parse(listOf("site", "www.mega.io")))
+        val opened = mutableListOf<String>()
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(
+                    document = state,
+                    lazyListState = rememberLazyListState(),
+                    onLinkClick = { opened += it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("www.mega.io", useUnmergedTree = true).performClick()
+
+        assertThat(opened).containsExactly("https://www.mega.io")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `test that a long press on a cell link still opens the cell value`() {
+        val state = CsvDocumentState(CsvFixtures.parse(listOf("site", "https://mega.io")))
+        val opened = mutableListOf<String>()
+        var longPressed: CellRef? = null
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(
+                    document = state,
+                    lazyListState = rememberLazyListState(),
+                    onCellLongPress = { row, column -> longPressed = CellRef(row, column) },
+                    onLinkClick = { opened += it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("https://mega.io", useUnmergedTree = true)
+            .performTouchInput { longClick() }
+
+        assertThat(longPressed).isEqualTo(CellRef(1, 0))
+        assertThat(opened).isEmpty()
+    }
+
+    @Test
+    fun `test that cell links are plain text without onLinkClick`() {
+        val state = CsvDocumentState(CsvFixtures.parse(listOf("site", "https://mega.io")))
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(document = state, lazyListState = rememberLazyListState())
+            }
+        }
+
+        val text = composeRule.onNodeWithText("https://mega.io").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single()
+        assertThat(text.getLinkAnnotations(0, text.length)).isEmpty()
     }
 
     private fun spansOf(text: String) = composeRule.onNodeWithText(text)

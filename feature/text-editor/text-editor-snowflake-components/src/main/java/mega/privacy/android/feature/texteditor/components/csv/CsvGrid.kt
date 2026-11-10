@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.texteditor.components.csv
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,6 +56,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CollectionInfo
@@ -64,6 +67,8 @@ import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -71,12 +76,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.node.LayoutAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.tokens.theme.DSTokens
@@ -143,6 +153,8 @@ const val CSV_GRID_GUTTER_TAG = "csv_grid:gutter:"
  *   cell, for example when the user asks again for the only match
  * @param searchQuery the query of the search matches; the grid highlights it in the cell text,
  *   with a stronger colour in [searchMatch]. Empty highlights nothing
+ * @param onLinkClick when given, the web and email links in the cells are underlined, and a tap
+ *   on one calls it with the [CellLink.url] instead of the cell tap
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -163,6 +175,7 @@ fun CsvGrid(
     searchMatch: CellRef? = null,
     searchMatchRequest: Int = 0,
     searchQuery: String = "",
+    onLinkClick: ((url: String) -> Unit)? = null,
 ) {
     var menuTarget by remember { mutableStateOf<GridMenuTarget?>(null) }
     val menus = remember(columnMenu, rowMenu, cornerMenu, cellEditor, menuTarget) {
@@ -216,6 +229,31 @@ fun CsvGrid(
         val width = with(density) { columnWidths.getOrNull(match.column)?.roundToPx() } ?: 0
         scrollColumnIntoView(horizontalScroll, start, width)
     }
+    // Add column keeps the button on screen. The new column widens the rows, and a scroll after
+    // that layout comes one frame late, so the rows show the button pushed off screen for one
+    // frame. The rows therefore stay at the end of the scroll range while they are measured.
+    var addColumnRequest by remember { mutableStateOf<AddColumnRequest?>(null) }
+    val addColumn = onAddColumn?.let { add ->
+        {
+            addColumnRequest = AddColumnRequest(columnCount, horizontalScroll.maxValue)
+            add()
+        }
+    }
+    val pinToEnd: () -> Boolean = remember(document) {
+        { addColumnRequest?.let { document.columnCount > it.columnCount } == true }
+    }
+    LaunchedEffect(addColumnRequest) {
+        val request = addColumnRequest ?: return@LaunchedEffect
+        // The column is added off the main thread, which takes long on a large file.
+        val added = snapshotFlow { document.columnCount }.first { it != request.columnCount }
+        if (added > request.columnCount) {
+            // Columns that fit the screen do not change the scroll range.
+            withTimeoutOrNull(AddColumnLayoutTimeoutMs) {
+                snapshotFlow { horizontalScroll.maxValue }.first { it > request.maxScroll }
+            }
+        }
+        addColumnRequest = null
+    }
     LaunchedEffect(restoreRow, rowCount) {
         val target = restoreRow ?: return@LaunchedEffect
         if (rowCount > 0) lazyListState.scrollToItem(target.coerceIn(0, rowCount - 1))
@@ -228,10 +266,11 @@ fun CsvGrid(
                 columnWidths = columnWidths,
                 gutterWidth = gutterWidth,
                 horizontalScroll = horizontalScroll,
+                pinToEnd = pinToEnd,
                 colors = colors,
                 styles = styles,
                 menus = menus,
-                onAddColumn = onAddColumn,
+                onAddColumn = addColumn,
             )
         }
         LazyColumn(
@@ -253,14 +292,16 @@ fun CsvGrid(
                         columnWidths = columnWidths,
                         gutterWidth = gutterWidth,
                         horizontalScroll = horizontalScroll,
+                        pinToEnd = pinToEnd,
                         colors = colors,
                         styles = styles,
                         onCellLongPress = onCellLongPress,
                         cellEditor = cellEditor,
                         menus = menus,
-                        onAddColumn = onAddColumn,
+                        onAddColumn = addColumn,
                         searchMatch = searchMatch,
                         searchQuery = searchQuery,
+                        onLinkClick = onLinkClick,
                     )
                 }
             }
@@ -275,14 +316,16 @@ fun CsvGrid(
                     columnWidths = columnWidths,
                     gutterWidth = gutterWidth,
                     horizontalScroll = horizontalScroll,
+                    pinToEnd = pinToEnd,
                     colors = colors,
                     styles = styles,
                     onCellLongPress = onCellLongPress,
                     cellEditor = cellEditor,
                     menus = menus,
-                    onAddColumn = onAddColumn,
+                    onAddColumn = addColumn,
                     searchMatch = searchMatch,
                     searchQuery = searchQuery,
+                    onLinkClick = onLinkClick,
                 )
             }
             if (onAddRow != null) {
@@ -312,6 +355,7 @@ private fun ColumnLetterBar(
     columnWidths: List<Dp>,
     gutterWidth: Dp,
     horizontalScroll: ScrollState,
+    pinToEnd: () -> Boolean,
     colors: CsvGridColors,
     styles: CsvGridStyles,
     menus: GridMenus,
@@ -325,7 +369,11 @@ private fun ColumnLetterBar(
             .height(GridRowHeight),
     ) {
         CornerButton(gutterWidth = gutterWidth, colors = colors, menus = menus)
-        Row(modifier = Modifier.horizontalScroll(horizontalScroll, overscrollEffect = null)) {
+        Row(
+            modifier = Modifier
+                .pinScrollToEnd(horizontalScroll, pinToEnd)
+                .horizontalScroll(horizontalScroll, overscrollEffect = null),
+        ) {
             columnWidths.forEachIndexed { column, width ->
                 Box(
                     modifier = Modifier
@@ -382,6 +430,7 @@ private fun CsvRowView(
     columnWidths: List<Dp>,
     gutterWidth: Dp,
     horizontalScroll: ScrollState,
+    pinToEnd: () -> Boolean,
     colors: CsvGridColors,
     styles: CsvGridStyles,
     onCellLongPress: ((row: Int, column: Int) -> Unit)?,
@@ -390,6 +439,7 @@ private fun CsvRowView(
     onAddColumn: (() -> Unit)?,
     searchMatch: CellRef?,
     searchQuery: String,
+    onLinkClick: ((url: String) -> Unit)?,
 ) {
     val focusedColumn = cellEditor?.focusedCell?.takeIf { it.row == row }?.column
     val matchColumn = searchMatch?.takeIf { it.row == row }?.column
@@ -438,9 +488,14 @@ private fun CsvRowView(
                 }
             }
         }
-        Row(modifier = Modifier.horizontalScroll(horizontalScroll, overscrollEffect = null)) {
+        Row(
+            modifier = Modifier
+                .pinScrollToEnd(horizontalScroll, pinToEnd)
+                .horizontalScroll(horizontalScroll, overscrollEffect = null),
+        ) {
             cells.forEachIndexed { column, value ->
                 val width = columnWidths.getOrElse(column) { ColumnMinWidth }
+                val linkTap = if (onLinkClick != null) remember { CellLinkTap() } else null
                 Box(
                     modifier = Modifier
                         .width(width)
@@ -463,10 +518,18 @@ private fun CsvRowView(
                             }
                         }
                         .then(
-                            if (onCellLongPress != null || cellEditor != null || menus.columnMenu != null) {
+                            if (
+                                onCellLongPress != null ||
+                                cellEditor != null ||
+                                menus.columnMenu != null ||
+                                onLinkClick != null
+                            ) {
                                 Modifier.combinedClickable(
                                     onClick = {
-                                        if (header && menus.columnMenu != null) {
+                                        val url = linkTap?.takeUrl()
+                                        if (url != null && onLinkClick != null) {
+                                            onLinkClick(url)
+                                        } else if (header && menus.columnMenu != null) {
                                             menus.open(GridMenuTarget.Column(column, row))
                                         } else {
                                             cellEditor?.focusCell(CellRef(row, column))
@@ -509,8 +572,15 @@ private fun CsvRowView(
                             text = shown,
                             query = searchQuery,
                             style = if (isMatch) styles.currentMatch else styles.otherMatch,
-                        )
-                        // The String overload lays out faster, so cells without a match use it.
+                        ).let { matches ->
+                            if (linkTap == null) {
+                                matches
+                            } else {
+                                linkTap.links = findCellLinks(shown)
+                                withLinks(shown, matches, linkTap.links, styles.link)
+                            }
+                        }
+                        // The String overload lays out faster, so plain cells use it.
                         if (highlighted == null) {
                             BasicText(
                                 text = shown,
@@ -524,6 +594,8 @@ private fun CsvRowView(
                                 style = textStyle,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = linkTap?.let { Modifier.trackLinkTaps(it) } ?: Modifier,
+                                onTextLayout = { layout -> linkTap?.layout = layout },
                             )
                         }
                     }
@@ -567,6 +639,52 @@ internal fun highlightMatches(text: String, query: String, style: SpanStyle): An
             addStyle(style, start, start + query.length)
             start = text.indexOf(query, startIndex = start + query.length, ignoreCase = true)
         }
+    }
+}
+
+/**
+ * [highlighted], or [text] when it is null, with [links] in [style].
+ *
+ * @return null when [highlighted] is null and there are no [links]
+ */
+private fun withLinks(
+    text: String,
+    highlighted: AnnotatedString?,
+    links: List<CellLink>,
+    style: SpanStyle,
+): AnnotatedString? {
+    if (links.isEmpty()) return highlighted
+    return AnnotatedString.Builder(highlighted ?: AnnotatedString(text)).apply {
+        links.forEach { addStyle(style, it.start, it.end) }
+    }.toAnnotatedString()
+}
+
+/**
+ * The link under the last touch of a cell. The cell opens a link from its own click, rather than
+ * from a [LinkAnnotation], because a link annotation takes the long press too, and a long press
+ * on the cell must open the cell value.
+ */
+private class CellLinkTap {
+    var links: List<CellLink> = emptyList()
+    var layout: TextLayoutResult? = null
+    var down: Offset? = null
+
+    /** The address of the link under the last touch, if any. The touch is used once. */
+    fun takeUrl(): String? {
+        val position = down ?: return null
+        down = null
+        val layout = layout ?: return null
+        val line = layout.getLineForVerticalPosition(position.y)
+        if (position.x < layout.getLineLeft(line) || position.x > layout.getLineRight(line)) return null
+        val offset = layout.getOffsetForPosition(position)
+        return links.firstOrNull { offset >= it.start && offset < it.end }?.url
+    }
+}
+
+/** Records where a touch on the text goes down, without taking the gesture from the cell. */
+private fun Modifier.trackLinkTaps(linkTap: CellLinkTap): Modifier = pointerInput(linkTap) {
+    awaitEachGesture {
+        linkTap.down = awaitFirstDown(requireUnconsumed = false).position
     }
 }
 
@@ -807,6 +925,41 @@ private fun TableDropdownMenu(onDismiss: () -> Unit, content: @Composable () -> 
     }
 }
 
+/**
+ * Scrolls [state] to its end each time the scrolled content is measured while [pinned] is true.
+ * The scroll range of [state] is updated during measure, and the content is placed after this
+ * node is told of the measure, so the content is placed at the new end in the same frame.
+ * This node must come before the `horizontalScroll` that uses [state].
+ */
+private fun Modifier.pinScrollToEnd(state: ScrollState, pinned: () -> Boolean): Modifier =
+    this then PinScrollToEndElement(state, pinned)
+
+private data class PinScrollToEndElement(
+    val state: ScrollState,
+    val pinned: () -> Boolean,
+) : ModifierNodeElement<PinScrollToEndNode>() {
+    override fun create() = PinScrollToEndNode(state, pinned)
+
+    override fun update(node: PinScrollToEndNode) {
+        node.state = state
+        node.pinned = pinned
+    }
+}
+
+private class PinScrollToEndNode(
+    var state: ScrollState,
+    var pinned: () -> Boolean,
+) : Modifier.Node(), LayoutAwareModifierNode {
+    override fun onRemeasured(size: IntSize) {
+        if (pinned() && state.value < state.maxValue) {
+            state.dispatchRawDelta((state.maxValue - state.value).toFloat())
+        }
+    }
+}
+
+/** The column count and the scroll range when Add column was tapped. */
+private data class AddColumnRequest(val columnCount: Int, val maxScroll: Int)
+
 @Immutable
 private data class CsvGridColors(
     val text: Color,
@@ -818,6 +971,7 @@ private data class CsvGridColors(
     val currentMatch: Color,
     val otherMatch: Color,
     val matchText: Color,
+    val link: Color,
 )
 
 @Composable
@@ -832,6 +986,7 @@ private fun rememberCsvGridColors(): CsvGridColors = CsvGridColors(
     otherMatch = DSTokens.colors.notifications.notificationWarning,
     // The current match colour is light in both themes, so its text is dark in both themes.
     matchText = DSTokens.colors.text.onColorInverse,
+    link = DSTokens.colors.link.primary,
 )
 
 @Immutable
@@ -842,6 +997,7 @@ private data class CsvGridStyles(
     val addButton: TextStyle,
     val currentMatch: SpanStyle,
     val otherMatch: SpanStyle,
+    val link: SpanStyle,
 )
 
 /** Built once per grid rather than once per visible row. */
@@ -861,6 +1017,7 @@ private fun rememberCsvGridStyles(colors: CsvGridColors): CsvGridStyles {
             addButton = body.copy(color = colors.gutterText, fontWeight = FontWeight.Medium),
             currentMatch = SpanStyle(color = colors.matchText, background = colors.currentMatch),
             otherMatch = SpanStyle(background = colors.otherMatch),
+            link = SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline),
         )
     }
 }
@@ -921,6 +1078,9 @@ private const val AddRowKey = "add_row"
 private val AddColumnSlotWidth = 136.dp
 private val AddIconSize = 20.dp
 private val AddIconSpacing = 4.dp
+
+/** The layout of the wider rows follows the new column within a frame or two. */
+private const val AddColumnLayoutTimeoutMs = 500L
 
 /** [GridMenuTarget.Column.anchorRow] of a menu opened from the column letters. */
 private const val LetterBarRow = -1

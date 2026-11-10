@@ -55,6 +55,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param searchMatch the current search match, which the table scrolls to and outlines
  * @param searchMatchRequest a change scrolls to [searchMatch] again
  * @param searchQuery the query of the search matches, which the table highlights in the cells
+ * @param onLinkClick opens a web link ("https://...") or an email link ("mailto:...") of a cell; links open in View mode only, because a tap in
+ *   Edit mode edits the cell
  */
 @Composable
 internal fun CsvTableContent(
@@ -69,6 +71,7 @@ internal fun CsvTableContent(
     searchMatch: CellRef? = null,
     searchMatchRequest: Int = 0,
     searchQuery: String = "",
+    onLinkClick: (url: String) -> Unit = {},
 ) {
     var warningDismissed by rememberSaveable { mutableStateOf(false) }
     // Saveable, so that an open dialog stays open after a configuration change; the table itself
@@ -179,19 +182,22 @@ internal fun CsvTableContent(
                         },
                     )
                 },
-                onAddRow = if (canEdit) {
-                    { state.insertRowAndEdit(state.rowCount) }
+                // The add buttons stay while the table is busy and ignore taps then, because
+                // removing them changes the size of the table, which then jumps.
+                onAddRow = if (editable) {
+                    { if (canEdit) state.insertRowAndEdit(state.rowCount) }
                 } else {
                     null
                 },
-                onAddColumn = if (canEdit) {
-                    { insertColumn(state.columnCount) }
+                onAddColumn = if (editable) {
+                    { if (canEdit) insertColumn(state.columnCount) }
                 } else {
                     null
                 },
                 searchMatch = searchMatch,
                 searchMatchRequest = searchMatchRequest,
                 searchQuery = searchQuery,
+                onLinkClick = onLinkClick.takeUnless { editable },
             )
             TextEditorFastScrollbar(
                 state = lazyListState,
