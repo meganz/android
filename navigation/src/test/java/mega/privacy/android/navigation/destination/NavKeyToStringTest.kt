@@ -149,11 +149,7 @@ class NavKeyToStringTest {
         FileStorageNavKey(uriPath = SENSITIVE, highlightedFiles = listOf(SENSITIVE)),
         LegacyZipBrowserNavKey(zipFilePath = SENSITIVE),
         ZipBrowserNavKey(zipFilePath = SENSITIVE, entryPath = SENSITIVE, archiveName = SENSITIVE),
-        ZipEntryPreviewNavKey(
-            zipFilePath = SENSITIVE,
-            entryPath = SENSITIVE,
-            siblingPaths = listOf(SENSITIVE),
-        ),
+        ZipEntryPreviewNavKey(zipFilePath = SENSITIVE, entryPath = SENSITIVE),
         ZipSearchNavKey(zipFilePath = SENSITIVE, entryPath = SENSITIVE),
         AlbumContentPreviewNavKey(
             albumId = 1L,

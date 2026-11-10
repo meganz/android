@@ -4992,4 +4992,19 @@
         <item quantity="one">Uploading %1$d item to MEGA</item>
         <item quantity="other">Uploading %1$d items to MEGA</item>
     </plurals>
+    <!-- Subtitle of the zip file preview showing which file is on screen among the files of the same type in the folder, for example “2 of 17”. %1$d is the position, %2$d is the total and drives the plural form. -->
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d of %2$d</item>
+        <item quantity="other">%1$d of %2$d</item>
+    </plurals>
+    <!-- Title shown on a zip file preview page when the file could not be loaded for a reason that retrying may fix. -->
+    <string name="zip_browser_preview_error_title">Can’t preview this file</string>
+    <!-- Description shown on a zip file preview page when the file could not be loaded for a reason that retrying may fix. -->
+    <string name="zip_browser_preview_error_description">Something went wrong loading this preview.</string>
+    <!-- Title of the dialog shown when a file inside a zip file is damaged and can’t be opened. -->
+    <string name="zip_browser_preview_damaged_dialog_title">This file is damaged</string>
+    <!-- Message of the dialog shown when a file inside a zip file is damaged. %1$s is the file name. -->
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” is damaged and can’t be opened. If someone else sent you this zip file, ask them to send a new copy.</string>
+    <!-- Announced by a screen reader while an archive entry is being prepared for preview. -->
+    <string name="zip_browser_preparing_preview">Preparing preview</string>
 </resources>

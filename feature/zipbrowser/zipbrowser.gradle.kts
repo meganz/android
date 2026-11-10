@@ -18,6 +18,7 @@ android {
 dependencies {
     lintChecks(project(":lint"))
 
+    implementation(project(":core:coroutine"))
     implementation(project(":core:formatter"))
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:ui-components:node-components"))
@@ -33,6 +34,11 @@ dependencies {
     implementation(platform(androidx.compose.bom))
     implementation(androidx.bundles.compose.bom)
     implementation(androidx.material3)
+    implementation(androidx.lifecycle.runtime.compose)
+    implementation(androidx.hilt.navigation)
+    implementation(lib.coil3)
+    implementation(lib.coil.compose)
+    implementation(lib.compose.state.events)
 
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))

@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.zipbrowser.action
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.nodecomponents.action.MultipleNodesActionProvider
 import mega.privacy.android.core.nodecomponents.action.SingleNodeActionProvider
@@ -9,6 +10,7 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntryToFileUseCase
 import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
+import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
 import timber.log.Timber
 import java.io.File
@@ -20,6 +22,7 @@ import javax.inject.Inject
  */
 class ZipEntryDownloadStrategy @Inject constructor(
     private val extractZipEntryToFileUseCase: ExtractZipEntryToFileUseCase,
+    private val zipArchivePasswords: ZipArchivePasswords,
 ) : NodeDownloadStrategy {
 
     override val supportedSourceTypes: Set<NodeSourceType> = setOf(NodeSourceType.ZIP_BROWSER)
@@ -31,14 +34,20 @@ class ZipEntryDownloadStrategy @Inject constructor(
         }
         provider.coroutineScope.launch {
             runCatching {
-                extractZipEntryToFileUseCase(node.archivePath, node.entryPath)
+                extractZipEntryToFileUseCase(
+                    node.archivePath,
+                    node.entryPath,
+                    zipArchivePasswords[node.archivePath],
+                )
             }.onSuccess { path ->
                 provider.viewModel.downloadZipFile(
                     node = ZipFileTypedNode(File(path)),
                     withStartMessage = false,
                 )
             }.onFailure {
+                if (it is CancellationException) return@onFailure
                 Timber.e(it, "Could not extract %s to save it", node.name)
+                postZipEntryActionFailure(provider, it)
             }
         }
     }

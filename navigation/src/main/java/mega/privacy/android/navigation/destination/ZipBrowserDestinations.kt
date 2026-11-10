@@ -26,17 +26,19 @@ data class ZipBrowserNavKey(
 /**
  * Previews one entry of an archive, paging over its siblings.
  *
+ * The siblings are not part of the key, because an archive folder can hold thousands of entries
+ * and the key crosses a Binder transaction when the back stack is saved. The caller registers them
+ * in memory before it navigates.
+ *
  * @property entryPath the entry the pager opens on
- * @property siblingPaths the entries the pager can page to, in listing order
  */
 @Serializable
 @Parcelize
 data class ZipEntryPreviewNavKey(
     val zipFilePath: String,
     val entryPath: String,
-    val siblingPaths: List<String>,
 ) : NoSessionNavKey.Optional, Parcelable {
-    override fun toString() = "ZipEntryPreviewNavKey(siblingCount=${siblingPaths.size})"
+    override fun toString() = "ZipEntryPreviewNavKey"
 }
 
 /**
