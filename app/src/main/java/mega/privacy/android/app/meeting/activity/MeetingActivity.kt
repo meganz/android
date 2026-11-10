@@ -637,6 +637,20 @@ class MeetingActivity : PasscodeActivity() {
             )
         }
 
+        // A join launch that brings the call settings comes from the Compose join meeting screen,
+        // which already ran the onboarding and joined the chat. The in-call screen answers the call.
+        val startsJoinedMeeting =
+            (meetingAction == MEETING_ACTION_JOIN || meetingAction == MEETING_ACTION_REJOIN)
+                    && intent.hasExtra(MEETING_AUDIO_ENABLE)
+        if (startsJoinedMeeting) {
+            bundle.putAll(
+                InMeetingFragmentArgs(
+                    action = MEETING_ACTION_START,
+                    chatId = meetingViewModel.state.value.chatId,
+                ).toBundle()
+            )
+        }
+
         navGraph?.apply {
             val startDestination = when (meetingAction) {
                 MEETING_ACTION_CREATE -> if (startsCreatedMeeting) {
@@ -645,7 +659,12 @@ class MeetingActivity : PasscodeActivity() {
                     R.id.createMeetingFragment
                 }
 
-                MEETING_ACTION_JOIN, MEETING_ACTION_REJOIN -> R.id.joinMeetingFragment
+                MEETING_ACTION_JOIN, MEETING_ACTION_REJOIN -> if (startsJoinedMeeting) {
+                    R.id.inMeetingFragment
+                } else {
+                    R.id.joinMeetingFragment
+                }
+
                 MEETING_ACTION_GUEST -> if (joinsAsGuest) {
                     R.id.inMeetingFragment
                 } else {

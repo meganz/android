@@ -121,6 +121,12 @@ class NavKeyToStringTest {
                 link = SENSITIVE,
             ),
         ),
+        JoinMeetingNavKey(
+            chatId = 1L,
+            meetingName = SENSITIVE,
+            link = SENSITIVE,
+            publicChatHandle = 2L,
+        ),
         LegacyWaitingRoomNavKey(
             chatId = 1L,
             waitingRoomInfo = WaitingRoomNavKeyInfo.JoinAsGuest(link = SENSITIVE),

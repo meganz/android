@@ -12,6 +12,7 @@ import mega.privacy.android.app.mediaplayer.legacyMediaPlayerScreen
 import mega.privacy.android.app.meeting.activity.createMeetingScreen
 import mega.privacy.android.app.meeting.activity.createScheduledMeetingScreen
 import mega.privacy.android.app.meeting.activity.joinMeetingAsGuestScreen
+import mega.privacy.android.app.meeting.activity.joinMeetingScreen
 import mega.privacy.android.app.meeting.activity.legacyMeetingScreen
 import mega.privacy.android.app.meeting.activity.legacyWaitingRoomScreen
 import mega.privacy.android.app.meeting.gateway.RTCAudioManagerGateway
@@ -149,6 +150,10 @@ class LegacyCoreActivityFeatureGraph(
             )
             legacyWaitingRoomScreen(navigationHandler::back, megaChatRequestHandler, chatManagement)
             createMeetingScreen(navigationHandler = navigationHandler)
+            joinMeetingScreen(
+                navigationHandler = navigationHandler,
+                chatManagement = chatManagement,
+            )
             createScheduledMeetingScreen(
                 removeDestination = navigationHandler::back,
                 navigateToMeetingsTab = {

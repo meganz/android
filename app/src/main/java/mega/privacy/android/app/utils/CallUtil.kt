@@ -24,6 +24,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import mega.privacy.android.app.R
+import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.di.MegaApiEntryPoint
 import mega.privacy.android.app.main.controllers.ChatController
@@ -50,6 +51,7 @@ import mega.privacy.android.app.utils.Util.isScreenInPortrait
 import mega.privacy.android.app.utils.permission.PermissionUtils.hasPermissions
 import mega.privacy.android.app.utils.permission.PermissionUtils.requestPermission
 import mega.privacy.android.domain.entity.StorageState
+import mega.privacy.android.navigation.destination.JoinMeetingNavKey
 import nz.mega.sdk.MegaApiAndroid
 import nz.mega.sdk.MegaChatApi
 import nz.mega.sdk.MegaChatApiAndroid
@@ -123,19 +125,21 @@ object CallUtil {
             intent = Intent(context, WaitingRoomActivity::class.java)
             intent.putExtra(WaitingRoomActivity.EXTRA_CHAT_ID, chatId)
             intent.putExtra(WaitingRoomActivity.EXTRA_CHAT_LINK, link)
+            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         } else {
-            intent = Intent(context, MeetingActivity::class.java)
-            if (isRejoin) {
-                intent.action = MeetingActivity.MEETING_ACTION_JOIN
-                intent.putExtra(MeetingActivity.MEETING_PUBLIC_CHAT_HANDLE, publicChatHandle)
-            } else {
-                intent.action = MeetingActivity.MEETING_ACTION_JOIN
-            }
-            intent.putExtra(MeetingActivity.MEETING_CHAT_ID, chatId)
-            intent.putExtra(MeetingActivity.MEETING_NAME, meetingName)
-            intent.data = Uri.parse(link)
+            intent = MegaActivity.getIntentWithExtraDestinations(
+                context,
+                listOf(
+                    JoinMeetingNavKey(
+                        chatId = chatId,
+                        meetingName = meetingName.orEmpty(),
+                        link = link.orEmpty(),
+                        publicChatHandle = publicChatHandle.takeIf { isRejoin },
+                    )
+                ),
+            )
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         context.startActivity(intent)
     }
 

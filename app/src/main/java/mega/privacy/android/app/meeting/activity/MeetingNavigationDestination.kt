@@ -24,6 +24,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.feature.chat.navigation.CreateMeetingEntry
 import mega.privacy.android.feature.chat.navigation.JoinMeetingAsGuestEntry
+import mega.privacy.android.feature.chat.navigation.JoinMeetingEntry
 import mega.privacy.android.feature.chat.navigation.MeetingHasEndedDialogNavKey
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
@@ -33,6 +34,7 @@ import mega.privacy.android.navigation.destination.CallStartSettings
 import mega.privacy.android.navigation.destination.CreateMeetingNavKey
 import mega.privacy.android.navigation.destination.CreateScheduledMeetingNavKey
 import mega.privacy.android.navigation.destination.JoinMeetingAsGuestNavKey
+import mega.privacy.android.navigation.destination.JoinMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
@@ -280,6 +282,107 @@ private fun LegacyCreateMeetingEntry(removeDestination: () -> Unit) {
         removeDestination()
     }
 }
+
+/**
+ * Registers the [JoinMeetingNavKey] destination. Behind [ApiFeatures.MeetingComposeFeature]
+ * either renders the Compose [JoinMeetingEntry] screen (flag on) or opens the legacy
+ * [MeetingActivity] join meeting screen and pops the entry (flag off).
+ *
+ * When the user has joined on the Compose screen, the entry is replaced by a [LegacyMeetingNavKey]
+ * with the call settings, which opens the in-call screen of [MeetingActivity]. The in-call screen
+ * answers the call. When the meeting has ended, the entry is replaced by the meeting has ended
+ * dialog.
+ *
+ * @param navigationHandler Navigation handler of the host.
+ * @param chatManagement [ChatManagement] for the legacy screen.
+ */
+fun EntryProviderScope<NavKey>.joinMeetingScreen(
+    navigationHandler: NavigationHandler,
+    chatManagement: Lazy<ChatManagement>,
+) {
+    entry<JoinMeetingNavKey> { key ->
+        FeatureFlagGate(
+            feature = ApiFeatures.MeetingComposeFeature,
+            disabled = {
+                LegacyJoinMeetingEntry(
+                    key = key,
+                    chatManagement = chatManagement,
+                    removeDestination = navigationHandler::back,
+                )
+            },
+            enabled = {
+                val popJoinMeeting = navOptions {
+                    popUpTo<JoinMeetingNavKey> { inclusive = true }
+                }
+                JoinMeetingEntry(
+                    chatId = key.chatId,
+                    meetingName = key.meetingName,
+                    meetingLink = key.link,
+                    publicChatHandle = key.publicChatHandle,
+                    onBack = navigationHandler::back,
+                    onJoined = { callStartSettings ->
+                        navigationHandler.navigate(
+                            destination = key.toLegacyMeetingNavKey(callStartSettings),
+                            navOptions = popJoinMeeting,
+                        )
+                    },
+                    onMeetingEnded = {
+                        navigationHandler.navigate(
+                            destination = MeetingHasEndedDialogNavKey(chatId = key.chatId),
+                            navOptions = popJoinMeeting,
+                        )
+                    },
+                )
+            },
+        )
+    }
+}
+
+/**
+ * Launches the legacy [MeetingActivity] join meeting screen and pops the entry.
+ */
+@Composable
+private fun LegacyJoinMeetingEntry(
+    key: JoinMeetingNavKey,
+    chatManagement: Lazy<ChatManagement>,
+    removeDestination: () -> Unit,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        chatManagement.get().setOpeningMeetingLink(key.chatId, true)
+        context.startActivity(
+            Intent(context, MeetingActivity::class.java).apply {
+                action = MeetingActivity.MEETING_ACTION_JOIN
+                putExtra(MeetingActivity.MEETING_CHAT_ID, key.chatId)
+                key.publicChatHandle?.let {
+                    putExtra(MeetingActivity.MEETING_PUBLIC_CHAT_HANDLE, it)
+                }
+                putExtra(MeetingActivity.MEETING_NAME, key.meetingName)
+                putExtra(MeetingActivity.MEETING_LINK, key.link)
+                data = key.link.toUri()
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+        )
+        removeDestination()
+    }
+}
+
+private fun JoinMeetingNavKey.toLegacyMeetingNavKey(callStartSettings: CallStartSettings) =
+    LegacyMeetingNavKey(
+        chatId = chatId,
+        meetingInfo = publicChatHandle?.let {
+            MeetingNavKeyInfo.RejoinInProgressCall(
+                meetingName = meetingName,
+                publicChatHandle = it,
+                link = link,
+                callStartSettings = callStartSettings,
+            )
+        } ?: MeetingNavKeyInfo.JoinInProgressCall(
+            meetingName = meetingName,
+            link = link,
+            callStartSettings = callStartSettings,
+        ),
+    )
 
 private fun Intent.putCallStartSettings(settings: CallStartSettings?) {
     settings ?: return

@@ -32,6 +32,7 @@ import mega.privacy.android.navigation.destination.ChatListNavKey
 import mega.privacy.android.navigation.destination.ChatNavKey
 import mega.privacy.android.navigation.destination.DeepLinksAfterFetchNodesDialogNavKey
 import mega.privacy.android.navigation.destination.JoinMeetingAsGuestNavKey
+import mega.privacy.android.navigation.destination.JoinMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
@@ -279,7 +280,7 @@ class ChatsDeepLinkHandlerTest {
             }
 
         @Test
-        fun `test that meeting nav key is returned when joining in progress room meeting`() =
+        fun `test that join meeting nav key is returned when joining in progress room meeting`() =
             runTest {
 
                 val uri = mock<Uri> {
@@ -288,12 +289,11 @@ class ChatsDeepLinkHandlerTest {
                 val chatId = 123L
                 val meetingLink = createMeetingLink(chatHandle = chatId)
                 val chatRoom = createChatRoom(chatId = chatId)
-                val expectedNavKey = LegacyMeetingNavKey(
+                val expectedNavKey = JoinMeetingNavKey(
                     chatId = chatId,
-                    meetingInfo = MeetingNavKeyInfo.JoinInProgressCall(
-                        meetingName = "Test Meeting",
-                        link = uriString,
-                    ),
+                    meetingName = "Test Meeting",
+                    link = uriString,
+                    publicChatHandle = null,
                 )
 
                 whenever(getChatLinkContentUseCase(uriString)).thenReturn(meetingLink)
@@ -306,7 +306,7 @@ class ChatsDeepLinkHandlerTest {
             }
 
         @Test
-        fun `test that rejoin meeting nav key is returned when exist is true`() = runTest {
+        fun `test that join meeting nav key with the public handle is returned when exist is true`() = runTest {
 
             val uri = mock<Uri> {
                 on { this.toString() } doReturn uriString
@@ -317,13 +317,11 @@ class ChatsDeepLinkHandlerTest {
                 exist = true,
             )
             val chatRoom = createChatRoom(chatId = chatId)
-            val expectedNavKey = LegacyMeetingNavKey(
+            val expectedNavKey = JoinMeetingNavKey(
                 chatId = chatId,
-                meetingInfo = MeetingNavKeyInfo.RejoinInProgressCall(
-                    meetingName = "Test Meeting",
-                    publicChatHandle = 456L,
-                    link = uriString,
-                ),
+                meetingName = "Test Meeting",
+                link = uriString,
+                publicChatHandle = 456L,
             )
 
             whenever(getChatLinkContentUseCase(uriString)).thenReturn(meetingLink)

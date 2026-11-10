@@ -1,6 +1,8 @@
 package mega.privacy.android.navigation.destination
 
+import android.os.Parcelable
 import androidx.navigation3.runtime.NavKey
+import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 
@@ -12,6 +14,28 @@ data object CreateScheduledMeetingNavKey : NavKey
  */
 @Serializable
 data object CreateMeetingNavKey : NavKey
+
+/**
+ * Navigation key that opens the join meeting screen of a user who is logged in, for a meeting
+ * link whose meeting has a call that the user is not in.
+ *
+ * @property chatId The chat of the meeting.
+ * @property meetingName The name of the meeting.
+ * @property link The meeting link.
+ * @property publicChatHandle The public handle of the chat. Not null when the user was a
+ * participant before, so that the user can rejoin the chat after a removal.
+ */
+@Serializable
+@Parcelize
+data class JoinMeetingNavKey(
+    val chatId: Long,
+    val meetingName: String,
+    val link: String,
+    val publicChatHandle: Long? = null,
+) : NavKey, Parcelable {
+    override fun toString() =
+        "JoinMeetingNavKey(chatId=$chatId, publicChatHandle=$publicChatHandle)"
+}
 
 @Serializable
 data class LegacyMeetingNavKey(
