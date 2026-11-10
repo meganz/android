@@ -156,8 +156,6 @@ class SqliteDatabaseHandler @Inject constructor(
                         decrypt(cursor.getString(getColumnIndex(cursor, KEY_PREFERRED_SORT_CLOUD)))
                     val preferredSortOthers =
                         decrypt(cursor.getString(getColumnIndex(cursor, KEY_PREFERRED_SORT_OTHERS)))
-                    val isAutoPlayEnabled =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_AUTO_PLAY)))
                     val uploadVideoQuality =
                         decrypt(cursor.getString(getColumnIndex(cursor, KEY_UPLOAD_VIDEO_QUALITY)))
                     val conversionOnCharging = decrypt(
@@ -201,7 +199,6 @@ class SqliteDatabaseHandler @Inject constructor(
                         uploadVideoQuality,
                         conversionOnCharging,
                         chargingOnSize,
-                        isAutoPlayEnabled,
                         removeGPS,
                         preferredSortCameraUpload
                     )
@@ -588,26 +585,6 @@ class SqliteDatabaseHandler @Inject constructor(
         legacyDatabaseMigration.onCreate(writableDatabase)
     }
 
-    override fun setAutoPlayEnabled(enabled: String) {
-        Timber.d("setAutoPlayEnabled")
-        val selectQuery = "SELECT * FROM $TABLE_PREFERENCES"
-        val values = ContentValues()
-        try {
-            readableDatabase.query(selectQuery).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val UPDATE_ATTRIBUTES_TABLE =
-                        "UPDATE $TABLE_PREFERENCES SET $KEY_AUTO_PLAY='${encrypt(enabled)}' WHERE $KEY_ID ='1'"
-                    writableDatabase.execSQL(UPDATE_ATTRIBUTES_TABLE)
-                } else {
-                    values.put(KEY_AUTO_PLAY, encrypt(enabled))
-                    writableDatabase.insert(TABLE_PREFERENCES, SQLiteDatabase.CONFLICT_NONE, values)
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Exception opening or managing DB cursor")
-        }
-    }
-
     /**
      * Get the index of a column in a cursor.
      * Avoid to access column with hardcode index.
@@ -709,7 +686,6 @@ class SqliteDatabaseHandler @Inject constructor(
         const val KEY_TRANSFER_ERROR = "transfererror"
         const val KEY_TRANSFER_ORIGINAL_PATH = "transferoriginalpath"
         const val KEY_TRANSFER_PARENT_HANDLE = "transferparenthandle"
-        const val KEY_AUTO_PLAY = "autoplay"
 
         const val KEY_LAST_PUBLIC_HANDLE = "lastpublichandle"
         const val KEY_LAST_PUBLIC_HANDLE_TIMESTAMP = "lastpublichandletimestamp"

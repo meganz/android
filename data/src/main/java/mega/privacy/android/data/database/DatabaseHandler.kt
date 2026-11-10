@@ -93,7 +93,6 @@ interface DatabaseHandler {
     fun clearContacts()
     fun clearChatItems()
 
-    fun setAutoPlayEnabled(enabled: String)
     /**
      * Finds a cached non contact by handle.
      *

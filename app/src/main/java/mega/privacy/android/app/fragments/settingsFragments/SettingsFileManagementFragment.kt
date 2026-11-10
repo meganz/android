@@ -27,7 +27,6 @@ import de.palm.composestateevents.StateEventWithContentTriggered
 import mega.privacy.android.app.R
 import mega.privacy.android.app.activities.settingsActivities.FileManagementPreferencesActivity
 import mega.privacy.android.app.arch.extensions.collectFlow
-import mega.privacy.android.app.constants.SettingsConstants.KEY_AUTO_PLAY_SWITCH
 import mega.privacy.android.app.constants.SettingsConstants.KEY_CACHE
 import mega.privacy.android.app.constants.SettingsConstants.KEY_CLEAR_VERSIONS
 import mega.privacy.android.app.constants.SettingsConstants.KEY_DAYS_RB_SCHEDULER
@@ -67,7 +66,6 @@ class SettingsFileManagementFragment : SettingsBaseFragment(),
     private var enableVersionsSwitch: SwitchPreferenceCompat? = null
     private var fileVersionsFileManagement: Preference? = null
     private var clearVersionsFileManagement: Preference? = null
-    private var autoPlaySwitch: SwitchPreferenceCompat? = null
     private var mobileDataHighResolution: SwitchPreferenceCompat? = null
     private var disableVersionsWarning: AlertDialog? = null
     private var newFolderDialog: AlertDialog? = null
@@ -83,15 +81,12 @@ class SettingsFileManagementFragment : SettingsBaseFragment(),
         fileVersionsFileManagement = findPreference(KEY_FILE_VERSIONS)
         clearVersionsFileManagement = findPreference(KEY_CLEAR_VERSIONS)
         mobileDataHighResolution = findPreference(KEY_MOBILE_DATA_HIGH_RESOLUTION)
-        autoPlaySwitch = findPreference(KEY_AUTO_PLAY_SWITCH)
 
         offlineFileManagement?.onPreferenceClickListener = this
         cacheAdvancedOptions?.onPreferenceClickListener = this
         rubbishFileManagement?.onPreferenceClickListener = this
         enableRbSchedulerSwitch?.onPreferenceClickListener = this
         clearVersionsFileManagement?.onPreferenceClickListener = this
-        autoPlaySwitch?.onPreferenceClickListener = this
-        autoPlaySwitch?.isChecked = prefs?.isAutoPlayEnabled() == true
         mobileDataHighResolution?.onPreferenceClickListener = this
         cacheAdvancedOptions?.summary = getString(R.string.settings_advanced_features_calculating)
         offlineFileManagement?.summary = getString(R.string.settings_advanced_features_calculating)
@@ -265,11 +260,6 @@ class SettingsFileManagementFragment : SettingsBaseFragment(),
 
             KEY_CLEAR_VERSIONS ->
                 (activity as? FileManagementPreferencesActivity)?.showConfirmationClearAllVersions()
-
-            KEY_AUTO_PLAY_SWITCH ->
-                autoPlaySwitch?.let {
-                    dbH.setAutoPlayEnabled(it.isChecked.toString())
-                }
         }
         return true
     }

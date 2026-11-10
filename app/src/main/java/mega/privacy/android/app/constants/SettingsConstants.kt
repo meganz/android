@@ -61,7 +61,6 @@ object SettingsConstants {
     const val KEY_ENABLE_VERSIONS = "settings_file_versioning_switch"
     const val KEY_FILE_VERSIONS = "settings_file_management_file_version"
     const val KEY_CLEAR_VERSIONS = "settings_file_management_clear_version"
-    const val KEY_AUTO_PLAY_SWITCH = "auto_play_switch"
     const val KEY_MOBILE_DATA_HIGH_RESOLUTION = "setting_mobile_data_high_resolution"
 
     /* User interface settings */

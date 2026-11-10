@@ -26,7 +26,6 @@ public class MegaPreferences {
     private final String conversionOnCharging;
     private final String removeGPS;
     private final String chargingOnSize;
-    private final String isAutoPlayEnabled;
 
     public MegaPreferences(String firstTime, String camSyncWifi, String camSyncEnabled,
                     String camSyncHandle, String camSyncLocalPath, String camSyncFileUpload,
@@ -37,8 +36,7 @@ public class MegaPreferences {
                     String cameraFolderExternalSDCard, String preferredSortCloud,
                     String preferredSortOthers, String uploadVideoQuality,
                     String conversionOnCharging, String chargingOnSize,
-                    String isAutoPlayEnabled, String removeGPS,
-                    String preferredSortCameraUpload) {
+                    String removeGPS, String preferredSortCameraUpload) {
         this.firstTime = firstTime;
         this.camSyncWifi = camSyncWifi;
         this.camSyncEnabled = camSyncEnabled;
@@ -59,7 +57,6 @@ public class MegaPreferences {
         this.uploadVideoQuality = uploadVideoQuality;
         this.conversionOnCharging = conversionOnCharging;
         this.chargingOnSize = chargingOnSize;
-        this.isAutoPlayEnabled = isAutoPlayEnabled;
         this.removeGPS = removeGPS;
         this.preferredSortCameraUpload = preferredSortCameraUpload;
     }
@@ -155,13 +152,5 @@ public class MegaPreferences {
 
     public String getRemoveGPS() {
         return removeGPS;
-    }
-
-    public String getIsAutoPlayEnabled() {
-        return isAutoPlayEnabled;
-    }
-
-    public boolean isAutoPlayEnabled() {
-        return Boolean.parseBoolean(isAutoPlayEnabled);
     }
 }

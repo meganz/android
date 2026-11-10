@@ -53,7 +53,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                     "${SqliteDatabaseHandler.KEY_CAMERA_FOLDER_EXTERNAL_SD_CARD} BOOLEAN, " +
                     "${SqliteDatabaseHandler.KEY_PREFERRED_SORT_CLOUD} TEXT, " +
                     "${SqliteDatabaseHandler.KEY_PREFERRED_SORT_OTHERS} TEXT," +
-                    "${SqliteDatabaseHandler.KEY_AUTO_PLAY} BOOLEAN," +
                     "${SqliteDatabaseHandler.KEY_UPLOAD_VIDEO_QUALITY} TEXT DEFAULT '${
                         SqliteDatabaseHandler.encrypt(
                             VideoQuality.ORIGINAL.value.toString()
@@ -457,16 +456,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
             db.execSQL(
                 "UPDATE ${SqliteDatabaseHandler.TABLE_ATTRIBUTES} SET ${SqliteDatabaseHandler.KEY_LAST_PUBLIC_HANDLE_TIMESTAMP} = '${
                     SqliteDatabaseHandler.encrypt("-1")
-                }';"
-            )
-        }
-        if (oldVersion <= 43) {
-            db.execSQL("ALTER TABLE ${SqliteDatabaseHandler.TABLE_PREFERENCES} ADD COLUMN ${SqliteDatabaseHandler.KEY_AUTO_PLAY} BOOLEAN;")
-            db.execSQL(
-                "UPDATE ${SqliteDatabaseHandler.TABLE_PREFERENCES} SET ${SqliteDatabaseHandler.KEY_AUTO_PLAY} = '${
-                    SqliteDatabaseHandler.encrypt(
-                        "false"
-                    )
                 }';"
             )
         }
@@ -917,7 +906,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                         column(SqliteDatabaseHandler.KEY_UPLOAD_VIDEO_QUALITY),
                         column(SqliteDatabaseHandler.KEY_CONVERSION_ON_CHARGING),
                         column(SqliteDatabaseHandler.KEY_CHARGING_ON_SIZE),
-                        column(SqliteDatabaseHandler.KEY_AUTO_PLAY),
                         column(SqliteDatabaseHandler.KEY_REMOVE_GPS),
                         column(SqliteDatabaseHandler.KEY_PREFERRED_SORT_CAMERA_UPLOAD),
                     )
@@ -1012,10 +1000,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
             put(
                 SqliteDatabaseHandler.KEY_KEEP_FILE_NAMES,
                 SqliteDatabaseHandler.encrypt(prefs.getKeepFileNames())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_AUTO_PLAY,
-                SqliteDatabaseHandler.encrypt(prefs.getIsAutoPlayEnabled())
             )
             put(
                 SqliteDatabaseHandler.KEY_UPLOAD_VIDEO_QUALITY,

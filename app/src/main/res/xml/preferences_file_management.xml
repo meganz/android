@@ -71,14 +71,4 @@
         app:allowDividerAbove="true"
         app:allowDividerBelow="true"
         app:iconSpaceReserved="false" />
-
-    <mega.privacy.android.app.presentation.settings.MegaSwitchPreference
-        android:defaultValue="false"
-        android:key="auto_play_switch"
-        android:summary="@string/settings_file_management_auto_open_downloaded_file_description"
-        android:title="@string/settings_file_management_auto_open_downloaded_file"
-        app:allowDividerAbove="true"
-        app:allowDividerBelow="true"
-        app:iconSpaceReserved="false"
-        app:singleLineTitle="false" />
 </androidx.preference.PreferenceScreen>
