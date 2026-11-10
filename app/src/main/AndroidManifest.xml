@@ -493,6 +493,7 @@
         </activity>
         <activity android:name=".main.megachat.chat.explorer.ChatExplorerActivity" />
         <activity android:name=".main.megachat.NodeAttachmentHistoryActivity" />
+        <activity android:name=".presentation.chat.sharedfiles.SharedFilesComposeActivity" />
         <activity android:name=".main.CountryCodePickerActivity" />
         <activity
             android:name=".providers.FileProviderActivity"

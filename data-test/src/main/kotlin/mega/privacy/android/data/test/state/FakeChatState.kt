@@ -85,6 +85,18 @@ class FakeChatState {
         chatMessages.getOrPut(chatId) { mutableListOf() }.add(message)
     }
 
+    /**
+     * Node history by chat id, ordered oldest first: the attachment messages that
+     * `loadAttachments` on the fake gateway delivers newest to oldest, as the SDK does. Give each
+     * message a unique `msgId`, the `TYPE_NODE_ATTACHMENT` type and a node list.
+     */
+    val nodeHistory: MutableMap<Long, MutableList<MegaChatMessage>> = mutableMapOf()
+
+    /** Append [message] to the node history of [chatId], creating the history if needed. */
+    fun addNodeHistoryMessage(chatId: Long, message: MegaChatMessage) {
+        nodeHistory.getOrPut(chatId) { mutableListOf() }.add(message)
+    }
+
     /** Restore every field to its default value and remove all chat rooms and messages. */
     fun reset() {
         initState = MegaChatApi.INIT_ONLINE_SESSION
@@ -102,5 +114,6 @@ class FakeChatState {
         chatListItems.clear()
         scheduledMeetings.clear()
         chatMessages.clear()
+        nodeHistory.clear()
     }
 }

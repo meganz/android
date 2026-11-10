@@ -66,12 +66,12 @@ import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfe
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
 import mega.privacy.android.feature.chat.components.reaction.model.UIReactionUser
+import mega.privacy.android.feature.chat.files.mapper.ForwardMessagesResultMapper
+import mega.privacy.android.feature.chat.files.model.ForwardMessagesResult
 import mega.privacy.android.feature.chat.room.actions.mapper.ApplicableMessageActionsMapper
-import mega.privacy.android.feature.chat.room.actions.mapper.ForwardMessagesResultMapper
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionMessage
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
-import mega.privacy.android.feature.chat.room.actions.model.ForwardMessagesResult
 import mega.privacy.android.feature.chat.room.actions.model.MessageAction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach

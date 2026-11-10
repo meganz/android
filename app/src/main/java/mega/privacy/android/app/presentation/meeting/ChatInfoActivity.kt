@@ -37,7 +37,6 @@ import mega.privacy.android.app.components.PushNotificationSettingManagement
 import mega.privacy.android.app.interfaces.SnackbarShower
 import mega.privacy.android.app.interfaces.showSnackbarWithChat
 import mega.privacy.android.app.main.legacycontact.AddContactActivity
-import mega.privacy.android.app.main.megachat.NodeAttachmentHistoryActivity
 import mega.privacy.android.app.meeting.CallServiceStarter
 import mega.privacy.android.app.meeting.activity.MeetingActivity
 import mega.privacy.android.app.meeting.activity.MeetingActivity.Companion.MEETING_ACTION_IN
@@ -438,10 +437,7 @@ class ChatInfoActivity : PasscodeActivity(), SnackbarShower {
      * Open shared files
      */
     private fun openSharedFiles() {
-        val intent =
-            Intent(this@ChatInfoActivity, NodeAttachmentHistoryActivity::class.java)
-        intent.putExtra("chatId", chatRoomId)
-        startActivity(intent)
+        navigator.openChatSharedFiles(context = this, chatId = chatRoomId)
     }
 
     /**

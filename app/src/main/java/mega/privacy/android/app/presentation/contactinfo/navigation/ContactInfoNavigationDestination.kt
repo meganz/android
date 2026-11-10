@@ -10,11 +10,12 @@ import mega.privacy.android.app.main.megachat.NodeAttachmentHistoryActivity
 import mega.privacy.android.app.presentation.contact.navigation.ContactAttachmentHost
 import mega.privacy.android.app.presentation.contactinfo.ContactInfoActivity
 import mega.privacy.android.app.utils.Constants
+import mega.privacy.android.feature.chat.sharedfiles.navigation.SharedFilesEntry
 import mega.privacy.android.feature.contact.info.navigation.ContactInfoEntry
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
-import mega.privacy.android.navigation.contract.transparent.transparentMetadata
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.android.navigation.destination.NodeAttachmentHistoryNavKey
 
@@ -68,20 +69,38 @@ private fun ComposeContactInfo(
 }
 
 /**
- * Registers the [NodeAttachmentHistoryNavKey] destination, bridging to the legacy
- * [NodeAttachmentHistoryActivity] that lists the files shared in a chat.
+ * Registers the [NodeAttachmentHistoryNavKey] destination. Behind
+ * [ApiFeatures.ChatSharedFilesCompose] either renders the Compose [SharedFilesEntry] shared files
+ * screen (flag on) or launches the legacy [NodeAttachmentHistoryActivity] and pops itself (flag
+ * off).
+ *
+ * The entry is not transparent, because the Compose screen is a screen of its own and a
+ * transparent entry renders as an overlay above the scene beneath it.
  */
 fun EntryProviderScope<NavKey>.nodeAttachmentHistoryDestination(
     navigationHandler: NavigationHandler,
+    transferHandler: TransferHandler,
 ) {
-    entry<NodeAttachmentHistoryNavKey>(metadata = transparentMetadata()) { navKey ->
-        val context = LocalContext.current
-        LaunchedEffect(Unit) {
-            context.startActivity(
-                Intent(context, NodeAttachmentHistoryActivity::class.java)
-                    .putExtra("chatId", navKey.chatId)
-            )
-            navigationHandler.back()
-        }
+    entry<NodeAttachmentHistoryNavKey> { navKey ->
+        FeatureFlagGate(
+            feature = ApiFeatures.ChatSharedFilesCompose,
+            disabled = {
+                val context = LocalContext.current
+                LaunchedEffect(Unit) {
+                    context.startActivity(
+                        Intent(context, NodeAttachmentHistoryActivity::class.java)
+                            .putExtra("chatId", navKey.chatId)
+                    )
+                    navigationHandler.back()
+                }
+            },
+            enabled = {
+                SharedFilesEntry(
+                    navigationHandler = navigationHandler,
+                    transferHandler = transferHandler,
+                    chatId = navKey.chatId,
+                )
+            },
+        )
     }
 }

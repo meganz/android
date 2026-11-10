@@ -22,8 +22,10 @@ import mega.privacy.android.app.contacts.ContactsActivity
 import mega.privacy.android.app.extensions.launchUrl
 import mega.privacy.android.app.globalmanagement.ActivityLifecycleHandler
 import mega.privacy.android.app.main.legacycontact.AddContactActivity
+import mega.privacy.android.app.main.megachat.NodeAttachmentHistoryActivity
 import mega.privacy.android.app.mediaplayer.AudioPlayerActivity
 import mega.privacy.android.app.mediaplayer.Nav3AudioPlayerRouteLauncher
+import mega.privacy.android.app.presentation.chat.sharedfiles.SharedFilesComposeActivity
 import mega.privacy.android.app.presentation.contact.AddContactToShareComposeActivity
 import mega.privacy.android.app.presentation.contact.AddContactsComposeActivity
 import mega.privacy.android.app.presentation.contact.AddParticipantsComposeActivity
@@ -1105,6 +1107,21 @@ internal class MegaNavigatorImpl @Inject constructor(
         }
     }
 
+
+    override fun openChatSharedFiles(context: Context, chatId: Long) {
+        applicationScope.launch {
+            val isChatSharedFilesComposeEnabled = runCatching {
+                getFeatureFlagValueUseCase(ApiFeatures.ChatSharedFilesCompose)
+            }.getOrDefault(false)
+            val intent = if (isChatSharedFilesComposeEnabled) {
+                SharedFilesComposeActivity.getIntent(context, chatId)
+            } else {
+                Intent(context, NodeAttachmentHistoryActivity::class.java)
+                    .putExtra("chatId", chatId)
+            }
+            withContext(mainDispatcher) { context.startActivity(intent) }
+        }
+    }
 
     override fun openContactAttachmentActivity(context: Context, chatId: Long, msgId: Long) {
         navigateForSingleActivity(

@@ -1,13 +1,14 @@
 package mega.privacy.android.feature.chat.sharedfiles.model
 
 import androidx.compose.runtime.Stable
+import androidx.navigation3.runtime.NavKey
 import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.StateEventWithContent
 import kotlinx.collections.immutable.ImmutableList
-import mega.privacy.android.domain.entity.chat.messages.ForwardResult
 import mega.privacy.android.domain.entity.node.MoveRequestResult
 import mega.privacy.android.domain.entity.node.NodeNameCollision
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.chat.files.model.ForwardMessagesResult
 
 /**
  * State of the chat shared files screen.
@@ -38,6 +39,7 @@ sealed interface SharedFilesUiState {
      * @property actionResultEvent Outcome of an action to report to the user.
      * @property paywallEvent Raised instead of an action because the account is over its storage
      * quota.
+     * @property openFileEvent How to open the file that the user clicked.
      */
     data class Data(
         val items: ImmutableList<SharedFileMessage>,
@@ -48,6 +50,7 @@ sealed interface SharedFilesUiState {
         val nameCollisionEvent: StateEventWithContent<List<NodeNameCollision.Chat>>,
         val actionResultEvent: StateEventWithContent<SharedFilesActionResult>,
         val paywallEvent: StateEvent,
+        val openFileEvent: StateEventWithContent<SharedFileOpening>,
     ) : SharedFilesUiState {
 
         /**
@@ -103,11 +106,11 @@ sealed interface SharedFilesActionResult {
     data object ImportFailed : SharedFilesActionResult
 
     /**
-     * Messages were forwarded.
+     * Messages were forwarded, or some or all of them could not be forwarded.
      *
-     * @property results Result of each forwarded file in each target chat.
+     * @property result Result of forwarding the messages.
      */
-    data class Forwarded(val results: List<ForwardResult>) : SharedFilesActionResult
+    data class Forwarded(val result: ForwardMessagesResult) : SharedFilesActionResult
 
     /**
      * Messages could not be forwarded.
@@ -123,4 +126,25 @@ sealed interface SharedFilesActionResult {
      * The file is already available offline, so it is not downloaded again.
      */
     data object AlreadyAvailableOffline : SharedFilesActionResult
+}
+
+/**
+ * How to open the file of a message that the user clicked.
+ */
+@Stable
+sealed interface SharedFileOpening {
+
+    /**
+     * A viewer in the app opens the file.
+     *
+     * @property destination Destination of the viewer.
+     */
+    data class Viewer(val destination: NavKey) : SharedFileOpening
+
+    /**
+     * No viewer in the app can open the file, so the options of the file show instead.
+     *
+     * @property messageId Id of the message with the file.
+     */
+    data class Options(val messageId: Long) : SharedFileOpening
 }

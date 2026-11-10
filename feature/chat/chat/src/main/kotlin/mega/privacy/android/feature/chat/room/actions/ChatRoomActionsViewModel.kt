@@ -66,8 +66,8 @@ import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.MonitorPausedTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.paused.PauseTransfersQueueUseCase
 import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
+import mega.privacy.android.feature.chat.files.mapper.ForwardMessagesResultMapper
 import mega.privacy.android.feature.chat.room.actions.mapper.ApplicableMessageActionsMapper
-import mega.privacy.android.feature.chat.room.actions.mapper.ForwardMessagesResultMapper
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionMessage
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState

@@ -52,6 +52,20 @@ class FakeChatStateTest {
     }
 
     @Test
+    fun `test that addNodeHistoryMessage appends to the node history of its chat id in order`() {
+        val underTest = FakeChatState()
+        val first = StubMegaChatMessage(msgId = 1L)
+        val second = StubMegaChatMessage(msgId = 2L)
+
+        underTest.addNodeHistoryMessage(1L, first)
+        underTest.addNodeHistoryMessage(1L, second)
+        underTest.addNodeHistoryMessage(2L, StubMegaChatMessage(msgId = 3L))
+
+        assertThat(underTest.nodeHistory[1L]).containsExactly(first, second).inOrder()
+        assertThat(underTest.nodeHistory[2L]).hasSize(1)
+    }
+
+    @Test
     fun `test that reset restores the defaults when fields were mutated`() {
         val underTest = FakeChatState().apply {
             initState = MegaChatApi.INIT_OFFLINE_SESSION
@@ -66,6 +80,7 @@ class FakeChatStateTest {
             myEmail = "other@mega.nz"
             chatRooms[1L] = StubMegaChatRoom(chatId = 1L)
             addChatMessage(1L, StubMegaChatMessage(msgId = 1L))
+            addNodeHistoryMessage(1L, StubMegaChatMessage(msgId = 2L))
         }
 
         underTest.reset()
@@ -82,5 +97,6 @@ class FakeChatStateTest {
         assertThat(underTest.myEmail).isEqualTo("test@mega.nz")
         assertThat(underTest.chatRooms).isEmpty()
         assertThat(underTest.chatMessages).isEmpty()
+        assertThat(underTest.nodeHistory).isEmpty()
     }
 }

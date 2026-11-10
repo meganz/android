@@ -1517,6 +1517,13 @@ class GroupChatInfoActivity : PasscodeActivity(), MegaChatRequestListenerInterfa
         )
     }
 
+    /**
+     * Open the shared files of the chat
+     */
+    fun openSharedFiles(chatId: Long) {
+        navigator.openChatSharedFiles(context = this, chatId = chatId)
+    }
+
     companion object {
         private const val TIMEOUT = 300
         private const val MAX_PARTICIPANTS_TO_MAKE_THE_CHAT_PRIVATE = 100

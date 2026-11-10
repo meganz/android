@@ -462,6 +462,7 @@ class ContactInfoTest {
      */
     @Test
     fun sharedFilesRowOpensSharedFilesList() {
+        fakeFlags.set(ApiFeatures.ChatSharedFilesCompose, false)
         openContactInfo()
         scrollToText(sharedFilesText())
 

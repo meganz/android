@@ -459,6 +459,23 @@ data class LegacyImageViewerNavKey(
 }
 
 /**
+ * Opens the image viewer on an image in a chat. The user can swipe between the images of the
+ * given messages.
+ *
+ * @property chatId Id of the chat.
+ * @property nodeHandle Handle of the node of the image that the viewer shows first. The viewer
+ * finds its first image by the node, not by the message.
+ * @property messageIds Ids of the attachment messages with the images to show. Messages that
+ * have no image are ignored.
+ */
+@Serializable
+data class LegacyChatImageViewerNavKey(
+    val chatId: Long,
+    val nodeHandle: Long,
+    val messageIds: List<Long>,
+) : NavKey
+
+/**
  * Single NavKey for all text editor entry points (cloud node, local/zip file, chat attachment).
  * Branch in the destination by: chatId != null -> chat; localPath != null -> local file; else -> cloud node.
  */

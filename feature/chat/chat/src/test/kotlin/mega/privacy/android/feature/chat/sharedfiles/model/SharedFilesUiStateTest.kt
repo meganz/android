@@ -67,6 +67,7 @@ class SharedFilesUiStateTest {
             nameCollisionEvent = consumed(),
             actionResultEvent = consumed(),
             paywallEvent = consumed,
+            openFileEvent = consumed(),
         )
 
     private fun item(messageId: Long, isMine: Boolean = true, isDeletable: Boolean = true) =

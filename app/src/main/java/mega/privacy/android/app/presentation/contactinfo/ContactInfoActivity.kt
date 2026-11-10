@@ -55,7 +55,6 @@ import mega.privacy.android.app.databinding.LayoutMenuReturnCallBinding
 import mega.privacy.android.app.interfaces.ActionNodeCallback
 import mega.privacy.android.app.interfaces.showSnackbarWithChat
 import mega.privacy.android.app.main.contactSharedFolder.ContactSharedFolderFragment
-import mega.privacy.android.app.main.megachat.NodeAttachmentHistoryActivity
 import mega.privacy.android.app.main.megachat.chat.explorer.ChatExplorerActivity
 import mega.privacy.android.app.meeting.CallServiceStarter
 import mega.privacy.android.app.meeting.activity.MeetingActivity
@@ -614,11 +613,8 @@ class ContactInfoActivity : BaseActivity(), ActionNodeCallback, MegaRequestListe
     }
 
     private fun sharedFilesClicked() {
-        val nodeHistoryIntent = Intent(this, NodeAttachmentHistoryActivity::class.java)
-        viewModel.chatId?.let {
-            nodeHistoryIntent.putExtra("chatId", it)
-        }
-        startActivity(nodeHistoryIntent)
+        val chatId = viewModel.chatId ?: return
+        navigator.openChatSharedFiles(context = this, chatId = chatId)
     }
 
     private fun shareContactClicked() {

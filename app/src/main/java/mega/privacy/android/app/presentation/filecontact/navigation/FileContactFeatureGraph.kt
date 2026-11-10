@@ -20,7 +20,10 @@ class FileContactFeatureDestination : FeatureDestination {
             )
             addContactLegacyDestination(navigationHandler = navigationHandler)
             contactInfoDestination(navigationHandler = navigationHandler)
-            nodeAttachmentHistoryDestination(navigationHandler = navigationHandler)
+            nodeAttachmentHistoryDestination(
+                navigationHandler = navigationHandler,
+                transferHandler = transferHandler,
+            )
         }
 
 }

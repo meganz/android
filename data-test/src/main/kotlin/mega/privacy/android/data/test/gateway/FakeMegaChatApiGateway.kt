@@ -97,6 +97,7 @@ class FakeMegaChatApiGateway(
     private val nodeHistoryUpdateFlows =
         ConcurrentHashMap<Long, MutableSharedFlow<ChatNodeHistoryUpdate>>()
     private val historyCursors = ConcurrentHashMap<Long, Int>()
+    private val attachmentCursors = ConcurrentHashMap<Long, Int>()
     private val nextMessageId = AtomicLong(FIRST_GENERATED_MESSAGE_ID)
     private val localVideoUpdateFlows =
         ConcurrentHashMap<Long, MutableSharedFlow<ChatVideoUpdate>>()
@@ -159,6 +160,7 @@ class FakeMegaChatApiGateway(
         engine.reset()
         chatState.reset()
         historyCursors.clear()
+        attachmentCursors.clear()
         chatRequestListeners.clear()
         chatNotificationListeners.clear()
         chatVideoListeners.clear()
@@ -545,15 +547,33 @@ class FakeMegaChatApiGateway(
         }
 
     /**
-     * Unstubbed, answers as an empty node history: only the null terminator is emitted and
-     * [MegaChatApi.SOURCE_NONE] is returned. Emit loaded attachments through
-     * [emitNodeHistoryUpdate] to simulate a non-empty history.
+     * Unstubbed, delivers the next batch of the node history seeded in [FakeChatState.nodeHistory]
+     * the way the SDK answers a `loadAttachments` call: up to [count] messages, newest to oldest,
+     * each as [ChatNodeHistoryUpdate.Loaded], followed by a `Loaded(null)` terminator, and
+     * [MegaChatApi.SOURCE_LOCAL] returned. When the node history is exhausted (or was never
+     * seeded) only the null terminator is emitted and [MegaChatApi.SOURCE_NONE] is returned; the
+     * delivery cursor then rewinds so that a node history opened again replays all of it.
      */
     override fun loadAttachments(chatId: Long, count: Int): Int =
         engine.dispatchBlocking(MegaChatApiGateway::loadAttachments, listOf(chatId, count)) {
-            nodeHistoryUpdateFlow(chatId).tryEmit(ChatNodeHistoryUpdate.Loaded(null))
-            MegaChatApi.SOURCE_NONE
+            deliverSeededNodeHistory(chatId, count)
         }
+
+    private fun deliverSeededNodeHistory(chatId: Long, count: Int): Int {
+        val flow = nodeHistoryUpdateFlow(chatId)
+        val newestFirst = chatState.nodeHistory[chatId].orEmpty().asReversed()
+        val delivered = attachmentCursors[chatId] ?: 0
+        val batch = newestFirst.drop(delivered).take(count)
+        batch.forEach { flow.tryEmit(ChatNodeHistoryUpdate.Loaded(it)) }
+        flow.tryEmit(ChatNodeHistoryUpdate.Loaded(null))
+        return if (batch.isEmpty()) {
+            attachmentCursors.remove(chatId)
+            MegaChatApi.SOURCE_NONE
+        } else {
+            attachmentCursors[chatId] = delivered + batch.size
+            MegaChatApi.SOURCE_LOCAL
+        }
+    }
 
     override fun getChatRoom(chatId: Long): MegaChatRoom? =
         engine.dispatchBlocking(MegaChatApiGateway::getChatRoom, listOf(chatId)) {
@@ -854,7 +874,7 @@ class FakeMegaChatApiGateway(
         engine.dispatchBlocking(
             MegaChatApiGateway::getMessageFromNodeHistory,
             listOf(chatId, messageId),
-        ) { null }
+        ) { chatState.nodeHistory[chatId]?.lastOrNull { it.msgId == messageId } }
 
     override fun signalPresenceActivity(listener: MegaChatRequestListenerInterface) =
         completeChatRequest(
@@ -1421,8 +1441,15 @@ class FakeMegaChatApiGateway(
             StubMegaChatMessage()
         }
 
+    /**
+     * Unstubbed, removes the message from the seeded node history of [chatId] and, when it was
+     * there, emits [ChatNodeHistoryUpdate.Deleted] into the flow returned by [monitorNodeHistory],
+     * as the SDK reports a revoked attachment to an open node history.
+     */
     override suspend fun revokeAttachmentMessage(chatId: Long, msgId: Long): MegaChatMessage? =
         engine.dispatch(MegaChatApiGateway::revokeAttachmentMessage, listOf(chatId, msgId)) {
+            val isRemoved = chatState.nodeHistory[chatId]?.removeAll { it.msgId == msgId } == true
+            if (isRemoved) nodeHistoryUpdateFlow(chatId).emit(ChatNodeHistoryUpdate.Deleted(msgId))
             StubMegaChatMessage()
         }
 

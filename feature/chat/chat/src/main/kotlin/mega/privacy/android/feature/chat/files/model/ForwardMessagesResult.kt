@@ -1,4 +1,4 @@
-package mega.privacy.android.feature.chat.room.actions.model
+package mega.privacy.android.feature.chat.files.model
 
 /**
  * Outcome of forwarding messages to other chats.

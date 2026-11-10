@@ -671,6 +671,15 @@ interface AppNavigator {
     fun openContactInfoActivity(context: Context, chatId: Long)
 
     /**
+     * Opens the screen that lists the files shared in a chat, from a legacy Activity. The screen
+     * opens above the caller, so Back returns to the caller.
+     *
+     * @param context Activity context.
+     * @param chatId  The ID of the chat whose shared files are shown.
+     */
+    fun openChatSharedFiles(context: Context, chatId: Long)
+
+    /**
      * Method to open ContactAttachmentActivity.class.
      *
      * @param context Activity context.

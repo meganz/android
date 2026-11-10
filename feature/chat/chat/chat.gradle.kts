@@ -3,6 +3,7 @@ plugins {
     alias(convention.plugins.mega.android.library.compose)
     alias(convention.plugins.mega.android.room)
     alias(convention.plugins.mega.android.hilt)
+    alias(convention.plugins.mega.android.managed.device)
     alias(plugin.plugins.kotlin.serialisation)
     alias(plugin.plugins.compose.screenshot)
 }
@@ -66,6 +67,17 @@ dependencies {
     testImplementation(google.hilt.android.test)
     testImplementation(androidx.paging.testing)
     testRuntimeOnly(testlib.junit.jupiter.engine)
+
+    androidTestImplementation(project(":core-ui-test")) {
+        // :core-ui-test carries the JVM unit-test stack. When Robolectric is on the classpath,
+        // Espresso drains the main looper through Robolectric, and that fails on a device.
+        exclude(group = "org.robolectric")
+        exclude(group = "org.mockito")
+    }
+    androidTestImplementation(platform(androidx.compose.bom))
+    androidTestImplementation(testlib.androidx.compose.ui.test.junit4)
+    androidTestImplementation(testlib.truth)
+    debugImplementation(testlib.androidx.compose.ui.testManifest)
 
     // screenshot tests
     screenshotTestImplementation(project(":core-test"))

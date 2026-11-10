@@ -543,7 +543,7 @@ enum class ApiFeatures(
      * Opens the chat shared files screen built with Compose instead of the legacy one.
      */
     ChatSharedFilesCompose(
-        experimentName = "chsf",
+        experimentName = "chsh",
         description = "Enable the Compose version of the chat shared files screen",
         defaultValue = false,
     ),

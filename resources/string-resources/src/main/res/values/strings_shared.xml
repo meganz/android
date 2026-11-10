@@ -4940,6 +4940,40 @@
     <string name="settings_section_features">Features</string>
     <!-- Title of the Security settings screen, and of the row on the Settings screen that opens it. The screen has the security settings, for example the passcode lock and the recovery key -->
     <string name="settings_section_security">Security</string>
+    <!-- Title of the option on chat info screen to list all the files sent to the chat, and title of the screen that this option opens -->
+    <string name="title_chat_shared_files_info">Shared files</string>
+    <!-- Text of the empty screen for the chat shared files. [A] and [/A] mark the part shown in the primary text colour. [B] and [/B] mark the part shown in the secondary text colour. -->
+    <string name="context_empty_shared_files">[B]No [/B][A]shared files[/A]</string>
+    <!-- Menu option to choose to add file or folders to Cloud Drive -->
+    <string name="add_to_cloud">Add to Cloud drive</string>
+    <!-- Item of a menu to forward a message chat to another chatroom -->
+    <string name="forward_menu_item">Forward</string>
+    <!-- Chat shared files: second line of a file row. %1$s is the name of the person who sent the file, %2$s is the date and time the file was sent, e.g. "John Smith · 12 Mar 2026 14:05". Keep the spaces around the middle dot. -->
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <!-- Chat shared files: message of the dialog that asks the user to confirm the removal of the selected file messages from the chat. %1$d is the number of selected messages. -->
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Remove message?</item>
+        <item quantity="other">Remove %1$d messages?</item>
+    </plurals>
+    <!-- Snackbar shown after the user forwards one or several chat messages to other chats -->
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Message forwarded</item>
+        <item quantity="other">Messages forwarded</item>
+    </plurals>
+    <!-- Snackbar shown when some forwarded chat messages were not forwarded. %1$d is the number of messages that were not forwarded. -->
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">Error. %1$d message not forwarded</item>
+        <item quantity="other">Error. %1$d messages not forwarded</item>
+    </plurals>
+    <!-- Snackbar shown when forwarded chat messages were not forwarded because their files no longer exist. The quantity is the number of messages. -->
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Error. The resource is no longer available</item>
+        <item quantity="other">Error. The resources are no longer available</item>
+    </plurals>
+    <!-- Snackbar shown when the files of chat messages could not be added to the user's Cloud drive -->
+    <string name="import_success_error">Error. Not added to Cloud drive</string>
+    <!-- Snackbar shown when the user makes a file available offline, but the file is already available offline -->
+    <string name="file_already_exists">File already available Offline</string>
     <!-- Timeline tab screen: Description shown below the title when camera uploads is not enabled. The screen asks the user to enable camera uploads. -->
     <string name="timeline_tab_enable_camera_uploads_description">Camera uploads automatically backs up your photos and videos to your MEGA Cloud drive, so you never have to worry about losing them.</string>
     <!-- Syncs tab screen: Title of the empty state shown when the user has no syncs and no backups -->

@@ -1,4 +1,4 @@
-package mega.privacy.android.feature.chat.room.actions.mapper
+package mega.privacy.android.feature.chat.files.mapper
 
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage

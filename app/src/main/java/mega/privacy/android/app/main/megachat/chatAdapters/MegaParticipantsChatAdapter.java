@@ -20,7 +20,6 @@ import static mega.privacy.android.app.utils.Constants.NOTIFICATIONS_ENABLED;
 import static mega.privacy.android.app.utils.Util.isOnline;
 import static nz.mega.sdk.MegaChatApi.INIT_ANONYMOUS;
 
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.util.DisplayMetrics;
 import android.view.Display;
@@ -50,7 +49,6 @@ import mega.privacy.android.app.components.RoundedImageView;
 import mega.privacy.android.app.main.controllers.ChatController;
 import mega.privacy.android.app.main.megachat.GroupChatInfoActivity;
 import mega.privacy.android.app.main.megachat.MegaChatParticipant;
-import mega.privacy.android.app.main.megachat.NodeAttachmentHistoryActivity;
 import mega.privacy.android.app.presentation.meeting.view.ParticipantsLimitWarningView;
 import mega.privacy.android.app.utils.ColorUtils;
 import mega.privacy.android.shared.original.core.ui.controls.controlssliders.MegaSwitch;
@@ -672,9 +670,7 @@ public class MegaParticipantsChatAdapter extends RecyclerView.Adapter<MegaPartic
         } else if (id == R.id.chat_group_contact_properties_private_layout) {
             groupChatInfoActivity.showConfirmationPrivateChatDialog();
         } else if (id == R.id.chat_group_contact_properties_chat_files_shared_layout) {
-            Intent nodeHistoryIntent = new Intent(groupChatInfoActivity, NodeAttachmentHistoryActivity.class);
-            nodeHistoryIntent.putExtra("chatId", chatId);
-            groupChatInfoActivity.startActivity(nodeHistoryIntent);
+            groupChatInfoActivity.openSharedFiles(chatId);
         }
     }
 

@@ -27,11 +27,19 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.ChatRoomPermission
+import mega.privacy.android.domain.entity.ImageFileTypeInfo
+import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.StorageState
+import mega.privacy.android.domain.entity.TextFileTypeInfo
+import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.entity.ZipFileTypeInfo
 import mega.privacy.android.domain.entity.chat.ChatNodeHistoryFileEvent
 import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
+import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeNameCollision
 import mega.privacy.android.domain.entity.node.chat.ChatFile
@@ -49,10 +57,16 @@ import mega.privacy.android.domain.usecase.chat.message.nodehistory.MonitorChatN
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.CheckChatNodesNameCollisionAndCopyUseCase
+import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
+import mega.privacy.android.feature.chat.files.mapper.ChatFileNavKeyMapper
+import mega.privacy.android.feature.chat.files.mapper.ForwardMessagesResultMapper
 import mega.privacy.android.feature.chat.runCatchingCancellable
 import mega.privacy.android.feature.chat.sharedfiles.mapper.SharedFileMessageMapper
 import mega.privacy.android.feature.chat.sharedfiles.model.SharedFileMessage
+import mega.privacy.android.feature.chat.sharedfiles.model.SharedFileOpening
 import mega.privacy.android.feature.chat.sharedfiles.model.SharedFilesActionResult
 import mega.privacy.android.feature.chat.sharedfiles.model.SharedFilesAvailableActions
 import mega.privacy.android.feature.chat.sharedfiles.model.SharedFilesUiState
@@ -82,6 +96,11 @@ class SharedFilesViewModel @AssistedInject constructor(
     private val forwardMessagesUseCase: ForwardMessagesUseCase,
     private val revokeAttachmentMessageUseCase: RevokeAttachmentMessageUseCase,
     private val signalChatPresenceActivity: SignalChatPresenceActivity,
+    private val getNodeContentUriUseCase: GetNodeContentUriUseCase,
+    private val getNodePreviewFileUseCase: GetNodePreviewFileUseCase,
+    private val getFileTypeInfoByContentUseCase: GetFileTypeInfoByContentUseCase,
+    private val chatFileNavKeyMapper: ChatFileNavKeyMapper,
+    private val forwardMessagesResultMapper: ForwardMessagesResultMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val chatId: Long,
 ) : ViewModel() {
@@ -105,6 +124,8 @@ class SharedFilesViewModel @AssistedInject constructor(
     private val actionResultEventChannel =
         Channel<StateEventWithContent<SharedFilesActionResult>>(Channel.BUFFERED)
     private val paywallEventChannel = Channel<StateEvent>(Channel.BUFFERED)
+    private val openFileEventChannel =
+        Channel<StateEventWithContent<SharedFileOpening>>(Channel.BUFFERED)
 
     private val history: StateFlow<History?> by lazy(LazyThreadSafetyMode.NONE) {
         monitorHistory()
@@ -136,6 +157,7 @@ class SharedFilesViewModel @AssistedInject constructor(
                     nameCollisionEvent = events.nameCollisionEvent,
                     actionResultEvent = events.actionResultEvent,
                     paywallEvent = events.paywallEvent,
+                    openFileEvent = events.openFileEvent,
                 )
             }
         }.catch { Timber.e(it, "Failed to build the shared files state") }
@@ -168,6 +190,7 @@ class SharedFilesViewModel @AssistedInject constructor(
         nameCollisionEventChannel.receiveAsFlow().onStart { emit(consumed()) },
         actionResultEventChannel.receiveAsFlow().onStart { emit(consumed()) },
         paywallEventChannel.receiveAsFlow().onStart { emit(consumed) },
+        openFileEventChannel.receiveAsFlow().onStart { emit(consumed()) },
         ::Events,
     )
 
@@ -282,6 +305,62 @@ class SharedFilesViewModel @AssistedInject constructor(
     }
 
     /**
+     * Finds the viewer that opens the file of a message. The options of the file show instead when
+     * no viewer in the app can open it.
+     *
+     * @param messageId Id of the message carrying the file.
+     */
+    fun onOpenFile(messageId: Long) {
+        val entry = entriesOf(listOf(messageId)).firstOrNull() ?: return
+        viewModelScope.launch {
+            val destination = runCatchingCancellable {
+                chatFileNavKeyMapper(entry.message, contentOf(entry.item.file))
+            }.onFailure { Timber.e(it, "Failed to find the viewer of the chat file") }
+                .getOrNull()
+            openFileEventChannel.send(
+                triggered(
+                    destination?.let { SharedFileOpening.Viewer(it) }
+                        ?: SharedFileOpening.Options(messageId)
+                )
+            )
+        }
+    }
+
+    private suspend fun contentOf(file: ChatFile): FileNodeContent {
+        // A file name without a known extension does not give the type, so the type comes from
+        // the content of the file.
+        val type = if (file.type is UnMappedFileTypeInfo) {
+            getFileTypeInfoByContentUseCase(file) ?: file.type
+        } else {
+            file.type
+        }
+        return when (type) {
+            is ImageFileTypeInfo -> FileNodeContent.ImageForChat(
+                allAttachmentMessageIds = history.value?.entries.orEmpty().map { it.messageId },
+            )
+
+            is TextFileTypeInfo -> if (file.size <= TextFileTypeInfo.MAX_SIZE_OPENABLE_TEXT_FILE) {
+                FileNodeContent.TextContent
+            } else {
+                FileNodeContent.Other(localFile = null)
+            }
+
+            PdfFileTypeInfo -> FileNodeContent.Pdf(uri = getNodeContentUriUseCase(file))
+
+            is VideoFileTypeInfo, is AudioFileTypeInfo ->
+                FileNodeContent.AudioOrVideo(uri = getNodeContentUriUseCase(file))
+
+            // The zip browser reads a local file only, so a zip file that is not on the device
+            // shows its options.
+            is ZipFileTypeInfo -> getNodePreviewFileUseCase(file)
+                ?.let { FileNodeContent.LocalZipFile(it) }
+                ?: FileNodeContent.Other(localFile = null)
+
+            else -> FileNodeContent.Other(localFile = null)
+        }
+    }
+
+    /**
      * Downloads the file of each given message to the device.
      *
      * @param messageIds Ids of the selected messages.
@@ -384,7 +463,8 @@ class SharedFilesViewModel @AssistedInject constructor(
             runCatchingCancellable {
                 forwardMessagesUseCase(messages, chatIds, contactIds)
             }.onSuccess {
-                actionResultEventChannel.send(triggered(SharedFilesActionResult.Forwarded(it)))
+                val result = forwardMessagesResultMapper(it, messages.size)
+                actionResultEventChannel.send(triggered(SharedFilesActionResult.Forwarded(result)))
             }.onFailure {
                 Timber.e(it, "Failed to forward the chat files")
                 actionResultEventChannel.send(triggered(SharedFilesActionResult.ForwardFailed))
@@ -450,6 +530,13 @@ class SharedFilesViewModel @AssistedInject constructor(
         paywallEventChannel.trySend(consumed)
     }
 
+    /**
+     * Clears the open file event once the file has opened.
+     */
+    fun onOpenFileEventConsumed() {
+        openFileEventChannel.trySend(consumed())
+    }
+
     private fun isBlockedByPaywall(): Boolean {
         val isPaywall = runCatching {
             monitorStorageStateEventUseCase().value.storageState == StorageState.PayWall
@@ -485,6 +572,7 @@ class SharedFilesViewModel @AssistedInject constructor(
         val nameCollisionEvent: StateEventWithContent<List<NodeNameCollision.Chat>>,
         val actionResultEvent: StateEventWithContent<SharedFilesActionResult>,
         val paywallEvent: StateEvent,
+        val openFileEvent: StateEventWithContent<SharedFileOpening>,
     )
 
     internal companion object {

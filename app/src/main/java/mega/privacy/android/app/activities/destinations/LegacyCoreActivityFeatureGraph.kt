@@ -33,6 +33,7 @@ import mega.privacy.android.app.presentation.contact.navigation.createGroupChatL
 import mega.privacy.android.app.presentation.contact.navigation.newChatLegacyDestination
 import mega.privacy.android.app.presentation.fileexplorer.fileExplorer
 import mega.privacy.android.app.presentation.imagepreview.externalImageViewerScreen
+import mega.privacy.android.app.presentation.imagepreview.legacyChatImageViewerScreen
 import mega.privacy.android.app.presentation.imagepreview.legacyImageViewerScreen
 import mega.privacy.android.app.presentation.meeting.managechathistory.navigation.manageChatHistoryDestination
 import mega.privacy.android.app.presentation.meeting.navigation.leftMeetingDestination
@@ -101,6 +102,7 @@ class LegacyCoreActivityFeatureGraph(
             chatListDestination(navigationHandler)
             legacyImageViewerScreen(navigationHandler::back)
             externalImageViewerScreen(navigationHandler)
+            legacyChatImageViewerScreen(navigationHandler::back)
             legacyTextEditorScreen(
                 navigationHandler,
                 viewTypeToNodeSourceTypeMapper,

@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.chat.room.actions.model
 
 import mega.privacy.android.domain.entity.contacts.InviteContactRequest
+import mega.privacy.android.feature.chat.files.model.ForwardMessagesResult
 
 /**
  * Outcome of a message action that the screen shows to the user once.

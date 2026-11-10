@@ -1,4 +1,4 @@
-package mega.privacy.android.feature.chat.room.actions.mapper
+package mega.privacy.android.feature.chat.files.mapper
 
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
