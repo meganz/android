@@ -1020,6 +1020,66 @@ internal class FolderLinkViewModelTest {
         }
 
     @Test
+    fun `test that DecryptionKeyEntered sets url and shareUrl to the link with the key when login succeeds`() =
+        runTest {
+            val url = "https://mega.nz/folder/abc"
+            val urlWithKey = "$url#key"
+            whenever(hasCredentialsUseCase()).thenReturn(false)
+            whenever(getNewFormatPublicLinkUseCase(url)).thenReturn(url)
+            whenever(getNewFormatPublicLinkUseCase(urlWithKey)).thenReturn(urlWithKey)
+            whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.API_INCOMPLETE)
+            whenever(loginToFolderUseCase(urlWithKey)).thenReturn(FolderLoginStatus.SUCCESS)
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
+                FetchFolderNodesResult()
+            )
+            stubNodeViewItemMapper()
+            initViewModel(FolderLinkViewModel.Args(uriString = url))
+            advanceUntilIdle()
+
+            underTest.processAction(FolderLinkAction.DecryptionKeyEntered("key"))
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.url).isEqualTo(urlWithKey)
+                assertThat(state.shareUrl).isEqualTo(urlWithKey)
+            }
+        }
+
+    @Test
+    fun `test that DecryptionKeyEntered saves the viewed link with the key when login succeeds`() =
+        runTest {
+            val url = "https://mega.nz/folder/abc"
+            val urlWithKey = "$url#key"
+            val rootNode = mockFolderNode(id = 10L, name = "Shared Folder")
+            whenever(hasCredentialsUseCase()).thenReturn(false)
+            whenever(loginToFolderUseCase(url)).thenReturn(FolderLoginStatus.API_INCOMPLETE)
+            whenever(loginToFolderUseCase(urlWithKey)).thenReturn(FolderLoginStatus.SUCCESS)
+            whenever(fetchFolderNodesUseCase(anyOrNull(), anyOrNull(), any())).thenReturn(
+                FetchFolderNodesResult().apply {
+                    this.rootNode = rootNode
+                    this.parentNode = rootNode
+                }
+            )
+            stubNodeViewItemMapper()
+            initViewModel(FolderLinkViewModel.Args(uriString = url))
+            advanceUntilIdle()
+
+            underTest.processAction(FolderLinkAction.DecryptionKeyEntered("key"))
+            advanceUntilIdle()
+
+            verify(saveViewedLinkUseCase).invoke(
+                ViewedLink(
+                    nodeHandle = 10L,
+                    name = "Shared Folder",
+                    linkUrl = urlWithKey,
+                    type = RecentlyViewedLinkType.FolderLink,
+                    accessedTimestamp = null,
+                )
+            )
+        }
+
+    @Test
     fun `test that DecryptionKeyEntered appends key with exclamation for old format url`() =
         runTest {
             val url = "https://mega.nz/#F!abc"

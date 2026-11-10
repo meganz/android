@@ -446,8 +446,14 @@ internal class FolderLinkViewModel @AssistedInject constructor(
             .onSuccess { status ->
                 when (status) {
                     FolderLoginStatus.SUCCESS -> {
+                        // For a link opened without its decryption key, [url] is the full one
+                        // rebuilt from the typed key, so it replaces the url in state.
                         _uiState.update {
-                            it.copy(isFolderLoggedIn = true)
+                            it.copy(
+                                url = url,
+                                shareUrl = getNewFormatPublicLinkUseCase(url),
+                                isFolderLoggedIn = true,
+                            )
                         }
                         fetchNodes(parseFolderSubHandle(url))
                     }
