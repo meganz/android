@@ -16,7 +16,9 @@ import mega.privacy.android.domain.entity.meeting.FakeIncomingCallState
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.repository.CallRepository
 import mega.privacy.android.domain.repository.ContactsRepository
+import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.IsChatStatusConnectedForCallUseCase
+import mega.privacy.android.domain.usecase.call.SetIgnoredCallUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import javax.inject.Inject
 
@@ -34,6 +36,8 @@ class MonitorCallPushNotificationUseCase @Inject constructor(
     private val getMyUserHandleUseCase: GetMyUserHandleUseCase,
     private val contactsRepository: ContactsRepository,
     private val isChatStatusConnectedForCallUseCase: IsChatStatusConnectedForCallUseCase,
+    private val getChatRoomUseCase: GetChatRoomUseCase,
+    private val setIgnoredCallUseCase: SetIgnoredCallUseCase,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) {
 
@@ -105,11 +109,7 @@ class MonitorCallPushNotificationUseCase @Inject constructor(
                     } else {
                         runCatching {
                             if (callRepository.isPendingToHangUp(chatId)) {
-                                callRepository.hangChatCall(call.callId)
-                                setPendingToHangUpCallUseCase(
-                                    chatId = chatId,
-                                    add = false
-                                )
+                                declinePendingCall(chatId = chatId, callId = call.callId)
                             }
                         }
                     }
@@ -130,7 +130,7 @@ class MonitorCallPushNotificationUseCase @Inject constructor(
                                 call.status == ChatCallStatus.Destroyed)
                     ) {
                         runCatching {
-                            callRepository.isPendingToHangUp(call.callId)
+                            callRepository.isPendingToHangUp(call.chatId)
                         }.onSuccess { isPendingToHangUp ->
                             if (isPendingToHangUp) {
                                 setPendingToHangUpCallUseCase(chatId = call.chatId, add = false)
@@ -147,11 +147,7 @@ class MonitorCallPushNotificationUseCase @Inject constructor(
 
                         runCatching {
                             if (callRepository.isPendingToHangUp(chatId)) {
-                                callRepository.hangChatCall(callId)
-                                setPendingToHangUpCallUseCase(
-                                    chatId = chatId,
-                                    add = false
-                                )
+                                declinePendingCall(chatId = chatId, callId = callId)
                             } else {
                                 val isNotification =
                                     callRepository.getFakeIncomingCall(chatId = chatId) == FakeIncomingCallState.Notification
@@ -167,4 +163,17 @@ class MonitorCallPushNotificationUseCase @Inject constructor(
                 }
                 result
             }.filter { it.isNotEmpty() }
+
+    private suspend fun declinePendingCall(chatId: Long, callId: Long) {
+        if (getChatRoomUseCase(chatId)?.isGroup == true) {
+            // A hang-up before the local user joins rejects a group call for all participants,
+            // so this device only ignores the call. The pending marker stays until the call status
+            // changes, because the system call registration receives the same call update and must
+            // not register the call again before the ignored state is visible.
+            setIgnoredCallUseCase(chatId)
+        } else {
+            callRepository.hangChatCall(callId)
+            setPendingToHangUpCallUseCase(chatId = chatId, add = false)
+        }
+    }
 }

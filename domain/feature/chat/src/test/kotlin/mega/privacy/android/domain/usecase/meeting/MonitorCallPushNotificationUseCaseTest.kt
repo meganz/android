@@ -17,18 +17,24 @@ import mega.privacy.android.domain.entity.call.ChatCallChanges
 import mega.privacy.android.domain.entity.call.ChatCallStatus
 import mega.privacy.android.domain.entity.chat.ChatConnectionState
 import mega.privacy.android.domain.entity.chat.ChatConnectionStatus
+import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.meeting.CallPushMessageNotificationActionType
 import mega.privacy.android.domain.entity.meeting.FakeIncomingCallState
 import mega.privacy.android.domain.repository.CallRepository
 import mega.privacy.android.domain.repository.ContactsRepository
+import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.IsChatStatusConnectedForCallUseCase
+import mega.privacy.android.domain.usecase.call.SetIgnoredCallUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -48,6 +54,8 @@ class MonitorCallPushNotificationUseCaseTest {
     private lateinit var underTest: MonitorCallPushNotificationUseCase
     private val testDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher()
     private val isChatStatusConnectedForCallUseCase: IsChatStatusConnectedForCallUseCase = mock()
+    private val getChatRoomUseCase = mock<GetChatRoomUseCase>()
+    private val setIgnoredCallUseCase = mock<SetIgnoredCallUseCase>()
 
     val chatId = 123L
     val callId = 456L
@@ -62,6 +70,8 @@ class MonitorCallPushNotificationUseCaseTest {
             contactsRepository = contactsRepository,
             isChatStatusConnectedForCallUseCase = isChatStatusConnectedForCallUseCase,
             getMyUserHandleUseCase = getMyUserHandleUseCase,
+            getChatRoomUseCase = getChatRoomUseCase,
+            setIgnoredCallUseCase = setIgnoredCallUseCase,
             defaultDispatcher = testDispatcher
         )
     }
@@ -79,7 +89,9 @@ class MonitorCallPushNotificationUseCaseTest {
             setPendingToHangUpCallUseCase,
             contactsRepository,
             isChatStatusConnectedForCallUseCase,
-            getMyUserHandleUseCase
+            getMyUserHandleUseCase,
+            getChatRoomUseCase,
+            setIgnoredCallUseCase,
         )
 
         // Set up default empty flows for all repository methods
@@ -407,6 +419,7 @@ class MonitorCallPushNotificationUseCaseTest {
             whenever(callRepository.getChatCall(chatId)).thenReturn(call)
             whenever(callRepository.getFakeIncomingCall(chatId)).thenReturn(FakeIncomingCallState.Notification)
             whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(true)
+            stubChatRoom(isGroup = false)
 
             underTest().test {
                 awaitItem()
@@ -427,7 +440,7 @@ class MonitorCallPushNotificationUseCaseTest {
             )
 
             whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
-            whenever(callRepository.isPendingToHangUp(callId)).thenReturn(false)
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(false)
 
             underTest().test {
                 awaitComplete()
@@ -449,7 +462,7 @@ class MonitorCallPushNotificationUseCaseTest {
             )
 
             whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
-            whenever(callRepository.isPendingToHangUp(callId)).thenReturn(false)
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(false)
 
             underTest().test {
                 awaitComplete()
@@ -471,7 +484,7 @@ class MonitorCallPushNotificationUseCaseTest {
             )
 
             whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
-            whenever(callRepository.isPendingToHangUp(callId)).thenReturn(false)
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(false)
 
             underTest().test {
                 awaitComplete()
@@ -493,7 +506,7 @@ class MonitorCallPushNotificationUseCaseTest {
             )
 
             whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
-            whenever(callRepository.isPendingToHangUp(callId)).thenReturn(false)
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(false)
 
             underTest().test {
                 awaitComplete()
@@ -515,7 +528,7 @@ class MonitorCallPushNotificationUseCaseTest {
             )
 
             whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
-            whenever(callRepository.isPendingToHangUp(callId)).thenReturn(true)
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(true)
 
             underTest().test {
                 awaitComplete()
@@ -581,6 +594,7 @@ class MonitorCallPushNotificationUseCaseTest {
 
             whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
             whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(true)
+            stubChatRoom(isGroup = false)
 
             underTest().test {
                 awaitComplete()
@@ -704,4 +718,89 @@ class MonitorCallPushNotificationUseCaseTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that monitorChatConnectionStateUpdates ignores the call and keeps the pending marker when pending to hang up in a group chat`() =
+        runTest(defaultDispatcher) {
+            val call = ChatCall(
+                chatId = chatId,
+                callId = callId,
+                status = ChatCallStatus.UserNoPresent
+            )
+
+            whenever(contactsRepository.monitorChatConnectionStateUpdates()).thenReturn(
+                flowOf(
+                    ChatConnectionState(
+                        chatId = chatId,
+                        chatConnectionStatus = ChatConnectionStatus.Online
+                    )
+                )
+            )
+            whenever(isChatStatusConnectedForCallUseCase(chatId)).thenReturn(true)
+            whenever(callRepository.getChatCall(chatId)).thenReturn(call)
+            whenever(callRepository.getFakeIncomingCall(chatId)).thenReturn(FakeIncomingCallState.Notification)
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(true)
+            stubChatRoom(isGroup = true)
+
+            underTest().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify(setIgnoredCallUseCase).invoke(chatId)
+            verify(callRepository, never()).hangChatCall(any())
+            verify(setPendingToHangUpCallUseCase, never()).invoke(any(), any())
+        }
+
+    @Test
+    fun `test that monitorChatCallUpdates ignores the call and keeps the pending marker when pending to hang up in a group chat`() =
+        runTest(defaultDispatcher) {
+            val call = ChatCall(
+                chatId = chatId,
+                callId = callId,
+                status = ChatCallStatus.UserNoPresent,
+                changes = listOf(ChatCallChanges.RingingStatus)
+            )
+
+            whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(true)
+            stubChatRoom(isGroup = true)
+
+            underTest().test {
+                awaitComplete()
+            }
+
+            verify(setIgnoredCallUseCase).invoke(chatId)
+            verify(callRepository, never()).hangChatCall(any())
+            verify(setPendingToHangUpCallUseCase, never()).invoke(any(), any())
+        }
+
+    @Test
+    fun `test that monitorChatCallUpdates removes the pending marker when a pending group call is destroyed`() =
+        runTest(defaultDispatcher) {
+            val call = ChatCall(
+                chatId = chatId,
+                callId = callId,
+                status = ChatCallStatus.Destroyed,
+                changes = listOf(ChatCallChanges.Status)
+            )
+
+            whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(true)
+            stubChatRoom(isGroup = true)
+
+            underTest().test {
+                awaitComplete()
+            }
+
+            verify(setPendingToHangUpCallUseCase).invoke(chatId = chatId, add = false)
+            verify(setIgnoredCallUseCase, never()).invoke(any())
+        }
+
+    private suspend fun stubChatRoom(isGroup: Boolean) {
+        val chatRoom = mock<ChatRoom> {
+            on { this.isGroup } doReturn isGroup
+        }
+        whenever(getChatRoomUseCase(chatId)).thenReturn(chatRoom)
+    }
 }
