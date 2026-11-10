@@ -3,6 +3,7 @@ package mega.privacy.android.app.nav
 import android.content.Context
 import android.content.Intent
 import androidx.navigation3.runtime.NavKey
+import dagger.hilt.android.EntryPointAccessors
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -12,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.globalmanagement.ActivityLifecycleHandler
 import mega.privacy.android.app.mediaplayer.Nav3AudioPlayerRouteLauncher
+import mega.privacy.android.app.presentation.zipbrowser.ZipBrowserComposeActivity
 import mega.privacy.android.app.presentation.settings.compose.navigation.SettingsNavigatorImpl
 import mega.privacy.android.app.presentation.videoplayer.Nav3VideoPlayerRouteLauncher
 import mega.privacy.android.app.utils.Constants
@@ -38,14 +40,18 @@ import mega.privacy.android.navigation.destination.ShowChatMessagesNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import mega.privacy.android.navigation.destination.QrCodeNavKey
+import mega.privacy.android.navigation.destination.ZipBrowserNavKey
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.io.TempDir
+import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNull
@@ -53,8 +59,11 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.time.Duration
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -152,6 +161,115 @@ class MegaNavigatorImplTest {
             verify(context, atLeastOnce()).startActivity(any())
             verify(snackbarEventQueue).queueMessage(message)
         }
+
+    @Test
+    fun `test that openZipBrowserActivity brings the single activity forward when the caller is elsewhere`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp)).thenReturn(true)
+            whenever(activityLifecycleHandler.getCurrentActivity()).thenReturn(null)
+
+            underTest.openZipBrowserActivity(
+                context = context,
+                zipFilePath = "/storage/emulated/0/Download/a.zip",
+                nodeHandle = null,
+            ) {}
+
+            verify(context, atLeastOnce()).startActivity(any())
+            verify(navigationQueue).emit(
+                argThat<List<NavKey>> { navKeys ->
+                    navKeys.size == 1 && navKeys[0] is ZipBrowserNavKey
+                },
+                eq(NavPriority.Default),
+                isNull(),
+            )
+        }
+
+    @Test
+    fun `test that openZipBrowserActivity titles the browser with the file name when already in the single activity`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp)).thenReturn(true)
+            whenever(activityLifecycleHandler.getCurrentActivity()).thenReturn(mock<MegaActivity>())
+
+            underTest.openZipBrowserActivity(
+                context = context,
+                zipFilePath = "/storage/emulated/0/Download/a.zip",
+                nodeHandle = null,
+            ) {}
+
+            verify(navigationQueue).emit(
+                argThat<List<NavKey>> { navKeys ->
+                    navKeys.size == 1 &&
+                            (navKeys[0] as? ZipBrowserNavKey)?.archiveName == "a.zip"
+                },
+                eq(NavPriority.Default),
+                isNull(),
+            )
+        }
+
+    @Test
+    fun `test that openZipBrowserActivity opens the legacy browser when the revamp flag is off`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp)).thenReturn(false)
+        val onError = mock<() -> Unit>()
+
+        withCrashReporterEntryPoint {
+            underTest.openZipBrowserActivity(
+                context = context,
+                zipFilePath = createZipFile(tempDir).absolutePath,
+                nodeHandle = null,
+                onError = onError,
+            )
+        }
+
+        verify(context).startActivity(any())
+        verify(onError, never()).invoke()
+        verifyNoInteractions(navigationQueue)
+    }
+
+    @Test
+    fun `test that openZipBrowserActivity calls onError when the revamp flag is off and the zip file is not valid`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp)).thenReturn(false)
+        val notAZip = File(tempDir, "broken.zip").apply { writeText("not a zip file") }
+        val onError = mock<() -> Unit>()
+
+        withCrashReporterEntryPoint {
+            underTest.openZipBrowserActivity(
+                context = context,
+                zipFilePath = notAZip.absolutePath,
+                nodeHandle = null,
+                onError = onError,
+            )
+        }
+
+        verify(onError).invoke()
+        verify(context, never()).startActivity(any())
+        verifyNoInteractions(navigationQueue)
+    }
+
+    @Test
+    fun `test that openZipBrowserActivity opens the legacy browser when the revamp flag read fails`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp))
+            .thenAnswer { throw RuntimeException("flag read failed") }
+        val onError = mock<() -> Unit>()
+
+        withCrashReporterEntryPoint {
+            underTest.openZipBrowserActivity(
+                context = context,
+                zipFilePath = createZipFile(tempDir).absolutePath,
+                nodeHandle = null,
+                onError = onError,
+            )
+        }
+
+        verify(context).startActivity(any())
+        verify(onError, never()).invoke()
+        verifyNoInteractions(navigationQueue)
+    }
 
     @Test
     fun `test that openTextEditor LocalFile offline emits nav key`() =
@@ -740,4 +858,31 @@ class MegaNavigatorImplTest {
                 isNull(),
             )
         }
+
+    private fun createZipFile(directory: File): File =
+        File(directory, "a.zip").apply {
+            ZipOutputStream(outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("readme.txt"))
+                zip.write("content".toByteArray())
+                zip.closeEntry()
+            }
+        }
+
+    // The legacy format check reads its crash reporter through a Hilt entry point, and a mocked
+    // Context has no application. The application scope is unconfined, so the check runs inside
+    // this block on the same thread as the static mock.
+    private inline fun withCrashReporterEntryPoint(block: () -> Unit) {
+        val entryPoint = mock<ZipBrowserComposeActivity.Companion.CrashReporterEntryPoint> {
+            on { crashReporter() } doReturn mock()
+        }
+        Mockito.mockStatic(EntryPointAccessors::class.java).use { accessors ->
+            accessors.`when`<Any> {
+                EntryPointAccessors.fromApplication(
+                    any(),
+                    eq(ZipBrowserComposeActivity.Companion.CrashReporterEntryPoint::class.java),
+                )
+            }.thenReturn(entryPoint)
+            block()
+        }
+    }
 }

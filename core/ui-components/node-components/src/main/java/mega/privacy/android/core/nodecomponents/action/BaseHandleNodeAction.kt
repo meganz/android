@@ -18,6 +18,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Handle node action click with navigation lambdas
@@ -33,7 +34,7 @@ fun BaseHandleNodeAction(
     typedFileNode: TypedFileNode,
     showSnackbar: (String) -> Unit,
     onActionHandled: () -> Unit,
-    onOpenFileContent: (FileNodeContent) -> Unit,
+    onOpenFileContent: suspend (FileNodeContent) -> Unit,
     onDownloadEvent: (TransferTriggerEvent) -> Unit = {},
     isLinkNode: Boolean = false,
 ) {
@@ -89,10 +90,14 @@ fun BaseHandleNodeAction(
                     }
                 }
             }.onFailure {
+                // A tap on another file restarts this effect, and the cancelled effect must not
+                // report the cancellation as a file that no app can open.
+                if (it is CancellationException) throw it
                 showSnackbar(resources.getString(sharedR.string.intent_not_available))
             }
             onActionHandled()
         }.onFailure {
+            if (it is CancellationException) throw it
             Timber.e(it)
         }
     }

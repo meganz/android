@@ -29,7 +29,6 @@ import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.FileStorageNavKey
-import mega.privacy.android.navigation.destination.LegacyZipBrowserNavKey
 import mega.privacy.android.navigation.destination.TransfersNavKey
 import mega.privacy.android.shared.resources.R as sharedR
 import java.io.File
@@ -51,6 +50,7 @@ class DefaultTransfersActionGroupFinishNotificationBuilder @Inject constructor(
     private val getFullNodePathByIdUseCase: GetFullNodePathByIdUseCase,
     private val getNodePathByIdUseCase: GetNodePathByIdUseCase,
     private val megaNavigator: MegaNavigator,
+    private val zipPreviewPendingIntentMapper: ZipPreviewPendingIntentMapper,
 ) : TransfersActionGroupFinishNotificationBuilder {
     private val resources get() = context.resources
     override suspend fun invoke(
@@ -263,12 +263,7 @@ class DefaultTransfersActionGroupFinishNotificationBuilder @Inject constructor(
         } else null
         return when {
             previewFile?.exists() == true && isZipFile -> {
-                megaNavigator.getPendingIntentWithDestination(
-                    context = context,
-                    singleActivityDestination = {
-                        LegacyZipBrowserNavKey(previewFile.absolutePath)
-                    }
-                )
+                zipPreviewPendingIntentMapper(context, previewFile)
             }
 
             uri != null && MegaApiUtils.isIntentAvailable(context, previewIntent) -> {

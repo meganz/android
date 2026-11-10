@@ -20,6 +20,7 @@ import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.LegacyZipBrowserNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
+import mega.privacy.android.navigation.destination.ZipBrowserNavKey
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -780,6 +781,27 @@ class FileNodeContentToNavKeyMapperTest {
         )
 
         assertThat(result).isEqualTo(expected)
+    }
+
+    @Test
+    fun `test that LocalZipFile content maps to ZipBrowserNavKey when the revamp is enabled`() {
+        val zipFile = File("/path/to/archive.zip")
+        val fileNode = createMockFileNode(
+            id = 888L,
+            name = "archive.zip",
+            fileTypeInfo = ZipFileTypeInfo("application/zip", "zip")
+        )
+
+        val result = underTest(
+            content = FileNodeContent.LocalZipFile(localFile = zipFile),
+            fileNode = fileNode,
+            nodeSourceData = NodeSourceData.Default(NodeSourceType.CLOUD_DRIVE),
+            isZipBrowserRevampEnabled = true,
+        )
+
+        assertThat(result).isEqualTo(
+            ZipBrowserNavKey(zipFilePath = zipFile.absolutePath, archiveName = "archive.zip")
+        )
     }
 
     @Test

@@ -132,6 +132,7 @@ import mega.privacy.android.navigation.destination.SyncNewFolderNavKey
 import mega.privacy.android.navigation.destination.SyncSelectStopBackupDestinationNavKey
 import mega.privacy.android.navigation.destination.TransfersNavKey
 import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
+import mega.privacy.android.navigation.destination.ZipBrowserNavKey
 import mega.privacy.android.navigation.payment.QuotaWarningTrigger
 import mega.privacy.android.navigation.payment.QuotaWarningType
 import mega.privacy.android.navigation.payment.UpgradeAccountSource
@@ -369,6 +370,27 @@ internal class MegaNavigatorImpl @Inject constructor(
         onError: () -> Unit,
     ) {
         applicationScope.launch {
+            val isRevampEnabled = runCatching {
+                getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp)
+            }.getOrDefault(false)
+
+            if (isRevampEnabled) {
+                // The revamped browser reports what is wrong with a zip file itself, so there is no
+                // format check here, and an encrypted zip file opens and lists.
+                //
+                // Chat, folder links and the legacy Offline list call this from their own
+                // activities, so the single activity must come forward before the destination is
+                // queued, or the zip file opens behind the screen that is shown.
+                navigateForSingleActivity(
+                    context = context,
+                    singleActivityDestination = ZipBrowserNavKey(
+                        zipFilePath = zipFilePath,
+                        archiveName = File(zipFilePath).name,
+                    ),
+                )
+                return@launch
+            }
+
             if (ZipBrowserComposeActivity.zipFileFormatCheck(context, zipFilePath)) {
                 context.startActivity(Intent(context, ZipBrowserComposeActivity::class.java).apply {
                     putExtra(EXTRA_PATH_ZIP, zipFilePath)

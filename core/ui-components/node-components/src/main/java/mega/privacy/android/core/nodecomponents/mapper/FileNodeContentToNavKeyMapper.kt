@@ -12,6 +12,7 @@ import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.LegacyZipBrowserNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
+import mega.privacy.android.navigation.destination.ZipBrowserNavKey
 import javax.inject.Inject
 
 /**
@@ -37,6 +38,7 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
      * (default: null)
      * @param resumeFromSavedPosition Whether an opened audio item resumes from its saved
      * position whatever its length (default: false)
+     * @param isZipBrowserRevampEnabled Whether a local zip file opens in the revamped zip browser
      * @return The corresponding NavKey or null if no navigation is found for this content
      */
     operator fun invoke(
@@ -49,6 +51,7 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
         isMediaQueueAvailable: Boolean = true,
         imageNodeIds: List<Long>? = null,
         resumeFromSavedPosition: Boolean = false,
+        isZipBrowserRevampEnabled: Boolean = false,
     ): NavKey? {
         val viewType = nodeSourceTypeToViewTypeMapper(nodeSourceData.nodeSourceType)
         val recentsBucket = nodeSourceData as? NodeSourceData.RecentsBucket
@@ -128,9 +131,14 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
                 resumeFromSavedPosition = resumeFromSavedPosition,
             )
 
-            is FileNodeContent.LocalZipFile -> LegacyZipBrowserNavKey(
-                zipFilePath = content.localFile.absolutePath
-            )
+            is FileNodeContent.LocalZipFile -> if (isZipBrowserRevampEnabled) {
+                ZipBrowserNavKey(
+                    zipFilePath = content.localFile.absolutePath,
+                    archiveName = content.localFile.name,
+                )
+            } else {
+                LegacyZipBrowserNavKey(zipFilePath = content.localFile.absolutePath)
+            }
 
             is FileNodeContent.ImageForChat, is FileNodeContent.Other, is FileNodeContent.UrlContent -> {
                 null

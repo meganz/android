@@ -10,8 +10,12 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.GetFileNodeContentForFileNodeUseCase
+import timber.log.Timber
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Simplified view model for handling node actions
@@ -22,6 +26,7 @@ class NodeActionHandlerViewModel @Inject constructor(
     private val getFileNodeContentForFileNodeUseCase: GetFileNodeContentForFileNodeUseCase,
     private val nodeContentUriIntentMapper: NodeContentUriIntentMapper,
     private val fileNodeContentToNavKeyMapper: FileNodeContentToNavKeyMapper,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
 ) : ViewModel() {
 
     /**
@@ -69,7 +74,7 @@ class NodeActionHandlerViewModel @Inject constructor(
      * order. When null, the image viewer pages through the images in the parent folder
      * @return The [NavKey], or null if no screen opens this content
      */
-    fun getFileNodeContentNavKey(
+    suspend fun getFileNodeContentNavKey(
         content: FileNodeContent,
         fileNode: TypedFileNode,
         nodeSourceData: NodeSourceData,
@@ -85,5 +90,15 @@ class NodeActionHandlerViewModel @Inject constructor(
         isMediaQueueAvailable = isMediaQueueAvailable,
         imageNodeIds = imageNodeIds,
         resumeFromSavedPosition = resumeFromSavedPosition,
+        isZipBrowserRevampEnabled = content is FileNodeContent.LocalZipFile &&
+                isZipBrowserRevampEnabled(),
     )
+
+    private suspend fun isZipBrowserRevampEnabled() =
+        runCatching { getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp) }
+            .onFailure {
+                if (it is CancellationException) throw it
+                Timber.e(it, "Could not read the zip browser revamp flag")
+            }
+            .getOrDefault(false)
 }
