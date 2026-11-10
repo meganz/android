@@ -30,6 +30,7 @@ dependencies {
     implementation(project(":navigation"))
     implementation(project(":resources:icon-pack"))
     implementation(project(":resources:string-resources"))
+    implementation(project(":shared:search"))
 
     implementation(platform(androidx.compose.bom))
     implementation(androidx.compose.material)

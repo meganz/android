@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.texteditor.presentation.format
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -9,11 +10,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.feature.texteditor.components.csv.CellRef
 import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
 import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
+import mega.privacy.android.feature.texteditor.presentation.model.CsvSearchUiState
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorComposeUiState
 import org.junit.jupiter.api.Test
@@ -301,5 +304,205 @@ class CsvFormatSessionTest {
 
         assertThat(editMode).isEqualTo(CsvEditMode.Table)
         assertThat(document.rowCount).isEqualTo(2)
+    }
+
+    /** The search pipeline never completes, so it runs in the background scope. */
+    private fun TestScope.searchSession(): CsvFormatSession = CsvFormatSession(
+        state = newUiState().formatStateHandle(),
+        editorLines = { emptyList() },
+        replaceEditorLines = { written += it.joinToString("\n") },
+        scope = backgroundScope,
+        defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
+    )
+
+    private val search: CsvSearchUiState
+        get() = (uiState.value.formatState as FormatState.Csv).search
+
+    /** advanceUntilIdle does not advance time for background tasks, so the debounce is passed here. */
+    private fun TestScope.passDebounce() {
+        advanceTimeBy(CSV_SEARCH_DEBOUNCE_MS + 1)
+        runCurrent()
+    }
+
+    private fun TestScope.searchFor(session: CsvFormatSession, query: String) {
+        session.onSearchQueryChanged(query)
+        passDebounce()
+    }
+
+    @Test
+    fun `test that activateSearch shows the search and leaves the focused cell`() = runTest {
+        val underTest = searchSession()
+        val document = underTest.load("a,b", "1,2")
+        document.type(CellRef(1, 0), "9")
+
+        underTest.activateSearch()
+
+        assertThat(search.isSearchActive).isTrue()
+        assertThat(document.focusedCell).isNull()
+        assertThat(document.rowCells(1)).containsExactly("9", "2").inOrder()
+    }
+
+    @Test
+    fun `test that onSearchQueryChanged shows the matches after the debounce`() = runTest {
+        val underTest = searchSession()
+        underTest.load("name,city", "anna,Paris", "bob,Annecy")
+        underTest.activateSearch()
+        passDebounce()
+
+        underTest.onSearchQueryChanged("an")
+        advanceTimeBy(CSV_SEARCH_DEBOUNCE_MS - 1)
+        assertThat(search.matches).isEmpty()
+        passDebounce()
+
+        assertThat(search.query).isEqualTo("an")
+        assertThat(search.matches).containsExactly(CellRef(1, 0), CellRef(2, 1)).inOrder()
+        assertThat(search.currentMatch).isEqualTo(CellRef(1, 0))
+    }
+
+    @Test
+    fun `test that onSearchQueryChanged searches only the last query typed within the debounce`() = runTest {
+        val underTest = searchSession()
+        underTest.load("apple,berry", "apricot,banana")
+        underTest.activateSearch()
+        passDebounce()
+
+        underTest.onSearchQueryChanged("ap")
+        advanceTimeBy(CSV_SEARCH_DEBOUNCE_MS / 2)
+        searchFor(underTest, "ba")
+
+        assertThat(search.matches).containsExactly(CellRef(1, 1))
+    }
+
+    @Test
+    fun `test that navigateToNextMatch and navigateToPreviousMatch wrap around`() = runTest {
+        val underTest = searchSession()
+        underTest.load("xx,a", "b,xx", "xx,c")
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+
+        underTest.navigateToPreviousMatch()
+        assertThat(search.currentMatch).isEqualTo(CellRef(2, 0))
+        underTest.navigateToNextMatch()
+        assertThat(search.currentMatch).isEqualTo(CellRef(0, 0))
+        underTest.navigateToNextMatch()
+        assertThat(search.label).isEqualTo("2/3")
+    }
+
+    @Test
+    fun `test that a new query starts at its first match`() = runTest {
+        val underTest = searchSession()
+        underTest.load("xx,yy", "xx,yy")
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+        underTest.navigateToNextMatch()
+
+        searchFor(underTest, "yy")
+
+        assertThat(search.currentMatch).isEqualTo(CellRef(0, 1))
+    }
+
+    @Test
+    fun `test that the results refresh after an edit and keep the current match`() = runTest {
+        val underTest = searchSession()
+        val document = underTest.load("xx,a", "xx,b", "xx,c")
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+        underTest.navigateToNextMatch()
+
+        document.setCell(CellRef(0, 0), "gone")
+        Snapshot.sendApplyNotifications()
+        passDebounce()
+
+        assertThat(search.matches).containsExactly(CellRef(1, 0), CellRef(2, 0)).inOrder()
+        assertThat(search.currentMatch).isEqualTo(CellRef(1, 0))
+    }
+
+    @Test
+    fun `test that the results show the next match when the current match no longer matches`() = runTest {
+        val underTest = searchSession()
+        val document = underTest.load("xx,a", "xx,b", "xx,c")
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+        underTest.navigateToNextMatch()
+
+        document.setCell(CellRef(1, 0), "gone")
+        Snapshot.sendApplyNotifications()
+        passDebounce()
+
+        assertThat(search.currentMatch).isEqualTo(CellRef(2, 0))
+    }
+
+    @Test
+    fun `test that deactivateSearch drops the search and stops searching`() = runTest {
+        val underTest = searchSession()
+        underTest.load("xx,a")
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+
+        underTest.deactivateSearch()
+        underTest.onSearchQueryChanged("aa")
+        passDebounce()
+
+        assertThat(search.isSearchActive).isFalse()
+        assertThat(search.matches).isEmpty()
+    }
+
+    @Test
+    fun `test that setEditMode to plain text ends the search`() = runTest {
+        val underTest = searchSession()
+        underTest.load("xx,a")
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+
+        underTest.setEditMode(CsvEditMode.PlainText)
+
+        assertThat(search).isEqualTo(CsvSearchUiState())
+    }
+
+    @Test
+    fun `test that a table change is searched without the query debounce`() = runTest {
+        val underTest = searchSession()
+        val document = underTest.load("xx,a", "b,c")
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+
+        document.setCell(CellRef(1, 0), "xx")
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+
+        assertThat(search.matches).containsExactly(CellRef(0, 0), CellRef(1, 0)).inOrder()
+    }
+
+    @Test
+    fun `test that the results follow the rows while the file streams in`() = runTest {
+        val underTest = searchSession()
+        underTest.onChunk(listOf("xx,a"))
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+
+        underTest.onChunk(listOf("xx,b"))
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        underTest.onChunk(listOf("c,xx"))
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+
+        assertThat(search.matches)
+            .containsExactly(CellRef(0, 0), CellRef(1, 0), CellRef(2, 1))
+            .inOrder()
+    }
+
+    @Test
+    fun `test that navigateToNextMatch asks the table to show the only match again`() = runTest {
+        val underTest = searchSession()
+        underTest.load("xx,a")
+        underTest.activateSearch()
+        searchFor(underTest, "xx")
+        val request = search.matchRequest
+
+        underTest.navigateToNextMatch()
+
+        assertThat(search.currentMatch).isEqualTo(CellRef(0, 0))
+        assertThat(search.matchRequest).isNotEqualTo(request)
     }
 }

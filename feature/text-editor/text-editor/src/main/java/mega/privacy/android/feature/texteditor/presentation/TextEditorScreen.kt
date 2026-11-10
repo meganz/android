@@ -83,6 +83,7 @@ import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.extensions.delayedTrue
 import mega.android.core.ui.modifiers.ScrollToHideBehavior
 import mega.android.core.ui.modifiers.applyScrollToHideBehavior
+import mega.android.core.ui.model.menu.MenuActionWithIcon
 import mega.android.core.ui.modifiers.applyScrollToHideBottomBarBehavior
 import mega.android.core.ui.modifiers.rememberScrollToHideBehavior
 import mega.android.core.ui.theme.values.IconColor
@@ -116,7 +117,10 @@ import mega.privacy.android.feature.texteditor.presentation.model.TextEditorTopB
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.navigation.extensions.rememberMegaResultContract
+import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.search.presentation.component.SearchResultsBar
+import mega.privacy.android.shared.search.presentation.component.SearchTopAppBar
 import mega.privacy.mobile.analytics.core.event.identifier.MenuItemEventIdentifier
 import mega.privacy.mobile.analytics.event.TextEditorPlainTextModeMenuItemEvent
 import mega.privacy.mobile.analytics.event.TextEditorRichTextModeMenuItemEvent
@@ -284,6 +288,12 @@ fun TextEditorScreen(
     val csvListState = rememberLazyListState()
     val csvDisplay = csvDisplay(csvFormat, isEditable)
     val showCsvGrid = csvDisplay.showGrid
+    val csvSearch = csvFormat?.search
+    val isCsvSearchActive = showCsvGrid && csvSearch?.isSearchActive == true
+    // Search acts on the table only, so it ends when the table makes way for the plain text.
+    LaunchedEffect(showCsvGrid) {
+        if (!showCsvGrid) viewModel.deactivateCsvSearch()
+    }
 
     // snapshotFlow re-emits automatically when layoutInfo.totalItemsCount changes as
     // new chunks are loaded, so chunkCount is intentionally excluded from the key to
@@ -325,6 +335,7 @@ fun TextEditorScreen(
 
     BackHandler {
         when {
+            isCsvSearchActive -> viewModel.deactivateCsvSearch()
             barsHidden -> scope.launch { scrollToHideBehavior.expand() }
             uiState.showDiscardDialog -> viewModel.dismissDiscardDialog()
             else -> viewModel.handleClose()
@@ -372,11 +383,13 @@ fun TextEditorScreen(
     // The error content replaces the document, so every action that would operate on it -- the
     // toolbar actions, the node options menu, the bottom bar -- has nothing to act on.
     val hasError = uiState.errorEvent == triggered
+    // The results bar takes the bottom bar's place while search is active.
     val showBottomBar = uiState.mode != TextEditorMode.Edit
             && uiState.mode != TextEditorMode.Create
             && uiState.bottomBarActions.isNotEmpty()
             && !uiState.isLoading
             && !hasError
+            && !isCsvSearchActive
     val useRichText = isEditable &&
             uiState.isWysiwygCapable &&
             markdownFormat?.editMode == MarkdownEditMode.RichText
@@ -404,35 +417,50 @@ fun TextEditorScreen(
                 }
             },
             topBar = {
-                CollapsingTopBar(
-                    scrollToHideBehavior = scrollToHideBehavior,
-                    mode = uiState.mode,
-                    fileName = uiState.fileName,
-                    scope = scope,
-                    lazyListState = lazyListState,
-                    viewModel = viewModel,
-                    onBack = onBack,
-                    onOpenNodeOptions = onOpenNodeOptions,
-                    isRenderedPreview = showMarkdownPreview || showCsvGrid,
-                    hideLineNumbers = uiState.isMarkdown || showCsvGrid,
-                    showEditModeSwitch = uiState.isWysiwygCapable || csvDisplay.showModeSwitch,
-                    isFormattedMode = if (csvFormat != null) {
-                        csvFormat.editMode == CsvEditMode.Table
-                    } else {
-                        markdownFormat?.editMode == MarkdownEditMode.RichText
-                    },
-                    formattedModeLabel = if (csvFormat != null) CsvTableModeLabel else null,
-                    editHistory = csvDocumentState.takeIf { isEditable && showCsvGrid },
-                    onSelectFormattedMode = { isFormatted ->
-                        if (csvFormat != null) {
-                            viewModel.setCsvTableMode(isFormatted)
+                if (isCsvSearchActive) {
+                    SearchTopAppBar(
+                        searchText = csvSearch?.query.orEmpty(),
+                        placeholderText = CsvSearchPlaceholder,
+                        onSearchTextChanged = viewModel::onCsvSearchQueryChanged,
+                        onBack = viewModel::deactivateCsvSearch,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    CollapsingTopBar(
+                        scrollToHideBehavior = scrollToHideBehavior,
+                        mode = uiState.mode,
+                        fileName = uiState.fileName,
+                        scope = scope,
+                        lazyListState = lazyListState,
+                        viewModel = viewModel,
+                        onBack = onBack,
+                        onOpenNodeOptions = onOpenNodeOptions,
+                        isRenderedPreview = showMarkdownPreview || showCsvGrid,
+                        hideLineNumbers = uiState.isMarkdown || showCsvGrid,
+                        showEditModeSwitch = uiState.isWysiwygCapable || csvDisplay.showModeSwitch,
+                        isFormattedMode = if (csvFormat != null) {
+                            csvFormat.editMode == CsvEditMode.Table
                         } else {
-                            Analytics.tracker.trackEvent(editModeMenuEvent(isFormatted))
-                            viewModel.setRichTextMode(isFormatted)
-                        }
-                    },
-                    showActions = !hasError,
-                )
+                            markdownFormat?.editMode == MarkdownEditMode.RichText
+                        },
+                        formattedModeLabel = if (csvFormat != null) CsvTableModeLabel else null,
+                        editHistory = csvDocumentState.takeIf { isEditable && showCsvGrid },
+                        onSelectFormattedMode = { isFormatted ->
+                            if (csvFormat != null) {
+                                viewModel.setCsvTableMode(isFormatted)
+                            } else {
+                                Analytics.tracker.trackEvent(editModeMenuEvent(isFormatted))
+                                viewModel.setRichTextMode(isFormatted)
+                            }
+                        },
+                        onSearch = if (showCsvGrid && csvDocumentState != null) {
+                            viewModel::activateCsvSearch
+                        } else {
+                            null
+                        },
+                        showActions = !hasError,
+                    )
+                }
             },
         ) { paddingValues ->
             Box(
@@ -440,11 +468,18 @@ fun TextEditorScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .nestedScroll(scrollToHideBehavior.nestedScrollConnection)
+                    // The search top bar does not collapse, so the scroll must not hide the bars.
+                    .then(
+                        if (isCsvSearchActive) {
+                            Modifier
+                        } else {
+                            Modifier.nestedScroll(scrollToHideBehavior.nestedScrollConnection)
+                        },
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        enabled = barsHidden,
+                        enabled = barsHidden && !isCsvSearchActive,
                     ) { scope.launch { scrollToHideBehavior.expand() } },
             ) {
                 when {
@@ -509,6 +544,8 @@ fun TextEditorScreen(
                                 onRestoreConsumed = viewModel::consumeRestorePreviewLine,
                                 onTopLine = viewModel::updateTopLine,
                                 modifier = Modifier.fillMaxSize(),
+                                searchMatch = csvSearch?.currentMatch.takeIf { isCsvSearchActive },
+                                searchMatchRequest = csvSearch?.matchRequest ?: 0,
                             )
                         } else {
                             DelayedLoadingIndicator()
@@ -659,6 +696,16 @@ fun TextEditorScreen(
                         }
                     }
                 }
+                if (isCsvSearchActive && csvSearch.hasResults) {
+                    SearchResultsBar(
+                        label = csvSearch.label,
+                        onPrev = viewModel::navigateToPreviousCsvMatch,
+                        onNext = viewModel::navigateToNextCsvMatch,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding(),
+                    )
+                }
                 if (uiState.isRestoringContent) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -732,6 +779,7 @@ private fun CollapsingTopBar(
     formattedModeLabel: String?,
     editHistory: EditHistory?,
     onSelectFormattedMode: (Boolean) -> Unit,
+    onSearch: (() -> Unit)?,
     showActions: Boolean,
 ) {
     Column {
@@ -773,6 +821,7 @@ private fun CollapsingTopBar(
                     isFormattedMode = isFormattedMode,
                     formattedModeLabel = formattedModeLabel,
                     editHistory = editHistory,
+                    onSearch = onSearch,
                     showActions = showActions,
                 )
 
@@ -783,6 +832,7 @@ private fun CollapsingTopBar(
                     onOpenNodeOptions = onOpenNodeOptions,
                     onTitleClick = onTitleClick,
                     isRenderedPreview = isRenderedPreview,
+                    onSearch = onSearch,
                     showActions = showActions,
                 )
             }
@@ -919,6 +969,7 @@ private fun TextEditorEditModeTopAppBar(
     isFormattedMode: Boolean,
     formattedModeLabel: String?,
     editHistory: EditHistory?,
+    onSearch: (() -> Unit)?,
     showActions: Boolean = true,
 ) {
     MegaTopAppBar(
@@ -926,6 +977,9 @@ private fun TextEditorEditModeTopAppBar(
         navigationType = AppBarNavigationType.Close(onClose),
         trailingIcons = {
             if (showActions) {
+                if (onSearch != null) {
+                    TopBarActionButton(CommonMenuAction.Search, onSearch)
+                }
                 if (!hideLineNumbers) {
                     TopBarActionButton(TextEditorTopBarAction.LineNumbers) {
                         onMenuAction(TextEditorTopBarAction.LineNumbers)
@@ -954,10 +1008,10 @@ private fun TextEditorEditModeTopAppBar(
 internal fun editModeMenuEvent(isRichText: Boolean): MenuItemEventIdentifier =
     if (isRichText) TextEditorRichTextModeMenuItemEvent else TextEditorPlainTextModeMenuItemEvent
 
-/** Top bar icon button drawn from a [TextEditorTopBarAction]'s own icon, description and tag. */
+/** Top bar icon button drawn from a menu action's own icon, description and tag. */
 @Composable
 private fun TopBarActionButton(
-    action: TextEditorTopBarAction,
+    action: MenuActionWithIcon,
     onClick: () -> Unit,
 ) {
     IconButton(onClick = onClick, modifier = Modifier.testTag(action.testTag)) {
@@ -981,10 +1035,12 @@ private fun TextEditorViewModeTopAppBar(
     onOpenNodeOptions: (() -> Unit)?,
     onTitleClick: () -> Unit,
     isRenderedPreview: Boolean = false,
+    onSearch: (() -> Unit)? = null,
     showActions: Boolean = true,
 ) {
     val actions = buildList {
         if (!showActions) return@buildList
+        if (onSearch != null) add(CommonMenuAction.Search)
         // Line numbers are meaningless in the rendered Markdown preview and the CSV table.
         if (!isRenderedPreview) add(TextEditorTopBarAction.LineNumbers)
         if (onOpenNodeOptions != null) add(TextEditorTopBarAction.More)
@@ -995,6 +1051,7 @@ private fun TextEditorViewModeTopAppBar(
         actions = actions,
         onActionPressed = {
             when (it) {
+                CommonMenuAction.Search -> onSearch?.invoke()
                 is TextEditorTopBarAction.More -> onOpenNodeOptions?.invoke()
                 is TextEditorTopBarAction -> onMenuAction(it)
                 else -> Unit
@@ -1137,3 +1194,4 @@ internal const val TEXT_EDITOR_MARKDOWN_TOO_LARGE_BANNER_TAG =
 
 // TODO Move the CSV table strings to strings_shared.xml and Weblate once the product team confirms the wording.
 private const val CsvTableModeLabel = "Table"
+private const val CsvSearchPlaceholder = "Search in table"

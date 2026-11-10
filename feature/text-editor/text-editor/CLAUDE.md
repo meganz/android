@@ -22,7 +22,7 @@ Single `presentation` layer under `mega.privacy.android.feature.texteditor.prese
 - **UI**: `TextEditorScreen` (Compose, `MegaScaffold` + core-ui components). Supporting presentation code: `TextEditorBottomBarActionsMapper` (`@Inject` + `operator fun invoke`), `computeReadThroughFraction` in `TextEditorReadThrough.kt`, and models `TextEditorComposeUiState`, `TextEditorBottomBarAction`, `TextEditorTopBarAction`, `TextEditorNodeEffect`.
 
 ## Module Dependencies
-Project modules: `:core:navigation-contract`, `:domain`, `:navigation`, `:resources:icon-pack`, `:resources:string-resources`, `:feature:text-editor:text-editor-snowflake-components`.
+Project modules: `:core:navigation-contract`, `:domain`, `:navigation`, `:resources:icon-pack`, `:resources:string-resources`, `:shared:search` (the search top bar and results bar of the CSV table search), `:feature:text-editor:text-editor-snowflake-components`.
 Notable external libs: Compose BOM (material, material3, icons), `androidx.hilt.navigation`, `androidx.navigation3.runtime`, `lib.mega.core.ui`, `compose-state-events` (one-shot UI events), Kotlin serialization, Timber.
 Convention plugins: `mega.android.library`, `mega.android.library.compose`, `mega.android.hilt`, plus Kotlin serialization.
 

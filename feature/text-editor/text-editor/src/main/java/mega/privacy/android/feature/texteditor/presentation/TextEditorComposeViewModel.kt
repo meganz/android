@@ -577,6 +577,31 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         session.setEditMode(if (isTable) CsvEditMode.Table else CsvEditMode.PlainText)
     }
 
+    /** Shows the CSV table's search top bar. */
+    fun activateCsvSearch() {
+        (formatSession as? CsvFormatSession)?.activateSearch()
+    }
+
+    /** Searches the CSV table for [query]. */
+    fun onCsvSearchQueryChanged(query: String) {
+        (formatSession as? CsvFormatSession)?.onSearchQueryChanged(query)
+    }
+
+    /** Shows the next match in the CSV table. */
+    fun navigateToNextCsvMatch() {
+        (formatSession as? CsvFormatSession)?.navigateToNextMatch()
+    }
+
+    /** Shows the previous match in the CSV table. */
+    fun navigateToPreviousCsvMatch() {
+        (formatSession as? CsvFormatSession)?.navigateToPreviousMatch()
+    }
+
+    /** Hides the CSV table's search top bar. */
+    fun deactivateCsvSearch() {
+        (formatSession as? CsvFormatSession)?.deactivateSearch()
+    }
+
     /**
      * Replaces the whole edit-mode text, as a format session writes its edits back. The edit
      * chunks are built again, and the edit counts as unsaved because the text differs from the

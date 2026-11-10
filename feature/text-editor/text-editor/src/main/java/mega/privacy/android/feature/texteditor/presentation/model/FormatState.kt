@@ -37,10 +37,12 @@ sealed interface FormatState {
      * @property editMode how Edit mode shows the file
      * @property isTooLargeToEdit true when the parsed table has more cells than the table edits;
      *   Edit mode then shows the plain text whatever [editMode] is
+     * @property search the search in the table
      */
     data class Csv(
         val document: CsvDocumentState? = null,
         val editMode: CsvEditMode = CsvEditMode.Table,
         val isTooLargeToEdit: Boolean = false,
+        val search: CsvSearchUiState = CsvSearchUiState(),
     ) : FormatState
 }

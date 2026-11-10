@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.tokens.theme.DSTokens
@@ -133,6 +134,10 @@ const val CSV_GRID_GUTTER_TAG = "csv_grid:gutter:"
  * @param onAddRow when given, an "Add row" button follows the last row
  * @param onAddColumn when given, an "Add column" button follows the last column, in the header
  *   row or the letter bar
+ * @param searchMatch the current search match; the grid scrolls it into view on both axes and
+ *   outlines it, without focusing it, so that the keyboard does not open
+ * @param searchMatchRequest a change scrolls to [searchMatch] again, also when it is the same
+ *   cell, for example when the user asks again for the only match
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -150,6 +155,8 @@ fun CsvGrid(
     cornerMenu: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
     onAddRow: (() -> Unit)? = null,
     onAddColumn: (() -> Unit)? = null,
+    searchMatch: CellRef? = null,
+    searchMatchRequest: Int = 0,
 ) {
     var menuTarget by remember { mutableStateOf<GridMenuTarget?>(null) }
     val menus = remember(columnMenu, rowMenu, cornerMenu, cellEditor, menuTarget) {
@@ -173,6 +180,7 @@ fun CsvGrid(
     val styles = rememberCsvGridStyles(colors)
     val columnWidths = rememberColumnWidths(document, styles)
     val gutterWidth = gutterWidth(rowCount)
+    val density = LocalDensity.current
 
     // The collector below outlives any one onTopRow lambda, so it reads the latest one.
     val currentOnTopRow by rememberUpdatedState(onTopRow)
@@ -192,6 +200,15 @@ fun CsvGrid(
         if (lazyListState.layoutInfo.visibleItemsInfo.none { it.index == row }) {
             lazyListState.scrollToItem(row)
         }
+    }
+    LaunchedEffect(searchMatch, searchMatchRequest) {
+        val match = searchMatch ?: return@LaunchedEffect
+        // Before the first layout, every row looks off screen and the viewport has no width.
+        snapshotFlow { lazyListState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
+        scrollRowIntoView(lazyListState, match.row, hasHeader)
+        val start = with(density) { columnWidths.take(match.column).sumOf { it.roundToPx() } }
+        val width = with(density) { columnWidths.getOrNull(match.column)?.roundToPx() } ?: 0
+        scrollColumnIntoView(horizontalScroll, start, width)
     }
     LaunchedEffect(restoreRow, rowCount) {
         val target = restoreRow ?: return@LaunchedEffect
@@ -236,6 +253,7 @@ fun CsvGrid(
                         cellEditor = cellEditor,
                         menus = menus,
                         onAddColumn = onAddColumn,
+                        searchMatch = searchMatch,
                     )
                 }
             }
@@ -256,6 +274,7 @@ fun CsvGrid(
                     cellEditor = cellEditor,
                     menus = menus,
                     onAddColumn = onAddColumn,
+                    searchMatch = searchMatch,
                 )
             }
             if (onAddRow != null) {
@@ -361,8 +380,10 @@ private fun CsvRowView(
     cellEditor: GridCellEditor?,
     menus: GridMenus,
     onAddColumn: (() -> Unit)?,
+    searchMatch: CellRef?,
 ) {
     val focusedColumn = cellEditor?.focusedCell?.takeIf { it.row == row }?.column
+    val matchColumn = searchMatch?.takeIf { it.row == row }?.column
     val target = menus.target
     val rowSelected = target is GridMenuTarget.Row && target.row == row
     val selectedColumn = (target as? GridMenuTarget.Column)?.column
@@ -419,7 +440,7 @@ private fun CsvRowView(
                             if (header) drawRect(colors.headerBackground)
                             if (rowSelected || column == selectedColumn) drawRect(selection)
                             drawCellLines(divider)
-                            if (column == focusedColumn) {
+                            if (column == focusedColumn || column == matchColumn) {
                                 val inset = FocusedBorderWidth.toPx() / 2
                                 drawRect(
                                     color = colors.focusedBorder,
@@ -570,6 +591,37 @@ private fun CornerButton(gutterWidth: Dp, colors: CsvGridColors, menus: GridMenu
             }
         }
     }
+}
+
+/**
+ * Scrolls the list so that [row] is fully visible, below the sticky header row when there is one
+ * and above the bottom content padding, where the floating bars are. A visible row does not move.
+ */
+private suspend fun scrollRowIntoView(lazyListState: LazyListState, row: Int, hasHeader: Boolean) {
+    val info = lazyListState.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == row }
+    val header = info.visibleItemsInfo.firstOrNull { it.index == 0 }
+    val top = if (hasHeader && row != 0 && header != null) header.offset + header.size else info.viewportStartOffset
+    val bottom = info.viewportEndOffset - info.afterContentPadding
+    if (item != null && item.offset >= top && item.offset + item.size <= bottom) return
+    // The row above stays under the sticky header, so the match shows just below it.
+    lazyListState.scrollToItem(if (hasHeader && row > 0) row - 1 else row)
+}
+
+/**
+ * Scrolls the shared horizontal scroll so that the column from [start] px, [width] px wide, is
+ * fully visible. A column wider than the viewport shows its start.
+ */
+private suspend fun scrollColumnIntoView(scrollState: ScrollState, start: Int, width: Int) {
+    val viewport = scrollState.viewportSize
+    if (viewport == 0) return
+    val visibleStart = scrollState.value
+    val target = when {
+        start < visibleStart || width > viewport -> start
+        start + width > visibleStart + viewport -> start + width - viewport
+        else -> return
+    }
+    scrollState.scrollTo(target.coerceIn(0, scrollState.maxValue))
 }
 
 /**

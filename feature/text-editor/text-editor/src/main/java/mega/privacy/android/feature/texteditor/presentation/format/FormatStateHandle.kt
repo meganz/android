@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.texteditor.presentation.format
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorComposeUiState
@@ -19,6 +21,9 @@ internal class FormatStateHandle<T : FormatState>(
 
     val current: T?
         get() = select(uiState.value.formatState)
+
+    /** [current] as it changes; it emits again for every change of the editor's UI state. */
+    val flow: Flow<T?> = uiState.map { select(it.formatState) }
 
     fun update(transform: (T) -> T) {
         uiState.update { ui ->

@@ -52,6 +52,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param restoreLine a source line to scroll the table to once; the table maps it to its row
  * @param onTopLine reports the source line of the first visible row, so that Edit mode opens at
  *   that line
+ * @param searchMatch the current search match, which the table scrolls to and outlines
+ * @param searchMatchRequest a change scrolls to [searchMatch] again
  */
 @Composable
 internal fun CsvTableContent(
@@ -63,6 +65,8 @@ internal fun CsvTableContent(
     onTopLine: (Int) -> Unit,
     modifier: Modifier = Modifier,
     isSaving: Boolean = false,
+    searchMatch: CellRef? = null,
+    searchMatchRequest: Int = 0,
 ) {
     var warningDismissed by rememberSaveable { mutableStateOf(false) }
     // Saveable, so that an open dialog stays open after a configuration change; the table itself
@@ -103,8 +107,9 @@ internal fun CsvTableContent(
         }
     }
 
-    // In Edit mode the keyboard covers the lower rows; the padding keeps the focused cell above it.
-    Column(modifier = if (editable) modifier.imePadding() else modifier) {
+    // The keyboard of a cell edit or of the search field covers the lower rows. The padding ends
+    // the table above it, so that the focused cell and the search match scroll into view there.
+    Column(modifier = modifier.imePadding()) {
         val diagnostic = state.diagnostics.firstOrNull()
         if (diagnostic != null && !warningDismissed) {
             CsvDiagnosticsBanner(
@@ -182,6 +187,8 @@ internal fun CsvTableContent(
                 } else {
                     null
                 },
+                searchMatch = searchMatch,
+                searchMatchRequest = searchMatchRequest,
             )
             TextEditorFastScrollbar(
                 state = lazyListState,

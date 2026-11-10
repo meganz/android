@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.texteditor.components.csv
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,6 +19,7 @@ import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -336,5 +339,103 @@ class CsvGridTest {
 
         composeRule.onNodeWithTag(CSV_GRID_ADD_ROW_TAG).assertDoesNotExist()
         composeRule.onNodeWithTag(CSV_GRID_ADD_COLUMN_TAG).assertDoesNotExist()
+    }
+
+    private fun setSearchGrid(rows: Int, columns: Int, searchMatch: CellRef): LazyListState {
+        val lines = List(rows) { row -> List(columns) { column -> "r${row}c$column" }.joinToString(",") }
+        val state = CsvDocumentState(CsvFixtures.parse(lines))
+        lateinit var listState: LazyListState
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                listState = rememberLazyListState()
+                CsvGrid(document = state, lazyListState = listState, searchMatch = searchMatch)
+            }
+        }
+        composeRule.waitForIdle()
+        return listState
+    }
+
+    @Test
+    fun `test that the grid scrolls the search match into view on both axes`() {
+        setSearchGrid(rows = 200, columns = 30, searchMatch = CellRef(150, 29))
+
+        composeRule.onNodeWithText("r150c29").assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the grid does not scroll when the search match is already visible`() {
+        val listState = setSearchGrid(rows = 200, columns = 2, searchMatch = CellRef(2, 1))
+
+        composeRule.onNodeWithText("r2c1").assertIsDisplayed()
+        assertThat(listState.firstVisibleItemIndex).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that the grid scrolls down to a search match that moves below the screen`() {
+        val lines = List(200) { row -> "r${row}c0,r${row}c1" }
+        val state = CsvDocumentState(CsvFixtures.parse(lines))
+        val searchMatch = mutableStateOf(CellRef(2, 0))
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(
+                    document = state,
+                    lazyListState = rememberLazyListState(),
+                    searchMatch = searchMatch.value,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        searchMatch.value = CellRef(120, 1)
+
+        composeRule.onNodeWithText("r120c1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the grid scrolls to a search match far down a large table`() {
+        val lines = List(100_000) { row -> "r${row}c0,r${row}c1" }
+        val state = CsvDocumentState(CsvFixtures.parse(lines, chunkSize = 1_000))
+        val searchMatch = mutableStateOf(CellRef(2, 0))
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                CsvGrid(
+                    document = state,
+                    lazyListState = rememberLazyListState(),
+                    searchMatch = searchMatch.value,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        searchMatch.value = CellRef(90_000, 1)
+        composeRule.onNodeWithText("r90000c1").assertIsDisplayed()
+        searchMatch.value = CellRef(90_050, 0)
+        composeRule.onNodeWithText("r90050c0").assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the grid scrolls to the same search match again when it is asked again`() {
+        val lines = List(200) { row -> "r${row}c0,r${row}c1" }
+        val state = CsvDocumentState(CsvFixtures.parse(lines))
+        val request = mutableStateOf(0)
+        lateinit var listState: LazyListState
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                listState = rememberLazyListState()
+                CsvGrid(
+                    document = state,
+                    lazyListState = listState,
+                    searchMatch = CellRef(150, 0),
+                    searchMatchRequest = request.value,
+                )
+            }
+        }
+        composeRule.onNodeWithText("r150c0").assertIsDisplayed()
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(0) } }
+        composeRule.onNodeWithText("r150c0").assertDoesNotExist()
+
+        request.value = 1
+
+        composeRule.onNodeWithText("r150c0").assertIsDisplayed()
     }
 }
