@@ -3,6 +3,7 @@ package mega.privacy.android.domain.repository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import mega.privacy.android.domain.entity.ConnectivityState
+import mega.privacy.android.domain.entity.SecureConnectionState
 
 /**
  * Network repository
@@ -62,12 +63,23 @@ interface NetworkRepository {
     suspend fun broadcastSslVerificationFailed()
 
     /**
-     * Monitor whether a secure connection to the API is unavailable.
+     * Monitor the state of the secure connection to the API.
      *
-     * The value is true after an SSL verification failure. It is false again after the SDK
-     * receives a verified response from the server, or after logout.
+     * An SSL verification failure changes [SecureConnectionState.Verified] to
+     * [SecureConnectionState.FailedUnacknowledged]. A failure while the state is already failed
+     * does not change the state. [acknowledgeSecureConnectionFailure] changes
+     * [SecureConnectionState.FailedUnacknowledged] to [SecureConnectionState.FailedAcknowledged].
+     * A verified response from the server, or logout, changes any state to
+     * [SecureConnectionState.Verified].
      *
-     * @return a hot state flow of the current value
+     * @return a hot state flow of the current state
      */
-    fun monitorSecureConnectionUnavailable(): StateFlow<Boolean>
+    fun monitorSecureConnectionState(): StateFlow<SecureConnectionState>
+
+    /**
+     * Acknowledge the current secure connection failure.
+     *
+     * This has no effect when the state is not [SecureConnectionState.FailedUnacknowledged].
+     */
+    suspend fun acknowledgeSecureConnectionFailure()
 }

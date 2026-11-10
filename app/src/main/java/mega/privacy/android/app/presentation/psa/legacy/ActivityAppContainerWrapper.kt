@@ -21,6 +21,7 @@ import mega.privacy.android.app.main.dialog.businessgrace.BusinessAccountContain
 import mega.privacy.android.app.presentation.container.AppContainer
 import mega.privacy.android.app.presentation.container.AppContainerWrapper
 import mega.privacy.android.app.presentation.security.check.PasscodeContainer
+import mega.privacy.android.app.sslverification.SSLErrorContainer
 import mega.privacy.android.core.passcode.PasscodeCheck
 import mega.privacy.android.core.sharedcomponents.extension.isDarkMode
 import mega.privacy.android.domain.entity.ThemeMode
@@ -80,6 +81,9 @@ class ActivityAppContainerWrapper @Inject constructor(
                             listOf(
                                 {
                                     BusinessAccountContainer(content = it)
+                                },
+                                {
+                                    SSLErrorContainer(content = it)
                                 },
                                 {
                                     PasscodeContainer(

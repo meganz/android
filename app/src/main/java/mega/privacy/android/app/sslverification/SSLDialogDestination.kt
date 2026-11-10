@@ -1,5 +1,6 @@
 package mega.privacy.android.app.sslverification
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -43,15 +44,22 @@ fun EntryProviderScope<in DialogNavKey>.sslDialogDestination(
 
         when (val state = uiState) {
             SSLDialogState.Loading -> {}
+            SSLDialogState.Hidden -> LaunchedEffect(Unit) {
+                onDialogHandled()
+                remove(key)
+            }
+
             is SSLDialogState.Ready -> {
                 val context = LocalContext.current
                 SSLErrorDialog(
                     closeDialog = {
+                        viewModel.onDialogClosed()
                         onDialogHandled()
                         remove(key)
                     },
                     onRetry = viewModel::onRetry,
                     onOpenBrowser = {
+                        viewModel.onDialogClosed()
                         navigateAndClear(
                             WebSiteNavKey(state.webUrl),
                             SSLErrorDialog,

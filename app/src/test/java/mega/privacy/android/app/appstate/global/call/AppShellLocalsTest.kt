@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -16,6 +17,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -25,6 +27,9 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.app.presentation.transfers.model.completed.CompletedTransferActionsUiState
 import mega.privacy.android.app.presentation.transfers.model.completed.CompletedTransferActionsViewModel
 import mega.privacy.android.app.presentation.transfers.model.completed.ViewInFolderEvent
+import mega.privacy.android.app.sslverification.banner.SECURE_CONNECTION_BANNER_TAG
+import mega.privacy.android.app.sslverification.banner.SecureConnectionBannerViewModel
+import mega.privacy.android.domain.entity.SecureConnectionState
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.domain.entity.node.NodeId
@@ -32,7 +37,9 @@ import mega.privacy.android.domain.entity.transfer.CompletedTransfer
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.domain.entity.transfer.TransferType
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
+import mega.privacy.android.domain.usecase.apiserver.ResetConnectionUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorOngoingCallUseCase
+import mega.privacy.android.domain.usecase.network.MonitorSecureConnectionStateUseCase
 import mega.privacy.android.feature.chat.components.RETURN_TO_CALL_BANNER_TAG
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.state.LocalCompletedTransferActionsSheet
@@ -180,8 +187,7 @@ class AppShellLocalsTest {
         val viewModelStoreOwner = object : ViewModelStoreOwner {
             override val viewModelStore = ViewModelStore().apply {
                 put(
-                    "androidx.lifecycle.ViewModelProvider.DefaultKey:" +
-                            OngoingCallBannerViewModel::class.java.canonicalName,
+                    DEFAULT_VIEW_MODEL_KEY_PREFIX + OngoingCallBannerViewModel::class.java.canonicalName,
                     viewModel,
                 )
             }
@@ -214,25 +220,39 @@ class AppShellLocalsTest {
 
     @Test
     fun `test that content scaffold displays the return to call banner when a call is in progress`() {
-        val monitorOngoingCallUseCase = mock<MonitorOngoingCallUseCase> {
-            on { invoke() }.thenReturn(flowOf(ChatCall(chatId = 1L, callId = 2L)))
-        }
-        val monitorThemeModeUseCase = mock<MonitorThemeModeUseCase>()
-        whenever(monitorThemeModeUseCase()).thenReturn(flowOf(ThemeMode.System))
-        val viewModel = OngoingCallBannerViewModel(
-            monitorOngoingCallUseCase = monitorOngoingCallUseCase,
-            monitorThemeModeUseCase = monitorThemeModeUseCase,
+        setShellScaffoldContent(
+            viewModelStoreOwner = bannerViewModelStoreOwner(
+                secureConnectionState = SecureConnectionState.Verified,
+            ),
         )
-        val viewModelStoreOwner = object : ViewModelStoreOwner {
-            override val viewModelStore = ViewModelStore().apply {
-                put(
-                    "androidx.lifecycle.ViewModelProvider.DefaultKey:" +
-                            OngoingCallBannerViewModel::class.java.canonicalName,
-                    viewModel,
-                )
-            }
-        }
 
+        composeRule.onNodeWithTag(RETURN_TO_CALL_BANNER_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag(SECURE_CONNECTION_BANNER_TAG, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that content scaffold displays the secure connection banner above the return to call banner when the secure connection failure is acknowledged`() {
+        setShellScaffoldContent(
+            viewModelStoreOwner = bannerViewModelStoreOwner(
+                secureConnectionState = SecureConnectionState.FailedAcknowledged,
+            ),
+        )
+
+        val secureConnectionBannerBounds = composeRule
+            .onNodeWithTag(SECURE_CONNECTION_BANNER_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        val returnToCallBannerBounds = composeRule
+            .onNodeWithTag(RETURN_TO_CALL_BANNER_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        assertThat(returnToCallBannerBounds.top)
+            .isAtLeast(secureConnectionBannerBounds.bottom)
+    }
+
+    private fun setShellScaffoldContent(viewModelStoreOwner: ViewModelStoreOwner) {
         composeRule.setContent {
             AndroidThemeForPreviews {
                 CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelStoreOwner) {
@@ -253,9 +273,42 @@ class AppShellLocalsTest {
                 }
             }
         }
+    }
 
-        composeRule.onNodeWithTag(RETURN_TO_CALL_BANNER_TAG, useUnmergedTree = true)
-            .assertIsDisplayed()
+    private fun bannerViewModelStoreOwner(
+        secureConnectionState: SecureConnectionState,
+    ): ViewModelStoreOwner {
+        val monitorOngoingCallUseCase = mock<MonitorOngoingCallUseCase> {
+            on { invoke() }.thenReturn(flowOf(ChatCall(chatId = 1L, callId = 2L)))
+        }
+        val monitorThemeModeUseCase = mock<MonitorThemeModeUseCase> {
+            on { invoke() }.thenReturn(flowOf(ThemeMode.System))
+        }
+        val monitorSecureConnectionStateUseCase =
+            mock<MonitorSecureConnectionStateUseCase> {
+                on { invoke() }.thenReturn(MutableStateFlow(secureConnectionState))
+            }
+        val ongoingCallBannerViewModel = OngoingCallBannerViewModel(
+            monitorOngoingCallUseCase = monitorOngoingCallUseCase,
+            monitorThemeModeUseCase = monitorThemeModeUseCase,
+        )
+        val secureConnectionBannerViewModel = SecureConnectionBannerViewModel(
+            monitorSecureConnectionStateUseCase = monitorSecureConnectionStateUseCase,
+            resetConnectionUseCase = mock<ResetConnectionUseCase>(),
+        )
+        return object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore().apply {
+                put(
+                    DEFAULT_VIEW_MODEL_KEY_PREFIX + OngoingCallBannerViewModel::class.java.canonicalName,
+                    ongoingCallBannerViewModel,
+                )
+                put(
+                    DEFAULT_VIEW_MODEL_KEY_PREFIX +
+                            SecureConnectionBannerViewModel::class.java.canonicalName,
+                    secureConnectionBannerViewModel,
+                )
+            }
+        }
     }
 
     private fun completedTransfer() = CompletedTransfer(
@@ -281,5 +334,7 @@ class AppShellLocalsTest {
         const val MINI_PLAYER_TAG = "app_shell_locals_test:mini_player"
         const val COMPLETED_TRANSFER_ACTIONS_SHEET_TAG =
             "app_shell_locals_test:completed_transfer_actions_sheet"
+        const val DEFAULT_VIEW_MODEL_KEY_PREFIX =
+            "androidx.lifecycle.ViewModelProvider.DefaultKey:"
     }
 }

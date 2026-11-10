@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,6 +45,7 @@ import mega.privacy.android.domain.entity.ConnectivityState
 import mega.privacy.android.domain.entity.NetworkActivityChannel
 import mega.privacy.android.domain.entity.NetworkActivityEvent
 import mega.privacy.android.domain.entity.NetworkActivityType
+import mega.privacy.android.domain.entity.SecureConnectionState
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.NetworkRepository
@@ -223,15 +226,43 @@ internal class DefaultNetworkRepository @Inject constructor(
         appEventGateway.broadcastSslVerificationFailed()
     }
 
-    override fun monitorSecureConnectionUnavailable(): StateFlow<Boolean> =
-        secureConnectionUnavailable
+    override fun monitorSecureConnectionState(): StateFlow<SecureConnectionState> =
+        secureConnectionState
 
-    private val secureConnectionUnavailable: StateFlow<Boolean> = merge(
-        appEventGateway.monitorSslVerificationFailed().map { true },
-        appEventGateway.monitorLogout().map { false },
-        monitorVerifiedResponse().map { false },
-    ).catch { Timber.e(it, "MonitorSecureConnectionUnavailable Exception") }
-        .stateIn(applicationScope, SharingStarted.Eagerly, false)
+    override suspend fun acknowledgeSecureConnectionFailure() {
+        secureConnectionFailureAcknowledged.emit(Unit)
+    }
+
+    private val secureConnectionFailureAcknowledged = MutableSharedFlow<Unit>()
+
+    private val secureConnectionState: StateFlow<SecureConnectionState> = merge(
+        appEventGateway.monitorSslVerificationFailed().map {
+            { state: SecureConnectionState ->
+                // The SDK retries a failed request while public-key pinning is on, so a failure
+                // that is already known must not ask the user again.
+                if (state == SecureConnectionState.Verified) {
+                    SecureConnectionState.FailedUnacknowledged
+                } else {
+                    state
+                }
+            }
+        },
+        secureConnectionFailureAcknowledged.map {
+            { state: SecureConnectionState ->
+                if (state == SecureConnectionState.FailedUnacknowledged) {
+                    SecureConnectionState.FailedAcknowledged
+                } else {
+                    state
+                }
+            }
+        },
+        appEventGateway.monitorLogout().map { { _: SecureConnectionState -> SecureConnectionState.Verified } },
+        monitorVerifiedResponse().map { { _: SecureConnectionState -> SecureConnectionState.Verified } },
+    ).scan<(SecureConnectionState) -> SecureConnectionState, SecureConnectionState>(
+        SecureConnectionState.Verified
+    ) { state, transition -> transition(state) }
+        .catch { Timber.e(it, "MonitorSecureConnectionState Exception") }
+        .stateIn(applicationScope, SharingStarted.Eagerly, SecureConnectionState.Verified)
 
     private fun monitorVerifiedResponse(): Flow<NetworkActivityEvent> = megaApi.globalUpdates
         .filterIsInstance<GlobalUpdate.OnEvent>()

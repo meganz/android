@@ -27,6 +27,7 @@ import mega.privacy.android.domain.entity.Event
 import mega.privacy.android.domain.entity.NetworkActivityChannel
 import mega.privacy.android.domain.entity.NetworkActivityEvent
 import mega.privacy.android.domain.entity.NetworkActivityType
+import mega.privacy.android.domain.entity.SecureConnectionState
 import mega.privacy.android.domain.entity.UnknownEvent
 import nz.mega.sdk.MegaEvent
 import org.junit.jupiter.api.BeforeEach
@@ -192,32 +193,34 @@ class DefaultNetworkRepositoryTest {
         }
 
     @Test
-    fun `test that monitorSecureConnectionUnavailable returns false when nothing has failed`() =
+    fun `test that monitorSecureConnectionState returns Verified when nothing has failed`() =
         runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
             val underTest = createRepository()
 
-            assertThat(underTest.monitorSecureConnectionUnavailable().value).isFalse()
+            assertThat(underTest.monitorSecureConnectionState().value)
+                .isEqualTo(SecureConnectionState.Verified)
         }
 
     @Test
-    fun `test that monitorSecureConnectionUnavailable returns true when SSL verification fails`() =
+    fun `test that monitorSecureConnectionState returns FailedUnacknowledged when SSL verification fails`() =
         runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
             val underTest = createRepository()
 
             sslVerificationFailed.emit(Unit)
 
-            assertThat(underTest.monitorSecureConnectionUnavailable().value).isTrue()
+            assertThat(underTest.monitorSecureConnectionState().value)
+                .isEqualTo(SecureConnectionState.FailedUnacknowledged)
         }
 
     @Test
-    fun `test that monitorSecureConnectionUnavailable emits once when SSL verification fails again`() =
+    fun `test that monitorSecureConnectionState emits once when SSL verification fails again`() =
         runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
             val underTest = createRepository()
 
-            underTest.monitorSecureConnectionUnavailable().test {
-                assertThat(awaitItem()).isFalse()
+            underTest.monitorSecureConnectionState().test {
+                assertThat(awaitItem()).isEqualTo(SecureConnectionState.Verified)
                 sslVerificationFailed.emit(Unit)
-                assertThat(awaitItem()).isTrue()
+                assertThat(awaitItem()).isEqualTo(SecureConnectionState.FailedUnacknowledged)
                 sslVerificationFailed.emit(Unit)
                 sslVerificationFailed.emit(Unit)
                 expectNoEvents()
@@ -225,30 +228,86 @@ class DefaultNetworkRepositoryTest {
         }
 
     @Test
-    fun `test that monitorSecureConnectionUnavailable returns false when a verified response is received`() =
+    fun `test that monitorSecureConnectionState returns FailedAcknowledged when the failure is acknowledged`() =
         runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
             val underTest = createRepository()
             sslVerificationFailed.emit(Unit)
 
-            emitEvent(verifiedResponse)
+            underTest.acknowledgeSecureConnectionFailure()
 
-            assertThat(underTest.monitorSecureConnectionUnavailable().value).isFalse()
+            assertThat(underTest.monitorSecureConnectionState().value)
+                .isEqualTo(SecureConnectionState.FailedAcknowledged)
         }
 
     @Test
-    fun `test that monitorSecureConnectionUnavailable returns false when the user logs out`() =
+    fun `test that monitorSecureConnectionState stays FailedAcknowledged when SSL verification fails again`() =
         runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
             val underTest = createRepository()
             sslVerificationFailed.emit(Unit)
+            underTest.acknowledgeSecureConnectionFailure()
 
-            logout.emit(true)
+            sslVerificationFailed.emit(Unit)
 
-            assertThat(underTest.monitorSecureConnectionUnavailable().value).isFalse()
+            assertThat(underTest.monitorSecureConnectionState().value)
+                .isEqualTo(SecureConnectionState.FailedAcknowledged)
         }
+
+    @Test
+    fun `test that monitorSecureConnectionState stays Verified when acknowledged without a failure`() =
+        runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+            val underTest = createRepository()
+
+            underTest.acknowledgeSecureConnectionFailure()
+
+            assertThat(underTest.monitorSecureConnectionState().value)
+                .isEqualTo(SecureConnectionState.Verified)
+        }
+
+    @Test
+    fun `test that monitorSecureConnectionState returns FailedUnacknowledged when a new failure follows a verified response`() =
+        runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+            val underTest = createRepository()
+            sslVerificationFailed.emit(Unit)
+            underTest.acknowledgeSecureConnectionFailure()
+            emitEvent(verifiedResponse)
+
+            sslVerificationFailed.emit(Unit)
+
+            assertThat(underTest.monitorSecureConnectionState().value)
+                .isEqualTo(SecureConnectionState.FailedUnacknowledged)
+        }
+
+    @ParameterizedTest(name = "acknowledged {0}")
+    @MethodSource("provideFailedStates")
+    fun `test that monitorSecureConnectionState returns Verified when a verified response is received`(
+        acknowledged: Boolean,
+    ) = runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+        val underTest = createRepository()
+        failSecureConnection(underTest, acknowledged)
+
+        emitEvent(verifiedResponse)
+
+        assertThat(underTest.monitorSecureConnectionState().value)
+            .isEqualTo(SecureConnectionState.Verified)
+    }
+
+    @ParameterizedTest(name = "acknowledged {0}")
+    @MethodSource("provideFailedStates")
+    fun `test that monitorSecureConnectionState returns Verified when the user logs out`(
+        acknowledged: Boolean,
+    ) = runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
+        val underTest = createRepository()
+        failSecureConnection(underTest, acknowledged)
+
+        logout.emit(true)
+
+        assertThat(underTest.monitorSecureConnectionState().value)
+            .isEqualTo(SecureConnectionState.Verified)
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("provideNotVerifiedEvents")
-    fun `test that monitorSecureConnectionUnavailable stays true when the event is not a verified response`(
+    fun `test that monitorSecureConnectionState stays failed when the event is not a verified response`(
         event: Event,
     ) = runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
         val underTest = createRepository()
@@ -256,18 +315,20 @@ class DefaultNetworkRepositoryTest {
 
         emitEvent(event)
 
-        assertThat(underTest.monitorSecureConnectionUnavailable().value).isTrue()
+        assertThat(underTest.monitorSecureConnectionState().value)
+            .isEqualTo(SecureConnectionState.FailedUnacknowledged)
     }
 
     @Test
-    fun `test that monitorSecureConnectionUnavailable stays true when the SDK event is null`() =
+    fun `test that monitorSecureConnectionState stays failed when the SDK event is null`() =
         runTest(UnconfinedTestDispatcher(TestCoroutineScheduler())) {
             val underTest = createRepository()
             sslVerificationFailed.emit(Unit)
 
             globalUpdates.emit(GlobalUpdate.OnEvent(null))
 
-            assertThat(underTest.monitorSecureConnectionUnavailable().value).isTrue()
+            assertThat(underTest.monitorSecureConnectionState().value)
+                .isEqualTo(SecureConnectionState.FailedUnacknowledged)
         }
 
     private fun TestScope.createRepository() = DefaultNetworkRepository(
@@ -299,10 +360,20 @@ class DefaultNetworkRepositoryTest {
             } doReturn !isSuspended
         }
 
+    private suspend fun failSecureConnection(
+        underTest: DefaultNetworkRepository,
+        acknowledged: Boolean,
+    ) {
+        sslVerificationFailed.emit(Unit)
+        if (acknowledged) underTest.acknowledgeSecureConnectionFailure()
+    }
+
     private suspend fun emitEvent(event: Event) {
         whenever(eventMapper(megaEvent)).thenReturn(event)
         globalUpdates.emit(GlobalUpdate.OnEvent(megaEvent))
     }
+
+    private fun provideFailedStates() = listOf(false, true)
 
     private fun provideNotVerifiedEvents() = listOf(
         verifiedResponse.copy(channel = NetworkActivityChannel.ClientToServer),

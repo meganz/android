@@ -8,29 +8,22 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.util.DisplayMetrics
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.BaseTransientBottomBar.LENGTH_LONG
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.snackbar.Snackbar.SnackbarLayout
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.activities.settingsActivities.FileManagementPreferencesActivity
@@ -84,10 +77,8 @@ import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.exception.node.ForeignNodeException
 import mega.privacy.android.domain.monitoring.CrashReporter
 import mega.privacy.android.domain.usecase.GetAccountDetailsUseCase
-import mega.privacy.android.domain.usecase.domainmigration.GetDomainNameUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.SaveAccountCredentialsUseCase
-import mega.privacy.android.domain.usecase.network.MonitorSecureConnectionUnavailableUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorCookieSettingsSavedUseCase
 import mega.privacy.android.feature.payment.presentation.billing.BillingViewModel
 import mega.privacy.android.navigation.contract.queue.dialog.AppDialogsEventQueue
@@ -146,9 +137,6 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
     lateinit var monitorCookieSettingsSavedUseCase: MonitorCookieSettingsSavedUseCase
 
     @Inject
-    lateinit var monitorSecureConnectionUnavailableUseCase: MonitorSecureConnectionUnavailableUseCase
-
-    @Inject
     lateinit var saveAccountCredentialsUseCase: SaveAccountCredentialsUseCase
 
     @Inject
@@ -156,9 +144,6 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
 
     @Inject
     lateinit var crashReporter: CrashReporter
-
-    @Inject
-    lateinit var getDomainNameUseCase: GetDomainNameUseCase
 
     /**
      * Psa handler
@@ -179,7 +164,6 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
     private val viewModel by viewModels<BaseViewModel>()
     private val signalPresenceViewModel by viewModels<SignalPresenceViewModel>()
 
-    private var sslErrorDialog: AlertDialog? = null
     private var upgradeAlert: AlertDialog? = null
     private var purchaseType: PurchaseType? = null
     private var activeSubscriptionSku: String? = null
@@ -245,15 +229,6 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
                     view,
                     getString(R.string.dialog_cookie_snackbar_saved)
                 )
-            }
-        }
-
-        // drop(1) skips the value at subscription, because collectFlow subscribes again on
-        // each start and the dialog must show only when a failure starts.
-        collectFlow(monitorSecureConnectionUnavailableUseCase().drop(1).filter { it }) {
-            Timber.d("BROADCAST TO MANAGE A SSL VERIFICATION ERROR")
-            if (sslErrorDialog?.isShowing != true) {
-                showSSLErrorDialog()
             }
         }
 
@@ -326,56 +301,6 @@ abstract class BaseActivity : AppCompatActivity(), ActivityLauncher, PermissionR
     override fun onDestroy() {
         dismissAlertDialogIfExists(upgradeAlert)
         super.onDestroy()
-    }
-
-    /**
-     * Method to display an alert dialog indicating that the MEGA SSL key
-     * can't be verified (API_ESSL Error) and giving the user several options.
-     */
-    private fun showSSLErrorDialog() {
-        val builder = AlertDialog.Builder(this)
-        val inflater = layoutInflater
-        val v = inflater.inflate(R.layout.dialog_three_vertical_buttons, null)
-        builder.setView(v)
-        val title = v.findViewById<TextView>(R.id.dialog_title)
-        val text = v.findViewById<TextView>(R.id.dialog_text)
-        val retryButton = v.findViewById<Button>(R.id.dialog_first_button)
-        val openBrowserButton = v.findViewById<Button>(R.id.dialog_second_button)
-        val dismissButton = v.findViewById<Button>(R.id.dialog_third_button)
-        val params = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        params.gravity = Gravity.RIGHT
-        title.setText(R.string.ssl_error_dialog_title)
-        text.setText(R.string.ssl_error_dialog_text)
-        retryButton.setText(R.string.general_retry)
-        openBrowserButton.setText(R.string.general_open_browser)
-        dismissButton.setText(sharedR.string.general_dismiss_dialog)
-
-        sslErrorDialog = builder.create().apply {
-            setCancelable(false)
-            setCanceledOnTouchOutside(false)
-
-            retryButton.setOnClickListener {
-                dismiss()
-                megaApi.reconnect()
-                megaApiFolder.reconnect()
-            }
-
-            openBrowserButton.setOnClickListener {
-                dismiss()
-                val uriUrl = "https://${getDomainNameUseCase()}/".toUri()
-                val launchBrowser = Intent(Intent.ACTION_VIEW, uriUrl)
-                startActivity(launchBrowser)
-            }
-
-            dismissButton.setOnClickListener {
-                dismiss()
-            }
-
-            show()
-        }
     }
 
     /**

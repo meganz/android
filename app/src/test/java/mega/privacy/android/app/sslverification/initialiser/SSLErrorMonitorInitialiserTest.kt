@@ -6,7 +6,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.sslverification.SSLErrorDialog
-import mega.privacy.android.domain.usecase.network.MonitorSecureConnectionUnavailableUseCase
+import mega.privacy.android.domain.entity.SecureConnectionState
+import mega.privacy.android.domain.usecase.network.MonitorSecureConnectionStateUseCase
 import mega.privacy.android.navigation.contract.queue.dialog.AppDialogEvent
 import mega.privacy.android.navigation.contract.queue.dialog.AppDialogsEventQueue
 import org.junit.jupiter.api.BeforeEach
@@ -24,24 +25,24 @@ import org.mockito.kotlin.whenever
 class SSLErrorMonitorInitialiserTest {
     private lateinit var underTest: SSLErrorMonitorInitialiser
 
-    private val monitorSecureConnectionUnavailableUseCase =
-        mock<MonitorSecureConnectionUnavailableUseCase>()
+    private val monitorSecureConnectionStateUseCase = mock<MonitorSecureConnectionStateUseCase>()
     private val appDialogsEventQueue = mock<AppDialogsEventQueue>()
-    private val secureConnectionUnavailable = MutableStateFlow(false)
+    private val secureConnectionState =
+        MutableStateFlow<SecureConnectionState>(SecureConnectionState.Verified)
 
     @BeforeEach
     fun setUp() {
-        reset(monitorSecureConnectionUnavailableUseCase, appDialogsEventQueue)
-        secureConnectionUnavailable.value = false
-        whenever(monitorSecureConnectionUnavailableUseCase()).thenReturn(secureConnectionUnavailable)
+        reset(monitorSecureConnectionStateUseCase, appDialogsEventQueue)
+        secureConnectionState.value = SecureConnectionState.Verified
+        whenever(monitorSecureConnectionStateUseCase()).thenReturn(secureConnectionState)
         underTest = SSLErrorMonitorInitialiser(
-            monitorSecureConnectionUnavailableUseCase = monitorSecureConnectionUnavailableUseCase,
+            monitorSecureConnectionStateUseCase = monitorSecureConnectionStateUseCase,
             appDialogEventQueue = appDialogsEventQueue,
         )
     }
 
     @Test
-    fun `test that invoke does not emit the dialog when the secure connection is available`() =
+    fun `test that invoke does not emit the dialog when the secure connection is verified`() =
         runTest(UnconfinedTestDispatcher()) {
             val job = launch { underTest() }
 
@@ -50,23 +51,23 @@ class SSLErrorMonitorInitialiserTest {
         }
 
     @Test
-    fun `test that invoke emits the dialog when the secure connection becomes unavailable`() =
+    fun `test that invoke emits the dialog when the secure connection fails`() =
         runTest(UnconfinedTestDispatcher()) {
             val job = launch { underTest() }
 
-            secureConnectionUnavailable.value = true
+            secureConnectionState.value = SecureConnectionState.FailedUnacknowledged
 
             verifyDialogEmitted(times = 1)
             job.cancel()
         }
 
     @Test
-    fun `test that invoke emits the dialog once when the state stays unavailable`() =
+    fun `test that invoke does not emit the dialog again when the failure is acknowledged`() =
         runTest(UnconfinedTestDispatcher()) {
             val job = launch { underTest() }
 
-            secureConnectionUnavailable.value = true
-            secureConnectionUnavailable.value = true
+            secureConnectionState.value = SecureConnectionState.FailedUnacknowledged
+            secureConnectionState.value = SecureConnectionState.FailedAcknowledged
 
             verifyDialogEmitted(times = 1)
             job.cancel()
@@ -77,22 +78,34 @@ class SSLErrorMonitorInitialiserTest {
         runTest(UnconfinedTestDispatcher()) {
             val job = launch { underTest() }
 
-            secureConnectionUnavailable.value = true
-            secureConnectionUnavailable.value = false
-            secureConnectionUnavailable.value = true
+            secureConnectionState.value = SecureConnectionState.FailedUnacknowledged
+            secureConnectionState.value = SecureConnectionState.FailedAcknowledged
+            secureConnectionState.value = SecureConnectionState.Verified
+            secureConnectionState.value = SecureConnectionState.FailedUnacknowledged
 
             verifyDialogEmitted(times = 2)
             job.cancel()
         }
 
     @Test
-    fun `test that invoke emits the dialog when the state is already unavailable at start`() =
+    fun `test that invoke emits the dialog when the failure is unacknowledged at start`() =
         runTest(UnconfinedTestDispatcher()) {
-            secureConnectionUnavailable.value = true
+            secureConnectionState.value = SecureConnectionState.FailedUnacknowledged
 
             val job = launch { underTest() }
 
             verifyDialogEmitted(times = 1)
+            job.cancel()
+        }
+
+    @Test
+    fun `test that invoke does not emit the dialog when the failure is acknowledged at start`() =
+        runTest(UnconfinedTestDispatcher()) {
+            secureConnectionState.value = SecureConnectionState.FailedAcknowledged
+
+            val job = launch { underTest() }
+
+            verify(appDialogsEventQueue, never()).emit(any(), any())
             job.cancel()
         }
 
