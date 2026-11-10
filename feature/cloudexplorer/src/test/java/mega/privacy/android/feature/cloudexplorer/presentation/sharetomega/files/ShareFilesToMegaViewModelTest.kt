@@ -21,6 +21,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 
 @ExperimentalCoroutinesApi
@@ -33,12 +34,14 @@ class ShareFilesToMegaViewModelTest {
     private val getDocumentEntityUseCase = mock<GetDocumentEntityUseCase>()
     private val shareUri = UriPath("content://test/uri")
 
-    private fun createViewModel(shareUris: List<UriPath> = listOf(shareUri)) =
-        ShareFilesToMegaViewModel(
-            getRootNodeIdUseCase = getRootNodeIdUseCase,
-            getDocumentEntityUseCase = getDocumentEntityUseCase,
-            args = ShareFilesToMegaViewModel.Args(shareUris),
-        )
+    private fun createViewModel(
+        shareUris: List<UriPath> = listOf(shareUri),
+        localPaths: List<String> = emptyList(),
+    ) = ShareFilesToMegaViewModel(
+        getRootNodeIdUseCase = getRootNodeIdUseCase,
+        getDocumentEntityUseCase = getDocumentEntityUseCase,
+        args = ShareFilesToMegaViewModel.Args(shareUris, localPaths),
+    )
 
     @BeforeEach
     fun setUp() {
@@ -149,9 +152,47 @@ class ShareFilesToMegaViewModelTest {
             verifyNoMoreInteractions(getDocumentEntityUseCase)
         }
 
+    @Test
+    fun `test that ui state exposes the local paths without resolving them`() =
+        runTest(testDispatcher) {
+            viewModel = createViewModel(shareUris = emptyList(), localPaths = listOf(LOCAL_PATH))
+
+            viewModel.uiState.test {
+                var state: ShareFilesToMegaUiState = awaitItem()
+                if (state is ShareFilesToMegaUiState.Loading) {
+                    state = awaitItem()
+                }
+                val data = state as ShareFilesToMegaUiState.Data
+                assertThat(data.localPaths).containsExactly(LOCAL_PATH)
+                assertThat(data.hasNoFilesToUpload).isFalse()
+            }
+            verifyNoInteractions(getDocumentEntityUseCase)
+        }
+
+    @Test
+    fun `test that ui state resolves every shared uri when there are no local paths`() =
+        runTest(testDispatcher) {
+            val privateUri = UriPath("file:///data/user/0/mega.privacy.android.app/files/a.db")
+            getDocumentEntityUseCase.stub {
+                on { invoke(any()) } doReturn null
+            }
+            viewModel = createViewModel(shareUris = listOf(privateUri))
+
+            viewModel.uiState.test {
+                var state = awaitItem()
+                while (state !is ShareFilesToMegaUiState.Data || !state.hasNoFilesToUpload) {
+                    state = awaitItem()
+                }
+                assertThat((state as ShareFilesToMegaUiState.Data).localPaths).isEmpty()
+            }
+            verify(getDocumentEntityUseCase).invoke(privateUri)
+        }
+
     companion object {
         @JvmField
         val testDispatcher = UnconfinedTestDispatcher()
+
+        private const val LOCAL_PATH = "/data/user/0/mega.privacy.android.app/cache/zip/a.txt"
 
         @JvmField
         @RegisterExtension

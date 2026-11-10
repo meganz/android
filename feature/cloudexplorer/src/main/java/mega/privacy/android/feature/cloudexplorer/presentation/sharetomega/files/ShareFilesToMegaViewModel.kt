@@ -27,25 +27,41 @@ class ShareFilesToMegaViewModel @AssistedInject constructor(
     val uiState: StateFlow<ShareFilesToMegaUiState> by lazy(LazyThreadSafetyMode.NONE) {
         combine(
             flow { emit(getRootNodeIdUseCase.orInvalid()) },
-            // Resolving a document costs several ContentResolver IPC round-trips per uri,
-            // so short-circuit on the first uploadable one instead of preparing all of them.
-            flow { emit(args.shareUris.none { getDocumentEntityUseCase(it) != null }) },
+            flow { emit(hasNoFilesToUpload()) },
         ) { rootNodeId, hasNoFilesToUpload ->
             ShareFilesToMegaUiState.Data(
                 rootNodeId = rootNodeId,
                 shareUris = args.shareUris,
                 hasNoFilesToUpload = hasNoFilesToUpload,
+                localPaths = args.localPaths,
             )
         }.catch { Timber.e(it) }
             .asUiStateFlow(viewModelScope, ShareFilesToMegaUiState.Loading)
     }
+
+    /**
+     * Local paths are not resolved, because document resolution rejects files inside the app
+     * private storage, and the upload checks that the paths exist.
+     */
+    private suspend fun hasNoFilesToUpload(): Boolean =
+        if (args.localPaths.isNotEmpty()) {
+            false
+        } else {
+            // Resolving a document costs several ContentResolver IPC round-trips per uri,
+            // so short-circuit on the first uploadable one instead of preparing all of them.
+            args.shareUris.none { getDocumentEntityUseCase(it) != null }
+        }
 
     @AssistedFactory
     interface Factory {
         fun create(args: Args): ShareFilesToMegaViewModel
     }
 
+    /**
+     * @property localPaths see [mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey.localPaths]
+     */
     data class Args(
         val shareUris: List<UriPath>,
+        val localPaths: List<String> = emptyList(),
     )
 }

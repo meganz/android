@@ -73,7 +73,7 @@ internal fun TargetNodePickerScreen(
             onNavigateBack = onNavigateBack,
             onNavigate = { onNavigate(listOf(it)) },
             isProcessingAction = isProcessingAction,
-            onFolderPicked = { nodeId ->
+            onFolderPicked = { nodeId, _ ->
                 isProcessingAction = true
                 onSelectFolder(nodeId)
             },

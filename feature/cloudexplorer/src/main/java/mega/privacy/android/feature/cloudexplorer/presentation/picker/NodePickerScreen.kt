@@ -64,7 +64,7 @@ internal fun NodePickerScreen(
             disabledNodeIds = disabledNodeIds,
             pickerRestrictions = syncFolderPicker?.restrictions,
             maxSelectableCount = maxSelectableCount,
-            onFolderPicked = { nodeId ->
+            onFolderPicked = { nodeId, _ ->
                 if (syncFolderPicker != null) {
                     syncFolderPicker.onCurrentFolderSelected()
                 } else {

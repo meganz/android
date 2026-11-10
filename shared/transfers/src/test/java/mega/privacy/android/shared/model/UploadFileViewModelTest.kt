@@ -8,6 +8,7 @@ import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.StorageState
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -37,6 +39,7 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.io.File
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,6 +63,7 @@ class UploadFileViewModelTest {
             checkFileNameCollisionsUseCase = checkFileNameCollisionsUseCase,
             getRootNodeUseCase = getRootNodeUseCase,
             monitorStorageOverQuotaUseCase = monitorStorageOverQuotaUseCase,
+            ioDispatcher = UnconfinedTestDispatcher(),
         )
     }
 
@@ -406,6 +410,127 @@ class UploadFileViewModelTest {
                 .isEqualTo(exception)
             assertThat(uiState.isProcessing).isFalse()
         }
+
+    @Test
+    fun `test that proceedLocalPaths uploads a file by its path without preparing it`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        reset(filePrepareUseCase)
+        val file = File(tempDir, "a.txt").apply { writeText("abc") }
+        val parentNodeId = NodeId(123L)
+        stubGreenStorageWithoutCollisions()
+
+        viewModel.proceedLocalPaths(
+            listOf(file.absolutePath),
+            parentNodeId,
+            PitagTrigger.ShareFromApp,
+        )
+
+        val filesEvent = startedFilesEvent()
+        assertThat(filesEvent.pathsAndNames).containsExactly(file.absolutePath, null)
+        assertThat(filesEvent.destinationId).isEqualTo(parentNodeId)
+        verifyNoInteractions(filePrepareUseCase)
+    }
+
+    @Test
+    fun `test that proceedLocalPaths uploads a folder by its path to keep its structure`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        val folder = File(tempDir, "photos").apply { mkdirs() }
+        File(folder, "a.jpg").writeText("a")
+        File(folder, "trip").mkdirs()
+        stubGreenStorageWithoutCollisions()
+
+        viewModel.proceedLocalPaths(
+            listOf(folder.absolutePath),
+            NodeId(123L),
+            PitagTrigger.ShareFromApp,
+        )
+
+        assertThat(startedFilesEvent().pathsAndNames).containsExactly(folder.absolutePath, null)
+        verify(checkFileNameCollisionsUseCase).invoke(
+            listOf(
+                DocumentEntity(
+                    name = "photos",
+                    size = folder.length(),
+                    lastModified = folder.lastModified(),
+                    uri = UriPath(folder.absolutePath),
+                    isFolder = true,
+                    numFiles = 1,
+                    numFolders = 1,
+                )
+            ),
+            NodeId(123L),
+            PitagTrigger.ShareFromApp,
+        )
+    }
+
+    @Test
+    fun `test that proceedLocalPaths triggers uploadErrorEvent when no path exists`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        stubGreenStorageWithoutCollisions()
+
+        viewModel.proceedLocalPaths(
+            listOf(File(tempDir, "missing.txt").absolutePath),
+            NodeId(123L),
+            PitagTrigger.ShareFromApp,
+        )
+
+        val uiState = viewModel.uiState.value
+        assertThat(uiState.uploadErrorEvent)
+            .isInstanceOf(StateEventWithContentTriggered::class.java)
+        assertThat(uiState.startUploadEvent)
+            .isInstanceOf(StateEventWithContentConsumed::class.java)
+        assertThat(uiState.isProcessing).isFalse()
+    }
+
+    @Test
+    fun `test that proceedLocalPaths triggers overQuotaEvent when storage state is PayWall`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        val file = File(tempDir, "a.txt").apply { writeText("abc") }
+        whenever(monitorStorageStateEventUseCase())
+            .thenReturn(MutableStateFlow(StorageStateEvent(1L, StorageState.PayWall)))
+
+        viewModel.proceedLocalPaths(
+            listOf(file.absolutePath),
+            NodeId(123L),
+            PitagTrigger.ShareFromApp,
+        )
+
+        assertThat(viewModel.uiState.value.overQuotaEvent)
+            .isInstanceOf(StateEvent.Triggered::class.java)
+    }
+
+    @Test
+    fun `test that proceedUris uploads nothing when file preparation rejects a path of the app private storage`() =
+        runTest {
+            val uri = mock<Uri> {
+                on { toString() } doReturn PRIVATE_FILE_URI
+            }
+            whenever(monitorStorageStateEventUseCase())
+                .thenReturn(MutableStateFlow(StorageStateEvent(1L, StorageState.Green)))
+            whenever(filePrepareUseCase(listOf(UriPath(PRIVATE_FILE_URI)))).thenReturn(emptyList())
+
+            viewModel.proceedUris(listOf(uri), NodeId(123L), PitagTrigger.ShareFromApp)
+
+            val uiState = viewModel.uiState.value
+            assertThat(uiState.uploadErrorEvent)
+                .isInstanceOf(StateEventWithContentTriggered::class.java)
+            assertThat(uiState.startUploadEvent)
+                .isInstanceOf(StateEventWithContentConsumed::class.java)
+        }
+
+    private suspend fun stubGreenStorageWithoutCollisions() {
+        whenever(monitorStorageStateEventUseCase())
+            .thenReturn(MutableStateFlow(StorageStateEvent(1L, StorageState.Green)))
+        whenever(checkFileNameCollisionsUseCase(any(), any(), any())).thenReturn(emptyList())
+    }
+
+    private fun startedFilesEvent() =
+        (viewModel.uiState.value.startUploadEvent as StateEventWithContentTriggered).content
+                as TransferTriggerEvent.StartUpload.Files
 
     @Test
     fun `test that onConsumeOverQuotaEvent consumes the overQuotaEvent`() {
@@ -801,5 +926,10 @@ class UploadFileViewModelTest {
 
         verify(filePrepareUseCase).invoke(listOf(UriPath("content://com.example.provider/single.txt")))
         verify(checkFileNameCollisionsUseCase).invoke(entities, parentNodeId, PitagTrigger.Picker)
+    }
+
+    companion object {
+        private const val PRIVATE_FILE_URI =
+            "file:///data/user/0/mega.privacy.android.app/files/a.db"
     }
 }

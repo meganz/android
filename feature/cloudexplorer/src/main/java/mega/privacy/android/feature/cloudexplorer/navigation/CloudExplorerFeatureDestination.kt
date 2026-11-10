@@ -237,7 +237,12 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         entry<ShareFilesToMegaNavKey> { key ->
             val viewModel =
                 hiltViewModel<ShareFilesToMegaViewModel, ShareFilesToMegaViewModel.Factory> { factory ->
-                    factory.create(ShareFilesToMegaViewModel.Args(shareUris = key.shareUris))
+                    factory.create(
+                        ShareFilesToMegaViewModel.Args(
+                            shareUris = key.shareUris,
+                            localPaths = key.localPaths,
+                        )
+                    )
                 }
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             ShareFilesToMegaScreen(
@@ -497,6 +502,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 maxSelectableCount = key.maxSelectableCount,
                 monitorResult = monitorResult,
                 clearResult = clearResult,
+                localPaths = (key.startNavKey as? ShareFilesToMegaNavKey)?.localPaths.orEmpty(),
             )
         }
     }

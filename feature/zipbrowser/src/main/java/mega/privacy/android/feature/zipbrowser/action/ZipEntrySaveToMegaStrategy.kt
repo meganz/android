@@ -6,7 +6,6 @@ import mega.privacy.android.core.nodecomponents.action.SingleNodeActionProvider
 import mega.privacy.android.core.nodecomponents.action.savetomega.NodeSaveToMegaStrategy
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntryToFileUseCase
 import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
@@ -32,13 +31,8 @@ class ZipEntrySaveToMegaStrategy @Inject constructor(
         val navigationHandler = provider.navigationHandler ?: return
         provider.coroutineScope.launch {
             runCatching { extractZipEntryToFileUseCase(node.archivePath, node.entryPath) }
-                .mapCatching { path ->
-                    requireNotNull(provider.viewModel.localFileProviderUri(path))
-                }
-                .onSuccess { uri ->
-                    navigationHandler.navigate(
-                        ShareFilesToMegaNavKey(shareUris = listOf(UriPath(uri)))
-                    )
+                .onSuccess { path ->
+                    navigationHandler.navigate(ShareFilesToMegaNavKey(localPaths = listOf(path)))
                 }
                 .onFailure { Timber.e(it, "Could not extract %s to upload it", node.name) }
         }

@@ -6,23 +6,28 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.document.DocumentEntity
+import mega.privacy.android.domain.entity.document.toDocumentEntity
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileNameCollisionsUseCase
 import mega.privacy.android.domain.usecase.file.FilePrepareUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorStorageOverQuotaUseCase
 import timber.log.Timber
+import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,6 +37,7 @@ class UploadFileViewModel @Inject constructor(
     private val checkFileNameCollisionsUseCase: CheckFileNameCollisionsUseCase,
     private val getRootNodeUseCase: GetRootNodeUseCase,
     private val monitorStorageOverQuotaUseCase: MonitorStorageOverQuotaUseCase,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(UploadFileUiState())
     val uiState = _uiState.asStateFlow()
@@ -101,6 +107,35 @@ class UploadFileViewModel @Inject constructor(
             _uiState.update { it.copy(isProcessing = true) }
             runCatching { uploadDocuments(documents, parentNodeId, pitagTrigger) }
                 .onFailure(::onUploadFailure)
+        }
+    }
+
+    /**
+     * Proceed files and folders that the app created itself, given by absolute path, like
+     * [proceedDocuments]. A folder uploads with its content, so it keeps its structure. The paths
+     * do not go through file preparation, which rejects files inside the app's private storage, so
+     * callers must pass only paths that the app created.
+     *
+     * @param localPaths Absolute paths of the files and folders to upload. Paths that do not exist
+     * are left out, and the upload fails when none exists.
+     * @param parentNodeId [NodeId] for the parent folder node where files will be uploaded. If invalid, falls back to root node.
+     * @param pitagTrigger [PitagTrigger] to indicate whether to trigger PiTAG for this upload.
+     */
+    fun proceedLocalPaths(
+        localPaths: List<String>,
+        parentNodeId: NodeId,
+        pitagTrigger: PitagTrigger,
+    ) {
+        viewModelScope.launch {
+            if (isInPayWall()) return@launch
+            _uiState.update { it.copy(isProcessing = true) }
+            runCatching {
+                val documents = withContext(ioDispatcher) {
+                    localPaths.map(::File).filter(File::exists).map { it.toDocumentEntity() }
+                }
+                check(documents.isNotEmpty()) { "None of the local paths exist" }
+                uploadDocuments(documents, parentNodeId, pitagTrigger)
+            }.onFailure(::onUploadFailure)
         }
     }
 

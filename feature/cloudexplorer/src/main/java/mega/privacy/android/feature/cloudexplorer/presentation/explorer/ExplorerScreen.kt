@@ -76,6 +76,12 @@ import mega.privacy.mobile.analytics.event.CloudExplorerConfirmedSearchButtonPre
 import mega.privacy.mobile.analytics.event.CloudExplorerScreenEvent
 import mega.privacy.mobile.analytics.event.CloudExplorerSearchButtonPressedEvent
 
+/**
+ * @param isChatAvailable True to show the chat tab when [explorerMode] allows it.
+ * @param onFolderPicked Called with the picked folder and the folder name that the top bar shows.
+ * The name is null at the root, because the top bar then shows the explorer title, and while the
+ * name is not loaded.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ExplorerScreen(
@@ -95,7 +101,8 @@ internal fun ExplorerScreen(
     disabledNodeIds: Set<NodeId> = emptySet(),
     pickerRestrictions: ExplorerPickerRestrictions? = null,
     maxSelectableCount: Int? = null,
-    onFolderPicked: (NodeId) -> Unit = {},
+    isChatAvailable: Boolean = true,
+    onFolderPicked: (NodeId, String?) -> Unit = { _, _ -> },
     onFilesPicked: (List<NodeId>) -> Unit = {},
     onChatsSelected: () -> Unit = {},
     prepareChatsEvent: StateEvent = consumed,
@@ -111,6 +118,8 @@ internal fun ExplorerScreen(
     val protectedUserTap: (() -> Unit) -> Unit = { action -> if (!isProcessingAction) action() }
     val viewModel = hiltViewModel<ExplorerViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pickedFolderName =
+        if (isInnerNavigation) uiState.folderName.text.takeIf { it.isNotEmpty() } else null
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = LocalSnackBarHostState.current
     val resources = LocalResources.current
@@ -377,7 +386,7 @@ internal fun ExplorerScreen(
                                                 onChatsSelected()
 
                                             explorerMode.isFolderPicker ->
-                                                onFolderPicked(nodeExplorerId)
+                                                onFolderPicked(nodeExplorerId, pickedFolderName)
 
                                             // Search results do not disable rows at the limit,
                                             // so the selection can still exceed it here.
@@ -472,7 +481,7 @@ internal fun ExplorerScreen(
                         maxSelectableCount = maxSelectableCount,
                     )
                 }
-                if (!isInnerNavigation && explorerMode.isChatAvailable) {
+                if (!isInnerNavigation && explorerMode.isChatAvailable && isChatAvailable) {
                     ChatExplorerTab(
                         shareTextToMegaNavKey = startNavKey as? ShareTextToMegaNavKey,
                         selectionState = chatExplorerSelectionState,

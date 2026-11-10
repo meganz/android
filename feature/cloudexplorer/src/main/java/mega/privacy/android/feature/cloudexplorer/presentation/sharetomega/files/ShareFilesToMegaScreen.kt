@@ -48,6 +48,7 @@ import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.ExplorerScreen
 import mega.privacy.android.feature.cloudexplorer.presentation.sharetomega.ShareToMegaUpload
+import mega.privacy.android.feature.cloudexplorer.presentation.sharetomega.uploadStartedMessage
 import mega.privacy.android.navigation.destination.ExplorerNavKey
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.transfers.components.rememberUploadUrisEventState
@@ -83,6 +84,14 @@ internal fun ShareFilesToMegaScreen(
         var chatUploadIds by rememberSaveable { mutableStateOf<List<Long>?>(null) }
         val snackbarHostState = LocalSnackBarHostState.current
         val resources = LocalResources.current
+        var destinationName by rememberSaveable { mutableStateOf<String?>(null) }
+        val cloudDriveName = stringResource(sharedR.string.general_section_cloud_drive)
+        val localPaths = dataUiState.localPaths
+        val uploadStartedMessage = if (localPaths.isNotEmpty()) {
+            resources.uploadStartedMessage(localPaths.size, destinationName)
+        } else {
+            null
+        }
 
         LaunchedEffect(dataUiState.hasNoFilesToUpload) {
             if (dataUiState.hasNoFilesToUpload) {
@@ -105,9 +114,20 @@ internal fun ShareFilesToMegaScreen(
             onNavigateBack = onNavigateBack,
             onNavigate = onNavigate,
             isProcessingAction = isProcessingAction || uploadUiState.isProcessing,
-            onFolderPicked = { nodeId ->
+            // A chat upload sends files only, and it takes shared uris through file preparation.
+            isChatAvailable = localPaths.isEmpty(),
+            onFolderPicked = { nodeId, _ ->
                 folderPickedIdLong = nodeId.longValue
-                uploadUrisEventState.trigger(dataUiState.shareUris.map { it.toUri() })
+                destinationName = cloudDriveName.takeIf { nodeId == dataUiState.rootNodeId }
+                if (localPaths.isNotEmpty()) {
+                    uploadFileViewModel.proceedLocalPaths(
+                        localPaths = localPaths,
+                        parentNodeId = nodeId,
+                        pitagTrigger = PitagTrigger.ShareFromApp,
+                    )
+                } else {
+                    uploadUrisEventState.trigger(dataUiState.shareUris.map { it.toUri() })
+                }
             },
             onChatsSelected = {
                 isProcessingAction = true
@@ -132,6 +152,7 @@ internal fun ShareFilesToMegaScreen(
             onCloseExplorerScreen = onNavigateBack,
             onNavigate = onNavigate,
             viewModel = uploadFileViewModel,
+            uploadStartedMessage = uploadStartedMessage,
         )
     }
 }

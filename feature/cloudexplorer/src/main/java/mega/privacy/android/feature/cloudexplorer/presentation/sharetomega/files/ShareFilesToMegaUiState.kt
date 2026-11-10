@@ -23,10 +23,14 @@ sealed interface ShareFilesToMegaUiState {
      * @property hasNoFilesToUpload True when the shared uris resolve to nothing that can be
      * uploaded (e.g. all rejected by the private-dir guard); the screen then shows an error
      * and closes.
+     * @property localPaths Absolute paths of files and folders that the app created itself. When
+     * not empty, they are uploaded instead of [shareUris], and the upload message names the item
+     * count and the destination folder.
      */
     data class Data(
         val rootNodeId: NodeId,
         val shareUris: List<UriPath>,
         val hasNoFilesToUpload: Boolean = false,
+        val localPaths: List<String> = emptyList(),
     ) : ShareFilesToMegaUiState
 }

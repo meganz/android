@@ -43,6 +43,7 @@ class NavKeyToStringTest {
         FolderLinkNavKey(uriString = SENSITIVE),
         FileLinkNavKey(uriString = SENSITIVE),
         ShareFilesToMegaNavKey(shareUris = listOf(UriPath(SENSITIVE))),
+        ShareFilesToMegaNavKey(localPaths = listOf(SENSITIVE)),
         ShareTextToMegaNavKey(text = SENSITIVE, subject = SENSITIVE, email = SENSITIVE),
         UploadScannedDocumentNavKey(
             uriPath = UriPath(SENSITIVE),

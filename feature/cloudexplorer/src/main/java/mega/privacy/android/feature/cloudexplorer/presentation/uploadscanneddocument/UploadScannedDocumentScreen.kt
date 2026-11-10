@@ -81,7 +81,7 @@ internal fun UploadScannedDocumentScreen(
             onNavigateBack = showDiscardScanWarning,
             onNavigate = onNavigate,
             isProcessingAction = isProcessingAction || uploadUiState.isProcessing,
-            onFolderPicked = { nodeId ->
+            onFolderPicked = { nodeId, _ ->
                 folderPickedIdLong = nodeId.longValue
                 uploadUrisEventState.trigger(shareUris.map { it.toUri() })
             },

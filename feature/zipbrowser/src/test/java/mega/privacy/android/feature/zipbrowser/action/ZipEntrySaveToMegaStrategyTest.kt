@@ -7,7 +7,6 @@ import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewMode
 import mega.privacy.android.core.nodecomponents.action.SingleNodeActionProvider
 import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntryToFileUseCase
 import mega.privacy.android.navigation.contract.NavigationHandler
@@ -54,13 +53,12 @@ class ZipEntrySaveToMegaStrategyTest {
     fun `test that saveToMega uploads the extracted file of the entry`() = runTest {
         whenever(extractZipEntryToFileUseCase(ARCHIVE_PATH, ENTRY_PATH, null))
             .thenReturn(EXTRACTED_PATH)
-        whenever(viewModel.localFileProviderUri(EXTRACTED_PATH)).thenReturn(PROVIDER_URI)
 
         underTest.saveToMega(entry, provider(this))
         testScheduler.advanceUntilIdle()
 
         verify(navigationHandler).navigate(
-            ShareFilesToMegaNavKey(shareUris = listOf(UriPath(PROVIDER_URI)))
+            ShareFilesToMegaNavKey(localPaths = listOf(EXTRACTED_PATH))
         )
     }
 
@@ -75,19 +73,6 @@ class ZipEntrySaveToMegaStrategyTest {
         verify(navigationHandler, never()).navigate(any<NavKey>(), anyOrNull())
     }
 
-    @Test
-    fun `test that saveToMega uploads nothing when the extracted file has no content uri`() =
-        runTest {
-            whenever(extractZipEntryToFileUseCase(ARCHIVE_PATH, ENTRY_PATH, null))
-                .thenReturn(EXTRACTED_PATH)
-            whenever(viewModel.localFileProviderUri(EXTRACTED_PATH)).thenReturn(null)
-
-            underTest.saveToMega(entry, provider(this))
-            testScheduler.advanceUntilIdle()
-
-            verify(navigationHandler, never()).navigate(any<NavKey>(), anyOrNull())
-        }
-
     private fun provider(scope: TestScope) = mock<SingleNodeActionProvider> {
         on { viewModel } doReturn viewModel
         on { coroutineScope } doReturn scope
@@ -98,6 +83,5 @@ class ZipEntrySaveToMegaStrategyTest {
         private const val ARCHIVE_PATH = "/storage/a.zip"
         private const val ENTRY_PATH = "docs/a.txt"
         private const val EXTRACTED_PATH = "/cache/zip_browser/abc/docs/a.txt"
-        private const val PROVIDER_URI = "content://provider/cache/zip_browser/abc/docs/a.txt"
     }
 }

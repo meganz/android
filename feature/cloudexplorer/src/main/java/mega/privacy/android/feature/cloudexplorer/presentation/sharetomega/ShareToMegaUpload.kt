@@ -28,6 +28,8 @@ import mega.privacy.android.shared.transfers.model.UploadFileViewModel
  * @param viewModel The upload ViewModel; hosts pass their own instance and observe
  * `isProcessing` from its ui state to disable their upload UI while a triggered
  * upload is being processed. It resets to false when processing fails.
+ * @param uploadStartedMessage The message that the app shows when the scan of a cloud upload
+ * finishes. When null, the app shows no message.
  */
 @Composable
 internal fun ShareToMegaUpload(
@@ -39,6 +41,7 @@ internal fun ShareToMegaUpload(
     onNavigate: (NavKey) -> Unit,
     chatIds: List<Long>? = null,
     viewModel: UploadFileViewModel = hiltViewModel(),
+    uploadStartedMessage: String? = null,
 ) {
     val nameCollisionLauncher = rememberNameCollisionLauncher(navigate = onNavigate)
     val onSharedToChats = rememberOnSharedToChats(
@@ -59,7 +62,13 @@ internal fun ShareToMegaUpload(
         onUrisConsumed = uploadUrisEventState::consume,
         pitagTrigger = pitagTrigger,
         onStartUpload = { transferTriggerEvent ->
-            onStartUpload(transferTriggerEvent)
+            onStartUpload(
+                if (uploadStartedMessage != null && transferTriggerEvent is TransferTriggerEvent.StartUpload.Files) {
+                    transferTriggerEvent.copy(specificStartMessage = uploadStartedMessage)
+                } else {
+                    transferTriggerEvent
+                }
+            )
 
             if (chatIds.isNullOrEmpty()) {
                 onCloseExplorerScreen()

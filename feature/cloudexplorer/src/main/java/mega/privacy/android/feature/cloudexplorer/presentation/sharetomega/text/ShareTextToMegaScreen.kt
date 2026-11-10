@@ -81,7 +81,7 @@ internal fun ShareTextToMegaScreen(
                 onNavigateBack = onNavigateBack,
                 onNavigate = onNavigate,
                 isProcessingAction = isProcessingAction || uploadUiState.isProcessing,
-                onFolderPicked = { nodeId ->
+                onFolderPicked = { nodeId, _ ->
                     folderPickedIdLong = nodeId.longValue
                     onNavigate(
                         if (isURL) {

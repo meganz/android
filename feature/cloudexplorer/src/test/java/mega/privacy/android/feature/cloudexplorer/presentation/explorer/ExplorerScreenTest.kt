@@ -93,7 +93,7 @@ internal class ExplorerScreenTest {
         var pickedFolderId: NodeId? = null
         setContent(
             nodeExplorerId = CURRENT_FOLDER_ID,
-            onFolderPicked = { pickedFolderId = it },
+            onFolderPicked = { folderId, _ -> pickedFolderId = folderId },
         )
 
         composeTestRule.onNodeWithText(actionLabel(sharedR.string.general_copy)).performClick()
@@ -102,12 +102,30 @@ internal class ExplorerScreenTest {
     }
 
     @Test
+    fun `test that clicking the action button passes the folder name shown in the title`() {
+        var pickedFolderName: String? = null
+        setContent(
+            uiState = nodeExplorerDataState(
+                currentFolderId = CURRENT_FOLDER_ID,
+                folderName = LocalizedText.Literal(FOLDER_NAME),
+                isRoot = false,
+            ),
+            nodeExplorerId = CURRENT_FOLDER_ID,
+            onFolderPicked = { _, folderName -> pickedFolderName = folderName },
+        )
+
+        composeTestRule.onNodeWithText(actionLabel(sharedR.string.general_copy)).performClick()
+
+        assertThat(pickedFolderName).isEqualTo(FOLDER_NAME)
+    }
+
+    @Test
     fun `test that clicking the action button does not pick the folder when offline`() {
         var pickedFolderId: NodeId? = null
         setContent(
             uiState = dataState(currentFolderId = CURRENT_FOLDER_ID),
             isConnected = false,
-            onFolderPicked = { pickedFolderId = it },
+            onFolderPicked = { folderId, _ -> pickedFolderId = folderId },
         )
 
         composeTestRule.onNodeWithText(actionLabel(sharedR.string.general_copy)).performClick()
@@ -165,7 +183,7 @@ internal class ExplorerScreenTest {
         disabledTargetId: NodeId? = null,
         pickerRestrictions: ExplorerPickerRestrictions? = null,
         isConnected: Boolean = true,
-        onFolderPicked: (NodeId) -> Unit = {},
+        onFolderPicked: (NodeId, String?) -> Unit = { _, _ -> },
         onCloseExplorerScreen: () -> Unit = {},
     ) {
         whenever(viewModel.uiState).thenReturn(MutableStateFlow(uiState))

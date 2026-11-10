@@ -4980,4 +4980,14 @@
     <string name="sync_list_empty_state_title">No syncs or backups yet</string>
     <!-- Syncs tab screen: Message below the empty state title, shown when the user has no syncs and no backups. Two buttons below it let the user add a sync or a backup. -->
     <string name="sync_list_empty_state_message">Sync a folder on your device with MEGA, or back one up to keep a copy safe</string>
+    <!-- Snackbar shown once files start uploading to a MEGA folder, for example files taken out of a zip file. %1$d is how many items and drives the plural form, %2$s is the name of the destination folder. -->
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">Uploading %1$d item to “%2$s”</item>
+        <item quantity="other">Uploading %1$d items to “%2$s”</item>
+    </plurals>
+    <!-- Snackbar shown once files start uploading to MEGA, for example files taken out of a zip file, when the destination folder name is not known. %1$d is how many items and drives the plural form. -->
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">Uploading %1$d item to MEGA</item>
+        <item quantity="other">Uploading %1$d items to MEGA</item>
+    </plurals>
 </resources>

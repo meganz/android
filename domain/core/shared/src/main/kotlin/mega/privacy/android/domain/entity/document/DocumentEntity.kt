@@ -33,12 +33,18 @@ data class DocumentEntity(
 }
 
 /**
- * Creates DocumentEntity from file
+ * Creates DocumentEntity from file. For a folder, the counts are of its direct children.
  */
-fun File.toDocumentEntity(customName: String? = null) = DocumentEntity(
-    originalName = name,
-    name = customName ?: name,
-    size = length(),
-    lastModified = lastModified(),
-    uri = UriPath(absolutePath),
-)
+fun File.toDocumentEntity(customName: String? = null): DocumentEntity {
+    val children = listFiles().orEmpty()
+    return DocumentEntity(
+        originalName = name,
+        name = customName ?: name,
+        size = length(),
+        lastModified = lastModified(),
+        uri = UriPath(absolutePath),
+        isFolder = isDirectory,
+        numFiles = children.count { it.isFile },
+        numFolders = children.count { it.isDirectory },
+    )
+}

@@ -10,9 +10,25 @@ import mega.privacy.android.domain.entity.uri.UriPath
 @Serializable
 sealed interface ExplorerNavKey : NavKey
 
+/**
+ * Only one of [shareUris] and [localPaths] is expected to contain items. When both do, the screen
+ * uploads [localPaths] and ignores [shareUris].
+ *
+ * @property shareUris the uris that another app shared. File preparation drops each uri that
+ * points into the app private storage.
+ * @property localPaths the absolute paths of files or folders that the app created itself, for
+ * example the entries extracted from a zip file. They do not go through file preparation, so only
+ * in-app code must create a key with paths. Other apps cannot send this key, because it is not
+ * Parcelable and MegaActivity accepts nav keys only from its non-exported alias. A folder uploads
+ * with its content, and the upload message names the item count and the destination folder.
+ */
 @Serializable
-data class ShareFilesToMegaNavKey(val shareUris: List<UriPath>) : ExplorerNavKey {
-    override fun toString() = "ShareFilesToMegaNavKey(shareUriCount=${shareUris.size})"
+data class ShareFilesToMegaNavKey(
+    val shareUris: List<UriPath> = emptyList(),
+    val localPaths: List<String> = emptyList(),
+) : ExplorerNavKey {
+    override fun toString() = "ShareFilesToMegaNavKey(shareUriCount=${shareUris.size}, " +
+            "localPathCount=${localPaths.size})"
 }
 
 @Serializable

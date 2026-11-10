@@ -5,9 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +46,7 @@ import mega.privacy.android.feature.cloudexplorer.presentation.explorer.remember
 import mega.privacy.android.feature.cloudexplorer.presentation.selectsyncfolder.SyncFolderPickerEffects
 import mega.privacy.android.feature.cloudexplorer.presentation.selectsyncfolder.rememberSyncFolderPicker
 import mega.privacy.android.feature.cloudexplorer.presentation.sharetomega.ShareToMegaUpload
+import mega.privacy.android.feature.cloudexplorer.presentation.sharetomega.uploadStartedMessage
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.navigation.destination.DiscardScanWarningDialogNavKey
 import mega.privacy.android.navigation.destination.ExplorerNavKey
@@ -87,11 +90,19 @@ internal fun NodesExplorerScreen(
     monitorResult: (String) -> Flow<Any?> = { emptyFlow() },
     clearResult: (String) -> Unit = {},
     uploadFileViewModel: UploadFileViewModel = hiltViewModel(),
+    localPaths: List<String> = emptyList(),
 ) {
     val uploadUiState by uploadFileViewModel.uiState.collectAsStateWithLifecycle()
     val uploadUrisEventState = rememberUploadUrisEventState()
     var folderPickedIdLong by rememberSaveable { mutableLongStateOf(-1L) }
     val folderPickedId = NodeId(folderPickedIdLong)
+    val resources = LocalResources.current
+    var destinationName by rememberSaveable { mutableStateOf<String?>(null) }
+    val uploadStartedMessage = if (localPaths.isNotEmpty()) {
+        resources.uploadStartedMessage(localPaths.size, destinationName)
+    } else {
+        null
+    }
     val isUploading = explorerMode == ExplorerMode.ShareFilesToMega
             || explorerMode == ExplorerMode.ShareTextToMega
             || explorerMode == ExplorerMode.ShareURLToMega
@@ -141,12 +152,23 @@ internal fun NodesExplorerScreen(
         onCloseExplorerScreen = onCancelExplorerScreen,
         isProcessingAction = syncFolderPicker?.isProcessingAction
             ?: (isProcessingAction || uploadUiState.isProcessing),
-        onFolderPicked = { nodeId ->
+        onFolderPicked = { nodeId, folderName ->
             when {
+                explorerMode == ExplorerMode.ShareFilesToMega && localPaths.isNotEmpty() -> {
+                    folderPickedIdLong = nodeId.longValue
+                    destinationName = folderName
+                    uploadFileViewModel.proceedLocalPaths(
+                        localPaths = localPaths,
+                        parentNodeId = nodeId,
+                        pitagTrigger = PitagTrigger.ShareFromApp,
+                    )
+                }
+
                 (explorerMode == ExplorerMode.ShareFilesToMega
                         || explorerMode == ExplorerMode.SaveScannedDocument)
                         && shareUris != null -> {
                     folderPickedIdLong = nodeId.longValue
+                    destinationName = folderName
                     uploadUrisEventState.trigger(
                         shareUris.map { it.toUri() }
                     )
@@ -207,6 +229,7 @@ internal fun NodesExplorerScreen(
             onCloseExplorerScreen = onCloseExplorerScreen,
             onNavigate = onNavigate,
             viewModel = uploadFileViewModel,
+            uploadStartedMessage = uploadStartedMessage,
         )
     }
 
