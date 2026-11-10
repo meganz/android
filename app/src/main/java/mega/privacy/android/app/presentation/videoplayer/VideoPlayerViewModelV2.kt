@@ -2642,7 +2642,8 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     internal fun isShowSubtitleIcon() = args.adapterType != OFFLINE_ADAPTER
 
     internal fun clearSubtitleInfo(handle: Long) {
-        if (uiState.value.addedSubtitleInfo != null) {
+        // An auto-matched subtitle sets matchedSubtitleInfo and leaves addedSubtitleInfo null.
+        if (uiState.value.addedSubtitleInfo != null || uiState.value.matchedSubtitleInfo != null) {
             uiState.update {
                 it.copy(
                     matchedSubtitleInfo = null,

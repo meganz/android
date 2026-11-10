@@ -3907,6 +3907,24 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
+    fun `test that subtitle status is cleared after onMediaItemTransition when the subtitle was auto matched`() =
+        runTest {
+            val matchedInfo = mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+            initViewModel()
+            underTest.updateSubtitleSelectedStatus(
+                SubtitleSelectedStatus.SelectMatchedItem,
+                matchedInfo
+            )
+            underTest.clearSubtitleInfo(testHandle)
+            underTest.uiState.test {
+                val actual = awaitItem()
+                assertThat(actual.matchedSubtitleInfo).isNull()
+                assertThat(actual.addedSubtitleInfo).isNull()
+                assertThat(actual.subtitleSelectedStatus).isEqualTo(SubtitleSelectedStatus.Off)
+            }
+        }
+
+    @Test
     fun `test that saved playback position is applied without dialog when initVideoPlayerData is invoked`() =
         runTest {
             val playbackInfo = mock<PlaybackInformation> {
