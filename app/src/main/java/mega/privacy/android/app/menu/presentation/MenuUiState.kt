@@ -34,6 +34,7 @@ data class MenuUiState(
     val isLoadingRegisteredAccounts: Boolean = false,
     val registeredAccounts: ImmutableList<RegisteredAccountItem> = persistentListOf(),
     val currentAccountHandle: String? = null,
+    val accountHandlePendingRemoval: String? = null,
 ) {
     /**
      * True when the switch account button can be clicked. The row of the current account in the

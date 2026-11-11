@@ -1950,6 +1950,33 @@ class MenuViewModelTest {
             }
         }
 
+    @Test
+    fun `test that onRemoveAccountClicked sets the account pending removal`() = runTest {
+        stubDefaultDependencies()
+        initUnderTest()
+
+        underTest.onRemoveAccountClicked("other")
+
+        underTest.uiState.test {
+            assertThat(awaitItem().accountHandlePendingRemoval).isEqualTo("other")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that dismissRemoveAccountDialog clears the account pending removal`() = runTest {
+        stubDefaultDependencies()
+        initUnderTest()
+        underTest.onRemoveAccountClicked("other")
+
+        underTest.dismissRemoveAccountDialog()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().accountHandlePendingRemoval).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private val switchAccountAvatar = TextAvatarContent(avatarText = "T", backgroundColor = 0)
 
     private suspend fun stubSwitchAccountDependencies() {

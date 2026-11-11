@@ -45,6 +45,7 @@ import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.PRIVA
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.SWITCH_ACCOUNT_BUTTON
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.TOOLBAR
 import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
+import mega.privacy.android.feature.auth.presentation.accountswitch.view.RemoveAccountDialogTestTags
 import mega.privacy.android.feature.payment.components.TEST_TAG_OFFER_BANNER_BUTTON
 import mega.privacy.android.feature.payment.components.TEST_TAG_OFFER_BANNER_DISMISS
 import mega.privacy.android.navigation.contract.DefaultNumberBadge
@@ -116,6 +117,8 @@ class MenuHomeScreeUiTest {
         onResetLogoutConfirmationEvent: () -> Unit = {},
         onOfferBannerDismissed: () -> Unit = {},
         onSwitchAccountClicked: () -> Unit = {},
+        onRemoveAccountConfirmed: () -> Unit = {},
+        onRemoveAccountDialogDismissed: () -> Unit = {},
     ) {
         composeRule.setContent {
             MenuHomeScreenUi(
@@ -126,6 +129,8 @@ class MenuHomeScreeUiTest {
                 onResetLogoutConfirmationEvent = onResetLogoutConfirmationEvent,
                 onOfferBannerDismissed = onOfferBannerDismissed,
                 onSwitchAccountClicked = onSwitchAccountClicked,
+                onRemoveAccountConfirmed = onRemoveAccountConfirmed,
+                onRemoveAccountDialogDismissed = onRemoveAccountDialogDismissed,
             )
         }
     }
@@ -454,6 +459,39 @@ class MenuHomeScreeUiTest {
         )
 
         composeRule.onNodeWithTag(SWITCH_ACCOUNT_SHEET_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the remove account dialog is not shown when no account is pending removal`() {
+        setupRule()
+
+        composeRule.onNodeWithTag(RemoveAccountDialogTestTags.DIALOG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that a click on remove in the remove account dialog calls onRemoveAccountConfirmed`() {
+        val onRemoveAccountConfirmed = mock<() -> Unit>()
+        setupRule(
+            uiState = createDefaultMenuUiState().copy(accountHandlePendingRemoval = "handle"),
+            onRemoveAccountConfirmed = onRemoveAccountConfirmed,
+        )
+
+        composeRule.onNodeWithTag(RemoveAccountDialogTestTags.REMOVE_BUTTON).performClick()
+
+        verify(onRemoveAccountConfirmed).invoke()
+    }
+
+    @Test
+    fun `test that a click on cancel in the remove account dialog calls onRemoveAccountDialogDismissed`() {
+        val onRemoveAccountDialogDismissed = mock<() -> Unit>()
+        setupRule(
+            uiState = createDefaultMenuUiState().copy(accountHandlePendingRemoval = "handle"),
+            onRemoveAccountDialogDismissed = onRemoveAccountDialogDismissed,
+        )
+
+        composeRule.onNodeWithTag(RemoveAccountDialogTestTags.CANCEL_BUTTON).performClick()
+
+        verify(onRemoveAccountDialogDismissed).invoke()
     }
 
     @Test

@@ -194,6 +194,20 @@ class MenuViewModel @Inject constructor(
     }
 
     /**
+     * Opens the remove account dialog for the account with [handle].
+     */
+    fun onRemoveAccountClicked(handle: String) {
+        _uiState.update { it.copy(accountHandlePendingRemoval = handle) }
+    }
+
+    /**
+     * Closes the remove account dialog.
+     */
+    fun dismissRemoveAccountDialog() {
+        _uiState.update { it.copy(accountHandlePendingRemoval = null) }
+    }
+
+    /**
      * Builds the row of the current account from the name, email and avatar that Menu already shows.
      * Only the handle is read from the credentials, so that the session is not stored in the UI state.
      */

@@ -15,7 +15,7 @@ Under `mega.privacy.android.feature.auth`, the same layout as the other feature 
 - `presentation/login/view/` — stateless login views: `NewLoginView`, the login form `RequireLogin` and the 2FA step `NewTwoFactorAuthentication`.
 - `presentation/login/model/` — UI models of the login views: `LoginViewState`, `LoginError` and `MultiFactorAuthState`.
 - `presentation/login/extensions/` — the string resource of each `LoginError`.
-- `presentation/accountswitch/view/` — `SwitchAccountBottomSheet`, a stateless sheet that receives the accounts, the current account handle and the callbacks as parameters.
+- `presentation/accountswitch/view/` — `SwitchAccountBottomSheet`, a stateless sheet that receives the accounts, the current account handle and the callbacks as parameters, and `RemoveAccountDialog`, which asks the user to confirm the removal of an account.
 - `presentation/accountswitch/model/` — `RegisteredAccountItem`, the UI model of one account row.
 - `presentation/addaccount/` — the add account login screen: `AddAccountLoginViewModel` and the `addAccountLoginScreen` entry, which shows `NewLoginView`.
 - `navigation/` — `AuthFeatureGraph`, which registers the entries of this module. `di/` — `AuthModule`, which provides it as a `FeatureDestination`.

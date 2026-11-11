@@ -90,6 +90,7 @@ import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.PRIVA
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.SWITCH_ACCOUNT_BUTTON
 import mega.privacy.android.app.menu.presentation.MenuHomeScreenUiTestTags.TOOLBAR
 import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
+import mega.privacy.android.feature.auth.presentation.accountswitch.view.RemoveAccountDialog
 import mega.privacy.android.feature.auth.presentation.accountswitch.view.SwitchAccountBottomSheet
 import mega.privacy.android.feature.payment.components.OfferBanner
 import mega.privacy.android.feature.payment.components.rememberOfferExpired
@@ -133,6 +134,9 @@ fun MenuHomeScreen(
         onSwitchAccountSheetDismissed = viewModel::hideSwitchAccountSheet,
         onAccountSelected = viewModel::onAccountSelected,
         onAddNewAccountClicked = viewModel::hideSwitchAccountSheet,
+        onRemoveAccountClicked = viewModel::onRemoveAccountClicked,
+        onRemoveAccountConfirmed = viewModel::dismissRemoveAccountDialog,
+        onRemoveAccountDialogDismissed = viewModel::dismissRemoveAccountDialog,
     )
 }
 
@@ -148,6 +152,9 @@ fun MenuHomeScreenUi(
     onSwitchAccountSheetDismissed: () -> Unit = {},
     onAccountSelected: (handle: String) -> Unit = {},
     onAddNewAccountClicked: () -> Unit = {},
+    onRemoveAccountClicked: (handle: String) -> Unit = {},
+    onRemoveAccountConfirmed: () -> Unit = {},
+    onRemoveAccountDialogDismissed: () -> Unit = {},
 ) {
     var isPrivacySuiteExpanded by rememberSaveable { mutableStateOf(true) }
     val context = LocalContext.current
@@ -400,11 +407,18 @@ fun MenuHomeScreenUi(
             currentAccountHandle = uiState.currentAccountHandle,
             isLoading = uiState.isLoadingRegisteredAccounts,
             switchingAccountHandle = null,
-            isRemoveAccountEnabled = false,
+            isRemoveAccountEnabled = true,
             onAccountSelected = onAccountSelected,
-            onRemoveAccountClicked = {},
+            onRemoveAccountClicked = onRemoveAccountClicked,
             onAddNewAccountClicked = onAddNewAccountClicked,
             onDismissSheet = onSwitchAccountSheetDismissed,
+        )
+    }
+
+    if (uiState.accountHandlePendingRemoval != null) {
+        RemoveAccountDialog(
+            onRemoveClicked = onRemoveAccountConfirmed,
+            onDismiss = onRemoveAccountDialogDismissed,
         )
     }
 }
