@@ -1249,7 +1249,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             val resumePositionMs = runCatching {
                 getAudioResumePositionUseCase(
                     handle,
-                    ignoreMinimumDuration = resumeFromSavedPosition,
+                    continueRequested = resumeFromSavedPosition,
                 )
             }.onFailure {
                 if (it is CancellationException) throw it
@@ -1327,7 +1327,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                 ?: runCatching {
                     getAudioResumePositionUseCase(
                         params.handle,
-                        ignoreMinimumDuration = params.resumeFromSavedPosition,
+                        continueRequested = params.resumeFromSavedPosition,
                     )
                 }.onFailure {
                     if (it is CancellationException) throw it

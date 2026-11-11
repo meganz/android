@@ -9,6 +9,15 @@ import java.util.concurrent.TimeUnit
 val CWLO_NEAR_COMPLETION_THRESHOLD_MS: Long = TimeUnit.SECONDS.toMillis(3)
 
 /**
+ * Whether [remainingMs] of playback is little enough that the item counts as played through.
+ *
+ * Both the write side, which drops the position and the carousel entry together, and the read
+ * side, which offers a position the user asked to continue from, must answer this the same way;
+ * sharing the comparison is what stops the two drifting apart at the boundary.
+ */
+fun isPlayedThrough(remainingMs: Long): Boolean = remainingMs < CWLO_NEAR_COMPLETION_THRESHOLD_MS
+
+/**
  * An audio/video item must be played past this position before it is added to the Continue
  * Where Left Off carousel. Items that were only briefly opened (<= 15 seconds) are not
  * considered resumable and are not surfaced back to the user.
@@ -23,11 +32,11 @@ val CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS: Long = TimeUnit.SECONDS.toMillis(15)
 const val CWLO_NEAR_COMPLETION_FRACTION: Float = 0.9f
 
 /**
- * Audio items with this much (or less) playback remaining count as played through, so their
- * saved position is discarded and they are no longer silently resumed. Carousel membership is
- * decided by [CWLO_NEAR_COMPLETION_THRESHOLD_MS] instead; this window is wider because
+ * Audio items with this much (or less) playback remaining are not resumed silently, because
  * long-form audio (podcasts, audiobooks) commonly ends with outros the user should not have to
- * sit through to mark the item finished.
+ * sit through. An explicit request to continue the item resumes it anyway, as long as the
+ * position was kept. Whether it was kept, and whether the item stays in the Continue Where Left
+ * Off carousel, is decided by [CWLO_NEAR_COMPLETION_THRESHOLD_MS].
  */
 val AUDIO_RESUME_FINISHED_THRESHOLD_MS: Long = TimeUnit.SECONDS.toMillis(30)
 

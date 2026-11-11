@@ -64,7 +64,7 @@ class PersistAudioPlaybackInfoUseCaseTest {
 
     @ParameterizedTest(name = "stopped at {0} ms of {1} ms: deleted = {2}")
     @MethodSource("retentionBoundaries")
-    fun `test that invoke keeps the position only between the start and the finished window`(
+    fun `test that invoke keeps the position only between the start and the near-completion thresholds`(
         currentPosition: Long,
         totalDuration: Long,
         expectDeleted: Boolean,
@@ -85,13 +85,16 @@ class PersistAudioPlaybackInfoUseCaseTest {
     private fun retentionBoundaries(): Stream<Arguments> = Stream.of(
         Arguments.of(CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS, totalDuration, true),
         Arguments.of(CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS + 1, totalDuration, false),
-        Arguments.of(totalDuration - AUDIO_RESUME_FINISHED_THRESHOLD_MS, totalDuration, true),
-        Arguments.of(totalDuration - AUDIO_RESUME_FINISHED_THRESHOLD_MS - 1, totalDuration, false),
+        Arguments.of(totalDuration - CWLO_NEAR_COMPLETION_THRESHOLD_MS, totalDuration, false),
+        Arguments.of(totalDuration - CWLO_NEAR_COMPLETION_THRESHOLD_MS + 1, totalDuration, true),
+        // Left inside the silent-resume window: the position stays, so the carousel entry it
+        // backs can still resume.
+        Arguments.of(totalDuration - AUDIO_RESUME_FINISHED_THRESHOLD_MS, totalDuration, false),
     )
 
     @ParameterizedTest(name = "stopped at {0} ms of {1} ms: removed from the carousel = {2}")
     @MethodSource("carouselBoundaries")
-    fun `test that invoke drops the item from the carousel only on its own near-completion threshold`(
+    fun `test that invoke drops the item from the carousel inside the near-completion threshold`(
         currentPosition: Long,
         totalDuration: Long,
         expectRemoved: Boolean,
@@ -108,9 +111,11 @@ class PersistAudioPlaybackInfoUseCaseTest {
     private fun carouselBoundaries(): Stream<Arguments> = Stream.of(
         Arguments.of(totalDuration - CWLO_NEAR_COMPLETION_THRESHOLD_MS + 1, totalDuration, true),
         Arguments.of(totalDuration - CWLO_NEAR_COMPLETION_THRESHOLD_MS, totalDuration, false),
-        // Inside the wider resume window but not the carousel's: the position goes, the entry stays.
+        // Inside the silent-resume window but not the near-completion one: the entry stays, and
+        // so does the position behind it.
         Arguments.of(totalDuration - AUDIO_RESUME_FINISHED_THRESHOLD_MS, totalDuration, false),
-        // Back at the start of a short item: inside neither window, so the entry is left alone.
+        // Back at the start: the position is dropped, but the entry is not this use case's to
+        // remove — the player writes it on leaving.
         Arguments.of(
             TimeUnit.SECONDS.toMillis(10),
             TimeUnit.SECONDS.toMillis(40),
