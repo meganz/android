@@ -13,21 +13,27 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.GetOfflineNodesByParentIdUseCase
 import mega.privacy.android.domain.usecase.SetOfflineSortOrder
+import mega.privacy.android.domain.usecase.folderpreference.GetOfflineFolderPreferenceKeyUseCase
+import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
+import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.offline.MonitorOfflineNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.offline.MonitorOfflineWarningMessageVisibilityUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodesUseCase
 import mega.privacy.android.domain.usecase.offline.SetOfflineWarningMessageVisibilityUseCase
-import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
+import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineNodeUiItem
@@ -52,7 +58,10 @@ class OfflineViewModel @AssistedInject constructor(
     @Assisted private val navKey: OfflineNavKey,
     private val removeOfflineNodesUseCase: RemoveOfflineNodesUseCase,
     private val setOfflineSortOrder: SetOfflineSortOrder,
-    private val getSortOrderByNodeSourceTypeUseCase: GetSortOrderByNodeSourceTypeUseCase,
+    private val monitorSortOrderByNodeSourceTypeUseCase: MonitorSortOrderByNodeSourceTypeUseCase,
+    private val monitorFolderSortOrderUseCase: MonitorFolderSortOrderUseCase,
+    private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase,
+    private val getOfflineFolderPreferenceKeyUseCase: GetOfflineFolderPreferenceKeyUseCase,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
@@ -80,7 +89,7 @@ class OfflineViewModel @AssistedInject constructor(
         monitorOfflineWarningMessage()
         monitorOfflineNodeUpdates()
         monitorViewTypeUpdate()
-        getSortOrder()
+        monitorSortOrder()
         // Navigate to path if specified
         navigateToPath()
     }
@@ -171,7 +180,11 @@ class OfflineViewModel @AssistedInject constructor(
 
     private suspend fun loadOfflineNodes() {
         runCatching {
-            getOfflineNodesByParentIdUseCase(uiState.value.nodeId, uiState.value.searchQuery)
+            getOfflineNodesByParentIdUseCase(
+                parentId = uiState.value.nodeId,
+                searchQuery = uiState.value.searchQuery,
+                sortOrder = uiState.value.selectedSortOrder,
+            )
         }.onSuccess { offlineNodeList ->
             _uiState.update {
                 it.copy(
@@ -357,38 +370,64 @@ class OfflineViewModel @AssistedInject constructor(
         }
     }
 
-    fun setSortOrder(sortOrder: NodeSortConfiguration) {
+    /**
+     * Save the sort order of the folder that the screen shows
+     */
+    fun setSortOrder(sortConfiguration: NodeSortConfiguration) {
         viewModelScope.launch {
             runCatching {
-                val sortOrder = nodeSortConfigurationUiMapper(sortOrder)
-                setOfflineSortOrder(sortOrder)
+                setFolderSortOrderUseCase(
+                    folderKey = folderKey(),
+                    sortOrder = nodeSortConfigurationUiMapper(sortConfiguration),
+                    currentViewType = uiState.value.currentViewType,
+                    orElse = { setOfflineSortOrder(it) },
+                )
             }.onFailure {
-                Timber.e(it)
-            }.onSuccess {
-                getSortOrder()
+                Timber.e(it, "Failed to set offline sort order")
             }
         }
     }
 
-    private fun getSortOrder() {
+    private fun monitorSortOrder() {
         viewModelScope.launch {
-            runCatching {
-                getSortOrderByNodeSourceTypeUseCase(NodeSourceType.OFFLINE)
-            }.onSuccess { sortOrder ->
-                val sortOrderPair = nodeSortConfigurationUiMapper(sortOrder)
-                _uiState.update {
-                    it.copy(
-                        selectedSortConfiguration = sortOrderPair,
-                        selectedSortOrder = sortOrder
-                    )
+            monitorFolderSortOrderUseCase(
+                folderKey = folderKey(),
+                orElse = monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.OFFLINE),
+            )
+                .map { shownSortOrder(it) }
+                .distinctUntilChanged()
+                .catch { Timber.e(it, "Failed to monitor offline sort order") }
+                .collectLatest { sortOrder ->
+                    _uiState.update {
+                        it.copy(
+                            selectedSortConfiguration = nodeSortConfigurationUiMapper(sortOrder),
+                            selectedSortOrder = sortOrder,
+                        )
+                    }
+                    loadOfflineNodes()
                 }
-
-                loadOfflineNodes()
-            }.onFailure {
-                Timber.e(it, "Failed to get offline sort order")
-            }
         }
     }
+
+    /**
+     * A saved sort order that the Offline sort menu does not offer shows the nodes by name,
+     * ascending, as the global Offline sort order does
+     */
+    private fun shownSortOrder(savedSortOrder: SortOrder): SortOrder =
+        if (nodeSortConfigurationUiMapper(savedSortOrder).sortOption in uiState.value.sortOptions) {
+            savedSortOrder
+        } else {
+            SortOrder.ORDER_DEFAULT_ASC
+        }
+
+    /**
+     * The key is null when no Offline row exists for the folder, so that the global Offline sort
+     * order applies and the sort order of the Offline root does not change
+     */
+    private suspend fun folderKey(): String? =
+        runCatching { getOfflineFolderPreferenceKeyUseCase(navKey.nodeId) }
+            .onFailure { Timber.e(it, "Failed to get offline folder preference key") }
+            .getOrNull()
 
     fun consumeRemoveNodesEvent() {
         _uiState.update { it.copy(removeNodesSuccessEvent = consumed()) }
