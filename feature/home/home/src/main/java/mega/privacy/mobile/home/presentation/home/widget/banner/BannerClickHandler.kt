@@ -7,12 +7,18 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.usecase.domainmigration.GetDomainNameUseCase.Companion.MEGA_APP_DOMAIN_NAME
 import mega.privacy.android.domain.usecase.domainmigration.GetDomainNameUseCase.Companion.MEGA_NZ_DOMAIN_NAME
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.destination.MigrationToolNavKey
 import mega.privacy.android.navigation.destination.SubscriptionOfferNavKey
 import mega.privacy.android.navigation.destination.WebSiteNavKey
 import mega.privacy.android.navigation.payment.SubscriptionOfferSource
 import mega.privacy.mobile.analytics.event.HomeSubscriptionOfferBannerPressedEvent
+import mega.privacy.mobile.analytics.event.MigrationToolBannerCloseButtonPressedEvent
+import mega.privacy.mobile.analytics.event.MigrationToolSmartBannerItemSelectedEvent
+import mega.privacy.mobile.analytics.event.PwmBannerCloseButtonPressedEvent
 import mega.privacy.mobile.analytics.event.PwmSmartBannerItemSelectedEvent
+import mega.privacy.mobile.analytics.event.TransferItBannerCloseButtonPressedEvent
 import mega.privacy.mobile.analytics.event.TransferItSmartBannerItemSelectedEvent
+import mega.privacy.mobile.analytics.event.VpnBannerCloseButtonPressedEvent
 import mega.privacy.mobile.analytics.event.VpnSmartBannerItemSelectedEvent
 import mega.privacy.mobile.home.presentation.home.widget.banner.mapper.SubscriptionOfferBannerMapper.Companion.SUBSCRIPTION_OFFER_BANNER_URL
 
@@ -56,11 +62,33 @@ object BannerClickHandler {
                 navigationHandler.navigate(WebSiteNavKey(url))
             }
 
+            matchesMigrationToolUrl(url) -> {
+                Analytics.tracker.trackEvent(MigrationToolSmartBannerItemSelectedEvent)
+                navigationHandler.navigate(MigrationToolNavKey)
+            }
+
             else -> {
                 // Fallback for other MEGA URLs
                 navigationHandler.navigate(WebSiteNavKey(url))
             }
         }
+    }
+
+    /**
+     * Sends the close event of the banner whose URL is [url]. Sends no event if [url] matches
+     * no banner that has a close event, for example the subscription offer banner.
+     *
+     * @param url The URL from the banner
+     */
+    fun trackBannerClose(url: String) {
+        val event = when {
+            matchesPwmUrl(url) -> PwmBannerCloseButtonPressedEvent
+            matchesVpnUrl(url) -> VpnBannerCloseButtonPressedEvent
+            matchesTransferItUrl(url) -> TransferItBannerCloseButtonPressedEvent
+            matchesMigrationToolUrl(url) -> MigrationToolBannerCloseButtonPressedEvent
+            else -> return
+        }
+        Analytics.tracker.trackEvent(event)
     }
 
     private fun openInSpecificApp(context: Context, link: String, packageName: String) {
@@ -154,6 +182,17 @@ object BannerClickHandler {
             "^https://$domain/transfer-it.*"
         }
         return transferItPatterns.any { pattern -> link.matches(pattern.toRegex()) }
+    }
+
+    /**
+     * Returns true if [link] is a migration tool URL on a MEGA domain, for example
+     * `https://mega.nz/mtool` or `https://mega.app/mtool?mct=banner`.
+     */
+    fun matchesMigrationToolUrl(link: String): Boolean {
+        val migrationToolPatterns = MEGA_DOMAIN_PATTERNS.map { domain ->
+            "^https://$domain/mtool([/?#].*)?"
+        }
+        return migrationToolPatterns.any { pattern -> link.matches(pattern.toRegex()) }
     }
 
     /**

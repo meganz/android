@@ -5,13 +5,21 @@ import android.content.Intent
 import android.net.Uri
 import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.destination.MigrationToolNavKey
 import mega.privacy.android.navigation.destination.SubscriptionOfferNavKey
 import mega.privacy.android.navigation.payment.SubscriptionOfferSource
 import mega.privacy.android.navigation.destination.WebSiteNavKey
+import mega.privacy.mobile.analytics.core.event.identifier.EventIdentifier
+import mega.privacy.mobile.analytics.event.MigrationToolBannerCloseButtonPressedEvent
+import mega.privacy.mobile.analytics.event.MigrationToolSmartBannerItemSelectedEvent
+import mega.privacy.mobile.analytics.event.PwmBannerCloseButtonPressedEvent
 import mega.privacy.mobile.analytics.event.PwmSmartBannerItemSelectedEvent
+import mega.privacy.mobile.analytics.event.TransferItBannerCloseButtonPressedEvent
 import mega.privacy.mobile.analytics.event.TransferItSmartBannerItemSelectedEvent
+import mega.privacy.mobile.analytics.event.VpnBannerCloseButtonPressedEvent
 import mega.privacy.mobile.analytics.event.VpnSmartBannerItemSelectedEvent
 import mega.privacy.mobile.home.presentation.home.widget.banner.mapper.SubscriptionOfferBannerMapper
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -149,6 +157,37 @@ class BannerClickHandlerTest {
             Arguments.of("https://google.com/transfer-it?param=value"),
             Arguments.of("http://mega.nz/transfer-it?param=value") // http instead of https
         )
+
+        @JvmStatic
+        fun migrationToolUrlsProvider(): Stream<Arguments> = Stream.of(
+            Arguments.of("https://mega.nz/mtool"),
+            Arguments.of("https://mega.nz/mtool/"),
+            Arguments.of("https://mega.nz/mtool?mct=banner"),
+            Arguments.of("https://mega.app/mtool"),
+            Arguments.of("https://mega.io/mtool"),
+            Arguments.of("https://mega.co.nz/mtool"),
+            Arguments.of("https://megaad.nz/mtool"),
+        )
+
+        @JvmStatic
+        fun invalidMigrationToolUrlsProvider(): Stream<Arguments> = Stream.of(
+            Arguments.of("https://mega.nz"),
+            Arguments.of("https://mega.nz/mtoolbox"),
+            Arguments.of("https://mega.nz/fm/mtool"),
+            Arguments.of("https://google.com/mtool"),
+            Arguments.of("http://mega.nz/mtool"),
+        )
+
+        @JvmStatic
+        fun bannerCloseEventsProvider(): Stream<Arguments> = Stream.of(
+            Arguments.of("https://pwm.mega.nz", PwmBannerCloseButtonPressedEvent),
+            Arguments.of("https://vpn.mega.nz", VpnBannerCloseButtonPressedEvent),
+            Arguments.of(
+                "https://mega.io/transfer-it?mct=btrand",
+                TransferItBannerCloseButtonPressedEvent,
+            ),
+            Arguments.of("https://mega.nz/mtool", MigrationToolBannerCloseButtonPressedEvent),
+        )
     }
 
     private val context: Context = mock()
@@ -224,6 +263,45 @@ class BannerClickHandlerTest {
 
         assertTrue(analyticsExtension.events.contains(TransferItSmartBannerItemSelectedEvent))
         verify(navigationHandler).navigate(WebSiteNavKey(transferItUrl))
+    }
+
+    @ParameterizedTest
+    @MethodSource("migrationToolUrlsProvider")
+    fun `test that matchesMigrationToolUrl returns true for migration tool URLs`(url: String) {
+        assertTrue(BannerClickHandler.matchesMigrationToolUrl(url))
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidMigrationToolUrlsProvider")
+    fun `test that matchesMigrationToolUrl returns false for other URLs`(url: String) {
+        assertFalse(BannerClickHandler.matchesMigrationToolUrl(url))
+    }
+
+    @Test
+    fun `test that handleBannerClick opens the migration tool when the URL is the migration tool URL`() {
+        BannerClickHandler.handleBannerClick(context, navigationHandler, "https://mega.nz/mtool")
+
+        assertEquals(setOf(MigrationToolSmartBannerItemSelectedEvent), analyticsExtension.events)
+        verify(navigationHandler).navigate(MigrationToolNavKey)
+    }
+
+    @ParameterizedTest
+    @MethodSource("bannerCloseEventsProvider")
+    fun `test that trackBannerClose sends the close event of the banner`(
+        url: String,
+        expectedEvent: EventIdentifier,
+    ) {
+        BannerClickHandler.trackBannerClose(url)
+
+        assertEquals(setOf(expectedEvent), analyticsExtension.events)
+    }
+
+    @Test
+    fun `test that trackBannerClose sends no event when the banner has no close event`() {
+        BannerClickHandler.trackBannerClose(SubscriptionOfferBannerMapper.SUBSCRIPTION_OFFER_BANNER_URL)
+        BannerClickHandler.trackBannerClose("https://mega.nz/some-other-page")
+
+        assertTrue(analyticsExtension.events.isEmpty())
     }
 
     @Test
