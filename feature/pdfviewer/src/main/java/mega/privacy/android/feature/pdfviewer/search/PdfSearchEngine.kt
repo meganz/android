@@ -5,7 +5,7 @@ import android.net.Uri
 import com.shockwave.pdfium.PdfTextMatch
 
 /**
- * Abstraction for PDF text search operations.
+ * Abstraction for PDF text search and text selection queries.
  *
  * Allows the ViewModel to be unit-tested with a fake implementation that returns
  * controlled results without depending on PdfiumCore or Android runtime.
@@ -60,6 +60,36 @@ internal interface PdfSearchEngine : AutoCloseable {
      * @return List of [RectF] in PDF coordinate space
      */
     fun getPdfRects(match: PdfTextMatch): List<RectF>
+
+    /**
+     * Returns true if the document permissions allow text extraction.
+     * Returns false when no document is open.
+     */
+    suspend fun canCopyText(): Boolean
+
+    /**
+     * Returns the index of the character at a point in PDF coordinates, or null
+     * when no character is near the point.
+     */
+    suspend fun charIndexAt(pageIndex: Int, pdfX: Float, pdfY: Float): Int?
+
+    /**
+     * Returns the word that contains [charIndex]. Returns only that character when it is
+     * whitespace or punctuation, and null when the page has no such character.
+     */
+    suspend fun wordRangeAt(pageIndex: Int, charIndex: Int): PdfTextRange?
+
+    /** Returns every character of the page, or null when the page has no text. */
+    suspend fun pageRange(pageIndex: Int): PdfTextRange?
+
+    /** Returns the box of one character in PDF coordinates, or null for an invalid index. */
+    suspend fun charBox(pageIndex: Int, charIndex: Int): RectF?
+
+    /** Returns the line rectangles of [range] in PDF coordinates. */
+    suspend fun rects(range: PdfTextRange): List<RectF>
+
+    /** Returns the text of [range] with line breaks and hidden characters normalised. */
+    suspend fun text(range: PdfTextRange): String
 
     /** Returns true if the document has been successfully opened. */
     val isOpen: Boolean

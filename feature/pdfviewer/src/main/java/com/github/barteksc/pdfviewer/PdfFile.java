@@ -16,6 +16,7 @@
 package com.github.barteksc.pdfviewer;
 
 import android.graphics.Bitmap;
+import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.util.SparseBooleanArray;
@@ -269,6 +270,19 @@ class PdfFile {
                                  RectF rect) {
         int docPage = documentPage(pageIndex);
         return pdfiumCore.mapRectToDevice(pdfDocument, docPage, startX, startY, sizeX, sizeY, 0, rect);
+    }
+
+    /**
+     * Maps a device point to PDF page coordinates. Returns null when the page is not open, so
+     * this never opens a page.
+     */
+    public PointF mapDeviceToPage(int pageIndex, int startX, int startY, int sizeX, int sizeY,
+                                  int x, int y) {
+        int docPage = documentPage(pageIndex);
+        if (pdfDocument == null || docPage < 0) {
+            return null;
+        }
+        return pdfiumCore.mapDeviceCoordsToPage(pdfDocument, docPage, startX, startY, sizeX, sizeY, 0, x, y);
     }
 
     public void dispose() {

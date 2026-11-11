@@ -24,8 +24,8 @@ import java.io.File
  * This ensures thread-safety: the rendering thread and search coroutines never
  * touch the same native pointers simultaneously.
  *
- * [close], [searchAllPages], and [getPdfRects] are guarded by an internal lock so that
- * [closeDocument] cannot invalidate native pointers while a page is being searched.
+ * [close], [searchAllPages], [getPdfRects] and the text selection queries are guarded by an
+ * internal lock so that [closeDocument] cannot invalidate native pointers while a page is in use.
  * The lock is held for one page at a time (not the entire loop), so [close] can run
  * between pages and [searchAllPages] detects the closed state via a null check.
  *
@@ -33,7 +33,8 @@ import java.io.File
  * 1. Call [openFromBytes] or [openFromUri] to open the document
  * 2. Call [searchAllPages] to find matches
  * 3. Call [getPdfRects] to get bounding rectangles for a match
- * 4. Call [close] when done to release native resources
+ * 4. Call the text selection queries, such as [charIndexAt] and [text], to select and copy text
+ * 5. Call [close] when done to release native resources
  *
  * @param context Android context (used for PdfiumCore initialisation)
  * @param pdfiumCore PdfiumCore instance (injectable for testing)
@@ -46,8 +47,9 @@ internal class PdfSearchEngineImpl(
 ) : PdfSearchEngine {
 
     /**
-     * Guards [pdfDocument]/[pfd] access shared between [searchAllPages] (per-page blocks)
-     * and [close]. Held for one page at a time so [close] can run between pages.
+     * Guards [pdfDocument]/[pfd]/[pageTexts] access shared between [searchAllPages] (per-page
+     * blocks), the text selection queries and [close]. Held for one page at a time so [close]
+     * can run between pages.
      */
     private val lock = Any()
 
@@ -55,6 +57,9 @@ internal class PdfSearchEngineImpl(
 
     // Retained so pdfium can read the file during search
     private var pfd: ParcelFileDescriptor? = null
+
+    // Whole-page text by page index, because getPageText allocates the full page per call
+    private val pageTexts = mutableMapOf<Int, String>()
 
     /**
      * Open a PDF from a byte array.
@@ -166,7 +171,7 @@ internal class PdfSearchEngineImpl(
                 // Exit early if close() was called between pages.
                 if (pdfDocument == null) return@withContext results
                 try {
-                    pdfiumCore.openPage(doc, pageIndex)
+                    if (!doc.hasPage(pageIndex)) pdfiumCore.openPage(doc, pageIndex)
                     try {
                         ensureActive()
                         val matches = searchPage(doc.docPtr, pageIndex, trimmed, flags)
@@ -227,6 +232,111 @@ internal class PdfSearchEngineImpl(
             .getOrDefault(emptyList())
     }
 
+    override suspend fun canCopyText(): Boolean = withDocument { doc ->
+        (pdfiumCore.getDocPermissions(doc) and PdfiumCore.PERMISSION_EXTRACT_TEXT) != 0L
+    } ?: false
+
+    override suspend fun charIndexAt(pageIndex: Int, pdfX: Float, pdfY: Float): Int? =
+        withTextPage(pageIndex) { textPagePtr ->
+            pdfiumCore.getCharIndexAtPos(
+                textPagePtr,
+                pdfX.toDouble(),
+                pdfY.toDouble(),
+                HIT_TOLERANCE_POINTS,
+                HIT_TOLERANCE_POINTS,
+            ).takeIf { it >= 0 }
+        }
+
+    override suspend fun wordRangeAt(pageIndex: Int, charIndex: Int): PdfTextRange? =
+        withTextPage(pageIndex) { textPagePtr ->
+            val count = pdfiumCore.countChars(textPagePtr)
+            if (charIndex !in 0 until count) return@withTextPage null
+            val text = pageText(pageIndex, textPagePtr, count)
+            // PDFium character indices and UTF-16 indices of the page text can differ, for
+            // example after a character outside the BMP, so the word is clamped to the
+            // native character count.
+            if (charIndex > text.lastIndex) {
+                PdfTextRange(pageIndex, charIndex, charIndex + 1)
+            } else {
+                val word = wordRangeIn(text, charIndex)
+                PdfTextRange(pageIndex, word.first, (word.last + 1).coerceIn(charIndex + 1, count))
+            }
+        }
+
+    override suspend fun pageRange(pageIndex: Int): PdfTextRange? =
+        withTextPage(pageIndex) { textPagePtr ->
+            pdfiumCore.countChars(textPagePtr)
+                .takeIf { it > 0 }
+                ?.let { PdfTextRange(pageIndex, 0, it) }
+        }
+
+    override suspend fun charBox(pageIndex: Int, charIndex: Int): RectF? =
+        withTextPage(pageIndex) { textPagePtr ->
+            if (charIndex in 0 until pdfiumCore.countChars(textPagePtr)) {
+                pdfiumCore.getCharBox(textPagePtr, charIndex)
+            } else {
+                null
+            }
+        }
+
+    override suspend fun rects(range: PdfTextRange): List<RectF> =
+        withTextPage(range.pageIndex) { textPagePtr ->
+            clamp(range, pdfiumCore.countChars(textPagePtr))
+                ?.let { (start, count) -> pdfiumCore.getMatchRects(textPagePtr, start, count) }
+        } ?: emptyList()
+
+    override suspend fun text(range: PdfTextRange): String =
+        withTextPage(range.pageIndex) { textPagePtr ->
+            val charCount = pdfiumCore.countChars(textPagePtr)
+            // PdfiumCore.getPageText gives PDFium a buffer one value too small, which overflows
+            // unless the request reaches the page end, where PDFium clips it.
+            clamp(range, charCount)
+                ?.let { (start, count) ->
+                    pdfiumCore.getPageText(textPagePtr, start, charCount - start).take(count)
+                }
+                ?.let(::normalisePdfText)
+        } ?: ""
+
+    /**
+     * Runs [block] on [dispatcher] under [lock] with the open document. Returns null when no
+     * document is open or [block] throws, so that a native failure never reaches the caller.
+     */
+    private suspend fun <T : Any> withDocument(block: (PdfDocument) -> T?): T? =
+        withContext(dispatcher) {
+            try {
+                synchronized(lock) { pdfDocument?.let(block) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Timber.w(e, "PdfSearchEngine: text query failed")
+                null
+            }
+        }
+
+    /**
+     * Runs [block] with the text page of [pageIndex]. The page and text page stay open because
+     * [PdfiumCore.closeDocument] closes them, and [PdfiumCore.openPage] loads a new native page
+     * on every call, so it is called only for a page that is not open yet.
+     */
+    private suspend fun <T : Any> withTextPage(pageIndex: Int, block: (Long) -> T?): T? =
+        withDocument { doc ->
+            if (pageIndex !in 0 until pdfiumCore.getPageCount(doc)) return@withDocument null
+            if (!doc.hasPage(pageIndex)) pdfiumCore.openPage(doc, pageIndex)
+            pdfiumCore.openTextPage(doc, pageIndex)
+                .takeIf { it != INVALID_POINTER }
+                ?.let(block)
+        }
+
+    private fun pageText(pageIndex: Int, textPagePtr: Long, count: Int): String =
+        pageTexts[pageIndex] ?: pdfiumCore.getPageText(textPagePtr, 0, count)
+            .also { if (it.isNotEmpty()) pageTexts[pageIndex] = it }
+
+    private fun clamp(range: PdfTextRange, charCount: Int): Pair<Int, Int>? {
+        val start = range.start.coerceIn(0, charCount)
+        val end = range.endExclusive.coerceIn(start, charCount)
+        return (start to end - start).takeIf { it.second > 0 }
+    }
+
     /**
      * Returns true if the document has been successfully opened.
      */
@@ -244,6 +354,7 @@ internal class PdfSearchEngineImpl(
             .onFailure { Timber.w(it, "PdfSearchEngine: failed to close file descriptor") }
         pdfDocument = null
         pfd = null
+        pageTexts.clear()
     }
 
     override fun close() {
@@ -259,6 +370,11 @@ internal class PdfSearchEngineImpl(
         const val FLAG_MATCH_CASE = PdfiumCore.FLAG_MATCH_CASE
         const val FLAG_MATCH_WHOLE_WORD = PdfiumCore.FLAG_MATCH_WHOLE_WORD
         const val FLAG_CONSECUTIVE = PdfiumCore.FLAG_CONSECUTIVE
+
+        /** Distance in PDF points on both axes within which a point hits a character. */
+        private const val HIT_TOLERANCE_POINTS = 4.0
+
+        private const val INVALID_POINTER = -1L
 
         /**
          * Returns true if search should be skipped due to invalid query or document state.

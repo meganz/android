@@ -48,6 +48,12 @@ class DragPinchManager implements GestureDetector.OnGestureListener, GestureDete
 
     // A tap that halted a fling should only stop the fling, not be reported as a UI tap.
     private boolean stoppedFlingWithTouch = false;
+    /**
+     * GestureDetector still delivers a long-press when the second tap of a double tap is held, but
+     * that touch started a zoom, not a selection. It is reset on every ACTION_DOWN before the
+     * detectors run, so only the touch that onDoubleTap reports keeps it set.
+     */
+    private boolean doubleTapped = false;
 
     DragPinchManager(PDFView pdfView, AnimationManager animationManager) {
         this.pdfView = pdfView;
@@ -127,6 +133,7 @@ class DragPinchManager implements GestureDetector.OnGestureListener, GestureDete
             return false;
         }
 
+        doubleTapped = true;
         if (pdfView.getZoom() < pdfView.getMidZoom()) {
             pdfView.zoomWithAnimation(e.getX(), e.getY(), pdfView.getMidZoom());
         } else if (pdfView.getZoom() < pdfView.getMaxZoom()) {
@@ -182,7 +189,10 @@ class DragPinchManager implements GestureDetector.OnGestureListener, GestureDete
 
     @Override
     public void onLongPress(MotionEvent e) {
-
+        if (pdfView == null || pdfView.isRecycled() || pdfView.pdfFile == null || scaling || doubleTapped) {
+            return;
+        }
+        pdfView.callbacks.callOnLongPress(e);
     }
 
     @Override
@@ -241,6 +251,9 @@ class DragPinchManager implements GestureDetector.OnGestureListener, GestureDete
             return false;
         }
 
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            doubleTapped = false;
+        }
         boolean retVal = scaleGestureDetector.onTouchEvent(event);
         retVal = gestureDetector.onTouchEvent(event) || retVal;
 

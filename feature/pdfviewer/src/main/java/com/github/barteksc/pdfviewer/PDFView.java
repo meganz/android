@@ -34,6 +34,8 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.widget.RelativeLayout;
 
+import androidx.annotation.Nullable;
+
 import com.github.barteksc.pdfviewer.exception.PageRenderingException;
 import com.github.barteksc.pdfviewer.link.DefaultLinkHandler;
 import com.github.barteksc.pdfviewer.link.LinkHandler;
@@ -41,12 +43,14 @@ import com.github.barteksc.pdfviewer.listener.Callbacks;
 import com.github.barteksc.pdfviewer.listener.OnDrawListener;
 import com.github.barteksc.pdfviewer.listener.OnErrorListener;
 import com.github.barteksc.pdfviewer.listener.OnLoadCompleteListener;
+import com.github.barteksc.pdfviewer.listener.OnLongPressListener;
 import com.github.barteksc.pdfviewer.listener.OnPageChangeListener;
 import com.github.barteksc.pdfviewer.listener.OnPageErrorListener;
 import com.github.barteksc.pdfviewer.listener.OnPageScrollListener;
 import com.github.barteksc.pdfviewer.listener.OnRenderListener;
 import com.github.barteksc.pdfviewer.listener.OnTapListener;
 import com.github.barteksc.pdfviewer.model.PagePart;
+import com.github.barteksc.pdfviewer.model.PagePoint;
 import com.github.barteksc.pdfviewer.scroll.ScrollHandle;
 import com.github.barteksc.pdfviewer.source.AssetSource;
 import com.github.barteksc.pdfviewer.source.ByteArraySource;
@@ -643,14 +647,8 @@ public class PDFView extends RelativeLayout {
 
     private void drawWithListener(Canvas canvas, int page, OnDrawListener listener) {
         if (listener != null) {
-            float translateX, translateY;
-            if (swipeVertical) {
-                translateX = 0;
-                translateY = pdfFile.getPageOffset(page, zoom);
-            } else {
-                translateY = 0;
-                translateX = pdfFile.getPageOffset(page, zoom);
-            }
+            float translateX = pageOriginX(pdfFile, page, zoom, swipeVertical);
+            float translateY = pageOriginY(pdfFile, page, zoom, swipeVertical);
 
             canvas.translate(translateX, translateY);
             SizeF size = pdfFile.getPageSize(page);
@@ -1074,6 +1072,111 @@ public class PDFView extends RelativeLayout {
         }
     }
 
+    /**
+     * Maps a point in view coordinates to the page under it, in PDF coordinates.
+     *
+     * @return null when the point is outside every page (spacing between pages, side margins of
+     * a narrower page) or when the page is not open yet
+     */
+    @Nullable
+    public PagePoint mapViewToPage(float viewX, float viewY) {
+        if (recycled || pdfFile == null) {
+            return null;
+        }
+        return viewPointToPage(pdfFile, viewX, viewY, currentXOffset, currentYOffset, zoom, swipeVertical);
+    }
+
+    /**
+     * Maps a rectangle in PDF coordinates of {@code page} to view coordinates at the current
+     * scroll and zoom.
+     *
+     * @return null when there is no document or the page is not open
+     */
+    @Nullable
+    public RectF mapPageRectToView(int page, RectF pdfRect) {
+        if (recycled || pdfFile == null) {
+            return null;
+        }
+        return pageRectToView(pdfFile, page, pdfRect, currentXOffset, currentYOffset, zoom, swipeVertical);
+    }
+
+    @Nullable
+    static PagePoint viewPointToPage(PdfFile file, float viewX, float viewY, float xOffset, float yOffset,
+                                     float zoom, boolean swipeVertical) {
+        int page = pageAtViewPoint(file, viewX, viewY, xOffset, yOffset, zoom, swipeVertical);
+        if (page < 0 || file.pageHasError(page)) {
+            return null;
+        }
+        float localX = viewX - xOffset - pageOriginX(file, page, zoom, swipeVertical);
+        float localY = viewY - yOffset - pageOriginY(file, page, zoom, swipeVertical);
+        SizeF size = file.getPageSize(page);
+        PointF point = file.mapDeviceToPage(page, 0, 0,
+                (int) (size.getWidth() * zoom), (int) (size.getHeight() * zoom),
+                Math.round(localX), Math.round(localY));
+        return point == null ? null : new PagePoint(page, point.x, point.y);
+    }
+
+    /** Uses the same device size as mapRectToCanvas, so both directions round-trip. */
+    @Nullable
+    static RectF pageRectToView(PdfFile file, int page, RectF pdfRect, float xOffset, float yOffset,
+                                float zoom, boolean swipeVertical) {
+        if (file.pageHasError(page)) {
+            return null;
+        }
+        SizeF size = file.getPageSize(page);
+        RectF rect;
+        try {
+            rect = file.mapRectToDevice(page, 0, 0,
+                    (int) (size.getWidth() * zoom), (int) (size.getHeight() * zoom), pdfRect);
+        } catch (NullPointerException e) {
+            Timber.w(e, "pageRectToView: mapRectToDevice failed for page %d", page);
+            return null;
+        }
+        if (rect == null) {
+            return null;
+        }
+        rect.offset(pageOriginX(file, page, zoom, swipeVertical) + xOffset,
+                pageOriginY(file, page, zoom, swipeVertical) + yOffset);
+        return rect;
+    }
+
+    /** X of the top-left corner of {@code page} in document space, the same as in drawPart. */
+    static float pageOriginX(PdfFile file, int page, float zoom, boolean swipeVertical) {
+        return swipeVertical ? file.getSecondaryPageOffset(page, zoom) : file.getPageOffset(page, zoom);
+    }
+
+    /** Y of the top-left corner of {@code page} in document space, the same as in drawPart. */
+    static float pageOriginY(PdfFile file, int page, float zoom, boolean swipeVertical) {
+        return swipeVertical ? file.getPageOffset(page, zoom) : file.getSecondaryPageOffset(page, zoom);
+    }
+
+    /**
+     * Returns the page under a view point, or -1 when the point is outside every page. The bounds
+     * check is necessary because getPageAtOffset also returns a page for gaps and margins, and
+     * returns the previous page for a point exactly on the first row of the next page.
+     */
+    static int pageAtViewPoint(PdfFile file, float viewX, float viewY, float xOffset, float yOffset,
+                               float zoom, boolean swipeVertical) {
+        float docX = viewX - xOffset;
+        float docY = viewY - yOffset;
+        int page = file.getPageAtOffset(swipeVertical ? docY : docX, zoom);
+        if (isInsidePage(file, page, docX, docY, zoom, swipeVertical)) {
+            return page;
+        }
+        int next = page + 1;
+        return next < file.getPagesCount() && isInsidePage(file, next, docX, docY, zoom, swipeVertical)
+                ? next : -1;
+    }
+
+    private static boolean isInsidePage(PdfFile file, int page, float docX, float docY, float zoom,
+                                        boolean swipeVertical) {
+        float localX = docX - pageOriginX(file, page, zoom, swipeVertical);
+        float localY = docY - pageOriginY(file, page, zoom, swipeVertical);
+        SizeF size = file.getPageSize(page);
+        return localX >= 0 && localX < size.getWidth() * zoom
+                && localY >= 0 && localY < size.getHeight() * zoom;
+    }
+
     public void fitToWidth(int page) {
         if (state != State.SHOWN) {
             Log.e(TAG, "Cannot fit, document not rendered yet");
@@ -1330,6 +1433,8 @@ public class PDFView extends RelativeLayout {
 
         private OnTapListener onTapListener;
 
+        private OnLongPressListener onLongPressListener;
+
         private OnPageErrorListener onPageErrorListener;
 
         private LinkHandler linkHandler = new DefaultLinkHandler(PDFView.this);
@@ -1423,6 +1528,11 @@ public class PDFView extends RelativeLayout {
             return this;
         }
 
+        public Configurator onLongPress(OnLongPressListener onLongPressListener) {
+            this.onLongPressListener = onLongPressListener;
+            return this;
+        }
+
         public Configurator linkHandler(LinkHandler linkHandler) {
             this.linkHandler = linkHandler;
             return this;
@@ -1492,6 +1602,7 @@ public class PDFView extends RelativeLayout {
             PDFView.this.callbacks.setOnPageScroll(onPageScrollListener);
             PDFView.this.callbacks.setOnRender(onRenderListener);
             PDFView.this.callbacks.setOnTap(onTapListener);
+            PDFView.this.callbacks.setOnLongPress(onLongPressListener);
             PDFView.this.callbacks.setOnPageError(onPageErrorListener);
             PDFView.this.callbacks.setLinkHandler(linkHandler);
             PDFView.this.setSwipeEnabled(enableSwipe);
