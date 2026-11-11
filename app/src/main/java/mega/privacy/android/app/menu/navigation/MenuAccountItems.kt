@@ -105,7 +105,7 @@ class ChatItem(
             null
         }
     },
-    offlineFeature = ApiFeatures.OfflineModeMenusPhase1,
+    offlineFeature = ApiFeatures.OfflineModePhase1,
     analyticsEventIdentifier = MyMenuChatNavigationItemEvent,
 )
 
