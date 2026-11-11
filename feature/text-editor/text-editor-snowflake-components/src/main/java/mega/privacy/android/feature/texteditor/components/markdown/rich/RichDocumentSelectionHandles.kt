@@ -1,6 +1,5 @@
 package mega.privacy.android.feature.texteditor.components.markdown.rich
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -14,9 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -24,7 +21,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
+import mega.privacy.android.core.sharedcomponents.selection.SelectionHandle
+import mega.privacy.android.core.sharedcomponents.selection.SelectionHandleTouchTarget
 import kotlin.math.roundToInt
 
 /**
@@ -91,10 +89,10 @@ private fun DocumentSelectionHandle(
         modifier = Modifier
             .offset {
                 val local = Offset(anchorRect.left, anchorRect.bottom) - overlayOrigin
-                val x = if (isStart) local.x - HandleTouchTarget.toPx() else local.x
+                val x = if (isStart) local.x - SelectionHandleTouchTarget.toPx() else local.x
                 IntOffset(x.roundToInt(), local.y.roundToInt())
             }
-            .size(HandleTouchTarget)
+            .size(SelectionHandleTouchTarget)
             .onGloballyPositioned { handleCoordinates = it }
             .pointerInput(state, geometry, isStart) {
                 // The finger is tracked in ROOT coordinates: the handle node itself moves as
@@ -110,7 +108,7 @@ private fun DocumentSelectionHandle(
                     }
                     // The grab point rides below the line; sample at the line the handle
                     // hangs from rather than under the finger.
-                    val sample = root - Offset(0f, HandleTouchTarget.toPx() / 2)
+                    val sample = root - Offset(0f, SelectionHandleTouchTarget.toPx() / 2)
                     geometry.docPositionAt(state, sample)?.let { position ->
                         state.moveSelectionEdge(isStart, position)
                     }
@@ -151,29 +149,9 @@ private fun DocumentSelectionHandle(
             ),
         contentAlignment = if (isStart) Alignment.TopEnd else Alignment.TopStart,
     ) {
-        SelectionHandleGlyph(isStart = isStart, color = color)
-    }
-}
-
-/** The teardrop: a circle with the corner squared off on the side that anchors the text. */
-@Composable
-private fun SelectionHandleGlyph(isStart: Boolean, color: Color) {
-    Canvas(modifier = Modifier.size(HandleVisualSize)) {
-        val radius = size.width / 2f
-        val path = Path().apply {
-            addOval(Rect(0f, 0f, size.width, size.height))
-            if (isStart) {
-                addRect(Rect(radius, 0f, size.width, radius))
-            } else {
-                addRect(Rect(0f, 0f, radius, radius))
-            }
-        }
-        drawPath(path, color)
+        SelectionHandle(isStart = isStart, color = color)
     }
 }
 
 const val RICH_SELECTION_START_HANDLE_TAG = "rich_document_editor:selection_handle_start"
 const val RICH_SELECTION_END_HANDLE_TAG = "rich_document_editor:selection_handle_end"
-
-private val HandleVisualSize = 22.dp
-private val HandleTouchTarget = 44.dp
