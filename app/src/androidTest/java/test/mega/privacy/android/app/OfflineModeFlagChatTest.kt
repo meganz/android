@@ -125,7 +125,7 @@ class OfflineModeFlagChatTest {
     @Test
     fun chatStaysUsableOfflineWhenOfflineModeFlagIsOn() {
         fakeFlags.set(ApiFeatures.OfflineModePhase1, enabled = true)
-        fakeFlags.set(ApiFeatures.OfflineModeMenusPhase1, enabled = true)
+        fakeFlags.set(ApiFeatures.OfflineModeMenusPhase1, enabled = false)
         goOnline()
 
         openMenu()
