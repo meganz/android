@@ -483,7 +483,10 @@ data class LegacyMediaPlayerNavKey(
     val msgId: Long? = null,
     val publicLinkUrl: String? = null,
     val localFilePath: String? = null,
-    /** Resume the opened audio item from its saved position whatever its length. */
+    /**
+     * Resume the opened audio item from its saved position whatever its length and however
+     * close to the end it was left, as long as a position was kept.
+     */
     val resumeFromSavedPosition: Boolean = false,
 ) : NoSessionNavKey.Optional {
     override fun toString() = "LegacyMediaPlayerNavKey(nodeHandle=$nodeHandle, " +

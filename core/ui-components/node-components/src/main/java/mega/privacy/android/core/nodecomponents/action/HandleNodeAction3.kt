@@ -19,7 +19,8 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
  * @param imageNodeIds The IDs of the nodes that the image viewer pages through, in display
  * order. When null, the image viewer pages through the images in the parent folder.
  * @param resumeFromSavedPosition Whether an opened audio item resumes from its saved position
- * whatever its length. Set it where the user asked to continue where they left off.
+ * whatever its length and however close to the end it was left, as long as a position was kept.
+ * Set it where the user asked to continue where they left off.
  */
 @Composable
 fun HandleNodeAction3(

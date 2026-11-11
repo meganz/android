@@ -36,7 +36,8 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
      * order. When null, the image viewer pages through the images in the parent folder
      * (default: null)
      * @param resumeFromSavedPosition Whether an opened audio item resumes from its saved
-     * position whatever its length (default: false)
+     * position whatever its length and however close to the end it was left, as long as a
+     * position was kept (default: false)
      * @return The corresponding NavKey or null if no navigation is found for this content
      */
     operator fun invoke(

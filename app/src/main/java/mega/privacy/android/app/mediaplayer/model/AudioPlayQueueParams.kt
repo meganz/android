@@ -37,7 +37,8 @@ import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
  * @property sortOrder sort order for fetching sibling nodes
  * @property needStopHttpServer whether the HTTP streaming server should be stopped on destroy
  * @property resumeFromSavedPosition whether [handle] resumes from its saved position whatever
- * its length, set by launches from Continue Where Left Off
+ * its length and however close to the end it was left, as long as a position was kept; set by
+ * launches from Continue Where Left Off
  */
 data class AudioPlayQueueParams(
     val adapterType: Int,
