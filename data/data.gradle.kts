@@ -42,6 +42,7 @@ dependencies {
     implementation(project(":domain:feature:chat"))
     implementation(project(":core:coroutine"))
     implementation(project(":shared:sync"))
+    implementation(project(":resources:string-resources"))
     implementation(google.guava)
     api(project(":third-party-lib:pdfiumAndroid"))
 
@@ -75,6 +76,7 @@ dependencies {
     implementation(androidx.paging)
     implementation(androidx.documentfile)
     implementation(androidx.credentials)
+    implementation(androidx.core.telecom)
 
     implementation(lib.billing.client.ktx)
 

@@ -5035,4 +5035,6 @@
     <string name="edit_profile_change_password_option">Change password</string>
     <!-- Edit profile screen: option that starts the verification of a phone number. It is shown when the account has no verified phone number -->
     <string name="edit_profile_add_phone_number_option">Add phone number</string>
+    <!-- Name of a MEGA call that the system shows in its call UI, for example on the lock screen, on a smartwatch or on a car display. "MEGA" is the brand name and must not be translated. -->
+    <string name="system_call_display_name">MEGA call</string>
 </resources>
