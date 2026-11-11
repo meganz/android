@@ -36,6 +36,8 @@ import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
 import mega.privacy.android.domain.entity.media.MediaAlbum
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.media.SystemAlbum
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.photos.Album
@@ -50,7 +52,6 @@ import mega.privacy.android.domain.extension.mapAsync
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.GetAlbumPhotosUseCase
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
-import mega.privacy.android.domain.usecase.GetDefaultAlbumPhotos
 import mega.privacy.android.domain.usecase.GetNodeListByIdsUseCase
 import mega.privacy.android.domain.usecase.IsHiddenNodesOnboardedUseCase
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
@@ -60,13 +61,13 @@ import mega.privacy.android.domain.usecase.UpdateNodeSensitiveUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.favourites.RemoveFavouritesUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.media.GetUserAlbumCoverPhotoUseCase
+import mega.privacy.android.domain.usecase.media.GetSystemAlbumPhotosPageUseCase
+import mega.privacy.android.domain.usecase.media.MonitorMediaScopeChangesUseCase
 import mega.privacy.android.domain.usecase.media.MonitorUserAlbumByIdUseCase
 import mega.privacy.android.domain.usecase.media.ValidateAndUpdateUserAlbumUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.photos.DisableExportAlbumsUseCase
-import mega.privacy.android.domain.usecase.photos.GetDefaultAlbumsMapUseCase
 import mega.privacy.android.domain.usecase.photos.RemoveAlbumsUseCase
 import mega.privacy.android.domain.usecase.photos.RemovePhotosFromAlbumUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -79,7 +80,6 @@ import mega.privacy.android.feature.photos.model.AlbumSortConfiguration
 import mega.privacy.android.feature.photos.model.PhotoUiState
 import mega.privacy.android.feature.photos.presentation.albums.content.model.AlbumContentSelectionAction
 import mega.privacy.android.feature.photos.presentation.albums.model.FavouriteSystemAlbum
-import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.navigation.destination.AlbumContentNavKey
 import mega.privacy.android.navigation.destination.AlbumContentPreviewNavKey
@@ -90,13 +90,14 @@ import mega.privacy.mobile.analytics.event.MediaScreenAlbumAddItemsButtonPressed
 import mega.privacy.mobile.analytics.event.PhotoItemSelected
 import mega.privacy.mobile.analytics.event.PhotoItemSelectedEvent
 import timber.log.Timber
+import kotlin.math.max
 
 @HiltViewModel(assistedFactory = AlbumContentViewModel.Factory::class)
 class AlbumContentViewModel @AssistedInject constructor(
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     private val savedStateHandle: SavedStateHandle,
-    private val getDefaultAlbumPhotos: GetDefaultAlbumPhotos,
-    private val getDefaultAlbumsMapUseCase: GetDefaultAlbumsMapUseCase,
+    private val getSystemAlbumPhotosPageUseCase: GetSystemAlbumPhotosPageUseCase,
+    private val monitorMediaScopeChangesUseCase: MonitorMediaScopeChangesUseCase,
     private val getUserAlbum: MonitorUserAlbumByIdUseCase,
     private val getAlbumPhotosUseCase: GetAlbumPhotosUseCase,
     private val observeAlbumPhotosAddingProgress: ObserveAlbumPhotosAddingProgress,
@@ -109,7 +110,6 @@ class AlbumContentViewModel @AssistedInject constructor(
     private val getNodeListByIdsUseCase: GetNodeListByIdsUseCase,
     private val updateAlbumNameUseCase: ValidateAndUpdateUserAlbumUseCase,
     private val updateNodeSensitiveUseCase: UpdateNodeSensitiveUseCase,
-    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
     private val isHiddenNodesOnboardedUseCase: IsHiddenNodesOnboardedUseCase,
@@ -130,6 +130,14 @@ class AlbumContentViewModel @AssistedInject constructor(
     val state = _state.asStateFlow()
 
     private var observeAlbumPhotosJob: Job? = null
+
+    private var pagedSystemAlbum: SystemAlbum? = null
+
+    private var systemAlbumPageJob: Job? = null
+
+    private var systemAlbumNextOffset: Long? = null
+
+    private var systemAlbumLoadedNodeCount: Int = 0
 
     var sourcePhotos: List<Photo>? = null
         private set
@@ -207,6 +215,7 @@ class AlbumContentViewModel @AssistedInject constructor(
             }
 
             updateSelection(filteredPhotos)
+            loadMorePhotosIfNoneVisible(filteredPhotos)
         }.launchIn(viewModelScope)
     }
 
@@ -236,6 +245,7 @@ class AlbumContentViewModel @AssistedInject constructor(
                 }
 
                 updateSelection(filteredPhotos)
+                loadMorePhotosIfNoneVisible(filteredPhotos)
             }.launchIn(viewModelScope)
     }
 
@@ -301,39 +311,119 @@ class AlbumContentViewModel @AssistedInject constructor(
 
     private fun fetchSystemPhotos(systemAlbum: Album) {
         viewModelScope.launch {
-            val filter = getDefaultAlbumsMapUseCase()[systemAlbum] ?: return@launch
-            val isPaginationEnabled = runCatching {
-                getFeatureFlagValueUseCase(AppFeatures.TimelinePhotosPagination)
-            }.getOrDefault(false)
-
             runCatching {
                 // Will be refactored later in the next phase
                 val albumCover = albumId?.let { getUserAlbumCoverPhotoUseCase(it) }
+                val mediaSystemAlbum = legacyMediaSystemAlbumMapper(
+                    album = systemAlbum,
+                    cover = albumCover
+                ) ?: return@launch
 
-                getDefaultAlbumPhotos(isPaginationEnabled, listOf(filter))
-                    .onEach { sourcePhotos = it }
-                    .map(::filterNonSensitivePhotos)
-                    .onEach(::updateSelection)
-                    .collectLatest { photos ->
-                        val mediaSystemAlbum = legacyMediaSystemAlbumMapper(
-                            album = systemAlbum,
-                            cover = albumCover
-                        )
-                        _state.update {
-                            it.copy(
-                                isLoading = false,
-                                photos = photos,
-                                uiAlbum = mediaSystemAlbum?.let { album ->
-                                    albumUiStateMapper(album)
-                                }
-                            )
-                        }
-                    }
+                pagedSystemAlbum = mediaSystemAlbum.id
+                _state.update { it.copy(uiAlbum = albumUiStateMapper(mediaSystemAlbum)) }
+                reloadSystemAlbumPhotos(nodeCount = SYSTEM_ALBUM_PAGE_SIZE)
+
+                monitorMediaScopeChangesUseCase().collect {
+                    reloadSystemAlbumPhotos(
+                        nodeCount = max(SYSTEM_ALBUM_PAGE_SIZE, systemAlbumLoadedNodeCount)
+                    )
+                }
             }.onFailure { exception ->
                 Timber.e(exception)
             }
         }
     }
+
+    /**
+     * Reads the first [nodeCount] nodes of the system album again and replaces the photos, so that
+     * the photos that the user already loaded stay on the screen.
+     */
+    private fun reloadSystemAlbumPhotos(nodeCount: Int) {
+        val album = pagedSystemAlbum ?: return
+        systemAlbumPageJob?.cancel()
+        systemAlbumPageJob = viewModelScope.launch {
+            runCatching {
+                loadSystemAlbumPages(
+                    album = album,
+                    offset = 0,
+                    pageSize = nodeCount,
+                    loadedPhotos = emptyList(),
+                )
+            }.onFailure { Timber.e(it) }
+        }
+    }
+
+    /**
+     * Loads the next page of a system album. The screen calls it when the user scrolls near the
+     * end of the loaded photos. It does nothing for a user album or when all photos are loaded.
+     */
+    fun loadMorePhotos() {
+        val album = pagedSystemAlbum ?: return
+        val offset = systemAlbumNextOffset ?: return
+        if (systemAlbumPageJob?.isActive == true) return
+
+        systemAlbumPageJob = viewModelScope.launch {
+            runCatching {
+                loadSystemAlbumPages(
+                    album = album,
+                    offset = offset,
+                    pageSize = SYSTEM_ALBUM_PAGE_SIZE,
+                    loadedPhotos = sourcePhotos.orEmpty(),
+                )
+            }.onFailure { Timber.e(it) }
+        }
+    }
+
+    /**
+     * The hidden-item settings can arrive after the first page and hide all of its photos. The
+     * screen then has no rows to scroll, so the ViewModel must ask for the next page itself.
+     */
+    private fun loadMorePhotosIfNoneVisible(visiblePhotos: List<PhotoUiState>) {
+        if (visiblePhotos.isEmpty()) loadMorePhotos()
+    }
+
+    /**
+     * Reads one page from [offset]. It reads the next page at once only when a page adds no
+     * visible photo (all SVG files or hidden photos), because the screen asks for more photos
+     * only when it shows new photos.
+     */
+    private suspend fun loadSystemAlbumPages(
+        album: SystemAlbum,
+        offset: Long,
+        pageSize: Int,
+        loadedPhotos: List<Photo>,
+    ) {
+        var nextOffset = offset
+        var photos = loadedPhotos
+        var size = pageSize
+        var hasMore: Boolean
+        do {
+            val page = getSystemAlbumPhotosPageUseCase(
+                systemAlbum = album,
+                order = systemAlbumSortOrder(),
+                offset = nextOffset,
+                pageSize = size,
+            )
+            nextOffset += page.nodeCount
+            hasMore = page.hasMore
+            size = SYSTEM_ALBUM_PAGE_SIZE
+            photos = photos + page.photos
+        } while (hasMore && filterNonSensitivePhotos(page.photos).isEmpty())
+
+        systemAlbumLoadedNodeCount = nextOffset.toInt()
+        systemAlbumNextOffset = nextOffset.takeIf { hasMore }
+        sourcePhotos = photos
+        val visiblePhotos = filterNonSensitivePhotos(photos)
+        updateSelection(visiblePhotos)
+        _state.update { it.copy(isLoading = false, photos = visiblePhotos) }
+    }
+
+    private fun systemAlbumSortOrder(): SortOrder =
+        if (_state.value.albumSortConfiguration.sortDirection == SortDirection.Ascending) {
+            SortOrder.ORDER_MODIFICATION_ASC
+        } else {
+            SortOrder.ORDER_MODIFICATION_DESC
+        }
 
     private fun fetchAlbumPhotos() {
         val albumId = albumId ?: return
@@ -487,6 +577,13 @@ class AlbumContentViewModel @AssistedInject constructor(
         sortConfiguration: AlbumSortConfiguration,
         photos: List<PhotoUiState> = _state.value.photos,
     ) {
+        // A system album can be partly loaded, so only the SDK can sort all of its photos.
+        if (pagedSystemAlbum != null) {
+            _state.update { it.copy(albumSortConfiguration = sortConfiguration) }
+            reloadSystemAlbumPhotos(nodeCount = SYSTEM_ALBUM_PAGE_SIZE)
+            return
+        }
+
         viewModelScope.launch {
             val sortedPhotosUiState = withContext(defaultDispatcher) {
                 val comparator = if (sortConfiguration.sortDirection == SortDirection.Ascending) {
@@ -521,7 +618,7 @@ class AlbumContentViewModel @AssistedInject constructor(
                 photoId = photo.id,
                 albumType = albumType.orEmpty(),
                 sortType = legacyPhotosSortMapper(_state.value.albumSortConfiguration.sortDirection).name,
-                title = albumTitle
+                title = albumTitle,
             )
 
             _state.update { it.copy(previewAlbumContentEvent = triggered(args)) }
@@ -844,5 +941,11 @@ class AlbumContentViewModel @AssistedInject constructor(
     @AssistedFactory
     interface Factory {
         fun create(navKey: AlbumContentNavKey?): AlbumContentViewModel
+    }
+
+    private companion object {
+        // Each page is one SDK query. 500 photos fill many screens, so most users never load a
+        // second page.
+        const val SYSTEM_ALBUM_PAGE_SIZE = 500
     }
 }

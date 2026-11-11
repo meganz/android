@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -46,6 +47,8 @@ import coil3.request.crossfade
 import de.palm.composestateevents.EventEffect
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.dialogs.BasicDialog
@@ -181,6 +184,7 @@ fun AlbumContentScreen(
             navigationHandler.navigate(OverDiskQuotaPaywallWarningNavKey)
         },
         sortPhotos = viewModel::sortPhotos,
+        loadMorePhotos = viewModel::loadMorePhotos,
         previewPhoto = viewModel::previewPhoto,
         resetPreviewPhoto = viewModel::resetPreviewPhoto,
         navigateToPhotoPreview = navigationHandler::navigate,
@@ -237,10 +241,26 @@ internal fun AlbumContentScreen(
     consumeDownloadEvent: () -> Unit,
     consumeInfoToShowEvent: () -> Unit,
     snackbarQueue: SnackbarEventQueue = rememberSnackBarQueue(),
+    loadMorePhotos: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val lazyListState = rememberLazyListState()
+
+    // The total count is part of the key, so that a new page that still ends near the bottom of
+    // the screen asks for the next page.
+    LaunchedEffect(lazyListState) {
+        snapshotFlow {
+            val layoutInfo = lazyListState.layoutInfo
+            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val isNearEnd = layoutInfo.totalItemsCount > 0 &&
+                    lastVisibleIndex >= layoutInfo.totalItemsCount - LOAD_MORE_THRESHOLD_ROWS
+            isNearEnd to layoutInfo.totalItemsCount
+        }
+            .distinctUntilChanged()
+            .filter { (isNearEnd, _) -> isNearEnd }
+            .collect { loadMorePhotos() }
+    }
     val isUserAlbum = remember(uiState.uiAlbum) {
         uiState.uiAlbum?.mediaAlbum is MediaAlbum.User
     }
@@ -831,3 +851,6 @@ internal const val ALBUM_CONTENT_SCREEN_EMPTY_PHOTOS_LAYOUT =
     "album_content_screen:empty_photos_layout"
 internal const val ALBUM_CONTENT_SCREEN_ADD_CONTENT_FAB =
     "album_content_screen:add_content_fab"
+
+// Number of grid rows from the end at which the next page of a system album is loaded.
+private const val LOAD_MORE_THRESHOLD_ROWS = 10

@@ -28,18 +28,18 @@ import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.AccountLevelDetail
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
 import mega.privacy.android.domain.entity.media.MediaAlbum
+import mega.privacy.android.domain.entity.media.SystemAlbum
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedNode
-import mega.privacy.android.domain.entity.photos.Album
 import mega.privacy.android.domain.entity.photos.AlbumId
 import mega.privacy.android.domain.entity.photos.AlbumPhotosAddingProgress
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.photos.Photo
-import mega.privacy.android.domain.entity.photos.PhotoPredicate
+import mega.privacy.android.domain.entity.photos.PhotosPage
 import mega.privacy.android.domain.entity.photos.Sort
 import mega.privacy.android.domain.exception.account.AlbumNameValidationException
 import mega.privacy.android.domain.usecase.GetAlbumPhotosUseCase
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
-import mega.privacy.android.domain.usecase.GetDefaultAlbumPhotos
 import mega.privacy.android.domain.usecase.GetNodeListByIdsUseCase
 import mega.privacy.android.domain.usecase.IsHiddenNodesOnboardedUseCase
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
@@ -49,13 +49,13 @@ import mega.privacy.android.domain.usecase.UpdateNodeSensitiveUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.favourites.RemoveFavouritesUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.media.GetUserAlbumCoverPhotoUseCase
+import mega.privacy.android.domain.usecase.media.GetSystemAlbumPhotosPageUseCase
+import mega.privacy.android.domain.usecase.media.MonitorMediaScopeChangesUseCase
 import mega.privacy.android.domain.usecase.media.MonitorUserAlbumByIdUseCase
 import mega.privacy.android.domain.usecase.media.ValidateAndUpdateUserAlbumUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.photos.DisableExportAlbumsUseCase
-import mega.privacy.android.domain.usecase.photos.GetDefaultAlbumsMapUseCase
 import mega.privacy.android.domain.usecase.photos.RemoveAlbumsUseCase
 import mega.privacy.android.domain.usecase.photos.RemovePhotosFromAlbumUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
@@ -70,6 +70,8 @@ import mega.privacy.android.feature.photos.model.PhotoUiState
 import mega.privacy.android.feature.photos.presentation.albums.content.model.AlbumContentSelectionAction
 import mega.privacy.android.feature.photos.presentation.albums.model.AlbumUiState
 import mega.privacy.android.feature.photos.presentation.albums.model.FavouriteSystemAlbum
+import mega.privacy.android.feature.photos.presentation.albums.model.GifSystemAlbum
+import mega.privacy.android.feature.photos.presentation.albums.model.RawSystemAlbum
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.navigation.destination.AlbumContentNavKey
 import mega.privacy.android.navigation.destination.AlbumContentPreviewNavKey
@@ -84,11 +86,13 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 
@@ -98,8 +102,8 @@ class AlbumContentViewModelTest {
     private lateinit var underTest: AlbumContentViewModel
 
     private val savedStateHandle = mock<androidx.lifecycle.SavedStateHandle>()
-    private val getDefaultAlbumPhotos = mock<GetDefaultAlbumPhotos>()
-    private val getDefaultAlbumsMapUseCase = mock<GetDefaultAlbumsMapUseCase>()
+    private val getSystemAlbumPhotosPageUseCase = mock<GetSystemAlbumPhotosPageUseCase>()
+    private val monitorMediaScopeChangesUseCase = mock<MonitorMediaScopeChangesUseCase>()
     private val getUserAlbum = mock<MonitorUserAlbumByIdUseCase>()
     private val getAlbumPhotosUseCase = mock<GetAlbumPhotosUseCase>()
     private val observeAlbumPhotosAddingProgress = mock<ObserveAlbumPhotosAddingProgress>()
@@ -113,7 +117,6 @@ class AlbumContentViewModelTest {
     private val getNodeListByIdsUseCase = mock<GetNodeListByIdsUseCase>()
     private val validateAndUpdateUserAlbumUseCase = mock<ValidateAndUpdateUserAlbumUseCase>()
     private val updateNodeSensitiveUseCase = mock<UpdateNodeSensitiveUseCase>()
-    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val monitorShowHiddenItemsUseCase = mock<MonitorShowHiddenItemsUseCase>()
     private val monitorAccountDetailUseCase = mock<MonitorAccountDetailUseCase>()
     private val isHiddenNodesOnboardedUseCase = mock<IsHiddenNodesOnboardedUseCase>()
@@ -147,8 +150,8 @@ class AlbumContentViewModelTest {
     fun resetMocks() {
         reset(
             savedStateHandle,
-            getDefaultAlbumPhotos,
-            getDefaultAlbumsMapUseCase,
+            getSystemAlbumPhotosPageUseCase,
+            monitorMediaScopeChangesUseCase,
             getUserAlbum,
             getAlbumPhotosUseCase,
             observeAlbumPhotosAddingProgress,
@@ -161,7 +164,6 @@ class AlbumContentViewModelTest {
             getNodeListByIdsUseCase,
             validateAndUpdateUserAlbumUseCase,
             updateNodeSensitiveUseCase,
-            getFeatureFlagValueUseCase,
             monitorShowHiddenItemsUseCase,
             monitorAccountDetailUseCase,
             isHiddenNodesOnboardedUseCase,
@@ -181,9 +183,6 @@ class AlbumContentViewModelTest {
     }
 
     private fun stubCommon() {
-        getFeatureFlagValueUseCase.stub {
-            on { invoke(any()) }.thenReturn(false)
-        }
         isHiddenNodesOnboardedUseCase.stub {
             on { invoke() }.thenReturn(false)
         }
@@ -193,6 +192,7 @@ class AlbumContentViewModelTest {
         whenever(monitorAccountDetailUseCase()).thenReturn(emptyFlow())
         whenever(monitorThemeModeUseCase()).thenReturn(themeModeFlow)
         whenever(observeAlbumPhotosAddingProgress(any())).thenReturn(flowOf(null))
+        whenever(monitorMediaScopeChangesUseCase()).thenReturn(emptyFlow())
     }
 
     private fun createViewModel(
@@ -200,8 +200,8 @@ class AlbumContentViewModelTest {
     ) {
         underTest = AlbumContentViewModel(
             savedStateHandle = savedStateHandle,
-            getDefaultAlbumPhotos = getDefaultAlbumPhotos,
-            getDefaultAlbumsMapUseCase = getDefaultAlbumsMapUseCase,
+            getSystemAlbumPhotosPageUseCase = getSystemAlbumPhotosPageUseCase,
+            monitorMediaScopeChangesUseCase = monitorMediaScopeChangesUseCase,
             getUserAlbum = getUserAlbum,
             getAlbumPhotosUseCase = getAlbumPhotosUseCase,
             observeAlbumPhotosAddingProgress = observeAlbumPhotosAddingProgress,
@@ -214,7 +214,6 @@ class AlbumContentViewModelTest {
             getNodeListByIdsUseCase = getNodeListByIdsUseCase,
             updateAlbumNameUseCase = validateAndUpdateUserAlbumUseCase,
             updateNodeSensitiveUseCase = updateNodeSensitiveUseCase,
-            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
             monitorAccountDetailUseCase = monitorAccountDetailUseCase,
             isHiddenNodesOnboardedUseCase = isHiddenNodesOnboardedUseCase,
@@ -1333,11 +1332,8 @@ class AlbumContentViewModelTest {
                 on { title }.thenReturn(LocalizedText.Literal("Favourites"))
                 on { cover }.thenReturn(null)
             }
-            val mockPhotoPredicate: PhotoPredicate = { true }
-            whenever(getDefaultAlbumsMapUseCase()).thenReturn(
-                mapOf(Album.FavouriteAlbum to mockPhotoPredicate)
-            )
-            whenever(getDefaultAlbumPhotos(any(), any())).thenReturn(flowOf(emptyList()))
+            whenever(getSystemAlbumPhotosPageUseCase(eq(mockFavouriteSystemAlbum), any(), any(), any()))
+                .thenReturn(PhotosPage(photos = emptyList(), nodeCount = 0, hasMore = false))
             whenever(legacyMediaSystemAlbumMapper(any(), anyOrNull())).thenReturn(mockSystemAlbum)
             whenever(albumUiStateMapper(mockSystemAlbum)).thenReturn(mockAlbumUiState)
 
@@ -1353,6 +1349,227 @@ class AlbumContentViewModelTest {
                 assertThat(state.visibleBottomBarActions).doesNotContain(AlbumContentSelectionAction.RemoveFromAlbum)
             }
         }
+
+    @Test
+    fun `test that init loads the first page of 500 nodes newest first when album is a system album`() =
+        runTest {
+            val gifAlbum = stubSystemAlbum<GifSystemAlbum>()
+            val (photo, photoUiState) = stubPhoto(id = 1L)
+            stubPage(gifAlbum, offset = 0L, photos = listOf(photo), nodeCount = 1, hasMore = false)
+
+            createViewModel(AlbumContentNavKey(id = null, type = "gif"))
+
+            verify(getSystemAlbumPhotosPageUseCase).invoke(
+                systemAlbum = gifAlbum,
+                order = SortOrder.ORDER_MODIFICATION_DESC,
+                offset = 0L,
+                pageSize = 500,
+            )
+            underTest.state.test {
+                val state = expectMostRecentItem()
+                assertThat(state.isLoading).isFalse()
+                assertThat(state.photos).containsExactly(photoUiState)
+            }
+            assertThat(underTest.sourcePhotos).containsExactly(photo)
+        }
+
+    @Test
+    fun `test that loadMorePhotos appends the next page when the album has more nodes`() =
+        runTest {
+            val gifAlbum = stubSystemAlbum<GifSystemAlbum>()
+            val (firstPhoto, firstUiState) = stubPhoto(id = 1L)
+            val (secondPhoto, secondUiState) = stubPhoto(id = 2L)
+            stubPage(gifAlbum, offset = 0L, photos = listOf(firstPhoto), nodeCount = 500, hasMore = true)
+            stubPage(gifAlbum, offset = 500L, photos = listOf(secondPhoto), nodeCount = 3, hasMore = false)
+            createViewModel(AlbumContentNavKey(id = null, type = "gif"))
+
+            underTest.loadMorePhotos()
+
+            underTest.state.test {
+                assertThat(expectMostRecentItem().photos)
+                    .containsExactly(firstUiState, secondUiState).inOrder()
+            }
+        }
+
+    @Test
+    fun `test that loadMorePhotos does not load a page when all nodes are loaded`() = runTest {
+        val gifAlbum = stubSystemAlbum<GifSystemAlbum>()
+        val (photo, _) = stubPhoto(id = 1L)
+        stubPage(gifAlbum, offset = 0L, photos = listOf(photo), nodeCount = 1, hasMore = false)
+        createViewModel(AlbumContentNavKey(id = null, type = "gif"))
+
+        underTest.loadMorePhotos()
+
+        verify(getSystemAlbumPhotosPageUseCase).invoke(any(), any(), eq(0L), any())
+        verify(getSystemAlbumPhotosPageUseCase, never()).invoke(any(), any(), eq(1L), any())
+    }
+
+    @Test
+    fun `test that init loads the next page when a page has only hidden photos`() = runTest {
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
+        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
+        val paidAccountDetail = mockAccountDetail(AccountType.PRO_I)
+        whenever(monitorAccountDetailUseCase()).thenReturn(flowOf(paidAccountDetail))
+        val favouriteAlbum = stubSystemAlbum<FavouriteSystemAlbum>()
+        val hiddenPhoto = mock<Photo.Image> { on { id }.thenReturn(1L) }
+        val hiddenUiState = mock<PhotoUiState.Image> {
+            on { id }.thenReturn(1L)
+            on { isSensitive }.thenReturn(true)
+        }
+        whenever(photoUiStateMapper(hiddenPhoto)).thenReturn(hiddenUiState)
+        val (visiblePhoto, visibleUiState) = stubPhoto(id = 2L)
+        stubPage(favouriteAlbum, offset = 0L, photos = listOf(hiddenPhoto), nodeCount = 500, hasMore = true)
+        stubPage(favouriteAlbum, offset = 500L, photos = listOf(visiblePhoto), nodeCount = 1, hasMore = false)
+
+        createViewModel(AlbumContentNavKey(id = null, type = "favourite"))
+
+        verify(getSystemAlbumPhotosPageUseCase).invoke(any(), any(), eq(500L), any())
+        underTest.state.test {
+            assertThat(expectMostRecentItem().photos).containsExactly(visibleUiState)
+        }
+        assertThat(underTest.sourcePhotos).containsExactly(hiddenPhoto, visiblePhoto).inOrder()
+    }
+
+    @Test
+    fun `test that a media change reloads all loaded nodes from the first node`() = runTest {
+        val gifAlbum = stubSystemAlbum<GifSystemAlbum>()
+        val mediaChanges = MutableSharedFlow<Unit>()
+        whenever(monitorMediaScopeChangesUseCase()).thenReturn(mediaChanges)
+        val (firstPhoto, _) = stubPhoto(id = 1L)
+        val (secondPhoto, _) = stubPhoto(id = 2L)
+        stubPage(gifAlbum, offset = 0L, photos = listOf(firstPhoto), nodeCount = 500, hasMore = true)
+        stubPage(gifAlbum, offset = 500L, photos = listOf(secondPhoto), nodeCount = 3, hasMore = false)
+        createViewModel(AlbumContentNavKey(id = null, type = "gif"))
+        underTest.loadMorePhotos()
+
+        mediaChanges.emit(Unit)
+
+        verify(getSystemAlbumPhotosPageUseCase).invoke(
+            systemAlbum = gifAlbum,
+            order = SortOrder.ORDER_MODIFICATION_DESC,
+            offset = 0L,
+            pageSize = 503,
+        )
+    }
+
+    @Test
+    fun `test that sortPhotos loads the first page in ascending order when album is a system album`() =
+        runTest {
+            val gifAlbum = stubSystemAlbum<GifSystemAlbum>()
+            stubPage(gifAlbum, offset = 0L, photos = emptyList(), nodeCount = 0, hasMore = false)
+            createViewModel(AlbumContentNavKey(id = null, type = "gif"))
+
+            underTest.sortPhotos(
+                AlbumSortConfiguration(
+                    sortOption = AlbumSortOption.Modified,
+                    sortDirection = SortDirection.Ascending,
+                )
+            )
+
+            verify(getSystemAlbumPhotosPageUseCase).invoke(
+                systemAlbum = gifAlbum,
+                order = SortOrder.ORDER_MODIFICATION_ASC,
+                offset = 0L,
+                pageSize = 500,
+            )
+        }
+
+    @Test
+    fun `test that init shows every photo the SDK returns when album is the RAW album`() =
+        runTest {
+            val rawAlbum = stubSystemAlbum<RawSystemAlbum>()
+            val (firstPhoto, firstUiState) = stubPhoto(id = 1L)
+            val (secondPhoto, secondUiState) = stubPhoto(id = 2L)
+            stubPage(
+                rawAlbum,
+                offset = 0L,
+                photos = listOf(firstPhoto, secondPhoto),
+                nodeCount = 2,
+                hasMore = false,
+            )
+
+            createViewModel(AlbumContentNavKey(id = null, type = "raw"))
+
+            underTest.state.test {
+                assertThat(expectMostRecentItem().photos)
+                    .containsExactly(firstUiState, secondUiState).inOrder()
+            }
+            assertThat(underTest.sourcePhotos).containsExactly(firstPhoto, secondPhoto).inOrder()
+        }
+
+    @Test
+    fun `test that loadMorePhotos loads one page per call when the album has 1500 photos`() =
+        runTest {
+            val gifAlbum = stubSystemAlbum<GifSystemAlbum>()
+            val (firstPhoto, firstUiState) = stubPhoto(id = 1L)
+            val (secondPhoto, secondUiState) = stubPhoto(id = 2L)
+            val (thirdPhoto, thirdUiState) = stubPhoto(id = 3L)
+            stubPage(gifAlbum, offset = 0L, photos = listOf(firstPhoto), nodeCount = 500, hasMore = true)
+            stubPage(gifAlbum, offset = 500L, photos = listOf(secondPhoto), nodeCount = 500, hasMore = true)
+            stubPage(gifAlbum, offset = 1000L, photos = listOf(thirdPhoto), nodeCount = 500, hasMore = false)
+
+            createViewModel(AlbumContentNavKey(id = null, type = "gif"))
+
+            verify(getSystemAlbumPhotosPageUseCase).invoke(any(), any(), eq(0L), eq(500))
+            verify(getSystemAlbumPhotosPageUseCase, never()).invoke(any(), any(), eq(500L), any())
+            underTest.state.test {
+                assertThat(expectMostRecentItem().photos).containsExactly(firstUiState)
+            }
+
+            underTest.loadMorePhotos()
+
+            verify(getSystemAlbumPhotosPageUseCase).invoke(any(), any(), eq(500L), eq(500))
+            verify(getSystemAlbumPhotosPageUseCase, never()).invoke(any(), any(), eq(1000L), any())
+            underTest.state.test {
+                assertThat(expectMostRecentItem().photos)
+                    .containsExactly(firstUiState, secondUiState).inOrder()
+            }
+
+            underTest.loadMorePhotos()
+
+            verify(getSystemAlbumPhotosPageUseCase).invoke(any(), any(), eq(1000L), eq(500))
+            underTest.state.test {
+                assertThat(expectMostRecentItem().photos)
+                    .containsExactly(firstUiState, secondUiState, thirdUiState).inOrder()
+            }
+        }
+
+    @Test
+    fun `test that init does not load photos when system album is not found`() = runTest {
+        whenever(legacyMediaSystemAlbumMapper(any(), anyOrNull())).thenReturn(null)
+
+        createViewModel(AlbumContentNavKey(id = null, type = "raw"))
+
+        verifyNoInteractions(getSystemAlbumPhotosPageUseCase)
+    }
+
+    private inline fun <reified T : SystemAlbum> stubSystemAlbum(): T {
+        val systemAlbum = mock<T>()
+        val mediaSystemAlbum = mock<MediaAlbum.System> {
+            on { id }.thenReturn(systemAlbum)
+        }
+        whenever(legacyMediaSystemAlbumMapper(any(), anyOrNull())).thenReturn(mediaSystemAlbum)
+        whenever(albumUiStateMapper(mediaSystemAlbum)).thenReturn(mock())
+        return systemAlbum
+    }
+
+    private fun stubPhoto(id: Long): Pair<Photo.Image, PhotoUiState.Image> {
+        val photo = mock<Photo.Image> { on { this.id }.thenReturn(id) }
+        val photoUiState = mock<PhotoUiState.Image> { on { this.id }.thenReturn(id) }
+        whenever(photoUiStateMapper(photo)).thenReturn(photoUiState)
+        return photo to photoUiState
+    }
+
+    private suspend fun stubPage(
+        systemAlbum: SystemAlbum,
+        offset: Long,
+        photos: List<Photo>,
+        nodeCount: Int,
+        hasMore: Boolean,
+    ) {
+        whenever(getSystemAlbumPhotosPageUseCase(eq(systemAlbum), any(), eq(offset), any()))
+            .thenReturn(PhotosPage(photos = photos, nodeCount = nodeCount, hasMore = hasMore))
+    }
 
     @Test
     fun `test that clearSelectedPhotos triggers updateBottomBarActionVisibility with empty list`() =
