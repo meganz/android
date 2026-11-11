@@ -3,29 +3,32 @@ package mega.privacy.android.feature.myaccount.presentation.achievements.view
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Card
-import androidx.compose.material.Divider
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.palm.composestateevents.consumed
+import mega.android.core.ui.components.MegaScaffold
+import mega.android.core.ui.components.divider.SubtleDivider
+import mega.android.core.ui.components.surface.ColumnSurface
+import mega.android.core.ui.components.surface.SurfaceColor
+import mega.android.core.ui.components.toolbar.AppBarNavigationType
+import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.achievement.AchievementType
 import mega.privacy.android.feature.myaccount.presentation.achievements.model.AchievementsUIState
@@ -34,12 +37,8 @@ import mega.privacy.android.feature.myaccount.presentation.achievements.util.get
 import mega.privacy.android.feature.myaccount.presentation.achievements.util.toStorageString
 import mega.privacy.android.feature.myaccount.presentation.achievements.util.toUnitString
 import mega.privacy.android.icon.pack.R as iconPackR
-import mega.privacy.android.legacy.core.ui.controls.appbar.SimpleTopAppBar
 import mega.privacy.android.navigation.contract.state.isMainNavBarRoot
 import mega.privacy.android.navigation.destination.AchievementNavKey
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_020_dark_grey
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_012_white_alpha_012
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.StartMEGAPWMFreeTrialEvent
 import mega.privacy.mobile.analytics.event.StartMEGAVPNFreeTrialEvent
@@ -74,18 +73,17 @@ fun AchievementsOverviewView(
     val onBackPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val scrollState = rememberScrollState()
 
-    Scaffold(
+    MegaScaffold(
         modifier = Modifier.fillMaxSize(),
-        scaffoldState = rememberScaffoldState(),
         topBar = {
-            SimpleTopAppBar(
+            MegaTopAppBar(
                 modifier = Modifier.testTag(AchievementsOverviewViewTestTags.TOOLBAR),
-                titleId = sharedR.string.general_section_achievements,
-                elevation = scrollState.value > 0,
-                showBackButton = !isMainNavBarRoot(AchievementNavKey::class),
-                onBackPressed = {
-                    onBackPressedDispatcher?.onBackPressed()
-                }
+                title = stringResource(id = sharedR.string.general_section_achievements),
+                navigationType = if (isMainNavBarRoot(AchievementNavKey::class)) {
+                    AppBarNavigationType.None
+                } else {
+                    AppBarNavigationType.Back { onBackPressedDispatcher?.onBackPressed() }
+                },
             )
         },
     ) { padding ->
@@ -93,7 +91,6 @@ fun AchievementsOverviewView(
             modifier = modifier
                 .padding(padding)
                 .fillMaxSize()
-                .background(MaterialTheme.colors.grey_020_dark_grey)
                 .verticalScroll(scrollState)
         ) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -105,211 +102,193 @@ fun AchievementsOverviewView(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Card(shape = MaterialTheme.shapes.large) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize(),
+            ColumnSurface(
+                surfaceColor = SurfaceColor.Surface1,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier
+                        .testTag(AchievementsOverviewViewTestTags.INVITE_BONUS_SECTION)
+                        .clickable {
+                            if (uiState.hasReferrals) onReferBonusesClicked() else onInviteFriendsClicked(
+                                uiState.currentStorage ?: 0
+                            )
+                        }
                 ) {
+                    AchievementListItem(
+                        iconId = iconPackR.drawable.ic_referral_bonuses,
+                        titleId = sharedR.string.title_referral_bonuses,
+                        alphaLevel = if (uiState.areAllRewardsExpired) 0.5f else 1.0f,
+                        zeroFiguresTitle = if (!uiState.hasReferrals) {
+                            uiState.referralsStorage?.let {
+                                uiState.referralsDurationInDays.getTextByDurationInDays(
+                                    context = LocalContext.current,
+                                    daysStringId = sharedR.string.figures_storage_referrals_achievements_text,
+                                    permanentStringId = sharedR.string.figures_storage_referrals_achievements_text_permanent,
+                                    storage = it.toUnitString(LocalContext.current)
+                                )
+                            }
+                        } else null,
+                        hasFiguresTitle = if (uiState.hasReferrals) {
+                            uiState.referralsAwardStorage.toUnitString(LocalContext.current)
+                        } else null,
+                        buttonTitleId = sharedR.string.contact_invite,
+                        onButtonClick = {
+                            onInviteFriendsClicked(uiState.currentStorage ?: 0)
+                        }
+                    )
+                }
+
+                SubtleDivider()
+
+                Row(
+                    Modifier
+                        .testTag(AchievementsOverviewViewTestTags.INSTALL_MOBILE_SECTION)
+                        .clickable {
+                            onShowInfoAchievementsClicked(AchievementType.MEGA_ACHIEVEMENT_MOBILE_INSTALL)
+                        }
+                ) {
+                    AchievementListItem(
+                        iconId = iconPackR.drawable.ic_install_mobile,
+                        titleId = sharedR.string.title_install_app,
+                        alphaLevel = uiState.installAppAwardDaysLeft?.let { if (it > 0) 1.0f else 0.5f }
+                            ?: 1.0f,
+                        zeroFiguresTitle = if (uiState.installAppAwardStorage <= 0) {
+                            uiState.installAppStorage?.let {
+                                uiState.installAppDurationInDays.getTextByDurationInDays(
+                                    context = LocalContext.current,
+                                    daysStringId = sharedR.string.figures_storage_achievements_text,
+                                    permanentStringId = sharedR.string.figures_storage_achievements_text_permanent,
+                                    storage = it.toUnitString(LocalContext.current)
+                                )
+                            }
+                        } else null,
+                        hasFiguresTitle = if (uiState.installAppAwardStorage > 0) {
+                            uiState.installAppAwardStorage.toUnitString(LocalContext.current)
+                        } else null,
+                        daysLeft = uiState.installAppAwardDaysLeft,
+                    )
+                }
+
+                SubtleDivider()
+
+                if (uiState.hasRegistrationAward) {
+                    Row(
+                        Modifier
+                            .testTag(AchievementsOverviewViewTestTags.REGISTRATION_BONUS_SECTION)
+                            .clickable {
+                                onShowInfoAchievementsClicked(AchievementType.MEGA_ACHIEVEMENT_WELCOME)
+                            }
+                    ) {
+                        AchievementListItem(
+                            iconId = iconPackR.drawable.ic_registration,
+                            titleId = sharedR.string.title_regitration,
+                            alphaLevel = uiState.registrationAwardDaysLeft?.let { if (it > 0) 1.0f else 0.5f }
+                                ?: 1.0f,
+                            hasFiguresTitle = if (uiState.registrationAwardStorage > 0) {
+                                uiState.registrationAwardStorage.toUnitString(LocalContext.current)
+                            } else null,
+                            daysLeft = uiState.registrationAwardDaysLeft,
+                        )
+                    }
+
+                    SubtleDivider()
+                }
+
+                Row(
+                    Modifier
+                        .testTag(AchievementsOverviewViewTestTags.INSTALL_DESKTOP_SECTION)
+                        .clickable {
+                            onShowInfoAchievementsClicked(AchievementType.MEGA_ACHIEVEMENT_DESKTOP_INSTALL)
+                        }
+                ) {
+                    AchievementListItem(
+                        iconId = iconPackR.drawable.ic_install_mega,
+                        titleId = sharedR.string.title_install_desktop,
+                        alphaLevel = uiState.installDesktopAwardDaysLeft?.let { if (it > 0) 1.0f else 0.5f }
+                            ?: 1.0f,
+                        zeroFiguresTitle = if (uiState.installDesktopAwardStorage <= 0) {
+                            uiState.installDesktopStorage?.let {
+                                uiState.installDesktopDurationInDays.getTextByDurationInDays(
+                                    context = LocalContext.current,
+                                    daysStringId = sharedR.string.figures_storage_achievements_text,
+                                    permanentStringId = sharedR.string.figures_storage_achievements_text_permanent,
+                                    storage = it.toUnitString(LocalContext.current)
+                                )
+                            }
+                        } else null,
+                        hasFiguresTitle = if (uiState.installDesktopAwardStorage > 0) {
+                            uiState.installDesktopAwardStorage.toUnitString(LocalContext.current)
+                        } else null,
+                        daysLeft = uiState.installDesktopAwardDaysLeft,
+                    )
+                }
+
+                if (uiState.hasMegaVPNTrial) {
+                    SubtleDivider()
 
                     Row(
                         Modifier
-                            .testTag(AchievementsOverviewViewTestTags.INVITE_BONUS_SECTION)
+                            .testTag(AchievementsOverviewViewTestTags.START_MEGA_VPN_FREE_TRIAL_SECTION)
                             .clickable {
-                                if (uiState.hasReferrals) onReferBonusesClicked() else onInviteFriendsClicked(
-                                    uiState.currentStorage ?: 0
+                                Analytics.tracker.trackEvent(StartMEGAVPNFreeTrialEvent)
+                                onMegaVPNFreeTrialClicked(
+                                    uiState.megaVPNTrialAwardStorage > 0,
+                                    uiState.megaVPNTrialStorage ?: 0,
+                                    uiState.megaVPNTrialAwardStorage,
+                                    uiState.megaVPNTrialDurationInDays,
+                                    when (val daysLeft = uiState.megaVPNTrialAwardDaysLeft) {
+                                        is AwardAchievementExpirationStatus.Valid ->
+                                            daysLeft.daysLeft.toInt()
+
+                                        is AwardAchievementExpirationStatus.Expired -> 0
+                                        else -> null
+                                    }
                                 )
                             }
                     ) {
-                        AchievementListItem(
-                            iconId = iconPackR.drawable.ic_referral_bonuses,
-                            titleId = sharedR.string.title_referral_bonuses,
-                            alphaLevel = if (uiState.areAllRewardsExpired) 0.5f else 1.0f,
-                            zeroFiguresTitle = if (!uiState.hasReferrals) {
-                                uiState.referralsStorage?.let {
-                                    uiState.referralsDurationInDays.getTextByDurationInDays(
-                                        context = LocalContext.current,
-                                        daysStringId = sharedR.string.figures_storage_referrals_achievements_text,
-                                        permanentStringId = sharedR.string.figures_storage_referrals_achievements_text_permanent,
-                                        storage = it.toUnitString(LocalContext.current)
-                                    )
-                                }
-                            } else null,
-                            hasFiguresTitle = if (uiState.hasReferrals) {
-                                uiState.referralsAwardStorage.toUnitString(LocalContext.current)
-                            } else null,
-                            buttonTitleId = sharedR.string.contact_invite,
-                            onButtonClick = {
-                                onInviteFriendsClicked(uiState.currentStorage ?: 0)
-                            }
+                        TrialAchievementItem(
+                            iconId = iconPackR.drawable.ic_mega_vpn_free_trial,
+                            titleId = sharedR.string.title_start_mega_vpn_free_trial,
+                            trialAwardStorage = uiState.megaVPNTrialAwardStorage,
+                            trialStorage = uiState.megaVPNTrialStorage,
+                            durationInDays = uiState.megaVPNTrialDurationInDays,
+                            awardDaysLeft = uiState.megaVPNTrialAwardDaysLeft
                         )
                     }
+                }
 
-                    Divider(
-                        color = MaterialTheme.colors.grey_alpha_012_white_alpha_012,
-                        thickness = 1.dp
-                    )
+                if (uiState.hasMegaPassTrial) {
+                    SubtleDivider()
 
                     Row(
                         Modifier
-                            .testTag(AchievementsOverviewViewTestTags.INSTALL_MOBILE_SECTION)
+                            .testTag(AchievementsOverviewViewTestTags.START_MEGA_PASS_FREE_TRIAL_SECTION)
                             .clickable {
-                                onShowInfoAchievementsClicked(AchievementType.MEGA_ACHIEVEMENT_MOBILE_INSTALL)
+                                Analytics.tracker.trackEvent(StartMEGAPWMFreeTrialEvent)
+                                onMegaPassFreeTrialClicked(
+                                    uiState.megaPassTrialAwardStorage > 0,
+                                    uiState.megaPassTrialStorage ?: 0,
+                                    uiState.megaPassTrialAwardStorage,
+                                    uiState.megaPassTrialDurationInDays,
+                                    when (val daysLeft = uiState.megaPassTrialAwardDaysLeft) {
+                                        is AwardAchievementExpirationStatus.Valid ->
+                                            daysLeft.daysLeft.toInt()
+
+                                        is AwardAchievementExpirationStatus.Expired -> 0
+                                        else -> null
+                                    }
+                                )
                             }
                     ) {
-                        AchievementListItem(
-                            iconId = iconPackR.drawable.ic_install_mobile,
-                            titleId = sharedR.string.title_install_app,
-                            alphaLevel = uiState.installAppAwardDaysLeft?.let { if (it > 0) 1.0f else 0.5f }
-                                ?: 1.0f,
-                            zeroFiguresTitle = if (uiState.installAppAwardStorage <= 0) {
-                                uiState.installAppStorage?.let {
-                                    uiState.installAppDurationInDays.getTextByDurationInDays(
-                                        context = LocalContext.current,
-                                        daysStringId = sharedR.string.figures_storage_achievements_text,
-                                        permanentStringId = sharedR.string.figures_storage_achievements_text_permanent,
-                                        storage = it.toUnitString(LocalContext.current)
-                                    )
-                                }
-                            } else null,
-                            hasFiguresTitle = if (uiState.installAppAwardStorage > 0) {
-                                uiState.installAppAwardStorage.toUnitString(LocalContext.current)
-                            } else null,
-                            daysLeft = uiState.installAppAwardDaysLeft,
+                        TrialAchievementItem(
+                            iconId = iconPackR.drawable.ic_mega_pass_free_trial,
+                            titleId = sharedR.string.title_start_mega_pass_free_trial,
+                            trialAwardStorage = uiState.megaPassTrialAwardStorage,
+                            trialStorage = uiState.megaPassTrialStorage,
+                            durationInDays = uiState.megaPassTrialDurationInDays,
+                            awardDaysLeft = uiState.megaPassTrialAwardDaysLeft
                         )
-                    }
-
-                    Divider(
-                        color = MaterialTheme.colors.grey_alpha_012_white_alpha_012,
-                        thickness = 1.dp
-                    )
-
-                    if (uiState.hasRegistrationAward) {
-                        Row(
-                            Modifier
-                                .testTag(AchievementsOverviewViewTestTags.REGISTRATION_BONUS_SECTION)
-                                .clickable {
-                                    onShowInfoAchievementsClicked(AchievementType.MEGA_ACHIEVEMENT_WELCOME)
-                                }
-                        ) {
-                            AchievementListItem(
-                                iconId = iconPackR.drawable.ic_registration,
-                                titleId = sharedR.string.title_regitration,
-                                alphaLevel = uiState.registrationAwardDaysLeft?.let { if (it > 0) 1.0f else 0.5f }
-                                    ?: 1.0f,
-                                hasFiguresTitle = if (uiState.registrationAwardStorage > 0) {
-                                    uiState.registrationAwardStorage.toUnitString(LocalContext.current)
-                                } else null,
-                                daysLeft = uiState.registrationAwardDaysLeft,
-                            )
-                        }
-
-                        Divider(
-                            color = MaterialTheme.colors.grey_alpha_012_white_alpha_012,
-                            thickness = 1.dp
-                        )
-                    }
-
-                    Row(
-                        Modifier
-                            .testTag(AchievementsOverviewViewTestTags.INSTALL_DESKTOP_SECTION)
-                            .clickable {
-                                onShowInfoAchievementsClicked(AchievementType.MEGA_ACHIEVEMENT_DESKTOP_INSTALL)
-                            }
-                    ) {
-                        AchievementListItem(
-                            iconId = iconPackR.drawable.ic_install_mega,
-                            titleId = sharedR.string.title_install_desktop,
-                            alphaLevel = uiState.installDesktopAwardDaysLeft?.let { if (it > 0) 1.0f else 0.5f }
-                                ?: 1.0f,
-                            zeroFiguresTitle = if (uiState.installDesktopAwardStorage <= 0) {
-                                uiState.installDesktopStorage?.let {
-                                    uiState.installDesktopDurationInDays.getTextByDurationInDays(
-                                        context = LocalContext.current,
-                                        daysStringId = sharedR.string.figures_storage_achievements_text,
-                                        permanentStringId = sharedR.string.figures_storage_achievements_text_permanent,
-                                        storage = it.toUnitString(LocalContext.current)
-                                    )
-                                }
-                            } else null,
-                            hasFiguresTitle = if (uiState.installDesktopAwardStorage > 0) {
-                                uiState.installDesktopAwardStorage.toUnitString(LocalContext.current)
-                            } else null,
-                            daysLeft = uiState.installDesktopAwardDaysLeft,
-                        )
-                    }
-
-                    if (uiState.hasMegaVPNTrial) {
-                        Divider(
-                            color = MaterialTheme.colors.grey_alpha_012_white_alpha_012,
-                            thickness = 1.dp
-                        )
-
-                        Row(
-                            Modifier
-                                .testTag(AchievementsOverviewViewTestTags.START_MEGA_VPN_FREE_TRIAL_SECTION)
-                                .clickable {
-                                    Analytics.tracker.trackEvent(StartMEGAVPNFreeTrialEvent)
-                                    onMegaVPNFreeTrialClicked(
-                                        uiState.megaVPNTrialAwardStorage > 0,
-                                        uiState.megaVPNTrialStorage ?: 0,
-                                        uiState.megaVPNTrialAwardStorage,
-                                        uiState.megaVPNTrialDurationInDays,
-                                        when (val daysLeft = uiState.megaVPNTrialAwardDaysLeft) {
-                                            is AwardAchievementExpirationStatus.Valid ->
-                                                daysLeft.daysLeft.toInt()
-
-                                            is AwardAchievementExpirationStatus.Expired -> 0
-                                            else -> null
-                                        }
-                                    )
-                                }
-                        ) {
-                            TrialAchievementItem(
-                                iconId = iconPackR.drawable.ic_mega_vpn_free_trial,
-                                titleId = sharedR.string.title_start_mega_vpn_free_trial,
-                                trialAwardStorage = uiState.megaVPNTrialAwardStorage,
-                                trialStorage = uiState.megaVPNTrialStorage,
-                                durationInDays = uiState.megaVPNTrialDurationInDays,
-                                awardDaysLeft = uiState.megaVPNTrialAwardDaysLeft
-                            )
-                        }
-                    }
-
-                    if (uiState.hasMegaPassTrial) {
-                        Divider(
-                            color = MaterialTheme.colors.grey_alpha_012_white_alpha_012,
-                            thickness = 1.dp
-                        )
-
-                        Row(
-                            Modifier
-                                .testTag(AchievementsOverviewViewTestTags.START_MEGA_PASS_FREE_TRIAL_SECTION)
-                                .clickable {
-                                    Analytics.tracker.trackEvent(StartMEGAPWMFreeTrialEvent)
-                                    onMegaPassFreeTrialClicked(
-                                        uiState.megaPassTrialAwardStorage > 0,
-                                        uiState.megaPassTrialStorage ?: 0,
-                                        uiState.megaPassTrialAwardStorage,
-                                        uiState.megaPassTrialDurationInDays,
-                                        when (val daysLeft = uiState.megaPassTrialAwardDaysLeft) {
-                                            is AwardAchievementExpirationStatus.Valid ->
-                                                daysLeft.daysLeft.toInt()
-
-                                            is AwardAchievementExpirationStatus.Expired -> 0
-                                            else -> null
-                                        }
-                                    )
-                                }
-                        ) {
-                            TrialAchievementItem(
-                                iconId = iconPackR.drawable.ic_mega_pass_free_trial,
-                                titleId = sharedR.string.title_start_mega_pass_free_trial,
-                                trialAwardStorage = uiState.megaPassTrialAwardStorage,
-                                trialStorage = uiState.megaPassTrialStorage,
-                                durationInDays = uiState.megaPassTrialDurationInDays,
-                                awardDaysLeft = uiState.megaPassTrialAwardDaysLeft
-                            )
-                        }
                     }
                 }
             }
@@ -401,13 +380,10 @@ private fun AwardedTrialAchievementItem(
     )
 }
 
-/**
- * Light Theme
- */
-@Preview(showBackground = true)
+@CombinedThemePreviews
 @Composable
 private fun AchievementsOverviewPreview() {
-    OriginalTheme(false) {
+    AndroidThemeForPreviews {
         AchievementsOverviewView(
             uiState = AchievementsUIState(
                 achievementsOverview = null,
@@ -444,13 +420,10 @@ private fun AchievementsOverviewPreview() {
     }
 }
 
-/**
- * Dark Theme
- */
-@Preview(showBackground = true)
+@CombinedThemePreviews
 @Composable
-private fun AchievementsOverviewPreviewDark() {
-    OriginalTheme(true) {
+private fun AchievementsOverviewAwardedTrialsPreview() {
+    AndroidThemeForPreviews {
         AchievementsOverviewView(
             uiState = AchievementsUIState(
                 achievementsOverview = null,

@@ -7,10 +7,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.navigation3.runtime.NavKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.palm.composestateevents.consumed
+import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.feature.myaccount.presentation.achievements.model.AchievementsUIState
 import mega.privacy.android.navigation.contract.state.LocalTopLevelNavKeyClass
 import mega.privacy.android.navigation.destination.AchievementNavKey
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +51,7 @@ class AchievementsOverviewViewTest {
     private fun setupComposeContent(topLevelNavKeyClass: KClass<out NavKey>?) {
         composeTestRule.setContent {
             CompositionLocalProvider(LocalTopLevelNavKeyClass provides topLevelNavKeyClass) {
-                OriginalTheme(isDark = false) {
+                AndroidTheme(isDark = false) {
                     AchievementsOverviewView(uiState = uiState)
                 }
             }
@@ -93,6 +93,6 @@ class AchievementsOverviewViewTest {
     private data object OtherSectionNavKey : NavKey
 
     private companion object {
-        const val BACK_BUTTON_CONTENT_DESCRIPTION = "Back button"
+        const val BACK_BUTTON_CONTENT_DESCRIPTION = "Navigation Icon"
     }
 }

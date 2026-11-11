@@ -1,13 +1,12 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.view
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
 import de.palm.composestateevents.consumed
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.myaccount.presentation.achievements.model.AchievementsUIState
 import mega.privacy.android.feature.myaccount.presentation.achievements.model.AwardAchievementExpirationStatus
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 
 /**
  * Screenshot tests for the achievements overview screen, covering the reward rows that surface its
@@ -21,7 +20,7 @@ class AchievementsOverviewScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun AchievementsOverviewWithReferrals() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             AchievementsOverviewView(
                 uiState = AchievementsUIState(
                     achievementsOverview = null,
@@ -62,7 +61,7 @@ class AchievementsOverviewScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun AchievementsOverviewAwardedTrials() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             AchievementsOverviewView(
                 uiState = AchievementsUIState(
                     achievementsOverview = null,

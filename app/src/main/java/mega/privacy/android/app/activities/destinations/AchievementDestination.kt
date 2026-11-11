@@ -8,7 +8,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import mega.android.core.ui.theme.thememode.LocalIsDark
 import mega.privacy.android.app.BaseActivity
 import mega.privacy.android.app.presentation.achievements.AchievementsFeatureActivity
 import mega.privacy.android.app.presentation.offlinemode.OfflineModeDestinationViewModel
@@ -23,7 +22,6 @@ import mega.privacy.android.navigation.destination.InviteFriendsNavKey
 import mega.privacy.android.navigation.destination.MegaPassFreeTrialNavKey
 import mega.privacy.android.navigation.destination.MegaVpnFreeTrialNavKey
 import mega.privacy.android.navigation.destination.ReferralBonusNavKey
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 
 /**
  * Registers the [AchievementNavKey] destination. Behind [ApiFeatures.ContactComposeFeature] either
@@ -52,49 +50,44 @@ fun EntryProviderScope<NavKey>.achievement(navigationHandler: NavigationHandler)
                 val viewModel = hiltViewModel<AchievementsOverviewViewModel>()
                 val uiState by viewModel.state.collectAsStateWithLifecycle()
 
-                // The overview is built from original-core-ui components. They read their colours
-                // from the Material 2 palette that only OriginalTheme supplies, because the root
-                // AndroidTheme supplies the Material 3 palette only.
-                OriginalTheme(isDark = LocalIsDark.current) {
-                    AchievementsOverviewView(
-                        uiState = uiState,
-                        onInviteFriendsClicked = { grantStorageInBytes ->
-                            navigationHandler.navigate(
-                                InviteFriendsNavKey(grantStorageInBytes = grantStorageInBytes)
+                AchievementsOverviewView(
+                    uiState = uiState,
+                    onInviteFriendsClicked = { grantStorageInBytes ->
+                        navigationHandler.navigate(
+                            InviteFriendsNavKey(grantStorageInBytes = grantStorageInBytes)
+                        )
+                    },
+                    onShowInfoAchievementsClicked = { achievementType ->
+                        navigationHandler.navigate(
+                            AchievementsInfoNavKey(achievementType = achievementType)
+                        )
+                    },
+                    onReferBonusesClicked = {
+                        navigationHandler.navigate(ReferralBonusNavKey)
+                    },
+                    onMegaVPNFreeTrialClicked = { isReceivedAward, storageAmount, awardStorageAmount, durationInDays, awardDaysLeft ->
+                        navigationHandler.navigate(
+                            MegaVpnFreeTrialNavKey(
+                                isReceivedAward = isReceivedAward,
+                                storageAmount = storageAmount,
+                                awardStorageAmount = awardStorageAmount,
+                                durationInDays = durationInDays,
+                                awardDaysLeft = awardDaysLeft,
                             )
-                        },
-                        onShowInfoAchievementsClicked = { achievementType ->
-                            navigationHandler.navigate(
-                                AchievementsInfoNavKey(achievementType = achievementType)
+                        )
+                    },
+                    onMegaPassFreeTrialClicked = { isReceivedAward, storageAmount, awardStorageAmount, durationInDays, awardDaysLeft ->
+                        navigationHandler.navigate(
+                            MegaPassFreeTrialNavKey(
+                                isReceivedAward = isReceivedAward,
+                                storageAmount = storageAmount,
+                                awardStorageAmount = awardStorageAmount,
+                                durationInDays = durationInDays,
+                                awardDaysLeft = awardDaysLeft,
                             )
-                        },
-                        onReferBonusesClicked = {
-                            navigationHandler.navigate(ReferralBonusNavKey)
-                        },
-                        onMegaVPNFreeTrialClicked = { isReceivedAward, storageAmount, awardStorageAmount, durationInDays, awardDaysLeft ->
-                            navigationHandler.navigate(
-                                MegaVpnFreeTrialNavKey(
-                                    isReceivedAward = isReceivedAward,
-                                    storageAmount = storageAmount,
-                                    awardStorageAmount = awardStorageAmount,
-                                    durationInDays = durationInDays,
-                                    awardDaysLeft = awardDaysLeft,
-                                )
-                            )
-                        },
-                        onMegaPassFreeTrialClicked = { isReceivedAward, storageAmount, awardStorageAmount, durationInDays, awardDaysLeft ->
-                            navigationHandler.navigate(
-                                MegaPassFreeTrialNavKey(
-                                    isReceivedAward = isReceivedAward,
-                                    storageAmount = storageAmount,
-                                    awardStorageAmount = awardStorageAmount,
-                                    durationInDays = durationInDays,
-                                    awardDaysLeft = awardDaysLeft,
-                                )
-                            )
-                        },
-                    )
-                }
+                        )
+                    },
+                )
             },
         )
     }

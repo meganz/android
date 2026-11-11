@@ -2,9 +2,9 @@ package mega.privacy.android.feature.myaccount.presentation.achievements.view
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,14 +22,16 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import mega.privacy.android.shared.original.core.ui.theme.extensions.dark_blue_500_dark_blue_200
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_012_white_alpha_038
-import mega.privacy.android.shared.original.core.ui.theme.extensions.red_600_red_400
-import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSecondary
+import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.components.button.TextOnlyButtonM3
+import mega.android.core.ui.components.surface.SurfaceColor
+import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.supportColor
+import mega.android.core.ui.theme.surfaceColor
+import mega.android.core.ui.theme.values.SupportColor
+import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.shared.resources.R as sharedR
 
 @Composable
@@ -69,94 +68,86 @@ internal fun AchievementListItem(
                 .fillMaxSize()
                 .weight(1f),
         ) {
-            Text(
+            MegaText(
                 modifier = Modifier
                     .padding(bottom = 4.dp)
                     .wrapContentSize(),
                 text = stringResource(id = titleId),
-                style = MaterialTheme.typography.subtitle1,
+                textColor = TextColor.Primary,
+                style = AppTheme.typography.bodyLarge,
             )
 
             zeroFiguresTitle?.let {
-                Text(
-                    modifier = Modifier
-                        .wrapContentSize(),
+                MegaText(
+                    modifier = Modifier.wrapContentSize(),
                     text = it,
-                    style = MaterialTheme.typography.subtitle2.copy(
-                        color = MaterialTheme.colors.textColorSecondary
-                    ),
+                    textColor = TextColor.Secondary,
+                    style = AppTheme.typography.bodyMedium,
                 )
             }
 
             hasFiguresTitle?.let {
-                Text(
+                MegaText(
                     modifier = Modifier
                         .wrapContentSize()
                         .alpha(alphaLevel),
                     text = it,
-                    style = MaterialTheme.typography.subtitle2.copy(
-                        color = MaterialTheme.colors.dark_blue_500_dark_blue_200
-                    ),
+                    textColor = TextColor.Info,
+                    style = AppTheme.typography.bodyMedium,
                 )
 
-                Text(
+                MegaText(
                     modifier = Modifier
                         .wrapContentSize()
                         .alpha(alphaLevel),
                     text = stringResource(id = sharedR.string.storage_space).lowercase(),
-                    style = MaterialTheme.typography.caption.copy(
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colors.textColorSecondary
-                    ),
+                    textColor = TextColor.Secondary,
+                    style = AppTheme.typography.labelSmall,
                 )
             }
         }
 
         buttonTitleId?.let {
-            TextButton(
+            TextOnlyButtonM3(
                 modifier = Modifier
                     .wrapContentSize()
                     .padding(end = 16.dp),
+                text = stringResource(id = it),
                 onClick = onButtonClick,
-            ) {
-                Text(
-                    text = stringResource(id = it),
-                    style = MaterialTheme.typography.subtitle2.copy(
-                        color = MaterialTheme.colors.secondary,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-            }
+            )
         }
 
         daysLeft?.let { days ->
-            TextButton(
+            val isExpired = days <= 0
+            Box(
                 modifier = Modifier
+                    .padding(end = 16.dp)
                     .wrapContentSize()
-                    .padding(end = 16.dp),
-                onClick = onButtonClick,
-                border = if (days <= 0) {
-                    BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colors.red_600_red_400,
-                    )
-                } else {
-                    null
-                },
-            ) {
-                Text(
-                    text = if (days > 0) {
-                        stringResource(id = sharedR.string.general_num_days_left, days.toInt())
-                    } else {
-                        stringResource(id = sharedR.string.expired_label)
-                    },
-                    style = MaterialTheme.typography.subtitle2.copy(
-                        color = if (days <= 15) {
-                            MaterialTheme.colors.red_600_red_400
+                    .then(
+                        if (isExpired) {
+                            Modifier.border(
+                                width = 1.dp,
+                                color = supportColor(SupportColor.Error),
+                                shape = RoundedCornerShape(4.dp),
+                            )
                         } else {
-                            MaterialTheme.colors.textColorSecondary
-                        },
-                    ),
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                MegaText(
+                    text = if (isExpired) {
+                        stringResource(id = sharedR.string.expired_label)
+                    } else {
+                        stringResource(id = sharedR.string.general_num_days_left, days.toInt())
+                    },
+                    textColor = if (days <= DAYS_LEFT_WARNING_THRESHOLD) {
+                        TextColor.Error
+                    } else {
+                        TextColor.Secondary
+                    },
+                    style = AppTheme.typography.bodyMedium,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                 )
@@ -169,16 +160,15 @@ internal fun AchievementListItem(
                     .wrapContentSize()
                     .padding(end = 16.dp)
                     .background(
-                        MaterialTheme.colors.grey_alpha_012_white_alpha_038,
-                        shape = RoundedCornerShape(4.dp)
+                        color = surfaceColor(SurfaceColor.Surface3),
+                        shape = RoundedCornerShape(4.dp),
                     ),
             ) {
-                Text(
+                MegaText(
                     modifier = Modifier.padding(all = 5.dp),
                     text = stringResource(id = sharedR.string.applied_label),
-                    style = MaterialTheme.typography.subtitle1.copy(
-                        color = MaterialTheme.colors.textColorSecondary,
-                    ),
+                    textColor = TextColor.Secondary,
+                    style = AppTheme.typography.bodyLarge,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                 )
@@ -186,3 +176,5 @@ internal fun AchievementListItem(
         }
     }
 }
+
+private const val DAYS_LEFT_WARNING_THRESHOLD = 15
