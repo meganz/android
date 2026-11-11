@@ -4992,6 +4992,28 @@
     <string name="general_edit">Edit</string>
     <!-- Menu button above "Log out". It opens the list of the accounts on this device, so that the user can switch accounts without logging out. -->
     <string name="switch_account_menu_button">Switch account</string>
+    <!-- Title of the dialog that blocks the app while two free accounts are in the account switcher. The user must select one of its buttons. -->
+    <string name="switch_account_free_limit_dialog_title">Only one free account can be in the account switcher</string>
+    <!-- Description of the free account limit dialog. "This account" is the account in use. "Pro" is the name of the paid plans. -->
+    <string name="switch_account_free_limit_dialog_description">To use this account, your other free account will be removed from the switcher. To keep both, upgrade this account to Pro.</string>
+    <!-- Title of the free account limit dialog when the Pro plan of the account in use expired, so that two free accounts are in the account switcher. "Pro" is the name of the paid plans. -->
+    <string name="switch_account_free_limit_expired_dialog_title">Pro plan expired</string>
+    <!-- Description of the free account limit dialog when the Pro plan of the account in use expired. "Renew" means to buy the Pro plan again. -->
+    <string name="switch_account_free_limit_expired_dialog_description">Your Pro plan has expired, so you now have two free accounts. The account switcher allows only one. Renew, or remove a free account to keep switching.</string>
+    <!-- Button of the free account limit dialog. It logs out the other free account and removes it from this device. -->
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Remove other free account</string>
+    <!-- Button of the free account limit dialog. It asks the user to confirm the logout of the account in use. -->
+    <string name="switch_account_free_limit_dialog_log_out_button">Log out of this account</string>
+    <!-- Button of the free account limit dialog. It opens the screen to upgrade the account in use. -->
+    <string name="switch_account_free_limit_dialog_upgrade_button">Upgrade now</string>
+    <!-- Title of the dialog that confirms the logout of the account in use. %1$s is its email. -->
+    <string name="switch_account_free_limit_log_out_dialog_title">Log out of %1$s?</string>
+    <!-- Description of the logout dialog. After the logout, the app switches to the previous account, and the account in use is removed from the switcher. %1$s is the email of the previous account. -->
+    <string name="switch_account_free_limit_log_out_dialog_description">You’ll go back to %1$s, and your current account will be removed from the switcher.</string>
+    <!-- Title of the dialog that confirms the removal of the other free account. %1$s is its email. -->
+    <string name="switch_account_free_limit_remove_dialog_title">Remove %1$s?</string>
+    <!-- Description of the remove dialog. "This account" is the account in the title. It is not deleted. -->
+    <string name="switch_account_free_limit_remove_dialog_description">You’ll be logged out of this account and it’ll be removed from the switcher. You can add it back any time by logging in again.</string>
     <!-- Option that adds another account to the account switcher, so that the user can switch to it. A tap on it opens the login screen. -->
     <string name="switch_account_sheet_add_new_account_title">Add new account</string>
     <!-- Subtitle of the option that adds another account to the account switcher. It tells the user that the account switcher can hold only one free account. -->
