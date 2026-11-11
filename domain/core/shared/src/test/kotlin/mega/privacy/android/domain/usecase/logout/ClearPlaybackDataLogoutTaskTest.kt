@@ -49,6 +49,13 @@ class ClearPlaybackDataLogoutTaskTest {
     }
 
     @Test
+    fun `test that onLogoutSuccess clears the stored media playback speeds`() = runTest {
+        underTest.onLogoutSuccess()
+
+        verify(mediaPlayerRepository).clearAllMediaPlaybackSpeeds()
+    }
+
+    @Test
     fun `test that onLogoutSuccess runs the remaining cleanups when the first one fails`() =
         runTest {
             whenever(clearRecentlyWatchedVideosUseCase()).thenThrow(RuntimeException("boom"))
@@ -57,6 +64,7 @@ class ClearPlaybackDataLogoutTaskTest {
 
             verify(mediaPlayerRepository).clearAllPlaybackInfos()
             verify(mediaPlayerRepository).clearPlaybackInformation()
+            verify(mediaPlayerRepository).clearAllMediaPlaybackSpeeds()
         }
 
     @Test
@@ -67,6 +75,7 @@ class ClearPlaybackDataLogoutTaskTest {
 
         verify(clearRecentlyWatchedVideosUseCase).invoke()
         verify(mediaPlayerRepository).clearPlaybackInformation()
+        verify(mediaPlayerRepository).clearAllMediaPlaybackSpeeds()
     }
 
     @Test

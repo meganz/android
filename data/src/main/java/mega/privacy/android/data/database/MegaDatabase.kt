@@ -18,6 +18,7 @@ import mega.privacy.android.data.database.dao.FolderPreferenceDao
 import mega.privacy.android.data.database.dao.HomeWidgetConfigurationDao
 import mega.privacy.android.data.database.dao.LastPageViewedInPdfDao
 import mega.privacy.android.data.database.dao.MediaPlaybackInfoDao
+import mega.privacy.android.data.database.dao.MediaPlaybackSpeedDao
 import mega.privacy.android.data.database.dao.NonContactDao
 import mega.privacy.android.data.database.dao.OfflineDao
 import mega.privacy.android.data.database.dao.PendingTransferDao
@@ -41,6 +42,7 @@ import mega.privacy.android.data.database.entity.FolderPreferenceEntity
 import mega.privacy.android.data.database.entity.HomeWidgetConfigurationEntity
 import mega.privacy.android.data.database.entity.LastPageViewedInPdfEntity
 import mega.privacy.android.data.database.entity.MediaPlaybackInfoEntity
+import mega.privacy.android.data.database.entity.MediaPlaybackSpeedEntity
 import mega.privacy.android.data.database.entity.NonContactEntity
 import mega.privacy.android.data.database.entity.OfflineEntity
 import mega.privacy.android.data.database.entity.PendingTransferEntity
@@ -82,6 +84,7 @@ import timber.log.Timber
         SyncShownNotificationEntity::class,
         LastPageViewedInPdfEntity::class,
         MediaPlaybackInfoEntity::class,
+        MediaPlaybackSpeedEntity::class,
         HomeWidgetConfigurationEntity::class,
         RecentSearchEntity::class,
         RecentlyUsedTypeEntity::class,
@@ -139,6 +142,7 @@ import timber.log.Timber
         AutoMigration(126, 127, spec = AutoMigrationSpec126to127::class),
         AutoMigration(127, 128),
         AutoMigration(128, 129, spec = AutoMigrationSpec128to129::class),
+        AutoMigration(129, 130),
     ],
 )
 internal abstract class MegaDatabase : RoomDatabase() {
@@ -172,6 +176,8 @@ internal abstract class MegaDatabase : RoomDatabase() {
     abstract fun lastPageViewedInPdfDao(): LastPageViewedInPdfDao
 
     abstract fun mediaPlaybackInfoDao(): MediaPlaybackInfoDao
+
+    abstract fun mediaPlaybackSpeedDao(): MediaPlaybackSpeedDao
 
     abstract fun homeWidgetConfigurationDao(): HomeWidgetConfigurationDao
 

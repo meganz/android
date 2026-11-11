@@ -15,6 +15,7 @@ import mega.privacy.android.data.database.dao.ContactDao
 import mega.privacy.android.data.database.dao.HomeWidgetConfigurationDao
 import mega.privacy.android.data.database.dao.LastPageViewedInPdfDao
 import mega.privacy.android.data.database.dao.MediaPlaybackInfoDao
+import mega.privacy.android.data.database.dao.MediaPlaybackSpeedDao
 import mega.privacy.android.data.database.dao.NonContactDao
 import mega.privacy.android.data.database.dao.OfflineDao
 import mega.privacy.android.data.database.dao.PendingTransferDao
@@ -28,6 +29,7 @@ import mega.privacy.android.data.database.entity.CompletedTransferEntityLegacy
 import mega.privacy.android.data.database.entity.ContactEntity
 import mega.privacy.android.data.database.entity.LastPageViewedInPdfEntity
 import mega.privacy.android.data.database.entity.MediaPlaybackInfoEntity
+import mega.privacy.android.data.database.entity.MediaPlaybackSpeedEntity
 import mega.privacy.android.data.database.entity.NonContactEntity
 import mega.privacy.android.data.database.entity.OfflineEntity
 import mega.privacy.android.data.database.entity.PendingTransferEntity
@@ -35,6 +37,8 @@ import mega.privacy.android.data.database.entity.VideoRecentlyWatchedEntity
 import mega.privacy.android.data.facade.MegaLocalRoomFacade.Companion.MAX_INSERT_LIST_SIZE
 import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.data.mapper.MediaPlaybackInfoEntityMapper
+import mega.privacy.android.data.mapper.MediaPlaybackSpeedEntityMapper
+import mega.privacy.android.data.mapper.MediaPlaybackSpeedMapper
 import mega.privacy.android.data.mapper.MediaPlaybackInfoMapper
 import mega.privacy.android.data.mapper.backup.BackupEntityMapper
 import mega.privacy.android.data.mapper.backup.BackupInfoTypeIntMapper
@@ -72,6 +76,7 @@ import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRecord
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRecordUploadStatus
 import mega.privacy.android.domain.entity.chat.ChatPendingChanges
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.pdf.LastPageViewedInPdf
 import mega.privacy.android.domain.entity.transfer.ActiveTransferActionGroup
@@ -142,6 +147,9 @@ internal class MegaLocalRoomFacadeTest {
     private val lastPageViewedInPdfModelMapper = mock<LastPageViewedInPdfModelMapper>()
     private val mediaPlaybackInfoDao: MediaPlaybackInfoDao = mock()
     private val mediaPlaybackInfoEntityMapper: MediaPlaybackInfoEntityMapper = mock()
+    private val mediaPlaybackSpeedDao: MediaPlaybackSpeedDao = mock()
+    private val mediaPlaybackSpeedEntityMapper: MediaPlaybackSpeedEntityMapper = mock()
+    private val mediaPlaybackSpeedMapper: MediaPlaybackSpeedMapper = mock()
     private val mediaPlaybackInfoMapper: MediaPlaybackInfoMapper = mock()
     private val transferStateIntMapper = mock<TransferStateIntMapper>()
     private val homeWidgetConfigurationDao = mock<HomeWidgetConfigurationDao>()
@@ -191,6 +199,9 @@ internal class MegaLocalRoomFacadeTest {
             mediaPlaybackInfoDao = { mediaPlaybackInfoDao },
             mediaPlaybackInfoEntityMapper = mediaPlaybackInfoEntityMapper,
             mediaPlaybackInfoMapper = mediaPlaybackInfoMapper,
+            mediaPlaybackSpeedDao = { mediaPlaybackSpeedDao },
+            mediaPlaybackSpeedEntityMapper = mediaPlaybackSpeedEntityMapper,
+            mediaPlaybackSpeedMapper = mediaPlaybackSpeedMapper,
             transferStateIntMapper = transferStateIntMapper,
             homeWidgetConfigurationDao = { homeWidgetConfigurationDao },
             homeWidgetConfigurationMapper = homeWidgetConfigurationMapper,
@@ -231,6 +242,9 @@ internal class MegaLocalRoomFacadeTest {
             mediaPlaybackInfoDao,
             mediaPlaybackInfoMapper,
             mediaPlaybackInfoEntityMapper,
+            mediaPlaybackSpeedDao,
+            mediaPlaybackSpeedMapper,
+            mediaPlaybackSpeedEntityMapper,
             transferStateIntMapper,
             homeWidgetConfigurationDao,
             homeWidgetConfigurationMapper,
@@ -1079,6 +1093,53 @@ internal class MegaLocalRoomFacadeTest {
         underTest.insertOrUpdatePlaybackInfo(testItem)
         verify(mediaPlaybackInfoDao)
             .insertAndPrune(testEntity, MediaPlaybackInfoDao.MAX_STORED_PLAYBACK_INFOS)
+    }
+
+    @Test
+    fun `test that insertOrUpdateMediaPlaybackSpeed insert the mapped entity`() = runTest {
+        val testItem = mock<MediaPlaybackSpeed>()
+        val testEntity = mock<MediaPlaybackSpeedEntity>()
+        whenever(mediaPlaybackSpeedEntityMapper(testItem, testUpdatedAt)).thenReturn(testEntity)
+
+        underTest.insertOrUpdateMediaPlaybackSpeed(testItem)
+
+        verify(mediaPlaybackSpeedDao)
+            .insertAndPrune(testEntity, MediaPlaybackSpeedDao.MAX_STORED_PLAYBACK_SPEEDS)
+    }
+
+    @Test
+    fun `test that getMediaPlaybackSpeed returns the mapped speed`() = runTest {
+        val testHandle = 123456L
+        val testEntity = mock<MediaPlaybackSpeedEntity>()
+        val testItem = mock<MediaPlaybackSpeed>()
+        whenever(mediaPlaybackSpeedDao.getMediaPlaybackSpeed(testHandle)).thenReturn(testEntity)
+        whenever(mediaPlaybackSpeedMapper(testEntity)).thenReturn(testItem)
+
+        assertThat(underTest.getMediaPlaybackSpeed(testHandle)).isEqualTo(testItem)
+    }
+
+    @Test
+    fun `test that getMediaPlaybackSpeed returns null when nothing is stored`() = runTest {
+        val testHandle = 123456L
+        whenever(mediaPlaybackSpeedDao.getMediaPlaybackSpeed(testHandle)).thenReturn(null)
+
+        assertThat(underTest.getMediaPlaybackSpeed(testHandle)).isNull()
+    }
+
+    @Test
+    fun `test that deleteMediaPlaybackSpeed removes the stored speed`() = runTest {
+        val testHandle = 123456L
+
+        underTest.deleteMediaPlaybackSpeed(testHandle)
+
+        verify(mediaPlaybackSpeedDao).removeMediaPlaybackSpeed(testHandle)
+    }
+
+    @Test
+    fun `test that clearAllMediaPlaybackSpeeds removes every stored speed`() = runTest {
+        underTest.clearAllMediaPlaybackSpeeds()
+
+        verify(mediaPlaybackSpeedDao).clearAllMediaPlaybackSpeeds()
     }
 
     @Test

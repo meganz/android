@@ -8,7 +8,7 @@ object MegaDatabaseConstant {
     /**
      * Database Version
      */
-    const val DATABASE_VERSION = 129
+    const val DATABASE_VERSION = 130
 
     /**
      * Database Name
@@ -109,6 +109,11 @@ object MegaDatabaseConstant {
      * Table for media playback info
      */
     const val TABLE_MEDIA_PLAYBACK_INFO = "media_playback_info"
+
+    /**
+     * Table for media playback speed
+     */
+    const val TABLE_MEDIA_PLAYBACK_SPEED = "media_playback_speed"
 
     /**
      * Table for home widget configuration

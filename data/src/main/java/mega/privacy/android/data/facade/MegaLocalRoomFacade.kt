@@ -18,6 +18,7 @@ import mega.privacy.android.data.database.dao.NonContactDao
 import mega.privacy.android.data.database.dao.HomeWidgetConfigurationDao
 import mega.privacy.android.data.database.dao.LastPageViewedInPdfDao
 import mega.privacy.android.data.database.dao.MediaPlaybackInfoDao
+import mega.privacy.android.data.database.dao.MediaPlaybackSpeedDao
 import mega.privacy.android.data.database.dao.OfflineDao
 import mega.privacy.android.data.database.dao.PendingTransferDao
 import mega.privacy.android.data.database.dao.VideoRecentlyWatchedDao
@@ -25,6 +26,8 @@ import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.mapper.MediaPlaybackInfoEntityMapper
 import mega.privacy.android.data.mapper.MediaPlaybackInfoMapper
+import mega.privacy.android.data.mapper.MediaPlaybackSpeedEntityMapper
+import mega.privacy.android.data.mapper.MediaPlaybackSpeedMapper
 import mega.privacy.android.data.mapper.backup.BackupEntityMapper
 import mega.privacy.android.data.mapper.backup.BackupInfoTypeIntMapper
 import mega.privacy.android.data.mapper.backup.BackupModelMapper
@@ -62,6 +65,7 @@ import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRecordUploa
 import mega.privacy.android.domain.entity.chat.ChatPendingChanges
 import mega.privacy.android.domain.entity.home.HomeWidgetConfiguration
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.pdf.LastPageViewedInPdf
 import mega.privacy.android.domain.entity.transfer.ActiveTransferActionGroup
@@ -115,8 +119,11 @@ internal class MegaLocalRoomFacade @Inject constructor(
     private val lastPageViewedInPdfEntityMapper: LastPageViewedInPdfEntityMapper,
     private val lastPageViewedInPdfModelMapper: LastPageViewedInPdfModelMapper,
     private val mediaPlaybackInfoDao: Lazy<MediaPlaybackInfoDao>,
+    private val mediaPlaybackSpeedDao: Lazy<MediaPlaybackSpeedDao>,
     private val mediaPlaybackInfoEntityMapper: MediaPlaybackInfoEntityMapper,
     private val mediaPlaybackInfoMapper: MediaPlaybackInfoMapper,
+    private val mediaPlaybackSpeedEntityMapper: MediaPlaybackSpeedEntityMapper,
+    private val mediaPlaybackSpeedMapper: MediaPlaybackSpeedMapper,
     private val transferStateIntMapper: TransferStateIntMapper,
     private val homeWidgetConfigurationDao: Lazy<HomeWidgetConfigurationDao>,
     private val homeWidgetConfigurationMapper: HomeWidgetConfigurationMapper,
@@ -673,6 +680,25 @@ internal class MegaLocalRoomFacade @Inject constructor(
                 mediaPlaybackInfoMapper(it)
             }
         }
+
+    override suspend fun getMediaPlaybackSpeed(handle: Long): MediaPlaybackSpeed? =
+        mediaPlaybackSpeedDao.get().getMediaPlaybackSpeed(handle)?.let {
+            mediaPlaybackSpeedMapper(it)
+        }
+
+    override suspend fun insertOrUpdateMediaPlaybackSpeed(speed: MediaPlaybackSpeed) {
+        mediaPlaybackSpeedDao.get().insertAndPrune(
+            mediaPlaybackSpeedEntityMapper(speed, deviceGateway.getCurrentTimeInMillis())
+        )
+    }
+
+    override suspend fun deleteMediaPlaybackSpeed(handle: Long) {
+        mediaPlaybackSpeedDao.get().removeMediaPlaybackSpeed(handle)
+    }
+
+    override suspend fun clearAllMediaPlaybackSpeeds() {
+        mediaPlaybackSpeedDao.get().clearAllMediaPlaybackSpeeds()
+    }
 
     override suspend fun insertOrUpdateHomeScreenWidgetConfiguration(entity: HomeWidgetConfiguration) {
         homeWidgetConfigurationDao.get()

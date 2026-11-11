@@ -241,7 +241,36 @@ class MegaDatabaseMigrationTest {
         assertThat(exception).hasMessageThat().contains("no such table: $TABLE_HOME_PINNED_ITEM")
     }
 
+    @Test
+    @Throws(IOException::class)
+    fun migrate129To130() {
+        helper.createDatabase(testDatabaseName, 129).use { db ->
+            val exception = assertThrows(SQLiteException::class.java) {
+                db.query("SELECT * FROM $TABLE_MEDIA_PLAYBACK_SPEED").close()
+            }
+            assertThat(exception).hasMessageThat()
+                .contains("no such table: $TABLE_MEDIA_PLAYBACK_SPEED")
+        }
+
+        val db =
+            helper.runMigrationsAndValidate(testDatabaseName, 130, true, *MegaDatabase.MIGRATIONS)
+
+        db.execSQL(
+            """
+            INSERT INTO $TABLE_MEDIA_PLAYBACK_SPEED (mediaHandle, speed, media_type, updated_at)
+            VALUES (1, 1.5, 'Audio', 100)
+            """
+        )
+        db.query("SELECT speed, media_type, updated_at FROM $TABLE_MEDIA_PLAYBACK_SPEED").use {
+            it.moveToFirst()
+            assertThat(it.getFloat(0)).isEqualTo(1.5f)
+            assertThat(it.getString(1)).isEqualTo("Audio")
+            assertThat(it.getLong(2)).isEqualTo(100L)
+        }
+    }
+
     companion object {
+        const val TABLE_MEDIA_PLAYBACK_SPEED = "media_playback_speed"
         const val TABLE_SYNC_SOLVED_ISSUES = "syncsolvedissues"
         const val TABLE_HOME_PINNED_ITEM = "home_pinned_item"
         const val TABLE_NON_CONTACTS = "non_contacts"

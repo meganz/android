@@ -27,6 +27,7 @@ import mega.privacy.android.data.model.MimeTypeList
 import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.mediaplayer.PlaybackInformation
 import mega.privacy.android.domain.entity.node.NodeId
@@ -349,6 +350,29 @@ internal class DefaultMediaPlayerRepository @Inject constructor(
         withContext(ioDispatcher) {
             megaLocalRoomGateway.getMediaPlaybackInfo(handle)
         }
+
+    override suspend fun getMediaPlaybackSpeed(handle: Long): MediaPlaybackSpeed? =
+        withContext(ioDispatcher) {
+            megaLocalRoomGateway.getMediaPlaybackSpeed(handle)
+        }
+
+    override suspend fun insertOrUpdateMediaPlaybackSpeed(speed: MediaPlaybackSpeed) {
+        withContext(ioDispatcher) {
+            megaLocalRoomGateway.insertOrUpdateMediaPlaybackSpeed(speed)
+        }
+    }
+
+    override suspend fun deleteMediaPlaybackSpeed(handle: Long) {
+        withContext(ioDispatcher) {
+            megaLocalRoomGateway.deleteMediaPlaybackSpeed(handle)
+        }
+    }
+
+    override suspend fun clearAllMediaPlaybackSpeeds() {
+        withContext(ioDispatcher) {
+            megaLocalRoomGateway.clearAllMediaPlaybackSpeeds()
+        }
+    }
 
     override suspend fun insertMigratedVideoPlaybackInfos(infos: List<MediaPlaybackInfo>) =
         withContext(ioDispatcher) {

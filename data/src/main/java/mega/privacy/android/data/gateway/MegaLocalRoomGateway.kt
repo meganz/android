@@ -13,6 +13,7 @@ import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRecordUploa
 import mega.privacy.android.domain.entity.chat.ChatPendingChanges
 import mega.privacy.android.domain.entity.home.HomeWidgetConfiguration
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
 import mega.privacy.android.domain.entity.pdf.LastPageViewedInPdf
 import mega.privacy.android.domain.entity.transfer.ActiveTransferActionGroup
 import mega.privacy.android.domain.entity.transfer.CompletedTransfer
@@ -686,6 +687,34 @@ interface MegaLocalRoomGateway {
      * @return a flow of list of [MediaPlaybackInfo] filtered by audio media type
      */
     suspend fun monitorAudioPlaybackInfos(): Flow<List<MediaPlaybackInfo>>
+
+    /**
+     * Get the stored playback speed of a media item
+     *
+     * @param handle the handle of the media item
+     * @return the [MediaPlaybackSpeed] if found, null otherwise
+     */
+    suspend fun getMediaPlaybackSpeed(handle: Long): MediaPlaybackSpeed?
+
+    /**
+     * Insert or update a media playback speed, pruning the speeds of the same media type beyond
+     * the limit
+     *
+     * @param speed the [MediaPlaybackSpeed] to insert or update
+     */
+    suspend fun insertOrUpdateMediaPlaybackSpeed(speed: MediaPlaybackSpeed)
+
+    /**
+     * Delete the stored playback speed of a media item
+     *
+     * @param handle the handle of the media item
+     */
+    suspend fun deleteMediaPlaybackSpeed(handle: Long)
+
+    /**
+     * Delete every stored media playback speed
+     */
+    suspend fun clearAllMediaPlaybackSpeeds()
 
     /**
      * Insert or update home screen widget configuration

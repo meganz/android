@@ -24,6 +24,7 @@ import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
 import mega.privacy.android.data.mapper.videos.TypedVideoNodeMapper
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.mediaplayer.PlaybackInformation
 import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
@@ -735,6 +736,49 @@ class DefaultMediaPlayerRepositoryTest {
 
         assertThat(actual).isEqualTo(expectedPlaybackInfo)
         verify(megaLocalRoomGateway).getMediaPlaybackInfo(expectedHandle)
+    }
+
+    @Test
+    fun `test that getMediaPlaybackSpeed returns as expected`() = runTest {
+        val expectedPlaybackSpeed = MediaPlaybackSpeed(
+            mediaHandle = expectedHandle,
+            speed = 1.5f,
+            mediaType = MediaType.Audio,
+        )
+        whenever(megaLocalRoomGateway.getMediaPlaybackSpeed(expectedHandle)).thenReturn(
+            expectedPlaybackSpeed
+        )
+
+        val actual = underTest.getMediaPlaybackSpeed(expectedHandle)
+
+        assertThat(actual).isEqualTo(expectedPlaybackSpeed)
+    }
+
+    @Test
+    fun `test that insertOrUpdateMediaPlaybackSpeed delegates to the gateway`() = runTest {
+        val playbackSpeed = MediaPlaybackSpeed(
+            mediaHandle = expectedHandle,
+            speed = 1.5f,
+            mediaType = MediaType.Audio,
+        )
+
+        underTest.insertOrUpdateMediaPlaybackSpeed(playbackSpeed)
+
+        verify(megaLocalRoomGateway).insertOrUpdateMediaPlaybackSpeed(playbackSpeed)
+    }
+
+    @Test
+    fun `test that deleteMediaPlaybackSpeed delegates to the gateway`() = runTest {
+        underTest.deleteMediaPlaybackSpeed(expectedHandle)
+
+        verify(megaLocalRoomGateway).deleteMediaPlaybackSpeed(expectedHandle)
+    }
+
+    @Test
+    fun `test that clearAllMediaPlaybackSpeeds delegates to the gateway`() = runTest {
+        underTest.clearAllMediaPlaybackSpeeds()
+
+        verify(megaLocalRoomGateway).clearAllMediaPlaybackSpeeds()
     }
 
 }

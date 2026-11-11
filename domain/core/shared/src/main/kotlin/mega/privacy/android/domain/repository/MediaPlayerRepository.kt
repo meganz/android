@@ -3,6 +3,7 @@ package mega.privacy.android.domain.repository
 import kotlinx.coroutines.flow.Flow
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
 import mega.privacy.android.domain.entity.mediaplayer.PlaybackInformation
 import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
 import mega.privacy.android.domain.entity.mediaplayer.SubtitleFileInfo
@@ -462,6 +463,36 @@ interface MediaPlayerRepository {
      * @return [MediaPlaybackInfo] if exists, otherwise null
      */
     suspend fun getMediaPlaybackInfo(handle: Long): MediaPlaybackInfo?
+
+    /**
+     * Get the stored playback speed of a media item
+     *
+     * @param handle the media handle
+     * @return [MediaPlaybackSpeed] if the item has a stored speed, otherwise null
+     */
+    suspend fun getMediaPlaybackSpeed(handle: Long): MediaPlaybackSpeed?
+
+    /**
+     * Store the playback speed of a media item, replacing any speed already stored for it
+     *
+     * Storage is capped per [MediaPlaybackSpeed.mediaType], and the least recently stored speed
+     * of that type is dropped when the cap is reached.
+     *
+     * @param speed the speed to store
+     */
+    suspend fun insertOrUpdateMediaPlaybackSpeed(speed: MediaPlaybackSpeed)
+
+    /**
+     * Delete the stored playback speed of a media item
+     *
+     * @param handle the media handle
+     */
+    suspend fun deleteMediaPlaybackSpeed(handle: Long)
+
+    /**
+     * Delete every stored playback speed, for audio and video alike
+     */
+    suspend fun clearAllMediaPlaybackSpeeds()
 
     /**
      * Insert playback infos carried over from the legacy DataStore store

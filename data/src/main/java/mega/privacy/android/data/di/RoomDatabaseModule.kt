@@ -27,6 +27,7 @@ import mega.privacy.android.data.database.dao.FolderPreferenceDao
 import mega.privacy.android.data.database.dao.HomeWidgetConfigurationDao
 import mega.privacy.android.data.database.dao.LastPageViewedInPdfDao
 import mega.privacy.android.data.database.dao.MediaPlaybackInfoDao
+import mega.privacy.android.data.database.dao.MediaPlaybackSpeedDao
 import mega.privacy.android.data.database.dao.NonContactDao
 import mega.privacy.android.data.database.dao.OfflineDao
 import mega.privacy.android.data.database.dao.PendingTransferDao
@@ -216,6 +217,11 @@ internal object RoomDatabaseModule {
     @Singleton
     internal fun provideMediaPlaybackInfoDao(database: MegaDatabase): MediaPlaybackInfoDao =
         database.mediaPlaybackInfoDao()
+
+    @Provides
+    @Singleton
+    internal fun provideMediaPlaybackSpeedDao(database: MegaDatabase): MediaPlaybackSpeedDao =
+        database.mediaPlaybackSpeedDao()
 
     @Provides
     fun provideHomeWidgetConfigurationDao(database: MegaDatabase): HomeWidgetConfigurationDao =

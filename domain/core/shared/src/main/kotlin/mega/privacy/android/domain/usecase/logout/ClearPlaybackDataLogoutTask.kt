@@ -24,6 +24,7 @@ class ClearPlaybackDataLogoutTask @Inject constructor(
             runCatching { clearRecentlyWatchedVideosUseCase() },
             runCatching { mediaPlayerRepository.clearAllPlaybackInfos() },
             runCatching { mediaPlayerRepository.clearPlaybackInformation() },
+            runCatching { mediaPlayerRepository.clearAllMediaPlaybackSpeeds() },
         ).mapNotNull { it.exceptionOrNull() }
 
         failures.firstOrNull()?.let { failure ->
