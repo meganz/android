@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.toList
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
+import mega.privacy.android.domain.entity.texteditor.DecodedText
+import mega.privacy.android.domain.entity.texteditor.TextContentChunk
 import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.transfer.Transfer
 import mega.privacy.android.domain.entity.transfer.TransferEvent
@@ -105,10 +108,67 @@ internal class GetTextContentForTextEditorUseCaseTest {
             whenever(fileSystemRepository.readLinesFromPathInChunks(file.absolutePath, 500, gbk))
                 .thenReturn(flowOf(listOf("你好")))
 
-            val chunks = underTest(nodeHandle = 1L, localPath = file.absolutePath).toList()
+            val chunks = underTest(nodeHandle = 1L, localPath = file.absolutePath).toList().map { it.lines }
 
             assertThat(chunks.flatten()).containsExactly("你好")
         }
+
+    @Test
+    fun `test that getText emits the encoding of a local file with its lines`() = runTest {
+        val file = File(tempDir, "bom.txt").apply { writeText("x") }
+        val sample = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        val utf8Bom = TextEncoding("UTF-8", 3)
+        whenever(fileSystemRepository.doesFileExist(file.absolutePath)).thenReturn(true)
+        whenever(fileSystemRepository.isFolderPath(file.absolutePath)).thenReturn(false)
+        whenever(fileSystemRepository.readFirstBytesFromPath(file.absolutePath, 8192))
+            .thenReturn(sample)
+        whenever(detectTextEncodingUseCase(sample)).thenReturn(utf8Bom)
+        whenever(fileSystemRepository.readLinesFromPathInChunks(file.absolutePath, 500, utf8Bom))
+            .thenReturn(flowOf(listOf("a"), listOf("b")))
+
+        val chunks = underTest(nodeHandle = 1L, localPath = file.absolutePath).toList()
+
+        assertThat(chunks).containsExactly(
+            TextContentChunk(listOf("a"), utf8Bom),
+            TextContentChunk(listOf("b"), utf8Bom),
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that getText emits the encoding of a local file that has no lines`() = runTest {
+        val file = File(tempDir, "bom-only.txt").apply { writeText("x") }
+        val sample = byteArrayOf(0xFF.toByte(), 0xFE.toByte())
+        val utf16 = TextEncoding("UTF-16LE", 2)
+        whenever(fileSystemRepository.doesFileExist(file.absolutePath)).thenReturn(true)
+        whenever(fileSystemRepository.isFolderPath(file.absolutePath)).thenReturn(false)
+        whenever(fileSystemRepository.readFirstBytesFromPath(file.absolutePath, 8192))
+            .thenReturn(sample)
+        whenever(detectTextEncodingUseCase(sample)).thenReturn(utf16)
+        whenever(fileSystemRepository.readLinesFromPathInChunks(file.absolutePath, 500, utf16))
+            .thenReturn(emptyFlow())
+
+        val chunks = underTest(nodeHandle = 1L, localPath = file.absolutePath).toList()
+
+        assertThat(chunks).containsExactly(TextContentChunk(emptyList(), utf16))
+    }
+
+    @Test
+    fun `test that getText emits the encoding of streamed content with its lines`() = runTest {
+        val nodeHandle = 21L
+        val node = mock<TypedFileNode> {
+            on { id } doReturn NodeId(nodeHandle)
+            on { name } doReturn "doc.txt"
+        }
+        val utf16 = TextEncoding("UTF-16LE", 2)
+        whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
+        whenever(getLocalFileForNodeUseCase(node)).thenReturn(null)
+        whenever(getStreamingUriStringForNode(node)).thenReturn("https://stream.example/file")
+        whenever(readStreamingContentUseCase(any())).thenReturn(DecodedText("a\nb", utf16))
+
+        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList()
+
+        assertThat(chunks).containsExactly(TextContentChunk(listOf("a", "b"), utf16))
+    }
 
     @Test
     fun `test that getText reads a local file as UTF-8 when its first bytes cannot be read`() =
@@ -126,7 +186,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
                 )
             ).thenReturn(flowOf(listOf("x")))
 
-            underTest(nodeHandle = 1L, localPath = file.absolutePath).toList()
+            underTest(nodeHandle = 1L, localPath = file.absolutePath).toList().map { it.lines }
 
             verify(fileSystemRepository)
                 .readLinesFromPathInChunks(file.absolutePath, 500, TextEncoding.Utf8)
@@ -144,7 +204,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         val chunks = underTest(
             nodeHandle = 1L,
             localPath = file.absolutePath,
-        ).toList()
+        ).toList().map { it.lines }
         val content = chunks.flatten().joinToString("\n")
 
         assertThat(content).isEqualTo("hello")
@@ -163,7 +223,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
             nodeHandle = 1L,
             localPath = file.absolutePath,
             chunkSizeLines = chunkSize,
-        ).toList()
+        ).toList().map { it.lines }
 
         assertThat(chunks).hasSize(3)
         assertThat(chunks[0]).containsExactly("a", "b")
@@ -181,7 +241,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
             underTest(
                 nodeHandle = 1L,
                 localPath = "/nonexistent/path.txt",
-            ).toList()
+            ).toList().map { it.lines }
         }
 
         assertThat(result.isFailure).isTrue()
@@ -198,7 +258,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(getNodeByIdUseCase(NodeId(1L))).thenReturn(null)
 
         val result = runCatching {
-            underTest(nodeHandle = 1L, localPath = path).toList()
+            underTest(nodeHandle = 1L, localPath = path).toList().map { it.lines }
         }
 
         assertThat(result.isFailure).isTrue()
@@ -212,7 +272,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(getNodeByIdUseCase(NodeId(99L))).thenReturn(null)
 
         val result = runCatching {
-            underTest(nodeHandle = 99L, localPath = null).toList()
+            underTest(nodeHandle = 99L, localPath = null).toList().map { it.lines }
         }
 
         assertThat(result.isFailure).isTrue()
@@ -229,7 +289,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(getNodeByIdUseCase(NodeId(99L))).thenReturn(folderNode)
 
         val result = runCatching {
-            underTest(nodeHandle = 99L, localPath = null).toList()
+            underTest(nodeHandle = 99L, localPath = null).toList().map { it.lines }
         }
 
         assertThat(result.isFailure).isTrue()
@@ -253,7 +313,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(fileSystemRepository.readLinesFromPathInChunks(localPath, 500))
             .thenReturn(flowOf(listOf("from cache")))
 
-        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList()
+        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
         val content = chunks.flatten().joinToString("\n")
 
         assertThat(content).isEqualTo("from cache")
@@ -270,9 +330,9 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
         whenever(getLocalFileForNodeUseCase(node)).thenReturn(null)
         whenever(getStreamingUriStringForNode(node)).thenReturn("https://stream.example/file")
-        whenever(readStreamingContentUseCase(any())).thenReturn("streamed content")
+        whenever(readStreamingContentUseCase(any())).thenReturn(DecodedText("streamed content", TextEncoding.Utf8))
 
-        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList()
+        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
         val content = chunks.flatten().joinToString("\n")
 
         assertThat(content).isEqualTo("streamed content")
@@ -298,7 +358,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(fileSystemRepository.readLinesFromPathInChunks(downloadedPath, 500))
             .thenReturn(flowOf(listOf("downloaded")))
 
-        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList()
+        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
 
         assertThat(chunks.flatten().joinToString("\n")).isEqualTo("downloaded")
         verify(cancelTransferByTagUseCase, never()).invoke(any())
@@ -324,7 +384,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
             whenever(fileSystemRepository.readLinesFromPathInChunks(downloadedPath, 500))
                 .thenReturn(flowOf(listOf("fallback content")))
 
-            val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList()
+            val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
 
             assertThat(chunks.flatten().joinToString("\n")).isEqualTo("fallback content")
         }
@@ -350,7 +410,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(fileSystemRepository.readLinesFromPathInChunks(downloadedPath, 500))
             .thenReturn(flowOf(listOf("downloaded after streaming failed")))
 
-        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList()
+        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
 
         assertThat(chunks.flatten().joinToString("\n"))
             .isEqualTo("downloaded after streaming failed")
@@ -365,7 +425,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(getCacheFileUseCase(any(), any())).thenReturn(null)
 
         val result = runCatching {
-            underTest(nodeHandle = nodeHandle, localPath = null).toList()
+            underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
         }
 
         assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
@@ -385,7 +445,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         )
 
         val result = runCatching {
-            underTest(nodeHandle = nodeHandle, localPath = null).toList()
+            underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
         }
 
         assertThat(result.exceptionOrNull()).isSameInstanceAs(downloadError)
@@ -408,7 +468,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(fileSystemRepository.doesFileExist(downloadedPath)).thenReturn(false)
 
         val result = runCatching {
-            underTest(nodeHandle = nodeHandle, localPath = null).toList()
+            underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
         }
 
         assertThat(result.exceptionOrNull()).isInstanceOf(FileNotFoundException::class.java)
@@ -428,7 +488,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
             )
 
             val result = runCatching {
-                underTest(nodeHandle = nodeHandle, localPath = null).toList()
+                underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
             }
 
             assertThat(result.exceptionOrNull()).isSameInstanceAs(overQuotaError)
@@ -448,7 +508,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         )
 
         val result = runCatching {
-            underTest(nodeHandle = nodeHandle, localPath = null).toList()
+            underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
         }
 
         assertThat(result.exceptionOrNull()).isSameInstanceAs(blockedError)
@@ -477,7 +537,7 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(fileSystemRepository.readLinesFromPathInChunks(downloadedPath, 500))
             .thenReturn(flowOf(listOf("recovered")))
 
-        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList()
+        val chunks = underTest(nodeHandle = nodeHandle, localPath = null).toList().map { it.lines }
 
         assertThat(chunks.flatten().joinToString("\n")).isEqualTo("recovered")
         verify(cancelTransferByTagUseCase, never()).invoke(any())
@@ -492,12 +552,12 @@ internal class GetTextContentForTextEditorUseCaseTest {
         whenever(getLocalFileForNodeUseCase(node)).thenReturn(null)
         whenever(startStreamingServer()).thenReturn(Unit)
         whenever(getStreamingUriStringForNode(node)).thenReturn("https://stream.example/file")
-        whenever(readStreamingContentUseCase(any())).thenReturn("chat content")
+        whenever(readStreamingContentUseCase(any())).thenReturn(DecodedText("chat content", TextEncoding.Utf8))
 
         val chunks = underTest(
             resolvedNode = node,
             localPath = null,
-        ).toList()
+        ).toList().map { it.lines }
         val content = chunks.flatten().joinToString("\n")
 
         assertThat(content).isEqualTo("chat content")

@@ -12,6 +12,7 @@ import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.texteditor.TextEditorSaveResult
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
@@ -102,8 +103,32 @@ internal class SaveTextContentForTextEditorUseCaseTest {
             assertThat(it.isEditMode).isTrue()
             assertThat(it.fromHome).isFalse()
         }
-        verify(fileSystemRepository).writeTextToPath(tempFile.absolutePath, "content")
+        verify(fileSystemRepository)
+            .writeTextToPath(tempFile.absolutePath, "content", TextEncoding.Utf8)
         verifyNoInteractions(getNodeNameCollisionRenameNameUseCase)
+    }
+
+    @Test
+    fun `test that save writes the file in the given encoding`() = runTest {
+        val nodeHandle = 99L
+        val node = mock<TypedFileNode> {
+            on { id } doReturn NodeId(nodeHandle)
+            on { parentId } doReturn NodeId(100L)
+        }
+        val tempFile = File(tempDir, "report.csv")
+        val utf8Bom = TextEncoding("UTF-8", 3)
+        whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
+        whenever(getCacheFileUseCase(any(), any())).thenReturn(tempFile)
+
+        underTest(
+            nodeHandle = nodeHandle,
+            text = "a,b",
+            fileName = "report.csv",
+            mode = TextEditorMode.Edit,
+            encoding = utf8Bom,
+        )
+
+        verify(fileSystemRepository).writeTextToPath(tempFile.absolutePath, "a,b", utf8Bom)
     }
 
     @Test
@@ -133,7 +158,8 @@ internal class SaveTextContentForTextEditorUseCaseTest {
                 assertThat(it.isEditMode).isFalse()
                 assertThat(it.fromHome).isFalse()
             }
-            verify(fileSystemRepository).writeTextToPath(tempFile.absolutePath, "content in folder")
+            verify(fileSystemRepository)
+                .writeTextToPath(tempFile.absolutePath, "content in folder", TextEncoding.Utf8)
         }
 
     @Test

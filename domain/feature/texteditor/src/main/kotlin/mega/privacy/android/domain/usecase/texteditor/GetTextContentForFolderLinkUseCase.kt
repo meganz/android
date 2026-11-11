@@ -50,19 +50,15 @@ class GetTextContentForFolderLinkUseCase @Inject constructor(
                 // streaming server is left running, matching GetTextContentForFileLinkUseCase and
                 // GetTextContentForTextEditorUseCase. The flag does not indicate which API's server
                 // (main vs folder) was started, so it cannot be stopped reliably from this layer.
-                val content = readStreamingContentUseCase(contentUri.url)
+                val content = readStreamingContentUseCase(contentUri.url).text
                 content.split("\n").chunked(chunkSizeLines).forEach { emit(it) }
             }
         }
     }.flowOn(ioDispatcher)
 
     private suspend fun readLines(path: String, chunkSizeLines: Int): Flow<List<String>> {
-        val sample = fileSystemRepository.readFirstBytesFromPath(path, ENCODING_SAMPLE_BYTES)
+        val sample = fileSystemRepository.readFirstBytesFromPath(path, DetectTextEncodingUseCase.SAMPLE_BYTES)
         val encoding = sample?.let { detectTextEncodingUseCase(it) } ?: TextEncoding.Utf8
         return fileSystemRepository.readLinesFromPathInChunks(path, chunkSizeLines, encoding)
-    }
-
-    private companion object {
-        const val ENCODING_SAMPLE_BYTES = 8192
     }
 }

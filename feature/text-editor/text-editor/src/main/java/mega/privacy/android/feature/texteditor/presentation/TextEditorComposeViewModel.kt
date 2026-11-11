@@ -14,12 +14,14 @@ import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -32,8 +34,10 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.chat.SendToChatResult
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkNode
+import mega.privacy.android.domain.entity.texteditor.TextContentChunk
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.entity.texteditor.TextEditorSaveResult
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent.StartDownloadNode
 import mega.privacy.android.domain.exception.PublicNodeException
@@ -224,6 +228,9 @@ class TextEditorComposeViewModel @AssistedInject constructor(
 
     /** Content at last load or last successful save; used for discard. */
     private var lastSavedContent: String = ""
+
+    /** The encoding the file was read with; a save writes the file in it again. */
+    private var textEncoding: TextEncoding = TextEncoding.Utf8
 
     /** Resolved node handle; updated from chat file resolution when opening from chat. */
     private var resolvedNodeHandle: Long = args.nodeHandle
@@ -476,13 +483,13 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     resolvedNode = resolvedNode,
                     localPath = args.localPath,
                     chunkSizeLines = CHUNK_SIZE_LINES,
-                )
+                ).withEncoding()
 
                 else -> getTextContentForTextEditorUseCase(
                     nodeHandle = resolvedNodeHandle,
                     localPath = args.localPath,
                     chunkSizeLines = CHUNK_SIZE_LINES,
-                )
+                ).withEncoding()
             }
             contentFlow
                 .catch { e ->
@@ -550,6 +557,9 @@ class TextEditorComposeViewModel @AssistedInject constructor(
             monitorConnectivityDuringLoad()
         }
     }
+
+    private fun Flow<TextContentChunk>.withEncoding(): Flow<List<String>> =
+        onEach { textEncoding = it.encoding }.map { it.lines }
 
     fun applyFormatAction(action: MarkdownFormatAction) {
         markdownSession?.applyFormatAction(action)
@@ -1059,6 +1069,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 fileName = state.fileName.ifEmpty { "untitled.txt" },
                 mode = state.mode,
                 fromHome = args.fromHome,
+                encoding = textEncoding,
             )
         }.fold(
             onSuccess = { saveResult ->

@@ -33,7 +33,7 @@ class GetTextContentForFileLinkUseCase @Inject constructor(
         startStreamingServer()
         val localUrl = getFileUrlByPublicLinkUseCase(urlFileLink)
             ?: throw IllegalStateException("Failed to get streaming URL for file link")
-        val content = readStreamingContentUseCase(localUrl)
+        val content = readStreamingContentUseCase(localUrl).text
         val lines = content.split("\n")
         lines.chunked(chunkSizeLines).forEach { emit(it) }
     }.flowOn(ioDispatcher)

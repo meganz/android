@@ -147,6 +147,16 @@ interface FileGateway {
     suspend fun writeTextToPath(path: String, text: String)
 
     /**
+     * Write text content to the file at the given path in [encoding].
+     *
+     * @param path absolute path to the file
+     * @param text content to write
+     * @param encoding the charset to write; a byte order mark is written first when
+     *   [TextEncoding.bomLength] is not 0
+     */
+    suspend fun writeTextToPath(path: String, text: String, encoding: TextEncoding)
+
+    /**
      * Read raw bytes from the file at the given path.
      *
      * @param path absolute path to the file

@@ -5,8 +5,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEmpty
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.texteditor.DecodedText
+import mega.privacy.android.domain.entity.texteditor.TextContentChunk
 import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.transfer.TransferAppData
 import mega.privacy.android.domain.entity.transfer.TransferEvent
@@ -37,6 +41,9 @@ import javax.inject.Inject
  * For local paths (and after download), lines are read from disk in chunks. For streaming,
  * the full content is fetched once then emitted in chunks; very large streamed content may use more memory.
  *
+ * Each chunk carries the encoding the file was read with, so that a save can write the file in
+ * the same encoding.
+ *
  * @param chunkSizeLines Max lines per emission (default 500).
  * @return Flow of line chunks; caller should accumulate and cap display.
  */
@@ -66,7 +73,7 @@ class GetTextContentForTextEditorUseCase @Inject constructor(
         nodeHandle: Long,
         localPath: String? = null,
         chunkSizeLines: Int = 500,
-    ): Flow<List<String>> = flow {
+    ): Flow<TextContentChunk> = flow {
         val contextLocalPath = localPath
         if (contextLocalPath != null &&
             fileSystemRepository.doesFileExist(contextLocalPath) &&
@@ -93,28 +100,34 @@ class GetTextContentForTextEditorUseCase @Inject constructor(
         resolvedNode: TypedFileNode,
         localPath: String? = null,
         chunkSizeLines: Int = 500,
-    ): Flow<List<String>> = buildContentFlow(resolvedNode, localPath, chunkSizeLines)
+    ): Flow<TextContentChunk> = buildContentFlow(resolvedNode, localPath, chunkSizeLines)
         .flowOn(ioDispatcher)
 
     private fun buildContentFlow(
         node: TypedFileNode,
         localPath: String?,
         chunkSizeLines: Int,
-    ): Flow<List<String>> = flow {
+    ): Flow<TextContentChunk> = flow {
         when (val resolved = resolveContentSource(node, localPath)) {
             is ContentSource.LocalPath -> emitAll(readLines(resolved.path, chunkSizeLines))
 
             is ContentSource.StreamingContent -> {
-                val lines = resolved.content.split("\n")
-                lines.chunked(chunkSizeLines).forEach { emit(it) }
+                val lines = resolved.content.text.split("\n")
+                lines.chunked(chunkSizeLines).forEach {
+                    emit(TextContentChunk(it, resolved.content.encoding))
+                }
             }
         }
     }
 
-    private suspend fun readLines(path: String, chunkSizeLines: Int): Flow<List<String>> {
-        val sample = fileSystemRepository.readFirstBytesFromPath(path, ENCODING_SAMPLE_BYTES)
+    private suspend fun readLines(path: String, chunkSizeLines: Int): Flow<TextContentChunk> {
+        val sample = fileSystemRepository.readFirstBytesFromPath(path, DetectTextEncodingUseCase.SAMPLE_BYTES)
         val encoding = sample?.let { detectTextEncodingUseCase(it) } ?: TextEncoding.Utf8
+        // An empty file, or one that holds only a byte order mark, has no lines, and the
+        // encoding must still reach the caller so that a save keeps the mark.
         return fileSystemRepository.readLinesFromPathInChunks(path, chunkSizeLines, encoding)
+            .map { TextContentChunk(it, encoding) }
+            .onEmpty { emit(TextContentChunk(emptyList(), encoding)) }
     }
 
     private suspend fun resolveContentSource(
@@ -198,11 +211,10 @@ class GetTextContentForTextEditorUseCase @Inject constructor(
     /** Local file path to read from, or content already read from streaming URL. */
     private sealed interface ContentSource {
         data class LocalPath(val path: String) : ContentSource
-        data class StreamingContent(val content: String) : ContentSource
+        data class StreamingContent(val content: DecodedText) : ContentSource
     }
 
     private companion object {
         const val FALLBACK_FILE_NAME = "file.txt"
-        const val ENCODING_SAMPLE_BYTES = 8192
     }
 }

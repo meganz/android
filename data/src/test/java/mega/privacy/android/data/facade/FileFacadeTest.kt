@@ -3153,6 +3153,45 @@ internal class FileFacadeTest {
         assertThat(lines).containsExactly("abc")
     }
 
+    @Test
+    fun `test that writeTextToPath writes the byte order mark of the encoding`() = runTest {
+        val file = File(temporaryFolder, "utf16.csv")
+
+        underTest.writeTextToPath(file.absolutePath, "a,b", TextEncoding("UTF-16LE", 2))
+
+        assertThat(file.readBytes()).isEqualTo(
+            byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + "a,b".toByteArray(Charsets.UTF_16LE)
+        )
+    }
+
+    @Test
+    fun `test that writeTextToPath writes no byte order mark when the encoding has none`() =
+        runTest {
+            val file = File(temporaryFolder, "gbk.txt")
+
+            underTest.writeTextToPath(file.absolutePath, "你好", TextEncoding("GB18030"))
+
+            assertThat(file.readBytes()).isEqualTo("你好".toByteArray(charset("GB18030")))
+        }
+
+    @Test
+    fun `test that writeTextToPath writes a UTF-8 file with a byte order mark back with the same bytes`() =
+        runTest {
+            val utf8Bom = TextEncoding("UTF-8", 3)
+            val original = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) +
+                "Name,City\nJosé,Málaga".toByteArray(Charsets.UTF_8)
+            val source = File(temporaryFolder, "excel.csv").apply { writeBytes(original) }
+            val target = File(temporaryFolder, "saved.csv")
+
+            val lines = underTest
+                .readLinesFromPathInChunks(source.absolutePath, 500, utf8Bom)
+                .toList()
+                .flatten()
+            underTest.writeTextToPath(target.absolutePath, lines.joinToString("\n"), utf8Bom)
+
+            assertThat(target.readBytes()).isEqualTo(original)
+        }
+
     private companion object {
         const val CONTENT_URI =
             "content://com.android.externalstorage.documents/document/primary%3ASync%2F.megaignore"

@@ -13,10 +13,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -40,8 +42,10 @@ import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.node.chat.SendToChatResult
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.entity.texteditor.TextContentChunk
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.entity.texteditor.TextEditorSaveResult
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.PublicNodeException
@@ -277,7 +281,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that initial uiState reflects Args`() = runTest {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
             whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
@@ -396,7 +400,7 @@ internal class TextEditorComposeViewModelTest {
     }
 
     private suspend fun stubSave() {
-        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
             .thenReturn(
                 TextEditorSaveResult.UploadRequired(
                     tempPath = "/tmp/report.csv",
@@ -413,6 +417,7 @@ internal class TextEditorComposeViewModelTest {
             verify(saveTextContentForTextEditorUseCase).invoke(
                 any(),
                 textCaptor.capture(),
+                any(),
                 any(),
                 any(),
                 any(),
@@ -631,7 +636,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that isWysiwygCapable is true for a single chunk markdown document in edit mode`() =
         runTest {
-            doReturn(flowOf(listOf("# Title", "body")))
+            doReturn(flowOf(listOf("# Title", "body")).asTextContent())
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             runBlocking {
@@ -651,7 +656,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that isWysiwygCapable is false when the document spans multiple chunks in edit mode`() =
         runTest {
             val longLine = "a".repeat(30_000)
-            doReturn(flowOf(listOf(longLine, longLine, longLine)))
+            doReturn(flowOf(listOf(longLine, longLine, longLine)).asTextContent())
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             runBlocking {
@@ -668,7 +673,7 @@ internal class TextEditorComposeViewModelTest {
         }
 
     private suspend fun kotlinx.coroutines.test.TestScope.enterEditModeWith(vararg lines: String): TextFieldState {
-        doReturn(flowOf(lines.toList())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(lines.toList()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
             whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
@@ -683,7 +688,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that a missing file name is resolved from the node before content loads`() =
         runTest {
-            doReturn(flowOf(listOf("# Title"))).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(listOf("# Title")).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             val node = mock<TypedFileNode> { on { name }.thenReturn("README.md") }
             runBlocking {
@@ -933,7 +938,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that getMarkdownPreviewContent returns joined content for normal lines`() = runTest {
-        doReturn(flowOf(listOf("# Title", "body"))).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(listOf("# Title", "body")).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
             whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
@@ -945,7 +950,7 @@ internal class TextEditorComposeViewModelTest {
     }
 
     private fun stubLoad(vararg chunks: List<String>) {
-        doReturn(flowOf(*chunks)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(*chunks).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
             whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
@@ -954,7 +959,7 @@ internal class TextEditorComposeViewModelTest {
     }
 
     private fun stubEmptyLoad() {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         runBlocking {
             whenever(getNodeByIdUseCase(any(), any())).thenReturn(null)
@@ -1005,7 +1010,7 @@ internal class TextEditorComposeViewModelTest {
             whenever(getNodeByIdUseCase(any(), any())).thenReturn(node)
             whenever(getNodeAccessUseCase(any())).thenReturn(AccessPermission.OWNER)
         }
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(
             nodeHandle = 1L,
@@ -1148,7 +1153,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that isContentDirty returns true when chunk state is edited`() = runTest {
         val lines = (1..100).map { "line$it" }
-        doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1162,7 +1167,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that isContentDirty returns false when no chunks are edited`() = runTest {
         val lines = (1..100).map { "line$it" }
-        doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1209,7 +1214,7 @@ internal class TextEditorComposeViewModelTest {
             isEditMode = false,
             fromHome = true,
         )
-        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
             .thenReturn(saveResult)
         initUnderTest(mode = TextEditorMode.Create, fromHome = true)
         advanceUntilIdle()
@@ -1224,13 +1229,62 @@ internal class TextEditorComposeViewModelTest {
             any(),
             any(),
             fromHomeCaptor.capture(),
+            any(),
         )
         assertThat(fromHomeCaptor.firstValue).isTrue()
     }
 
     @Test
+    fun `test that saveFile writes the file in the encoding it was read with`() = runTest {
+        val utf16 = TextEncoding("UTF-16LE", 2)
+        doReturn(flowOf(listOf("hello")).asTextContent(utf16))
+            .whenever(getTextContentForTextEditorUseCase)
+            .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
+            .thenReturn(TextEditorSaveResult.UploadRequired("/tmp/edit.txt", 1L, true, false))
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
+        advanceUntilIdle()
+
+        underTest.saveFile()
+        advanceUntilIdle()
+
+        val encodingCaptor = argumentCaptor<TextEncoding>()
+        verify(saveTextContentForTextEditorUseCase).invoke(
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            encodingCaptor.capture(),
+        )
+        assertThat(encodingCaptor.firstValue).isEqualTo(utf16)
+    }
+
+    @Test
+    fun `test that saveFile writes a new file in UTF-8`() = runTest {
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
+            .thenReturn(TextEditorSaveResult.UploadRequired("/tmp/new.txt", 1L, false, false))
+        initUnderTest(mode = TextEditorMode.Create)
+        advanceUntilIdle()
+
+        underTest.saveFile()
+        advanceUntilIdle()
+
+        val encodingCaptor = argumentCaptor<TextEncoding>()
+        verify(saveTextContentForTextEditorUseCase).invoke(
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            encodingCaptor.capture(),
+        )
+        assertThat(encodingCaptor.firstValue).isEqualTo(TextEncoding.Utf8)
+    }
+
+    @Test
     fun `test that confirmDiscard in Create mode does not invoke save use case`() = runTest {
-        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
             .thenReturn(
                 TextEditorSaveResult.UploadRequired(
                     tempPath = "/tmp/x.txt",
@@ -1253,13 +1307,14 @@ internal class TextEditorComposeViewModelTest {
             any(),
             any(),
             any(),
+            any(),
         )
     }
 
     @Test
     fun `test that saveFile in Create mode emits closeEvent and does not queue snackbar`() =
         runTest {
-            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
                 .thenReturn(
                     TextEditorSaveResult.UploadRequired(
                         tempPath = "/tmp/new.txt",
@@ -1283,9 +1338,9 @@ internal class TextEditorComposeViewModelTest {
     fun `test that saveFile in Edit mode emits closeEvent and queues snackbar`() =
         runTest {
             val lines = listOf("hello")
-            doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
-            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
                 .thenReturn(
                     TextEditorSaveResult.UploadRequired(
                         tempPath = "/tmp/edit.txt",
@@ -1308,7 +1363,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that isContentDirty returns true after chunk disposed with edits`() = runTest {
         val lines = (1..100).map { "line$it" }
-        doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1334,7 +1389,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that getText failure triggers errorEvent and clears loading`() = runTest {
-        doReturn(flow<List<String>> { throw RuntimeException("load failed") })
+        doReturn(flow<List<String>> { throw RuntimeException("load failed") }.asTextContent())
             .whenever(getTextContentForTextEditorUseCase).invoke(any<Long>(), anyOrNull(), any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -1346,7 +1401,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that getText failure does not show the message of an IOException`() = runTest {
-        doReturn(flow<List<String>> { throw IOException("Streaming server did not serve http://127.0.0.1:4443/x") })
+        doReturn(flow<List<String>> { throw IOException("Streaming server did not serve http://127.0.0.1:4443/x") }.asTextContent())
             .whenever(getTextContentForTextEditorUseCase).invoke(any<Long>(), anyOrNull(), any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -1356,7 +1411,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that getText failure does not show the message of a MegaException`() = runTest {
-        doReturn(flow<List<String>> { throw MegaException(-12, "Already exists") })
+        doReturn(flow<List<String>> { throw MegaException(-12, "Already exists") }.asTextContent())
             .whenever(getTextContentForTextEditorUseCase).invoke(any<Long>(), anyOrNull(), any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -1382,7 +1437,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that offline at start with localPath proceeds with load`() = runTest {
         whenever(isConnectedToInternetUseCase()).thenReturn(false)
-        doReturn(flowOf(listOf("local content")))
+        doReturn(flowOf(listOf("local content")).asTextContent())
             .whenever(getTextContentForTextEditorUseCase)
             .invoke(any<Long>(), anyOrNull(), any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, localPath = "/some/local.txt")
@@ -1399,7 +1454,7 @@ internal class TextEditorComposeViewModelTest {
             val connectivity = MutableStateFlow(true)
             whenever(monitorConnectivityUseCase()).thenReturn(connectivity)
             val hangingFlow = flow<List<String>> { awaitCancellation() }
-            doReturn(hangingFlow)
+            doReturn(hangingFlow.asTextContent())
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(any<Long>(), anyOrNull(), any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
@@ -1421,7 +1476,7 @@ internal class TextEditorComposeViewModelTest {
             val connectivity = MutableStateFlow(true)
             whenever(monitorConnectivityUseCase()).thenReturn(connectivity)
             val hangingFlow = flow<List<String>> { awaitCancellation() }
-            doReturn(hangingFlow)
+            doReturn(hangingFlow.asTextContent())
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(any<Long>(), anyOrNull(), any())
             initUnderTest(
@@ -1444,7 +1499,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that connectivity drop after load does not trigger error`() = runTest {
         val connectivity = MutableStateFlow(true)
         whenever(monitorConnectivityUseCase()).thenReturn(connectivity)
-        doReturn(flowOf(listOf("hello")))
+        doReturn(flowOf(listOf("hello")).asTextContent())
             .whenever(getTextContentForTextEditorUseCase)
             .invoke(any<Long>(), anyOrNull(), any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
@@ -1468,7 +1523,7 @@ internal class TextEditorComposeViewModelTest {
                 delay(100)
                 emit(listOf("local content"))
             }
-            doReturn(slowLocalRead)
+            doReturn(slowLocalRead.asTextContent())
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(any<Long>(), anyOrNull(), any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, localPath = "/some/local.txt")
@@ -1488,7 +1543,7 @@ internal class TextEditorComposeViewModelTest {
                 delay(100)
                 emit(listOf("local content"))
             }
-            doReturn(slowLocalRead)
+            doReturn(slowLocalRead.asTextContent())
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(any<Long>(), anyOrNull(), any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, localPath = "/some/local.txt")
@@ -1506,7 +1561,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that isLoading is false when content flow completes without chunks in View mode`() =
         runTest {
-            doReturn(emptyFlow<List<String>>())
+            doReturn(emptyFlow<List<String>>().asTextContent())
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(any<Long>(), anyOrNull(), any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, localPath = "/some/empty.txt")
@@ -1524,7 +1579,7 @@ internal class TextEditorComposeViewModelTest {
         runTest {
             whenever(monitorConnectivityUseCase()).thenReturn(flowOf(false, false))
             val hangingFlow = flow<List<String>> { awaitCancellation() }
-            doReturn(hangingFlow)
+            doReturn(hangingFlow.asTextContent())
                 .whenever(getTextContentForTextEditorUseCase)
                 .invoke(any<Long>(), anyOrNull(), any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
@@ -1553,7 +1608,7 @@ internal class TextEditorComposeViewModelTest {
             flow {
                 emit(listOf("first line"))
                 awaitCancellation()
-            },
+            }.asTextContent(),
         ).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
@@ -1570,7 +1625,7 @@ internal class TextEditorComposeViewModelTest {
         val lineContent = "x".repeat(100)
         val totalLines = 2000
         val allLines = (1..totalLines).map { "$lineContent$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -1598,7 +1653,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that setViewMode without edits switches directly to View`() = runTest {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1681,7 +1736,7 @@ internal class TextEditorComposeViewModelTest {
             whenever(getNodeByIdUseCase(any(), any())).thenReturn(node)
             whenever(getNodeAccessUseCase(any())).thenReturn(AccessPermission.OWNER)
         }
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, showShare = false)
         advanceUntilIdle()
@@ -1698,7 +1753,7 @@ internal class TextEditorComposeViewModelTest {
             whenever(getNodeAccessUseCase(any())).thenReturn(AccessPermission.OWNER)
             whenever(isNodeInBackupsUseCase(any())).thenReturn(true)
         }
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, showShare = false)
         advanceUntilIdle()
@@ -1710,7 +1765,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that gradual load updates totalLineCount`() = runTest {
         val chunk1 = (1..500).map { "line$it" }
         val chunk2 = (501..1000).map { "line$it" }
-        doReturn(flowOf(chunk1, chunk2)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(chunk1, chunk2).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -1725,7 +1780,7 @@ internal class TextEditorComposeViewModelTest {
         val lineContent = "x".repeat(100)
         val totalLines = 1000
         val allLines = (1..totalLines).map { "$lineContent$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -1745,7 +1800,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that getChunkText returns empty for out of range index`() = runTest {
         val allLines = (1..100).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -1756,7 +1811,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that disposeChunkState flushes edits back to chunk data`() = runTest {
         val allLines = (1..100).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1772,7 +1827,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that disposeChunkState preserves cursor position on recreation`() = runTest {
         val allLines = (1..100).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1789,7 +1844,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that disposeChunkState sets restoreFocusChunkIndex for focused chunk`() = runTest {
         val allLines = (1..100).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1803,7 +1858,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that disposeChunkState does not set restoreFocusChunkIndex for non-focused chunk`() = runTest {
         val allLines = (1..500).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1818,7 +1873,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that consumeRestoreFocusChunkIndex clears the value`() = runTest {
         val allLines = (1..100).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1849,7 +1904,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that confirmDiscard restores content and switches to View mode`() = runTest {
         val lines = listOf("line1", "line2", "line3")
-        doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1868,7 +1923,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that setViewMode with discardChanges sets isRestoringContent to true during restore`() =
         runTest {
             val lines = listOf("line1", "line2")
-            doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             initUnderTest(
                 nodeHandle = 1L,
@@ -1890,7 +1945,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that saveFile flushes edits and saves full content`() = runTest {
         val allLines = (1..100).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         val saveResult = TextEditorSaveResult.UploadRequired(
             tempPath = "/tmp/test.txt",
@@ -1898,7 +1953,7 @@ internal class TextEditorComposeViewModelTest {
             isEditMode = true,
             fromHome = false,
         )
-        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
             .thenReturn(saveResult)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -1910,7 +1965,7 @@ internal class TextEditorComposeViewModelTest {
 
         val textCaptor = argumentCaptor<String>()
         verify(saveTextContentForTextEditorUseCase).invoke(
-            any(), textCaptor.capture(), any(), any(), any(),
+            any(), textCaptor.capture(), any(), any(), any(), any(),
         )
         val savedLines = textCaptor.firstValue.split("\n")
         assertThat(savedLines.first()).startsWith("EDITED")
@@ -1926,7 +1981,7 @@ internal class TextEditorComposeViewModelTest {
             isEditMode = false,
             fromHome = false,
         )
-        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
             .thenReturn(saveResult)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Create)
         advanceUntilIdle()
@@ -1938,7 +1993,7 @@ internal class TextEditorComposeViewModelTest {
 
         val textCaptor = argumentCaptor<String>()
         verify(saveTextContentForTextEditorUseCase).invoke(
-            any(), textCaptor.capture(), any(), any(), any(),
+            any(), textCaptor.capture(), any(), any(), any(), any(),
         )
         assertThat(textCaptor.firstValue).isEqualTo("brand new content")
     }
@@ -1946,7 +2001,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that saveFile saves when started in View mode and switched to Edit mode`() =
         runTest {
-            doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             val saveResult = TextEditorSaveResult.UploadRequired(
                 tempPath = "/tmp/edited.txt",
@@ -1954,7 +2009,7 @@ internal class TextEditorComposeViewModelTest {
                 isEditMode = true,
                 fromHome = false,
             )
-            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
                 .thenReturn(saveResult)
 
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
@@ -1964,14 +2019,14 @@ internal class TextEditorComposeViewModelTest {
             advanceUntilIdle()
 
             verify(saveTextContentForTextEditorUseCase).invoke(
-                any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(),
             )
         }
 
     @Test
     fun `test that saveFile sets closeEvent to triggered and mode to View on success`() =
         runTest {
-            doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             val saveResult = TextEditorSaveResult.UploadRequired(
                 tempPath = "/tmp/test.txt",
@@ -1979,7 +2034,7 @@ internal class TextEditorComposeViewModelTest {
                 isEditMode = true,
                 fromHome = false,
             )
-            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
                 .thenReturn(saveResult)
 
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
@@ -1996,7 +2051,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that saveFile in Edit mode queues global snackbar message`() =
         runTest {
-            doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             val saveResult = TextEditorSaveResult.UploadRequired(
                 tempPath = "/tmp/test.txt",
@@ -2004,7 +2059,7 @@ internal class TextEditorComposeViewModelTest {
                 isEditMode = true,
                 fromHome = false,
             )
-            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+            whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
                 .thenReturn(saveResult)
 
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
@@ -2020,9 +2075,9 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that saveFile failure reports through a snackbar and keeps the document`() = runTest {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
-        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
             .thenThrow(RuntimeException("disk full"))
 
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
@@ -2039,7 +2094,7 @@ internal class TextEditorComposeViewModelTest {
 
     /** Holds the save use case until [release] completes, so that a test sees the save in progress. */
     private suspend fun stubSaveWaitingFor(release: CompletableDeferred<Unit>) {
-        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
             .doSuspendableAnswer {
                 release.await()
                 TextEditorSaveResult.UploadRequired(
@@ -2078,7 +2133,7 @@ internal class TextEditorComposeViewModelTest {
         release.complete(Unit)
         advanceUntilIdle()
 
-        verify(saveTextContentForTextEditorUseCase).invoke(any(), any(), any(), any(), any())
+        verify(saveTextContentForTextEditorUseCase).invoke(any(), any(), any(), any(), any(), any())
     }
 
     @Test
@@ -2120,8 +2175,8 @@ internal class TextEditorComposeViewModelTest {
                 flow {
                     emit(listOf("stale line"))
                     throw IOException("stream died")
-                },
-                flowOf(listOf("fresh line 1", "fresh line 2")),
+                }.asTextContent(),
+                flowOf(listOf("fresh line 1", "fresh line 2")).asTextContent(),
             ).whenever(getTextContentForTextEditorUseCase)
                 .invoke(any<Long>(), anyOrNull(), any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
@@ -2139,7 +2194,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that saveFile is no-op when mode is View`() = runTest {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -2153,7 +2208,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that getChunkStartLine returns 1 for first chunk`() = runTest {
         val allLines = (1..400).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -2166,7 +2221,7 @@ internal class TextEditorComposeViewModelTest {
         val lineContent = "x".repeat(100)
         val totalLines = 1000
         val allLines = (1..totalLines).map { "$lineContent$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -2180,7 +2235,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that setFocusedEditChunk updates focusedEditChunk in uiState`() = runTest {
         val allLines = (1..400).map { "line$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -2191,7 +2246,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that consumeTransferEvent resets transfer event`() = runTest {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         val saveResult = TextEditorSaveResult.UploadRequired(
             tempPath = "/tmp/test.txt",
@@ -2199,7 +2254,7 @@ internal class TextEditorComposeViewModelTest {
             isEditMode = true,
             fromHome = false,
         )
-        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any()))
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
             .thenReturn(saveResult)
 
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
@@ -2581,7 +2636,7 @@ internal class TextEditorComposeViewModelTest {
         val lineContent = "x".repeat(100)
         val totalLines = 2000
         val allLines = (1..totalLines).map { "$lineContent$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -2600,7 +2655,7 @@ internal class TextEditorComposeViewModelTest {
         val lineContent = "x".repeat(100)
         val totalLines = 2000
         val allLines = (1..totalLines).map { "$lineContent$it" }
-        doReturn(flowOf(allLines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(allLines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -2635,7 +2690,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that handleClose emits closeEvent when Edit mode opened as Edit has no edits`() =
         runTest {
             val lines = listOf("line1")
-            doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
             advanceUntilIdle()
@@ -2649,7 +2704,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that handleClose switches to View mode when Edit mode opened as View has no edits`() =
         runTest {
             val lines = listOf("line1")
-            doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
             advanceUntilIdle()
@@ -2665,7 +2720,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that closing a read-through text file removes it from CWLO and does not save scroll state`() =
         runTest {
             val lines = listOf("line1")
-            doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             whenever(saveRecentlyUsedItemIfQualifiesUseCase(any(), any(), any(), any()))
                 .thenReturn(false)
@@ -2695,7 +2750,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that closing a not read-through text file saves scroll state`() =
         runTest {
             val lines = listOf("line1")
-            doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             whenever(saveRecentlyUsedItemIfQualifiesUseCase(any(), any(), any(), any()))
                 .thenReturn(true)
@@ -2723,7 +2778,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that closing does not persist Continue Where Left Off for an invalid node handle`() =
         runTest {
             val lines = listOf("line1")
-            doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             initUnderTest(nodeHandle = -1L, mode = TextEditorMode.View)
             advanceUntilIdle()
@@ -2742,7 +2797,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that handleClose shows discard dialog when Edit mode has edits`() = runTest {
         val lines = (1..100).map { "line$it" }
-        doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -2770,7 +2825,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that saveRecentlyUsedItem is called after content loads`() = runTest {
         whenever(getTextContentForTextEditorUseCase(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any()))
-            .thenReturn(flowOf(listOf("line1")))
+            .thenReturn(flowOf(listOf("line1")).asTextContent())
         initUnderTest(nodeHandle = 42L, fileName = "test.txt")
         advanceUntilIdle()
 
@@ -2798,7 +2853,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that previous versions are removed from recently used when content loads`() = runTest {
         whenever(getTextContentForTextEditorUseCase(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any()))
-            .thenReturn(flowOf(listOf("line1")))
+            .thenReturn(flowOf(listOf("line1")).asTextContent())
         val currentVersion = mock<TypedFileNode> { on { id } doReturn NodeId(42L) }
         val previousVersion = mock<TypedFileNode> { on { id } doReturn NodeId(10L) }
         whenever(getNodeVersionsByHandleUseCase(NodeId(42L)))
@@ -2813,7 +2868,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that scroll state is restored after content loads when saved state exists`() = runTest {
         whenever(getTextContentForTextEditorUseCase(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any()))
-            .thenReturn(flowOf((1..1000).map { "line $it" }))
+            .thenReturn(flowOf((1..1000).map { "line $it" }).asTextContent())
         whenever(getTextEditorScrollUseCase(42L)).thenReturn(
             TextEditorScroll(
                 nodeHandle = 42L,
@@ -2836,7 +2891,7 @@ internal class TextEditorComposeViewModelTest {
                     localPath = anyOrNull(),
                     chunkSizeLines = any()
                 )
-            ).thenReturn(flowOf((1..1000).map { "line $it" }))
+            ).thenReturn(flowOf((1..1000).map { "line $it" }).asTextContent())
             whenever(getTextEditorScrollUseCase(42L)).thenReturn(
                 TextEditorScroll(
                     nodeHandle = 42L,
@@ -2853,7 +2908,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that restoreScrollIndex is null when no saved state exists`() = runTest {
         whenever(getTextContentForTextEditorUseCase(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any()))
-            .thenReturn(flowOf(listOf("line1")))
+            .thenReturn(flowOf(listOf("line1")).asTextContent())
         whenever(getTextEditorScrollUseCase(any())).thenReturn(null)
         initUnderTest(nodeHandle = 42L)
         advanceUntilIdle()
@@ -2864,7 +2919,7 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that handleClose saves scroll state before closing`() = runTest {
         whenever(getTextContentForTextEditorUseCase(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any()))
-            .thenReturn(flowOf(listOf("line1")))
+            .thenReturn(flowOf(listOf("line1")).asTextContent())
         whenever(saveRecentlyUsedItemIfQualifiesUseCase(any(), any(), any(), any()))
             .thenReturn(true)
         initUnderTest(nodeHandle = 42L, mode = TextEditorMode.View)
@@ -2895,7 +2950,7 @@ internal class TextEditorComposeViewModelTest {
                     localPath = anyOrNull(),
                     chunkSizeLines = any()
                 )
-            ).thenReturn(flowOf(listOf("line1")))
+            ).thenReturn(flowOf(listOf("line1")).asTextContent())
             whenever(saveRecentlyUsedItemIfQualifiesUseCase(any(), any(), any(), any()))
                 .thenReturn(true)
             initUnderTest(nodeHandle = 42L, mode = TextEditorMode.View)
@@ -2925,7 +2980,7 @@ internal class TextEditorComposeViewModelTest {
                 messageId = messageId,
             )
             whenever(getChatFileUseCase(chatId, messageId)).thenReturn(chatFile)
-            doReturn(flowOf(listOf("hello from chat"))).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(listOf("hello from chat")).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(resolvedNode = any(), localPath = anyOrNull(), chunkSizeLines = any())
 
             initUnderTest(
@@ -3109,7 +3164,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that getText failure keeps isErrorRetryable`() = runTest {
-        doReturn(flow<List<String>> { throw IOException("unexpected end of stream") })
+        doReturn(flow<List<String>> { throw IOException("unexpected end of stream") }.asTextContent())
             .whenever(getTextContentForTextEditorUseCase).invoke(any<Long>(), anyOrNull(), any())
 
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
@@ -3238,7 +3293,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that fileName is updated when current node is renamed`() = runTest {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         val renamedNode = mock<Node> {
             on { id }.thenReturn(NodeId(1L))
@@ -3256,7 +3311,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that fileName is unchanged when a different node is renamed`() = runTest {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         val otherNode = mock<Node> {
             on { id }.thenReturn(NodeId(2L))
@@ -3274,7 +3329,7 @@ internal class TextEditorComposeViewModelTest {
 
     @Test
     fun `test that fileName is unchanged when current node update has no Name change`() = runTest {
-        doReturn(flowOf(emptyList<String>())).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(emptyList<String>()).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         val sameNode = mock<Node> {
             on { id }.thenReturn(NodeId(1L))
@@ -3296,7 +3351,7 @@ internal class TextEditorComposeViewModelTest {
             // 10 lines of 10K chars each = 100K total; with CHUNK_MAX_CHARS = 50K
             // they should split into more chunks than the line-only limit would produce
             val lines = (1..10).map { "x".repeat(10_000) }
-            doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+            doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
                 .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
             initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
             advanceUntilIdle()
@@ -3311,7 +3366,7 @@ internal class TextEditorComposeViewModelTest {
         val longLine = "a".repeat(CHUNK_MAX_CHARS * 2)
         val normalLine = "normal"
         val original = listOf(normalLine, longLine, normalLine)
-        doReturn(flowOf(original))
+        doReturn(flowOf(original).asTextContent())
             .whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
@@ -3331,7 +3386,7 @@ internal class TextEditorComposeViewModelTest {
         val original = listOf("first", longLine, "last")
         val originalText = original.joinToString("\n")
 
-        doReturn(flowOf(original)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(original).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         doReturn(TextEditorSaveResult.UploadRequired("tmp", 1L, true, false))
             .whenever(saveTextContentForTextEditorUseCase)
@@ -3341,6 +3396,7 @@ internal class TextEditorComposeViewModelTest {
                 fileName = any(),
                 mode = any(),
                 fromHome = any(),
+                encoding = any(),
             )
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit, fileName = "test.txt")
         advanceUntilIdle()
@@ -3355,6 +3411,7 @@ internal class TextEditorComposeViewModelTest {
             fileName = any(),
             mode = any(),
             fromHome = any(),
+            encoding = any(),
         )
         assertThat(textCaptor.firstValue).isEqualTo(originalText)
     }
@@ -3363,7 +3420,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that long lines are split into multiple chunks in view mode`() = runTest {
         val longLine = "c".repeat(CHUNK_MAX_CHARS + 1)
         val lines = (1..10).map { longLine }
-        doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View)
         advanceUntilIdle()
@@ -3380,7 +3437,7 @@ internal class TextEditorComposeViewModelTest {
     fun `test that edit mode splits long lines and each chunk respects char limit`() = runTest {
         val longLine = "d".repeat(CHUNK_MAX_CHARS * 2)
         val lines = listOf("short", longLine, "short2")
-        doReturn(flowOf(lines)).whenever(getTextContentForTextEditorUseCase)
+        doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
         advanceUntilIdle()
@@ -3399,3 +3456,6 @@ private val TextEditorComposeViewModel.markdownFormat: FormatState.Markdown
 
 private val TextEditorComposeViewModel.csvDocument: CsvDocumentState?
     get() = (uiState.value.formatState as? FormatState.Csv)?.document
+
+private fun Flow<List<String>>.asTextContent(encoding: TextEncoding = TextEncoding.Utf8) =
+    map { TextContentChunk(it, encoding) }

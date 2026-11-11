@@ -154,6 +154,11 @@ internal class FileSystemRepositoryImpl @Inject constructor(
         fileGateway.writeTextToPath(path, text)
     }
 
+    override suspend fun writeTextToPath(path: String, text: String, encoding: TextEncoding) =
+        withContext(ioDispatcher) {
+            fileGateway.writeTextToPath(path, text, encoding)
+        }
+
     override suspend fun saveLargeBundle(key: String, bytes: ByteArray) =
         withContext(ioDispatcher) {
             val file = cacheGateway.getCacheFile(LARGE_BUNDLE_CACHE_FOLDER, key) ?: return@withContext

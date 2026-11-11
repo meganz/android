@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.entity.texteditor.DecodedText
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.usecase.filelink.GetFileUrlByPublicLinkUseCase
 import mega.privacy.android.domain.usecase.streaming.StartStreamingServer
 import org.junit.jupiter.api.BeforeEach
@@ -47,7 +49,7 @@ internal class GetTextContentForFileLinkUseCaseTest {
         val localUrl = "http://127.0.0.1:4443/abc"
         whenever(startStreamingServer()).thenReturn(Unit)
         whenever(getFileUrlByPublicLinkUseCase(fileLink)).thenReturn(localUrl)
-        whenever(readStreamingContentUseCase(localUrl)).thenReturn("public content")
+        whenever(readStreamingContentUseCase(localUrl)).thenReturn(DecodedText("public content", TextEncoding.Utf8))
 
         val chunks = underTest(urlFileLink = fileLink).toList()
         val content = chunks.flatten().joinToString("\n")
@@ -80,7 +82,7 @@ internal class GetTextContentForFileLinkUseCaseTest {
         val localUrl = "http://127.0.0.1:4443/abc"
         whenever(startStreamingServer()).thenReturn(Unit)
         whenever(getFileUrlByPublicLinkUseCase(fileLink)).thenReturn(localUrl)
-        whenever(readStreamingContentUseCase(localUrl)).thenReturn("a\nb\nc\nd\ne")
+        whenever(readStreamingContentUseCase(localUrl)).thenReturn(DecodedText("a\nb\nc\nd\ne", TextEncoding.Utf8))
 
         val chunks = underTest(urlFileLink = fileLink, chunkSizeLines = 2).toList()
 

@@ -8,6 +8,7 @@ import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.entity.texteditor.TextEditorSaveResult
+import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.FileSystemRepository
@@ -52,6 +53,8 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
     /**
      * Save text for the given parameters.
      * @param fromHome Legacy parameter: when true (e.g. new file from Home), forwarded to upload handling. The Compose editor passes this from navigation args when applicable.
+     * @param encoding the encoding the file was read with, so that other apps read the saved file
+     *   the same way as the original. A new file is written in UTF-8 without a byte order mark.
      * @return [TextEditorSaveResult]. Throws on error; caller (e.g. ViewModel) should catch and map to UI state.
      */
     suspend operator fun invoke(
@@ -60,6 +63,7 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
         fileName: String,
         mode: TextEditorMode,
         fromHome: Boolean = false,
+        encoding: TextEncoding = TextEncoding.Utf8,
     ): TextEditorSaveResult = withContext(ioDispatcher) {
         val parentHandle = resolveParentHandle(nodeHandle, mode)
             ?: throw IllegalStateException("Could not resolve parent handle")
@@ -85,7 +89,7 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
                     ?: throw IllegalStateException("Cannot get temp file")
             }
         }
-        fileSystemRepository.writeTextToPath(tempFile.absolutePath, text)
+        fileSystemRepository.writeTextToPath(tempFile.absolutePath, text, encoding)
         TextEditorSaveResult.UploadRequired(
             tempPath = tempFile.absolutePath,
             parentHandle = parentHandle,

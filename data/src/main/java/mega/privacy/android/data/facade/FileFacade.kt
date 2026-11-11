@@ -230,6 +230,16 @@ internal class FileFacade @Inject constructor(
         File(path).writeText(text)
     }
 
+    // U+FEFF encoded in the charset of the file is the byte order mark of that charset. The
+    // writer encodes the text in buffer-sized parts, so that a large file is not copied into
+    // one more string or byte array.
+    override suspend fun writeTextToPath(path: String, text: String, encoding: TextEncoding) {
+        File(path).bufferedWriter(charset(encoding.charsetName)).use { out ->
+            if (encoding.bomLength > 0) out.write(BYTE_ORDER_MARK)
+            out.write(text)
+        }
+    }
+
     override suspend fun readBytesFromPath(path: String): ByteArray? =
         File(path).takeIf { it.exists() }?.readBytes()
 
@@ -2085,6 +2095,7 @@ internal class FileFacade @Inject constructor(
         private var isDirectQuerySupported: Boolean? = null
 
         const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+        const val BYTE_ORDER_MARK = "\uFEFF"
         const val MODE_WRITE = "w"
         const val MODE_WRITE_TRUNCATE = "wt"
         const val DOWNLOAD_DIR = "MEGA Downloads"

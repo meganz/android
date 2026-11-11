@@ -178,6 +178,16 @@ interface FileSystemRepository {
     suspend fun writeTextToPath(path: String, text: String)
 
     /**
+     * Write text to a file at the given path in [encoding]. Overwrites if the file exists.
+     *
+     * @param path Absolute path to the file.
+     * @param text Content to write.
+     * @param encoding The charset to write; a byte order mark is written first when
+     *   [TextEncoding.bomLength] is not 0, so that a file read with a mark keeps it.
+     */
+    suspend fun writeTextToPath(path: String, text: String, encoding: TextEncoding)
+
+    /**
      * Persist a large transient bundle's bytes under [key]. Overwrites any existing entry.
      */
     suspend fun saveLargeBundle(key: String, bytes: ByteArray)

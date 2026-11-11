@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.texteditor.DecodedText
 import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.usecase.node.GetFolderLinkNodeContentUriUseCase
@@ -56,7 +57,7 @@ internal class GetTextContentForFolderLinkUseCaseTest {
         val url = "http://127.0.0.1:4443/abc"
         whenever(getFolderLinkNodeContentUriUseCase(node))
             .thenReturn(NodeContentUri.RemoteContentUri(url, shouldStopHttpSever = true))
-        whenever(readStreamingContentUseCase(url)).thenReturn("folder content")
+        whenever(readStreamingContentUseCase(url)).thenReturn(DecodedText("folder content", TextEncoding.Utf8))
 
         val chunks = underTest(node = node).toList()
         val content = chunks.flatten().joinToString("\n")
@@ -71,7 +72,7 @@ internal class GetTextContentForFolderLinkUseCaseTest {
         val url = "http://127.0.0.1:4443/abc"
         whenever(getFolderLinkNodeContentUriUseCase(node))
             .thenReturn(NodeContentUri.RemoteContentUri(url, shouldStopHttpSever = true))
-        whenever(readStreamingContentUseCase(url)).thenReturn("a\nb\nc\nd\ne")
+        whenever(readStreamingContentUseCase(url)).thenReturn(DecodedText("a\nb\nc\nd\ne", TextEncoding.Utf8))
 
         val chunks = underTest(node = node, chunkSizeLines = 2).toList()
 

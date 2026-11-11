@@ -81,13 +81,19 @@ class DetectTextEncodingUseCase @Inject constructor() {
         return prefix.withIndex().all { (index, value) -> (this[index].toInt() and 0xFF) == value }
     }
 
-    private companion object {
+    companion object {
+        /**
+         * The number of bytes from the start of a file to pass as the sample, so that every
+         * reader finds the same encoding for the same file.
+         */
+        const val SAMPLE_BYTES = 8192
+
         /**
          * Text that is not UTF-8 is most often Chinese text from Windows. GB18030 also decodes GBK
          * and GB2312, and it maps every byte sequence to a character rather than failing.
          */
-        val REGIONAL_FALLBACK = TextEncoding("GB18030", 0)
+        private val REGIONAL_FALLBACK = TextEncoding("GB18030", 0)
 
-        const val UTF16_ZERO_SHARE = 0.5
+        private const val UTF16_ZERO_SHARE = 0.5
     }
 }
