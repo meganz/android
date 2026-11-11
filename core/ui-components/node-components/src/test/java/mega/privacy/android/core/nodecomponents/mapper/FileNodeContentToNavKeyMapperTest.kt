@@ -784,6 +784,25 @@ class FileNodeContentToNavKeyMapperTest {
     }
 
     @Test
+    fun `test that RemoteZipFile content maps to ZipBrowserNavKey`() {
+        val fileNode = createMockFileNode(
+            id = 889L,
+            name = "a.zip",
+            fileTypeInfo = ZipFileTypeInfo("application/zip", "zip")
+        )
+
+        val result = underTest(
+            content = FileNodeContent.RemoteZipFile("/cache/remote/a.zip", "a.zip"),
+            fileNode = fileNode,
+            nodeSourceData = NodeSourceData.Default(NodeSourceType.CLOUD_DRIVE)
+        )
+
+        assertThat(result).isEqualTo(
+            ZipBrowserNavKey(zipFilePath = "/cache/remote/a.zip", archiveName = "a.zip")
+        )
+    }
+
+    @Test
     fun `test that LocalZipFile content maps to ZipBrowserNavKey when the revamp is enabled`() {
         val zipFile = File("/path/to/archive.zip")
         val fileNode = createMockFileNode(

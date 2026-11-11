@@ -110,6 +110,10 @@ data class NodeAttachmentUiMessage(
                         is FileNodeContent.UrlContent -> {
                             Timber.i("FileNodeContent.UrlContent is not handled in NodeAttachmentUiMessage")
                         }
+
+                        is FileNodeContent.RemoteZipFile -> {
+                            Timber.i("FileNodeContent.RemoteZipFile is not handled in NodeAttachmentUiMessage")
+                        }
                     }
                 }.onFailure {
                     Timber.e(it, "Failed to handle file node")

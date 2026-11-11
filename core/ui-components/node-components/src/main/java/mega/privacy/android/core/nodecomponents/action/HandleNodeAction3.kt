@@ -38,7 +38,7 @@ fun HandleNodeAction3(
     val nodeActionsViewModel: NodeActionHandlerViewModel = hiltViewModel()
     BaseHandleNodeAction(
         typedFileNode = typedFileNode,
-        isLinkNode = nodeSourceData.isPublicLinkSource(),
+        nodeSourceData = nodeSourceData,
         showSnackbar = { message ->
             coroutineScope.launch {
                 snackBarHostState?.showAutoDurationSnackbar(message)

@@ -140,6 +140,11 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
                 LegacyZipBrowserNavKey(zipFilePath = content.localFile.absolutePath)
             }
 
+            is FileNodeContent.RemoteZipFile -> ZipBrowserNavKey(
+                zipFilePath = content.archivePath,
+                archiveName = content.archiveName,
+            )
+
             is FileNodeContent.ImageForChat, is FileNodeContent.Other, is FileNodeContent.UrlContent -> {
                 null
             }

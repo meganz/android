@@ -8,6 +8,7 @@ import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMappe
 import mega.privacy.android.core.nodecomponents.mapper.NodeSourceTypeToViewTypeMapper
 import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourceUiPolicyRegistry
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.TextFileTypeInfo
 import mega.privacy.android.domain.entity.ZipFileTypeInfo
@@ -19,7 +20,10 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.entity.zipbrowser.RemoteZipArchiveSource
+import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
 import mega.privacy.android.domain.usecase.node.GetFileNodeContentForFileNodeUseCase
+import mega.privacy.android.domain.usecase.zipbrowser.PrepareRemoteZipArchiveUseCase
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.LegacyZipBrowserNavKey
 import mega.privacy.android.navigation.destination.ZipBrowserNavKey
@@ -27,13 +31,18 @@ import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -43,6 +52,7 @@ class NodeActionHandlerViewModelTest {
     private val getFileNodeContentForFileNodeUseCase = mock<GetFileNodeContentForFileNodeUseCase>()
     private val nodeContentUriIntentMapper = mock<NodeContentUriIntentMapper>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val prepareRemoteZipArchiveUseCase = mock<PrepareRemoteZipArchiveUseCase>()
 
     @BeforeEach
     fun setUp() {
@@ -50,6 +60,7 @@ class NodeActionHandlerViewModelTest {
             getFileNodeContentForFileNodeUseCase,
             nodeContentUriIntentMapper,
             getFeatureFlagValueUseCase,
+            prepareRemoteZipArchiveUseCase,
         )
         viewModel = createViewModel()
     }
@@ -61,6 +72,7 @@ class NodeActionHandlerViewModelTest {
             NodeSourceTypeToViewTypeMapper(builtInNodeSourceUiPolicyRegistry())
         ),
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+        prepareRemoteZipArchiveUseCase = prepareRemoteZipArchiveUseCase,
     )
 
     @Test
@@ -172,6 +184,179 @@ class NodeActionHandlerViewModelTest {
         isMediaQueueAvailable = true,
         imageNodeIds = null,
     )
+
+    @Test
+    fun `test that prepareRemoteZip returns the prepared archive when streaming is enabled`() =
+        runTest {
+            enableFlags(revamp = true, streaming = true)
+            val node = zipNode()
+            whenever(prepareRemoteZipArchiveUseCase(any())).thenReturn("/cache/remote/a.zip")
+
+            val result = viewModel.prepareRemoteZip(node, cloudDrive)
+
+            assertThat(result).isEqualTo(
+                RemoteZipPreparation.Ready(
+                    FileNodeContent.RemoteZipFile("/cache/remote/a.zip", "a.zip")
+                )
+            )
+            verify(prepareRemoteZipArchiveUseCase).invoke(
+                RemoteZipArchiveSource(NodeId(7), false, "a.zip", 1_000L, 1_700_000_000_000L)
+            )
+        }
+
+    @Test
+    fun `test that prepareRemoteZip marks the node as a folder link node when the source is a folder link`() =
+        runTest {
+            enableFlags(revamp = true, streaming = true)
+            whenever(prepareRemoteZipArchiveUseCase(any())).thenReturn("/cache/remote/a.zip")
+
+            viewModel.prepareRemoteZip(zipNode(), NodeSourceData.FolderLink())
+
+            verify(prepareRemoteZipArchiveUseCase).invoke(argThat { isFolderLinkNode })
+        }
+
+    @Test
+    fun `test that prepareRemoteZip returns Download when the source is a file link`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+
+        assertThat(
+            viewModel.prepareRemoteZip(zipNode(), NodeSourceData.FileLink("https://mega.nz/file/a"))
+        ).isEqualTo(RemoteZipPreparation.Download)
+        verifyNoInteractions(prepareRemoteZipArchiveUseCase)
+    }
+
+    @Test
+    fun `test that prepareRemoteZip returns Download when streaming is disabled`() = runTest {
+        enableFlags(revamp = true, streaming = false)
+
+        assertThat(viewModel.prepareRemoteZip(zipNode(), cloudDrive))
+            .isEqualTo(RemoteZipPreparation.Download)
+        verifyNoInteractions(prepareRemoteZipArchiveUseCase)
+    }
+
+    @Test
+    fun `test that prepareRemoteZip returns Download when the revamp is disabled`() = runTest {
+        enableFlags(revamp = false, streaming = true)
+
+        assertThat(viewModel.prepareRemoteZip(zipNode(), cloudDrive))
+            .isEqualTo(RemoteZipPreparation.Download)
+        verifyNoInteractions(prepareRemoteZipArchiveUseCase)
+    }
+
+    @Test
+    fun `test that prepareRemoteZip returns Download when the cloud read fails`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+        whenever(prepareRemoteZipArchiveUseCase(any()))
+            .thenAnswer { throw ZipArchiveException.RemoteReadFailed() }
+
+        assertThat(viewModel.prepareRemoteZip(zipNode(), cloudDrive))
+            .isEqualTo(RemoteZipPreparation.Download)
+    }
+
+    @Test
+    fun `test that prepareRemoteZip returns Download when preparing fails for an unknown reason`() =
+        runTest {
+            enableFlags(revamp = true, streaming = true)
+            whenever(prepareRemoteZipArchiveUseCase(any())).thenThrow(RuntimeException("no link"))
+
+            assertThat(viewModel.prepareRemoteZip(zipNode(), cloudDrive))
+                .isEqualTo(RemoteZipPreparation.Download)
+        }
+
+    @Test
+    fun `test that prepareRemoteZip returns Failed when the zip file is corrupted`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+        val cause = ZipArchiveException.Corrupted()
+        whenever(prepareRemoteZipArchiveUseCase(any())).thenAnswer { throw cause }
+
+        assertThat(viewModel.prepareRemoteZip(zipNode(), cloudDrive))
+            .isEqualTo(RemoteZipPreparation.Failed(cause))
+    }
+
+    @Test
+    fun `test that prepareRemoteZip returns Failed when the storage is insufficient`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+        val cause = ZipArchiveException.InsufficientStorage(
+            requiredBytes = 2_000L,
+            availableBytes = 1_000L,
+        )
+        whenever(prepareRemoteZipArchiveUseCase(any())).thenAnswer { throw cause }
+
+        assertThat(viewModel.prepareRemoteZip(zipNode(), cloudDrive))
+            .isEqualTo(RemoteZipPreparation.Failed(cause))
+    }
+
+    @Test
+    fun `test that prepareRemoteZip returns Download for a file that is not a zip`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+        val pdf = mock<TypedFileNode> { on { type } doReturn PdfFileTypeInfo }
+
+        assertThat(viewModel.prepareRemoteZip(pdf, cloudDrive))
+            .isEqualTo(RemoteZipPreparation.Download)
+        verifyNoInteractions(prepareRemoteZipArchiveUseCase)
+    }
+
+    @Test
+    fun `test that prepareRemoteZip rethrows cancellation`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+        whenever(prepareRemoteZipArchiveUseCase(any())).thenAnswer { throw CancellationException() }
+
+        assertThrows<CancellationException> {
+            viewModel.prepareRemoteZip(zipNode(), cloudDrive)
+        }
+    }
+
+    @Test
+    fun `test that isPreparingRemoteZip is true only while prepareRemoteZip runs`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+        var preparingDuringCall = false
+        whenever(prepareRemoteZipArchiveUseCase(any())).thenAnswer {
+            preparingDuringCall = viewModel.isPreparingRemoteZip.value
+            "/cache/remote/a.zip"
+        }
+
+        viewModel.prepareRemoteZip(zipNode(), cloudDrive)
+
+        assertThat(preparingDuringCall).isTrue()
+        assertThat(viewModel.isPreparingRemoteZip.value).isFalse()
+    }
+
+    @Test
+    fun `test that isPreparingRemoteZip is false when prepareRemoteZip fails`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+        whenever(prepareRemoteZipArchiveUseCase(any())).thenThrow(RuntimeException("no link"))
+
+        viewModel.prepareRemoteZip(zipNode(), cloudDrive)
+
+        assertThat(viewModel.isPreparingRemoteZip.value).isFalse()
+    }
+
+    @Test
+    fun `test that isPreparingRemoteZip is false when prepareRemoteZip is cancelled`() = runTest {
+        enableFlags(revamp = true, streaming = true)
+        whenever(prepareRemoteZipArchiveUseCase(any())).thenAnswer { throw CancellationException() }
+
+        assertThrows<CancellationException> {
+            viewModel.prepareRemoteZip(zipNode(), cloudDrive)
+        }
+
+        assertThat(viewModel.isPreparingRemoteZip.value).isFalse()
+    }
+
+    private val cloudDrive = NodeSourceData.Default(NodeSourceType.CLOUD_DRIVE)
+
+    private fun zipNode() = mock<TypedFileNode> {
+        on { id } doReturn NodeId(7)
+        on { name } doReturn "a.zip"
+        on { size } doReturn 1_000L
+        on { modificationTime } doReturn 1_700_000_000L
+        on { type } doReturn ZipFileTypeInfo(mimeType = "application/zip", extension = "zip")
+    }
+
+    private suspend fun enableFlags(revamp: Boolean, streaming: Boolean) {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp)).thenReturn(revamp)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserStreaming)).thenReturn(streaming)
+    }
 
     private fun createMockZipNode(): TypedFileNode = mock {
         whenever(it.id).thenReturn(NodeId(2L))

@@ -59,6 +59,7 @@ class ChatFileNavKeyMapper @Inject constructor(
 
             FileNodeContent.ImageForNode,
             is FileNodeContent.UrlContent,
+            is FileNodeContent.RemoteZipFile,
             is FileNodeContent.Other,
                 -> null
         }

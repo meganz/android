@@ -56,4 +56,12 @@ sealed interface FileNodeContent {
      * Local Zip file
      */
     class LocalZipFile(override val localFile: File) : Other(localFile)
+
+    /**
+     * A cloud zip file that is browsed without a download
+     *
+     * @property archivePath the path of the local sparse copy that is filled on demand
+     * @property archiveName the name of the cloud node, shown as the browser title
+     */
+    data class RemoteZipFile(val archivePath: String, val archiveName: String) : FileNodeContent
 }

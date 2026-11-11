@@ -113,6 +113,9 @@ class ChatFileNavKeyMapperTest {
     private fun contentWithoutViewer() = listOf(
         Arguments.of(FileNodeContent.ImageForNode),
         Arguments.of(FileNodeContent.UrlContent(remoteContent, null)),
+        Arguments.of(
+            FileNodeContent.RemoteZipFile(archivePath = "/archive.zip", archiveName = "archive.zip")
+        ),
         Arguments.of(FileNodeContent.Other(null)),
     )
 
