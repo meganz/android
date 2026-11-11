@@ -56,8 +56,25 @@ class CallMessageRowScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
+    fun CallMessageRowGroupCallEndedWithDuration() {
+        Row(
+            message = callEnded(ChatMessageTermCode.ENDED, duration = 3725.seconds),
+            isOneToOneChat = false,
+        )
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
     fun CallMessageRowMissedCall() {
         Row(message = callEnded(ChatMessageTermCode.NO_ANSWER))
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun CallMessageRowNotAnsweredCall() {
+        Row(message = callEnded(ChatMessageTermCode.NO_ANSWER, isMine = true))
     }
 
     @PreviewTest
@@ -90,20 +107,6 @@ class CallMessageRowScreenshotTest {
                     reactions = persistentListOf(),
                 ),
                 isOneToOneChat = isOneToOneChat,
-                texts = CallMessageTexts(
-                    callStarted = "Call started",
-                    callEndedTemplate = "Call ended. Duration: %1\$s",
-                    groupCallEndedTemplate = "Group call ended. Duration: %1\$s",
-                    groupCallEnded = "Group call ended",
-                    callRejected = "Call was rejected",
-                    callNotAnswered = "Call was not answered",
-                    callMissed = "Missed call",
-                    callFailed = "Call failed",
-                    callCancelled = "Call was cancelled",
-                    hours = { if (it == 1) "1 hour" else "$it hours" },
-                    minutes = { if (it == 1) "1 minute" else "$it minutes" },
-                    seconds = { if (it == 1) "1 second" else "$it seconds" },
-                ),
                 isSelectMode = false,
                 callbacks = ChatMessageRowCallbacks(
                     onLongClick = {},

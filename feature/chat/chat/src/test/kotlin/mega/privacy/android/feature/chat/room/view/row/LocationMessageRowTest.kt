@@ -30,6 +30,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import mega.privacy.android.shared.resources.R as sharedR
 
 @RunWith(AndroidJUnit4::class)
 class LocationMessageRowTest {
@@ -78,7 +79,7 @@ class LocationMessageRowTest {
         clickMessage()
 
         assertThat(snackbarHostState.currentSnackbarData?.visuals?.message)
-            .isEqualTo(NO_LOCATION_APP_TEXT)
+            .isEqualTo(composeRule.activity.getString(sharedR.string.intent_not_available_location))
     }
 
     @Test
@@ -166,7 +167,6 @@ class LocationMessageRowTest {
                             onReactionLongClick = { _, _ -> },
                             onMoreReactionsClick = {},
                         ),
-                        noLocationAppText = NO_LOCATION_APP_TEXT,
                     )
                 }
             }
@@ -197,8 +197,4 @@ class LocationMessageRowTest {
         ),
         isEdited = false,
     )
-
-    private companion object {
-        const val NO_LOCATION_APP_TEXT = "No app"
-    }
 }

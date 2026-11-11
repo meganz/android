@@ -4648,6 +4648,45 @@
     <string name="chat_composer_record_voice_clip_content_description">Record voice clip</string>
     <!-- Chat room message composer: accessibility label of the smiley button in the text field that shows or hides the emoji keyboard -->
     <string name="chat_composer_emoji_content_description">Emoji</string>
+    <!-- Chat room: message in the chat history when a call starts in the chat -->
+    <string name="call_started_messages">Call started</string>
+    <!-- Chat room: message in the chat history of a one-to-one chat when a call ends. %1$s is the duration of the call, for example “1 hour, 5 minutes, 2 seconds” -->
+    <string name="non_format_call_ended_message">Call ended. Duration: %1$s</string>
+    <!-- Chat room: message in the chat history of a group chat or a meeting when a call ends. %1$s is the duration of the call, for example “1 hour, 5 minutes, 2 seconds” -->
+    <string name="non_format_group_call_ended_message">Group call ended. Duration: %1$s</string>
+    <!-- Chat room: message in the chat history of a group chat or a meeting when a call ends and the duration of the call is not known -->
+    <string name="non_format_group_call_ended_no_duration_message">Group call ended</string>
+    <!-- Chat room: message in the chat history when the other participant rejects a call -->
+    <string name="non_format_call_rejected_messages">Call was rejected</string>
+    <!-- Chat room: message in the chat history when nobody answers a call that the current user started -->
+    <string name="non_format_call_not_answered_messages">Call was not answered</string>
+    <!-- Chat room: message in the chat history when the current user does not answer a call from another participant -->
+    <string name="non_format_call_missed_messages">Missed call</string>
+    <!-- Chat room: message in the chat history when a call fails because of an error -->
+    <string name="non_format_call_failed_messages">Call failed</string>
+    <!-- Chat room: message in the chat history when the current user cancels a call before somebody answers it -->
+    <string name="non_format_call_cancelled_messages">Call was cancelled</string>
+    <!-- Chat room: hours part of the duration of a call in the call ended message. %1$d is the number of hours. The app joins the parts with a comma, for example “1 hour, 5 minutes, 2 seconds” -->
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <!-- Chat room: minutes part of the duration of a call in the call ended message. %1$d is the number of minutes. The app joins the parts with a comma, for example “1 hour, 5 minutes, 2 seconds” -->
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- Chat room: seconds part of the duration of a call in the call ended message. %1$d is the number of seconds. The app joins the parts with a comma, for example “1 hour, 5 minutes, 2 seconds” -->
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <!-- Chat room: text below the message in the chat history that tells that a participant turned on encryption key rotation. It tells what encryption key rotation changes. -->
+    <string name="subtitle_chat_message_enabled_ERK">Encryption key rotation is slightly more secure, but does not allow you to create a chat link and new participants will not see past messages.</string>
+    <!-- Chat room: message in the chat history when a participant updates the scheduled meeting of the chat. %1$s is the name of the participant who updated it -->
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s updated the meeting</string>
+    <!-- Chat room: snackbar text shown when the user taps a location message and no app on the device can open the location -->
+    <string name="intent_not_available_location">There are no apps available on your device to open this location</string>
     <!-- Title of the error state shown in place of a folder's contents when the first page of the folder could not be loaded -->
     <string name="node_list_load_error_title">Couldn’t load this folder</string>
     <!-- Message shown at the end of a folder's list when the next page of items could not be loaded. A "Try again" button is next to it -->

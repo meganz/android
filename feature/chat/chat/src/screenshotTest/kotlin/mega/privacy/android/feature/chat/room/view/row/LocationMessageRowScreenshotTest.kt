@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.res.stringResource
 import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
@@ -15,11 +16,13 @@ import com.android.tools.screenshot.PreviewTest
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.test.weblate.WeblateSnackbarScreenshot
 import mega.privacy.android.domain.entity.chat.ChatGeolocation
 import mega.privacy.android.domain.entity.chat.ChatMessageStatus
 import mega.privacy.android.domain.entity.chat.messages.meta.LocationMessage
 import mega.privacy.android.feature.chat.room.model.ChatMessageItem
 import mega.privacy.android.feature.chat.room.model.ChatSenderAvatar
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Screenshot tests for the row of a chat room location message.
@@ -41,6 +44,23 @@ class LocationMessageRowScreenshotTest {
     @Composable
     fun LocationMessageRowMineEditedWithoutMap() {
         Row(isMine = true, withMap = false, isEdited = true)
+    }
+
+    /**
+     * The snackbar animates in from the snackbar host, so [WeblateSnackbarScreenshot] pins it over
+     * the row to give translators the message in context.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun LocationMessageRowNoLocationAppSnackbar() {
+        AndroidThemeForPreviews {
+            WeblateSnackbarScreenshot(
+                snackbarText = stringResource(sharedR.string.intent_not_available_location),
+            ) {
+                Row(isMine = false, withMap = true, isEdited = false)
+            }
+        }
     }
 
     @Composable
@@ -89,7 +109,6 @@ class LocationMessageRowScreenshotTest {
                         onReactionLongClick = { _, _ -> },
                         onMoreReactionsClick = {},
                     ),
-                    noLocationAppText = "No app",
                 )
             }
         }

@@ -1,14 +1,15 @@
 package mega.privacy.android.feature.chat.room.view.row
 
 import androidx.activity.ComponentActivity
+import androidx.annotation.PluralsRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
+import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.domain.entity.chat.ChatMessageStatus
 import mega.privacy.android.domain.entity.chat.ChatMessageTermCode
 import mega.privacy.android.domain.entity.chat.messages.management.CallEndedMessage
@@ -26,6 +27,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import mega.privacy.android.shared.resources.R as sharedR
 
 @RunWith(AndroidJUnit4::class)
 class CallMessageRowTest {
@@ -41,7 +43,6 @@ class CallMessageRowTest {
                     reactions = persistentListOf(),
                 ),
                 isOneToOneChat = isOneToOneChat,
-                texts = texts,
                 isSelectMode = false,
                 callbacks = ChatMessageRowCallbacks(
                     onLongClick = {},
@@ -73,28 +74,35 @@ class CallMessageRowTest {
             )
         )
 
-        composeRule.onNodeWithText("Call started").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.call_started_messages).assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows every part of the duration when a one-to-one call ends`() {
         setRow(callEnded(ChatMessageTermCode.ENDED, duration = 1.hours + 2.minutes + 3.seconds))
 
-        composeRule.onNodeWithText("Call ended after 1 h, 2 min, 3 s").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            sharedR.string.non_format_call_ended_message,
+            duration(hours = 1, minutes = 2, seconds = 3),
+        ).assertIsDisplayed()
     }
 
     @Test
     fun `test that the row does not show the parts of the duration that are zero when a call ends`() {
         setRow(callEnded(ChatMessageTermCode.ENDED, duration = 1.hours + 3.seconds))
 
-        composeRule.onNodeWithText("Call ended after 1 h, 3 s").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            sharedR.string.non_format_call_ended_message,
+            duration(hours = 1, seconds = 3),
+        ).assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows zero seconds when a one-to-one call ends without a duration`() {
         setRow(callEnded(ChatMessageTermCode.ENDED, duration = Duration.ZERO))
 
-        composeRule.onNodeWithText("Call ended after 0 s").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.non_format_call_ended_message, duration())
+            .assertIsDisplayed()
     }
 
     @Test
@@ -104,56 +112,66 @@ class CallMessageRowTest {
             isOneToOneChat = false,
         )
 
-        composeRule.onNodeWithText("Group call ended after 5 min").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            sharedR.string.non_format_group_call_ended_message,
+            duration(minutes = 5),
+        ).assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows the group call ended text when a group call ends without a duration`() {
         setRow(callEnded(ChatMessageTermCode.ENDED, duration = Duration.ZERO), isOneToOneChat = false)
 
-        composeRule.onNodeWithText("Group call ended").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.non_format_group_call_ended_no_duration_message)
+            .assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows the rejected text when the call is rejected`() {
         setRow(callEnded(ChatMessageTermCode.REJECTED))
 
-        composeRule.onNodeWithText("Call was rejected").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.non_format_call_rejected_messages)
+            .assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows the not answered text when nobody answers a call of the current user`() {
         setRow(callEnded(ChatMessageTermCode.NO_ANSWER, isMine = true))
 
-        composeRule.onNodeWithText("Call was not answered").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.non_format_call_not_answered_messages)
+            .assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows the missed text when the current user does not answer a call`() {
         setRow(callEnded(ChatMessageTermCode.NO_ANSWER, isMine = false))
 
-        composeRule.onNodeWithText("Missed call").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.non_format_call_missed_messages)
+            .assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows the failed text when the call fails`() {
         setRow(callEnded(ChatMessageTermCode.FAILED))
 
-        composeRule.onNodeWithText("Call failed").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.non_format_call_failed_messages)
+            .assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows the cancelled text when the current user cancels the call`() {
         setRow(callEnded(ChatMessageTermCode.CANCELLED, isMine = true))
 
-        composeRule.onNodeWithText("Call was cancelled").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.non_format_call_cancelled_messages)
+            .assertIsDisplayed()
     }
 
     @Test
     fun `test that the row shows the missed text when another user cancels the call`() {
         setRow(callEnded(ChatMessageTermCode.CANCELLED, isMine = false))
 
-        composeRule.onNodeWithText("Missed call").assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.non_format_call_missed_messages)
+            .assertIsDisplayed()
     }
 
     @Test
@@ -251,7 +269,7 @@ class CallMessageRowTest {
     }
 
     private fun iconOf(message: ManagementMessage, isOneToOneChat: Boolean = true): ImageVector? =
-        callMessageContent(message, isOneToOneChat, texts)?.icon
+        callMessageContent(message, isOneToOneChat)?.icon
 
     private fun callEnded(
         termCode: ChatMessageTermCode,
@@ -272,18 +290,17 @@ class CallMessageRowTest {
         duration = duration,
     )
 
-    private val texts = CallMessageTexts(
-        callStarted = "Call started",
-        callEndedTemplate = "Call ended after %1\$s",
-        groupCallEndedTemplate = "Group call ended after %1\$s",
-        groupCallEnded = "Group call ended",
-        callRejected = "Call was rejected",
-        callNotAnswered = "Call was not answered",
-        callMissed = "Missed call",
-        callFailed = "Call failed",
-        callCancelled = "Call was cancelled",
-        hours = { "$it h" },
-        minutes = { "$it min" },
-        seconds = { "$it s" },
-    )
+    private fun duration(hours: Int = 0, minutes: Int = 0, seconds: Int = 0): String =
+        listOfNotNull(
+            sharedR.plurals.non_format_plural_call_ended_messages_hours.takeIf { hours > 0 }
+                ?.let { quantityString(it, hours) },
+            sharedR.plurals.non_format_plural_call_ended_messages_minutes.takeIf { minutes > 0 }
+                ?.let { quantityString(it, minutes) },
+            sharedR.plurals.non_format_plural_call_ended_messages_seconds
+                .takeIf { seconds > 0 || (hours == 0 && minutes == 0) }
+                ?.let { quantityString(it, seconds) },
+        ).joinToString(separator = ", ")
+
+    private fun quantityString(@PluralsRes id: Int, count: Int): String =
+        composeRule.activity.resources.getQuantityString(id, count, count)
 }

@@ -36,8 +36,6 @@ class ChatSettingMessageRowTest {
                     reactions = persistentListOf(),
                 ),
                 ownerName = ownerName,
-                privateModeDescription = PRIVATE_MODE_DESCRIPTION,
-                scheduledMeetingUpdatedTemplate = SCHEDULED_MEETING_UPDATED_TEMPLATE,
                 isSelectMode = false,
                 callbacks = ChatMessageRowCallbacks(
                     onLongClick = {},
@@ -72,8 +70,11 @@ class ChatSettingMessageRowTest {
             sharedR.string.message_set_chat_private,
             OWNER,
         )
+        val privateModeDescription = composeRule.activity.getString(
+            sharedR.string.subtitle_chat_message_enabled_ERK
+        )
 
-        composeRule.onNodeWithText("$privateModeText\n\n$PRIVATE_MODE_DESCRIPTION")
+        composeRule.onNodeWithText("$privateModeText\n\n$privateModeDescription")
             .assertIsDisplayed()
     }
 
@@ -156,7 +157,10 @@ class ChatSettingMessageRowTest {
             )
         )
 
-        composeRule.onNodeWithText("$OWNER updated the meeting").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            sharedR.string.non_format_chat_chat_room_message_updated_scheduled_meeting,
+            OWNER,
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -214,8 +218,6 @@ class ChatSettingMessageRowTest {
 
     private companion object {
         const val OWNER = "Ann"
-        const val PRIVATE_MODE_DESCRIPTION = "New participants will not see past messages."
-        const val SCHEDULED_MEETING_UPDATED_TEMPLATE = "%1\$s updated the meeting"
         const val SECONDS_IN_HOUR = 60L * 60L
         const val SECONDS_IN_DAY = SECONDS_IN_HOUR * 24L
         const val SECONDS_IN_WEEK = SECONDS_IN_DAY * 7L

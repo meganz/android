@@ -81,10 +81,6 @@ class ChatSettingMessageRowScreenshotTest {
                     reactions = persistentListOf(),
                 ),
                 ownerName = "Ann Smith",
-                privateModeDescription = "Encryption key rotation is slightly more secure, " +
-                        "but does not allow you to create a chat link and new participants " +
-                        "will not see past messages.",
-                scheduledMeetingUpdatedTemplate = "%1\$s updated the meeting",
                 isSelectMode = false,
                 callbacks = ChatMessageRowCallbacks(
                     onLongClick = {},

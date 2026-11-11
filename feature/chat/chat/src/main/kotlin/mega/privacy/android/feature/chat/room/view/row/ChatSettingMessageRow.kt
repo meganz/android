@@ -25,10 +25,6 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param item The message of the row.
  * @param ownerName The full name of the user who changed the setting, that is the sender of the
  * message. Null if the name is not known.
- * @param privateModeDescription Text that tells what private mode changes. The row shows it
- * below the private mode message.
- * @param scheduledMeetingUpdatedTemplate Text for an update of the scheduled meeting, with a
- * `%1$s` placeholder for the name of the user who updated it.
  * @param isSelectMode True if the chat room is in select mode.
  * @param callbacks The actions of the row.
  * @param modifier [Modifier]
@@ -37,8 +33,6 @@ import mega.privacy.android.shared.resources.R as sharedR
 fun ChatSettingMessageRow(
     item: ChatMessageItem.ManagementMessageItem,
     ownerName: String?,
-    privateModeDescription: String,
-    scheduledMeetingUpdatedTemplate: String,
     isSelectMode: Boolean,
     callbacks: ChatMessageRowCallbacks,
     modifier: Modifier = Modifier,
@@ -47,13 +41,15 @@ fun ChatSettingMessageRow(
     val (template, arguments) = when (val message = item.message) {
         is PrivateModeSetMessage ->
             "${stringResource(sharedR.string.message_set_chat_private)}\n\n%2\$s" to
-                    listOf(owner, privateModeDescription)
+                    listOf(owner, stringResource(sharedR.string.subtitle_chat_message_enabled_ERK))
 
         is RetentionTimeUpdatedMessage -> retentionTimeText(message.retentionTime)?.let {
             stringResource(sharedR.string.retention_history_changed_by) to listOf(owner, it)
         } ?: (stringResource(sharedR.string.retention_history_disabled) to listOf(owner))
 
-        is ScheduledMeetingUpdatedMessage -> scheduledMeetingUpdatedTemplate to listOf(owner)
+        is ScheduledMeetingUpdatedMessage -> stringResource(
+            sharedR.string.non_format_chat_chat_room_message_updated_scheduled_meeting
+        ) to listOf(owner)
         else -> return
     }
     ManagementMessageRowFrame(
@@ -121,8 +117,6 @@ private fun ChatSettingMessageRowPreview() {
                 reactions = persistentListOf(),
             ),
             ownerName = "Ann",
-            privateModeDescription = "New participants will not see past messages.",
-            scheduledMeetingUpdatedTemplate = "%1\$s updated the meeting",
             isSelectMode = false,
             callbacks = ChatMessageRowCallbacks(
                 onLongClick = {},

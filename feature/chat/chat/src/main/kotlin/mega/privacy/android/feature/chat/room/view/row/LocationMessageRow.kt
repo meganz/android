@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
@@ -21,12 +22,13 @@ import mega.privacy.android.feature.chat.room.model.ChatMessageItem
 import mega.privacy.android.feature.chat.room.model.ChatSenderAvatar
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Shows a location message: a map preview with the coordinates of the location.
  *
  * A tap opens the location in a map app with a `geo:` URI. If no app can open it, the row shows
- * [noLocationAppText] in a snackbar.
+ * a snackbar that tells the user that no app can open the location.
  *
  * @param item The message of the row.
  * @param message The location message of [item].
@@ -35,7 +37,6 @@ import kotlin.math.roundToLong
  * @param senderAvatar The avatar to draw next to the message, or null to leave the avatar place
  * empty.
  * @param callbacks The actions of the row.
- * @param noLocationAppText Text of the snackbar when no app can open the location.
  * @param modifier [Modifier]
  * @param avatarAlignment Vertical alignment of [senderAvatar] next to the message.
  */
@@ -47,7 +48,6 @@ fun LocationMessageRow(
     isSelected: Boolean,
     senderAvatar: ChatSenderAvatar?,
     callbacks: ChatMessageRowCallbacks,
-    noLocationAppText: String,
     modifier: Modifier = Modifier,
     avatarAlignment: Alignment.Vertical = Alignment.Bottom,
 ) {
@@ -65,7 +65,6 @@ fun LocationMessageRow(
                 isMine = message.isMine,
                 isEdited = message.isEdited,
                 location = location,
-                noLocationAppText = noLocationAppText,
             )
         }
     }
@@ -76,11 +75,11 @@ private fun ChatMessageRowContentScope.LocationContent(
     isMine: Boolean,
     isEdited: Boolean,
     location: ChatGeolocationInfo,
-    noLocationAppText: String,
 ) {
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = LocalSnackBarHostState.current
     val coroutineScope = rememberCoroutineScope()
+    val noLocationAppText = stringResource(sharedR.string.intent_not_available_location)
     val map = remember(location.image) { decodeBase64Image(location.image) }
     val geolocation = remember(location.latitude, location.longitude) {
         formatGeolocation(latitude = location.latitude, longitude = location.longitude)
@@ -168,7 +167,6 @@ private fun LocationMessageRowPreview() {
                 onReactionLongClick = { _, _ -> },
                 onMoreReactionsClick = {},
             ),
-            noLocationAppText = "There are no apps available on your device to open this location",
         )
     }
 }
