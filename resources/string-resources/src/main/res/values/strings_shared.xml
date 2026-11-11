@@ -5027,4 +5027,10 @@
     </plurals>
     <!-- Snackbar shown when taking files out of a zip file stopped because the internet connection was lost. -->
     <string name="zip_browser_extract_stopped_offline">Extraction stopped because you’re offline. Check your internet connection and try again.</string>
+    <!-- Edit profile screen: option that opens the bottom sheet to take, choose or delete the profile picture of the account -->
+    <string name="edit_profile_change_profile_picture_option">Change profile image</string>
+    <!-- Edit profile screen: option that opens the screen to change the password of the account -->
+    <string name="edit_profile_change_password_option">Change password</string>
+    <!-- Edit profile screen: option that starts the verification of a phone number. It is shown when the account has no verified phone number -->
+    <string name="edit_profile_add_phone_number_option">Add phone number</string>
 </resources>

@@ -1,6 +1,7 @@
 package mega.privacy.android.app.presentation.editProfile
 
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
+import mega.privacy.android.feature.myaccount.presentation.editprofile.model.EditProfileDialog
 import java.io.File
 
 /**
@@ -30,31 +31,3 @@ data class EditProfileState(
     val userChatStatus: UserChatStatus = UserChatStatus.Invalid,
     val dialog: EditProfileDialog? = null,
 )
-
-/**
- * Dialogs of the edit profile screen
- */
-sealed interface EditProfileDialog {
-
-    /**
-     * Dialog to change the first name and the last name
-     */
-    data object ChangeName : EditProfileDialog
-
-    /**
-     * Dialog to change the email
-     */
-    data object ChangeEmail : EditProfileDialog
-
-    /**
-     * Confirmation to delete the avatar
-     */
-    data object DeletePhoto : EditProfileDialog
-
-    /**
-     * Confirmation to remove or modify the verified phone number
-     *
-     * @property isModify true to modify the phone number, false to remove it
-     */
-    data class RemovePhoneNumber(val isModify: Boolean) : EditProfileDialog
-}

@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.extensions.withCoroutineExceptions
-import mega.privacy.android.app.presentation.editProfile.EditProfileDialog
 import mega.privacy.android.app.presentation.editProfile.EditProfileViewModel
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.AccountType
@@ -31,6 +30,7 @@ import mega.privacy.android.domain.usecase.contact.MonitorMyChatOnlineStatusUseC
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.offline.HasOfflineFilesUseCase
 import mega.privacy.android.domain.usecase.transfers.OngoingTransfersExistUseCase
+import mega.privacy.android.feature.myaccount.presentation.editprofile.model.EditProfileDialog
 import mega.privacy.android.feature_flags.AppFeatures
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test

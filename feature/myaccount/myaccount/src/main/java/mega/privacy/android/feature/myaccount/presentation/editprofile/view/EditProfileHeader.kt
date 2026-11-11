@@ -176,8 +176,8 @@ private fun UserChatStatus.toContactItemStatus(): ContactItemStatus = when (this
     UserChatStatus.Invalid -> ContactItemStatus.Unknown
 }
 
-private val EXPANDED_HEIGHT = 168.dp
-private val TOOLBAR_HEIGHT = 56.dp
+internal val EXPANDED_HEIGHT = 168.dp
+internal val TOOLBAR_HEIGHT = 56.dp
 private val TITLE_START_PADDING = 72.dp
 private val TITLE_END_PADDING = 36.dp
 private val EMAIL_BOTTOM_PADDING_EXPANDED = 19.dp

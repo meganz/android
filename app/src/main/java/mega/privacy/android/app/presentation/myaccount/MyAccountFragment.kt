@@ -27,6 +27,7 @@ import mega.privacy.android.app.databinding.FragmentMyAccountBinding
 import mega.privacy.android.app.modalbottomsheet.ModalBottomSheetUtil.isBottomSheetDialogShown
 import mega.privacy.android.app.modalbottomsheet.PhoneNumberBottomSheetDialogFragment
 import mega.privacy.android.app.myAccount.MyAccountViewModel
+import mega.privacy.android.app.myAccount.editProfile.EditProfileComposeActivity
 import mega.privacy.android.app.presentation.myaccount.view.MyAccountHomeView
 import mega.privacy.android.app.utils.CallUtil
 import mega.privacy.android.app.utils.Constants
@@ -37,6 +38,7 @@ import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.payment.UpgradeAccountSource
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
@@ -144,8 +146,19 @@ class MyAccountFragment : Fragment(), MyAccountHomeViewActions {
         }
     }
 
-    override fun onEditProfile() =
-        findNavController().navigate(R.id.action_my_account_to_edit_profile)
+    override fun onEditProfile() {
+        lifecycleScope.launch {
+            val editProfileComposeUI = runCatching {
+                getFeatureFlagValueUseCase(AppFeatures.EditProfileComposeUI)
+            }.getOrDefault(false)
+
+            if (editProfileComposeUI) {
+                startActivity(EditProfileComposeActivity.getIntent(requireContext()))
+            } else {
+                findNavController().navigate(R.id.action_my_account_to_edit_profile)
+            }
+        }
+    }
 
     override fun onClickUsageMeter() {
         lifecycleScope.launch {

@@ -816,6 +816,9 @@
             android:name=".myAccount.editProfile.EditProfileActivity"
             android:launchMode="singleTop" />
         <activity
+            android:name=".myAccount.editProfile.EditProfileComposeActivity"
+            android:launchMode="singleTop" />
+        <activity
             android:name=".myAccount.MyAccountActivity"
             android:launchMode="singleTop" />
         <activity
