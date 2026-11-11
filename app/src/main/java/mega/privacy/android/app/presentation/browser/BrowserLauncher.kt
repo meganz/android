@@ -17,9 +17,16 @@ import timber.log.Timber
  *
  * @param context Context that starts the browser
  * @param url URL to open. It can contain a link key or a session, so it must never be logged.
+ * @param isEphemeral true to open the Custom Tab without the cookies and storage of the browser,
+ * so that a web session of the browser cannot replace the session in [url]. A browser that does
+ * not support ephemeral Custom Tabs ignores this value and uses its own cookies.
  * @return true if a browser was opened
  */
-internal fun launchInBrowser(context: Context, url: String): Boolean {
+internal fun launchInBrowser(
+    context: Context,
+    url: String,
+    isEphemeral: Boolean = false,
+): Boolean {
     val uri = url.toUri()
     return runCatching {
         when (val browser = selectBrowser(
@@ -37,6 +44,7 @@ internal fun launchInBrowser(context: Context, url: String): Boolean {
                 .setDownloadButtonEnabled(false)
                 .setBookmarksButtonEnabled(false)
                 .setSendToExternalDefaultHandlerEnabled(false)
+                .setEphemeralBrowsingEnabled(isEphemeral)
                 .build()
                 .apply {
                     intent.setPackage(browser.packageName)

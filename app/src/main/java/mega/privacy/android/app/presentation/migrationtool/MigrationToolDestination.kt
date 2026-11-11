@@ -18,7 +18,9 @@ import mega.privacy.android.shared.resources.R as sharedR
  * Adds the [MigrationToolNavKey] entry, which opens the mobile-web migration tool and then
  * removes the entry from the back stack. If the session transfer URL cannot be created or no
  * browser opens, the entry shows an error snackbar and does not open the migration tool
- * without a session.
+ * without a session. The entry opens the migration tool in an ephemeral Custom Tab, because the
+ * web session of the browser can belong to a different account than the app and can replace the
+ * session in the session transfer URL.
  */
 fun EntryProviderScope<NavKey>.migrationToolDestination(
     removeDestination: () -> Unit,
@@ -34,7 +36,11 @@ fun EntryProviderScope<NavKey>.migrationToolDestination(
         LaunchedEffect(uiState) {
             val isOpened = when (val state = uiState) {
                 MigrationToolUiState.Loading -> return@LaunchedEffect
-                is MigrationToolUiState.Ready -> launchInBrowser(context, state.url)
+                is MigrationToolUiState.Ready -> launchInBrowser(
+                    context = context,
+                    url = state.url,
+                    isEphemeral = true,
+                )
                 MigrationToolUiState.Failed -> false
             }
             if (!isOpened) {

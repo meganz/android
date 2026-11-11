@@ -100,7 +100,7 @@ class SessionTransferTestActivity : BaseActivity() {
     }
 
     private fun openLink(link: String) {
-        if (!launchInBrowser(this, link)) {
+        if (!launchInBrowser(this, link, isEphemeral = true)) {
             Toast.makeText(this, R.string.settings_qa_session_transfer_no_browser, Toast.LENGTH_SHORT)
                 .show()
         }
