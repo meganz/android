@@ -3486,6 +3486,128 @@ class VideoPlayerViewModelV2Test {
     }
 
     @Test
+    fun `test that derivePlayOrderAfterRemoval keeps the order the survivors played in`() =
+        runTest {
+            // Handles unlike the indices throughout, so an implementation that mixes the two
+            // up cannot pass by coincidence.
+            val mediaItems =
+                (100..104).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+            initViewModel()
+
+            // Plays indices 3, 1, 4, 0, 2. Handles 101 and 104 are indices 1 and 4, so what
+            // is left plays 3, 0, 2, which become 2, 0, 1 once the gaps below them close.
+            val actual = underTest.derivePlayOrderAfterRemoval(
+                oldOrder = listOf(3, 1, 4, 0, 2),
+                oldMediaItems = mediaItems,
+                removedHandles = setOf(101L, 104L),
+            )
+
+            assertThat(actual).containsExactly(2, 0, 1).inOrder()
+        }
+
+    @Test
+    fun `test that derivePlayOrderAfterRemoval returns empty when the order does not cover the items`() =
+        runTest {
+            val mediaItems = (0..2).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+            initViewModel()
+
+            val actual = underTest.derivePlayOrderAfterRemoval(
+                oldOrder = listOf(1, 0),
+                oldMediaItems = mediaItems,
+                removedHandles = setOf(0L),
+            )
+
+            assertThat(actual).isEmpty()
+        }
+
+    @Test
+    fun `test that removeSelectedItems keeps the play order when shuffle is on`() = runTest {
+        // The player holds handles 100..104 in that order and plays them 102, 104, 100, 103,
+        // 101, which is the order the rows are shown in. Handle, player index and row number
+        // all differ, so reading the new index off the rows instead of the player's own list
+        // gives a different answer and fails here.
+        val mediaItems = (100..104).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+        val testItems = listOf(
+            initVideoPlayerItem(102L, "102.mp4", playerIndex = 2),
+            initVideoPlayerItem(104L, "104.mp4", playerIndex = 4),
+            initVideoPlayerItem(100L, "100.mp4", playerIndex = 0),
+            initVideoPlayerItem(103L, "103.mp4", playerIndex = 3),
+            initVideoPlayerItem(101L, "101.mp4", playerIndex = 1),
+        )
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+        whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
+        whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 4, 0, 3, 1))
+        whenever(mediaPlayerGateway.playerItemCount()).thenReturn(5)
+        initViewModel()
+        testScheduler.advanceUntilIdle()
+
+        underTest.removeSelectedItems(listOf(101L), testItems, mediaItems)
+
+        // Played 2, 4, 0, 3, 1; handle 101 is player index 1, so what is left plays
+        // 2, 4, 0, 3, and the indices above 1 close up to give 1, 3, 0, 2.
+        verify(mediaPlayerGateway).setPlaybackOrderIndices(listOf(1, 3, 0, 2))
+        // The order has to be read before the rebuild, because the rebuild is what draws a
+        // new one. A mock answers the same whenever it is asked, so only the call order shows it.
+        inOrder(mediaPlayerGateway) {
+            verify(mediaPlayerGateway).playbackOrderIndices()
+            verify(mediaPlayerGateway).buildPlaySources(any())
+            verify(mediaPlayerGateway).setPlaybackOrderIndices(any())
+        }
+    }
+
+    @Test
+    fun `test that removeBlockedItemAndNavigate keeps the play order when shuffle is on`() =
+        runTest {
+            val mediaItems =
+                (100..104).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+            val items = listOf(
+                initVideoPlayerItem(102L, "102.mp4", playerIndex = 2),
+                initVideoPlayerItem(104L, "104.mp4", playerIndex = 4),
+                initVideoPlayerItem(100L, "100.mp4", playerIndex = 0),
+                initVideoPlayerItem(103L, "103.mp4", playerIndex = 3),
+                initVideoPlayerItem(101L, "101.mp4", playerIndex = 1),
+            )
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoPlayerShuffle)).thenReturn(true)
+            whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 4, 0, 3, 1))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(5)
+            initViewModel()
+            testScheduler.advanceUntilIdle()
+
+            val result = underTest.removeBlockedItemAndNavigate(
+                currentHandle = 101L,
+                items = items,
+                mediaItems = mediaItems,
+            )
+
+            assertThat(result).isTrue()
+            advanceUntilIdle()
+            // Played 2, 4, 0, 3, 1; the blocked handle 101 is player index 1, leaving
+            // 2, 4, 0, 3, which the indices above 1 closing up turn into 1, 3, 0, 2.
+            verify(mediaPlayerGateway).setPlaybackOrderIndices(listOf(1, 3, 0, 2))
+            inOrder(mediaPlayerGateway) {
+                verify(mediaPlayerGateway).playbackOrderIndices()
+                verify(mediaPlayerGateway).buildPlaySources(any())
+                verify(mediaPlayerGateway).setPlaybackOrderIndices(any())
+            }
+        }
+
+    @Test
+    fun `test that removeSelectedItems does not set a play order when shuffle is off`() = runTest {
+        val testItems = (100..103).map {
+            initVideoPlayerItem(it.toLong(), "$it.mp4", playerIndex = it - 100)
+        }
+        val mediaItems = (100..103).map { MediaItem.Builder().setMediaId(it.toString()).build() }
+        initViewModel()
+        testScheduler.advanceUntilIdle()
+
+        underTest.removeSelectedItems(listOf(101L), testItems, mediaItems)
+
+        verify(mediaPlayerGateway, never()).setPlaybackOrderIndices(any())
+        verify(mediaPlayerGateway, never()).playbackOrderIndices()
+    }
+
+    @Test
     fun `test that removeSelectedItems numbers the items by the player's own order`() = runTest {
         // Displayed in an order of its own, as the queue is once shuffle reorders playback.
         val testItems = listOf(

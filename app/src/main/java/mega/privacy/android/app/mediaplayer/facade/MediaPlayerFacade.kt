@@ -89,7 +89,7 @@ class MediaPlayerFacade @Inject constructor(
     @Volatile
     private var isSubtitleHidden = false
 
-    /** The play order captured before [addSubtitle] replaced the playlist, with the ids it covers. */
+    /** The play order to restore if a rebuild leaves the same media ids, with the ids it covers. */
     @Volatile
     private var playOrderBeforeSubtitle: Pair<ShuffleOrder, List<String>>? = null
 
@@ -465,6 +465,31 @@ class MediaPlayerFacade @Inject constructor(
                 )
             }.onFailure { Timber.e(it, "Failed to install a shuffle order") }
         }
+    }
+
+    override fun setPlaybackOrderIndices(order: List<Int>) {
+        if (!::exoPlayer.isInitialized) return
+        runCatching {
+            val itemCount = exoPlayer.mediaItemCount
+            if (exoPlayer.shuffleModeEnabled &&
+                order.size == itemCount &&
+                order.toSet().size == itemCount
+            ) {
+                val newOrder = ShuffleOrder.DefaultShuffleOrder(
+                    order.toIntArray(),
+                    System.currentTimeMillis()
+                )
+                exoPlayer.shuffleOrder = newOrder
+                // A later rebuild re-adds the items at random slots; the stash is what puts
+                // this order back.
+                playOrderBeforeSubtitle = newOrder to currentMediaIds()
+            } else {
+                Timber.w(
+                    "Play order not installed: shuffle=${exoPlayer.shuffleModeEnabled}, " +
+                            "order=${order.size}, distinct=${order.toSet().size}, items=$itemCount"
+                )
+            }
+        }.onFailure { Timber.e(it, "Failed to install the play order") }
     }
 
     override fun playerItemCount(): Int =

@@ -82,6 +82,18 @@ interface MediaPlayerGateway {
      */
     fun playbackOrderIndices(): List<Int>
 
+    /**
+     * Makes the player walk its media items in [order], the same list [playbackOrderIndices]
+     * returns. Does nothing unless shuffle is on and [order] holds every media item index the
+     * player has, once each; a rejected order is logged rather than dropped silently.
+     *
+     * Video player only. The legacy audio player follows the play order through its own
+     * ShuffleOrder subclass, which this replaces without telling it.
+     *
+     * @param order every media item index exactly once, in the wanted play order
+     */
+    fun setPlaybackOrderIndices(order: List<Int>)
+
     /** How many media items the player holds, without walking them. */
     fun playerItemCount(): Int
 

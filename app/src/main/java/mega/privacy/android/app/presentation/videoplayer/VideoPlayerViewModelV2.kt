@@ -2344,6 +2344,43 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         }
     }
 
+    /**
+     * The play order left after the items for [removedHandles] are dropped, with the surviving
+     * items keeping the order they played in. Empty when [oldOrder] does not cover
+     * [oldMediaItems] one for one, which is the player answering mid-rebuild.
+     */
+    internal fun derivePlayOrderAfterRemoval(
+        oldOrder: List<Int>,
+        oldMediaItems: List<MediaItem>,
+        removedHandles: Set<Long>,
+    ): List<Int> {
+        if (oldOrder.size != oldMediaItems.size) return emptyList()
+        var nextIndex = 0
+        val newIndexByOld = IntArray(oldMediaItems.size) { INVALID_VALUE }
+        oldMediaItems.forEachIndexed { index, item ->
+            val handle = item.mediaId.toLongOrNull()
+            if (handle == null || handle !in removedHandles) newIndexByOld[index] = nextIndex++
+        }
+        return oldOrder.mapNotNull { old ->
+            newIndexByOld.getOrNull(old)?.takeIf { it != INVALID_VALUE }
+        }
+    }
+
+    /**
+     * Read before the queue is rebuilt, because the rebuild is what draws a new order. Empty
+     * while shuffle is off, where the play order follows the queue and nothing has to be kept.
+     */
+    private fun playOrderToKeepAfterRemoval(
+        oldMediaItems: List<MediaItem>,
+        removedHandles: Set<Long>,
+    ): List<Int> {
+        if (!uiState.value.isShuffleEnabled) return emptyList()
+        val oldOrder = runCatching { mediaPlayerGateway.playbackOrderIndices() }
+            .onFailure { Timber.e(it, "Failed to read the play order") }
+            .getOrDefault(emptyList())
+        return derivePlayOrderAfterRemoval(oldOrder, oldMediaItems, removedHandles)
+    }
+
     internal fun removeSelectedItems(
         selectedHandles: List<Long> = uiState.value.selectedItemHandles,
         items: List<VideoPlayerItem> = uiState.value.items,
@@ -2356,6 +2393,8 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             mediaItems.isNullOrEmpty() ||
             items.size != mediaItems.size
         ) return
+
+        val playOrderToKeep = playOrderToKeepAfterRemoval(mediaItems, selectedHandles.toSet())
 
         val updatedMediaItems = mediaItems.filterNot { it.mediaId.toLong() in selectedHandles }
         val updatedItems = items.filterNot { it.nodeHandle in selectedHandles }
@@ -2382,6 +2421,9 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         }
 
         mediaPlayerGateway.buildPlaySources(mediaPlaySources)
+        if (playOrderToKeep.isNotEmpty()) {
+            mediaPlayerGateway.setPlaybackOrderIndices(playOrderToKeep)
+        }
     }
 
     internal fun updateFullscreen(value: Boolean) {
@@ -2621,6 +2663,8 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         val currentIndex = items.indexOfFirst { it.nodeHandle == currentHandle }
         if (currentIndex == -1) return false
 
+        val playOrderToKeep = playOrderToKeepAfterRemoval(mediaItems, setOf(currentHandle))
+
         // MediaItem.mediaId is the string representation of the node handle
         val updatedMediaItems = mediaItems.filterNot { it.mediaId.toLongOrNull() == currentHandle }
         val updatedItems = items.filterNot { it.nodeHandle == currentHandle }
@@ -2653,6 +2697,9 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
 
         runCatching {
             mediaPlayerGateway.buildPlaySources(mediaPlaySources)
+            if (playOrderToKeep.isNotEmpty()) {
+                mediaPlayerGateway.setPlaybackOrderIndices(playOrderToKeep)
+            }
             seekToByHandle(updatedItems[newPlayingIndex].nodeHandle, updatedItems)
             with(mediaPlayerGateway) {
                 setPlayWhenReady(!isPausedByUser && !uiState.value.showSubTitlesOptions)
