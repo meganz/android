@@ -4,11 +4,13 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedFileNode
@@ -23,6 +25,7 @@ import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.NodeExplorerUiState
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
@@ -59,6 +62,8 @@ class FavouritesExplorerViewModelTest {
     private val getAllFavoritesUseCase = mock<GetAllFavoritesUseCase>()
     private val searchUseCase = mock<SearchUseCase>()
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val monitorSortOrderByNodeSourceTypeUseCase =
+        mock<MonitorSortOrderByNodeSourceTypeUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -73,7 +78,9 @@ class FavouritesExplorerViewModelTest {
             getAllFavoritesUseCase,
             searchUseCase,
             nodeSourceTypeToSearchTargetMapper,
+            monitorSortOrderByNodeSourceTypeUseCase,
         )
+        whenever(monitorSortOrderByNodeSourceTypeUseCase(any())) doReturn emptyFlow()
         whenever(monitorStorageStateUseCase()) doReturn emptyFlow()
         whenever(monitorHiddenNodesEnabledUseCase()) doReturn emptyFlow()
         whenever(monitorShowHiddenItemsUseCase()) doReturn emptyFlow()
@@ -96,6 +103,7 @@ class FavouritesExplorerViewModelTest {
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
             getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>(),
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+            monitorSortOrderByNodeSourceTypeUseCase = monitorSortOrderByNodeSourceTypeUseCase,
             args = FavouritesExplorerViewModel.Args(showFiles),
         )
     }
@@ -199,6 +207,25 @@ class FavouritesExplorerViewModelTest {
         }
         verify(getAllFavoritesUseCase, times(2)).invoke()
     }
+
+    @Test
+    fun `test that favourites are loaded again when the favourites sort order changes`() =
+        runTest {
+            val sortOrderFlow = MutableStateFlow(SortOrder.ORDER_DEFAULT_ASC)
+            whenever(
+                monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.FAVOURITES)
+            ) doReturn sortOrderFlow
+
+            initViewModel()
+
+            viewModel.uiState.test {
+                awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+                sortOrderFlow.value = SortOrder.ORDER_MODIFICATION_DESC
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(getAllFavoritesUseCase, times(2)).invoke()
+        }
 
     @Test
     fun `test that searchItems exposes the recursive favourites search results`() = runTest {

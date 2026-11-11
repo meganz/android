@@ -4,6 +4,7 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -22,6 +23,7 @@ import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.shares.GetIncomingSharesChildrenNodeUseCase
 import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
+import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.feature.cloudexplorer.presentation.nodesexplorer.NodeExplorerUiState
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
@@ -63,6 +65,8 @@ class IncomingSharesExplorerViewModelTest {
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val getSortOrderByNodeSourceTypeUseCase = mock<GetSortOrderByNodeSourceTypeUseCase>()
+    private val monitorSortOrderByNodeSourceTypeUseCase =
+        mock<MonitorSortOrderByNodeSourceTypeUseCase>()
     private val sharedItemsTabSortOrderMapper =
         SharedItemsTabSortOrderMapper(NodeSortConfigurationUiMapper())
     private val nodeSourceUiPolicyRegistry =
@@ -81,7 +85,9 @@ class IncomingSharesExplorerViewModelTest {
             nodeSourceTypeToSearchTargetMapper,
             getFeatureFlagValueUseCase,
             getSortOrderByNodeSourceTypeUseCase,
+            monitorSortOrderByNodeSourceTypeUseCase,
         )
+        whenever(monitorSortOrderByNodeSourceTypeUseCase(any())) doReturn emptyFlow()
         whenever { getFeatureFlagValueUseCase(ApiFeatures.SharedItemsSortOrder) } doReturn false
         whenever(monitorStorageStateUseCase()) doReturn emptyFlow()
         whenever(monitorHiddenNodesEnabledUseCase()) doReturn emptyFlow()
@@ -108,6 +114,7 @@ class IncomingSharesExplorerViewModelTest {
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             getSortOrderByNodeSourceTypeUseCase = getSortOrderByNodeSourceTypeUseCase,
             sharedItemsTabSortOrderMapper = sharedItemsTabSortOrderMapper,
+            monitorSortOrderByNodeSourceTypeUseCase = monitorSortOrderByNodeSourceTypeUseCase,
         )
     }
 
@@ -234,6 +241,73 @@ class IncomingSharesExplorerViewModelTest {
             }
             verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_DEFAULT_ASC)
             verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_SIZE_DESC)
+        }
+
+    @Test
+    fun `test that nodes are loaded again with the default order when the sort order changes and the shared items sort order flag is disabled`() =
+        runTest {
+            val sortOrderFlow = MutableStateFlow(SortOrder.ORDER_DEFAULT_ASC)
+            whenever(
+                monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.INCOMING_SHARES)
+            ) doReturn sortOrderFlow
+
+            initViewModel()
+
+            viewModel.uiState.test {
+                awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+                sortOrderFlow.value = SortOrder.ORDER_DEFAULT_DESC
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(getIncomingSharesChildrenNodeUseCase, times(2)).invoke(-1, null)
+        }
+
+    @Test
+    fun `test that nodes are loaded again with the saved order when the sort order changes and the shared items sort order flag is enabled`() =
+        runTest {
+            val sortOrderFlow = MutableStateFlow(SortOrder.ORDER_DEFAULT_ASC)
+            whenever(
+                monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.INCOMING_SHARES)
+            ) doReturn sortOrderFlow
+            stubSharedItemsSortOrder(SortOrder.ORDER_DEFAULT_ASC)
+
+            initViewModel()
+
+            viewModel.uiState.test {
+                awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+                whenever {
+                    getSortOrderByNodeSourceTypeUseCase(NodeSourceType.INCOMING_SHARES)
+                } doReturn SortOrder.ORDER_SIZE_DESC
+                sortOrderFlow.value = SortOrder.ORDER_SIZE_DESC
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_DEFAULT_ASC)
+            verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_SIZE_DESC)
+        }
+
+    @Test
+    fun `test that nodes are loaded again by name ascending when the sort order changes to an order the root does not offer and the shared items sort order flag is enabled`() =
+        runTest {
+            val sortOrderFlow = MutableStateFlow(SortOrder.ORDER_SIZE_DESC)
+            whenever(
+                monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.INCOMING_SHARES)
+            ) doReturn sortOrderFlow
+            stubSharedItemsSortOrder(SortOrder.ORDER_SIZE_DESC)
+
+            initViewModel()
+
+            viewModel.uiState.test {
+                awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+                whenever {
+                    getSortOrderByNodeSourceTypeUseCase(NodeSourceType.INCOMING_SHARES)
+                } doReturn SortOrder.ORDER_LINK_CREATION_ASC
+                sortOrderFlow.value = SortOrder.ORDER_LINK_CREATION_ASC
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_SIZE_DESC)
+            verify(getIncomingSharesChildrenNodeUseCase).invoke(-1, SortOrder.ORDER_DEFAULT_ASC)
         }
 
     private suspend fun stubSharedItemsSortOrder(savedSortOrder: SortOrder) {

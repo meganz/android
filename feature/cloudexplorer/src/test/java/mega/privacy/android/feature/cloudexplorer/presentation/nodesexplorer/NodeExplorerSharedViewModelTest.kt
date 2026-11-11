@@ -7,16 +7,21 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
@@ -30,6 +35,7 @@ import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortOption
@@ -62,11 +68,14 @@ class NodeExplorerSharedViewModelTest {
     private val nodeViewItemMapper = mock<NodeViewItemMapper>()
     private val searchUseCase = mock<SearchUseCase>()
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val monitorSortOrderByNodeSourceTypeUseCase =
+        mock<MonitorSortOrderByNodeSourceTypeUseCase>()
 
     private val nodeId = NodeId(1234L)
     private val nodeSourceType = NodeSourceType.INCOMING_SHARES
     private val args = NodeExplorerSharedViewModel.Args(nodeId, nodeSourceType)
     private val sortOptions = listOf(NodeSortOption.Size, NodeSortOption.Name)
+    private val sortOrderNodeSourceType = NodeSourceType.CLOUD_DRIVE
 
     @BeforeEach
     fun setUp() {
@@ -78,8 +87,10 @@ class NodeExplorerSharedViewModelTest {
             nodeViewItemMapper,
             searchUseCase,
             nodeSourceTypeToSearchTargetMapper,
+            monitorSortOrderByNodeSourceTypeUseCase,
         )
         whenever(monitorStorageStateUseCase()) doReturn emptyFlow()
+        whenever(monitorSortOrderByNodeSourceTypeUseCase(any())) doReturn emptyFlow()
         whenever(monitorHiddenNodesEnabledUseCase()) doReturn emptyFlow()
         whenever(monitorShowHiddenItemsUseCase()) doReturn emptyFlow()
         whenever(monitorNodeUpdatesByIdUseCase(nodeId, nodeSourceType)) doReturn emptyFlow()
@@ -100,8 +111,10 @@ class NodeExplorerSharedViewModelTest {
             getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>(),
             searchUseCase = searchUseCase,
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
+            monitorSortOrderByNodeSourceTypeUseCase = monitorSortOrderByNodeSourceTypeUseCase,
             args = args,
             sortOptions = sortOptions,
+            sortOrderNodeSourceType = sortOrderNodeSourceType,
         )
     }
 
@@ -294,6 +307,63 @@ class NodeExplorerSharedViewModelTest {
     }
 
     @Test
+    fun `test that nodes are refetched when the sort order of the sort order source changes`() =
+        runTest {
+            val sortOrderFlow = MutableStateFlow(SortOrder.ORDER_DEFAULT_ASC)
+            whenever(
+                monitorSortOrderByNodeSourceTypeUseCase(sortOrderNodeSourceType)
+            ) doReturn sortOrderFlow
+
+            initViewModel()
+
+            viewModel.uiState.test {
+                awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+                viewModel.nodesResult = NodesResult(emptyList(), NodesLoadingState.PartiallyLoaded)
+                sortOrderFlow.value = SortOrder.ORDER_SIZE_DESC
+                val actual =
+                    awaitDataUntil { it.nodesLoadingState == NodesLoadingState.PartiallyLoaded }
+                assertThat(actual.nodesLoadingState).isEqualTo(NodesLoadingState.PartiallyLoaded)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(viewModel.fetchCount).isEqualTo(2)
+        }
+
+    @Test
+    fun `test that nodes are not refetched when the sort order emits the current order again`() =
+        runTest {
+            val sortOrderChannel = Channel<SortOrder>(Channel.UNLIMITED)
+            whenever(
+                monitorSortOrderByNodeSourceTypeUseCase(sortOrderNodeSourceType)
+            ) doReturn sortOrderChannel.receiveAsFlow()
+
+            initViewModel()
+
+            viewModel.uiState.test {
+                awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+                sortOrderChannel.send(SortOrder.ORDER_DEFAULT_ASC)
+                sortOrderChannel.send(SortOrder.ORDER_DEFAULT_ASC)
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(viewModel.fetchCount).isEqualTo(1)
+        }
+
+    @Test
+    fun `test that nodes are still loaded when monitoring the sort order fails`() = runTest {
+        whenever(
+            monitorSortOrderByNodeSourceTypeUseCase(sortOrderNodeSourceType)
+        ) doReturn flow { throw RuntimeException("Sort order failure") }
+
+        initViewModel()
+
+        viewModel.uiState.test {
+            val actual = awaitDataUntil { it.nodesLoadingState == NodesLoadingState.FullyLoaded }
+            assertThat(actual.nodesLoadingState).isEqualTo(NodesLoadingState.FullyLoaded)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `test that onNavigateBackEventConsumed consumes the event`() = runTest {
         val nodeChangesFlow = MutableStateFlow<NodeChanges?>(null)
         whenever(monitorNodeUpdatesByIdUseCase(nodeId, nodeSourceType)) doReturn
@@ -349,8 +419,10 @@ private class TestNodeExplorerSharedViewModel(
     getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
     searchUseCase: SearchUseCase,
     nodeSourceTypeToSearchTargetMapper: NodeSourceTypeToSearchTargetMapper,
+    monitorSortOrderByNodeSourceTypeUseCase: MonitorSortOrderByNodeSourceTypeUseCase,
     args: Args,
     sortOptions: List<NodeSortOption>,
+    sortOrderNodeSourceType: NodeSourceType,
 ) : NodeExplorerSharedViewModel(
     monitorNodeUpdatesByIdUseCase = monitorNodeUpdatesByIdUseCase,
     monitorStorageStateUseCase = monitorStorageStateUseCase,
@@ -360,10 +432,13 @@ private class TestNodeExplorerSharedViewModel(
     getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
     searchUseCase = searchUseCase,
     nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
+    monitorSortOrderByNodeSourceTypeUseCase = monitorSortOrderByNodeSourceTypeUseCase,
     args = args,
     sortOptions = sortOptions,
+    sortOrderNodeSourceType = sortOrderNodeSourceType,
 ) {
     var nodesResult = NodesResult(emptyList(), NodesLoadingState.FullyLoaded)
+    var fetchCount = 0
 
     override val folderNameFlow: Flow<LocalizedText> = flowOf(LocalizedText.Literal(""))
 
@@ -371,5 +446,8 @@ private class TestNodeExplorerSharedViewModel(
 
     override val nodesFlow: Flow<NodesResult> = refreshSignal
         .onStart { emit(Unit) }
-        .map { nodesResult }
+        .map {
+            fetchCount++
+            nodesResult
+        }
 }

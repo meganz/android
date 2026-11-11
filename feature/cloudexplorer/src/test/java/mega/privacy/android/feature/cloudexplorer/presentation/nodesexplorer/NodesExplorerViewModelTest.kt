@@ -4,11 +4,13 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeInfo
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -24,6 +26,7 @@ import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeViewItem
@@ -61,6 +64,8 @@ class NodesExplorerViewModelTest {
     private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
     private val searchUseCase = mock<SearchUseCase>()
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val monitorSortOrderByNodeSourceTypeUseCase =
+        mock<MonitorSortOrderByNodeSourceTypeUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -84,7 +89,9 @@ class NodesExplorerViewModelTest {
             getNodesByIdInChunkUseCase,
             getNodeInfoByIdUseCase,
             getRootNodeIdUseCase,
+            monitorSortOrderByNodeSourceTypeUseCase,
         )
+        whenever(monitorSortOrderByNodeSourceTypeUseCase(any())) doReturn emptyFlow()
         whenever(monitorStorageStateUseCase()) doReturn emptyFlow()
         whenever(monitorHiddenNodesEnabledUseCase()) doReturn emptyFlow()
         whenever(monitorShowHiddenItemsUseCase()) doReturn emptyFlow()
@@ -112,6 +119,7 @@ class NodesExplorerViewModelTest {
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
             getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>(),
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+            monitorSortOrderByNodeSourceTypeUseCase = monitorSortOrderByNodeSourceTypeUseCase,
             args = args,
         )
     }
@@ -184,6 +192,56 @@ class NodesExplorerViewModelTest {
             assertThat(actual.items).isEqualTo(nodeUiItems)
             cancelAndIgnoreRemainingEvents()
         }
+        verify(getFileBrowserNodeChildrenUseCase).invoke(nodeId.longValue)
+    }
+
+    @Test
+    fun `test that nodes are loaded again when the cloud drive sort order changes`() = runTest {
+        val incomingArgs = NodeExplorerSharedViewModel.Args(nodeId, NodeSourceType.INCOMING_SHARES)
+        val initialNodes = listOf<TypedNode>(mock())
+        val initialNodeUiItems = listOf<NodeViewItem<TypedNode>>(mock())
+        val nodes = listOf<TypedNode>(mock())
+        val nodeUiItems = listOf<NodeViewItem<TypedNode>>(mock())
+        val sortOrderFlow = MutableStateFlow(SortOrder.ORDER_DEFAULT_ASC)
+        whenever(
+            monitorNodeUpdatesByIdUseCase(nodeId, NodeSourceType.INCOMING_SHARES)
+        ) doReturn emptyFlow()
+        whenever(
+            monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.CLOUD_DRIVE)
+        ) doReturn sortOrderFlow
+        whenever { getNodesByIdInChunkUseCase(nodeId) } doReturn flowOf(initialNodes to false)
+        whenever(getFileBrowserNodeChildrenUseCase(nodeId.longValue)) doReturn nodes
+        whenever(
+            nodeViewItemMapper(
+                nodeList = initialNodes,
+                nodeSourceType = NodeSourceType.INCOMING_SHARES,
+                highlightedNodeId = null,
+                isHiddenNodesEnabled = false,
+                highlightedNames = null,
+                isContactVerificationOn = false,
+            )
+        ) doReturn initialNodeUiItems
+        whenever(
+            nodeViewItemMapper(
+                nodeList = nodes,
+                nodeSourceType = NodeSourceType.INCOMING_SHARES,
+                highlightedNodeId = null,
+                isHiddenNodesEnabled = false,
+                highlightedNames = null,
+                isContactVerificationOn = false,
+            )
+        ) doReturn nodeUiItems
+
+        initViewModel(incomingArgs)
+
+        viewModel.uiState.test {
+            awaitDataUntil { it.items == initialNodeUiItems }
+            sortOrderFlow.value = SortOrder.ORDER_SIZE_DESC
+            val actual = awaitDataUntil { it.items != initialNodeUiItems }
+            assertThat(actual.items).isEqualTo(nodeUiItems)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(getNodesByIdInChunkUseCase).invoke(nodeId)
         verify(getFileBrowserNodeChildrenUseCase).invoke(nodeId.longValue)
     }
 

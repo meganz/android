@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
@@ -39,6 +40,7 @@ import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSortOption
@@ -51,6 +53,8 @@ import timber.log.Timber
  * supply how nodes are fetched plus the folder title/root flags.
  *
  * @param sortOptions the sort options that [NodeExplorerUiState.Data.sortOptions] exposes for this source
+ * @param sortOrderNodeSourceType the source whose saved sort order the list header of this screen
+ * shows. The nodes are fetched again when that order changes, so that the list follows the header.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 abstract class NodeExplorerSharedViewModel(
@@ -62,8 +66,10 @@ abstract class NodeExplorerSharedViewModel(
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
     private val searchUseCase: SearchUseCase,
     private val nodeSourceTypeToSearchTargetMapper: NodeSourceTypeToSearchTargetMapper,
+    monitorSortOrderByNodeSourceTypeUseCase: MonitorSortOrderByNodeSourceTypeUseCase,
     private val args: Args,
     private val sortOptions: List<NodeSortOption>,
+    sortOrderNodeSourceType: NodeSourceType,
 ) : ViewModel() {
 
     /** Raw nodes for this source, with the current loading progress. */
@@ -91,10 +97,19 @@ abstract class NodeExplorerSharedViewModel(
         }
     }
 
+    /** Skips the first order because the first fetch of [nodesFlow] already uses it. */
+    private val sortOrderChanges: Flow<Unit> =
+        monitorSortOrderByNodeSourceTypeUseCase(sortOrderNodeSourceType)
+            .distinctUntilChanged()
+            .drop(1)
+            .map { }
+            .catch { Timber.e(it) }
+
     /**
-     * A tick subclasses fold into [nodesFlow] to refetch — fired by pull-to-refresh and by non-removal
-     * SDK node updates. Node removals route to [navigateBackFlow] instead. Lazy so it is wired after
-     * subclass construction (it reads the overridable [monitorsNodeUpdates]).
+     * A tick subclasses fold into [nodesFlow] to refetch — fired by pull-to-refresh, by non-removal
+     * SDK node updates and by a change of the saved sort order. Node removals route to
+     * [navigateBackFlow] instead. Lazy so it is wired after subclass construction (it reads the
+     * overridable [monitorsNodeUpdates]).
      */
     protected val refreshSignal: Flow<Unit> by lazy {
         merge(
@@ -103,6 +118,7 @@ abstract class NodeExplorerSharedViewModel(
                 .onEach { if (it == NodeChanges.Remove) navigateBackChannel.trySend(triggered) }
                 .filter { it != NodeChanges.Remove }
                 .map { },
+            sortOrderChanges,
         )
     }
 
