@@ -10,5 +10,5 @@ android {
 }
 
 dependencies {
-    api("com.shockwave:pdfiumandroid:1.9.7@aar")
+    api("com.shockwave:pdfiumandroid:1.9.8@aar")
 }
