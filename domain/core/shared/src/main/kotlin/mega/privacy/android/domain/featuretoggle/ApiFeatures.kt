@@ -395,6 +395,18 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Show RTF (.rtf) files in the Compose text editor as a formatted document (AND-25990).
+     * When enabled, RTF files open as a read-only formatted document in View mode. When
+     * disabled, RTF files behave as plain text and show their markup.
+     */
+    TextEditorRtf(
+        experimentName = "tertf",
+        description = "Show RTF files in the text editor as a formatted document",
+        singleCheckPerRun = true,
+        defaultValue = false,
+    ),
+
+    /**
      * Subscription page discount design revamp (AND-23922 / DSN-3131).
      * When enabled, the upgrade screen shows the new "no-offer" design: a "Why go Pro?" card,
      * a current plan card with renewal/expiry date, a billing-period segmented control, and

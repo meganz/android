@@ -1,0 +1,3 @@
+The .rtf files and the .xml event dumps in this folder are the test data of RTF Parser Kit
+(https://github.com/joniles/rtfparserkit, src/test/resources/com/rtfparserkit/parser/standard/data),
+copied unchanged. RTF Parser Kit is licensed under the Apache License, Version 2.0; see LICENSE.txt.
