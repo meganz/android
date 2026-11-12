@@ -5,8 +5,10 @@ import java.util.concurrent.TimeUnit
 /**
  * Audio/video items within this many milliseconds of completion are considered effectively
  * watched-through and are excluded from the Continue Where Left Off carousel.
+ *
+ * Two seconds comes from AND-21215.
  */
-val CWLO_NEAR_COMPLETION_THRESHOLD_MS: Long = TimeUnit.SECONDS.toMillis(3)
+val CWLO_NEAR_COMPLETION_THRESHOLD_MS: Long = TimeUnit.SECONDS.toMillis(2)
 
 /**
  * Whether [remainingMs] of playback is little enough that the item counts as played through.

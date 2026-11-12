@@ -111,6 +111,8 @@ class PersistAudioPlaybackInfoUseCaseTest {
     private fun carouselBoundaries(): Stream<Arguments> = Stream.of(
         Arguments.of(totalDuration - CWLO_NEAR_COMPLETION_THRESHOLD_MS + 1, totalDuration, true),
         Arguments.of(totalDuration - CWLO_NEAR_COMPLETION_THRESHOLD_MS, totalDuration, false),
+        // Literal on purpose, not derived from the threshold.
+        Arguments.of(totalDuration - 2_500, totalDuration, false),
         // Inside the silent-resume window but not the near-completion one: the entry stays, and
         // so does the position behind it.
         Arguments.of(totalDuration - AUDIO_RESUME_FINISHED_THRESHOLD_MS, totalDuration, false),
