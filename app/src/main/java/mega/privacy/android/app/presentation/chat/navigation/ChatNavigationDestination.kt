@@ -17,6 +17,7 @@ import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.destination.ChatNavKey
@@ -51,6 +52,9 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(navigationHandler: Navigati
                     link = key.link,
                     openFromList = false,
                     appBarTexts = rememberChatRoomAppBarTexts(),
+                    callTexts = rememberChatRoomCallTexts(),
+                    // No destination opens the waiting room from a chat id.
+                    onOpenWaitingRoom = {},
                     onBack = navigationHandler::back,
                 )
             },
@@ -87,6 +91,9 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(navigationHandler: Na
                     link = null,
                     openFromList = key.openFromList,
                     appBarTexts = rememberChatRoomAppBarTexts(),
+                    callTexts = rememberChatRoomCallTexts(),
+                    // No destination opens the waiting room from a chat id.
+                    onOpenWaitingRoom = {},
                     onBack = navigationHandler::back,
                 )
             },
@@ -116,6 +123,26 @@ private fun rememberChatRoomAppBarTexts(): ChatRoomAppBarTexts {
             customSubtitle = { names, moreCount ->
                 resources.getString(R.string.custom_subtitle_of_group_chat, names, moreCount)
             },
+        )
+    }
+}
+
+/**
+ * The chat room call texts that only exist in the app module.
+ */
+@Composable
+private fun rememberChatRoomCallTexts(): ChatRoomCallTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatRoomCallTexts(
+            returnToCall = resources.getString(R.string.call_in_progress_layout),
+            joinMeeting = resources.getString(R.string.join_meeting_layout_in_group_call),
+            joinGroupCall = resources.getString(R.string.join_call_layout_in_group_call),
+            joinCall = resources.getString(R.string.join_call_layout),
+            callOnHold = resources.getString(R.string.call_on_hold),
+            joinCallAction = resources.getString(R.string.title_join_call),
+            answerCallAction = resources.getString(R.string.title_join_one_to_one_call),
+            joinChatAction = resources.getString(R.string.action_join),
         )
     }
 }

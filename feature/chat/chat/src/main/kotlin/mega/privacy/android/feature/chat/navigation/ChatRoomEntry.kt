@@ -25,11 +25,14 @@ import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomMenuOption
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
+import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
+import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
 import mega.privacy.mobile.analytics.event.ChatConversationAddParticipantsMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationArchiveMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationCallMenuToolbarEvent
@@ -47,8 +50,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * flag (`ApiFeatures.SingleActivityChatRoom`).
  *
  * Hosted by the app module's gated `ChatNavKey` and `ShowChatMessagesNavKey` destinations. It
- * hosts [ChatRoomInfoViewModel] and opens the call, the contact info and the chat room close
- * from its events.
+ * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the upgrade to the Pro plan,
+ * the contact info and the chat room close from its events.
  *
  * @param navigationHandler Opens the destinations of the chat room.
  * @param chatId Id of the chat room to open.
@@ -56,6 +59,10 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param link Chat link the chat room was opened from, if any.
  * @param openFromList Whether the chat room was opened from the chat list.
  * @param appBarTexts Texts of the app bar that the app module supplies.
+ * @param callTexts Texts of the call buttons, the banner and the join button that the app
+ * module supplies.
+ * @param onOpenWaitingRoom Opens the waiting room of the meeting of the chat room, because only a
+ * host can start or join the meeting directly. It receives the id of the chat room.
  * @param onBack Leaves the chat room.
  */
 @SuppressLint("ComposeViewModelInjection")
@@ -67,6 +74,8 @@ fun ChatRoomEntry(
     link: String?,
     openFromList: Boolean,
     appBarTexts: ChatRoomAppBarTexts,
+    callTexts: ChatRoomCallTexts,
+    onOpenWaitingRoom: (chatId: Long) -> Unit,
     onBack: () -> Unit,
 ) {
     val viewModel = hiltViewModel<ChatRoomInfoViewModel, ChatRoomInfoViewModel.Factory> { factory ->
@@ -76,13 +85,23 @@ fun ChatRoomEntry(
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
-    var isVideoCall by rememberSaveable { mutableStateOf(false) }
+    var callAfterPermission by rememberSaveable { mutableStateOf(CallAfterPermission.AudioCall) }
     val callPermissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         if (results[Manifest.permission.RECORD_AUDIO] == true) {
-            viewModel.onStartCall(isVideo = isVideoCall)
+            when (callAfterPermission) {
+                CallAfterPermission.AudioCall -> viewModel.onStartCall(isVideo = false)
+                CallAfterPermission.VideoCall -> viewModel.onStartCall(isVideo = true)
+                CallAfterPermission.StartOrJoinMeeting -> viewModel.onStartOrJoinMeeting()
+                CallAfterPermission.AnswerCall -> viewModel.onAnswerCall()
+                CallAfterPermission.HoldAndAnswerCall -> viewModel.onHoldAndAnswerCall()
+            }
         }
+    }
+    val requestCallPermissions = { call: CallAfterPermission ->
+        callAfterPermission = call
+        callPermissionsLauncher.launch(callPermissions())
     }
 
     LifecycleResumeEffect(chatId) {
@@ -103,6 +122,14 @@ fun ChatRoomEntry(
                 event = state.closeEvent,
                 onConsumed = viewModel::onCloseEventConsumed,
             ) { onBack() }
+            EventEffect(
+                event = state.openWaitingRoomEvent,
+                onConsumed = viewModel::onOpenWaitingRoomEventConsumed,
+            ) { onOpenWaitingRoom(state.chatRoom.chatId) }
+            EventEffect(
+                event = state.upgradeToProPlanEvent,
+                onConsumed = viewModel::onUpgradeToProPlanEventConsumed,
+            ) { navigationHandler.navigate(UpgradeAccountNavKey()) }
         }
 
         ChatRoomInfoUiState.Loading -> Unit
@@ -111,6 +138,7 @@ fun ChatRoomEntry(
     ChatRoomScreen(
         uiState = uiState,
         appBarTexts = appBarTexts,
+        callTexts = callTexts,
         onBack = onBack,
         onMenuOptionClick = onMenuOptionClick@{ option ->
             val state = uiState as? ChatRoomInfoUiState.Data ?: return@onMenuOptionClick
@@ -119,8 +147,13 @@ fun ChatRoomEntry(
                 is ChatRoomMenuOption.AudioCall, is ChatRoomMenuOption.VideoCall -> {
                     val isInAnotherCall = state.callsInOtherChats.any { it.status?.isJoined == true }
                     if (!isInAnotherCall) {
-                        isVideoCall = option is ChatRoomMenuOption.VideoCall
-                        callPermissionsLauncher.launch(callPermissions())
+                        requestCallPermissions(
+                            if (option is ChatRoomMenuOption.VideoCall) {
+                                CallAfterPermission.VideoCall
+                            } else {
+                                CallAfterPermission.AudioCall
+                            }
+                        )
                     }
                 }
 
@@ -143,8 +176,38 @@ fun ChatRoomEntry(
                 ChatRoomMenuOption.Mute -> Unit
             }
         },
+        onCallAction = { action ->
+            when (action) {
+                ChatRoomCallAction.StartOrJoinMeeting ->
+                    requestCallPermissions(CallAfterPermission.StartOrJoinMeeting)
+
+                ChatRoomCallAction.AnswerCall -> requestCallPermissions(CallAfterPermission.AnswerCall)
+                ChatRoomCallAction.JoinCallFromOtherCall ->
+                    requestCallPermissions(CallAfterPermission.HoldAndAnswerCall)
+
+                is ChatRoomCallAction.ReturnToCall -> navigationHandler.navigate(
+                    LegacyMeetingNavKey(
+                        chatId = action.chatId,
+                        meetingInfo = MeetingNavKeyInfo.ReturnToInProgressCall(isGuest = false),
+                    )
+                )
+
+                ChatRoomCallAction.JoinChat -> viewModel.onJoinChat()
+            }
+        },
         modifier = Modifier.testTag(CHAT_ROOM_ENTRY_TAG),
     )
+}
+
+/**
+ * The call action that runs after the user grants the call permissions.
+ */
+private enum class CallAfterPermission {
+    AudioCall,
+    VideoCall,
+    StartOrJoinMeeting,
+    AnswerCall,
+    HoldAndAnswerCall,
 }
 
 private fun CallToOpen.toNavKey() = LegacyMeetingNavKey(

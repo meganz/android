@@ -2,17 +2,28 @@ package mega.privacy.android.feature.chat.room.view
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,11 +82,18 @@ data class ChatRoomAppBarTexts(
  * While [ChatRoomInfoUiState.Data.isOfflineMode] is true, the menu options stay visible but the
  * user cannot select them, because they need the server. Back stays available.
  *
+ * The return-to-call banner shows below the app bar, the scheduled meeting button at the top of
+ * [content], the call button of a call on hold or a call to join at the bottom of [content], and
+ * the join button of a previewed chat room below [bottomBar].
+ *
  * @param uiState State of the chat room.
  * @param appBarTexts Texts of the app bar that the caller supplies.
+ * @param callTexts Texts of the call buttons, the banner and the join button that the caller
+ * supplies.
  * @param onBack Leaves the chat room.
  * @param onMenuOptionClick Called when the user selects a menu option. A tap on the title also
  * calls it with [ChatRoomMenuOption.Info] when the chat room info can open.
+ * @param onCallAction Called when the user selects a call button, the banner or the join button.
  * @param modifier [Modifier]
  * @param bottomBar Content below the message list, for example the composer.
  * @param content The message list.
@@ -84,8 +102,10 @@ data class ChatRoomAppBarTexts(
 fun ChatRoomScreen(
     uiState: ChatRoomInfoUiState,
     appBarTexts: ChatRoomAppBarTexts,
+    callTexts: ChatRoomCallTexts,
     onBack: () -> Unit,
     onMenuOptionClick: (ChatRoomMenuOption) -> Unit,
+    onCallAction: (ChatRoomCallAction) -> Unit,
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit = {},
@@ -94,12 +114,19 @@ fun ChatRoomScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             when (uiState) {
-                is ChatRoomInfoUiState.Data -> ChatRoomAppBar(
-                    uiState = uiState,
-                    texts = appBarTexts,
-                    onBack = onBack,
-                    onMenuOptionClick = onMenuOptionClick,
-                )
+                is ChatRoomInfoUiState.Data -> Column {
+                    ChatRoomAppBar(
+                        uiState = uiState,
+                        texts = appBarTexts,
+                        onBack = onBack,
+                        onMenuOptionClick = onMenuOptionClick,
+                    )
+                    ChatRoomReturnToCallBanner(
+                        uiState = uiState,
+                        texts = callTexts,
+                        onCallAction = onCallAction,
+                    )
+                }
 
                 else -> MegaTopAppBar(
                     modifier = Modifier.testTag(CHAT_ROOM_APP_BAR_TAG),
@@ -108,9 +135,62 @@ fun ChatRoomScreen(
                 )
             }
         },
-        bottomBar = bottomBar,
-        content = content,
-    )
+        bottomBar = {
+            Column {
+                bottomBar()
+                if (uiState is ChatRoomInfoUiState.Data) {
+                    ChatRoomJoinChatButton(
+                        uiState = uiState,
+                        texts = callTexts,
+                        onCallAction = onCallAction,
+                    )
+                }
+            }
+        },
+    ) { paddingValues ->
+        val density = LocalDensity.current
+        val layoutDirection = LocalLayoutDirection.current
+        var topCallButtonHeight by remember { mutableStateOf(0.dp) }
+        var bottomCallButtonHeight by remember { mutableStateOf(0.dp) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // The call buttons are drawn over the message list, so the list gets their heights
+            // as padding. Otherwise the first and the last messages are hidden below them.
+            content(
+                PaddingValues(
+                    start = paddingValues.calculateStartPadding(layoutDirection),
+                    top = paddingValues.calculateTopPadding() + topCallButtonHeight,
+                    end = paddingValues.calculateEndPadding(layoutDirection),
+                    bottom = paddingValues.calculateBottomPadding() + bottomCallButtonHeight,
+                )
+            )
+            // The boxes stay when the buttons are hidden, so that the measured height goes back
+            // to 0.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(paddingValues)
+                    .onSizeChanged { topCallButtonHeight = with(density) { it.height.toDp() } },
+            ) {
+                if (uiState is ChatRoomInfoUiState.Data) {
+                    ChatRoomTopCallButton(uiState = uiState, onCallAction = onCallAction)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(paddingValues)
+                    .onSizeChanged { bottomCallButtonHeight = with(density) { it.height.toDp() } },
+            ) {
+                if (uiState is ChatRoomInfoUiState.Data) {
+                    ChatRoomBottomCallButton(
+                        uiState = uiState,
+                        texts = callTexts,
+                        onCallAction = onCallAction,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -394,8 +474,10 @@ private fun ChatRoomScreenPreview() {
         ChatRoomScreen(
             uiState = previewChatRoomInfoUiState(),
             appBarTexts = previewChatRoomAppBarTexts(),
+            callTexts = previewChatRoomCallTexts(),
             onBack = {},
             onMenuOptionClick = {},
+            onCallAction = {},
         )
     }
 }
