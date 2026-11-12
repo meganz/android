@@ -355,7 +355,6 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private var playbackSourcesJob: Job? = null
     private var saveShuffleJob: Job? = null
     private var isTimelineListenerAdded = false
-    private var isShuffleAppliedToPlayer = false
 
     /**
      * The player draws a new shuffle order every time its media items change, so the queue is
@@ -367,9 +366,10 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             // A source update carries no new order; only a playlist change draws one.
             if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
             if (!uiState.value.isShuffleEnabled) return
-            // A setting restored before the player held a queue has nothing to shuffle; the
-            // first timeline it does hold is where it takes effect.
-            if (isShuffleAppliedToPlayer) refreshQueueToPlaybackOrder()
+            // A setting restored before the player held a queue has nothing to shuffle, and a
+            // player created to replace another starts with shuffle off however long the
+            // setting has been on.
+            if (mediaPlayerGateway.isShuffleEnabled()) refreshQueueToPlaybackOrder()
             else applyShuffleToPlayer(enabled = true)
         }
     }
@@ -592,10 +592,6 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             Timber.d("Shuffle not applied: $playerItemCount player items for ${items.size} rows")
             return
         }
-        // Set before the player is told, because installing a shuffle order changes the
-        // timeline and calls the listener back; on that call this must already be true so it
-        // only refreshes the queue instead of setting the order again.
-        isShuffleAppliedToPlayer = enabled
         mediaPlayerGateway.setShuffleEnabled(enabled)
         if (enabled) {
             refreshQueueToPlaybackOrder(items)
@@ -1501,10 +1497,21 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
 
         val playingIndexInQueue =
             playableItems.indexOfFirst { it.first.nodeHandle == firstPlayHandle }
+        val playerItems = playableItems.map { it.first }
+        val mediaItems = playableItems.mapNotNull { it.second }
 
+        // Handing the player an empty list replaces its sources, which stops the video that is
+        // already playing. The item being played is kept as a row even without a media item,
+        // so the rows alone do not say whether there is anything to play.
+        if (playerItems.isEmpty() || mediaItems.isEmpty()) {
+            Timber.d(
+                "Playback sources not updated: ${playerItems.size} rows, ${mediaItems.size} media items"
+            )
+            return@coroutineScope
+        }
         updatePlaybackSources(
-            videoPlayerItems = playableItems.map { it.first },
-            mediaItems = playableItems.mapNotNull { it.second },
+            videoPlayerItems = playerItems,
+            mediaItems = mediaItems,
             title = title,
             currentPlayingIndex = playingIndexInQueue,
             firstPlayHandle = firstPlayHandle
@@ -1741,9 +1748,17 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             item.takeIf { it.type == newType } ?: item.copy(type = newType)
         }
 
-        uiState.update {
-            it.copy(
+        // The search results are a filtered copy of the queue, so they keep their own rows and
+        // would otherwise go on showing the previously playing item as the one playing.
+        val typesByHandle = updatedItems.associate { it.nodeHandle to it.type }
+
+        uiState.update { state ->
+            state.copy(
                 items = updatedItems,
+                searchedItems = state.searchedItems.map { item ->
+                    val newType = typesByHandle[item.nodeHandle] ?: item.type
+                    item.takeIf { it.type == newType } ?: item.copy(type = newType)
+                },
                 currentPlayingHandle = handle,
                 currentPlayingIndex = playingIndex,
                 currentPlayingItemName = playingItemName

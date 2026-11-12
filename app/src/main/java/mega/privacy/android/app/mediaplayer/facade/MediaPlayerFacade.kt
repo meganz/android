@@ -492,6 +492,9 @@ class MediaPlayerFacade @Inject constructor(
         }.onFailure { Timber.e(it, "Failed to install the play order") }
     }
 
+    override fun isShuffleEnabled(): Boolean =
+        ::exoPlayer.isInitialized && exoPlayer.shuffleModeEnabled
+
     override fun playerItemCount(): Int =
         if (::exoPlayer.isInitialized) exoPlayer.mediaItemCount else 0
 

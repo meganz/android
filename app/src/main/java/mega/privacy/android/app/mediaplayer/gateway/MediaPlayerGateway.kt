@@ -76,6 +76,13 @@ interface MediaPlayerGateway {
     fun setShuffleEnabled(enabled: Boolean)
 
     /**
+     * Whether the player is currently playing its media items in a random order. This is the
+     * player's own state, which a newly created player does not inherit from the one it
+     * replaces.
+     */
+    fun isShuffleEnabled(): Boolean
+
+    /**
      * The media item indices in the order the player will play them, which is the shuffled
      * order while shuffle is on and the queue order while it is off. Empty when no media items
      * are loaded.

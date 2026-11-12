@@ -824,6 +824,63 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
+    fun `test that a timeline change applies shuffle again when the player no longer has it on`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1, 2))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+            initViewModel()
+            underTest.toggleShuffleEnabled()
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+            // A player created to replace another starts with shuffle off, however long the
+            // setting has been on.
+            whenever(mediaPlayerGateway.isShuffleEnabled()).thenReturn(false)
+            clearInvocations(mediaPlayerGateway)
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1, 2))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+
+            underTest.timelineListener.onTimelineChanged(
+                mock(),
+                Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED,
+            )
+
+            verify(mediaPlayerGateway).setShuffleEnabled(true)
+        }
+
+    @Test
+    fun `test that a timeline change does not apply shuffle again when the player still has it on`() =
+        runTest {
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(0, 1, 2))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+            initViewModel()
+            underTest.toggleShuffleEnabled()
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+            whenever(mediaPlayerGateway.isShuffleEnabled()).thenReturn(true)
+            clearInvocations(mediaPlayerGateway)
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 0, 1))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+
+            underTest.timelineListener.onTimelineChanged(
+                mock(),
+                Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED,
+            )
+
+            // Installing a new order here would draw a different one from the one the queue is
+            // about to be shown in.
+            verify(mediaPlayerGateway, never()).setShuffleEnabled(any())
+            underTest.uiState.test {
+                assertThat(awaitItem().items.map { it.nodeHandle })
+                    .containsExactly(2L, 0L, 1L).inOrder()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
     fun `test that the timeline listener is added again when the player was not ready`() = runTest {
         whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(emptyList())
         initViewModel()
@@ -1879,6 +1936,28 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
+    fun `test that the player is left alone when no node yields a media item`() =
+        runTest {
+            val intent = mock<Intent>()
+            initPlaybackWithUnplayableNodes(
+                intent = intent,
+                playingHandle = 2L,
+                unplayableHandles = setOf(1L, 2L, 3L),
+            )
+
+            mockStatic(Uri::class.java).use {
+                whenever(Uri.parse(testAbsolutePath)).thenReturn(mock())
+                underTest.initVideoPlayerData(intent)
+
+                // Replacing the player's sources with an empty list would stop the video the
+                // launch URI is already playing.
+                val captor = argumentCaptor<MediaPlaySources>()
+                verify(mediaPlayerGateway, atLeastOnce()).buildPlaySources(captor.capture())
+                assertThat(captor.allValues.map { it.mediaItems.size }).doesNotContain(0)
+            }
+        }
+
+    @Test
     fun `test that the playing item is put back when its own node yields no media item`() =
         runTest {
             val intent = mock<Intent>()
@@ -2202,7 +2281,7 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
-    fun `test that buildPlaybackSources results in an empty queue when every item fails to resolve`() =
+    fun `test that the player keeps the launch item when every queue item fails to resolve`() =
         runTest {
             val intent = mock<Intent>()
             whenever(monitorAccountDetailUseCase()).thenReturn(flowOf(mock()))
@@ -2234,9 +2313,14 @@ class VideoPlayerViewModelV2Test {
             underTest.initVideoPlayerData(intent)
             underTest.uiState.test {
                 val actual = awaitItem()
+                // The queue build is abandoned rather than handed to the player, so the item
+                // the launch URI is already playing keeps playing. This launch path never puts
+                // that item in the queue, so the rows stay empty either way.
+                assertThat(actual.mediaPlaySources?.mediaItems).hasSize(1)
                 assertThat(actual.items).isEmpty()
-                assertThat(actual.mediaPlaySources?.mediaItems).isEmpty()
-                assertThat(actual.currentPlayingIndex).isEqualTo(-1)
+                // Left at its initial value, rather than written with the -1 an abandoned
+                // build would otherwise report.
+                assertThat(actual.currentPlayingIndex).isNull()
                 cancelAndConsumeRemainingEvents()
             }
         }
@@ -2508,6 +2592,31 @@ class VideoPlayerViewModelV2Test {
                     assertThat(it.currentPlayingIndex).isEqualTo(0)
                     assertThat(it.currentPlayingHandle).isEqualTo(handleNotInItems)
                 }
+            }
+        }
+
+    @Test
+    fun `test that the search results follow the playing item when the queue is searched`() =
+        runTest {
+            val testItems = (1..3).map { initVideoPlayerItem(it.toLong(), "video $it") }
+            whenever(getVideoNodeByHandleUseCase(any(), any())).thenReturn(mock())
+            initViewModel()
+            underTest.updateCurrentPlayingHandle(1L, false, testItems)
+            testScheduler.advanceUntilIdle()
+            underTest.searchQuery("video")
+            testScheduler.advanceUntilIdle()
+
+            underTest.updateCurrentPlayingHandle(2L, false, testItems)
+            testScheduler.advanceUntilIdle()
+
+            underTest.uiState.test {
+                awaitItem().searchedItems.let { searched ->
+                    assertThat(searched.map { it.nodeHandle }).containsExactly(1L, 2L, 3L)
+                        .inOrder()
+                    assertThat(searched.single { it.type == MediaQueueItemType.Playing }.nodeHandle)
+                        .isEqualTo(2L)
+                }
+                cancelAndConsumeRemainingEvents()
             }
         }
 
