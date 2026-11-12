@@ -156,6 +156,12 @@ fun EntryProviderScope<NavKey>.legacyMeetingScreen(
                         putExtra(MeetingActivity.MEETING_VIDEO_ENABLE, meetingInfo.isVideoEnable)
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
+
+                    MeetingNavKeyInfo.RingingCallWithMicrophoneOff -> {
+                        setAction(MeetingActivity.MEETING_ACTION_RINGING)
+                        putExtra(MeetingActivity.MEETING_AUDIO_ENABLE, false)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
                 }
             }
             context.startActivity(intent)
@@ -194,6 +200,8 @@ fun EntryProviderScope<NavKey>.legacyWaitingRoomScreen(
                         putExtra(WaitingRoomActivity.EXTRA_CHAT_LINK, waitingRoomInfo.link)
                         setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
+
+                    WaitingRoomNavKeyInfo.OpenFromChat -> Unit
                 }
             }
             context.startActivity(intent)

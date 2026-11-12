@@ -37,6 +37,8 @@ import mega.privacy.android.app.presentation.imagepreview.externalImageViewerScr
 import mega.privacy.android.app.presentation.imagepreview.legacyChatImageViewerScreen
 import mega.privacy.android.app.presentation.imagepreview.legacyImageViewerScreen
 import mega.privacy.android.app.presentation.meeting.managechathistory.navigation.manageChatHistoryDestination
+import mega.privacy.android.app.presentation.meeting.navigation.chatInfoDestination
+import mega.privacy.android.app.presentation.meeting.navigation.groupChatInfoDestination
 import mega.privacy.android.app.presentation.meeting.navigation.leftMeetingDestination
 import mega.privacy.android.app.presentation.migrationtool.migrationToolDestination
 import mega.privacy.android.app.presentation.offline.offlinefileinfocompose.offlineFileInfoScreen
@@ -96,6 +98,8 @@ class LegacyCoreActivityFeatureGraph(
             chatLegacyDestination(navigationHandler)
             showChatMessagesDestination(navigationHandler)
             manageChatHistoryDestination(navigationHandler)
+            groupChatInfoDestination(navigationHandler::back)
+            chatInfoDestination(navigationHandler::back)
             testPasswordLegacyDestination(navigationHandler::back)
             parkAccountDestination(navigationHandler::back)
             legacyExportRecoveryKeyScreen(navigationHandler::back)

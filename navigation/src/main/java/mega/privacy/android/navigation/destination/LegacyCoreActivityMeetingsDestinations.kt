@@ -118,6 +118,13 @@ sealed interface MeetingNavKeyInfo {
         val isAudioEnable: Boolean,
         val isVideoEnable: Boolean,
     ) : MeetingNavKeyInfo
+
+    /**
+     * Opens the incoming call screen of the call in the chat with the microphone off. Use it when
+     * the microphone permission is denied, so that the user can still answer the call.
+     */
+    @Serializable
+    data object RingingCallWithMicrophoneOff : MeetingNavKeyInfo
 }
 
 @Serializable
@@ -141,4 +148,11 @@ sealed interface WaitingRoomNavKeyInfo {
     ) : WaitingRoomNavKeyInfo {
         override fun toString() = "JoinWaitingRoom()"
     }
+
+    /**
+     * Opens the waiting room from a chat room that the user is a participant of. No link is
+     * necessary, because the chat id identifies the meeting.
+     */
+    @Serializable
+    data object OpenFromChat : WaitingRoomNavKeyInfo
 }

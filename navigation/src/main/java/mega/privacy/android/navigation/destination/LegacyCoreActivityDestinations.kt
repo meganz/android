@@ -204,6 +204,27 @@ data class ContactInfoNavKey(
 }
 
 /**
+ * Navigation key for the information screen of a group chat (GroupChatInfoActivity).
+ *
+ * @param chatId Id of the group chat.
+ */
+@Serializable
+data class GroupChatInfoNavKey(val chatId: Long) : NavKey
+
+/**
+ * Navigation key for the information screen of a note to self chat or of a pending scheduled
+ * meeting (ChatInfoActivity).
+ *
+ * @param chatId Id of the chat.
+ * @param scheduledMeetingId Id of the scheduled meeting, or null for a note to self chat.
+ */
+@Serializable
+data class ChatInfoNavKey(
+    val chatId: Long,
+    val scheduledMeetingId: Long? = null,
+) : NavKey
+
+/**
  * Navigation key for the node attachment history screen (NodeAttachmentHistoryActivity) showing
  * the files shared in a chat.
  *
