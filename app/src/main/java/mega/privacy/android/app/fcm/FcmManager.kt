@@ -90,7 +90,6 @@ class FcmManager @Inject constructor(
         } else {
             "free"
         }
-        firebaseAnalytics.setAnalyticsCollectionEnabled(true)
         firebaseAnalytics.setUserProperty("account_type", accountTypeName)
     }
 }
