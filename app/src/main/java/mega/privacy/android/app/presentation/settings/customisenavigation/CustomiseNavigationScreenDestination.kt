@@ -72,8 +72,10 @@ internal fun EntryProviderScope<NavKey>.customiseNavigationScreen(
  * Returns the action that leaves the Customise navigation screen.
  *
  * When the screen was opened from Settings, the action opens [SettingsActivity] while this screen
- * is still shown, and [key] is removed only when this screen stops. If [key] is removed first,
- * the destination below it (the Menu screen) shows until [SettingsActivity] covers it.
+ * is still shown. [key] is removed when this screen stops, or when this screen resumes without a
+ * stop because the user closed [SettingsActivity] before it covered this screen. If [key] is
+ * removed before [SettingsActivity] covers this screen, the destination below it (the Menu
+ * screen) shows.
  */
 @Composable
 internal fun rememberExitCustomiseNavigation(
@@ -83,14 +85,21 @@ internal fun rememberExitCustomiseNavigation(
     val context = LocalContext.current
     var isSettingsOpened by remember { mutableStateOf(false) }
 
-    // Reset `isSettingsOpened` because the composition is kept when an equal key is added
-    // again before the next frame, and `exit` must then open `SettingsActivity` again.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+    val removeKeyAfterSettingsOpened = {
         if (isSettingsOpened) {
             isSettingsOpened = false
             navigationHandler.remove(key)
         }
     }
+
+    // Reset `isSettingsOpened` because the composition is kept when an equal key is added
+    // again before the next frame, and `exit` must then open `SettingsActivity` again.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP, onEvent = removeKeyAfterSettingsOpened)
+
+    // The user can close `SettingsActivity` before it covers this screen, so this screen
+    // resumes without a stop. Remove `key` here too, otherwise `isSettingsOpened` stays true
+    // and `exit` does nothing.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME, onEvent = removeKeyAfterSettingsOpened)
 
     return {
         if (!key.returnToSettings) {
