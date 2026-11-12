@@ -216,6 +216,26 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".appstate.MegaActivityExternalVideo"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".appstate.MegaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="content" />
+                <data android:mimeType="video/mp4" />
+                <data android:mimeType="video/quicktime" />
+                <data android:mimeType="video/x-matroska" />
+                <data android:mimeType="video/webm" />
+                <data android:mimeType="video/3gpp" />
+                <data android:mimeType="video/avi" />
+                <data android:mimeType="video/x-msvideo" />
+            </intent-filter>
+        </activity-alias>
         <activity
             android:name=".activities.WebViewActivity"
             android:configChanges="orientation|screenSize"

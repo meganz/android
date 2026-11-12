@@ -203,6 +203,11 @@ class NavKeyToStringTest {
             copyUri = SENSITIVE,
             mimeType = "image/png",
         ),
+        ExternalVideoPlayerNavKey(
+            contentUri = SENSITIVE,
+            fileName = SENSITIVE,
+            mimeType = "video/mp4",
+        ),
     ).map { Arguments.of(it::class.simpleName, it) }.stream()
 
     private companion object {

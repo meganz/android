@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":feature:media-player:media-player-snowflake-components"))
     implementation(project(":core:formatter"))
     implementation(project(":core:navigation-contract"))
+    implementation(project(":navigation"))
     implementation(project(":core:coroutine"))
     implementation(project(":core:ui-components:node-components"))
     implementation(project(":core:ui-components:shared-components"))

@@ -75,6 +75,12 @@ enum class VideoPlayerLaunchSourceType {
     VideoBrowse,
 
     /**
+     * A video that another app sent to MEGA. It has no MEGA node, so it plays on its own from the
+     * uri that the other app sent.
+     */
+    External,
+
+    /**
      * No launch source was supplied — the caller passed the `INVALID_VALUE` sentinel, or no
      * launch source reached the route at all. This is the only value that rejects a launch.
      */

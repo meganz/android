@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.mediaplayer.videoplayer.navigation
 
 import android.os.Parcelable
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -35,57 +36,77 @@ internal fun EntryProviderScope<NavKey>.videoPlayerScreen(
     navigationHandler: NavigationHandler,
 ) {
     entry<VideoPlayerScreenNavKey> { navKey ->
-        // The picture is black whatever theme the app is in, and the window draws edge to edge,
-        // so the bars have to be told; left alone they follow the theme.
-        DarkSystemBarsEffect()
-        TransparentNavigationBarEffect()
-
-        val viewModel = hiltViewModel<VideoPlayerViewModel, VideoPlayerViewModel.Factory>(
-            creationCallback = { factory -> factory.create(navKey.launchId) }
-        )
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-        // Stop and start rather than pause and resume: the player keeps running behind a dialog or
-        // the recents overlay, which is what pausing on every lost focus would wrongly interrupt.
-        // Here rather than in the screen, which takes no ViewModel.
-        // A configuration change runs this too, because it stops and starts the lifecycle: the
-        // video pauses and starts again while the screen is rebuilt. A rotation test on a device
-        // showed no interruption, so the round trip is accepted rather than special-cased.
-        LifecycleStartEffect(viewModel) {
-            viewModel.onScreenForegrounded()
-            onStopOrDispose { viewModel.onScreenBackgrounded() }
-        }
-
-        // Leaving is the whole response to an unusable launch, and it belongs here rather than in
-        // the screen: the screen never takes a navigation handler. Keyed on the decision rather
-        // than on the state, so that adding a field that changes while playing does not restart
-        // this effect on every emission.
-        val launchWasUnusable = uiState is VideoPlayerUiState.InvalidLaunchSource
-        LaunchedEffect(launchWasUnusable) {
-            if (launchWasUnusable) navigationHandler.back()
-        }
-
-        // The bars go with the controls, so the picture is uninterrupted once the controls hide.
-        // Before the launch resolves there are no controls to follow, and the bars stay.
-        SystemBarsVisibilityEffect(
-            visible = (uiState as? VideoPlayerUiState.Data)?.areControlsVisible ?: true
-        )
-
-        VideoPlayerScreen(
-            uiState = uiState,
-            onSurfaceReady = viewModel::onSurfaceReady,
-            onSurfaceReleased = viewModel::onSurfaceReleased,
-            onPlayPauseClick = viewModel::onPlayPauseClick,
-            onSeekTo = viewModel::onSeekTo,
-            onPreviousClick = viewModel::onPreviousClick,
-            onRewindClick = viewModel::onRewindClick,
-            onFastForwardClick = viewModel::onFastForwardClick,
-            onNextClick = viewModel::onNextClick,
-            onPlayerTap = viewModel::onPlayerTap,
-            onBackClick = navigationHandler::back,
-            // The menu behind this is the node actions, which are not rebuilt yet. The button is
-            // laid out so the bar matches the one that will ship, and does nothing until they are.
-            onMoreActionsClick = {},
+        VideoPlayerRoute(
+            launchId = navKey.launchId,
+            onClose = navigationHandler::back,
         )
     }
+}
+
+/**
+ * The player for the launch stored under [launchId].
+ *
+ * @param onClose closes the player, when the user goes back or the launch cannot be played
+ * @param onSaveToMegaClick saves the video to MEGA. Null for a video that has a node, which shows
+ * its node actions instead.
+ */
+@Composable
+internal fun VideoPlayerRoute(
+    launchId: String,
+    onClose: () -> Unit,
+    onSaveToMegaClick: (() -> Unit)? = null,
+) {
+    // The picture is black whatever theme the app is in, and the window draws edge to edge,
+    // so the bars have to be told; left alone they follow the theme.
+    DarkSystemBarsEffect()
+    TransparentNavigationBarEffect()
+
+    val viewModel = hiltViewModel<VideoPlayerViewModel, VideoPlayerViewModel.Factory>(
+        creationCallback = { factory -> factory.create(launchId) }
+    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Stop and start rather than pause and resume: the player keeps running behind a dialog or
+    // the recents overlay, which is what pausing on every lost focus would wrongly interrupt.
+    // Here rather than in the screen, which takes no ViewModel.
+    // A configuration change runs this too, because it stops and starts the lifecycle: the
+    // video pauses and starts again while the screen is rebuilt. A rotation test on a device
+    // showed no interruption, so the round trip is accepted rather than special-cased.
+    LifecycleStartEffect(viewModel) {
+        viewModel.onScreenForegrounded()
+        onStopOrDispose { viewModel.onScreenBackgrounded() }
+    }
+
+    // Leaving is the whole response to an unusable launch, and it belongs here rather than in
+    // the screen: the screen never takes a navigation handler. Keyed on the decision rather
+    // than on the state, so that adding a field that changes while playing does not restart
+    // this effect on every emission.
+    val launchWasUnusable = uiState is VideoPlayerUiState.InvalidLaunchSource
+    LaunchedEffect(launchWasUnusable) {
+        if (launchWasUnusable) onClose()
+    }
+
+    // The bars go with the controls, so the picture is uninterrupted once the controls hide.
+    // Before the launch resolves there are no controls to follow, and the bars stay.
+    SystemBarsVisibilityEffect(
+        visible = (uiState as? VideoPlayerUiState.Data)?.areControlsVisible ?: true
+    )
+
+    VideoPlayerScreen(
+        uiState = uiState,
+        onSurfaceReady = viewModel::onSurfaceReady,
+        onSurfaceReleased = viewModel::onSurfaceReleased,
+        onPlayPauseClick = viewModel::onPlayPauseClick,
+        onSeekTo = viewModel::onSeekTo,
+        onPreviousClick = viewModel::onPreviousClick,
+        onRewindClick = viewModel::onRewindClick,
+        onFastForwardClick = viewModel::onFastForwardClick,
+        onNextClick = viewModel::onNextClick,
+        onPlayerTap = viewModel::onPlayerTap,
+        onBackClick = onClose,
+        // The menu behind this is the node actions, which are not rebuilt yet. The button is
+        // laid out so the bar matches the one that will ship, and does nothing until they are.
+        onMoreActionsClick = {},
+        onSaveToMegaClick = onSaveToMegaClick,
+    )
 }

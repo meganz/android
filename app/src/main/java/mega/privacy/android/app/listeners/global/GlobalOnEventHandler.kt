@@ -66,7 +66,8 @@ class GlobalOnEventHandler @Inject constructor(
                 applicationScope.launch {
                     broadcastMiscStateUseCase(MiscLoadedState.FlagsReady)
                     updateDomainName()
-                    updateExternalImageOpenState()
+                    updateExternalOpenState(ApiFeatures.ExternalImageOpen, EXTERNAL_IMAGE_ALIAS)
+                    updateExternalOpenState(ApiFeatures.ExternalVideoOpen, EXTERNAL_VIDEO_ALIAS)
                 }
                 cookieEnabledCheckWrapper.checkEnabledCookies()
             }
@@ -93,16 +94,19 @@ class GlobalOnEventHandler @Inject constructor(
     }
 
     /**
-     * Shows or hides MEGA in the "Open with" chooser for images, from the
-     * [ApiFeatures.ExternalImageOpen] flag. The manifest declares the image activity-alias as
-     * disabled, so the alias stays hidden until this function enables it.
+     * Shows or hides MEGA in the "Open with" chooser for one file type, from [flag]. The manifest
+     * declares the activity-alias of each file type as disabled, so the alias stays hidden until
+     * this function enables it.
+     *
+     * @param flag the remote flag of the file type
+     * @param alias the class name of the activity-alias of the file type
      */
-    private suspend fun updateExternalImageOpenState() {
+    private suspend fun updateExternalOpenState(flag: ApiFeatures, alias: String) {
         val isEnabled = runCatching {
-            getFeatureFlagValueUseCase(ApiFeatures.ExternalImageOpen)
+            getFeatureFlagValueUseCase(flag)
         }.getOrElse { false }
         runCatching {
-            val component = ComponentName(appContext.packageName, EXTERNAL_IMAGE_ALIAS)
+            val component = ComponentName(appContext.packageName, alias)
             // DEFAULT, not DISABLED, so that the manifest value applies again if the alias is
             // declared enabled in the manifest after the rollout.
             val desiredState = if (isEnabled) {
@@ -117,7 +121,7 @@ class GlobalOnEventHandler @Inject constructor(
                 )
             }
         }.onFailure {
-            Timber.e(it, "Failed to update the external image open state")
+            Timber.e(it, "Failed to update the external open state of $alias")
         }
     }
 
@@ -143,5 +147,7 @@ class GlobalOnEventHandler @Inject constructor(
     companion object {
         private const val EXTERNAL_IMAGE_ALIAS =
             "mega.privacy.android.app.appstate.MegaActivityExternalImage"
+        private const val EXTERNAL_VIDEO_ALIAS =
+            "mega.privacy.android.app.appstate.MegaActivityExternalVideo"
     }
 }

@@ -54,6 +54,9 @@ sealed interface VideoPlayerUiState {
      * @property areControlsVisible Whether the control strip and its scrim are on screen. `true`
      * when the player opens; the countdown clears it once the picture has been moving for a while,
      * and a tap on the picture toggles it.
+     * @property isPlaylist Whether the launch is one of a set, so the player can move to another
+     * item. `false` for a single file, such as one that another app sent, so the screen shows no
+     * previous and next buttons, because they have no item to move to.
      */
     data class Data(
         val currentPlayingHandle: Long,
@@ -68,6 +71,7 @@ sealed interface VideoPlayerUiState {
         val isPlaying: Boolean,
         val currentPlayingItemTitle: String,
         val areControlsVisible: Boolean,
+        val isPlaylist: Boolean,
     ) : VideoPlayerUiState
 
     /**

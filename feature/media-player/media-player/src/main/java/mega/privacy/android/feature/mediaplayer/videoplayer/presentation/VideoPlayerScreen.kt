@@ -33,9 +33,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidTheme
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.mediaplayer.components.MediaPlayerLoadingIndicator
 import mega.privacy.android.feature.mediaplayer.components.VideoPlayerSeekBar
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 
 /**
@@ -65,6 +68,7 @@ internal fun VideoPlayerScreen(
     onBackClick: () -> Unit,
     onMoreActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onSaveToMegaClick: (() -> Unit)? = null,
 ) {
     // The picture is black whatever theme the app is in, and the controls are drawn white
     // for it. The live player gets this by forcing night mode on its own activity; this one
@@ -86,6 +90,7 @@ internal fun VideoPlayerScreen(
             onBackClick = onBackClick,
             onMoreActionsClick = onMoreActionsClick,
             modifier = modifier,
+            onSaveToMegaClick = onSaveToMegaClick,
         )
     }
 }
@@ -105,6 +110,7 @@ private fun VideoPlayerContent(
     onBackClick: () -> Unit,
     onMoreActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onSaveToMegaClick: (() -> Unit)? = null,
 ) {
     val currentOnPlayerTap by rememberUpdatedState(onPlayerTap)
 
@@ -170,6 +176,7 @@ private fun VideoPlayerContent(
                     VideoPlayerTransportControls(
                         isPlaying = uiState.playWhenReady,
                         isLoading = uiState.isLoading,
+                        showsQueueButtons = uiState.isPlaylist,
                         onPreviousClick = onPreviousClick,
                         onRewindClick = onRewindClick,
                         onPlayPauseClick = onPlayPauseClick,
@@ -201,6 +208,7 @@ private fun VideoPlayerContent(
                     title = uiState.currentPlayingItemTitle,
                     onBackPressed = onBackClick,
                     onMoreActionsClicked = onMoreActionsClick,
+                    onSaveToMegaClicked = onSaveToMegaClick,
                     // The bar insets itself by the system bars and the cutout, so only the
                     // landscape navigation bar column is left to clear. In landscape the bar
                     // stops before it rather than running under it, as the live player's does.
@@ -218,6 +226,42 @@ private fun VideoPlayerContent(
                     .testTag(VIDEO_PLAYER_LOADING_TEST_TAG)
             )
         }
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun VideoPlayerScreenExternalFilePreview() {
+    AndroidThemeForPreviews {
+        VideoPlayerScreen(
+            uiState = VideoPlayerUiState.Data(
+                currentPlayingHandle = 0L,
+                currentPlayingItemName = "video.mp4",
+                launchSourceType = VideoPlayerLaunchSourceType.External,
+                videoWidth = 1920,
+                videoHeight = 1080,
+                isLoading = false,
+                playWhenReady = true,
+                currentPositionMs = 72_000L,
+                durationMs = 225_000L,
+                isPlaying = true,
+                currentPlayingItemTitle = "video.mp4",
+                areControlsVisible = true,
+                isPlaylist = false,
+            ),
+            onSurfaceReady = {},
+            onSurfaceReleased = {},
+            onPlayPauseClick = {},
+            onSeekTo = {},
+            onPreviousClick = {},
+            onRewindClick = {},
+            onFastForwardClick = {},
+            onNextClick = {},
+            onPlayerTap = {},
+            onBackClick = {},
+            onMoreActionsClick = {},
+            onSaveToMegaClick = {},
+        )
     }
 }
 

@@ -36,13 +36,16 @@ class VideoPlayerLaunchSourceTypeMapperTest {
     }
 
     @Test
-    fun `test that every launch source type except Unknown is reachable from an adapter type`() {
+    fun `test that every launch source type except Unknown and External is reachable from an adapter type`() {
         val mapped = provideAdapterTypes()
             .map { it.get()[1] as VideoPlayerLaunchSourceType }
             .toList()
             .toSet()
+        // External has no adapter type, because a video from another app is launched by
+        // ExternalVideoPlayerViewModel and not from an adapter.
         val expected = VideoPlayerLaunchSourceType.entries.toSet() -
-                VideoPlayerLaunchSourceType.Unknown
+                VideoPlayerLaunchSourceType.Unknown -
+                VideoPlayerLaunchSourceType.External
         assertThat(mapped).isEqualTo(expected)
     }
 

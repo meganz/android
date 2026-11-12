@@ -26,6 +26,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -104,12 +106,14 @@ internal class VideoPlayerViewModelTest {
         fileName: String? = TEST_FILE_NAME,
         sourceType: VideoPlayerLaunchSourceType = VideoPlayerLaunchSourceType.VideoBrowse,
         needStopHttpServer: Boolean = false,
+        isPlaylist: Boolean = true,
     ) = VideoPlayerLaunchSource(
         contentUri = contentUri,
         handle = handle,
         fileName = fileName,
         sourceType = sourceType,
         needStopHttpServer = needStopHttpServer,
+        isPlaylist = isPlaylist,
     )
 
     private suspend fun assertRejected() {
@@ -131,6 +135,18 @@ internal class VideoPlayerViewModelTest {
                 assertThat(currentPlayingItemName).isEqualTo(TEST_FILE_NAME)
                 assertThat(launchSourceType).isEqualTo(VideoPlayerLaunchSourceType.VideoBrowse)
             }
+        }
+    }
+
+    @ParameterizedTest(name = "isPlaylist = {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that uiState takes isPlaylist from the launch source`(isPlaylist: Boolean) = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID))
+            .thenReturn(launchSource(isPlaylist = isPlaylist))
+        initViewModel()
+
+        underTest.uiState.test {
+            assertThat((awaitItem() as VideoPlayerUiState.Data).isPlaylist).isEqualTo(isPlaylist)
         }
     }
 

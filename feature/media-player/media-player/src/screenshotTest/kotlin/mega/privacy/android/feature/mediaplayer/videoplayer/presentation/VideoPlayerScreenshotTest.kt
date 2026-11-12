@@ -120,12 +120,40 @@ class VideoPlayerScreenshotTest {
             )
         }
     }
+
+    /**
+     * A video that another app sent to MEGA. It has no node, so the bar shows "Save to MEGA" where
+     * a MEGA video shows the more actions button. It is a single file, so there is no previous or next.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerExternalFile() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(isLoading = false, playWhenReady = true, isPlaylist = false),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+                onSaveToMegaClick = {},
+            )
+        }
+    }
 }
 
 private fun videoState(
     isLoading: Boolean,
     playWhenReady: Boolean = false,
     title: String = "video.mp4",
+    isPlaylist: Boolean = true,
 ) = VideoPlayerUiState.Data(
     currentPlayingHandle = 1L,
     currentPlayingItemName = "video.mp4",
@@ -141,4 +169,5 @@ private fun videoState(
     isPlaying = playWhenReady && !isLoading,
     currentPlayingItemTitle = title,
     areControlsVisible = true,
+    isPlaylist = isPlaylist,
 )

@@ -44,6 +44,7 @@ class VideoPlayerScreenTest {
         isPlaying: Boolean = false,
         currentPlayingItemTitle: String = "video.mp4",
         areControlsVisible: Boolean = true,
+        isPlaylist: Boolean = true,
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
         currentPlayingItemName = "video.mp4",
@@ -57,6 +58,7 @@ class VideoPlayerScreenTest {
         isPlaying = isPlaying,
         currentPlayingItemTitle = currentPlayingItemTitle,
         areControlsVisible = areControlsVisible,
+        isPlaylist = isPlaylist,
     )
 
     /**
@@ -74,6 +76,7 @@ class VideoPlayerScreenTest {
         onPlayerTap: () -> Unit = {},
         onBackClick: () -> Unit = {},
         onMoreActionsClick: () -> Unit = {},
+        onSaveToMegaClick: (() -> Unit)? = null,
         containerWidth: Dp = CONTAINER_WIDTH,
     ) {
         composeTestRule.setContent {
@@ -91,6 +94,7 @@ class VideoPlayerScreenTest {
                     onPlayerTap = onPlayerTap,
                     onBackClick = onBackClick,
                     onMoreActionsClick = onMoreActionsClick,
+                    onSaveToMegaClick = onSaveToMegaClick,
                 )
             }
         }
@@ -238,6 +242,17 @@ class VideoPlayerScreenTest {
     }
 
     @Test
+    fun `test that previous and next are not shown when the launch is not a playlist`() {
+        setScreen(data(isPlaylist = false), containerWidth = TRANSPORT_CONTAINER_WIDTH)
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_PREVIOUS_TEST_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_NEXT_TEST_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_REWIND_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_FAST_FORWARD_TEST_TAG).assertIsDisplayed()
+    }
+
+    @Test
     fun `test that each transport control reports its own click`() {
         val pressed = mutableListOf<String>()
         setScreen(
@@ -363,6 +378,39 @@ class VideoPlayerScreenTest {
         )
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_MORE_ACTIONS_BUTTON_TEST_TAG).performClick()
+
+        assertThat(clicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that save to mega replaces more actions when the screen gets a save callback`() {
+        setScreen(
+            data(),
+            onSaveToMegaClick = {},
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_SAVE_TO_MEGA_BUTTON_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_MORE_ACTIONS_BUTTON_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that save to mega is not shown when the screen gets no save callback`() {
+        setScreen(data(), containerWidth = TRANSPORT_CONTAINER_WIDTH)
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_SAVE_TO_MEGA_BUTTON_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that tapping save to mega reports the click`() {
+        var clicks = 0
+        setScreen(
+            data(),
+            onSaveToMegaClick = { clicks++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_SAVE_TO_MEGA_BUTTON_TEST_TAG).performClick()
 
         assertThat(clicks).isEqualTo(1)
     }

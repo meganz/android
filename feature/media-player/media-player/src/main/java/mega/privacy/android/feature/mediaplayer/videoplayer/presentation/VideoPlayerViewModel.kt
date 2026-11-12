@@ -247,6 +247,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 isPlaying = false,
                 currentPlayingItemTitle = source.fileName,
                 areControlsVisible = true,
+                isPlaylist = source.isPlaylist,
             )
         }
     }

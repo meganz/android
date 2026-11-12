@@ -602,6 +602,17 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Shows MEGA in the Android "Open with" chooser for MP4, MOV, MKV, WebM, 3GP and AVI videos. The
+     * app enables or disables the video activity-alias from this flag, so that the entry can be
+     * rolled out to a percentage of users and withdrawn without a release.
+     */
+    ExternalVideoOpen(
+        experimentName = "exvid",
+        description = "Show MEGA in the Open with chooser for videos",
+        defaultValue = false,
+    ),
+
+    /**
      * Registers calls with the Android system through Jetpack core-telecom, so that the system
      * shows them like other calls and Bluetooth and wearable devices can control them.
      */

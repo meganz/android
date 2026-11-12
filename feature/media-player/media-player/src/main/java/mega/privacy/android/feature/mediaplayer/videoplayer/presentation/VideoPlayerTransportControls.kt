@@ -27,11 +27,15 @@ import mega.privacy.android.icon.pack.IconPack
  * `SpaceBetween` places the middle child exactly on centre because the pairs either side are the
  * same width as each other, which is what the live layout achieves by constraining play/pause to
  * the parent and chaining the rest off it.
+ *
+ * @param showsQueueButtons Whether to show previous and next. Without them, play/pause stays in
+ * the centre because rewind and fast-forward are the same width.
  */
 @Composable
 internal fun VideoPlayerTransportControls(
     isPlaying: Boolean,
     isLoading: Boolean,
+    showsQueueButtons: Boolean,
     onPreviousClick: () -> Unit,
     onRewindClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
@@ -50,24 +54,28 @@ internal fun VideoPlayerTransportControls(
             onClick = onRewindClick,
             testTag = VIDEO_PLAYER_REWIND_TEST_TAG,
         )
-        TransportButton(
-            icon = IconPack.Medium.Regular.Outline.SkipBack,
-            contentDescription = "Previous",
-            onClick = onPreviousClick,
-            testTag = VIDEO_PLAYER_PREVIOUS_TEST_TAG,
-        )
+        if (showsQueueButtons) {
+            TransportButton(
+                icon = IconPack.Medium.Regular.Outline.SkipBack,
+                contentDescription = "Previous",
+                onClick = onPreviousClick,
+                testTag = VIDEO_PLAYER_PREVIOUS_TEST_TAG,
+            )
+        }
         VideoPlayerPlayPauseButton(
             isPlaying = isPlaying,
             isLoading = isLoading,
             onClick = onPlayPauseClick,
             modifier = Modifier.testTag(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG),
         )
-        TransportButton(
-            icon = IconPack.Medium.Regular.Outline.SkipForward,
-            contentDescription = "Next",
-            onClick = onNextClick,
-            testTag = VIDEO_PLAYER_NEXT_TEST_TAG,
-        )
+        if (showsQueueButtons) {
+            TransportButton(
+                icon = IconPack.Medium.Regular.Outline.SkipForward,
+                contentDescription = "Next",
+                onClick = onNextClick,
+                testTag = VIDEO_PLAYER_NEXT_TEST_TAG,
+            )
+        }
         TransportButton(
             icon = IconPack.Medium.Regular.Outline.FifteenForward,
             contentDescription = "Fast forward $SEEK_SECONDS seconds",

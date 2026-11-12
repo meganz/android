@@ -106,3 +106,22 @@ data class SelectVideosSearchNavKey(
         const val RESULT = "SelectVideosSearchNavKey::result"
     }
 }
+/**
+ * Opens the video player for a video that another app sends to MEGA.
+ *
+ * The video has no MEGA node, so this destination opens without a session. The player reads
+ * [contentUri] directly, because it plays in the activity that holds the read grant of the uri. A
+ * copy is made only when the user saves the video to MEGA.
+ *
+ * @property contentUri the uri that the other app sent
+ * @property fileName the name of the video, with a video extension
+ * @property mimeType the MIME type of the video
+ */
+@Serializable
+data class ExternalVideoPlayerNavKey(
+    val contentUri: String,
+    val fileName: String,
+    val mimeType: String,
+) : NoSessionNavKey.Optional {
+    override fun toString() = "ExternalVideoPlayerNavKey(mimeType=$mimeType)"
+}
