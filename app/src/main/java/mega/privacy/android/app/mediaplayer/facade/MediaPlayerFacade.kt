@@ -437,7 +437,13 @@ class MediaPlayerFacade @Inject constructor(
         player?.playWhenReady == true && player?.playbackState != STATE_ENDED
 
     override fun mediaPlayerRetry(isRetry: Boolean) {
-        if (isRetry && player?.playbackState == STATE_IDLE) {
+        if (isRetry) {
+            prepareIfIdle()
+        }
+    }
+
+    override fun prepareIfIdle() {
+        if (player?.playbackState == STATE_IDLE) {
             player?.prepare()
         }
     }

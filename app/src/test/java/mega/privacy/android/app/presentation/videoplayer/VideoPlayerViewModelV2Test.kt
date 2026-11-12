@@ -4002,6 +4002,63 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
+    fun `test that onMediaItemTransition prepares the player again when the previous item failed`() =
+        runTest {
+            whenever(playerErrorTypeMapper(any(), any()))
+                .thenReturn(PlayerErrorType.VIDEO_NOT_RENDERED)
+            initViewModel()
+            underTest.onPlayerError(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)
+            underTest.onMediaItemTransition(testHandle.toString(), false)
+            verify(mediaPlayerGateway).prepareIfIdle()
+        }
+
+    /**
+     * Building the play queue transitions the first item with
+     * MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED while the player is still idle and
+     * setPlayWhenReady has not run yet, so preparing here would start playback with the wrong
+     * playWhenReady. This is why the call is gated on a previous error at all.
+     */
+    @Test
+    fun `test that onMediaItemTransition does not prepare the player when no error occurred`() =
+        runTest {
+            initViewModel()
+            underTest.onMediaItemTransition(testHandle.toString(), false)
+            verify(mediaPlayerGateway, never()).prepareIfIdle()
+        }
+
+    @Test
+    fun `test that onMediaItemTransition does not prepare the player when streaming is paused for over quota`() =
+        runTest {
+            whenever(isInTransferOverQuotaUseCase()).thenReturn(true)
+            initViewModel()
+            underTest.onPlayerError(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+            advanceUntilIdle()
+            clearInvocations(mediaPlayerGateway)
+            underTest.onMediaItemTransition(testHandle.toString(), false)
+            verify(mediaPlayerGateway, never()).prepareIfIdle()
+        }
+
+    /**
+     * FILE_NOT_SUPPORTED pauses the player, unlike VIDEO_NOT_RENDERED. The transition must still
+     * leave the next item playing.
+     */
+    @Test
+    fun `test that onMediaItemTransition prepares the player and resumes playback when the previous item was not supported`() =
+        runTest {
+            whenever(playerErrorTypeMapper(any(), any()))
+                .thenReturn(PlayerErrorType.FILE_NOT_SUPPORTED)
+            whenever(mediaPlayerGateway.getPlayWhenReady()).thenReturn(true)
+            initViewModel()
+            underTest.onPlayerError(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
+            verify(mediaPlayerGateway).setPlayWhenReady(false)
+            whenever(mediaPlayerGateway.getPlayWhenReady()).thenReturn(false)
+            clearInvocations(mediaPlayerGateway)
+            underTest.onMediaItemTransition(testHandle.toString(), false)
+            verify(mediaPlayerGateway).prepareIfIdle()
+            verify(mediaPlayerGateway).setPlayWhenReady(true)
+        }
+
+    @Test
     fun `test that subtitle status is cleared correctly after onMediaItemTransition is invoked`() =
         runTest {
             initViewModel()

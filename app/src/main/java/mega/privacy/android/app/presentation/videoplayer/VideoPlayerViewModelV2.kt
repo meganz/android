@@ -1664,6 +1664,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             Analytics.tracker.trackEvent(VideoPlayerIsActivatedEvent)
         updateCurrentPlayingHandle(handle.toLong(), isUpdateName)
         saveVideoWatchedTime()
+        val recoveringFromError = uiState.value.isRecoveringFromPlayerError()
         uiState.update {
             it.copy(
                 isVideoNotRendered = false,
@@ -1671,6 +1672,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
                 overQuotaPosterPath = null,
             )
         }
+        if (recoveringFromError) mediaPlayerGateway.prepareIfIdle()
         if (uiState.value.isStreamingPausedForOverQuota) {
             loadOverQuotaPoster()
         }
@@ -1689,6 +1691,14 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             }
         }
     }
+
+    /**
+     * True when the previous item left the player in an error state. Excludes the over quota
+     * pause, because preparing re-requests the stream and makes the SDK raise the quota warning
+     * again.
+     */
+    private fun VideoPlayerUiState.isRecoveringFromPlayerError() =
+        playerErrorType != null && !isStreamingPausedForOverQuota
 
     internal fun updateCurrentPlayingVideoSize(videoSize: VideoSize?) =
         uiState.update { it.copy(currentPlayingVideoSize = videoSize) }

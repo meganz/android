@@ -198,6 +198,12 @@ interface MediaPlayerGateway {
     fun mediaPlayerRetry(isRetry: Boolean)
 
     /**
+     * Prepare the player again so that it can play the current item. Does nothing unless the
+     * player is in `STATE_IDLE`, which is where a playback error leaves it.
+     */
+    fun prepareIfIdle()
+
+    /**
      * Player notification invalidate
      */
     fun invalidatePlayerNotification()
