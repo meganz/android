@@ -4,15 +4,19 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.meeting.chat.ChatActivity
 import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_ACTION
 import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_LINK
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
+import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.destination.ChatNavKey
@@ -27,25 +31,27 @@ import mega.privacy.android.navigation.destination.ShowChatMessagesNavKey
  * it is a screen of its own, and the flag is only known once the entry is composed, after its
  * metadata has been fixed.
  *
- * @param removeDestination
+ * @param navigationHandler
  */
-fun EntryProviderScope<NavKey>.chatLegacyDestination(removeDestination: () -> Unit) {
+fun EntryProviderScope<NavKey>.chatLegacyDestination(navigationHandler: NavigationHandler) {
     entry<ChatNavKey> { key ->
         FeatureFlagGate(
             feature = ApiFeatures.SingleActivityChatRoom,
             disabled = {
                 LegacyChatEntry(
                     createIntent = { context -> createChatIntent(context, key) },
-                    removeDestination = removeDestination,
+                    removeDestination = navigationHandler::back,
                 )
             },
             enabled = {
                 ChatRoomEntry(
+                    navigationHandler = navigationHandler,
                     chatId = key.chatId,
                     action = key.action,
                     link = key.link,
                     openFromList = false,
-                    onBack = removeDestination,
+                    appBarTexts = rememberChatRoomAppBarTexts(),
+                    onBack = navigationHandler::back,
                 )
             },
         )
@@ -75,12 +81,40 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(navigationHandler: Na
             },
             enabled = {
                 ChatRoomEntry(
+                    navigationHandler = navigationHandler,
                     chatId = key.chatId,
                     action = Constants.ACTION_CHAT_SHOW_MESSAGES,
                     link = null,
                     openFromList = key.openFromList,
+                    appBarTexts = rememberChatRoomAppBarTexts(),
                     onBack = navigationHandler::back,
                 )
+            },
+        )
+    }
+}
+
+/**
+ * The chat room app bar texts that only exist in the app module.
+ */
+@Composable
+private fun rememberChatRoomAppBarTexts(): ChatRoomAppBarTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatRoomAppBarTexts(
+            callAction = resources.getString(R.string.call_button),
+            addParticipantsAction = resources.getString(R.string.add_participants_menu_item),
+            endCallForAllAction = resources.getString(
+                R.string.meetings_chat_screen_menu_option_end_call_for_all
+            ),
+            archivedSubtitle = resources.getString(R.string.archived_chat),
+            readOnlySubtitle = resources.getString(
+                R.string.observer_permission_label_participants_panel
+            ),
+            inactiveSubtitle = resources.getString(R.string.inactive_chat),
+            me = resources.getString(R.string.bucket_word_me),
+            customSubtitle = { names, moreCount ->
+                resources.getString(R.string.custom_subtitle_of_group_chat, names, moreCount)
             },
         )
     }

@@ -52,6 +52,7 @@ import mega.privacy.android.domain.usecase.chat.BroadcastChatArchivedUseCase
 import mega.privacy.android.domain.usecase.chat.ClearChatHistoryUseCase
 import mega.privacy.android.domain.usecase.chat.CloseChatPreviewUseCase
 import mega.privacy.android.domain.usecase.chat.GetCustomSubtitleListUseCase
+import mega.privacy.android.domain.usecase.chat.GetOpenChatIdUseCase
 import mega.privacy.android.domain.usecase.chat.InviteToChatUseCase
 import mega.privacy.android.domain.usecase.chat.IsAnonymousModeUseCase
 import mega.privacy.android.domain.usecase.chat.IsChatNotificationMuteUseCase
@@ -61,6 +62,7 @@ import mega.privacy.android.domain.usecase.chat.MonitorLeavingChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorUserChatStatusByHandleUseCase
 import mega.privacy.android.domain.usecase.chat.MuteChatNotificationForChatRoomsUseCase
 import mega.privacy.android.domain.usecase.chat.OpenChatLinkUseCase
+import mega.privacy.android.domain.usecase.chat.SetOpenChatIdUseCase
 import mega.privacy.android.domain.usecase.chat.UnmuteChatNotificationUseCase
 import mega.privacy.android.domain.usecase.chat.link.JoinPublicChatUseCase
 import mega.privacy.android.domain.usecase.chat.link.MonitorJoiningChatUseCase
@@ -142,6 +144,8 @@ class ChatRoomInfoViewModelTest {
     private val hangChatCallUseCase = mock<HangChatCallUseCase>()
     private val endCallUseCase = mock<EndCallUseCase>()
     private val sendStatisticsMeetingsUseCase = mock<SendStatisticsMeetingsUseCase>()
+    private val setOpenChatIdUseCase = mock<SetOpenChatIdUseCase>()
+    private val getOpenChatIdUseCase = mock<GetOpenChatIdUseCase>()
 
     private val chatRoomUpdates = MutableSharedFlow<ChatRoom>()
     private val callUpdates = MutableSharedFlow<ChatCall?>()
@@ -218,6 +222,8 @@ class ChatRoomInfoViewModelTest {
             hangChatCallUseCase,
             endCallUseCase,
             sendStatisticsMeetingsUseCase,
+            setOpenChatIdUseCase,
+            getOpenChatIdUseCase,
         )
     }
 
@@ -820,6 +826,33 @@ class ChatRoomInfoViewModelTest {
                 assertThat(awaitData { it.isOfflineMode && it.isJoining }.menuOptions).isEmpty()
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `test that onChatShown sets the chat room as the open chat`() = runTest {
+        createViewModel().onChatShown()
+
+        verify(setOpenChatIdUseCase).invoke(CHAT_ID)
+    }
+
+    @Test
+    fun `test that onChatHidden clears the open chat when the open chat is this chat room`() =
+        runTest {
+            whenever { getOpenChatIdUseCase() } doReturn CHAT_ID
+
+            createViewModel().onChatHidden()
+
+            verify(setOpenChatIdUseCase).invoke(null)
+        }
+
+    @Test
+    fun `test that onChatHidden does not clear the open chat when another chat room is open`() =
+        runTest {
+            whenever { getOpenChatIdUseCase() } doReturn OTHER_CHAT_ID
+
+            createViewModel().onChatHidden()
+
+            verify(setOpenChatIdUseCase, never()).invoke(anyOrNull())
         }
 
     @Test
@@ -1614,6 +1647,8 @@ class ChatRoomInfoViewModelTest {
         hangChatCallUseCase = hangChatCallUseCase,
         endCallUseCase = endCallUseCase,
         sendStatisticsMeetingsUseCase = sendStatisticsMeetingsUseCase,
+        setOpenChatIdUseCase = setOpenChatIdUseCase,
+        getOpenChatIdUseCase = getOpenChatIdUseCase,
         applicationScope = backgroundScope,
         args = ChatRoomInfoViewModel.Args(
             chatId = CHAT_ID,

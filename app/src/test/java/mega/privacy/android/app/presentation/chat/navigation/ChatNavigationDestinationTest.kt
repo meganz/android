@@ -6,18 +6,28 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.MutableStateFlow
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.app.presentation.meeting.chat.ChatActivity
 import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_ACTION
 import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_LINK
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.CHAT_ROOM_ENTRY_TAG
+import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
+import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
 import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
@@ -26,23 +36,30 @@ import mega.privacy.android.navigation.destination.ChatNavKey
 import mega.privacy.android.navigation.destination.ShowChatMessagesNavKey
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.robolectric.Shadows.shadowOf
+import kotlin.reflect.KClass
 
 @RunWith(AndroidJUnit4::class)
 class ChatNavigationDestinationTest {
 
+    private val composeTestRule = createComposeRule()
+
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(AnalyticsTestRule()).around(composeTestRule)
 
     private val navigationHandler = mock<NavigationHandler>()
-    private val removeDestination = mock<() -> Unit>()
+    private val chatRoomInfoViewModel = mock<ChatRoomInfoViewModel> {
+        on { uiState } doReturn MutableStateFlow(ChatRoomInfoUiState.Loading)
+    }
 
     private val underTest: (NavKey) -> NavEntry<NavKey> = entryProvider {
-        chatLegacyDestination(removeDestination = removeDestination)
+        chatLegacyDestination(navigationHandler = navigationHandler)
         showChatMessagesDestination(navigationHandler = navigationHandler)
     }
 
@@ -74,7 +91,7 @@ class ChatNavigationDestinationTest {
         assertThat(intent.getLongExtra(ChatNavKey.LEGACY_CHAT_ID, -1L)).isEqualTo(chatId)
         assertThat(intent.getStringExtra(EXTRA_ACTION)).isEqualTo(ACTION)
         assertThat(intent.getStringExtra(EXTRA_LINK)).isEqualTo(LINK)
-        verify(removeDestination).invoke()
+        verify(navigationHandler).back()
         composeTestRule.onNodeWithTag(CHAT_ROOM_ENTRY_TAG).assertDoesNotExist()
     }
 
@@ -85,7 +102,7 @@ class ChatNavigationDestinationTest {
 
         composeTestRule.onNodeWithTag(CHAT_ROOM_ENTRY_TAG).assertIsDisplayed()
         assertThat(nextStartedActivityOrNull()).isNull()
-        verify(removeDestination, never()).invoke()
+        verify(navigationHandler, never()).back()
     }
 
     @Test
@@ -120,12 +137,33 @@ class ChatNavigationDestinationTest {
             CompositionLocalProvider(
                 LocalFeatureFlagResolver provides FeatureFlagResolver { feature ->
                     feature == ApiFeatures.SingleActivityChatRoom && isFlagEnabled
-                }
+                },
+                LocalViewModelStoreOwner provides chatRoomViewModelStoreOwner(),
             ) {
                 entry.Content()
             }
         }
         composeTestRule.waitForIdle()
+    }
+
+    /**
+     * The chat room entry gets its view model with Hilt. The test activity is not a Hilt entry
+     * point, so the owner already holds a mock view model and does not supply a default factory,
+     * which makes Hilt return the held view model instead of creating one.
+     */
+    private fun chatRoomViewModelStoreOwner() = object : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore().also { store ->
+            ViewModelProvider.create(
+                store = store,
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(
+                        modelClass: KClass<T>,
+                        extras: CreationExtras,
+                    ): T = chatRoomInfoViewModel as T
+                },
+            )[ChatRoomInfoViewModel::class]
+        }
     }
 
     private fun nextStartedActivityOrNull(): Intent? =

@@ -93,7 +93,7 @@ class LegacyCoreActivityFeatureGraph(
             contactRequestsDestination(navigationHandler)
             inviteContactLegacyDestination(navigationHandler)
             authenticityCredentialsLegacyDestination(navigationHandler::back)
-            chatLegacyDestination(navigationHandler::back)
+            chatLegacyDestination(navigationHandler)
             showChatMessagesDestination(navigationHandler)
             manageChatHistoryDestination(navigationHandler)
             testPasswordLegacyDestination(navigationHandler::back)

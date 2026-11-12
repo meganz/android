@@ -36,6 +36,7 @@ dependencies {
     implementation(project(":core:formatter"))
     implementation(project(":shared:chats"))
     implementation(project(":shared:nodes"))
+    implementation(project(":shared:contact"))
     implementation(project(":third-party-lib:twemoji"))
 
     implementation(lib.mega.core.ui)

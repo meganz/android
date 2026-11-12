@@ -79,6 +79,7 @@ import mega.privacy.android.domain.usecase.chat.BroadcastChatArchivedUseCase
 import mega.privacy.android.domain.usecase.chat.ClearChatHistoryUseCase
 import mega.privacy.android.domain.usecase.chat.CloseChatPreviewUseCase
 import mega.privacy.android.domain.usecase.chat.GetCustomSubtitleListUseCase
+import mega.privacy.android.domain.usecase.chat.GetOpenChatIdUseCase
 import mega.privacy.android.domain.usecase.chat.InviteToChatUseCase
 import mega.privacy.android.domain.usecase.chat.IsAnonymousModeUseCase
 import mega.privacy.android.domain.usecase.chat.IsChatNotificationMuteUseCase
@@ -88,6 +89,7 @@ import mega.privacy.android.domain.usecase.chat.MonitorLeavingChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorUserChatStatusByHandleUseCase
 import mega.privacy.android.domain.usecase.chat.MuteChatNotificationForChatRoomsUseCase
 import mega.privacy.android.domain.usecase.chat.OpenChatLinkUseCase
+import mega.privacy.android.domain.usecase.chat.SetOpenChatIdUseCase
 import mega.privacy.android.domain.usecase.chat.UnmuteChatNotificationUseCase
 import mega.privacy.android.domain.usecase.chat.link.JoinPublicChatUseCase
 import mega.privacy.android.domain.usecase.chat.link.MonitorJoiningChatUseCase
@@ -155,6 +157,8 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private val hangChatCallUseCase: HangChatCallUseCase,
     private val endCallUseCase: EndCallUseCase,
     private val sendStatisticsMeetingsUseCase: SendStatisticsMeetingsUseCase,
+    private val setOpenChatIdUseCase: SetOpenChatIdUseCase,
+    private val getOpenChatIdUseCase: GetOpenChatIdUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val args: Args,
 ) : ViewModel() {
@@ -642,6 +646,26 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             }
         }
     }.toImmutableList()
+
+    /**
+     * Marks the chat room as the open chat while it is shown, so that new messages in it do not
+     * show a notification.
+     */
+    fun onChatShown() {
+        setOpenChatIdUseCase(chatId)
+    }
+
+    /**
+     * Clears the open chat when the chat room is not shown, so that new messages in it show a
+     * notification again. The open chat is cleared only if it is still this chat room, because
+     * when one chat room replaces another, the new chat room can be shown before the old chat
+     * room is hidden.
+     */
+    fun onChatHidden() {
+        if (getOpenChatIdUseCase() == chatId) {
+            setOpenChatIdUseCase(null)
+        }
+    }
 
     /**
      * Joins the chat room that is previewed from a chat link.
