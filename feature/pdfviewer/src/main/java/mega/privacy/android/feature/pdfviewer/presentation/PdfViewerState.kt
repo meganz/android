@@ -3,9 +3,11 @@ package mega.privacy.android.feature.pdfviewer.presentation
 import android.graphics.RectF
 import com.shockwave.pdfium.PdfTextMatch
 import de.palm.composestateevents.StateEvent
+import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelection
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerSource
 
@@ -112,6 +114,8 @@ internal data class PdfViewerState(
     val currentNode: TypedNode? = null,
     val pdfBytes: PdfBytes? = null,
     val dismissEvent: StateEvent = consumed,
+    val textSelection: PdfTextSelection? = null,
+    val copyTextEvent: StateEventWithContent<String> = consumed(),
 ) {
     /**
      * Whether the PDF has been loaded successfully

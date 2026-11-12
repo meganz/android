@@ -3,6 +3,7 @@ package mega.privacy.android.feature.pdfviewer.search
 import android.graphics.RectF
 import android.net.Uri
 import com.shockwave.pdfium.PdfTextMatch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,19 +48,43 @@ internal class FakePdfSearchEngine : PdfSearchEngine {
     /** Result of [text]. Default: empty string. */
     var textResult: String = ""
 
+    /** Per-page result of [charIndexAt]. Default: [charIndexAtResult]. */
+    var charIndexAtForPage: (Int) -> Int? = { charIndexAtResult }
+
+    /** Per-page result of [pageRange]. Default: [pageRangeResult]. */
+    var pageRangeForPage: (Int) -> PdfTextRange? = { pageRangeResult }
+
+    /** Per-range result of [rects]. Default: [rectsResult]. */
+    var rectsForRange: (PdfTextRange) -> List<RectF> = { rectsResult }
+
+    /** Per-range result of [text]. Default: [textResult]. */
+    var textForRange: (PdfTextRange) -> String = { textResult }
+
+    /** Every range passed to [rects], in call order. */
+    val rectsCalls = mutableListOf<PdfTextRange>()
+
+    /** Every (page, character) passed to [charBox], in call order. */
+    val charBoxCalls = mutableListOf<Pair<Int, Int>>()
+
+    /** Virtual time that [charIndexAt] waits before it returns. Default: 0. */
+    var charIndexAtDelayMillis: Long = 0
+
+    /** Result of the open functions. Default: true. */
+    var openResult: Boolean = true
+
     override fun openFromBytes(bytes: ByteArray, password: String?): Boolean {
-        _isOpen.value = true
-        return true
+        _isOpen.value = openResult
+        return openResult
     }
 
     override fun openFromUri(uri: Uri, password: String?): Boolean {
-        _isOpen.value = true
-        return true
+        _isOpen.value = openResult
+        return openResult
     }
 
     override fun openFromFilePath(filePath: String, password: String?): Boolean {
-        _isOpen.value = true
-        return true
+        _isOpen.value = openResult
+        return openResult
     }
 
     override suspend fun searchAllPages(
@@ -72,19 +97,27 @@ internal class FakePdfSearchEngine : PdfSearchEngine {
 
     override suspend fun canCopyText(): Boolean = canCopyTextResult
 
-    override suspend fun charIndexAt(pageIndex: Int, pdfX: Float, pdfY: Float): Int? =
-        charIndexAtResult
+    override suspend fun charIndexAt(pageIndex: Int, pdfX: Float, pdfY: Float): Int? {
+        delay(charIndexAtDelayMillis)
+        return charIndexAtForPage(pageIndex)
+    }
 
     override suspend fun wordRangeAt(pageIndex: Int, charIndex: Int): PdfTextRange? =
         wordRangeAtResult
 
-    override suspend fun pageRange(pageIndex: Int): PdfTextRange? = pageRangeResult
+    override suspend fun pageRange(pageIndex: Int): PdfTextRange? = pageRangeForPage(pageIndex)
 
-    override suspend fun charBox(pageIndex: Int, charIndex: Int): RectF? = charBoxResult
+    override suspend fun charBox(pageIndex: Int, charIndex: Int): RectF? {
+        charBoxCalls += pageIndex to charIndex
+        return charBoxResult
+    }
 
-    override suspend fun rects(range: PdfTextRange): List<RectF> = rectsResult
+    override suspend fun rects(range: PdfTextRange): List<RectF> {
+        rectsCalls += range
+        return rectsForRange(range)
+    }
 
-    override suspend fun text(range: PdfTextRange): String = textResult
+    override suspend fun text(range: PdfTextRange): String = textForRange(range)
 
     override fun close() {
         _isOpen.value = false

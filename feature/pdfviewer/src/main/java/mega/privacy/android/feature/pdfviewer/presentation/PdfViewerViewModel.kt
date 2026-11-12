@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.pdfviewer.presentation
 
 import android.content.Context
+import android.graphics.RectF
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
@@ -18,6 +19,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,10 +67,16 @@ import mega.privacy.android.domain.usecase.offline.MonitorOfflineNodeUpdatesUseC
 import mega.privacy.android.domain.usecase.pdf.GetLastPageViewedInPdfUseCase
 import mega.privacy.android.domain.usecase.pdf.SetOrUpdateLastPageViewedInPdfUseCase
 import mega.privacy.android.feature.pdfviewer.presentation.PdfViewerViewModel.Companion.PREFETCH_RADIUS
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextPosition
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelection
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerSource
+import mega.privacy.android.feature.pdfviewer.presentation.model.SelectionHandle
+import mega.privacy.android.feature.pdfviewer.presentation.model.pageRangesOf
+import mega.privacy.android.feature.pdfviewer.presentation.model.selectionAnchors
 import mega.privacy.android.feature.pdfviewer.search.PdfSearchEngine
 import mega.privacy.android.feature.pdfviewer.search.PdfSearchEngineFactory
+import mega.privacy.android.feature.pdfviewer.search.PdfTextRange
 import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.mobile.analytics.event.PdfViewerSearchMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.PdfViewerSearchPerformedEvent
@@ -139,6 +150,19 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     // falling back to 0 only if no search ever matched. null = no search ran. Logged once on deactivateSearch.
     private var lastPerformedSearchResultCount: Int? = null
 
+    // The text selection fields below are accessed only on Dispatchers.Main.
+
+    // Incremented by every action that replaces or clears the selection, so that a selection
+    // computed for an older state is dropped instead of written.
+    private var selectionVersion = 0
+
+    private var selectionCache: SelectionCache? = null
+
+    // Conflated so that only the latest point waits while one hit-test runs.
+    private val handleMoves = Channel<HandleMove>(Channel.CONFLATED)
+
+    private var copyJob: Job? = null
+
     init {
         loadFileExplorerFeatureFlag()
         initializeFromArgs()
@@ -147,6 +171,7 @@ internal class PdfViewerViewModel @AssistedInject constructor(
         monitorOfflineNodeAvailability()
         loadCurrentNode()
         monitorNodeUpdates()
+        observeHandleMoves()
     }
 
     private fun loadFileExplorerFeatureFlag() {
@@ -493,11 +518,13 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     }
 
     fun onLoadComplete(pageCount: Int) {
+        cancelTextSelectionWork()
         _state.update {
             it.copy(
                 isLoading = false,
                 totalPages = pageCount,
                 error = null,
+                textSelection = null,
             )
         }
     }
@@ -534,18 +561,21 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     }
 
     fun submitPassword(password: String) {
+        cancelTextSelectionWork()
         _state.update {
             it.copy(
                 currentPassword = password,
                 isLoading = true,
                 error = null,
+                textSelection = null,
             )
         }
         reinitSearchEngine()
     }
 
     fun retryLoad() {
-        _state.update { it.copy(isLoading = true, error = null) }
+        cancelTextSelectionWork()
+        _state.update { it.copy(isLoading = true, error = null, textSelection = null) }
         if (!args.isLocalContent &&
             (args.contentUri.startsWith("http://") || args.contentUri.startsWith("https://"))
         ) {
@@ -557,10 +587,200 @@ internal class PdfViewerViewModel @AssistedInject constructor(
         _state.update { it.copy(dismissEvent = consumed) }
     }
 
+    /**
+     * Selects the word at a point in PDF coordinates. Does nothing when the document forbids
+     * copying or no character is near the point.
+     */
+    fun onTextLongPress(pageIndex: Int, pdfX: Float, pdfY: Float) {
+        val version = ++selectionVersion
+        viewModelScope.launch {
+            val selection = withEngine { engine ->
+                if (!engine.canCopyText()) return@withEngine null
+                val charIndex = engine.charIndexAt(pageIndex, pdfX, pdfY)
+                    ?: return@withEngine null
+                val word = engine.wordRangeAt(pageIndex, charIndex) ?: return@withEngine null
+                buildSelection(
+                    engine = engine,
+                    start = PdfTextPosition(pageIndex, word.start),
+                    end = PdfTextPosition(pageIndex, word.endExclusive - 1),
+                )
+            } ?: return@launch
+            commitSelection(version, selection)
+        }
+    }
+
+    /**
+     * Moves one end of the selection to the character at a point in PDF coordinates, on any page.
+     * The handles never cross, so the selection keeps at least one character.
+     */
+    fun onSelectionHandleMoved(
+        handle: SelectionHandle,
+        pageIndex: Int,
+        pdfX: Float,
+        pdfY: Float,
+    ) {
+        if (_state.value.textSelection == null) return
+        handleMoves.trySend(HandleMove(handle, pageIndex, pdfX, pdfY, selectionVersion))
+    }
+
+    /**
+     * Replaces the selection with all text of [pageIndex]. Does nothing when the page has no text.
+     */
+    fun selectAllOnPage(pageIndex: Int) {
+        val version = ++selectionVersion
+        viewModelScope.launch {
+            val selection = withEngine { engine ->
+                if (!engine.canCopyText()) return@withEngine null
+                val page = engine.pageRange(pageIndex) ?: return@withEngine null
+                buildSelection(
+                    engine = engine,
+                    start = PdfTextPosition(pageIndex, page.start),
+                    end = PdfTextPosition(pageIndex, page.endExclusive - 1),
+                )
+            } ?: return@launch
+            commitSelection(version, selection)
+        }
+    }
+
+    /**
+     * Emits the selected text as [PdfViewerState.copyTextEvent] and clears the selection.
+     * The screen writes the clipboard, so that this ViewModel has no Android clipboard dependency.
+     */
+    fun copySelection() {
+        val selection = _state.value.textSelection ?: return
+        val version = selectionVersion
+        copyJob?.cancel()
+        copyJob = viewModelScope.launch {
+            val text = withEngine { engine ->
+                pageRangesOf(selection.start, selection.end) { cachedPageRange(engine, it) }
+                    .map { range ->
+                        currentCoroutineContext().ensureActive()
+                        engine.text(range)
+                    }
+                    .filter { it.isNotEmpty() }
+                    .joinToString("\n")
+            }
+            if (text.isNullOrEmpty()) return@launch
+            // A selection that the user made while the text was read stays.
+            val isUnchanged = version == selectionVersion
+            if (isUnchanged) selectionVersion++
+            _state.update {
+                it.copy(
+                    copyTextEvent = triggered(text),
+                    textSelection = if (isUnchanged) null else it.textSelection,
+                )
+            }
+        }
+    }
+
+    fun onCopyTextEventConsumed() {
+        _state.update { it.copy(copyTextEvent = consumed()) }
+    }
+
+    fun clearTextSelection() {
+        cancelTextSelectionWork()
+        _state.update { it.copy(textSelection = null) }
+    }
+
+    private fun cancelTextSelectionWork() {
+        selectionVersion++
+        copyJob?.cancel()
+        copyJob = null
+    }
+
+    private fun observeHandleMoves() {
+        viewModelScope.launch {
+            for (move in handleMoves) {
+                runCatching { applyHandleMove(move) }.onFailure {
+                    if (it is CancellationException) throw it
+                    Timber.e(it, "Failed to move the text selection handle")
+                }
+            }
+        }
+    }
+
+    private suspend fun applyHandleMove(move: HandleMove) {
+        if (move.version != selectionVersion) return
+        val current = _state.value.textSelection ?: return
+        val selection = withEngine { engine ->
+            val charIndex = engine.charIndexAt(move.pageIndex, move.pdfX, move.pdfY)
+                ?: return@withEngine null
+            val position = PdfTextPosition(move.pageIndex, charIndex)
+            val (start, end) = when (move.handle) {
+                SelectionHandle.Start -> minOf(position, current.end) to current.end
+                SelectionHandle.End -> current.start to maxOf(position, current.start)
+            }
+            if (start == current.start && end == current.end) return@withEngine null
+            buildSelection(engine, start, end)
+        } ?: return
+        commitSelection(move.version, selection, base = current)
+    }
+
+    /**
+     * Writes [selection] only when no action replaced or cleared the selection since [version],
+     * and, for a handle move, only when the selection is still the [base] that it was built from.
+     */
+    private fun commitSelection(
+        version: Int,
+        selection: PdfTextSelection,
+        base: PdfTextSelection? = null,
+    ) {
+        if (version != selectionVersion) return
+        if (base != null && _state.value.textSelection !== base) return
+        _state.update { it.copy(textSelection = selection) }
+    }
+
+    private suspend fun buildSelection(
+        engine: PdfSearchEngine,
+        start: PdfTextPosition,
+        end: PdfTextPosition,
+    ): PdfTextSelection? {
+        val cache = selectionCacheFor(engine)
+        val ranges = pageRangesOf(start, end) { cachedPageRange(engine, it) }
+        if (ranges.isEmpty()) return null
+        val rectsByRange = ranges.associateWith { range ->
+            cache.rectsByRange[range] ?: engine.rects(range)
+        }
+        cache.rectsByRange = rectsByRange
+        val pageRects = rectsByRange.entries.associate { (range, rects) -> range.pageIndex to rects }
+        val (startAnchor, endAnchor) = selectionAnchors(
+            startBox = engine.charBox(start.pageIndex, start.charIndex),
+            endBox = engine.charBox(end.pageIndex, end.charIndex),
+            startPageRects = pageRects[start.pageIndex].orEmpty(),
+            endPageRects = pageRects[end.pageIndex].orEmpty(),
+        ) ?: return null
+        return PdfTextSelection(start, end, pageRects, startAnchor, endAnchor)
+    }
+
+    private suspend fun cachedPageRange(engine: PdfSearchEngine, pageIndex: Int): PdfTextRange? {
+        val pageRanges = selectionCacheFor(engine).pageRanges
+        if (pageIndex in pageRanges) return pageRanges[pageIndex]
+        return engine.pageRange(pageIndex).also { pageRanges[pageIndex] = it }
+    }
+
+    private fun selectionCacheFor(engine: PdfSearchEngine): SelectionCache =
+        selectionCache?.takeIf { it.engine === engine }
+            ?: SelectionCache(engine).also { selectionCache = it }
+
+    /**
+     * Returns null when the engine is not open yet; the engine serialises its own native calls.
+     */
+    private suspend fun <T> withEngine(block: suspend (PdfSearchEngine) -> T?): T? {
+        if (!_searchEngineReady.value) return null
+        val engine = synchronized(engineLock) { searchEngine } ?: return null
+        return block(engine)
+    }
+
     fun activateSearch() {
         lastPerformedSearchResultCount = null
         Analytics.tracker.trackEvent(PdfViewerSearchMenuToolbarEvent)
-        _state.update { it.copy(searchState = it.searchState.copy(isSearchActive = true)) }
+        cancelTextSelectionWork()
+        _state.update {
+            it.copy(
+                searchState = it.searchState.copy(isSearchActive = true),
+                textSelection = null,
+            )
+        }
     }
 
     fun deactivateSearch() {
@@ -890,6 +1110,21 @@ internal class PdfViewerViewModel @AssistedInject constructor(
         val isFromZip: Boolean = false,
         val publicLinkUrl: String? = null,
     )
+
+    private data class HandleMove(
+        val handle: SelectionHandle,
+        val pageIndex: Int,
+        val pdfX: Float,
+        val pdfY: Float,
+        val version: Int,
+    )
+
+    // Values that depend only on the document of one engine. The rects of the last built
+    // selection are kept so that a handle drag recomputes only the pages whose range changed.
+    private class SelectionCache(val engine: PdfSearchEngine) {
+        val pageRanges = mutableMapOf<Int, PdfTextRange?>()
+        var rectsByRange: Map<PdfTextRange, List<RectF>> = emptyMap()
+    }
 
     @AssistedFactory
     interface Factory {
