@@ -6,7 +6,9 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.ViewModelStore
@@ -21,6 +23,7 @@ import mega.privacy.android.core.nodecomponents.action.MultiNodeActionHandler
 import mega.privacy.android.core.nodecomponents.model.NodeActionState
 import mega.privacy.android.core.transfers.widget.TransfersToolabarWidgetUiState
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidgetViewModel
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.photos.MediaListItem
 import mega.privacy.android.feature.photos.presentation.timeline.model.MediaTimePeriod
 import org.junit.Rule
@@ -71,7 +74,29 @@ class CloudDriveMediaDiscoveryScreenTest {
         assertSnackbarIsAbovePeriodSelector()
     }
 
-    private fun setScreen(hasWritePermission: Boolean) {
+    @Test
+    fun `test that the add content fab is not shown when fromFolderLink is true`() {
+        setScreen(
+            hasWritePermission = false,
+            fromFolderLink = true,
+            nodeSourceType = NodeSourceType.FOLDER_LINK,
+        )
+
+        composeRule.onNodeWithTag(MEDIA_DISCOVERY_FAB_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the add content fab is shown when upload is allowed`() {
+        setScreen(hasWritePermission = true)
+
+        composeRule.onNodeWithTag(MEDIA_DISCOVERY_FAB_TAG).assertIsDisplayed()
+    }
+
+    private fun setScreen(
+        hasWritePermission: Boolean,
+        fromFolderLink: Boolean = false,
+        nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
+    ) {
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalActivity provides null,
@@ -89,6 +114,8 @@ class CloudDriveMediaDiscoveryScreenTest {
                             ),
                             selectedPeriod = MediaTimePeriod.Years,
                             hasWritePermission = hasWritePermission,
+                            fromFolderLink = fromFolderLink,
+                            nodeSourceType = nodeSourceType,
                         ),
                         actionUiState = NodeActionState(),
                         multiNodeActionHandler = MultiNodeActionHandler { _, _ -> },

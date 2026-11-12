@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
+import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 
 /**
  * Rubbish bin route args. It is a [NoNodeNavKey] so that it stays reachable without a root node,
@@ -23,7 +24,7 @@ data class MediaDiscoveryNavKey(
     val nodeHandle: Long,
     val nodeName: String? = null,
     val isFromFolderLink: Boolean = false,
-) : NavKey {
+) : NoSessionNavKey.Optional {
     override fun toString() =
         "MediaDiscoveryNavKey(nodeHandle=$nodeHandle, isFromFolderLink=$isFromFolderLink)"
 }

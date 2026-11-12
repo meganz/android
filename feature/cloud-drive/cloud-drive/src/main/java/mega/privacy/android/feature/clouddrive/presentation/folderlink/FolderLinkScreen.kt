@@ -50,7 +50,6 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.DownloadMenuActi
 import mega.privacy.android.core.nodecomponents.menu.menuaction.SaveToMegaMenuAction
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
-import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
@@ -72,9 +71,9 @@ import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.navigation.contract.state.LocalMiniAudioPlayer
 import mega.privacy.android.navigation.contract.transition.fadeTransition
+import mega.privacy.android.navigation.destination.MediaDiscoveryNavKey
 import mega.privacy.android.navigation.destination.SearchNavKey
 import mega.privacy.android.navigation.destination.TransfersNavKey
-import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.shared.ads.NewAdsContainer
 import mega.privacy.android.shared.ads.rewarded.RewardedAdGateHandler
 import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
@@ -109,7 +108,6 @@ internal fun FolderLinkScreen(
 ) {
     val nodeOptionsActionUiState by nodeOptionsActionViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val megaNavigator = rememberMegaNavigator()
     val isListView = uiState.currentViewType == ViewType.LIST
     val spanCount = rememberDynamicSpanCount(isListView = isListView)
     val sortBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -265,12 +263,12 @@ internal fun FolderLinkScreen(
             onShowSortBottomSheet = { showSortBottomSheet = true },
             onMediaDiscoveryClicked = {
                 selection.deselectAll()
-                val mediaHandle = uiState.currentFolderNode?.id?.longValue ?: -1
-                megaNavigator.openMediaDiscoveryActivity(
-                    context = context,
-                    folderId = NodeId(mediaHandle),
-                    folderName = uiState.title.get(context),
-                    isFromFolderLink = true,
+                onNavigate(
+                    MediaDiscoveryNavKey(
+                        nodeHandle = uiState.currentFolderNode?.id?.longValue ?: -1L,
+                        nodeName = uiState.title.get(context),
+                        isFromFolderLink = true,
+                    )
                 )
             },
             onCreateAccountClicked = onCreateAccountClicked,

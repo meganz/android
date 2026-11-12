@@ -10,6 +10,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -17,9 +18,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
+import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.node.NodeId
@@ -81,25 +84,23 @@ class CloudDriveMediaDiscoveryViewModel @AssistedInject constructor(
 
     init {
         monitorMediaDiscovery()
-        checkWritePermission()
+        if (!fromFolderLink) checkWritePermission()
     }
 
     private fun monitorMediaDiscovery() {
         viewModelScope.launch {
             combine(
-                monitorAccountDetailUseCase()
-                    .catch { Timber.e(it) },
-                monitorHiddenNodesEnabledUseCase()
-                    .catch { Timber.e(it) },
-                monitorShowHiddenItemsUseCase()
-                    .catch { Timber.e(it) },
+                monitorAccountDetail(),
+                monitorHiddenNodesEnabled(),
+                monitorShowHiddenItems(),
                 monitorSubFolderMediaDiscoverySettingsUseCase()
                     .catch { Timber.e(it) },
             ) { accountDetail, isHiddenNodesEnabled, showHiddenItems, isRecursive ->
                 _state.update {
                     it.copy(
-                        accountType = accountDetail.levelDetail?.accountType,
-                        isBusinessAccountExpired = getBusinessStatusUseCase() == BusinessAccountStatus.Expired,
+                        accountType = accountDetail?.levelDetail?.accountType,
+                        isBusinessAccountExpired = !fromFolderLink &&
+                                getBusinessStatusUseCase() == BusinessAccountStatus.Expired,
                         isHiddenNodesEnabled = isHiddenNodesEnabled,
                         showHiddenNodes = showHiddenItems,
                     )
@@ -120,10 +121,21 @@ class CloudDriveMediaDiscoveryViewModel @AssistedInject constructor(
         }
     }
 
+    // A folder link can be opened without a logged-in session, so the account use cases are not
+    // called. A null account detail turns off the sensitive-photo filter.
+    private fun monitorAccountDetail(): Flow<AccountDetail?> =
+        if (fromFolderLink) flowOf(null) else monitorAccountDetailUseCase().catch { Timber.e(it) }
+
+    private fun monitorHiddenNodesEnabled(): Flow<Boolean> =
+        if (fromFolderLink) flowOf(false) else monitorHiddenNodesEnabledUseCase().catch { Timber.e(it) }
+
+    private fun monitorShowHiddenItems(): Flow<Boolean> =
+        if (fromFolderLink) flowOf(false) else monitorShowHiddenItemsUseCase().catch { Timber.e(it) }
+
     internal suspend fun handleFolderPhotosAndLogic(
         sourcePhotos: List<Photo>,
     ) {
-        if (sourcePhotos.isEmpty() && isNodeInRubbishBinUseCase(NodeId(folderId))) {
+        if (sourcePhotos.isEmpty() && !fromFolderLink && isNodeInRubbishBinUseCase(NodeId(folderId))) {
             _state.update {
                 it.copy(backEvent = triggered)
             }

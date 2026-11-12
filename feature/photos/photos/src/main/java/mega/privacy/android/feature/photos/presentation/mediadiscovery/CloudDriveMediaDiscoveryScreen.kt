@@ -110,6 +110,7 @@ import mega.privacy.android.shared.nodes.dialog.TakeDownDialog
 import mega.privacy.android.shared.nodes.dialog.newfolder.NewFolderResultEffect
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import mega.privacy.android.shared.nodes.namecollision.rememberNameCollisionLauncher
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.transfers.components.UploadingFiles
@@ -216,11 +217,11 @@ fun CloudDriveMediaDiscoveryRoute(
                 viewModel.selectPhoto(photo)
             } else {
                 navigationHandler.navigate(
-                    LegacyImageViewerNavKey(
+                    mediaDiscoveryImageViewerNavKey(
                         nodeHandle = photo.id,
-                        parentNodeHandle = -1L,
-                        nodeIds = uiState.displayedMediaIds,
-                        preserveNodeIdsOrder = true,
+                        folderId = viewModel.folderId,
+                        fromFolderLink = uiState.fromFolderLink,
+                        displayedMediaIds = uiState.displayedMediaIds,
                     )
                 )
             }
@@ -595,6 +596,35 @@ internal const val MEDIA_DISCOVERY_FAB_TAG = "media_discovery_screen:add_content
  */
 internal fun Photo.shouldDisputeTakenDownOnClick(isInSelectionMode: Boolean): Boolean =
     !isInSelectionMode && isTakenDown
+
+/**
+ * Key that opens the image viewer on [nodeHandle], with the media in [displayedMediaIds] in grid
+ * order.
+ *
+ * Folder link nodes are not in the logged-in session, so the viewer must read them through the
+ * folder link API. The folder link source type and the parent [folderId] tell the viewer to do so.
+ */
+internal fun mediaDiscoveryImageViewerNavKey(
+    nodeHandle: Long,
+    folderId: Long,
+    fromFolderLink: Boolean,
+    displayedMediaIds: List<Long>,
+): LegacyImageViewerNavKey = if (fromFolderLink) {
+    LegacyImageViewerNavKey(
+        nodeHandle = nodeHandle,
+        parentNodeHandle = folderId,
+        nodeSourceType = NodeSourceTypeInt.FOLDER_LINK_ADAPTER,
+        nodeIds = displayedMediaIds,
+        preserveNodeIdsOrder = true,
+    )
+} else {
+    LegacyImageViewerNavKey(
+        nodeHandle = nodeHandle,
+        parentNodeHandle = -1L,
+        nodeIds = displayedMediaIds,
+        preserveNodeIdsOrder = true,
+    )
+}
 
 @Composable
 private fun MediaDiscoveryGridView(

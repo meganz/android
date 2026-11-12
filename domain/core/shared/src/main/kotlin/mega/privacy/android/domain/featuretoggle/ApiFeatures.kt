@@ -620,6 +620,15 @@ enum class ApiFeatures(
         experimentName = "atele",
         description = "Register calls with the Android system call integration",
         defaultValue = false,
+    ),
+
+    /**
+     * Opens the Compose media discovery screen from folder links instead of the legacy media discovery Activity.
+     */
+    FolderLinkMediaDiscovery(
+        experimentName = "amedi",
+        description = "Open the Compose media discovery screen from folder links",
+        defaultValue = false,
     );
 
     companion object : FeatureFlagValueProvider {

@@ -1,10 +1,12 @@
 package mega.privacy.android.feature.photos.navigation
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -609,46 +611,95 @@ fun EntryProviderScope<NavKey>.cloudDriveMediaDiscoveryScreen(
             EnterTransition.None togetherWith ExitTransition.None
         }
     ) { key ->
-        val viewModel =
-            hiltViewModel<CloudDriveMediaDiscoveryViewModel, CloudDriveMediaDiscoveryViewModel.Factory>(
-                creationCallback = {
-                    it.create(
-                        folderId = key.folderId,
-                        folderName = key.folderName,
-                        fromFolderLink = key.fromFolderLink,
-                        nodeSourceType = key.nodeSourceType
-                    )
-                }
-            )
-
-        val nodeOptionsActionViewModel =
-            hiltViewModel<NodeOptionsActionViewModel, NodeOptionsActionViewModel.Factory>(
-                creationCallback = { it.create(null) }
-            )
-
-        HandleNodeOptionsActionResult(
-            nodeOptionsActionViewModel = nodeOptionsActionViewModel,
+        MediaDiscoveryEntryContent(
+            folderId = key.folderId,
+            folderName = key.folderName,
+            fromFolderLink = key.fromFolderLink,
+            nodeSourceType = key.nodeSourceType,
+            nodeOptionsSourceType = null,
             navigationHandler = navigationHandler,
             onTransfer = onTransfer,
-        )
-
-        CloudDriveMediaDiscoveryRoute(
-            viewModel = viewModel,
-            nodeOptionsActionViewModel = nodeOptionsActionViewModel,
-            navigationHandler = navigationHandler,
-            onTransfer = onTransfer,
-            onMoreOptionsClicked = {
-                if (key.folderId != -1L) {
-                    navigationHandler.navigate(
-                        NodeOptionsBottomSheetNavKey(
-                            nodeHandle = key.folderId,
-                            nodeSourceType = key.nodeSourceType,
-                        )
-                    )
-                }
-            },
         )
     }
+}
+
+/**
+ * Media discovery content for a folder link. The folder link can be opened without a logged-in
+ * session, so this content does not show upload options.
+ *
+ * @param folderId Handle of the folder link root folder
+ * @param folderName Name of the folder link root folder
+ * @param navigationHandler Navigation handler to handle navigation actions
+ * @param onTransfer Callback to handle transfer events
+ */
+@Composable
+fun FolderLinkMediaDiscoveryContent(
+    folderId: Long,
+    folderName: String,
+    navigationHandler: NavigationHandler,
+    onTransfer: (TransferTriggerEvent) -> Unit,
+) {
+    MediaDiscoveryEntryContent(
+        folderId = folderId,
+        folderName = folderName,
+        fromFolderLink = true,
+        nodeSourceType = NodeSourceType.FOLDER_LINK,
+        nodeOptionsSourceType = NodeSourceType.FOLDER_LINK,
+        navigationHandler = navigationHandler,
+        onTransfer = onTransfer,
+    )
+}
+
+@SuppressLint("ComposeViewModelInjection")
+@Composable
+private fun MediaDiscoveryEntryContent(
+    folderId: Long,
+    folderName: String,
+    fromFolderLink: Boolean,
+    nodeSourceType: NodeSourceType,
+    nodeOptionsSourceType: NodeSourceType?,
+    navigationHandler: NavigationHandler,
+    onTransfer: (TransferTriggerEvent) -> Unit,
+) {
+    val viewModel =
+        hiltViewModel<CloudDriveMediaDiscoveryViewModel, CloudDriveMediaDiscoveryViewModel.Factory>(
+            creationCallback = {
+                it.create(
+                    folderId = folderId,
+                    folderName = folderName,
+                    fromFolderLink = fromFolderLink,
+                    nodeSourceType = nodeSourceType
+                )
+            }
+        )
+
+    val nodeOptionsActionViewModel =
+        hiltViewModel<NodeOptionsActionViewModel, NodeOptionsActionViewModel.Factory>(
+            creationCallback = { it.create(nodeOptionsSourceType) }
+        )
+
+    HandleNodeOptionsActionResult(
+        nodeOptionsActionViewModel = nodeOptionsActionViewModel,
+        navigationHandler = navigationHandler,
+        onTransfer = onTransfer,
+    )
+
+    CloudDriveMediaDiscoveryRoute(
+        viewModel = viewModel,
+        nodeOptionsActionViewModel = nodeOptionsActionViewModel,
+        navigationHandler = navigationHandler,
+        onTransfer = onTransfer,
+        onMoreOptionsClicked = {
+            if (folderId != -1L) {
+                navigationHandler.navigate(
+                    NodeOptionsBottomSheetNavKey(
+                        nodeHandle = folderId,
+                        nodeSourceType = nodeSourceType,
+                    )
+                )
+            }
+        },
+    )
 }
 
 fun EntryProviderScope<NavKey>.selectVideosSearchScreen(

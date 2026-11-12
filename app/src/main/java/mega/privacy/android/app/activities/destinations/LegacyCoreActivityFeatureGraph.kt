@@ -172,7 +172,10 @@ class LegacyCoreActivityFeatureGraph(
             offlineFileInfoScreen(navigationHandler::back)
             tagsScreen(navigationHandler::back)
             versionsFileScreen(navigationHandler::back)
-            mediaDiscoveryLegacyDestination(navigationHandler::back)
+            mediaDiscoveryLegacyDestination(
+                navigationHandler = navigationHandler,
+                onTransfer = transferHandler::setTransferEvent,
+            )
             legacyVideoToPlaylistDestination(
                 navigationHandler::back,
                 navigationHandler::returnResult

@@ -46,9 +46,12 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.seconds
@@ -114,7 +117,10 @@ class CloudDriveMediaDiscoveryViewModelTest {
         whenever(photoToTypedFileNodeMapper(any())).thenReturn(mock())
     }
 
-    private fun initViewModel() {
+    private fun initViewModel(
+        fromFolderLink: Boolean = testFromFolderLink,
+        nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
+    ) {
         underTest = CloudDriveMediaDiscoveryViewModel(
             monitorSubFolderMediaDiscoverySettingsUseCase = monitorSubFolderMediaDiscoverySettingsUseCase,
             getPhotosByFolderIdUseCase = getPhotosByFolderIdUseCase,
@@ -128,10 +134,117 @@ class CloudDriveMediaDiscoveryViewModelTest {
             photoToTypedFileNodeMapper = photoToTypedFileNodeMapper,
             folderId = testFolderId,
             folderName = testFolderName,
-            fromFolderLink = testFromFolderLink,
-            nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+            fromFolderLink = fromFolderLink,
+            nodeSourceType = nodeSourceType,
         )
     }
+
+    private fun initFolderLinkViewModel() = initViewModel(
+        fromFolderLink = true,
+        nodeSourceType = NodeSourceType.FOLDER_LINK,
+    )
+
+    @Test
+    fun `test that init does not call the session use cases when fromFolderLink is true`() =
+        runTest {
+            whenever(monitorSubFolderMediaDiscoverySettingsUseCase()).thenReturn(flowOf(false))
+            whenever(getPhotosByFolderIdUseCase(NodeId(testFolderId), false, true)).thenReturn(
+                flowOf(emptyList())
+            )
+
+            initFolderLinkViewModel()
+
+            underTest.state.test {
+                assertThat(awaitItem().loadPhotosDone).isTrue()
+            }
+            verifyNoInteractions(
+                isNodeInRubbishBinUseCase,
+                getNodeAccessPermission,
+                getBusinessStatusUseCase,
+                monitorAccountDetailUseCase,
+                monitorHiddenNodesEnabledUseCase,
+                monitorShowHiddenItemsUseCase,
+            )
+        }
+
+    @Test
+    fun `test that init loads all photos from the folder link when fromFolderLink is true`() =
+        runTest {
+            val photos = listOf(
+                createImagePhoto(id = 1),
+                createImagePhoto(id = 2, isSensitive = true),
+                createImagePhoto(id = 3, isSensitiveInherited = true),
+            )
+            whenever(monitorSubFolderMediaDiscoverySettingsUseCase()).thenReturn(flowOf(true))
+            whenever(getPhotosByFolderIdUseCase(NodeId(testFolderId), true, true)).thenReturn(
+                flowOf(photos)
+            )
+
+            initFolderLinkViewModel()
+
+            underTest.state.test {
+                val state = awaitItem()
+                assertThat(state.loadPhotosDone).isTrue()
+                assertThat(state.displayedMediaIds).containsExactly(1L, 2L, 3L)
+                assertThat(state.accountType).isNull()
+                assertThat(state.isBusinessAccountExpired).isFalse()
+                assertThat(state.isHiddenNodesEnabled).isFalse()
+                assertThat(state.showHiddenNodes).isFalse()
+            }
+            verify(getPhotosByFolderIdUseCase).invoke(NodeId(testFolderId), true, true)
+        }
+
+    @Test
+    fun `test that init loads photos from the cloud drive when fromFolderLink is false`() =
+        runTest {
+            whenever(monitorAccountDetailUseCase()).thenReturn(
+                flowOf(AccountDetail(levelDetail = createAccountLevelDetail()))
+            )
+            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
+            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
+            whenever(monitorSubFolderMediaDiscoverySettingsUseCase()).thenReturn(flowOf(false))
+            whenever(isNodeInRubbishBinUseCase(NodeId(testFolderId))).thenReturn(false)
+
+            initViewModel()
+
+            underTest.state.test {
+                assertThat(awaitItem().loadPhotosDone).isTrue()
+            }
+            verify(getPhotosByFolderIdUseCase).invoke(NodeId(testFolderId), false, false)
+            verify(getNodeAccessPermission).invoke(NodeId(testFolderId))
+            verify(getBusinessStatusUseCase, atLeastOnce()).invoke()
+        }
+
+    @Test
+    fun `test that isUploadAllowed is false when fromFolderLink is true`() = runTest {
+        getNodeAccessPermission.stub {
+            on { invoke(NodeId(testFolderId)) }.thenReturn(AccessPermission.OWNER)
+        }
+
+        initFolderLinkViewModel()
+
+        underTest.state.test {
+            val state = awaitItem()
+            assertThat(state.hasWritePermission).isFalse()
+            assertThat(state.isUploadAllowed).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that handleFolderPhotosAndLogic does not trigger back event when photos are empty and fromFolderLink is true`() =
+        runTest {
+            whenever(isNodeInRubbishBinUseCase(NodeId(testFolderId))).thenReturn(true)
+
+            initFolderLinkViewModel()
+            underTest.handleFolderPhotosAndLogic(emptyList())
+
+            underTest.state.test {
+                val state = awaitItem()
+                assertThat(state.backEvent).isEqualTo(consumed)
+                assertThat(state.loadPhotosDone).isTrue()
+            }
+            verifyNoInteractions(isNodeInRubbishBinUseCase)
+        }
 
     @Test
     fun `test that initial state has default values`() = runTest {
