@@ -6,22 +6,33 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
-import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
+import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.GetOfflineNodesByParentIdUseCase
 import mega.privacy.android.domain.usecase.SetOfflineSortOrder
@@ -39,6 +50,8 @@ import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineNodeUiItem
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineUiState
 import mega.privacy.android.navigation.destination.OfflineNavKey
+import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
+import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 import java.io.File
@@ -65,79 +78,198 @@ class OfflineViewModel @AssistedInject constructor(
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(
-        OfflineUiState(
-            sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.OFFLINE].sortOptions,
-            nodeId = navKey.nodeId,
-            title = navKey.title,
-            path = navKey.path,
-            highlightedFiles = navKey
-                .highlightedFiles
-                ?.split(",")
-                ?.toSet()
-                ?: emptySet()
-        )
-    )
+
+    private val sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.OFFLINE].sortOptions
+
+    private val highlightedFiles = navKey.highlightedFiles?.split(",")?.toSet() ?: emptySet()
+
+    private val pathSegments = navKey.path
+        ?.takeUnless { it.isBlank() || it == File.separator }
+        ?.split(File.separator)
+        ?.filterNot { it.isBlank() }
+
+    private val searchQueryChannel = Channel<String?>(Channel.UNLIMITED)
+    private val reloadChannel = Channel<Unit>(Channel.CONFLATED)
+    private val selectionChannel = Channel<SelectionChange>(Channel.UNLIMITED)
+    private val openFolderInPageEventChannel =
+        Channel<StateEventWithContent<OfflineFileInformation>>(Channel.BUFFERED)
+    private val openOfflineNodeEventChannel =
+        Channel<StateEventWithContent<OfflineFileInformation>>(Channel.BUFFERED)
+    private val removeNodesSuccessEventChannel =
+        Channel<StateEventWithContent<Int>>(Channel.BUFFERED)
 
     /**
      * Flow of [OfflineUiState] UI State
      */
-    val uiState = _uiState.asStateFlow()
+    val uiState: StateFlow<OfflineUiState> by lazy(LazyThreadSafetyMode.NONE) {
+        combine(
+            folderContentFlow(),
+            monitorConnectivityUseCase()
+                .catch { Timber.e(it) }
+                .onStart { emit(false) },
+            monitorOfflineWarningMessageVisibilityUseCase()
+                .catch { Timber.e(it) }
+                .onStart { emit(false) },
+            monitorViewType()
+                .catch { Timber.e(it) }
+                .onStart { emit(ViewType.LIST) },
+            eventsFlow(),
+        ) { content, isOnline, showOfflineWarning, viewType, events ->
+            OfflineUiState(
+                sortOptions = sortOptions,
+                isLoadingCurrentFolder = content.nodes == null,
+                isLoadingChildFolders = content.isLoadingChildFolders,
+                showOfflineWarning = showOfflineWarning,
+                offlineNodes = content.nodes.orEmpty().withSelection(content.selectedNodeHandles),
+                selectedNodeHandles = content.selectedNodeHandles,
+                nodeId = navKey.nodeId,
+                title = navKey.title,
+                path = navKey.path,
+                highlightedFiles = highlightedFiles,
+                currentViewType = viewType,
+                isOnline = isOnline,
+                searchQuery = content.searchQuery,
+                openFolderInPageEvent = events.openFolderInPageEvent,
+                openOfflineNodeEvent = events.openOfflineNodeEvent,
+                selectedSortOrder = content.sortOrder ?: SortOrder.ORDER_DEFAULT_ASC,
+                selectedSortConfiguration = content.sortOrder
+                    ?.let { nodeSortConfigurationUiMapper(it) }
+                    ?: NodeSortConfiguration.default,
+                removeNodesSuccessEvent = events.removeNodesSuccessEvent,
+            )
+        }.asUiStateFlow(
+            viewModelScope,
+            OfflineUiState(
+                sortOptions = sortOptions,
+                isLoadingCurrentFolder = true,
+                isLoadingChildFolders = pathSegments != null,
+                showOfflineWarning = false,
+                offlineNodes = emptyList(),
+                selectedNodeHandles = emptyList(),
+                nodeId = navKey.nodeId,
+                title = navKey.title,
+                path = navKey.path,
+                highlightedFiles = highlightedFiles,
+                currentViewType = ViewType.LIST,
+                isOnline = false,
+                searchQuery = null,
+                openFolderInPageEvent = consumed(),
+                openOfflineNodeEvent = consumed(),
+                selectedSortOrder = SortOrder.ORDER_DEFAULT_ASC,
+                selectedSortConfiguration = NodeSortConfiguration.default,
+                removeNodesSuccessEvent = consumed(),
+            ),
+        )
+    }
 
-    init {
-        monitorConnectivity()
-        monitorOfflineWarningMessage()
-        monitorOfflineNodeUpdates()
-        monitorViewTypeUpdate()
-        monitorSortOrder()
-        // Navigate to path if specified
-        navigateToPath()
+    private fun folderContentFlow(): Flow<FolderContent> = combine(
+        sortOrderFlow,
+        searchQueryFlow,
+        loadedNodesFlow,
+        selectedNodeHandlesFlow,
+        isLoadingChildFoldersFlow,
+        ::FolderContent,
+    )
+
+    private fun eventsFlow(): Flow<Events> = combine(
+        openFolderInPageEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+        openOfflineNodeEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+        removeNodesSuccessEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+        ::Events,
+    )
+
+    /*
+     * The folder content, the search query and the selection use SharingStarted.Lazily, so that
+     * they are kept when uiState stops while the screen is in the background, and so that the path
+     * of the nav key is opened only once.
+     */
+
+    private val sortOrderFlow: StateFlow<SortOrder?> by lazy(LazyThreadSafetyMode.NONE) {
+        flow {
+            emitAll(
+                monitorFolderSortOrderUseCase(
+                    folderKey = folderKey(),
+                    orElse = monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.OFFLINE),
+                )
+            )
+        }
+            .map { shownSortOrder(it) }
+            .distinctUntilChanged()
+            .catch { Timber.e(it, "Failed to monitor offline sort order") }
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
+    }
+
+    private val searchQueryFlow: StateFlow<String?> by lazy(LazyThreadSafetyMode.NONE) {
+        searchQueryChannel.receiveAsFlow()
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
     }
 
     /**
-     * Navigates to the specified path, if exists
+     * The nodes are null until the first load ends
      */
-    fun navigateToPath() {
-        val path = navKey.path
-        if (path.isNullOrBlank() || path == File.separator) return
-        isLoadingChildFolders(true)
-        viewModelScope.launch {
-            path
-                .split(File.separator)
-                .filterNot { it.isBlank() }
-                .forEach { child ->
-                    loadOfflineNodes()
-                    uiState.value
-                        .offlineNodes
-                        .find { it.offlineFileInformation.name == child }
-                        ?.let { openFolder(it, false) }
-                        ?: return@forEach
-                }
-            loadOfflineNodes()
-            highlightFiles()
-            isLoadingChildFolders(false)
+    private val loadedNodesFlow: StateFlow<List<OfflineNodeUiItem>?> by lazy(LazyThreadSafetyMode.NONE) {
+        combine(
+            sortOrderFlow.filterNotNull(),
+            searchQueryFlow,
+            merge(
+                monitorOfflineNodeUpdatesUseCase()
+                    .catch { Timber.e(it) }
+                    .conflate()
+                    .map { },
+                reloadChannel.receiveAsFlow(),
+            ).onStart { emit(Unit) },
+        ) { sortOrder, searchQuery, _ -> sortOrder to searchQuery }
+            .mapLatest { (sortOrder, searchQuery) ->
+                getOfflineNodes(sortOrder = sortOrder, searchQuery = searchQuery)
+                    .map { file ->
+                        OfflineNodeUiItem(
+                            offlineFileInformation = file,
+                            isHighlighted = file.name in highlightedFiles,
+                        )
+                    }
+            }
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
+    }
+
+    private val selectedNodeHandlesFlow: StateFlow<List<Long>> by lazy(LazyThreadSafetyMode.NONE) {
+        selectionChannel.receiveAsFlow()
+            .scan(emptyList<Long>()) { selectedHandles, change ->
+                change.selectedHandles(
+                    loadedNodesFlow.value.orEmpty().withSelection(selectedHandles)
+                )
+            }
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    }
+
+    private val isLoadingChildFoldersFlow: StateFlow<Boolean> by lazy(LazyThreadSafetyMode.NONE) {
+        flow {
+            pathSegments?.let { openPath(it) }
+            emit(false)
+        }.stateIn(viewModelScope, SharingStarted.Lazily, pathSegments != null)
+    }
+
+    private suspend fun openPath(segments: List<String>) {
+        segments.forEach { child ->
+            getOfflineNodes(
+                sortOrder = sortOrderFlow.value ?: SortOrder.ORDER_DEFAULT_ASC,
+                searchQuery = searchQueryFlow.value,
+            ).find { it.name == child }
+                ?.let { openFolderInPageEventChannel.send(triggered(it)) }
         }
     }
 
-    private fun monitorConnectivity() {
-        viewModelScope.launch {
-            monitorConnectivityUseCase()
-                .catch { Timber.e(it) }
-                .collectLatest { isOnline ->
-                    _uiState.update { it.copy(isOnline = isOnline) }
-                }
-        }
-    }
-
-    private fun monitorViewTypeUpdate() {
-        viewModelScope.launch {
-            monitorViewType()
-                .catch { Timber.e(it) }
-                .collect { viewType ->
-                    _uiState.update { it.copy(currentViewType = viewType) }
-                }
-        }
-    }
+    private suspend fun getOfflineNodes(
+        sortOrder: SortOrder,
+        searchQuery: String?,
+    ): List<OfflineFileInformation> = runCatching {
+        getOfflineNodesByParentIdUseCase(
+            parentId = navKey.nodeId,
+            searchQuery = searchQuery,
+            sortOrder = sortOrder,
+        )
+    }.onFailure {
+        Timber.e(it)
+    }.getOrDefault(emptyList()).distinctBy { it.id }
 
     fun updateViewType() {
         viewModelScope.launch {
@@ -155,88 +287,11 @@ class OfflineViewModel @AssistedInject constructor(
         }
     }
 
-    private fun monitorOfflineWarningMessage() {
-        viewModelScope.launch {
-            monitorOfflineWarningMessageVisibilityUseCase()
-                .catch { Timber.e(it) }
-                .collect { showWarning ->
-                    _uiState.update { state -> state.copy(showOfflineWarning = showWarning) }
-                }
-        }
-    }
-
-    private fun monitorOfflineNodeUpdates() {
-        viewModelScope.launch {
-            monitorOfflineNodeUpdatesUseCase()
-                .catch { Timber.e(it) }
-                .conflate()
-                .collect { loadOfflineNodes() }
-        }
-    }
-
-    private fun refreshOfflineNodes() {
-        viewModelScope.launch { loadOfflineNodes() }
-    }
-
-    private suspend fun loadOfflineNodes() {
-        runCatching {
-            getOfflineNodesByParentIdUseCase(
-                parentId = uiState.value.nodeId,
-                searchQuery = uiState.value.searchQuery,
-                sortOrder = uiState.value.selectedSortOrder,
-            )
-        }.onSuccess { offlineNodeList ->
-            _uiState.update {
-                it.copy(
-                    isLoadingCurrentFolder = false,
-                    offlineNodes = offlineNodeList
-                        .distinctBy { it.id }
-                        .map { file ->
-                            OfflineNodeUiItem(
-                                offlineFileInformation = file,
-                                isSelected = uiState.value.selectedNodeHandles.contains(
-                                    file.handle.toLongOrNull()
-                                ),
-                                isHighlighted = file.name in uiState.value.highlightedFiles
-                            )
-                        }
-                )
-            }
-        }.onFailure { throwable ->
-            Timber.e(throwable)
-            _uiState.update {
-                it.copy(
-                    isLoadingCurrentFolder = false,
-                    offlineNodes = emptyList()
-                )
-            }
-        }
-    }
-
-    private fun isLoadingChildFolders(isLoadingChildFolders: Boolean) = _uiState.update {
-        it.copy(isLoadingChildFolders = isLoadingChildFolders)
-    }
-
-    private fun highlightFiles() {
-        val fileNamesToHighlight = uiState.value.highlightedFiles
-        _uiState.update {
-            it.copy(
-                offlineNodes = it.offlineNodes.map { item ->
-                    item.copy(
-                        isHighlighted = fileNamesToHighlight
-                            .contains(item.offlineFileInformation.name)
-                    )
-                }
-            )
-        }
-    }
-
     /**
      * Set search query
      */
     fun setSearchQuery(query: String?) {
-        _uiState.update { it.copy(searchQuery = query) }
-        refreshOfflineNodes()
+        searchQueryChannel.trySend(query)
     }
 
     /**
@@ -252,102 +307,52 @@ class OfflineViewModel @AssistedInject constructor(
      * Handle on clicked of item
      */
     fun onItemClicked(offlineNodeUIItem: OfflineNodeUiItem) {
-        if (uiState.value.selectedNodeHandles.isEmpty()) {
-            if (offlineNodeUIItem.offlineFileInformation.isFolder) {
-                openFolder(offlineNodeUIItem, true)
+        if (selectedNodeHandlesFlow.value.isEmpty()) {
+            val file = offlineNodeUIItem.offlineFileInformation
+            if (file.isFolder) {
+                openFolderInPageEventChannel.trySend(triggered(file))
+                reloadChannel.trySend(Unit)
             } else {
-                _uiState.update {
-                    it.copy(openOfflineNodeEvent = triggered(offlineNodeUIItem.offlineFileInformation))
-                }
+                openOfflineNodeEventChannel.trySend(triggered(file))
             }
         } else {
             onLongItemClicked(offlineNodeUIItem)
         }
     }
 
-    private fun openFolder(
-        offlineNodeUIItem: OfflineNodeUiItem,
-        refreshNodesAsync: Boolean,
-    ) {
-        _uiState.update {
-            it.copy(openFolderInPageEvent = triggered(offlineNodeUIItem.offlineFileInformation))
-        }
-
-        if (refreshNodesAsync) refreshOfflineNodes()
-    }
-
     /**
      * On Open Offline Node Event Consumed
      */
     fun onOpenOfflineNodeEventConsumed() {
-        _uiState.update { it.copy(openOfflineNodeEvent = consumed()) }
+        openOfflineNodeEventChannel.trySend(consumed())
     }
 
     /**
      * On Long item clicked
      */
     fun onLongItemClicked(offlineNodeUIItem: OfflineNodeUiItem) {
-        val index = _uiState.value.offlineNodes.indexOfFirst {
-            it.offlineFileInformation.handle == offlineNodeUIItem.offlineFileInformation.handle
-        }
-        updateNodeInSelectionState(offlineNodeUIItem = offlineNodeUIItem, index = index)
-    }
-
-    private fun updateNodeInSelectionState(
-        offlineNodeUIItem: OfflineNodeUiItem,
-        index: Int,
-    ) {
-        val updatedOfflineNodeUIItem =
-            offlineNodeUIItem.copy(isSelected = !offlineNodeUIItem.isSelected)
-        val newNodesList = _uiState.value.offlineNodes.toMutableList().apply {
-            if (index >= 0) set(index, updatedOfflineNodeUIItem)
-        }
-        val selectedHandleList = newNodesList.filter { it.isSelected }
-            .map { it.offlineFileInformation.handle.toLongOrNull() ?: -1L }
-
-        _uiState.update {
-            it.copy(
-                offlineNodes = newNodesList,
-                selectedNodeHandles = selectedHandleList,
-            )
-        }
+        selectionChannel.trySend(SelectionChange.Toggle(offlineNodeUIItem))
     }
 
     /**
      * Clear Selected nodes
      */
     fun clearSelection() {
-        val clearList = _uiState.value.offlineNodes.map { it.copy(isSelected = false) }
-        _uiState.update {
-            it.copy(
-                offlineNodes = clearList,
-                selectedNodeHandles = emptyList()
-            )
-        }
+        selectionChannel.trySend(SelectionChange.Clear)
     }
 
     /**
      * Select All nodes
      */
     fun selectAll() {
-        viewModelScope.launch {
-            val selectedList = _uiState.value.offlineNodes.map { it.copy(isSelected = true) }
-            val selectedListHandles =
-                selectedList.map { it.offlineFileInformation.handle.toLongOrNull() ?: -1L }
-            _uiState.update {
-                it.copy(
-                    offlineNodes = selectedList,
-                    selectedNodeHandles = selectedListHandles
-                )
-            }
-        }
+        selectionChannel.trySend(SelectionChange.SelectAll)
     }
 
     /**
      * On Open Folder In Page Event Consumed
      */
     fun onOpenFolderInPageEventConsumed() {
-        _uiState.update { it.copy(openFolderInPageEvent = consumed()) }
+        openFolderInPageEventChannel.trySend(consumed())
     }
 
     /**
@@ -363,9 +368,7 @@ class OfflineViewModel @AssistedInject constructor(
             }.onFailure {
                 Timber.e(it)
             }.onSuccess {
-                _uiState.update { state ->
-                    state.copy(removeNodesSuccessEvent = triggered(handles.size))
-                }
+                removeNodesSuccessEventChannel.send(triggered(handles.size))
             }
         }
     }
@@ -388,33 +391,12 @@ class OfflineViewModel @AssistedInject constructor(
         }
     }
 
-    private fun monitorSortOrder() {
-        viewModelScope.launch {
-            monitorFolderSortOrderUseCase(
-                folderKey = folderKey(),
-                orElse = monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.OFFLINE),
-            )
-                .map { shownSortOrder(it) }
-                .distinctUntilChanged()
-                .catch { Timber.e(it, "Failed to monitor offline sort order") }
-                .collectLatest { sortOrder ->
-                    _uiState.update {
-                        it.copy(
-                            selectedSortConfiguration = nodeSortConfigurationUiMapper(sortOrder),
-                            selectedSortOrder = sortOrder,
-                        )
-                    }
-                    loadOfflineNodes()
-                }
-        }
-    }
-
     /**
      * A saved sort order that the Offline sort menu does not offer shows the nodes by name,
      * ascending, as the global Offline sort order does
      */
     private fun shownSortOrder(savedSortOrder: SortOrder): SortOrder =
-        if (nodeSortConfigurationUiMapper(savedSortOrder).sortOption in uiState.value.sortOptions) {
+        if (nodeSortConfigurationUiMapper(savedSortOrder).sortOption in sortOptions) {
             savedSortOrder
         } else {
             SortOrder.ORDER_DEFAULT_ASC
@@ -430,7 +412,53 @@ class OfflineViewModel @AssistedInject constructor(
             .getOrNull()
 
     fun consumeRemoveNodesEvent() {
-        _uiState.update { it.copy(removeNodesSuccessEvent = consumed()) }
+        removeNodesSuccessEventChannel.trySend(consumed())
+    }
+
+    private fun List<OfflineNodeUiItem>.withSelection(selectedHandles: List<Long>) =
+        map { it.copy(isSelected = it.handleOrInvalid() in selectedHandles) }
+
+    private data class FolderContent(
+        val sortOrder: SortOrder?,
+        val searchQuery: String?,
+        val nodes: List<OfflineNodeUiItem>?,
+        val selectedNodeHandles: List<Long>,
+        val isLoadingChildFolders: Boolean,
+    )
+
+    private data class Events(
+        val openFolderInPageEvent: StateEventWithContent<OfflineFileInformation>,
+        val openOfflineNodeEvent: StateEventWithContent<OfflineFileInformation>,
+        val removeNodesSuccessEvent: StateEventWithContent<Int>,
+    )
+
+    private sealed interface SelectionChange {
+        fun selectedHandles(nodes: List<OfflineNodeUiItem>): List<Long>
+
+        /**
+         * The item toggles only when it is in [nodes], because the nodes can reload between the
+         * click and this change
+         */
+        data class Toggle(val item: OfflineNodeUiItem) : SelectionChange {
+            override fun selectedHandles(nodes: List<OfflineNodeUiItem>): List<Long> {
+                val index = nodes.indexOfFirst {
+                    it.offlineFileInformation.handle == item.offlineFileInformation.handle
+                }
+                return nodes.toMutableList()
+                    .apply { if (index >= 0) set(index, item.copy(isSelected = !item.isSelected)) }
+                    .filter { it.isSelected }
+                    .map { it.handleOrInvalid() }
+            }
+        }
+
+        data object SelectAll : SelectionChange {
+            override fun selectedHandles(nodes: List<OfflineNodeUiItem>) =
+                nodes.map { it.handleOrInvalid() }
+        }
+
+        data object Clear : SelectionChange {
+            override fun selectedHandles(nodes: List<OfflineNodeUiItem>) = emptyList<Long>()
+        }
     }
 
     @AssistedFactory
@@ -438,3 +466,6 @@ class OfflineViewModel @AssistedInject constructor(
         fun create(navKey: OfflineNavKey): OfflineViewModel
     }
 }
+
+private fun OfflineNodeUiItem.handleOrInvalid(): Long =
+    offlineFileInformation.handle.toLongOrNull() ?: -1L

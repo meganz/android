@@ -1,6 +1,5 @@
 package mega.privacy.android.feature.clouddrive.presentation.offline
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
@@ -13,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
+import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -37,9 +37,9 @@ import mega.privacy.android.feature.clouddrive.presentation.offline.model.Offlin
 import mega.privacy.android.navigation.destination.OfflineNavKey
 import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
 import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
@@ -51,12 +51,10 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
-import org.robolectric.annotation.Config
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@ExtendWith(CoroutineMainDispatcherExtension::class)
 class OfflineViewModelTest {
     private val getOfflineNodesByParentIdUseCase: GetOfflineNodesByParentIdUseCase = mock()
     private val setOfflineWarningMessageVisibilityUseCase: SetOfflineWarningMessageVisibilityUseCase =
@@ -80,7 +78,7 @@ class OfflineViewModelTest {
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private lateinit var underTest: OfflineViewModel
 
-    @Before
+    @BeforeEach
     fun setUp() {
         runTest {
             stubCommon()
@@ -303,8 +301,11 @@ class OfflineViewModelTest {
                     isSelected = false
                 ),
             )
-            underTest.selectAll()
-            assertThat(underTest.uiState.value.offlineNodes.size).isEqualTo(underTest.uiState.value.selectedNodeHandles.size)
+            underTest.uiState.test {
+                underTest.selectAll()
+                val state = expectMostRecentItem()
+                assertThat(state.offlineNodes.size).isEqualTo(state.selectedNodeHandles.size)
+            }
         }
 
     @Test
@@ -346,8 +347,10 @@ class OfflineViewModelTest {
                     isSelected = false
                 ),
             )
-            underTest.clearSelection()
-            assertThat(underTest.uiState.value.selectedNodeHandles.size).isEqualTo(0)
+            underTest.uiState.test {
+                underTest.clearSelection()
+                assertThat(expectMostRecentItem().selectedNodeHandles.size).isEqualTo(0)
+            }
         }
 
     @Test
@@ -426,9 +429,6 @@ class OfflineViewModelTest {
 
         initViewModel(path = path)
 
-        // Test that navigateToPath doesn't throw an exception
-        underTest.navigateToPath()
-
         // Verify that the path is set correctly in the state
         assertThat(underTest.uiState.value.path).isEqualTo(path)
     }
@@ -464,9 +464,6 @@ class OfflineViewModelTest {
 
         initViewModel(path = path)
 
-        // Test that navigateToPath doesn't throw an exception
-        underTest.navigateToPath()
-
         // Verify that the path is set correctly in the state
         assertThat(underTest.uiState.value.path).isEqualTo(path)
     }
@@ -499,11 +496,31 @@ class OfflineViewModelTest {
 
         initViewModel(path = path, highlightedFiles = highlighted.name)
 
-        underTest.navigateToPath()
-
         assertThat(underTest.uiState.value.highlightedFiles).contains(highlighted.name)
         assertThat(underTest.uiState.value.highlightedFiles).isNotEmpty()
     }
+
+    @Test
+    fun `test that uiState opens the folder of the path and stops loading child folders when the nav key has a path`() =
+        runTest {
+            val folder = mock<OfflineFileInformation> {
+                on { isFolder } doReturn true
+                on { name } doReturn "folder"
+                on { id } doReturn 3453
+                on { handle } doReturn "1234"
+            }
+            whenever(getOfflineNodesByParentIdUseCase(-1, null, SortOrder.ORDER_DEFAULT_ASC))
+                .thenReturn(listOf(folder))
+
+            initViewModel(path = File.separator + folder.name + File.separator)
+
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.openFolderInPageEvent)
+                    .isEqualTo(StateEventWithContentTriggered(folder))
+                assertThat(state.isLoadingChildFolders).isFalse()
+            }
+        }
 
     @Test
     fun `test that removeOfflineNodes calls removeOfflineNodesUseCase with selected node handles`() =
@@ -595,9 +612,9 @@ class OfflineViewModelTest {
                 .thenReturn(sizeAscConfig)
 
             initViewModel()
-            folderSortOrders.value = SortOrder.ORDER_SIZE_ASC
 
             underTest.uiState.test {
+                folderSortOrders.value = SortOrder.ORDER_SIZE_ASC
                 assertThat(expectMostRecentItem().selectedSortOrder)
                     .isEqualTo(SortOrder.ORDER_SIZE_ASC)
             }
@@ -644,7 +661,10 @@ class OfflineViewModelTest {
                 .thenReturn(SortOrder.ORDER_SIZE_DESC)
             initViewModel(nodeId = nodeId)
 
-            underTest.setSortOrder(sortConfiguration)
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().currentViewType).isEqualTo(ViewType.GRID)
+                underTest.setSortOrder(sortConfiguration)
+            }
 
             verify(setFolderSortOrderUseCase).invoke(
                 folderKey = eq(folderKey),

@@ -16,6 +16,8 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.flow.MutableStateFlow
 import mega.android.core.ui.theme.AndroidThemeForPreviews
@@ -23,6 +25,7 @@ import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.core.transfers.widget.TransfersToolabarWidgetUiState
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidgetViewModel
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.entity.offline.OfflineFolderInfo
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -91,7 +94,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that OfflineScreen displays loading state when isLoading is true`() {
-        val uiState = OfflineUiState(sortOptions = sortOptions, isLoadingCurrentFolder = true)
+        val uiState = offlineUiState(sortOptions = sortOptions, isLoadingCurrentFolder = true)
         setupComposeContent(uiState)
 
         composeRule.onNodeWithText(
@@ -104,7 +107,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that OfflineScreen displays empty state when offlineNodes is empty and not loading`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList()
@@ -121,7 +124,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that OfflineScreen displays warning banner when showOfflineWarning is true and not loading`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -143,7 +146,7 @@ class OfflineScreenTest {
             createOfflineNodeUiItem(id = 0, name = "test_file.txt", isFolder = false, handle = "1"),
             createOfflineNodeUiItem(id = 1, name = "test_folder", isFolder = true, handle = "2")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -158,7 +161,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that OfflineScreen displays correct title when parent is not root`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -172,7 +175,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that OfflineScreen displays correct title when parent is root`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -190,7 +193,7 @@ class OfflineScreenTest {
         val mockCallback: (OfflineNodeUiItem) -> Unit = mock()
         val nodeUiItem = createOfflineNodeUiItem("test_file.txt", isFolder = false)
         val offlineNodes = listOf(nodeUiItem)
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes
@@ -210,7 +213,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("document.pdf", isFolder = false, size = 1024L)
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -226,7 +229,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("Documents", isFolder = true)
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -244,7 +247,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("EmptyFolder", isFolder = true, numFiles = 0, numFolders = 0)
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -269,7 +272,7 @@ class OfflineScreenTest {
                 numFolders = 0
             )
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -294,7 +297,7 @@ class OfflineScreenTest {
                 numFolders = 2
             )
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -320,7 +323,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("MixedFolder", isFolder = true, numFiles = 5, numFolders = 2)
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -338,7 +341,7 @@ class OfflineScreenTest {
             createOfflineNodeUiItem(id = 0, name = "test_file.txt", isFolder = false, handle = "1"),
             createOfflineNodeUiItem(id = 1, name = "test_folder", isFolder = true, handle = "2")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -355,7 +358,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -371,7 +374,7 @@ class OfflineScreenTest {
         val mockCallback: (OfflineNodeUiItem) -> Unit = mock()
         val nodeUiItem = createOfflineNodeUiItem("test_file.txt", isFolder = false)
         val offlineNodes = listOf(nodeUiItem)
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes
@@ -388,7 +391,7 @@ class OfflineScreenTest {
     @Test
     fun `test that OfflineScreen handles search functionality`() {
         val mockCallback: (String) -> Unit = mock()
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = listOf(createOfflineNodeUiItem("test_file.txt", isFolder = false)),
@@ -406,7 +409,7 @@ class OfflineScreenTest {
     @Test
     fun `test that OfflineScreen handles back navigation callback`() {
         val mockCallback: () -> Unit = mock()
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList()
@@ -425,7 +428,7 @@ class OfflineScreenTest {
     @Test
     fun `test that OfflineScreen handles dismiss offline warning callback`() {
         val mockCallback: () -> Unit = mock()
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -445,7 +448,7 @@ class OfflineScreenTest {
     @Test
     fun `test that OfflineScreen handles select all callback`() {
         val mockCallback: () -> Unit = mock()
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -463,7 +466,7 @@ class OfflineScreenTest {
     @Test
     fun `test that OfflineScreen handles deselect all callback`() {
         val mockCallback: () -> Unit = mock()
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -481,7 +484,7 @@ class OfflineScreenTest {
     @Test
     fun `test that OfflineScreen handles share offline files callback`() {
         val mockCallback: (List<OfflineFileInformation>) -> Unit = mock()
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -499,7 +502,7 @@ class OfflineScreenTest {
     @Test
     fun `test that OfflineScreen handles save offline files to device callback`() {
         val mockCallback: (List<Long>) -> Unit = mock()
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -519,7 +522,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("highlighted_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -535,7 +538,7 @@ class OfflineScreenTest {
         val mockOpenFileCallback: (OfflineFileInformation) -> Unit = mock()
         val nodeUiItem = createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "789")
         val offlineNodes = listOf(nodeUiItem)
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -561,7 +564,7 @@ class OfflineScreenTest {
             handle = "999"
         )
         val offlineNodes = listOf(nodeUiItem)
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -587,7 +590,7 @@ class OfflineScreenTest {
             handle = "999"
         )
         val offlineNodes = listOf(nodeUiItem)
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -605,7 +608,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that loading tag is visible when isLoading is true`() {
-        val uiState = OfflineUiState(sortOptions = sortOptions, isLoadingCurrentFolder = true)
+        val uiState = offlineUiState(sortOptions = sortOptions, isLoadingCurrentFolder = true)
         setupComposeContent(uiState)
 
         composeRule.onNodeWithTag(OFFLINE_SCREEN_LOADING_TAG).assertIsDisplayed()
@@ -616,7 +619,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that empty tag is visible when offlineNodes is empty and not loading`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList()
@@ -631,7 +634,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that warning banner tag is visible when showOfflineWarning is true`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -644,7 +647,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that warning banner tag is not visible when showOfflineWarning is false`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -660,7 +663,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -677,7 +680,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -694,7 +697,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -710,7 +713,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -726,7 +729,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -743,7 +746,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -760,7 +763,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes
@@ -776,7 +779,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -793,7 +796,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes,
@@ -810,7 +813,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes
@@ -833,7 +836,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that on load should track screen event`() {
-        setupComposeContent(OfflineUiState(sortOptions = sortOptions))
+        setupComposeContent(offlineUiState(sortOptions = sortOptions))
 
         verify(analyticsTracker).trackEvent(OfflineScreenEvent)
     }
@@ -843,7 +846,7 @@ class OfflineScreenTest {
         val offlineNodes = listOf(
             createOfflineNodeUiItem("test_file.txt", isFolder = false, handle = "1")
         )
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = offlineNodes
@@ -859,7 +862,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that empty top app bar tag is visible when offlineNodes is empty and not in selection mode`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -874,7 +877,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that offline screen title is shown in empty state top app bar when nodeId is root`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             offlineNodes = emptyList(),
@@ -892,7 +895,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that no back button is shown at the section root when offline is the navigation bar destination`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             nodeId = -1,
@@ -905,7 +908,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that a back button is shown in a sub-folder when offline is the navigation bar destination`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             nodeId = 5,
@@ -919,7 +922,7 @@ class OfflineScreenTest {
 
     @Test
     fun `test that a back button is shown at the section root when hosted outside the main navigation display`() {
-        val uiState = OfflineUiState(
+        val uiState = offlineUiState(
             sortOptions = sortOptions,
             isLoadingCurrentFolder = false,
             nodeId = -1,
@@ -983,6 +986,44 @@ class OfflineScreenTest {
             }
         }
     }
+
+    private fun offlineUiState(
+        sortOptions: List<NodeSortOption>,
+        isLoadingCurrentFolder: Boolean = true,
+        isLoadingChildFolders: Boolean = false,
+        showOfflineWarning: Boolean = false,
+        offlineNodes: List<OfflineNodeUiItem> = emptyList(),
+        selectedNodeHandles: List<Long> = emptyList(),
+        nodeId: Int = -1,
+        title: String? = null,
+        highlightedFiles: Set<String> = emptySet(),
+        currentViewType: ViewType = ViewType.LIST,
+        isOnline: Boolean = false,
+        searchQuery: String? = null,
+        openFolderInPageEvent: StateEventWithContent<OfflineFileInformation> = consumed(),
+        openOfflineNodeEvent: StateEventWithContent<OfflineFileInformation> = consumed(),
+        selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
+        removeNodesSuccessEvent: StateEventWithContent<Int> = consumed(),
+    ) = OfflineUiState(
+        sortOptions = sortOptions,
+        isLoadingCurrentFolder = isLoadingCurrentFolder,
+        isLoadingChildFolders = isLoadingChildFolders,
+        showOfflineWarning = showOfflineWarning,
+        offlineNodes = offlineNodes,
+        selectedNodeHandles = selectedNodeHandles,
+        nodeId = nodeId,
+        title = title,
+        path = null,
+        highlightedFiles = highlightedFiles,
+        currentViewType = currentViewType,
+        isOnline = isOnline,
+        searchQuery = searchQuery,
+        openFolderInPageEvent = openFolderInPageEvent,
+        openOfflineNodeEvent = openOfflineNodeEvent,
+        selectedSortOrder = SortOrder.ORDER_DEFAULT_ASC,
+        selectedSortConfiguration = selectedSortConfiguration,
+        removeNodesSuccessEvent = removeNodesSuccessEvent,
+    )
 
     private fun createOfflineNodeUiItem(
         name: String,

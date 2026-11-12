@@ -1,8 +1,10 @@
 package mega.privacy.android.feature.clouddrive.presentation.offline.preview
 
 import androidx.compose.runtime.Composable
+import de.palm.composestateevents.consumed
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.entity.offline.OtherOfflineNodeInformation
 import mega.privacy.android.domain.entity.preference.ViewType
@@ -10,6 +12,7 @@ import mega.privacy.android.feature.clouddrive.presentation.offline.OfflineScree
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineNodeUiItem
 import mega.privacy.android.feature.clouddrive.presentation.offline.model.OfflineUiState
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
+import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 
 @CombinedThemePreviews
@@ -35,6 +38,13 @@ private fun PreviewOfflineScreenList() {
                 isOnline = true,
                 searchQuery = null,
                 showOfflineWarning = true,
+                path = null,
+                highlightedFiles = emptySet(),
+                openFolderInPageEvent = consumed(),
+                openOfflineNodeEvent = consumed(),
+                selectedSortOrder = SortOrder.ORDER_DEFAULT_ASC,
+                selectedSortConfiguration = NodeSortConfiguration.default,
+                removeNodesSuccessEvent = consumed(),
             ),
             snackbarEventQueue = rememberSnackBarQueue(),
             selectAll = {},
@@ -85,6 +95,13 @@ private fun PreviewOfflineScreenGrid() {
                 isOnline = true,
                 searchQuery = null,
                 showOfflineWarning = true,
+                path = null,
+                highlightedFiles = emptySet(),
+                openFolderInPageEvent = consumed(),
+                openOfflineNodeEvent = consumed(),
+                selectedSortOrder = SortOrder.ORDER_DEFAULT_ASC,
+                selectedSortConfiguration = NodeSortConfiguration.default,
+                removeNodesSuccessEvent = consumed(),
             ),
             selectAll = {},
             deselectAll = {},
@@ -124,6 +141,13 @@ private fun PreviewEmptyOfflineScreen() {
                 isOnline = true,
                 searchQuery = null,
                 showOfflineWarning = true,
+                path = null,
+                highlightedFiles = emptySet(),
+                openFolderInPageEvent = consumed(),
+                openOfflineNodeEvent = consumed(),
+                selectedSortOrder = SortOrder.ORDER_DEFAULT_ASC,
+                selectedSortConfiguration = NodeSortConfiguration.default,
+                removeNodesSuccessEvent = consumed(),
             ),
             selectAll = {},
             deselectAll = {},
@@ -163,6 +187,13 @@ private fun PreviewLoadingOfflineScreen() {
                 isOnline = true,
                 searchQuery = null,
                 showOfflineWarning = true,
+                path = null,
+                highlightedFiles = emptySet(),
+                openFolderInPageEvent = consumed(),
+                openOfflineNodeEvent = consumed(),
+                selectedSortOrder = SortOrder.ORDER_DEFAULT_ASC,
+                selectedSortConfiguration = NodeSortConfiguration.default,
+                removeNodesSuccessEvent = consumed(),
             ),
             selectAll = {},
             deselectAll = {},

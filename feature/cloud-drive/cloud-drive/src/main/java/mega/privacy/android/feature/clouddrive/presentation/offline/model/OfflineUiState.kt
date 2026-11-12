@@ -1,7 +1,6 @@
 package mega.privacy.android.feature.clouddrive.presentation.offline.model
 
 import de.palm.composestateevents.StateEventWithContent
-import de.palm.composestateevents.consumed
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import mega.privacy.android.domain.entity.SortOrder
@@ -27,23 +26,23 @@ import mega.privacy.android.domain.entity.preference.ViewType
  */
 data class OfflineUiState(
     val sortOptions: List<NodeSortOption>,
-    val isLoadingCurrentFolder: Boolean = true,
-    val isLoadingChildFolders: Boolean = false,
-    val showOfflineWarning: Boolean = false,
-    val offlineNodes: List<OfflineNodeUiItem> = emptyList(),
-    val selectedNodeHandles: List<Long> = emptyList(),
-    val nodeId: Int = -1,
-    val title: String? = null,
-    val path: String? = null,
-    val highlightedFiles: Set<String> = emptySet(),
-    val currentViewType: ViewType = ViewType.LIST,
-    val isOnline: Boolean = false,
-    val searchQuery: String? = null,
-    val openFolderInPageEvent: StateEventWithContent<OfflineFileInformation> = consumed(),
-    val openOfflineNodeEvent: StateEventWithContent<OfflineFileInformation> = consumed(),
-    val selectedSortOrder: SortOrder = SortOrder.ORDER_DEFAULT_ASC,
-    val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
-    val removeNodesSuccessEvent: StateEventWithContent<Int> = consumed()
+    val isLoadingCurrentFolder: Boolean,
+    val isLoadingChildFolders: Boolean,
+    val showOfflineWarning: Boolean,
+    val offlineNodes: List<OfflineNodeUiItem>,
+    val selectedNodeHandles: List<Long>,
+    val nodeId: Int,
+    val title: String?,
+    val path: String?,
+    val highlightedFiles: Set<String>,
+    val currentViewType: ViewType,
+    val isOnline: Boolean,
+    val searchQuery: String?,
+    val openFolderInPageEvent: StateEventWithContent<OfflineFileInformation>,
+    val openOfflineNodeEvent: StateEventWithContent<OfflineFileInformation>,
+    val selectedSortOrder: SortOrder,
+    val selectedSortConfiguration: NodeSortConfiguration,
+    val removeNodesSuccessEvent: StateEventWithContent<Int>,
 ) {
 
     /**
