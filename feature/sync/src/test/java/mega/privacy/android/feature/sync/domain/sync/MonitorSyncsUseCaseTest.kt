@@ -11,23 +11,18 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
-import mega.privacy.android.domain.entity.node.FolderUsageResult
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
 import mega.privacy.android.domain.usecase.file.CanReadUriUseCase
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
-import mega.privacy.android.feature.sync.domain.repository.SyncNotificationRepository
 import mega.privacy.android.feature.sync.domain.repository.SyncRepository
 import mega.privacy.android.feature.sync.domain.usecase.sync.ChangeSyncLocalRootUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncsUseCaseImpl
-import mega.privacy.android.feature.sync.domain.usecase.sync.PauseSyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.ResumeSyncUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.SetSyncWorkerForegroundPreferenceUseCase
-import mega.privacy.android.feature.sync.domain.usecase.sync.option.SetUserPausedSyncUseCase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -51,11 +46,6 @@ internal class MonitorSyncsUseCaseTest {
     private val canReadUriUseCase: CanReadUriUseCase = mock()
     private val setSyncWorkerForegroundPreferenceUseCase: SetSyncWorkerForegroundPreferenceUseCase =
         mock()
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase =
-        mock()
-    private val pauseSyncUseCase: PauseSyncUseCase = mock()
-    private val setUserPausedSyncUseCase: SetUserPausedSyncUseCase = mock()
-    private val syncNotificationRepository: SyncNotificationRepository = mock()
 
     private lateinit var underTest: MonitorSyncsUseCaseImpl
 
@@ -69,10 +59,6 @@ internal class MonitorSyncsUseCaseTest {
             resumeSyncUseCase = resumeSyncUseCase,
             canReadUriUseCase = canReadUriUseCase,
             setSyncWorkerForegroundPreferenceUseCase = setSyncWorkerForegroundPreferenceUseCase,
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase = isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
-            pauseSyncUseCase = pauseSyncUseCase,
-            setUserPausedSyncUseCase = setUserPausedSyncUseCase,
-            syncNotificationRepository = syncNotificationRepository,
             coroutineScope = testScope
         )
     }
@@ -127,11 +113,7 @@ internal class MonitorSyncsUseCaseTest {
             changeSyncLocalRootUseCase,
             resumeSyncUseCase,
             canReadUriUseCase,
-            setSyncWorkerForegroundPreferenceUseCase,
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
-            pauseSyncUseCase,
-            setUserPausedSyncUseCase,
-            syncNotificationRepository
+            setSyncWorkerForegroundPreferenceUseCase
         )
     }
 
@@ -365,172 +347,6 @@ internal class MonitorSyncsUseCaseTest {
                 val result = awaitItem()
                 Truth.assertThat(result).isEmpty()
                 verify(setSyncWorkerForegroundPreferenceUseCase, never()).invoke(any())
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `test that sync is paused when remote folder is used by sync on another device`() =
-        runTest {
-            val conflictingSync = validFolderPairs.first()
-            whenever(syncRepository.monitorFolderPairChanges()).thenReturn(
-                flow {
-                    emit(listOf(conflictingSync))
-                    awaitCancellation()
-                }
-            )
-            whenever(
-                isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = conflictingSync.remoteFolder.id,
-                    isSyncFolderSelection = true,
-                    shouldExcludeCurrentDevice = true,
-                    useCache = true,
-                )
-            ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("other-device-id"))
-
-            underTest().test {
-                awaitItem()
-                verify(pauseSyncUseCase).invoke(conflictingSync.id)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `test that sync is not paused when remote folder is not used elsewhere`() = runTest {
-        whenever(syncRepository.monitorFolderPairChanges()).thenReturn(
-            flow {
-                emit(validFolderPairs)
-                awaitCancellation()
-            }
-        )
-        validFolderPairs.forEach { sync ->
-            whenever(
-                isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = sync.remoteFolder.id,
-                    isSyncFolderSelection = true,
-                    shouldExcludeCurrentDevice = true,
-                    useCache = true,
-                )
-            ).thenReturn(FolderUsageResult.NotUsed)
-        }
-
-        underTest().test {
-            awaitItem()
-            verify(pauseSyncUseCase, never()).invoke(any())
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that conflicting sync is marked as user-paused`() = runTest {
-        val conflictingSync = validFolderPairs.first()
-        whenever(syncRepository.monitorFolderPairChanges()).thenReturn(
-            flow {
-                emit(listOf(conflictingSync))
-                awaitCancellation()
-            }
-        )
-        whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = conflictingSync.remoteFolder.id,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = true,
-            )
-        ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("other-device-id"))
-
-        underTest().test {
-            awaitItem()
-            verify(setUserPausedSyncUseCase).invoke(conflictingSync.id, paused = true)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that sync is not marked as user-paused when no conflict exists`() = runTest {
-        whenever(syncRepository.monitorFolderPairChanges()).thenReturn(
-            flow {
-                emit(validFolderPairs)
-                awaitCancellation()
-            }
-        )
-        validFolderPairs.forEach { sync ->
-            whenever(
-                isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = sync.remoteFolder.id,
-                    isSyncFolderSelection = true,
-                    shouldExcludeCurrentDevice = true,
-                    useCache = true,
-                )
-            ).thenReturn(FolderUsageResult.NotUsed)
-        }
-
-            underTest().test {
-                awaitItem()
-                verify(setUserPausedSyncUseCase, never()).invoke(any(), any())
-                verify(syncNotificationRepository).clearPendingCrossDeviceConflictNotification()
-                cancelAndIgnoreRemainingEvents()
-            }
-    }
-
-    @Test
-    fun `test that notification is stored when conflict is detected`() = runTest {
-        val conflictingSync = validFolderPairs.first()
-        whenever(syncRepository.monitorFolderPairChanges()).thenReturn(
-            flow {
-                emit(listOf(conflictingSync))
-                awaitCancellation()
-            }
-        )
-        whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = conflictingSync.remoteFolder.id,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = true,
-            )
-        ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("other-device-id"))
-
-        underTest().test {
-            awaitItem()
-            verify(syncNotificationRepository).setPendingCrossDeviceConflictNotification(
-                listOf(conflictingSync),
-                FolderUsageResult.UsedBySyncOrBackup("other-device-id"),
-            )
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `test that multiple conflicting syncs are all paused and marked as user-paused`() =
-        runTest {
-            whenever(syncRepository.monitorFolderPairChanges()).thenReturn(
-                flow {
-                    emit(validFolderPairs)
-                    awaitCancellation()
-                }
-            )
-            validFolderPairs.forEach { sync ->
-                whenever(
-                    isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                        nodeId = sync.remoteFolder.id,
-                        isSyncFolderSelection = true,
-                        shouldExcludeCurrentDevice = true,
-                        useCache = true,
-                    )
-                ).thenReturn(FolderUsageResult.UsedByCameraUpload)
-            }
-
-            underTest().test {
-                awaitItem()
-                validFolderPairs.forEach { sync ->
-                    verify(pauseSyncUseCase).invoke(sync.id)
-                    verify(setUserPausedSyncUseCase).invoke(sync.id, paused = true)
-                }
-                verify(syncNotificationRepository).setPendingCrossDeviceConflictNotification(
-                    validFolderPairs,
-                    FolderUsageResult.UsedByCameraUpload,
-                )
                 cancelAndIgnoreRemainingEvents()
             }
         }

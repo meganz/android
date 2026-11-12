@@ -5,7 +5,6 @@ import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.StalledIssue
 import mega.privacy.android.feature.sync.domain.entity.SyncNotificationMessage
 import mega.privacy.android.feature.sync.domain.entity.SyncNotificationType.BATTERY_LOW
-import mega.privacy.android.feature.sync.domain.entity.SyncNotificationType.CROSS_DEVICE_CONFLICT
 import mega.privacy.android.feature.sync.domain.entity.SyncNotificationType.ERROR
 import mega.privacy.android.feature.sync.domain.entity.SyncNotificationType.NOT_CHARGING
 import mega.privacy.android.feature.sync.domain.entity.SyncNotificationType.NOT_CONNECTED_TO_WIFI
@@ -37,7 +36,6 @@ class GetSyncNotificationUseCase @Inject constructor(
         isSyncOnlyWhenCharging: Boolean,
     ): SyncNotificationMessage? {
         val isNetworkConstraintRespected = (isSyncOnlyByWifi && isUserOnWifi) || !isSyncOnlyByWifi
-        val pendingCrossDeviceConflict = getCrossDeviceConflictNotification()
 
         return when {
             syncs.isEmpty() -> {
@@ -48,21 +46,18 @@ class GetSyncNotificationUseCase @Inject constructor(
             isCharging.not() && isSyncOnlyWhenCharging -> {
                 resetBatteryLowNotification()
                 resetNetworkConstraintNotification()
-                resetStaleCrossDeviceConflictNotification(pendingCrossDeviceConflict)
                 getDeviceIsNotChargingNotification()
             }
 
             isBatteryLow -> {
                 resetDeviceNotChargingNotification()
                 resetNetworkConstraintNotification()
-                resetStaleCrossDeviceConflictNotification(pendingCrossDeviceConflict)
                 getBatteryLowNotification()
             }
 
             !isNetworkConstraintRespected -> {
                 resetDeviceNotChargingNotification()
                 resetBatteryLowNotification()
-                resetStaleCrossDeviceConflictNotification(pendingCrossDeviceConflict)
                 getNetworkConstraintNotification()
             }
 
@@ -70,16 +65,7 @@ class GetSyncNotificationUseCase @Inject constructor(
                 resetDeviceNotChargingNotification()
                 resetBatteryLowNotification()
                 resetNetworkConstraintNotification()
-                resetStaleCrossDeviceConflictNotification(pendingCrossDeviceConflict)
                 getSyncErrorsNotification(syncs)
-            }
-
-            pendingCrossDeviceConflict != null -> {
-                resetDeviceNotChargingNotification()
-                resetBatteryLowNotification()
-                resetNetworkConstraintNotification()
-                resetSyncErrorsNotification()
-                pendingCrossDeviceConflict
             }
 
             stalledIssues.isNotEmpty() -> {
@@ -87,7 +73,6 @@ class GetSyncNotificationUseCase @Inject constructor(
                 resetBatteryLowNotification()
                 resetNetworkConstraintNotification()
                 resetSyncErrorsNotification()
-                resetStaleCrossDeviceConflictNotification(pendingCrossDeviceConflict)
                 getStalledIssuesNotification(stalledIssues)
             }
 
@@ -104,7 +89,6 @@ class GetSyncNotificationUseCase @Inject constructor(
         resetNetworkConstraintNotification()
         resetSyncErrorsNotification()
         resetSyncStalledIssuesNotification()
-        resetCrossDeviceConflictNotification()
     }
 
     private suspend fun resetBatteryLowNotification() {
@@ -145,22 +129,6 @@ class GetSyncNotificationUseCase @Inject constructor(
                 syncNotificationManager.cancelNotification(notificationId = notificationId)
             }
         syncNotificationRepository.deleteDisplayedNotificationByType(STALLED_ISSUE)
-    }
-
-    private suspend fun resetCrossDeviceConflictNotification() {
-        syncNotificationRepository.getDisplayedNotificationsIdsByType(CROSS_DEVICE_CONFLICT)
-            .forEach { notificationId ->
-                syncNotificationManager.cancelNotification(notificationId = notificationId)
-            }
-        syncNotificationRepository.deleteDisplayedNotificationByType(CROSS_DEVICE_CONFLICT)
-    }
-
-    private suspend fun resetStaleCrossDeviceConflictNotification(
-        pendingCrossDeviceConflict: SyncNotificationMessage?,
-    ) {
-        if (pendingCrossDeviceConflict == null) {
-            resetCrossDeviceConflictNotification()
-        }
     }
 
     private suspend fun getBatteryLowNotification(): SyncNotificationMessage? =
@@ -227,7 +195,4 @@ class GetSyncNotificationUseCase @Inject constructor(
             null
         }
     }
-
-    private suspend fun getCrossDeviceConflictNotification(): SyncNotificationMessage? =
-        syncNotificationRepository.getPendingCrossDeviceConflictNotification()
 }

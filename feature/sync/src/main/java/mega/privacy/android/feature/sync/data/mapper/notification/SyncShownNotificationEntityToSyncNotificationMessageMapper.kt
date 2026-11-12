@@ -32,7 +32,6 @@ internal class SyncShownNotificationEntityToSyncNotificationMessageMapper @Injec
                     SyncNotificationType.valueOf(dbEntity.notificationType),
                     notificationDetails?.path ?: "",
                     notificationDetails?.errorCode ?: 0,
-                    notificationDetails?.formattedConflictBody,
                 )
             }
         }
@@ -54,10 +53,6 @@ internal class SyncShownNotificationEntityToSyncNotificationMessageMapper @Injec
             SyncNotificationType.STALLED_ISSUE,
             SyncNotificationType.ERROR,
                 -> {
-                json.get().encodeToString(domainModel.notificationDetails)
-            }
-
-            SyncNotificationType.CROSS_DEVICE_CONFLICT -> {
                 json.get().encodeToString(domainModel.notificationDetails)
             }
 

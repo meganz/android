@@ -36,7 +36,7 @@ import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.settings.camerauploads.UploadOption
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
+import mega.privacy.android.domain.usecase.backup.GetSyncOrBackupFolderUsageUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AreLocationTagsEnabledUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AreUploadFileNamesKeptUseCase
 import mega.privacy.android.domain.usecase.camerauploads.BroadcastCameraUploadsSettingsActionUseCase
@@ -200,8 +200,8 @@ internal class SettingsCameraUploadsViewModelTest {
     private val getPathByDocumentContentUriUseCase = mock<GetPathByDocumentContentUriUseCase>()
     private val hasLocalFolderConflictWithSyncUseCase =
         mock<HasLocalFolderConflictWithSyncUseCase>()
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase =
-        mock<IsFolderUsedBySyncOrBackupAcrossDevicesUseCase>()
+    private val getSyncOrBackupFolderUsageUseCase =
+        mock<GetSyncOrBackupFolderUsageUseCase>()
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
     private val folderConflictMessageFormatter = mock<FolderConflictMessageFormatter>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
@@ -272,7 +272,7 @@ internal class SettingsCameraUploadsViewModelTest {
             broadcastCameraUploadsSettingsActionUseCase,
             getPathByDocumentContentUriUseCase,
             hasLocalFolderConflictWithSyncUseCase,
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+            getSyncOrBackupFolderUsageUseCase,
             getNodeByIdUseCase,
             getFeatureFlagValueUseCase,
         )
@@ -346,12 +346,7 @@ internal class SettingsCameraUploadsViewModelTest {
         }
         whenever(hasLocalFolderConflictWithSyncUseCase(any())).thenReturn(false)
         wheneverBlocking {
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = any(),
-                isSyncFolderSelection = eq(false),
-                shouldExcludeCurrentDevice = eq(false),
-                useCache = eq(false),
-            )
+            getSyncOrBackupFolderUsageUseCase(any())
         }.thenReturn(FolderUsageResult.NotUsed)
 
         underTest = SettingsCameraUploadsViewModel(
@@ -407,7 +402,7 @@ internal class SettingsCameraUploadsViewModelTest {
             broadcastCameraUploadsSettingsActionUseCase = broadcastCameraUploadsSettingsActionUseCase,
             getPathByDocumentContentUriUseCase = getPathByDocumentContentUriUseCase,
             hasLocalFolderConflictWithSyncUseCase = hasLocalFolderConflictWithSyncUseCase,
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase = isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+            getSyncOrBackupFolderUsageUseCase = getSyncOrBackupFolderUsageUseCase,
             getNodeByIdUseCase = getNodeByIdUseCase,
             folderConflictMessageFormatter = folderConflictMessageFormatter,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
@@ -1441,11 +1436,17 @@ internal class SettingsCameraUploadsViewModelTest {
                 initializeUnderTest()
                 whenever(hasLocalFolderConflictWithSyncUseCase(any())).thenReturn(true)
                 whenever(getPathByDocumentContentUriUseCase(any())).thenReturn(primaryFolderPath)
+                val expectedMessage = "Sync or backup conflict message"
+                whenever(
+                    folderConflictMessageFormatter.formatDeviceFolderSyncOrBackupConflict("path")
+                ).thenReturn(expectedMessage)
 
                 underTest.onLocalPrimaryFolderSelected(primaryFolderUriPath)
 
                 underTest.uiState.test {
-                    assertThat(awaitItem().snackbarMessage).isNotNull()
+                    assertThat(awaitItem().snackbarMessage).isEqualTo(
+                        triggered(LocalizedText.Literal(expectedMessage))
+                    )
                 }
             }
 
@@ -1588,13 +1589,8 @@ internal class SettingsCameraUploadsViewModelTest {
             runTest {
                 initializeUnderTest()
                 whenever(
-                    isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                        nodeId = anyValueClass(),
-                        isSyncFolderSelection = any(),
-                        shouldExcludeCurrentDevice = any(),
-                        useCache = any()
-                    )
-                ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("other-device"))
+                    getSyncOrBackupFolderUsageUseCase(anyValueClass())
+                ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("Sync"))
                 val cloudFolderNode = mock<TypedFolderNode> {
                     on { name }.thenReturn("CloudFolder")
                 }
@@ -1622,13 +1618,8 @@ internal class SettingsCameraUploadsViewModelTest {
             runTest {
                 initializeUnderTest()
                 whenever(
-                    isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                        nodeId = anyValueClass(),
-                        isSyncFolderSelection = any(),
-                        shouldExcludeCurrentDevice = any(),
-                        useCache = any()
-                    )
-                ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("other-device"))
+                    getSyncOrBackupFolderUsageUseCase(anyValueClass())
+                ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("Sync"))
                 whenever(getNodeByIdUseCase(NodeId(123456L))).thenReturn(null)
 
                 underTest.onPrimaryFolderNodeSelected(NodeId(123456L))
@@ -1997,11 +1988,17 @@ internal class SettingsCameraUploadsViewModelTest {
                 initializeUnderTest()
                 whenever(hasLocalFolderConflictWithSyncUseCase(any())).thenReturn(true)
                 whenever(getPathByDocumentContentUriUseCase(any())).thenReturn(secondaryFolderPath)
+                val expectedMessage = "Sync or backup conflict message"
+                whenever(
+                    folderConflictMessageFormatter.formatDeviceFolderSyncOrBackupConflict("path")
+                ).thenReturn(expectedMessage)
 
                 underTest.onLocalSecondaryFolderSelected(secondaryFolderUriPath)
 
                 underTest.uiState.test {
-                    assertThat(awaitItem().snackbarMessage).isNotNull()
+                    assertThat(awaitItem().snackbarMessage).isEqualTo(
+                        triggered(LocalizedText.Literal(expectedMessage))
+                    )
                 }
             }
 
@@ -2150,13 +2147,8 @@ internal class SettingsCameraUploadsViewModelTest {
             runTest {
                 initializeUnderTest()
                 whenever(
-                    isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                        nodeId = anyValueClass(),
-                        isSyncFolderSelection = any(),
-                        shouldExcludeCurrentDevice = any(),
-                        useCache = any()
-                    )
-                ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("other-device"))
+                    getSyncOrBackupFolderUsageUseCase(anyValueClass())
+                ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("Sync"))
                 val mediaCloudFolderNode = mock<TypedFolderNode> {
                     on { name }.thenReturn("MediaCloudFolder")
                 }
@@ -2184,13 +2176,8 @@ internal class SettingsCameraUploadsViewModelTest {
             runTest {
                 initializeUnderTest()
                 whenever(
-                    isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                        nodeId = anyValueClass(),
-                        isSyncFolderSelection = any(),
-                        shouldExcludeCurrentDevice = any(),
-                        useCache = any()
-                    )
-                ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("other-device"))
+                    getSyncOrBackupFolderUsageUseCase(anyValueClass())
+                ).thenReturn(FolderUsageResult.UsedBySyncOrBackup("Sync"))
                 whenever(getNodeByIdUseCase(NodeId(789012L))).thenReturn(null)
 
                 underTest.onSecondaryFolderNodeSelected(NodeId(789012L))

@@ -4,7 +4,7 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.node.FolderUsageResult
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.uri.UriPath
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
+import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadsFolderUsageUseCase
 import mega.privacy.android.feature.sync.ui.formatter.FolderConflictMessageFormatter
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.SyncRemoteFolderConflictEvent
@@ -15,10 +15,10 @@ import javax.inject.Inject
  * Mapper for validating remote folder selection for Sync/Backup against Camera/Media Uploads.
  *
  * Checks if the selected remote folder or any of its ancestors/descendants are already
- * selected for Camera/Media Uploads on any device.
+ * selected for Camera/Media Uploads on this device.
  */
 class SyncRemoteFolderValidityMapper @Inject constructor(
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+    private val getCameraUploadsFolderUsageUseCase: GetCameraUploadsFolderUsageUseCase,
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter,
 ) {
 
@@ -31,12 +31,7 @@ class SyncRemoteFolderValidityMapper @Inject constructor(
         remoteFolderDisplayName: String,
     ): SyncValidityResult {
         return runCatching {
-            val result = isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false,
-            )
+            val result = getCameraUploadsFolderUsageUseCase(nodeId)
 
             mapFolderUsageResultToSyncValidityResult(result, remoteFolderDisplayName)
         }.getOrElse { exception ->
@@ -85,18 +80,6 @@ class SyncRemoteFolderValidityMapper @Inject constructor(
         is FolderUsageResult.UsedBySyncOrBackup,
         is FolderUsageResult.UsedBySyncOrBackupParent,
         is FolderUsageResult.UsedBySyncOrBackupChild,
-            -> {
-            Timber.d("Remote folder conflicts with Sync/Backup folder on another device")
-            Analytics.tracker.trackEvent(SyncRemoteFolderConflictEvent)
-            SyncValidityResult.ShowSnackbarMessage(
-                folderConflictMessageFormatter.formatFromFolderUsage(
-                    folderDisplayName = remoteFolderDisplayName,
-                    folderTypeLabelRes = sharedR.string.sync_label_cloud_folder,
-                    result = result,
-                ).orEmpty()
-            )
-        }
-
         FolderUsageResult.NotUsed -> {
             SyncValidityResult.ValidFolderSelected(
                 localFolderUri = UriPath(""),

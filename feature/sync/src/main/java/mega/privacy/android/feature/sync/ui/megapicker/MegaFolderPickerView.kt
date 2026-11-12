@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -43,7 +42,6 @@ import mega.privacy.android.shared.original.core.ui.controls.text.MegaText
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.resources.R as SharedR
-import mega.privacy.android.shared.resources.R as sharedResR
 
 @Composable
 internal fun MegaFolderPickerView(
@@ -55,7 +53,6 @@ internal fun MegaFolderPickerView(
     showChangeViewType: Boolean,
     listState: LazyListState,
     onFolderClick: (TypedNode) -> Unit,
-    onDisabledFolderClick: (TypedNodeUiModel) -> Unit,
     fileTypeIconMapper: FileTypeIconMapper,
     isLoading: Boolean,
     modifier: Modifier = Modifier,
@@ -110,20 +107,9 @@ internal fun MegaFolderPickerView(
                         else -> iconPackR.drawable.ic_generic_medium_solid
                     }
 
-                    val localResources = LocalResources.current
+                    val folderInfo = (nodeEntity as? FolderNode)?.folderInfo()
 
-                    // Show syncSubtitle for disabled folders connected to another device
-                    val folderInfo =
-                        if (nodeUiModel.isDisabled && nodeUiModel.deviceName != null) {
-                            localResources.getString(
-                                sharedResR.string.sync_folder_connection_this_device,
-                                nodeUiModel.deviceName
-                            )
-                        } else {
-                            (nodeEntity as? FolderNode)?.folderInfo()
-                        }
-
-                    // Dim all disabled folders (current device, other device, or excluded) so they are visually distinct
+                    // Dim every disabled folder so that the user can see that it cannot be opened
                     val isDisabledFolder = nodeUiModel.isDisabled
 
                     NodeListViewItem(
@@ -149,18 +135,11 @@ internal fun MegaFolderPickerView(
                         isFavourite = false,
                         isSharedWithPublicLink = false,
                         onClick = {
-                            if (nodeUiModel.isDisabled) {
-                                // Only show remove-connection dialog for other-device backups
-                                // Block navigation into all disabled folders (synced, CU, MU, etc.)
-                                if (nodeUiModel.backupId != null) {
-                                    onDisabledFolderClick(nodeUiModel)
-                                }
-                                // else: do nothing - block navigation
-                            } else {
+                            // Navigation into a disabled folder is blocked
+                            if (!nodeUiModel.isDisabled) {
                                 onFolderClick(nodeEntity)
                             }
                         },
-                        // Allow clicks on all folder nodes (including disabled ones for dialog)
                         isEnabled = nodeEntity is FolderNode,
                     )
                     MegaDivider(dividerType = DividerType.FullSize)
@@ -227,7 +206,6 @@ private fun MegaFolderPickerViewLoadingStatePreview() {
             modifier = Modifier,
             showChangeViewType = true,
             onFolderClick = {},
-            onDisabledFolderClick = {},
             fileTypeIconMapper = FileTypeIconMapper(),
             isLoading = false,
         )
@@ -248,7 +226,6 @@ private fun MegaFolderPickerViewEmptyPreview() {
             modifier = Modifier,
             showChangeViewType = true,
             onFolderClick = {},
-            onDisabledFolderClick = {},
             fileTypeIconMapper = FileTypeIconMapper(),
             isLoading = false,
         )
@@ -269,7 +246,6 @@ private fun PreviewMegaFolderPickerView() {
             modifier = Modifier,
             showChangeViewType = true,
             onFolderClick = {},
-            onDisabledFolderClick = {},
             fileTypeIconMapper = FileTypeIconMapper(),
             isLoading = false
         )
@@ -293,7 +269,6 @@ private fun PreviewMegaFolderPickerViewWithDisabledFolders() {
             modifier = Modifier,
             showChangeViewType = true,
             onFolderClick = {},
-            onDisabledFolderClick = {},
             fileTypeIconMapper = FileTypeIconMapper(),
             isLoading = false
         )

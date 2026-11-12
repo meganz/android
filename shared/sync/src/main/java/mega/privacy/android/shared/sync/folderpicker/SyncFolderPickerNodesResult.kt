@@ -19,14 +19,9 @@ data class SyncFolderPickerNodesResult(
  * @property nodeId The node id
  * @property name The node name
  * @property isUsedBySyncOrBackup True when the node is already used by a sync or backup
- * @property backupId The backup id when the node is used by a backup of another device,
- * which allows the user to remove that connection
- * @property deviceName The name of the device the backup belongs to
  */
 data class SyncFolderPickerRestrictedNode(
     val nodeId: NodeId,
     val name: String,
     val isUsedBySyncOrBackup: Boolean,
-    val backupId: Long? = null,
-    val deviceName: String? = null,
 )

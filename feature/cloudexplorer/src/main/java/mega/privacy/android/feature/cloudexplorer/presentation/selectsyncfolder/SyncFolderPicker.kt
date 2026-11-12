@@ -61,9 +61,8 @@ internal fun rememberSyncFolderPicker(
                     explorerMode = explorerMode,
                     isSelectEnabled = it.isSelectEnabled,
                 ),
-                onRestrictedNodeClick = { nodeId ->
+                onRestrictedNodeClick = {
                     Analytics.tracker.trackEvent(SyncMegaPickerFolderDisabledEvent)
-                    viewModel.handleAction(SelectSyncFolderAction.RestrictedFolderClicked(nodeId))
                 },
             )
         },

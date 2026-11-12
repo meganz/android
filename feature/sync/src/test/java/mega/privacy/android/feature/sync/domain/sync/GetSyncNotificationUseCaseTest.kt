@@ -559,38 +559,6 @@ internal class GetSyncNotificationUseCaseTest {
         }
 
     @Test
-    fun `test that use case clears displayed conflict when pending conflict is gone`() = runTest {
-        val sync = mock<FolderPair> {
-            on { syncError } doReturn SyncError.NO_SYNC_ERROR
-        }
-        val stalledIssue = mock<StalledIssue>()
-        val notification: SyncNotificationMessage = mock()
-        whenever(syncNotificationRepository.getPendingCrossDeviceConflictNotification())
-            .thenReturn(null)
-        whenever(syncNotificationRepository.getDisplayedNotificationsIdsByType(any()))
-            .thenReturn(emptyList())
-        whenever(syncNotificationRepository.getDisplayedNotificationsByType(SyncNotificationType.STALLED_ISSUE))
-            .thenReturn(emptyList())
-        whenever(syncNotificationRepository.getSyncStalledIssuesNotification(listOf(stalledIssue)))
-            .thenReturn(notification)
-
-        val result = underTest(
-            isBatteryLow = false,
-            isUserOnWifi = true,
-            isSyncOnlyByWifi = false,
-            syncs = listOf(sync),
-            stalledIssues = listOf(stalledIssue),
-            isCharging = true,
-            isSyncOnlyWhenCharging = false,
-        )
-
-        assertThat(result).isEqualTo(notification)
-        verify(syncNotificationRepository).deleteDisplayedNotificationByType(
-            SyncNotificationType.CROSS_DEVICE_CONFLICT
-        )
-    }
-
-    @Test
     fun `test that use case deduplicates stalled issue by stable issue ID`() = runTest {
         val sync = mock<FolderPair> {
             on { syncError } doReturn SyncError.NO_SYNC_ERROR
@@ -610,8 +578,6 @@ internal class GetSyncNotificationUseCaseTest {
                 issueId = "issue-id",
             ),
         )
-        whenever(syncNotificationRepository.getPendingCrossDeviceConflictNotification())
-            .thenReturn(null)
         whenever(syncNotificationRepository.getDisplayedNotificationsIdsByType(any()))
             .thenReturn(emptyList())
         whenever(syncNotificationRepository.getDisplayedNotificationsByType(SyncNotificationType.STALLED_ISSUE))
@@ -645,8 +611,6 @@ internal class GetSyncNotificationUseCaseTest {
             syncError = SyncError.ACTIVE_SYNC_SAME_PATH,
         )
         val notification: SyncNotificationMessage = mock()
-        whenever(syncNotificationRepository.getPendingCrossDeviceConflictNotification())
-            .thenReturn(null)
         whenever(syncNotificationRepository.getDisplayedNotificationsIdsByType(any()))
             .thenReturn(emptyList())
         whenever(syncNotificationRepository.getDisplayedNotificationsByType(SyncNotificationType.ERROR))

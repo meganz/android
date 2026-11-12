@@ -13,8 +13,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
-import mega.privacy.android.domain.usecase.backup.RemoveDeviceFolderConnectionUseCase
+import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadsFolderUsageUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.NodeExistsInCurrentLocationUseCase
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
@@ -48,26 +47,24 @@ internal class SyncFolderPickerHandlerImplTest {
     private val monitorMegaPickerFolderNodesUseCase: MonitorMegaPickerFolderNodesUseCase = mock()
     private val getRootNodeUseCase: GetRootNodeUseCase = mock()
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase = mock()
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase =
+    private val getCameraUploadsFolderUsageUseCase: GetCameraUploadsFolderUsageUseCase =
         mock()
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter = mock()
     private val tryNodeSyncUseCase: TryNodeSyncUseCase = mock()
     private val deviceFolderUINodeErrorMessageMapper: DeviceFolderUINodeErrorMessageMapper = mock()
     private val nodeExistsInCurrentLocationUseCase: NodeExistsInCurrentLocationUseCase = mock()
     private val setSelectedMegaFolderUseCase: SetSelectedMegaFolderUseCase = mock()
-    private val removeDeviceFolderConnectionUseCase: RemoveDeviceFolderConnectionUseCase = mock()
 
     private val underTest = SyncFolderPickerHandlerImpl(
         monitorMegaPickerFolderNodesUseCase = monitorMegaPickerFolderNodesUseCase,
         getRootNodeUseCase = getRootNodeUseCase,
         getNodeByHandleUseCase = getNodeByHandleUseCase,
-        isFolderUsedBySyncOrBackupAcrossDevicesUseCase = isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+        getCameraUploadsFolderUsageUseCase = getCameraUploadsFolderUsageUseCase,
         folderConflictMessageFormatter = folderConflictMessageFormatter,
         tryNodeSyncUseCase = tryNodeSyncUseCase,
         deviceFolderUINodeErrorMessageMapper = deviceFolderUINodeErrorMessageMapper,
         nodeExistsInCurrentLocationUseCase = nodeExistsInCurrentLocationUseCase,
         setSelectedMegaFolderUseCase = setSelectedMegaFolderUseCase,
-        removeDeviceFolderConnectionUseCase = removeDeviceFolderConnectionUseCase,
     )
 
     private val folderId = NodeId(2323L)
@@ -78,13 +75,12 @@ internal class SyncFolderPickerHandlerImplTest {
             monitorMegaPickerFolderNodesUseCase,
             getRootNodeUseCase,
             getNodeByHandleUseCase,
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+            getCameraUploadsFolderUsageUseCase,
             folderConflictMessageFormatter,
             tryNodeSyncUseCase,
             deviceFolderUINodeErrorMessageMapper,
             nodeExistsInCurrentLocationUseCase,
             setSelectedMegaFolderUseCase,
-            removeDeviceFolderConnectionUseCase,
         )
     }
 
@@ -116,8 +112,6 @@ internal class SyncFolderPickerHandlerImplTest {
                                 node = restrictedNode,
                                 isDisabled = true,
                                 isUsedBySyncOrBackup = true,
-                                backupId = 555L,
-                                deviceName = "Other device",
                             ),
                         ),
                         isSelectEnabled = true,
@@ -134,8 +128,6 @@ internal class SyncFolderPickerHandlerImplTest {
                         nodeId = NodeId(2L),
                         name = "Restricted folder",
                         isUsedBySyncOrBackup = true,
-                        backupId = 555L,
-                        deviceName = "Other device",
                     ),
                 )
                 awaitComplete()
@@ -167,12 +159,7 @@ internal class SyncFolderPickerHandlerImplTest {
             }
             whenever(getNodeByHandleUseCase(folderId.longValue)).thenReturn(node)
             whenever(
-                isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = folderId,
-                    isSyncFolderSelection = true,
-                    shouldExcludeCurrentDevice = false,
-                    useCache = false,
-                )
+                getCameraUploadsFolderUsageUseCase(folderId)
             ).thenReturn(FolderUsageResult.UsedByCameraUpload)
             whenever(
                 folderConflictMessageFormatter.formatFromFolderUsage(
@@ -195,12 +182,7 @@ internal class SyncFolderPickerHandlerImplTest {
             }
             whenever(getNodeByHandleUseCase(folderId.longValue)).thenReturn(node)
             whenever(
-                isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = folderId,
-                    isSyncFolderSelection = true,
-                    shouldExcludeCurrentDevice = false,
-                    useCache = false,
-                )
+                getCameraUploadsFolderUsageUseCase(folderId)
             ).thenReturn(FolderUsageResult.NotUsed)
             whenever(
                 folderConflictMessageFormatter.formatFromFolderUsage(
@@ -222,12 +204,7 @@ internal class SyncFolderPickerHandlerImplTest {
             }
             whenever(getNodeByHandleUseCase(folderId.longValue)).thenReturn(node)
             whenever(
-                isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = folderId,
-                    isSyncFolderSelection = true,
-                    shouldExcludeCurrentDevice = false,
-                    useCache = false,
-                )
+                getCameraUploadsFolderUsageUseCase(folderId)
             ).thenThrow(RuntimeException("API error"))
             whenever(
                 folderConflictMessageFormatter.formatFromFolderUsage(
@@ -308,15 +285,5 @@ internal class SyncFolderPickerHandlerImplTest {
 
         assertThat(underTest.saveSelectedFolder(folderId)).isFalse()
         verify(setSelectedMegaFolderUseCase, never()).invoke(any())
-    }
-
-    @Test
-    fun `test that removeFolderConnection delegates to the use case`() = runTest {
-        val backupId = 555L
-        whenever(removeDeviceFolderConnectionUseCase(backupId)).thenReturn(mock())
-
-        underTest.removeFolderConnection(backupId)
-
-        verify(removeDeviceFolderConnectionUseCase).invoke(backupId)
     }
 }

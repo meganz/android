@@ -34,7 +34,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
+import mega.privacy.android.domain.usecase.backup.GetSyncOrBackupFolderUsageUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AreLocationTagsEnabledUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AreUploadFileNamesKeptUseCase
 import mega.privacy.android.domain.usecase.camerauploads.BroadcastCameraUploadsSettingsActionUseCase
@@ -226,7 +226,7 @@ internal class SettingsCameraUploadsViewModel @Inject constructor(
     private val broadcastCameraUploadsSettingsActionUseCase: BroadcastCameraUploadsSettingsActionUseCase,
     private val getPathByDocumentContentUriUseCase: GetPathByDocumentContentUriUseCase,
     private val hasLocalFolderConflictWithSyncUseCase: HasLocalFolderConflictWithSyncUseCase,
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+    private val getSyncOrBackupFolderUsageUseCase: GetSyncOrBackupFolderUsageUseCase,
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
@@ -891,7 +891,7 @@ internal class SettingsCameraUploadsViewModel @Inject constructor(
                         val folderName = File(primaryFolderPath).name.takeIf { it.isNotBlank() }
                         if (folderName != null)
                             showSnackbar(
-                                folderConflictMessageFormatter.formatDeviceFolderCameraUploadsConflict(
+                                folderConflictMessageFormatter.formatDeviceFolderSyncOrBackupConflict(
                                     folderName
                                 )
                             )
@@ -940,12 +940,7 @@ internal class SettingsCameraUploadsViewModel @Inject constructor(
     fun onPrimaryFolderNodeSelected(newPrimaryFolderNodeId: NodeId) {
         viewModelScope.launch {
             runCatching {
-                val folderUsage = isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = newPrimaryFolderNodeId,
-                    isSyncFolderSelection = false,
-                    shouldExcludeCurrentDevice = false,
-                    useCache = false,
-                )
+                val folderUsage = getSyncOrBackupFolderUsageUseCase(newPrimaryFolderNodeId)
                 if (folderUsage != FolderUsageResult.NotUsed) {
                     val folderName = getNodeByIdUseCase(newPrimaryFolderNodeId)?.name
                     val conflictMessage = folderConflictMessageFormatter.formatFromFolderUsage(
@@ -1000,7 +995,7 @@ internal class SettingsCameraUploadsViewModel @Inject constructor(
                         val folderName = File(secondaryFolderPath).name.takeIf { it.isNotBlank() }
                         if (folderName != null)
                             showSnackbar(
-                                folderConflictMessageFormatter.formatDeviceFolderMediaUploadsConflict(
+                                folderConflictMessageFormatter.formatDeviceFolderSyncOrBackupConflict(
                                     folderName
                                 )
                             )
@@ -1049,12 +1044,7 @@ internal class SettingsCameraUploadsViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 // Validate against sync/backup remote folders FIRST
-                val folderUsage = isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = newSecondaryFolderNodeId,
-                    isSyncFolderSelection = false,
-                    shouldExcludeCurrentDevice = false,
-                    useCache = false,
-                )
+                val folderUsage = getSyncOrBackupFolderUsageUseCase(newSecondaryFolderNodeId)
                 if (folderUsage != FolderUsageResult.NotUsed) {
                     val folderName = getNodeByIdUseCase(newSecondaryFolderNodeId)?.name
                     val conflictMessage = folderConflictMessageFormatter.formatFromFolderUsage(

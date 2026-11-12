@@ -23,19 +23,4 @@ internal sealed interface MegaPickerAction {
     data object DisableBatteryOptimizationsDialogShown : MegaPickerAction
 
     data object NextScreenOpened : MegaPickerAction
-
-    /**
-     * Action triggered when a disabled folder is clicked
-     */
-    data class DisabledFolderClicked(val node: TypedNodeUiModel) : MegaPickerAction
-
-    /**
-     * Action triggered when the user confirms the folder connection removal
-     */
-    data object RemoveConnectionConfirmed : MegaPickerAction
-
-    /**
-     * Action triggered when the remove connection dialog is dismissed
-     */
-    data object RemoveConnectionDialogDismissed : MegaPickerAction
 }
