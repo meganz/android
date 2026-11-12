@@ -1,7 +1,12 @@
 package mega.privacy.android.app.consent
 
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.consent.model.CookieConsentState
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
@@ -13,6 +18,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
@@ -27,13 +34,15 @@ class CookieConsentViewModelTest {
     private val getCookieUrlUseCase = mock<GetCookieUrlUseCase>()
     private val updateCookieSettingsUseCase = mock<UpdateCookieSettingsUseCase>()
     private val adConsentWrapper = mock<AdConsentWrapper>()
+    private val applicationScope = CoroutineScope(UnconfinedTestDispatcher())
 
     @BeforeEach
     fun setUp() {
         underTest = CookieConsentViewModel(
             getCookieUrlUseCase = getCookieUrlUseCase,
             updateCookieSettingsUseCase = updateCookieSettingsUseCase,
-            adConsentWrapper = adConsentWrapper
+            adConsentWrapper = adConsentWrapper,
+            applicationScope = applicationScope,
         )
     }
 
@@ -75,6 +84,25 @@ class CookieConsentViewModelTest {
 
             verify(updateCookieSettingsUseCase).invoke(setOf(CookieType.ESSENTIAL))
             verify(adConsentWrapper).refreshConsent()
+        }
+
+    @Test
+    fun `test that acceptAllCookies completes the cookie update when the view model scope is cancelled`() =
+        runTest {
+            val saveCompletion = CompletableDeferred<Unit>()
+            var isUpdateCompleted = false
+            updateCookieSettingsUseCase.stub {
+                onBlocking { invoke(any()) } doSuspendableAnswer {
+                    saveCompletion.await()
+                    isUpdateCompleted = true
+                }
+            }
+
+            underTest.acceptAllCookies()
+            underTest.viewModelScope.cancel()
+            saveCompletion.complete(Unit)
+
+            assertThat(isUpdateCompleted).isTrue()
         }
 
 }

@@ -2,6 +2,7 @@ package mega.privacy.android.app.presentation.settings.cookiesettings
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -20,8 +21,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.stream.Stream
@@ -214,6 +218,50 @@ class CookieSettingsViewModelTest {
             verify(updateCookieSettingsUseCase)
                 .invoke(setOf(CookieType.ESSENTIAL, CookieType.ANALYTICS))
         }
+
+    @Test
+    fun `test that saveCookieSettings keeps the latest cookies when a newer change cancels an earlier save`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(any())).thenReturn(false)
+            whenever(getCookieSettingsUseCase()).thenReturn(setOf(CookieType.ESSENTIAL))
+            stubFirstTwoSavesPending()
+            initTestClass()
+
+            underTest.changeCookie(CookieType.ANALYTICS, true)
+            underTest.changeCookie(CookieType.ANALYTICS, false)
+            underTest.changeCookie(CookieType.ANALYTICS, true)
+
+            val expected = setOf(CookieType.ESSENTIAL, CookieType.ANALYTICS)
+            assertThat(underTest.uiState.value.enabledCookies).isEqualTo(expected)
+            verify(updateCrashAndPerformanceReportersUseCase).invoke(expected)
+            assertThat(underTest.onUpdateResult().value).isTrue()
+        }
+
+    @Test
+    fun `test that saveCookieSettings does not reload the cookie settings when a newer change cancels an earlier save`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(any())).thenReturn(false)
+            whenever(getCookieSettingsUseCase()).thenReturn(setOf(CookieType.ESSENTIAL))
+            stubFirstTwoSavesPending()
+            initTestClass()
+
+            underTest.changeCookie(CookieType.ANALYTICS, true)
+            underTest.changeCookie(CookieType.ANALYTICS, false)
+            underTest.changeCookie(CookieType.ANALYTICS, true)
+
+            verify(getCookieSettingsUseCase, times(1)).invoke()
+        }
+
+    private fun stubFirstTwoSavesPending() {
+        val pendingSave = CompletableDeferred<Unit>()
+        var saveCount = 0
+        updateCookieSettingsUseCase.stub {
+            onBlocking { invoke(any()) } doSuspendableAnswer {
+                saveCount++
+                if (saveCount <= 2) pendingSave.await()
+            }
+        }
+    }
 
     companion object {
         @JvmField

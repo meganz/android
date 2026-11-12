@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mega.privacy.android.domain.entity.settings.cookie.CookieType
+import mega.privacy.android.domain.monitoring.AnalyticsCollectionReporter
 import mega.privacy.android.domain.monitoring.CrashReporter
 import mega.privacy.android.domain.usecase.monitoring.EnablePerformanceReporterUseCase
 import org.junit.jupiter.api.AfterEach
@@ -26,6 +27,7 @@ internal class UpdateCrashAndPerformanceReportersUseCaseTest {
     private lateinit var underTest: UpdateCrashAndPerformanceReportersUseCase
     private val enablePerformanceReporterUseCase = mock<EnablePerformanceReporterUseCase>()
     private val crashReporter = mock<CrashReporter>()
+    private val analyticsCollectionReporter = mock<AnalyticsCollectionReporter>()
 
     @BeforeEach
     fun setUp() {
@@ -37,14 +39,16 @@ internal class UpdateCrashAndPerformanceReportersUseCaseTest {
         Dispatchers.resetMain()
         reset(
             enablePerformanceReporterUseCase,
-            crashReporter
+            crashReporter,
+            analyticsCollectionReporter,
         )
     }
 
     private fun initTestClass() {
         underTest = UpdateCrashAndPerformanceReportersUseCase(
             enablePerformanceReporterUseCase,
-            crashReporter
+            crashReporter,
+            analyticsCollectionReporter,
         )
     }
 
@@ -65,5 +69,6 @@ internal class UpdateCrashAndPerformanceReportersUseCaseTest {
 
         verify(crashReporter).setEnabled(isEnabled)
         verify(enablePerformanceReporterUseCase).invoke(isEnabled)
+        verify(analyticsCollectionReporter).setEnabled(isEnabled)
     }
 }

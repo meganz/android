@@ -17,7 +17,9 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mockito.anyString
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
 
@@ -215,7 +217,6 @@ class FcmManagerTest {
             fcmManager.setAccountTypeUserProperty(accountType)
         }
 
-        verify(firebaseAnalytics, times(paidAccountTypes.size)).setAnalyticsCollectionEnabled(true)
         verify(firebaseAnalytics, times(paidAccountTypes.size)).setUserProperty(
             "account_type",
             "paid"
@@ -233,9 +234,6 @@ class FcmManagerTest {
             fcmManager.setAccountTypeUserProperty(accountType)
         }
 
-        verify(firebaseAnalytics, times(businessAccountTypes.size)).setAnalyticsCollectionEnabled(
-            true
-        )
         verify(firebaseAnalytics, times(businessAccountTypes.size)).setUserProperty(
             "account_type",
             "paid"
@@ -253,7 +251,6 @@ class FcmManagerTest {
             fcmManager.setAccountTypeUserProperty(accountType)
         }
 
-        verify(firebaseAnalytics, times(freeAccountTypes.size)).setAnalyticsCollectionEnabled(true)
         verify(firebaseAnalytics, times(freeAccountTypes.size)).setUserProperty(
             "account_type",
             "free"
@@ -261,9 +258,9 @@ class FcmManagerTest {
     }
 
     @Test
-    fun `test that setAccountTypeUserProperty enables analytics collection`() {
+    fun `test that setAccountTypeUserProperty does not change analytics collection`() {
         fcmManager.setAccountTypeUserProperty(AccountType.FREE)
 
-        verify(firebaseAnalytics).setAnalyticsCollectionEnabled(true)
+        verify(firebaseAnalytics, never()).setAnalyticsCollectionEnabled(any())
     }
 }

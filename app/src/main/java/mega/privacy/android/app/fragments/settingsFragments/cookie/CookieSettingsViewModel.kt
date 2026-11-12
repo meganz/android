@@ -3,6 +3,7 @@ package mega.privacy.android.app.fragments.settingsFragments.cookie
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,6 +130,9 @@ class CookieSettingsViewModel @Inject constructor(
                 updateCrashAndPerformanceReportersUseCase(enabledCookieSettings)
                 updateResult.value = true
             }.onFailure {
+                // A newer change cancels this job and saves the full current settings, so a
+                // cancellation is not a failure. Reloading here would overwrite the newer change.
+                if (it is CancellationException) throw it
                 Timber.e(it)
                 updateResult.value = false
                 loadCookieSettings()
