@@ -19,7 +19,7 @@ class MyAccountFeatureDestination : FeatureDestination {
             achievementsInfo()
             referralBonus()
             inviteFriends(navigationHandler)
-            megaVpnFreeTrial()
-            megaPassFreeTrial()
+            megaVpnFreeTrial(navigationHandler)
+            megaPassFreeTrial(navigationHandler)
         }
 }

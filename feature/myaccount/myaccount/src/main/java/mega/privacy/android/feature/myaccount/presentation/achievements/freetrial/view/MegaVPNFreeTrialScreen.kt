@@ -15,6 +15,7 @@ internal fun MegaVPNFreeTrialScreen(
     awardStorageAmount: Long = 0,
     durationInDays: Int,
     awardDaysLeft: Int?,
+    onBack: () -> Unit,
     onInstallButtonClicked: () -> Unit = {},
 ) {
     val isPermanent = if (isReceivedAward) awardDaysLeft == null else durationInDays == 0
@@ -57,6 +58,7 @@ internal fun MegaVPNFreeTrialScreen(
         } else {
             stringResource(sharedR.string.text_how_it_works_mega_vpn_free_trial)
         },
+        onBack = onBack,
         isReceivedAward = isReceivedAward,
         installButtonClicked = onInstallButtonClicked,
         isExpired = isReceivedAward && awardDaysLeft != null && awardDaysLeft == 0,

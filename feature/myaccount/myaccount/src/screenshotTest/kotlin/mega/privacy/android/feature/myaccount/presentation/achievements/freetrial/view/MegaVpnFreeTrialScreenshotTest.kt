@@ -1,10 +1,9 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.freetrial.view
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 
 /**
  * Screenshot tests for the MEGA VPN free-trial screen, covering the states the user can reach:
@@ -20,13 +19,14 @@ class MegaVpnFreeTrialScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun NotYetAwarded() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             MegaVPNFreeTrialScreen(
                 isReceivedAward = false,
                 storageAmount = storageInBytes,
                 awardStorageAmount = 0,
                 durationInDays = 90,
                 awardDaysLeft = null,
+                onBack = {},
             )
         }
     }
@@ -35,13 +35,14 @@ class MegaVpnFreeTrialScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun AwardedWithDaysLeft() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             MegaVPNFreeTrialScreen(
                 isReceivedAward = true,
                 storageAmount = storageInBytes,
                 awardStorageAmount = storageInBytes,
                 durationInDays = 90,
                 awardDaysLeft = 30,
+                onBack = {},
             )
         }
     }
@@ -50,13 +51,14 @@ class MegaVpnFreeTrialScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun AwardedExpired() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             MegaVPNFreeTrialScreen(
                 isReceivedAward = true,
                 storageAmount = storageInBytes,
                 awardStorageAmount = storageInBytes,
                 durationInDays = 90,
                 awardDaysLeft = 0,
+                onBack = {},
             )
         }
     }

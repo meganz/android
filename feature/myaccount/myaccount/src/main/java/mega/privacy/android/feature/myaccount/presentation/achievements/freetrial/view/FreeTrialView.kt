@@ -1,11 +1,8 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.freetrial.view
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Divider
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,46 +19,56 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import mega.privacy.android.feature.myaccount.presentation.achievements.freetrial.view.FreeTrialViewTestTags.DESCRIPTION
+import mega.android.core.ui.components.MegaScaffold
+import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.components.button.PrimaryFilledButton
+import mega.android.core.ui.components.divider.StrongDivider
+import mega.android.core.ui.components.surface.ColumnSurface
+import mega.android.core.ui.components.surface.SurfaceColor
+import mega.android.core.ui.components.toolbar.AppBarNavigationType
+import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.feature.myaccount.snowflakecomponents.FreeTrailAchievementAwardedText
 import mega.privacy.android.icon.pack.R as iconPackR
-import mega.privacy.android.legacy.core.ui.controls.appbar.SimpleTopAppBar
-import mega.privacy.android.shared.original.core.ui.controls.buttons.RaisedDefaultMegaButton
-import mega.privacy.android.shared.original.core.ui.controls.layouts.MegaScaffold
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
-import mega.privacy.android.shared.original.core.ui.theme.extensions.dark_blue_500_dark_blue_200
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_020_dark_grey
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_012_white_alpha_012
-import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSecondary
 import mega.privacy.android.shared.resources.R as sharedR
 
-
+/**
+ * Free trial screen for an achievement that the user gets by installing another MEGA app.
+ *
+ * @param icon the illustration of the app to install
+ * @param freeTrialText the storage or award status text below the illustration
+ * @param installButtonText the label of the install button
+ * @param howItWorksText the explanation below the "how it works" title
+ * @param onBack called when the user taps the Back arrow in the top app bar
+ * @param modifier the modifier for the scaffold
+ * @param isReceivedAward true when the award is granted, which disables the install button
+ * @param isExpired true when the granted award has expired
+ * @param isPermanent true when the award has no expiry date
+ * @param installButtonClicked called when the user taps the install button
+ */
 @Composable
 internal fun FreeTrialView(
     @DrawableRes icon: Int,
     freeTrialText: String,
     @StringRes installButtonText: Int,
     howItWorksText: String,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     isReceivedAward: Boolean = false,
     isExpired: Boolean = false,
     isPermanent: Boolean = false,
     installButtonClicked: () -> Unit = {},
 ) {
-    val onBackPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-
     MegaScaffold(
         modifier = modifier,
         topBar = {
-            SimpleTopAppBar(
+            MegaTopAppBar(
                 modifier = Modifier.testTag(FreeTrialViewTestTags.TOOLBAR),
-                titleId = sharedR.string.general_section_achievements,
-                elevation = false,
-                onBackPressed = {
-                    onBackPressedDispatcher?.onBackPressed()
-                }
+                title = stringResource(id = sharedR.string.general_section_achievements),
+                navigationType = AppBarNavigationType.Back(onBack),
             )
         }
     ) { paddingValues ->
@@ -74,11 +78,7 @@ internal fun FreeTrialView(
                 .fillMaxSize()
                 .testTag(FreeTrialViewTestTags.ROOT)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colors.surface)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
@@ -111,17 +111,17 @@ internal fun FreeTrialView(
                     modifier = Modifier
                         .padding(top = 30.dp, start = 24.dp, end = 24.dp, bottom = 30.dp)
                         .align(Alignment.CenterHorizontally)
-                        .testTag(DESCRIPTION)
+                        .testTag(FreeTrialViewTestTags.DESCRIPTION)
                 )
             }
 
-            Divider(color = MaterialTheme.colors.grey_alpha_012_white_alpha_012)
+            StrongDivider()
 
-            Column(
+            ColumnSurface(
+                surfaceColor = SurfaceColor.Surface1,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .background(MaterialTheme.colors.grey_020_dark_grey)
+                    .weight(1f),
             ) {
                 Column(
                     modifier = Modifier
@@ -130,41 +130,37 @@ internal fun FreeTrialView(
                         .verticalScroll(rememberScrollState())
                 ) {
                     if (!isReceivedAward) {
-                        Text(
+                        MegaText(
                             modifier = Modifier
                                 .testTag(FreeTrialViewTestTags.HOW_IT_WORKS_TITLE)
                                 .padding(top = 24.dp)
                                 .align(Alignment.CenterHorizontally),
-                            style = MaterialTheme.typography.subtitle1.copy(
-                                letterSpacing = 0.sp
-                            ),
-                            color = MaterialTheme.colors.dark_blue_500_dark_blue_200,
-                            text = stringResource(id = sharedR.string.title_how_it_works_free_trial)
+                            text = stringResource(id = sharedR.string.title_how_it_works_free_trial),
+                            textColor = TextColor.Info,
+                            style = AppTheme.typography.titleMedium,
                         )
                     }
 
-                    Text(
+                    MegaText(
                         modifier = Modifier
                             .testTag(FreeTrialViewTestTags.HOW_IT_WORKS_DESCRIPTION)
                             .padding(all = 24.dp)
                             .fillMaxWidth()
                             .align(Alignment.CenterHorizontally),
-                        style = MaterialTheme.typography.body2.copy(
-                            letterSpacing = 0.sp
-                        ),
-                        color = MaterialTheme.colors.textColorSecondary,
-                        text = howItWorksText
+                        text = howItWorksText,
+                        textColor = TextColor.Secondary,
+                        style = AppTheme.typography.bodyMedium,
                     )
                 }
 
-                RaisedDefaultMegaButton(
+                PrimaryFilledButton(
                     modifier = Modifier
                         .testTag(FreeTrialViewTestTags.INSTALL_APP_BUTTON)
                         .padding(bottom = 26.dp)
                         .align(Alignment.CenterHorizontally),
-                    textId = installButtonText,
+                    text = stringResource(id = installButtonText),
                     onClick = installButtonClicked,
-                    enabled = !isReceivedAward
+                    enabled = !isReceivedAward,
                 )
             }
         }
@@ -183,24 +179,24 @@ internal object FreeTrialViewTestTags {
     const val HOW_IT_WORKS_DESCRIPTION = "$FREE_TRIAL_VIEW:how_it_works_description"
 }
 
-
 @CombinedThemePreviews
 @Composable
-fun FreeTrialViewPreview() {
-    OriginalTheme(isSystemInDarkTheme()) {
+private fun FreeTrialViewPreview() {
+    AndroidThemeForPreviews {
         FreeTrialView(
             icon = iconPackR.drawable.ic_mega_vpn_free_trial,
             freeTrialText = stringResource(sharedR.string.text_start_mega_vpn_free_trial, "5 GB"),
             installButtonText = sharedR.string.button_text_install_mega_vpn,
-            howItWorksText = stringResource(sharedR.string.text_how_it_works_mega_vpn_free_trial)
+            howItWorksText = stringResource(sharedR.string.text_how_it_works_mega_vpn_free_trial),
+            onBack = {},
         )
     }
 }
 
 @CombinedThemePreviews
 @Composable
-fun FreeTrialViewDisableButtonPreview() {
-    OriginalTheme(isSystemInDarkTheme()) {
+private fun FreeTrialViewDisableButtonPreview() {
+    AndroidThemeForPreviews {
         FreeTrialView(
             icon = iconPackR.drawable.ic_mega_vpn_free_trial,
             freeTrialText = LocalResources.current.getQuantityString(
@@ -213,6 +209,7 @@ fun FreeTrialViewDisableButtonPreview() {
                 sharedR.string.text_how_it_works_mega_vpn_free_trial,
                 "5 GB"
             ),
+            onBack = {},
             isReceivedAward = true,
             isPermanent = true
         )
@@ -221,8 +218,8 @@ fun FreeTrialViewDisableButtonPreview() {
 
 @CombinedThemePreviews
 @Composable
-fun FreeTrialViewDisableButtonExpiredPreview() {
-    OriginalTheme(isSystemInDarkTheme()) {
+private fun FreeTrialViewDisableButtonExpiredPreview() {
+    AndroidThemeForPreviews {
         FreeTrialView(
             icon = iconPackR.drawable.ic_mega_vpn_free_trial,
             freeTrialText = stringResource(sharedR.string.expired_label),
@@ -231,6 +228,7 @@ fun FreeTrialViewDisableButtonExpiredPreview() {
                 sharedR.string.text_how_it_works_mega_vpn_free_trial,
                 "5 GB"
             ),
+            onBack = {},
             isReceivedAward = true,
             isExpired = true
         )
