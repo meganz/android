@@ -1,6 +1,7 @@
 package mega.privacy.android.app.camera.setting
 
 import mega.privacy.android.shared.resources.R as sharedR
+import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -54,7 +55,7 @@ internal fun CameraSettingBottomSheet(
                     checked = state.isGeoTaggingEnabled,
                     onCheckedChange = { isChecked ->
                         if (isChecked) {
-                            locationPermissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                         } else {
                             onEnableGeoTagging(false)
                         }

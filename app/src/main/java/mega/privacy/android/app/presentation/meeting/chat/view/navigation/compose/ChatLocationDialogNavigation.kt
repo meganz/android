@@ -20,6 +20,7 @@ internal fun NavGraphBuilder.chatLocationDialog(
             onEnableGeolocation = viewModel::onEnableGeolocation,
             onSendLocationMessage = viewModel::sendLocationMessage,
             onDismissView = navController::popBackStack,
+            onLocationPermissionMissing = viewModel::onLocationPermissionMissing,
         )
     }
 }

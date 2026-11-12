@@ -334,6 +334,7 @@ dependencies {
     implementation(androidx.paging)
     implementation(androidx.sqlite.ktx)
     implementation(androidx.splashscreen)
+    implementation(androidx.locationbutton.compose)
     implementation(androidx.browser)
 
     // Compose
@@ -349,6 +350,7 @@ dependencies {
     implementation(androidx.paging.compose)
     implementation(lib.kotlinx.collections.immutable)
     implementation(lib.mega.core.ui)
+    implementation(lib.mega.core.ui.tokens)
     implementation(androidx.material3)
     implementation(androidx.material3.adaptive)
     implementation(androidx.material3.adaptive.layout)

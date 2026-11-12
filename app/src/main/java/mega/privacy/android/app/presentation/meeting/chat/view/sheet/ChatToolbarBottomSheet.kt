@@ -41,6 +41,7 @@ import mega.privacy.android.app.camera.InAppCameraLauncher
 import mega.privacy.android.app.objects.GifData
 import mega.privacy.android.app.presentation.documentscanner.SaveScannedDocumentsActivity
 import mega.privacy.android.app.presentation.meeting.chat.model.ChatUiState
+import mega.privacy.android.app.presentation.meeting.chat.view.showPermissionNotAllowedSnackbar
 import mega.privacy.android.app.presentation.qrcode.findActivity
 import mega.privacy.android.app.utils.permission.PermissionUtils
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
@@ -285,12 +286,20 @@ fun ChatToolbarBottomSheet(
                 .padding(start = 24.dp, end = 24.dp, bottom = 40.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            CellButton(
-                iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.MapPin),
+            LocationCellButton(
                 itemName = stringResource(id = R.string.chat_room_toolbar_location_option),
-                onItemClick = {
+                onPermissionResult = { isGranted ->
                     Analytics.tracker.trackEvent(ChatConversationLocationMenuItemEvent)
-                    onPickLocation()
+                    if (isGranted) {
+                        onPickLocation()
+                    } else {
+                        showPermissionNotAllowedSnackbar(
+                            context,
+                            coroutineScope,
+                            scaffoldState.snackbarHostState,
+                            R.string.chat_attach_location_deny_permission
+                        )
+                    }
                 },
                 modifier = Modifier.testTag(TEST_TAG_ATTACH_FROM_LOCATION)
             )

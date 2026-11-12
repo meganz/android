@@ -33,6 +33,7 @@ internal class EditLocationMessageAction(
             onEnableGeolocation = { chatViewModel.onEnableGeolocation() },
             onSendLocationMessage = { chatViewModel.sendLocationMessage(it) },
             onDismissView = onHandled,
+            onLocationPermissionMissing = { chatViewModel.onLocationPermissionMissing() },
             msgId = messages.first().msgId
         )
     }

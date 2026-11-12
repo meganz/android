@@ -1,20 +1,27 @@
 package mega.privacy.android.app.presentation.meeting.chat.view
 
+import mega.privacy.android.shared.resources.R as sharedR
 import android.Manifest
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.rule.GrantPermissionRule
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.meeting.chat.view.dialog.TEST_TAG_ENABLE_GEOLOCATION_DIALOG
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.INVALID_LOCATION_MESSAGE_ID
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class ChatLocationViewTest {
@@ -22,13 +29,10 @@ class ChatLocationViewTest {
     @get:Rule
     var composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    @get:Rule
-    val grantPermissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(Manifest.permission.ACCESS_FINE_LOCATION)
-
     private val onEnableGeolocation = mock<() -> Unit>()
     private val onSendLocationMessage = mock<(Intent?) -> Unit>()
     private val onDismissView = mock<() -> Unit>()
+    private val onLocationPermissionMissing = mock<() -> Unit>()
 
     @Test
     fun `test that view is shown`() {
@@ -50,13 +54,78 @@ class ChatLocationViewTest {
             composeRule.onNodeWithTag(TEST_TAG_ENABLE_GEOLOCATION_DIALOG).assertIsDisplayed()
         }
 
-    private fun initComposeRule(isGeolocationEnabled: Boolean = true) {
+    @Test
+    fun `test that view reports the missing permission and is dismissed when location permission is not granted`() {
+        initComposeRule(isLocationPermissionGranted = false)
+        composeRule.waitForIdle()
+
+        verify(onLocationPermissionMissing).invoke()
+        verify(onDismissView).invoke()
+        composeRule.onNodeWithTag(TEST_TAG_ENABLE_GEOLOCATION_DIALOG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that view does not report a missing permission when location permission is granted`() {
+        initComposeRule(isLocationPermissionGranted = true)
+        composeRule.waitForIdle()
+
+        verify(onLocationPermissionMissing, never()).invoke()
+    }
+
+    @Test
+    fun `test that view reports the missing permission when location permission is revoked while the app is in background`() {
+        initComposeRule(isGeolocationEnabled = false, isLocationPermissionGranted = true)
+        composeRule.onNodeWithTag(TEST_TAG_ENABLE_GEOLOCATION_DIALOG).assertIsDisplayed()
+
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        shadowOf(composeRule.activity.application)
+            .denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        composeRule.waitForIdle()
+
+        verify(onLocationPermissionMissing).invoke()
+        verify(onDismissView).invoke()
+    }
+
+    @Test
+    fun `test that enable geolocation dialog does not dismiss the view when continue is clicked`() {
+        initComposeRule(isGeolocationEnabled = false)
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.button_continue))
+            .performClick()
+        composeRule.waitForIdle()
+
+        verify(onEnableGeolocation).invoke()
+        verify(onDismissView, never()).invoke()
+    }
+
+    @Test
+    fun `test that enable geolocation dialog dismisses the view when cancel is clicked`() {
+        initComposeRule(isGeolocationEnabled = false)
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(sharedR.string.general_dialog_cancel_button)
+        ).performClick()
+        composeRule.waitForIdle()
+
+        verify(onDismissView).invoke()
+    }
+
+    private fun initComposeRule(
+        isGeolocationEnabled: Boolean = true,
+        isLocationPermissionGranted: Boolean = true,
+    ) {
+        val application = shadowOf(composeRule.activity.application)
+        if (isLocationPermissionGranted) {
+            application.grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        } else {
+            application.denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
         composeRule.setContent {
             ChatLocationView(
                 isGeolocationEnabled = isGeolocationEnabled,
                 onEnableGeolocation = onEnableGeolocation,
                 onSendLocationMessage = onSendLocationMessage,
                 onDismissView = onDismissView,
+                onLocationPermissionMissing = onLocationPermissionMissing,
                 msgId = INVALID_LOCATION_MESSAGE_ID,
             )
         }

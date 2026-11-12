@@ -1,5 +1,6 @@
 package mega.privacy.android.app.presentation.meeting.chat.view.sheet
 
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,6 +32,7 @@ import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.robolectric.Shadows.shadowOf
 
 /**
  * Test class for [ChatToolbarBottomSheetTest]
@@ -108,7 +110,9 @@ internal class ChatToolbarBottomSheetTest {
     }
 
     @Test
-    fun `test that location button click records analytics event and is passed to upper caller`() {
+    fun `test that location button click records analytics event and is passed to upper caller when precise location is granted`() {
+        shadowOf(composeTestRule.activity.application)
+            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         initComposeRuleContent()
         composeTestRule.onNodeWithTag(TEST_TAG_ATTACH_FROM_LOCATION).performClick()
         verify(onPickLocation).invoke()

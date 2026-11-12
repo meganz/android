@@ -1869,6 +1869,17 @@ internal class ChatViewModelTest {
     }
 
     @Test
+    fun `test that onLocationPermissionMissing shows the location permission message`() =
+        runTest {
+            underTest.onLocationPermissionMissing()
+            underTest.state.test {
+                val result = ((awaitItem().infoToShowEvent as StateEventWithContentTriggered)
+                    .content as InfoToShow.SimpleString).stringId
+                assertThat(result).isEqualTo(R.string.chat_attach_location_deny_permission)
+            }
+        }
+
+    @Test
     fun `test that endCall invokes correct use cases when call this function`() = runTest {
         underTest.endCall()
         verify(endCallUseCase).invoke(chatId)

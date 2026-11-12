@@ -1172,6 +1172,19 @@ class ChatViewModel @Inject constructor(
     }
 
     /**
+     * Shows that precise location is not granted, so a location cannot be picked.
+     */
+    fun onLocationPermissionMissing() {
+        _state.update { state ->
+            state.copy(
+                infoToShowEvent = triggered(
+                    InfoToShow.SimpleString(R.string.chat_attach_location_deny_permission)
+                )
+            )
+        }
+    }
+
+    /**
      * Enables geolocation.
      */
     fun onEnableGeolocation() {

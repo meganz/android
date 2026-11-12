@@ -33,6 +33,7 @@ security-crypto = "1.1.0"
 paging = "3.5.0"
 paging-compose = "3.5.0"
 splashscreen = "1.2.0"
+locationbutton = "1.0.0-alpha01"
 browser = "1.10.0"
 nav3 = "1.1.2"
 credentials = "1.6.0"
@@ -117,6 +118,7 @@ material3-adaptive-layout = { group = "androidx.compose.material3.adaptive", nam
 material3-adaptive-navigation = { group = "androidx.compose.material3.adaptive", name = "adaptive-navigation" }
 material3-adaptive-navigation-suite = { group = "androidx.compose.material3", name = "material3-adaptive-navigation-suite" }
 splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreen" }
+locationbutton-compose = { module = "androidx.core.locationbutton:locationbutton-compose", version.ref = "locationbutton" }
 material3-window = { group = "androidx.compose.material3", name = "material3-window-size-class" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
 credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
