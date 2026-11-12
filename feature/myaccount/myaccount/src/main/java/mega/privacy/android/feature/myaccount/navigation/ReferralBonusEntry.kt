@@ -7,18 +7,20 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.feature.myaccount.presentation.achievements.referral.view.ReferralBonusView
 import mega.privacy.android.feature.myaccount.presentation.achievements.referral.view.ReferralBonusesViewModel
+import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.ReferralBonusNavKey
 
 /**
  * Wires the [ReferralBonusView] to its [ReferralBonusesViewModel].
  */
-internal fun EntryProviderScope<NavKey>.referralBonus() {
+internal fun EntryProviderScope<NavKey>.referralBonus(navigationHandler: NavigationHandler) {
     entry<ReferralBonusNavKey> {
         val viewModel = hiltViewModel<ReferralBonusesViewModel>()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-        AchievementsLegacyTheme {
-            ReferralBonusView(uiState = uiState)
-        }
+        ReferralBonusView(
+            uiState = uiState,
+            onBack = navigationHandler::back,
+        )
     }
 }

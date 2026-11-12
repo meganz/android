@@ -1,21 +1,12 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.referral.view
 
 import android.graphics.Color
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.Divider
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +17,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.core.graphics.toColorInt
+import mega.android.core.ui.components.MegaScaffold
+import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.components.divider.SubtleDivider
+import mega.android.core.ui.components.toolbar.AppBarNavigationType
+import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.core.formatter.formatFileSize
 import mega.privacy.android.domain.entity.achievement.ReferralBonusAchievements
 import mega.privacy.android.domain.entity.contacts.ContactData
@@ -33,21 +33,12 @@ import mega.privacy.android.domain.entity.contacts.ContactItem
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
 import mega.privacy.android.domain.entity.user.UserVisibility
 import mega.privacy.android.feature.myaccount.presentation.achievements.referral.model.ReferralBonusesUIState
-import mega.privacy.android.legacy.core.ui.controls.appbar.SimpleTopAppBar
 import mega.privacy.android.shared.account.presentation.model.PhotoAvatarContent
 import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
 import mega.privacy.android.shared.account.presentation.widget.view.Avatar
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
-import mega.privacy.android.shared.original.core.ui.theme.extensions.black_white
-import mega.privacy.android.shared.original.core.ui.theme.extensions.dark_blue_500_dark_blue_200
-import mega.privacy.android.shared.original.core.ui.theme.extensions.green_500_green_300
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_012_white_alpha_012
-import mega.privacy.android.shared.original.core.ui.theme.grey_500
-import mega.privacy.android.shared.original.core.ui.theme.red_800
 import mega.privacy.android.shared.resources.R as sharedR
 
-internal object TestTags {
+internal object ReferralBonusViewTestTags {
     private const val REFERRAL_BONUS_VIEW = "referral_bonus_view"
     const val TOOLBAR = "$REFERRAL_BONUS_VIEW:toolbar"
 
@@ -65,27 +56,23 @@ internal object TestTags {
 
 /**
  * Referral Bonus Screen in Jetpack Compose
+ *
+ * @param uiState the referral bonuses to show
+ * @param onBack called when the user taps the back arrow in the top app bar
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ReferralBonusView(
-    modifier: Modifier = Modifier,
     uiState: ReferralBonusesUIState,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val onBackPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val scrollState = rememberScrollState()
-
-    Scaffold(
+    MegaScaffold(
         modifier = Modifier.fillMaxSize(),
-        scaffoldState = rememberScaffoldState(),
         topBar = {
-            SimpleTopAppBar(
-                modifier = Modifier.testTag(TestTags.TOOLBAR),
-                titleId = sharedR.string.title_referral_bonuses,
-                elevation = scrollState.value > 0,
-                onBackPressed = {
-                    onBackPressedDispatcher?.onBackPressed()
-                }
+            MegaTopAppBar(
+                modifier = Modifier.testTag(ReferralBonusViewTestTags.TOOLBAR),
+                title = stringResource(id = sharedR.string.title_referral_bonuses),
+                navigationType = AppBarNavigationType.Back(onBack),
             )
         },
     ) { padding ->
@@ -99,8 +86,7 @@ internal fun ReferralBonusView(
                 count = uiState.awardedInviteAchievements.size,
             ) { idx ->
                 ReferralListItem(
-                    modifier = Modifier
-                        .animateItem(),
+                    modifier = Modifier.animateItem(),
                     data = uiState.awardedInviteAchievements[idx],
                     index = idx
                 )
@@ -133,7 +119,7 @@ internal fun ReferralListItem(
 
         if (avatarUri.isNullOrBlank()) {
             Avatar(
-                modifier = avatarModifier.testTag("${TestTags.TEXT_AVATAR}$index"),
+                modifier = avatarModifier.testTag("${ReferralBonusViewTestTags.TEXT_AVATAR}$index"),
                 content = TextAvatarContent(
                     avatarText = data.contact?.contactData?.fullName?.take(1).orEmpty(),
                     backgroundColor = data.contact?.defaultAvatarColor?.toColorInt()
@@ -144,14 +130,14 @@ internal fun ReferralListItem(
             )
         } else {
             Avatar(
-                modifier = avatarModifier.testTag("${TestTags.AVATAR_IMAGE}$index"),
+                modifier = avatarModifier.testTag("${ReferralBonusViewTestTags.AVATAR_IMAGE}$index"),
                 content = PhotoAvatarContent(avatarUri, avatarSize.toLong(), false)
             )
         }
 
-        Text(
+        MegaText(
             modifier = Modifier
-                .testTag("${TestTags.TITLE}$index")
+                .testTag("${ReferralBonusViewTestTags.TITLE}$index")
                 .constrainAs(title) {
                     top.linkTo(avatar.top)
                     linkTo(
@@ -163,24 +149,24 @@ internal fun ReferralListItem(
                     )
                 },
             text = data.contact?.contactData?.fullName ?: data.referredEmails[0],
-            style = MaterialTheme.typography.subtitle1,
-            color = MaterialTheme.colors.black_white,
+            textColor = TextColor.Primary,
+            style = AppTheme.typography.bodyLarge,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
+        MegaText(
             modifier = Modifier
-                .testTag("${TestTags.STORAGE}$index")
+                .testTag("${ReferralBonusViewTestTags.STORAGE}$index")
                 .constrainAs(storage) {
                     top.linkTo(title.bottom)
                     start.linkTo(avatar.end, 13.dp)
                 },
             text = formatFileSize(data.rewardedStorageInBytes, LocalContext.current),
-            style = MaterialTheme.typography.body2,
-            color = MaterialTheme.colors.dark_blue_500_dark_blue_200
+            textColor = TextColor.Info,
+            style = AppTheme.typography.bodyMedium,
         )
-        Text(
+        MegaText(
             modifier = Modifier
-                .testTag("${TestTags.TRANSFER}$index")
+                .testTag("${ReferralBonusViewTestTags.TRANSFER}$index")
                 .constrainAs(transfer) {
                     top.linkTo(title.bottom)
                     linkTo(
@@ -192,26 +178,30 @@ internal fun ReferralListItem(
                     )
                 },
             text = formatFileSize(data.rewardedTransferInBytes, LocalContext.current),
-            style = MaterialTheme.typography.body2,
-            color = MaterialTheme.colors.green_500_green_300
+            textColor = TextColor.Success,
+            style = AppTheme.typography.bodyMedium,
         )
-        Text(
+        MegaText(
             modifier = Modifier
-                .testTag("${TestTags.DAYS_LEFT}$index")
+                .testTag("${ReferralBonusViewTestTags.DAYS_LEFT}$index")
                 .constrainAs(days) {
                     top.linkTo(parent.top)
                     bottom.linkTo(parent.bottom)
                     end.linkTo(parent.end, 10.dp)
                 },
-            text = if (data.expirationTimestampInSeconds > 0) {
+            text = if (!data.isExpired) {
                 stringResource(sharedR.string.general_num_days_left, data.expirationInDays)
             } else {
                 stringResource(id = sharedR.string.expired_label)
             },
-            style = MaterialTheme.typography.body2,
-            color = if (data.expirationTimestampInSeconds <= 15) red_800 else grey_500
+            textColor = if (data.isExpired || data.expirationInDays <= 15) {
+                TextColor.Error
+            } else {
+                TextColor.Secondary
+            },
+            style = AppTheme.typography.bodyMedium,
         )
-        Divider(
+        SubtleDivider(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 72.dp)
@@ -220,8 +210,6 @@ internal fun ReferralListItem(
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
                 },
-            thickness = 1.dp,
-            color = MaterialTheme.colors.grey_alpha_012_white_alpha_012
         )
     }
 }
@@ -229,13 +217,10 @@ internal fun ReferralListItem(
 @CombinedThemePreviews
 @Composable
 private fun ReferralBonusViewPreview() {
-    OriginalTheme(isDark = isSystemInDarkTheme()) {
+    AndroidThemeForPreviews {
         ReferralBonusView(
-            modifier = Modifier,
             uiState = ReferralBonusesUIState(
                 awardedInviteAchievements = listOf(
-                    // The image here is free to use anywhere for preview purposes
-                    // @see https://pixabay.com/service/faq/
                     ReferralBonusAchievements(
                         contact = ContactItem(
                             handle = 1,
@@ -243,10 +228,10 @@ private fun ReferralBonusViewPreview() {
                             contactData = ContactData(
                                 fullName = "Full Name",
                                 alias = "alias",
-                                avatarUri = "https://cdn.pixabay.com/photo/2023/05/05/11/07/sweet-7972193_1280.jpg",
+                                avatarUri = null,
                                 userVisibility = UserVisibility.Unknown,
                             ),
-                            defaultAvatarColor = "#fff",
+                            defaultAvatarColor = "#4285F4",
                             visibility = UserVisibility.Visible,
                             timestamp = 1231231,
                             areCredentialsVerified = true,
@@ -254,15 +239,17 @@ private fun ReferralBonusViewPreview() {
                             lastSeen = null,
                             chatroomId = null,
                         ),
-                        expirationInDays = 1,
+                        expirationInDays = 10,
+                        isExpired = false,
                         awardId = 1,
-                        expirationTimestampInSeconds = 100,
+                        expirationTimestampInSeconds = 1_800_864_000,
                         rewardedStorageInBytes = 51283102,
                         rewardedTransferInBytes = 12381273,
                         referredEmails = listOf("qwerty@uiop.com")
                     )
                 )
-            )
+            ),
+            onBack = {},
         )
     }
 }

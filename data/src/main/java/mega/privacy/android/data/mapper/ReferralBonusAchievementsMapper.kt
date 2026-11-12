@@ -1,5 +1,6 @@
 package mega.privacy.android.data.mapper
 
+import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.domain.entity.achievement.AwardedAchievementInvite
 import mega.privacy.android.domain.entity.achievement.ReferralBonusAchievements
 import mega.privacy.android.domain.entity.contacts.ContactItem
@@ -11,7 +12,8 @@ import javax.inject.Inject
  * [ReferralBonusAchievements]
  */
 class ReferralBonusAchievementsMapper @Inject constructor(
-    private val numberOfDaysMapper: NumberOfDaysMapper
+    private val numberOfDaysMapper: NumberOfDaysMapper,
+    private val deviceGateway: DeviceGateway,
 ) {
     /**
      * Invoke
@@ -22,9 +24,12 @@ class ReferralBonusAchievementsMapper @Inject constructor(
         awardedAchievementInvite: AwardedAchievementInvite,
         contact: ContactItem?,
     ): ReferralBonusAchievements {
+        val nowInMillis = deviceGateway.now
+        val expirationInMillis = awardedAchievementInvite.expirationTimestampInSeconds.toMillis()
         return ReferralBonusAchievements(
             contact = contact,
-            expirationInDays = numberOfDaysMapper(awardedAchievementInvite.expirationTimestampInSeconds.toMillis()),
+            expirationInDays = numberOfDaysMapper(expirationInMillis, nowInMillis),
+            isExpired = expirationInMillis <= nowInMillis,
             awardId = awardedAchievementInvite.awardId,
             expirationTimestampInSeconds = awardedAchievementInvite.expirationTimestampInSeconds,
             rewardedStorageInBytes = awardedAchievementInvite.rewardedStorageInBytes,

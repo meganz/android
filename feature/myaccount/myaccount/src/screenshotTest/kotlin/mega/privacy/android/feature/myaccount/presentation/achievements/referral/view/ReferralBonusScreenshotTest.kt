@@ -1,20 +1,20 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.referral.view
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.domain.entity.achievement.ReferralBonusAchievements
 import mega.privacy.android.domain.entity.contacts.ContactData
 import mega.privacy.android.domain.entity.contacts.ContactItem
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
 import mega.privacy.android.domain.entity.user.UserVisibility
 import mega.privacy.android.feature.myaccount.presentation.achievements.referral.model.ReferralBonusesUIState
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 
 /**
- * Screenshot test for the referral bonuses screen. The two rows surface both the "days left"
- * ([general_num_days_left]) and "Expired" ([expired_label]) states, and the toolbar shows the
+ * Screenshot test for the referral bonuses screen. The three rows surface the "days left"
+ * ([general_num_days_left]) state in the secondary colour (more than 15 days) and in the error
+ * colour (15 days or less), and the "Expired" ([expired_label]) state. The toolbar shows the
  * [title_referral_bonuses] title.
  */
 class ReferralBonusScreenshotTest {
@@ -23,14 +23,16 @@ class ReferralBonusScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun ReferralBonusList() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             ReferralBonusView(
                 uiState = ReferralBonusesUIState(
                     awardedInviteAchievements = listOf(
-                        referral(email = "alice@example.com", expirationInDays = 30L, expirationTimestampInSeconds = 100),
-                        referral(email = "bob@example.com", expirationInDays = 0L, expirationTimestampInSeconds = 0),
+                        referral(email = "alice@example.com", expirationInDays = 30L),
+                        referral(email = "carol@example.com", expirationInDays = 10L),
+                        referral(email = "bob@example.com", expirationInDays = -2L),
                     )
-                )
+                ),
+                onBack = {},
             )
         }
     }
@@ -38,7 +40,6 @@ class ReferralBonusScreenshotTest {
     private fun referral(
         email: String,
         expirationInDays: Long,
-        expirationTimestampInSeconds: Long,
     ) = ReferralBonusAchievements(
         contact = ContactItem(
             handle = email.hashCode().toLong(),
@@ -58,10 +59,16 @@ class ReferralBonusScreenshotTest {
             chatroomId = null,
         ),
         expirationInDays = expirationInDays,
+        isExpired = expirationInDays <= 0,
         awardId = email.hashCode(),
-        expirationTimestampInSeconds = expirationTimestampInSeconds,
+        expirationTimestampInSeconds = REFERENCE_TIME_IN_SECONDS + expirationInDays * SECONDS_PER_DAY,
         rewardedStorageInBytes = 51283102,
         rewardedTransferInBytes = 12381273,
         referredEmails = listOf(email),
     )
+
+    private companion object {
+        const val REFERENCE_TIME_IN_SECONDS = 1_800_000_000L
+        const val SECONDS_PER_DAY = 86_400L
+    }
 }

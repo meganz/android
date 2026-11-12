@@ -90,11 +90,15 @@ open class AwardedAchievementInvite(
  * Extension class to include
  * @property contact the contact of the user you receive an achievements for
  * @property expirationInDays the number of days left to an expired referral bonus
+ * @property isExpired true when [expirationTimestampInSeconds] is now or in the past. It must decide
+ * the expiry instead of [expirationInDays], because [expirationInDays] is rounded down and is 0
+ * during the last 24 hours before the bonus expires.
  * This class is only an extension to modify the existing [AwardedAchievementInvite]
  */
 data class ReferralBonusAchievements(
     val contact: ContactItem?,
     val expirationInDays: Long,
+    val isExpired: Boolean,
     override val awardId: Int,
     override val expirationTimestampInSeconds: Long,
     override val rewardedStorageInBytes: Long,

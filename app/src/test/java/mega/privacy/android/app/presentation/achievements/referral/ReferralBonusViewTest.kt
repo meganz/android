@@ -193,6 +193,7 @@ class ReferralBonusViewTest {
                 chatroomId = null,
             ),
             expirationInDays = expirationInDays,
+            isExpired = false,
             awardId = 1,
             expirationTimestampInSeconds = System.currentTimeMillis() / 1000 +
                     expirationInDays.days.inWholeSeconds,

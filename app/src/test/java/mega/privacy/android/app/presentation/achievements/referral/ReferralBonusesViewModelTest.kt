@@ -85,7 +85,7 @@ class ReferralBonusesViewModelTest {
         )
     }
     private val referralBonusAchievementsMapper: ReferralBonusAchievementsMapper =
-        ReferralBonusAchievementsMapper(NumberOfDaysMapper(mock()))
+        ReferralBonusAchievementsMapper(NumberOfDaysMapper(mock()), mock())
 
     @BeforeAll
     fun setup() {

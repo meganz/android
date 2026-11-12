@@ -264,6 +264,7 @@ private fun ReferralBonusViewPreview() {
                             chatroomId = null,
                         ),
                         expirationInDays = 10,
+                        isExpired = false,
                         awardId = 1,
                         expirationTimestampInSeconds = 1_800_000_000,
                         rewardedStorageInBytes = 51283102,
