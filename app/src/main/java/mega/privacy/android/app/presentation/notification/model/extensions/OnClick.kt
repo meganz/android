@@ -5,8 +5,10 @@ import mega.privacy.android.domain.entity.ContactAlert
 import mega.privacy.android.domain.entity.ContactChangeAccountDeletedAlert
 import mega.privacy.android.domain.entity.ContactChangeBlockedYouAlert
 import mega.privacy.android.domain.entity.ContactChangeDeletedYouAlert
+import mega.privacy.android.domain.entity.FileRequestUploadAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactCancelledAlert
 import mega.privacy.android.domain.entity.IncomingShareAlert
+import mega.privacy.android.domain.entity.LinkActivityAlert
 import mega.privacy.android.domain.entity.PaymentFailedAlert
 import mega.privacy.android.domain.entity.PaymentReminderAlert
 import mega.privacy.android.domain.entity.PaymentSucceededAlert
@@ -43,6 +45,14 @@ internal fun UserAlert.onClick(): (NotificationNavigationHandler) -> Unit {
 
         is TakeDownReinstatedAlert -> { handler ->
             rootNodeId?.let { handler.navigateToSharedNode(it) }
+        }
+
+        is LinkActivityAlert -> { handler ->
+            rootNodeId?.let { handler.navigateToSharedNode(it) }
+        }
+
+        is FileRequestUploadAlert -> { handler ->
+            nodeId?.let { handler.navigateToSharedNode(it) }
         }
 
         is ContactChangeAccountDeletedAlert -> { _ ->

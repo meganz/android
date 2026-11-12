@@ -12,10 +12,12 @@ import mega.privacy.android.domain.entity.ContactChangeDeletedYouAlert
 import mega.privacy.android.domain.entity.CustomAlert
 import mega.privacy.android.domain.entity.DeletedScheduledMeetingAlert
 import mega.privacy.android.domain.entity.DeletedShareAlert
+import mega.privacy.android.domain.entity.FileRequestUploadAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactCancelledAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactReminderAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactRequestAlert
 import mega.privacy.android.domain.entity.IncomingShareAlert
+import mega.privacy.android.domain.entity.LinkActivityAlert
 import mega.privacy.android.domain.entity.NewShareAlert
 import mega.privacy.android.domain.entity.NewSharedNodesAlert
 import mega.privacy.android.domain.entity.PaymentFailedAlert
@@ -74,6 +76,8 @@ class UserAlertMapperTest {
             MegaUserAlert.TYPE_SCHEDULEDMEETING_NEW to ScheduledMeetingAlert::class.java,
             MegaUserAlert.TYPE_SCHEDULEDMEETING_DELETED to DeletedScheduledMeetingAlert::class.java,
             MegaUserAlert.TYPE_SCHEDULEDMEETING_UPDATED to ScheduledMeetingAlert::class.java,
+            MegaUserAlert.TYPE_LINK_ACTIVITY to LinkActivityAlert::class.java,
+            MegaUserAlert.TYPE_PUBLIC_UPLOAD to FileRequestUploadAlert::class.java,
             -1 to UnknownAlert::class.java,
         ).forEach { (id, expectedType) ->
             val megaUserAlert = createMegaUserAlert(typeId = id)
@@ -1110,6 +1114,146 @@ class UserAlertMapperTest {
 
         assertThat(actual.destination).isEqualTo(UserAlertDestination.CloudDrive)
     }
+
+    @Test
+    fun `test that link activity alerts return the view and download counts`() =
+        runTest {
+            val megaUserAlert = createMegaUserAlert(
+                typeId = MegaUserAlert.TYPE_LINK_ACTIVITY,
+                nodeId = 11L,
+                name = "holiday.jpg",
+                path = "/holiday.jpg",
+                numberResult = listOf(0L to 12L, 1L to 3L),
+            )
+            val node = mock<MegaNode> {
+                on { handle }.thenReturn(11L)
+                on { isFile }.thenReturn(true)
+                on { parentHandle }.thenReturn(7L)
+            }
+
+            val actual = toUserAlert(
+                megaUserAlert = megaUserAlert,
+                contactProvider = { _, _ -> testContact },
+                scheduledMeetingProvider = { _, _ -> testSchedMeeting },
+                scheduledMeetingOccurrProvider = { listOf(testSchedMeetingOccurr) },
+                nodeProvider = { _ -> node },
+                rootParentNodeProvider = { null },
+                rubbishNodeProvider = { null },
+                rootNodeProvider = { null }
+            ) as LinkActivityAlert
+
+            assertThat(actual.viewCount).isEqualTo(12)
+            assertThat(actual.downloadCount).isEqualTo(3)
+            assertThat(actual.name).isEqualTo("holiday.jpg")
+        }
+
+    @Test
+    fun `test that link activity alerts return the parent folder when the link points at a file`() =
+        runTest {
+            val megaUserAlert = createMegaUserAlert(
+                typeId = MegaUserAlert.TYPE_LINK_ACTIVITY,
+                nodeId = 11L,
+            )
+            val node = mock<MegaNode> {
+                on { handle }.thenReturn(11L)
+                on { isFile }.thenReturn(true)
+                on { parentHandle }.thenReturn(7L)
+            }
+
+            val actual = toUserAlert(
+                megaUserAlert = megaUserAlert,
+                contactProvider = { _, _ -> testContact },
+                scheduledMeetingProvider = { _, _ -> testSchedMeeting },
+                scheduledMeetingOccurrProvider = { listOf(testSchedMeetingOccurr) },
+                nodeProvider = { _ -> node },
+                rootParentNodeProvider = { null },
+                rubbishNodeProvider = { null },
+                rootNodeProvider = { null }
+            ) as LinkActivityAlert
+
+            assertThat(actual.rootNodeId).isEqualTo(7L)
+        }
+
+    @Test
+    fun `test that file request upload alerts return the folder and file counts and the folder node`() =
+        runTest {
+            val megaUserAlert = createMegaUserAlert(
+                typeId = MegaUserAlert.TYPE_PUBLIC_UPLOAD,
+                nodeId = 21L,
+                name = "Client uploads",
+                path = "/Client uploads",
+                numberResult = listOf(0L to 1L, 1L to 2L),
+            )
+            val node = mock<MegaNode> {
+                on { handle }.thenReturn(21L)
+                on { isFile }.thenReturn(false)
+                on { isFolder }.thenReturn(true)
+            }
+
+            val actual = toUserAlert(
+                megaUserAlert = megaUserAlert,
+                contactProvider = { _, _ -> testContact },
+                scheduledMeetingProvider = { _, _ -> testSchedMeeting },
+                scheduledMeetingOccurrProvider = { listOf(testSchedMeetingOccurr) },
+                nodeProvider = { _ -> node },
+                rootParentNodeProvider = { null },
+                rubbishNodeProvider = { null },
+                rootNodeProvider = { null }
+            ) as FileRequestUploadAlert
+
+            assertThat(actual.folderCount).isEqualTo(1)
+            assertThat(actual.fileCount).isEqualTo(2)
+            assertThat(actual.nodeId).isEqualTo(21L)
+            assertThat(actual.name).isEqualTo("Client uploads")
+        }
+
+    @Test
+    fun `test that file request upload alerts return a null node when the alert has no node handle`() =
+        runTest {
+            val megaUserAlert = createMegaUserAlert(
+                typeId = MegaUserAlert.TYPE_PUBLIC_UPLOAD,
+                numberResult = listOf(0L to 0L, 1L to 1L),
+            )
+            val node = mock<MegaNode> { on { handle }.thenReturn(99L) }
+
+            val actual = toUserAlert(
+                megaUserAlert = megaUserAlert,
+                contactProvider = { _, _ -> testContact },
+                scheduledMeetingProvider = { _, _ -> testSchedMeeting },
+                scheduledMeetingOccurrProvider = { listOf(testSchedMeetingOccurr) },
+                nodeProvider = { node },
+                rootParentNodeProvider = { null },
+                rubbishNodeProvider = { null },
+                rootNodeProvider = { null }
+            ) as FileRequestUploadAlert
+
+            assertThat(actual.nodeId).isNull()
+            assertThat(actual.fileCount).isEqualTo(1)
+        }
+
+    @Test
+    fun `test that file request upload alerts return a null node when the folder is not in the cache`() =
+        runTest {
+            val megaUserAlert = createMegaUserAlert(
+                typeId = MegaUserAlert.TYPE_PUBLIC_UPLOAD,
+                nodeId = 21L,
+                numberResult = listOf(0L to 0L, 1L to 1L),
+            )
+
+            val actual = toUserAlert(
+                megaUserAlert = megaUserAlert,
+                contactProvider = { _, _ -> testContact },
+                scheduledMeetingProvider = { _, _ -> testSchedMeeting },
+                scheduledMeetingOccurrProvider = { listOf(testSchedMeetingOccurr) },
+                nodeProvider = { null },
+                rootParentNodeProvider = { null },
+                rubbishNodeProvider = { null },
+                rootNodeProvider = { null }
+            ) as FileRequestUploadAlert
+
+            assertThat(actual.nodeId).isNull()
+            assertThat(actual.destination).isNull()
+        }
 }
 
 private fun createMegaUserAlert(

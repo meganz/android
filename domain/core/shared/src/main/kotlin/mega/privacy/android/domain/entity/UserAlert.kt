@@ -529,6 +529,67 @@ data class TakeDownReinstatedAlert(
 ) : UserAlert, CustomAlert {}
 
 /**
+ * Link activity alert
+ *
+ * [rootNodeId] is null when the linked node is not in the local cache, and [name] and
+ * [path] are null when the SDK does not report them. Each is independent of the others.
+ *
+ * @property id
+ * @property seen
+ * @property createdTime
+ * @property isOwnChange
+ * @property rootNodeId the folder to open: the parent folder for a file link, the folder itself for a folder link
+ * @property name
+ * @property path
+ * @property viewCount
+ * @property downloadCount
+ * @property destination
+ */
+data class LinkActivityAlert(
+    override val id: Long,
+    override val seen: Boolean,
+    override val createdTime: Long,
+    override val isOwnChange: Boolean,
+    val rootNodeId: Long?,
+    val name: String?,
+    val path: String?,
+    val viewCount: Int,
+    val downloadCount: Int,
+    val destination: UserAlertDestination?,
+) : UserAlert
+
+/**
+ * File request upload alert
+ *
+ * The person who uploaded is anonymous, so this alert carries no contact. [nodeId], [name]
+ * and [path] describe the folder the nodes were uploaded to, and each is null when the SDK
+ * does not report it, for example after the uploaded nodes were removed.
+ *
+ * @property id
+ * @property seen
+ * @property createdTime
+ * @property isOwnChange
+ * @property nodeId
+ * @property name
+ * @property path
+ * @property folderCount
+ * @property fileCount
+ * @property destination
+ */
+data class FileRequestUploadAlert(
+    override val id: Long,
+    override val seen: Boolean,
+    override val createdTime: Long,
+    override val isOwnChange: Boolean,
+    val nodeId: Long?,
+    val name: String?,
+    val path: String?,
+    val folderCount: Int,
+    val fileCount: Int,
+    val destination: UserAlertDestination?,
+) : UserAlert
+
+/**
  * New scheduled meeting alert
  *
  * @property id

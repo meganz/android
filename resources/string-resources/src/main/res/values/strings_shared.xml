@@ -3015,6 +3015,34 @@
         <item quantity="one">Your Pro plan expired %1$d day ago</item>
         <item quantity="other">Your Pro plan expired %1$d days ago</item>
     </plurals>
+    <!-- Body of the file request notification when both files and folders were uploaded. %1$s is the number of files and %2$s is the number of folders, so that the full string reads "Added 2 files and 1 folder" -->
+    <string name="notifications_file_request_added_files_and_folders">Added %1$s and %2$s</string>
+    <!-- Section header for the notification that reports files uploaded to a file request folder, shown in the Notifications screen -->
+    <string name="notifications_file_request_section">File request</string>
+    <!-- Body of the link activity notification. %1$s is the number of views and %2$s is the number of downloads, so that the full string reads "3 views, 1 download" -->
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <!-- Section header for the notification that reports how a public link has been used, shown in the Notifications screen -->
+    <string name="notifications_link_activity_section">Link activity</string>
+    <!-- Body of the file request notification when only files were uploaded. %d is the number of files -->
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">Added %d file</item>
+        <item quantity="other">Added %d files</item>
+    </plurals>
+    <!-- Body of the file request notification when only folders were uploaded. %d is the number of folders -->
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">Added %d folder</item>
+        <item quantity="other">Added %d folders</item>
+    </plurals>
+    <!-- Number of times a public link was downloaded, used in the link activity notification. %d is the count -->
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d download</item>
+        <item quantity="other">%d downloads</item>
+    </plurals>
+    <!-- Number of times a public link was viewed, used in the link activity notification. %d is the count -->
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d view</item>
+        <item quantity="other">%d views</item>
+    </plurals>
     <!-- Summary for the link preview setting in chat settings screen.  -->
     <string name="chat_settings_link_preview_summary">Generates a preview of the links you send in chat. Note that retrieving these previews isn’t protected by zero-knowledge encryption.</string>
     <!-- Overlay text shown on the video player when the video cannot be rendered -->

@@ -9,9 +9,11 @@ import mega.privacy.android.domain.entity.ContactChangeBlockedYouAlert
 import mega.privacy.android.domain.entity.ContactChangeContactEstablishedAlert
 import mega.privacy.android.domain.entity.ContactChangeDeletedYouAlert
 import mega.privacy.android.domain.entity.DeletedShareAlert
+import mega.privacy.android.domain.entity.FileRequestUploadAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactCancelledAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactReminderAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactRequestAlert
+import mega.privacy.android.domain.entity.LinkActivityAlert
 import mega.privacy.android.domain.entity.NewShareAlert
 import mega.privacy.android.domain.entity.NewSharedNodesAlert
 import mega.privacy.android.domain.entity.PaymentFailedAlert
@@ -138,6 +140,14 @@ internal fun UserAlert.title(): (Context) -> String = when (this) {
                 name.toCDATAOrNull(context)
             )
         }
+    }
+
+    is LinkActivityAlert -> { context ->
+        name?.takeIf { it.isNotBlank() } ?: countsText()(context)
+    }
+
+    is FileRequestUploadAlert -> { context ->
+        name?.takeIf { it.isNotBlank() } ?: countsText()(context)
     }
 
     is NewShareAlert -> { context ->

@@ -11,6 +11,8 @@ enum class NotificationItemType {
     IncomingShares,
     ScheduledMeetings,
     Custom,
+    LinkActivity,
+    FileRequest,
     Others;
 
     @Composable
@@ -19,6 +21,8 @@ enum class NotificationItemType {
         IncomingShares -> TextColor.Warning
         Contacts -> TextColor.Accent
         Custom -> TextColor.Error
+        LinkActivity -> TextColor.Warning
+        FileRequest -> TextColor.Warning
         Others -> TextColor.Warning
     }
 }

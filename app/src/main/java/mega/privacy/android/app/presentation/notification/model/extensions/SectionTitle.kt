@@ -3,7 +3,9 @@ package mega.privacy.android.app.presentation.notification.model.extensions
 import android.content.Context
 import mega.privacy.android.domain.entity.ContactAlert
 import mega.privacy.android.domain.entity.CustomAlert
+import mega.privacy.android.domain.entity.FileRequestUploadAlert
 import mega.privacy.android.domain.entity.IncomingShareAlert
+import mega.privacy.android.domain.entity.LinkActivityAlert
 import mega.privacy.android.domain.entity.PaymentFailedAlert
 import mega.privacy.android.domain.entity.PaymentReminderAlert
 import mega.privacy.android.domain.entity.PaymentSucceededAlert
@@ -40,6 +42,14 @@ internal fun UserAlert.sectionTitle(): (Context) -> String = when (this) {
             sharedR.string.notifications_payment_reminder_section
         }
         context.getString(sectionRes)
+    }
+
+    is LinkActivityAlert -> { context ->
+        context.getString(sharedR.string.notifications_link_activity_section)
+    }
+
+    is FileRequestUploadAlert -> { context ->
+        context.getString(sharedR.string.notifications_file_request_section)
     }
 
     is CustomAlert -> { _ ->

@@ -10,9 +10,11 @@ import mega.privacy.android.domain.entity.ContactChangeBlockedYouAlert
 import mega.privacy.android.domain.entity.ContactChangeContactEstablishedAlert
 import mega.privacy.android.domain.entity.ContactChangeDeletedYouAlert
 import mega.privacy.android.domain.entity.DeletedScheduledMeetingAlert
+import mega.privacy.android.domain.entity.FileRequestUploadAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactCancelledAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactReminderAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactRequestAlert
+import mega.privacy.android.domain.entity.LinkActivityAlert
 import mega.privacy.android.domain.entity.NewScheduledMeetingAlert
 import mega.privacy.android.domain.entity.ScheduledMeetingAlert
 import mega.privacy.android.domain.entity.UpdatedPendingContactIncomingAcceptedAlert
@@ -37,6 +39,8 @@ internal fun UserAlert.description(): (Context) -> String? =
     when (this) {
         is ContactAlert -> getDescriptionFunction()
         is ScheduledMeetingAlert -> getDescriptionFunction()
+        is LinkActivityAlert -> descriptionCounts(name, countsText())
+        is FileRequestUploadAlert -> descriptionCounts(name, countsText())
         else -> { _ -> null }
     }
 
@@ -178,3 +182,11 @@ private fun ScheduledMeetingAlert.getDescriptionFunction(): (Context) -> String?
             else -> null
         }
     }
+
+/** The counts are the title when the alert has no node name, so they are not repeated here. */
+private fun descriptionCounts(
+    name: String?,
+    countsText: (Context) -> String,
+): (Context) -> String? = { context ->
+    if (name.isNullOrBlank()) null else countsText(context)
+}

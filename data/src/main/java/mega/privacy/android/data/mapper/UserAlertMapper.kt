@@ -8,9 +8,11 @@ import mega.privacy.android.domain.entity.ContactChangeContactEstablishedAlert
 import mega.privacy.android.domain.entity.ContactChangeDeletedYouAlert
 import mega.privacy.android.domain.entity.DeletedScheduledMeetingAlert
 import mega.privacy.android.domain.entity.DeletedShareAlert
+import mega.privacy.android.domain.entity.FileRequestUploadAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactCancelledAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactReminderAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactRequestAlert
+import mega.privacy.android.domain.entity.LinkActivityAlert
 import mega.privacy.android.domain.entity.NewScheduledMeetingAlert
 import mega.privacy.android.domain.entity.NewShareAlert
 import mega.privacy.android.domain.entity.NewSharedNodesAlert
@@ -50,6 +52,10 @@ import javax.inject.Inject
 private const val CREATED_TIME_INDEX = 0L
 private const val PAYMENT_PLAN_NAME_INDEX = 0L
 private const val PAYMENT_EXPIRY_TIME_INDEX = 1L
+private const val LINK_VIEW_COUNT_INDEX = 0L
+private const val LINK_DOWNLOAD_COUNT_INDEX = 1L
+private const val UPLOAD_FOLDER_COUNT_INDEX = 0L
+private const val UPLOAD_FILE_COUNT_INDEX = 1L
 
 internal class UserAlertMapper @Inject constructor() {
     suspend operator fun invoke(
@@ -399,6 +405,48 @@ internal suspend fun toUserAlert(
                 rootNodeId = getRootNodeId(megaUserAlert, nodeProvider),
                 name = megaUserAlert.name,
                 path = megaUserAlert.path,
+                destination = getDestination(
+                    megaUserAlert,
+                    nodeProvider,
+                    rootParentNodeProvider,
+                    rubbishNodeProvider,
+                    rootNodeProvider
+                )
+            )
+        }
+
+        MegaUserAlert.TYPE_LINK_ACTIVITY -> {
+            LinkActivityAlert(
+                id = megaUserAlert.id,
+                seen = megaUserAlert.seen,
+                createdTime = megaUserAlert.getTimestamp(CREATED_TIME_INDEX),
+                isOwnChange = megaUserAlert.isOwnChange,
+                rootNodeId = getRootNodeId(megaUserAlert, nodeProvider),
+                name = megaUserAlert.name,
+                path = megaUserAlert.path,
+                viewCount = megaUserAlert.getNumber(LINK_VIEW_COUNT_INDEX).toInt(),
+                downloadCount = megaUserAlert.getNumber(LINK_DOWNLOAD_COUNT_INDEX).toInt(),
+                destination = getDestination(
+                    megaUserAlert,
+                    nodeProvider,
+                    rootParentNodeProvider,
+                    rubbishNodeProvider,
+                    rootNodeProvider
+                )
+            )
+        }
+
+        MegaUserAlert.TYPE_PUBLIC_UPLOAD -> {
+            FileRequestUploadAlert(
+                id = megaUserAlert.id,
+                seen = megaUserAlert.seen,
+                createdTime = megaUserAlert.getTimestamp(CREATED_TIME_INDEX),
+                isOwnChange = megaUserAlert.isOwnChange,
+                nodeId = getNode(megaUserAlert, nodeProvider)?.handle,
+                name = megaUserAlert.name,
+                path = megaUserAlert.path,
+                folderCount = megaUserAlert.getNumber(UPLOAD_FOLDER_COUNT_INDEX).toInt(),
+                fileCount = megaUserAlert.getNumber(UPLOAD_FILE_COUNT_INDEX).toInt(),
                 destination = getDestination(
                     megaUserAlert,
                     nodeProvider,

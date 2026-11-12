@@ -6,8 +6,10 @@ import mega.privacy.android.domain.entity.ContactAlert
 import mega.privacy.android.domain.entity.ContactChangeAccountDeletedAlert
 import mega.privacy.android.domain.entity.ContactChangeBlockedYouAlert
 import mega.privacy.android.domain.entity.ContactChangeDeletedYouAlert
+import mega.privacy.android.domain.entity.FileRequestUploadAlert
 import mega.privacy.android.domain.entity.IncomingPendingContactCancelledAlert
 import mega.privacy.android.domain.entity.IncomingShareAlert
+import mega.privacy.android.domain.entity.LinkActivityAlert
 import mega.privacy.android.domain.entity.PaymentFailedAlert
 import mega.privacy.android.domain.entity.PaymentReminderAlert
 import mega.privacy.android.domain.entity.PaymentSucceededAlert
@@ -36,31 +38,13 @@ internal fun UserAlert.destination(): NavKey? {
         is PaymentFailedAlert -> MyAccountNavKey()
         is PaymentReminderAlert -> MyAccountNavKey()
         is PaymentSucceededAlert -> MyAccountNavKey()
-        is TakeDownAlert -> when (destination) {
-            UserAlertDestination.CloudDrive -> rootNodeId?.let { CloudDriveNavKey(it) }
-            UserAlertDestination.RubbishBin -> rootNodeId?.let { RubbishBinNavKey(it) }
-            UserAlertDestination.IncomingShares -> rootNodeId?.let {
-                CloudDriveNavKey(
-                    nodeHandle = it,
-                    nodeSourceType = NodeSourceType.INCOMING_SHARES
-                )
-            }
+        is TakeDownAlert -> nodeDestination(destination, rootNodeId)
 
-            else -> null
-        }
+        is TakeDownReinstatedAlert -> nodeDestination(destination, rootNodeId)
 
-        is TakeDownReinstatedAlert -> when (destination) {
-            UserAlertDestination.CloudDrive -> rootNodeId?.let { CloudDriveNavKey(it) }
-            UserAlertDestination.RubbishBin -> rootNodeId?.let { RubbishBinNavKey(it) }
-            UserAlertDestination.IncomingShares -> rootNodeId?.let {
-                CloudDriveNavKey(
-                    nodeHandle = it,
-                    nodeSourceType = NodeSourceType.INCOMING_SHARES
-                )
-            }
+        is LinkActivityAlert -> nodeDestination(destination, rootNodeId)
 
-            else -> null
-        }
+        is FileRequestUploadAlert -> nodeDestination(destination, nodeId)
 
         is ContactChangeAccountDeletedAlert -> null
         is ContactChangeBlockedYouAlert -> null
@@ -69,19 +53,7 @@ internal fun UserAlert.destination(): NavKey? {
         is UpdatedPendingContactIncomingDeniedAlert -> null
         is UpdatedPendingContactIncomingIgnoredAlert -> null
         is UpdatedPendingContactOutgoingDeniedAlert -> null
-        is IncomingShareAlert ->
-            when (destination) {
-                UserAlertDestination.CloudDrive -> nodeId?.let { CloudDriveNavKey(it) }
-                UserAlertDestination.RubbishBin -> nodeId?.let { RubbishBinNavKey(it) }
-                UserAlertDestination.IncomingShares -> nodeId?.let {
-                    CloudDriveNavKey(
-                        nodeHandle = it,
-                        nodeSourceType = NodeSourceType.INCOMING_SHARES
-                    )
-                }
-
-                else -> null
-            }
+        is IncomingShareAlert -> nodeDestination(destination, nodeId)
 
         is ContactAlert ->
             if (contact.isVisible) {
@@ -94,4 +66,20 @@ internal fun UserAlert.destination(): NavKey? {
 
         else -> null
     }
+}
+
+private fun nodeDestination(
+    destination: UserAlertDestination?,
+    nodeId: Long?,
+): NavKey? = when (destination) {
+    UserAlertDestination.CloudDrive -> nodeId?.let { CloudDriveNavKey(it) }
+    UserAlertDestination.RubbishBin -> nodeId?.let { RubbishBinNavKey(it) }
+    UserAlertDestination.IncomingShares -> nodeId?.let {
+        CloudDriveNavKey(
+            nodeHandle = it,
+            nodeSourceType = NodeSourceType.INCOMING_SHARES
+        )
+    }
+
+    else -> null
 }

@@ -3,6 +3,8 @@ package mega.privacy.android.app.presentation.notification.model.extensions
 import android.content.Context
 import android.content.res.Resources
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.FileRequestUploadAlert
+import mega.privacy.android.domain.entity.LinkActivityAlert
 import mega.privacy.android.domain.entity.PaymentFailedAlert
 import mega.privacy.android.domain.entity.PaymentReminderAlert
 import mega.privacy.android.domain.entity.PaymentSucceededAlert
@@ -25,6 +27,38 @@ class TitleTest {
     fun cleanUp() {
         reset(context, resources)
         whenever(context.resources) doReturn resources
+    }
+
+    @Test
+    fun `test that link activity alert title is the node name when the alert resolved to a node`() {
+        val actual = linkActivityAlert(name = NODE_NAME).title()(context)
+
+        assertThat(actual).isEqualTo(NODE_NAME)
+    }
+
+    @Test
+    fun `test that link activity alert title falls back to the counts when the alert has no node name`() {
+        stubLinkActivityCounts()
+
+        val actual = linkActivityAlert(name = null).title()(context)
+
+        assertThat(actual).isEqualTo(EXPECTED)
+    }
+
+    @Test
+    fun `test that file request upload alert title is the folder name when the alert resolved to a folder`() {
+        val actual = fileRequestUploadAlert(name = FOLDER_NAME).title()(context)
+
+        assertThat(actual).isEqualTo(FOLDER_NAME)
+    }
+
+    @Test
+    fun `test that file request upload alert title falls back to the counts when the alert has no folder name`() {
+        stubFileRequestCounts()
+
+        val actual = fileRequestUploadAlert(name = null).title()(context)
+
+        assertThat(actual).isEqualTo(FILES)
     }
 
     @Test
@@ -112,6 +146,66 @@ class TitleTest {
         endTimestamp = endTimestamp,
     )
 
+    private fun stubLinkActivityCounts() {
+        whenever(
+            resources.getQuantityString(
+                sharedR.plurals.notifications_link_activity_views,
+                VIEW_COUNT,
+                VIEW_COUNT,
+            )
+        ) doReturn VIEWS
+        whenever(
+            resources.getQuantityString(
+                sharedR.plurals.notifications_link_activity_downloads,
+                DOWNLOAD_COUNT,
+                DOWNLOAD_COUNT,
+            )
+        ) doReturn DOWNLOADS
+        whenever(
+            context.getString(
+                sharedR.string.notifications_link_activity_message,
+                VIEWS,
+                DOWNLOADS,
+            )
+        ) doReturn EXPECTED
+    }
+
+    private fun stubFileRequestCounts() {
+        whenever(
+            resources.getQuantityString(
+                sharedR.plurals.notifications_file_request_added_files,
+                FILE_COUNT,
+                FILE_COUNT,
+            )
+        ) doReturn FILES
+    }
+
+    private fun linkActivityAlert(name: String?) = LinkActivityAlert(
+        id = ID,
+        seen = false,
+        createdTime = CREATED_TIME,
+        isOwnChange = false,
+        rootNodeId = NODE_ID,
+        name = name,
+        path = null,
+        viewCount = VIEW_COUNT,
+        downloadCount = DOWNLOAD_COUNT,
+        destination = null,
+    )
+
+    private fun fileRequestUploadAlert(name: String?) = FileRequestUploadAlert(
+        id = ID,
+        seen = false,
+        createdTime = CREATED_TIME,
+        isOwnChange = false,
+        nodeId = NODE_ID,
+        name = name,
+        path = null,
+        folderCount = 0,
+        fileCount = FILE_COUNT,
+        destination = null,
+    )
+
     private companion object {
         const val ID = 1L
         const val CREATED_TIME = 0L
@@ -119,6 +213,15 @@ class TitleTest {
         const val HALF_DAY_MARGIN = 43200L
         const val EXPECTED = "expected"
         const val PLAN_NAME = "Pro I"
+        const val NODE_ID = 7L
+        const val NODE_NAME = "photo.jpg"
+        const val FOLDER_NAME = "Drop box"
+        const val VIEW_COUNT = 3
+        const val DOWNLOAD_COUNT = 1
+        const val FILE_COUNT = 2
+        const val VIEWS = "3 views"
+        const val DOWNLOADS = "1 download"
+        const val FILES = "Added 2 files"
         const val SDK_HEADING = "hardcoded SDK heading"
     }
 }
