@@ -949,6 +949,147 @@ internal class TextEditorComposeViewModelTest {
         assertThat(underTest.getMarkdownPreviewContent()).isEqualTo("# Title\nbody")
     }
 
+    private val rtfLines = listOf("{\\rtf1\\ansi Hello\\par", "World\\par}")
+
+    private val rtfFormat: FormatState.Rtf?
+        get() = underTest.uiState.value.formatState as? FormatState.Rtf
+
+    /** Loads [lines] as the owner of the node, so that the mapper offers the Edit action. */
+    private fun stubOwnedLoad(lines: List<String>) {
+        stubLoad(lines)
+        val node = mock<TypedNode>()
+        runBlocking {
+            whenever(getNodeByIdUseCase(any(), any())).thenReturn(node)
+            whenever(getNodeAccessUseCase(any())).thenReturn(AccessPermission.OWNER)
+        }
+    }
+
+    @Test
+    fun `test that an rtf file loads as a formatted document when the rtf flag is enabled`() = runTest {
+        stubLoad(rtfLines)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "letter.rtf")
+        advanceUntilIdle()
+
+        val state = underTest.uiState.value
+        assertThat(state.isRtfRendered).isTrue()
+        assertThat(state.isRenderedView).isTrue()
+        assertThat(rtfFormat?.document?.blocks).hasSize(2)
+    }
+
+    @Test
+    fun `test that an rtf file stays plain text with the Edit action when the rtf flag is disabled`() =
+        runTest {
+            stubOwnedLoad(rtfLines)
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)).thenReturn(false)
+            initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "letter.rtf")
+            advanceUntilIdle()
+
+            val state = underTest.uiState.value
+            assertThat(state.formatState).isEqualTo(FormatState.Plain)
+            assertThat(state.visibleBottomBarActions).contains(TextEditorBottomBarAction.Edit)
+        }
+
+    @Test
+    fun `test that the Edit action is hidden and setEditMode is ignored for a formatted rtf document`() =
+        runTest {
+            stubOwnedLoad(rtfLines)
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)).thenReturn(true)
+            initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "letter.rtf")
+            advanceUntilIdle()
+
+            underTest.setEditMode()
+
+            val state = underTest.uiState.value
+            assertThat(state.bottomBarActions).contains(TextEditorBottomBarAction.Edit)
+            assertThat(state.visibleBottomBarActions).doesNotContain(TextEditorBottomBarAction.Edit)
+            assertThat(state.visibleBottomBarActions).contains(TextEditorBottomBarAction.Download)
+            assertThat(state.mode).isEqualTo(TextEditorMode.View)
+        }
+
+    @Test
+    fun `test that an rtf file whose content is not rtf keeps the Edit action and can be edited`() =
+        runTest {
+            stubOwnedLoad(listOf("just text"))
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)).thenReturn(true)
+            initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "letter.rtf")
+            advanceUntilIdle()
+
+            assertThat(rtfFormat).isEqualTo(FormatState.Rtf(document = null, isNotRtf = true))
+            assertThat(underTest.uiState.value.isRenderedView).isFalse()
+            assertThat(underTest.uiState.value.visibleBottomBarActions)
+                .contains(TextEditorBottomBarAction.Edit)
+
+            underTest.setEditMode()
+
+            assertThat(underTest.uiState.value.mode).isEqualTo(TextEditorMode.Edit)
+        }
+
+    @Test
+    fun `test that an rtf file opens in View mode when the opener asks for Edit mode`() = runTest {
+        stubLoad(rtfLines)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit, fileName = "letter.rtf")
+        advanceUntilIdle()
+
+        val state = underTest.uiState.value
+        assertThat(state.mode).isEqualTo(TextEditorMode.View)
+        assertThat(state.isLoading).isFalse()
+        assertThat(rtfFormat?.document).isNotNull()
+    }
+
+    @Test
+    fun `test that an rtf file whose content is not rtf opens in Edit mode when the opener asks for it`() =
+        runTest {
+            stubLoad(listOf("just text"))
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)).thenReturn(true)
+            initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit, fileName = "letter.rtf")
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.mode).isEqualTo(TextEditorMode.Edit)
+            assertThat(underTest.getOrCreateChunkState(0).text.toString()).isEqualTo("just text")
+        }
+
+    @Test
+    fun `test that a rename to rtf after the load parses the loaded text`() = runTest {
+        val nodeUpdates = MutableSharedFlow<NodeUpdate>()
+        whenever(monitorNodeUpdatesUseCase()).thenReturn(nodeUpdates)
+        stubLoad(rtfLines)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "letter.txt")
+        advanceUntilIdle()
+        assertThat(underTest.uiState.value.formatState).isEqualTo(FormatState.Plain)
+        val renamedNode = mock<Node> {
+            on { id }.thenReturn(NodeId(1L))
+            on { name }.thenReturn("letter.rtf")
+        }
+
+        nodeUpdates.emit(NodeUpdate(mapOf(renamedNode to listOf(NodeChanges.Name))))
+        advanceUntilIdle()
+
+        assertThat(rtfFormat?.document?.blocks).hasSize(2)
+    }
+
+    @Test
+    fun `test that a rename away from rtf shows the file as plain text again`() = runTest {
+        val nodeUpdates = MutableSharedFlow<NodeUpdate>()
+        whenever(monitorNodeUpdatesUseCase()).thenReturn(nodeUpdates)
+        stubLoad(rtfLines)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)).thenReturn(true)
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "letter.rtf")
+        advanceUntilIdle()
+        val renamedNode = mock<Node> {
+            on { id }.thenReturn(NodeId(1L))
+            on { name }.thenReturn("letter.txt")
+        }
+
+        nodeUpdates.emit(NodeUpdate(mapOf(renamedNode to listOf(NodeChanges.Name))))
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.formatState).isEqualTo(FormatState.Plain)
+        assertThat(underTest.uiState.value.isRenderedView).isFalse()
+    }
+
     private fun stubLoad(vararg chunks: List<String>) {
         doReturn(flowOf(*chunks).asTextContent()).whenever(getTextContentForTextEditorUseCase)
             .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())

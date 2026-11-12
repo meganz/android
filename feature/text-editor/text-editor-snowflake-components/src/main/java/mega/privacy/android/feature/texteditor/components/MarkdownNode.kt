@@ -69,7 +69,7 @@ import org.commonmark.node.ThematicBreak
  * multiple Texts so no single native text measurement (MeasuredText) blocks the main thread
  * (AND-23707). Mirrors the chunked editor's per-chunk char cap.
  */
-private const val MAX_TEXT_MEASURE_CHARS = 50_000
+internal const val MAX_TEXT_MEASURE_CHARS = 50_000
 
 /**
  * Horizontal scroll positions for code blocks and tables, keyed by their source node and owned

@@ -2,6 +2,7 @@ package mega.privacy.android.feature.texteditor.presentation.model
 
 import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentState
+import mega.privacy.android.feature.texteditor.components.rtf.RtfDocument
 
 /**
  * What the text editor shows for the current file beyond plain text, chosen from the file name
@@ -44,5 +45,18 @@ sealed interface FormatState {
         val editMode: CsvEditMode = CsvEditMode.Table,
         val isTooLargeToEdit: Boolean = false,
         val search: CsvSearchUiState = CsvSearchUiState(),
+    ) : FormatState
+
+    /**
+     * An RTF file: a formatted, read-only document in View mode. Edit mode is not offered while
+     * the document is shown, see [TextEditorComposeUiState.isRtfRendered].
+     *
+     * @property document the parsed document; non-null once the file is loaded and is RTF
+     * @property isNotRtf true when the content of the file is not RTF; the file then shows and
+     *   edits as plain text
+     */
+    data class Rtf(
+        val document: RtfDocument? = null,
+        val isNotRtf: Boolean = false,
     ) : FormatState
 }

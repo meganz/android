@@ -82,6 +82,30 @@ data class TextEditorComposeUiState(
     /** CSV files open in a table in View mode. */
     val isCsv: Boolean get() = formatState is FormatState.Csv
 
+    /** RTF files open as a formatted document in View mode. */
+    val isRtf: Boolean get() = formatState is FormatState.Rtf
+
+    /**
+     * True when the file is shown, or will be shown once it is loaded, as a formatted RTF
+     * document. False for a file named `.rtf` whose content is not RTF.
+     */
+    val isRtfRendered: Boolean
+        get() = (formatState as? FormatState.Rtf)?.isNotRtf == false
+
+    /** True when View mode shows the file in a rendered view and not as chunked plain text. */
+    val isRenderedView: Boolean get() = isMarkdown || isCsv || isRtfRendered
+
+    /**
+     * The bottom bar actions to show. A formatted RTF document cannot be edited, and editing
+     * its markup as plain text can corrupt the file, so it has no Edit action.
+     */
+    val visibleBottomBarActions: List<TextEditorBottomBarAction>
+        get() = if (isRtfRendered) {
+            bottomBarActions.filterNot { it is TextEditorBottomBarAction.Edit }
+        } else {
+            bottomBarActions
+        }
+
     private val isWysiwygEnabled: Boolean
         get() = (formatState as? FormatState.Markdown)?.isWysiwygEnabled == true
 

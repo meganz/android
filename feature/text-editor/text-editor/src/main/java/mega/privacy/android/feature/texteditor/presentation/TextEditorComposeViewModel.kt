@@ -43,6 +43,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent.St
 import mega.privacy.android.domain.exception.PublicNodeException
 import mega.privacy.android.domain.extension.isCsvFileName
 import mega.privacy.android.domain.extension.isMarkdownFileName
+import mega.privacy.android.domain.extension.isRtfFileName
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
@@ -79,6 +80,7 @@ import mega.privacy.android.feature.texteditor.presentation.format.DocumentForma
 import mega.privacy.android.feature.texteditor.presentation.format.MarkdownFormatSession
 import mega.privacy.android.feature.texteditor.presentation.format.formatStateHandle
 import mega.privacy.android.feature.texteditor.presentation.format.PlainFormatSession
+import mega.privacy.android.feature.texteditor.presentation.format.RtfFormatSession
 import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.INVALID_NODE_HANDLE
@@ -283,6 +285,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     private var isMarkdownRenderingEnabled = false
     private var isWysiwygEnabled = false
     private var isCsvEnabled = false
+    private var isRtfEnabled = false
 
     private val markdownSession: MarkdownFormatSession?
         get() = formatSession as? MarkdownFormatSession
@@ -299,6 +302,9 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         val wanted: FormatState = when {
             isCsvEnabled && isCsvFileName(name) ->
                 current as? FormatState.Csv ?: FormatState.Csv()
+
+            isRtfEnabled && isRtfFileName(name) ->
+                current as? FormatState.Rtf ?: FormatState.Rtf()
 
             isMarkdownRenderingEnabled && isMarkdownFileName(name) ->
                 (current as? FormatState.Markdown)?.copy(isWysiwygEnabled = isWysiwygEnabled)
@@ -327,10 +333,24 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     toMarkdown = richToMarkdownConverter,
                 )
 
+                is FormatState.Rtf -> RtfFormatSession(
+                    state = _uiState.formatStateHandle(),
+                    editorLines = { fullContentLines },
+                    scope = viewModelScope,
+                    defaultDispatcher = defaultDispatcher,
+                )
+
                 FormatState.Plain -> PlainFormatSession
             }
         }
         if (wanted != current) _uiState.update { it.copy(formatState = wanted) }
+        // A file that becomes RTF after it loaded (a rename, or a file name that arrives late)
+        // streamed no chunk into the new session, so the session reads the loaded text.
+        if (wanted is FormatState.Rtf && current !is FormatState.Rtf &&
+            _uiState.value.isFullyLoaded && fullContentLines.isNotEmpty()
+        ) {
+            formatSession.onContentReplaced()
+        }
     }
 
     private fun setFileName(name: String) {
@@ -468,6 +488,14 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     .getOrNull()
                     ?.let(::setFileName)
             }
+            // A formatted RTF document cannot be edited, so a load that the opener asked to
+            // run in Edit mode runs in View mode for such a file.
+            val loadMode = if (args.mode == TextEditorMode.Edit && _uiState.value.isRtfRendered) {
+                TextEditorMode.View
+            } else {
+                args.mode
+            }
+            if (loadMode != args.mode) _uiState.update { it.copy(mode = loadMode) }
             val contentFlow = when {
                 !publicUrl.isNullOrBlank() -> getTextContentForFileLinkUseCase(
                     urlFileLink = publicUrl,
@@ -506,13 +534,13 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 .collect { chunk ->
                     fullContentLines.addAll(chunk)
                     formatSession.onChunk(chunk)
-                    if (args.mode != TextEditorMode.Edit) {
+                    if (loadMode != TextEditorMode.Edit) {
                         buildChunkBoundaries()
                     }
                     // In Edit mode keep isLoading=true until buildChunksFromLines() is
                     // called below; showing the edit UI with empty chunks would cause a
                     // blank screen while the rest of the file is still streaming in.
-                    if (_uiState.value.isLoading && args.mode != TextEditorMode.Edit) {
+                    if (_uiState.value.isLoading && loadMode != TextEditorMode.Edit) {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -525,7 +553,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     }
                 }
             // An empty local file emits no chunk, so View mode must leave the loading state here.
-            if (_uiState.value.isLoading && args.mode != TextEditorMode.Edit) {
+            if (_uiState.value.isLoading && loadMode != TextEditorMode.Edit) {
                 _uiState.update { it.copy(isLoading = false) }
             }
             formatSession.onLoadComplete()
@@ -533,7 +561,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
             lastSavedContent = withContext(defaultDispatcher) {
                 linesSnapshot.joinToString("\n")
             }
-            if (args.mode == TextEditorMode.Edit) {
+            if (loadMode == TextEditorMode.Edit) {
                 buildChunksFromLines()
                 _uiState.update {
                     it.copy(
@@ -547,6 +575,9 @@ class TextEditorComposeViewModel @AssistedInject constructor(
             }
             rebuildStartLineCache()
             _uiState.update { it.copy(isFullyLoaded = true) }
+            // The parser found that the content is not RTF, so the file is plain text and the
+            // Edit mode that the opener asked for applies.
+            if (loadMode != args.mode && !_uiState.value.isRtfRendered) setEditMode()
             restoreScrollPosition()
             saveRecentlyUsed()
             fetchBottomBarActions(resolvedNode)
@@ -662,7 +693,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
 
     /**
      * Resolves the flags that choose a file's render path (Markdown preview, WYSIWYG, CSV
-     * table); also called in Create mode (new .md / .csv files).
+     * table, RTF document); also called in Create mode (new .md / .csv files).
      */
     private suspend fun resolveRenderingFlags() {
         val markdownRenderingEnabled = runCatching {
@@ -674,9 +705,13 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         val csvEnabled = runCatching {
             getFeatureFlagValueUseCase(ApiFeatures.TextEditorCsv)
         }.getOrDefault(false)
+        val rtfEnabled = runCatching {
+            getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)
+        }.getOrDefault(false)
         isMarkdownRenderingEnabled = markdownRenderingEnabled
         isWysiwygEnabled = wysiwygEnabled
         isCsvEnabled = csvEnabled
+        isRtfEnabled = rtfEnabled
         selectFormat()
     }
 
@@ -853,10 +888,10 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     /**
      * Switches to Edit mode, building per-chunk text slices from the loaded content. Ignored while
      * the file still loads, as after a retry, because the chunks would miss the rest of the file
-     * and a save would cut it.
+     * and a save would cut it. Also ignored for a formatted RTF document, which cannot be edited.
      */
     fun setEditMode(focusedChunkIndex: Int = 0) {
-        if (!_uiState.value.isFullyLoaded) return
+        if (!_uiState.value.isFullyLoaded || _uiState.value.isRtfRendered) return
         buildChunksFromLines()
         chunkStates.clear()
         chunkOriginals.clear()
@@ -867,7 +902,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         // Coming from the Markdown preview or the CSV table, the chunked list was never scrolled.
         // Map the reported top line to the chunk that contains it, and offset to that line within
         // the chunk so Edit lands precisely where the rendered view was.
-        val fromRenderedView = _uiState.value.isMarkdown || _uiState.value.isCsv
+        val fromRenderedView = _uiState.value.isRenderedView
         val targetLine = lastTopLine.coerceIn(0, (fullContentLines.size - 1).coerceAtLeast(0))
         val initialChunk = when {
             chunkCount == 0 -> 0
@@ -946,7 +981,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 contentVersion = it.contentVersion + 1,
                 // Returning to the Markdown preview or the CSV table: scroll it back to the line that
                 // was at the top when Edit mode ended.
-                restorePreviewLine = if (it.isMarkdown || it.isCsv) lastTopLine else it.restorePreviewLine,
+                restorePreviewLine = if (it.isRenderedView) lastTopLine else it.restorePreviewLine,
             )
         }
         rebuildStartLineCache()
@@ -1511,7 +1546,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         }
     }
 
-    /** Called by the Markdown preview after it has applied [TextEditorComposeUiState.restorePreviewLine]. */
+    /** Called by the rendered view after it has applied [TextEditorComposeUiState.restorePreviewLine]. */
     fun consumeRestorePreviewLine() {
         _uiState.update { it.copy(restorePreviewLine = null) }
     }

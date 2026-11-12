@@ -217,8 +217,10 @@ fun TextEditorScreen(
     val isEditable = uiState.mode == TextEditorMode.Edit || uiState.mode == TextEditorMode.Create
     val markdownFormat = uiState.formatState as? FormatState.Markdown
     val csvFormat = uiState.formatState as? FormatState.Csv
+    val rtfFormat = uiState.formatState as? FormatState.Rtf
     var markdownWarningDismissed by rememberSaveable { mutableStateOf(false) }
     var csvTooManyColumnsDismissed by rememberSaveable { mutableStateOf(false) }
+    var rtfNotValidDismissed by rememberSaveable { mutableStateOf(false) }
     var csvTooLargeToEditDismissed by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val scrollToHideBehavior =
@@ -288,6 +290,11 @@ fun TextEditorScreen(
     }
     // Hoisted so the preview scroll position survives leaving/re-entering (Preview -> Edit -> Preview).
     val markdownListState = rememberLazyListState()
+
+    // An RTF file renders as a read-only document in View mode. A file whose content is not RTF
+    // shows as plain text.
+    val showRtfPreview = uiState.isRtfRendered && !isEditable
+    val rtfListState = rememberLazyListState()
 
     val csvDocumentState = csvFormat?.document
     val csvListState = rememberLazyListState()
@@ -391,7 +398,7 @@ fun TextEditorScreen(
     // The results bar takes the bottom bar's place while search is active.
     val showBottomBar = uiState.mode != TextEditorMode.Edit
             && uiState.mode != TextEditorMode.Create
-            && uiState.bottomBarActions.isNotEmpty()
+            && uiState.visibleBottomBarActions.isNotEmpty()
             && !uiState.isLoading
             && !hasError
             && !isCsvSearchActive
@@ -440,8 +447,8 @@ fun TextEditorScreen(
                         viewModel = viewModel,
                         onBack = onBack,
                         onOpenNodeOptions = onOpenNodeOptions,
-                        isRenderedPreview = showMarkdownPreview || showCsvGrid,
-                        hideLineNumbers = uiState.isMarkdown || showCsvGrid,
+                        isRenderedPreview = showMarkdownPreview || showCsvGrid || showRtfPreview,
+                        hideLineNumbers = uiState.isMarkdown || showCsvGrid || showRtfPreview,
                         showEditModeSwitch = uiState.isWysiwygCapable || csvDisplay.showModeSwitch,
                         isFormattedMode = if (csvFormat != null) {
                             csvFormat.editMode == CsvEditMode.Table
@@ -564,6 +571,25 @@ fun TextEditorScreen(
                         }
                     }
 
+                    // Like the Markdown preview, the document shows a spinner instead of the raw
+                    // markup until the file is loaded and parsed.
+                    showRtfPreview -> {
+                        val rtfDocument = rtfFormat?.document
+                        if (rtfDocument != null) {
+                            RtfPreviewContent(
+                                document = rtfDocument,
+                                lazyListState = rtfListState,
+                                restoreLine = uiState.restorePreviewLine,
+                                onRestoreConsumed = viewModel::consumeRestorePreviewLine,
+                                onTopLine = viewModel::updateTopLine,
+                                onLinkClick = { url -> openContentLink(context, megaNavigator, url) },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            DelayedLoadingIndicator()
+                        }
+                    }
+
                     else -> {
                         val richDocumentState = markdownFormat?.richDocument
                         LaunchedEffect(useRichText) {
@@ -573,6 +599,11 @@ fun TextEditorScreen(
                             if (uiState.isMarkdownTooLargeToFormat && !markdownWarningDismissed) {
                                 MarkdownTooLargeBanner(
                                     onDismiss = { markdownWarningDismissed = true },
+                                )
+                            }
+                            if (rtfFormat?.isNotRtf == true && !isEditable && !rtfNotValidDismissed) {
+                                RtfNotValidBanner(
+                                    onDismiss = { rtfNotValidDismissed = true },
                                 )
                             }
                             if (csvDisplay.showTooManyColumnsBanner && !csvTooManyColumnsDismissed) {
@@ -751,7 +782,7 @@ fun TextEditorScreen(
                     ) {
                         MegaFloatingToolbar(
                             modifier = Modifier.align(Alignment.BottomCenter),
-                            actions = uiState.bottomBarActions,
+                            actions = uiState.visibleBottomBarActions,
                             actionsEnabled = true,
                             onActionPressed = { action ->
                                 when (action) {
@@ -1184,11 +1215,11 @@ private fun RichDocumentState.isCodeBlockFocused(): Boolean =
     focusedIndex?.let { blocks.getOrNull(it) } is CodeBlockEditState
 
 /**
- * Opens a link of a CSV cell. A web link opens as written, without the noplans parameter,
+ * Opens a link in the content of the file. A web link opens as written, without the noplans parameter,
  * because it is the file's content. An email link opens the email app, because [MegaNavigator.launchUrl]
  * opens a browser first.
  */
-private fun openCellLink(context: Context, navigator: MegaNavigator, url: String) {
+private fun openContentLink(context: Context, navigator: MegaNavigator, url: String) {
     if (url.startsWith(MailtoScheme)) {
         try {
             context.startActivity(Intent(Intent.ACTION_SENDTO, url.toUri()))
