@@ -25,6 +25,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.pdfviewer.presentation.components.startPdfFileShareIntent
 import mega.privacy.android.feature.pdfviewer.presentation.components.startPdfPublicLinkShareIntent
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelectionCallbacks
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.navigation.contract.metadata.buildMetadata
@@ -151,6 +152,17 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
             action = pdfViewerOnBack,
         )
 
+        val textSelectionCallbacks = remember(viewModel) {
+            PdfTextSelectionCallbacks(
+                onTextLongPress = viewModel::onTextLongPress,
+                onSelectionHandleMoved = viewModel::onSelectionHandleMoved,
+                onSelectionCleared = viewModel::clearTextSelection,
+                onCopyRequested = viewModel::copySelection,
+                onSelectAllRequested = viewModel::selectAllOnPage,
+                onCopyTextEventConsumed = viewModel::onCopyTextEventConsumed,
+            )
+        }
+
         PdfViewerScreen(
             uiState = uiState,
             onBack = pdfViewerOnBack,
@@ -179,6 +191,7 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
             onSearchQueryChanged = viewModel::onSearchQueryChanged,
             onNavigateToNextMatch = viewModel::navigateToNextMatch,
             onNavigateToPreviousMatch = viewModel::navigateToPreviousMatch,
+            textSelectionCallbacks = textSelectionCallbacks,
             onUploadToCloudDrive = {
                 if (!nodeActionState.isLoggedIn) {
                     // Not logged in: prompt to log in / sign up. The content URI is stashed via

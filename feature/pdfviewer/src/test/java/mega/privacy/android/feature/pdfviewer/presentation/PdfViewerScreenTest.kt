@@ -1,5 +1,9 @@
 package mega.privacy.android.feature.pdfviewer.presentation
 
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.PointF
+import android.graphics.RectF
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -19,6 +23,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import mega.android.core.ui.components.LocalMegaScaffoldTopBanner
 import mega.android.core.ui.model.menu.MenuAction
 import mega.android.core.ui.model.menu.MenuActionWithIcon
@@ -35,6 +42,9 @@ import mega.privacy.android.feature.pdfviewer.presentation.components.PDF_VIEWER
 import mega.privacy.android.feature.pdfviewer.presentation.components.PDF_VIEWER_PASSWORD_DIALOG_TAG
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfSaveToMegaAction
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfShareAction
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextPosition
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelection
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelectionCallbacks
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerSource
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
@@ -78,6 +88,16 @@ class PdfViewerScreenTest {
     private val onSearchQueryChanged = mock<(String) -> Unit>()
     private val onNavigateToNextMatch = mock<() -> Unit>()
     private val onNavigateToPreviousMatch = mock<() -> Unit>()
+    private val onSelectionCleared = mock<() -> Unit>()
+    private val onCopyTextEventConsumed = mock<() -> Unit>()
+
+    private val textSelection = PdfTextSelection(
+        start = PdfTextPosition(0, 2),
+        end = PdfTextPosition(0, 6),
+        pageRects = mapOf(0 to listOf(RectF(10f, 30f, 60f, 20f))),
+        startAnchor = PointF(10f, 20f),
+        endAnchor = PointF(60f, 20f),
+    )
 
     @Before
     fun setup() {
@@ -97,6 +117,8 @@ class PdfViewerScreenTest {
             onSearchQueryChanged,
             onNavigateToNextMatch,
             onNavigateToPreviousMatch,
+            onSelectionCleared,
+            onCopyTextEventConsumed,
         )
     }
 
@@ -132,6 +154,10 @@ class PdfViewerScreenTest {
                     onSearchQueryChanged = onSearchQueryChanged,
                     onNavigateToNextMatch = onNavigateToNextMatch,
                     onNavigateToPreviousMatch = onNavigateToPreviousMatch,
+                    textSelectionCallbacks = PdfTextSelectionCallbacks(
+                        onSelectionCleared = onSelectionCleared,
+                        onCopyTextEventConsumed = onCopyTextEventConsumed,
+                    ),
                     bottomBarActions = bottomBarActions,
                     singleNodeActionHandler = singleNodeActionHandler,
                     onShare = onShare,
@@ -156,6 +182,8 @@ class PdfViewerScreenTest {
         currentNode: TypedNode? = null,
         isLoading: Boolean = false,
         pdfBytes: PdfBytes? = null,
+        textSelection: PdfTextSelection? = null,
+        copyTextEvent: StateEventWithContent<String> = consumed(),
     ) = PdfViewerState(
         isLoading = isLoading,
         pdfBytes = pdfBytes,
@@ -167,6 +195,8 @@ class PdfViewerScreenTest {
         totalPages = totalPages,
         isExternalFile = isExternalFile,
         currentNode = currentNode,
+        textSelection = textSelection,
+        copyTextEvent = copyTextEvent,
     )
 
     @Test
@@ -768,6 +798,106 @@ class PdfViewerScreenTest {
         assertThat(shareCount).isEqualTo(1)
     }
     // endregion top bar share
+    @Test
+    fun `test that back clears the text selection`() {
+        // An external file closes the viewer on back, so this proves the selection handler wins.
+        setContent(defaultState(textSelection = textSelection, isExternalFile = true))
+
+        pressBack()
+
+        verify(onSelectionCleared).invoke()
+        verify(onBack, never()).invoke()
+    }
+
+    @Test
+    fun `test that back clears the text selection before it closes the search`() {
+        setContent(
+            defaultState(
+                textSelection = textSelection,
+                searchState = PdfViewerSearchState(isSearchActive = true),
+            )
+        )
+
+        pressBack()
+
+        verify(onSelectionCleared).invoke()
+        verify(onDeactivateSearch, never()).invoke()
+    }
+
+    @Test
+    fun `test that tap clears the text selection without toggling the toolbar`() {
+        var chromeToggles = 0
+
+        onDocumentTap(
+            hasTextSelection = true,
+            isSearchActive = false,
+            onSelectionCleared = onSelectionCleared,
+            onToggleChrome = { chromeToggles++ },
+        )
+
+        verify(onSelectionCleared).invoke()
+        assertThat(chromeToggles).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that tap toggles the toolbar when there is no text selection`() {
+        var chromeToggles = 0
+
+        onDocumentTap(
+            hasTextSelection = false,
+            isSearchActive = false,
+            onSelectionCleared = onSelectionCleared,
+            onToggleChrome = { chromeToggles++ },
+        )
+
+        verify(onSelectionCleared, never()).invoke()
+        assertThat(chromeToggles).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that pressing the page scrubber clears the text selection`() {
+        setContent(defaultState(textSelection = textSelection, totalPages = 10))
+
+        composeTestRule.onNodeWithTag(PDF_PAGE_INDICATOR_TAG, useUnmergedTree = true)
+            .performTouchInput { down(center) }
+        composeTestRule.waitForIdle()
+
+        verify(onSelectionCleared).invoke()
+    }
+
+    @Test
+    fun `test that the copy event writes the text to the clipboard`() {
+        setContent(defaultState(copyTextEvent = triggered("Selected text")))
+        composeTestRule.waitForIdle()
+
+        val clipboard = composeTestRule.activity
+            .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        assertThat(clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+            .isEqualTo("Selected text")
+        verify(onCopyTextEventConsumed).invoke()
+    }
+
+    @Test
+    @Config(sdk = [32])
+    fun `test that the copy event shows the snackbar on API 32`() {
+        setContent(defaultState(copyTextEvent = triggered("Selected text")))
+        composeTestRule.waitForIdle()
+
+        val message = composeTestRule.activity
+            .getString(sharedR.string.pdf_viewer_text_copied_snackbar)
+        composeTestRule.onNodeWithText(message).assertExists()
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun `test that the copy event shows no snackbar on API 33`() {
+        setContent(defaultState(copyTextEvent = triggered("Selected text")))
+        composeTestRule.waitForIdle()
+
+        val message = composeTestRule.activity
+            .getString(sharedR.string.pdf_viewer_text_copied_snackbar)
+        composeTestRule.onNodeWithText(message).assertDoesNotExist()
+    }
 }
 
 private const val TOP_BANNER_TAG = "pdf_viewer_screen_test:top_banner"

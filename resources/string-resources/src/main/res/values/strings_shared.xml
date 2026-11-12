@@ -2468,6 +2468,8 @@
     <string name="pdf_viewer_dialog_text_enter_password">Enter the password to open this file</string>
     <!-- Error message shown below the input field when an incorrect PDF password is entered -->
     <string name="pdf_viewer_dialog_error_incorrect_password">Incorrect password</string>
+    <!-- Snackbar message shown after the user copies the text selected in a PDF document -->
+    <string name="pdf_viewer_text_copied_snackbar">Text copied to clipboard</string>
     <!-- Fast scroll thumb tooltip: line number at current position. %1$d is the 1-based line number -->
     <string name="text_editor_fast_scroll_line_tooltip">Line %1$d</string>
     <!-- Description of search empty view in select videos search screen-->

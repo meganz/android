@@ -2,20 +2,30 @@ package mega.privacy.android.feature.pdfviewer.presentation.components
 
 import android.content.Context
 import android.graphics.Paint
+import android.graphics.PointF
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.RelativeLayout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -26,6 +36,9 @@ import mega.android.core.ui.theme.supportColor
 import mega.android.core.ui.theme.surfaceColor
 import mega.android.core.ui.theme.values.NotificationsColor
 import mega.android.core.ui.theme.values.SupportColor
+import mega.privacy.android.feature.pdfviewer.components.PdfPageTextSelectionColors
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelection
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelectionCallbacks
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerSource
 import timber.log.Timber
@@ -46,6 +59,8 @@ import java.io.File
  *                      (still null while merely pressed — see [isScrubPressed]).
  * @param isScrubPressed True while the thumb is pressed or dragged; used to stop an in-flight
  *                       fling on press (mirrors legacy DefaultScrollHandle ACTION_DOWN).
+ * @param textSelection The selected text, highlighted on every displayed page it covers
+ * @param textSelectionCallbacks Actions on the text selection
  * @param onPageChanged Callback when page changes (page: 1-indexed, totalPages)
  * @param onLoadComplete Callback when PDF finishes loading
  * @param onError Callback when an error occurs
@@ -65,6 +80,8 @@ internal fun PdfViewerContent(
     allMatchRectsByPage: Map<Int, List<RectF>>,
     scrubProgress: Float?,
     isScrubPressed: Boolean,
+    textSelection: PdfTextSelection?,
+    textSelectionCallbacks: PdfTextSelectionCallbacks,
     onPageChanged: (Int, Int) -> Unit,
     onLoadComplete: (Int) -> Unit,
     onError: (PdfViewerError) -> Unit,
@@ -120,184 +137,276 @@ internal fun PdfViewerContent(
         }
     }
 
+    // Read through state, because the PDF view listeners are registered once at load time.
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentTextSelectionCallbacks by rememberUpdatedState(textSelectionCallbacks)
+    val textSelectionRef = rememberUpdatedState(textSelection)
+    val selectionPageBoundsRef = rememberUpdatedState(
+        remember(textSelection) { textSelection?.pageRects?.let(::pdfPageBounds).orEmpty() }
+    )
+    val lastSelectionIdentity = remember { mutableStateOf<Any?>(null) }
+    val selectionPaint = remember {
+        Paint().apply {
+            color = PdfPageTextSelectionColors.backgroundColor.toArgb()
+            style = Paint.Style.FILL
+        }
+    }
+    // Pages drawn in the current draw pass, and in the last complete one.
+    val pagesInDrawPass = remember { mutableSetOf<Int>() }
+    val displayedPagesRef = remember { mutableStateOf(emptySet<Int>()) }
+    // Written at the end of every draw pass and read only in the overlay's layout phase, so that
+    // scrolling does not recompose this screen.
+    val selectionGeometry = remember { mutableStateOf<PdfSelectionGeometry?>(null) }
+    val scrollTicks = remember { mutableIntStateOf(0) }
+
+    val hapticFeedback = LocalHapticFeedback.current
+    val hasTextSelection = textSelection != null
+    val hadTextSelection = remember { mutableStateOf(hasTextSelection) }
+    LaunchedEffect(hasTextSelection) {
+        // Only a long-press creates a selection where there was none.
+        if (hasTextSelection && !hadTextSelection.value) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        hadTextSelection.value = hasTextSelection
+    }
+
     // Padding to add around small highlight rects (in pixels)
     val highlightPadding = 4f
 
     // Divider drawn between pages
     val dividerColorArgb = surfaceColor(SurfaceColor.Surface2).toArgb()
 
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            PDFView(context, null).apply {
-                // Set LayoutParams to ensure proper measurement
-                layoutParams = ViewGroup.LayoutParams(
-                    RelativeLayout.LayoutParams.MATCH_PARENT,
-                    RelativeLayout.LayoutParams.MATCH_PARENT
-                )
-                pdfViewRef.value = this
-            }
-        },
-        update = { pdfView ->
-            // Always update the mutable refs so the onDrawAll closure sees fresh data
-            highlightPageIndexRef.intValue = highlightPageIndex ?: -1
-            highlightRectsRef.value = highlightPdfRects
-            allMatchRectsByPageRef.value = allMatchRectsByPage
+    Box(modifier = modifier) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                PDFView(context, null).apply {
+                    // Set LayoutParams to ensure proper measurement
+                    layoutParams = ViewGroup.LayoutParams(
+                        RelativeLayout.LayoutParams.MATCH_PARENT,
+                        RelativeLayout.LayoutParams.MATCH_PARENT
+                    )
+                    pdfViewRef.value = this
+                }
+            },
+            update = { pdfView ->
+                // Always update the mutable refs so the onDrawAll closure sees fresh data
+                highlightPageIndexRef.intValue = highlightPageIndex ?: -1
+                highlightRectsRef.value = highlightPdfRects
+                allMatchRectsByPageRef.value = allMatchRectsByPage
 
-            onChromeVisibilityRef.value = onChromeVisibilityChange
-            val scrubbingNow = isScrubPressed || scrubProgress != null
-            // Scrub-driven onPageScroll is suppressed, and scrubbing to the top fires no user
-            // scroll — so when a scrub ends, re-evaluate the chrome from the final position.
-            // Without this, returning to the top via the scrubber never reveals the toolbars.
-            if (wasScrubbingRef.value && !scrubbingNow && pdfView.pageCount > 0) {
-                onChromeVisibilityChange(!pdfView.canScrollVertically(-1))
-            }
-            wasScrubbingRef.value = scrubbingNow
-            scrubbingRef.value = scrubbingNow
+                onChromeVisibilityRef.value = onChromeVisibilityChange
+                val scrubbingNow = isScrubPressed || scrubProgress != null
+                // Scrub-driven onPageScroll is suppressed, and scrubbing to the top fires no user
+                // scroll — so when a scrub ends, re-evaluate the chrome from the final position.
+                // Without this, returning to the top via the scrubber never reveals the toolbars.
+                if (wasScrubbingRef.value && !scrubbingNow && pdfView.pageCount > 0) {
+                    onChromeVisibilityChange(!pdfView.canScrollVertically(-1))
+                }
+                wasScrubbingRef.value = scrubbingNow
+                scrubbingRef.value = scrubbingNow
 
-            // Trigger redraw when current-match highlights change
-            if (highlightPdfRects !== lastHighlightIdentity.value) {
-                lastHighlightIdentity.value = highlightPdfRects
-                pdfView.invalidate()
-            }
+                // Trigger redraw when current-match highlights change
+                if (highlightPdfRects !== lastHighlightIdentity.value) {
+                    lastHighlightIdentity.value = highlightPdfRects
+                    pdfView.invalidate()
+                }
 
-            // Trigger redraw when the all-matches cache gains new pages
-            if (allMatchRectsByPage !== lastAllMatchIdentity.value) {
-                lastAllMatchIdentity.value = allMatchRectsByPage
-                pdfView.invalidate()
-            }
+                // Trigger redraw when the all-matches cache gains new pages
+                if (allMatchRectsByPage !== lastAllMatchIdentity.value) {
+                    lastAllMatchIdentity.value = allMatchRectsByPage
+                    pdfView.invalidate()
+                }
 
-            // Detect source changes to avoid showing a stale document
-            val currentSignature = pdfBytes?.let { "bytes:${it.size}" } ?: pdfUri?.toString()
+                // Redraw the highlight, and publish the handle positions, when the selection changes
+                if (textSelection !== lastSelectionIdentity.value) {
+                    lastSelectionIdentity.value = textSelection
+                    pdfView.invalidate()
+                }
 
-            // If PDF is already loaded, just handle page navigation or reload on source change
-            if (pdfView.pageCount > 0) {
-                if (currentSignature == lastSourceSignature.value) {
-                    // Press stops fling without committing a position
-                    if (isScrubPressed) {
-                        pdfView.stopFling()
+                // Detect source changes to avoid showing a stale document
+                val currentSignature = pdfBytes?.let { "bytes:${it.size}" } ?: pdfUri?.toString()
+
+                // If PDF is already loaded, just handle page navigation or reload on source change
+                if (pdfView.pageCount > 0) {
+                    if (currentSignature == lastSourceSignature.value) {
+                        // Press stops fling without committing a position
+                        if (isScrubPressed) {
+                            pdfView.stopFling()
+                        }
+                        if (scrubProgress != null) {
+                            // User is dragging the page indicator - scrub continuously.
+                            pdfView.setPositionOffset(scrubProgress.coerceIn(0f, 1f), false)
+                        } else if (!isScrubPressed && pdfView.currentPage != currentPage - 1) {
+                            // Page changed programmatically (e.g. prev/next button). Animate.
+                            // !isScrubPressed prevents jumpTo from bouncing back to a stale page when Compose currentPage lags PDFView on press.
+                            pdfView.jumpTo(currentPage - 1, true)
+                        }
+                        return@AndroidView
                     }
-                    if (scrubProgress != null) {
-                        // User is dragging the page indicator - scrub continuously.
-                        pdfView.setPositionOffset(scrubProgress.coerceIn(0f, 1f), false)
-                    } else if (!isScrubPressed && pdfView.currentPage != currentPage - 1) {
-                        // Page changed programmatically (e.g. prev/next button). Animate.
-                        // !isScrubPressed prevents jumpTo from bouncing back to a stale page when Compose currentPage lags PDFView on press.
-                        pdfView.jumpTo(currentPage - 1, true)
-                    }
+                    // Source changed — recycle and reload below
+                    Timber.d("PDF source changed, reloading")
+                } else if (currentSignature == lastSourceSignature.value) {
+                    // PDF is still loading asynchronously for this source — avoid a second load() call
                     return@AndroidView
                 }
-                // Source changed — recycle and reload below
-                Timber.d("PDF source changed, reloading")
-            } else if (currentSignature == lastSourceSignature.value) {
-                // PDF is still loading asynchronously for this source — avoid a second load() call
-                return@AndroidView
-            }
-            lastSourceSignature.value = currentSignature
-            // Re-arm the initial-scroll swallow for the upcoming load.
-            awaitingInitialPositionRef.value = true
+                lastSourceSignature.value = currentSignature
+                // Re-arm the initial-scroll swallow for the upcoming load.
+                awaitingInitialPositionRef.value = true
 
-            // Determine source - bytes take precedence (for encrypted/linked files)
-            val config = when {
-                pdfBytes != null -> pdfView.fromBytes(pdfBytes)
-                pdfUri != null -> pdfView.fromUri(pdfUri)
-                else -> {
-                    Timber.w("No PDF source available")
-                    return@AndroidView
-                }
-            }
-
-            config
-                .defaultPage((currentPage - 1).coerceAtLeast(0))
-                .onPageChange { page, pageCount ->
-                    // page is 0-indexed from library, convert to 1-indexed
-                    onPageChanged(page + 1, pageCount)
-                }
-                .onPageScroll { _, _ ->
-                    if (awaitingInitialPositionRef.value) {
-                        awaitingInitialPositionRef.value = false
-                        return@onPageScroll
+                // Determine source - bytes take precedence (for encrypted/linked files)
+                val config = when {
+                    pdfBytes != null -> pdfView.fromBytes(pdfBytes)
+                    pdfUri != null -> pdfView.fromUri(pdfUri)
+                    else -> {
+                        Timber.w("No PDF source available")
+                        return@AndroidView
                     }
-                    val atTop = !pdfView.canScrollVertically(-1)
-                    val suppressed = scrubbingRef.value || pdfView.isZooming
-                    scrollToHideBehavior.onScroll(atTop, suppressed)
-                        ?.let { visible -> onChromeVisibilityRef.value(visible) }
                 }
-                .onLoad { pageCount ->
-                    Timber.d("PDF loaded with $pageCount pages")
-                    onLoadComplete(pageCount)
-                }
-                .onError { error ->
-                    Timber.e(error, "PDF load error")
-                    val pdfError = when {
-                        error.message?.contains("password", ignoreCase = true) == true ->
-                            PdfViewerError.PasswordProtected
 
-                        else -> PdfViewerError.LoadError(error.message ?: "Unknown error")
+                config
+                    .defaultPage((currentPage - 1).coerceAtLeast(0))
+                    .onPageChange { page, pageCount ->
+                        // page is 0-indexed from library, convert to 1-indexed
+                        onPageChanged(page + 1, pageCount)
                     }
-                    onError(pdfError)
-                }
-                .onPageError { page, error ->
-                    Timber.e(error, "Cannot load page $page")
-                    onError(PdfViewerError.Generic(error))
-                }
-                .onTap {
-                    onTap()
-                    true // consume the tap
-                }
-                .onDrawAll { canvas, pageWidth, pageHeight, displayedPage ->
-                    val currentHighlightPage = highlightPageIndexRef.intValue
-                    val currentHighlightRects = highlightRectsRef.value
+                    .onPageScroll { _, _ ->
+                        scrollTicks.intValue++
+                        if (awaitingInitialPositionRef.value) {
+                            awaitingInitialPositionRef.value = false
+                            return@onPageScroll
+                        }
+                        val atTop = !pdfView.canScrollVertically(-1)
+                        val suppressed = scrubbingRef.value || pdfView.isZooming
+                        scrollToHideBehavior.onScroll(atTop, suppressed)
+                            ?.let { visible -> onChromeVisibilityRef.value(visible) }
+                    }
+                    .onLoad { pageCount ->
+                        Timber.d("PDF loaded with $pageCount pages")
+                        onLoadComplete(pageCount)
+                    }
+                    .onError { error ->
+                        Timber.e(error, "PDF load error")
+                        val pdfError = when {
+                            error.message?.contains("password", ignoreCase = true) == true ->
+                                PdfViewerError.PasswordProtected
 
-                    // Draw all match rects, skipping the current match so it is drawn
-                    // exactly once below with brighter paint.
-                    val allRects = allMatchRectsByPageRef.value[displayedPage]
-                    if (!allRects.isNullOrEmpty()) {
-                        allRects.forEach { pdfRect ->
-                            // RectF.equals() uses float ==, safe here because both lists share
-                            // coordinates from the same source with no intermediate calculation.
-                            if (displayedPage == currentHighlightPage &&
-                                currentHighlightRects?.contains(pdfRect) == true
-                            ) return@forEach
+                            else -> PdfViewerError.LoadError(error.message ?: "Unknown error")
+                        }
+                        onError(pdfError)
+                    }
+                    .onPageError { page, error ->
+                        Timber.e(error, "Cannot load page $page")
+                        onError(PdfViewerError.Generic(error))
+                    }
+                    .onTap {
+                        currentOnTap()
+                        true // consume the tap
+                    }
+                    .onLongPress { event ->
+                        pdfView.mapViewToPage(event.x, event.y)?.let { point ->
+                            currentTextSelectionCallbacks.onTextLongPress(point.page, point.x, point.y)
+                        }
+                    }
+                    .onDrawAll { canvas, pageWidth, pageHeight, displayedPage ->
+                        val currentHighlightPage = highlightPageIndexRef.intValue
+                        val currentHighlightRects = highlightRectsRef.value
+
+                        // Draw all match rects, skipping the current match so it is drawn
+                        // exactly once below with brighter paint.
+                        val allRects = allMatchRectsByPageRef.value[displayedPage]
+                        if (!allRects.isNullOrEmpty()) {
+                            allRects.forEach { pdfRect ->
+                                // RectF.equals() uses float ==, safe here because both lists share
+                                // coordinates from the same source with no intermediate calculation.
+                                if (displayedPage == currentHighlightPage &&
+                                    currentHighlightRects?.contains(pdfRect) == true
+                                ) return@forEach
+                                val canvasRect = pdfView.mapRectToCanvas(
+                                    displayedPage, pdfRect, pageWidth, pageHeight
+                                )
+                                canvasRect.left -= highlightPadding
+                                canvasRect.top -= highlightPadding
+                                canvasRect.right += highlightPadding
+                                canvasRect.bottom += highlightPadding
+                                canvas.drawRect(canvasRect, allMatchPaint)
+                            }
+                        }
+
+                        // Draw the currently-selected match on top with brighter paint.
+                        if (displayedPage == currentHighlightPage && !currentHighlightRects.isNullOrEmpty()) {
+                            currentHighlightRects.forEach { pdfRect ->
+                                val canvasRect = pdfView.mapRectToCanvas(
+                                    displayedPage, pdfRect, pageWidth, pageHeight
+                                )
+                                canvasRect.left -= highlightPadding
+                                canvasRect.top -= highlightPadding
+                                canvasRect.right += highlightPadding
+                                canvasRect.bottom += highlightPadding
+                                canvas.drawRect(canvasRect, highlightPaint)
+                            }
+                        }
+
+                        textSelectionRef.value?.pageRects?.get(displayedPage)?.forEach { pdfRect ->
                             val canvasRect = pdfView.mapRectToCanvas(
                                 displayedPage, pdfRect, pageWidth, pageHeight
                             )
-                            canvasRect.left -= highlightPadding
-                            canvasRect.top -= highlightPadding
-                            canvasRect.right += highlightPadding
-                            canvasRect.bottom += highlightPadding
-                            canvas.drawRect(canvasRect, allMatchPaint)
+                            canvas.drawRect(canvasRect, selectionPaint)
+                        }
+                        pagesInDrawPass.add(displayedPage)
+                    }
+                    // Runs after the onDrawAll calls of a pass, so it sees every displayed page.
+                    .onDraw { _, _, _, _ ->
+                        val displayedPages = pagesInDrawPass.toSet()
+                        pagesInDrawPass.clear()
+                        displayedPagesRef.value = displayedPages
+                        selectionGeometry.value = textSelectionRef.value?.let { selection ->
+                            pdfView.selectionGeometry(selection, displayedPages)
                         }
                     }
+                    .enableAnnotationRendering(true)
+                    .password(password)
+                    // Compose owns the page indicator; do not attach the legacy Java DefaultScrollHandle.
+                    .scrollHandle(null)
+                    .spacing(10.dp.toPx(pdfView.context).toInt())
+                    .dividerColor(dividerColorArgb)
+                    .dividerThicknessPx(8.dp.toPx(pdfView.context))
+                    .load()
+            },
+            onReset = { pdfView ->
+                pdfView.recycle()
+                pdfViewRef.value = null
+            }
+        )
 
-                    // Draw the currently-selected match on top with brighter paint.
-                    if (displayedPage == currentHighlightPage && !currentHighlightRects.isNullOrEmpty()) {
-                        currentHighlightRects.forEach { pdfRect ->
-                            val canvasRect = pdfView.mapRectToCanvas(
-                                displayedPage, pdfRect, pageWidth, pageHeight
-                            )
-                            canvasRect.left -= highlightPadding
-                            canvasRect.top -= highlightPadding
-                            canvasRect.right += highlightPadding
-                            canvasRect.bottom += highlightPadding
-                            canvas.drawRect(canvasRect, highlightPaint)
-                        }
+        if (textSelection != null) {
+            PdfTextSelectionOverlay(
+                selection = textSelection,
+                geometry = { selectionGeometry.value },
+                toolbarBounds = {
+                    pdfViewRef.value?.selectionBoundsInView(
+                        pageBounds = selectionPageBoundsRef.value,
+                        displayedPages = displayedPagesRef.value,
+                    )
+                },
+                scrollTicks = { scrollTicks.intValue },
+                onHandleMoved = { handle, position ->
+                    pdfViewRef.value?.mapViewToPage(position.x, position.y)?.let { point ->
+                        currentTextSelectionCallbacks.onSelectionHandleMoved(
+                            handle, point.page, point.x, point.y
+                        )
                     }
-                }
-                .enableAnnotationRendering(true)
-                .password(password)
-                // Compose owns the page indicator; do not attach the legacy Java DefaultScrollHandle.
-                .scrollHandle(null)
-                .spacing(10.dp.toPx(pdfView.context).toInt())
-                .dividerColor(dividerColorArgb)
-                .dividerThicknessPx(8.dp.toPx(pdfView.context))
-                .load()
-        },
-        onReset = { pdfView ->
-            pdfView.recycle()
-            pdfViewRef.value = null
+                },
+                onCopyRequested = { currentTextSelectionCallbacks.onCopyRequested() },
+                onSelectAllRequested = {
+                    pdfViewRef.value?.let { pdfView ->
+                        currentTextSelectionCallbacks.onSelectAllRequested(pdfView.currentPage)
+                    }
+                },
+                modifier = Modifier.matchParentSize(),
+            )
         }
-    )
+    }
 
     // Cleanup on disposal
     DisposableEffect(Unit) {
@@ -307,6 +416,71 @@ internal fun PdfViewerContent(
         }
     }
 }
+
+/**
+ * The view position of each selection anchor that is inside the view. Drawn pages include pages
+ * kept in the render cache off screen, so the position is checked against the view bounds too.
+ */
+private fun PDFView.selectionGeometry(
+    selection: PdfTextSelection,
+    displayedPages: Set<Int>,
+): PdfSelectionGeometry {
+    val viewBounds = Rect(0f, 0f, width.toFloat(), height.toFloat())
+    fun anchorInView(pageIndex: Int, anchor: PointF): Offset? {
+        if (pageIndex !in displayedPages) return null
+        val point = RectF(anchor.x, anchor.y, anchor.x, anchor.y)
+        return mapPageRectToView(pageIndex, point)
+            ?.let { Offset(it.centerX(), it.centerY()) }
+            ?.takeIf { viewBounds.contains(it) }
+    }
+    return PdfSelectionGeometry(
+        start = anchorInView(selection.start.pageIndex, selection.startAnchor),
+        end = anchorInView(selection.end.pageIndex, selection.endAnchor),
+    )
+}
+
+/**
+ * The union of the selection bounds of the displayed pages, clipped to the view, in view
+ * coordinates. Null when no selected text is in view.
+ */
+private fun PDFView.selectionBoundsInView(
+    pageBounds: Map<Int, RectF>,
+    displayedPages: Set<Int>,
+): Rect? = pageBounds
+    .filterKeys { it in displayedPages }
+    .mapNotNull { (pageIndex, bounds) -> mapPageRectToView(pageIndex, bounds) }
+    .map {
+        Rect(
+            left = minOf(it.left, it.right),
+            top = minOf(it.top, it.bottom),
+            right = maxOf(it.left, it.right),
+            bottom = maxOf(it.top, it.bottom),
+        )
+    }
+    .reduceOrNull { a, b ->
+        Rect(
+            left = minOf(a.left, b.left),
+            top = minOf(a.top, b.top),
+            right = maxOf(a.right, b.right),
+            bottom = maxOf(a.bottom, b.bottom),
+        )
+    }
+    ?.intersect(Rect(0f, 0f, width.toFloat(), height.toFloat()))
+    ?.takeUnless { it.isEmpty }
+
+/**
+ * The bounds of the selection rects of each page, in PDF points with the top above the bottom.
+ * The map is computed once per selection, so that a draw pass maps one rect per page.
+ */
+private fun pdfPageBounds(pageRects: Map<Int, List<RectF>>): Map<Int, RectF> =
+    pageRects.filterValues { it.isNotEmpty() }.mapValues { (_, rects) ->
+        RectF(
+            rects.minOf { minOf(it.left, it.right) },
+            rects.maxOf { maxOf(it.top, it.bottom) },
+            rects.maxOf { maxOf(it.left, it.right) },
+            rects.minOf { minOf(it.top, it.bottom) },
+        )
+    }
 
 /**
  * Extension to convert Dp to pixels

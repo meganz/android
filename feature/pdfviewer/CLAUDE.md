@@ -26,7 +26,7 @@ Compose-first feature module following the project's three-layer conventions. Do
 - **UI**: `PdfViewerScreen` (stateless) plus `components/`: `PdfViewerContent`, `PdfViewerTopBar`, `PdfPageIndicator`, `PdfViewerPasswordDialog`, `PdfViewerErrorContent`, share-intent helpers. The search top bar and the results bar come from `:shared:search` (`SearchTopAppBar`, `SearchResultsBar`).
 
 ## Module Dependencies
-Project modules: `:domain`, `:navigation`, `:core:navigation-contract`, `:core:ui-components:node-components`, `:core:ui-components:shared-components`, `:shared:nodes`, `:core:feature-flags`, `:resources:string-resources`, `:resources:icon-pack`, and `:third-party-lib:pdfiumAndroid` (used directly by the search engine). `:lint` for lint checks.
+Project modules: `:domain`, `:navigation`, `:core:navigation-contract`, `:core:ui-components:node-components`, `:core:ui-components:shared-components`, `:feature:pdfviewer-snowflake-components` (its SnowFlake: the only place that reads design tokens), `:shared:nodes`, `:core:feature-flags`, `:resources:string-resources`, `:resources:icon-pack`, and `:third-party-lib:pdfiumAndroid` (used directly by the search engine). `:lint` for lint checks.
 
 Notable external libs: MEGA core-ui, Jetpack Compose (BOM + Material3 + activity/viewmodel), Navigation3 (`navigation3.runtime`/`ui`), Hilt + hilt-navigation, kotlinx-serialization, compose-state-events (`EventEffect`), Timber, AppCompat + Material. The prebuilt MEGA SDK is added via `preBuiltSdkDependency`.
 

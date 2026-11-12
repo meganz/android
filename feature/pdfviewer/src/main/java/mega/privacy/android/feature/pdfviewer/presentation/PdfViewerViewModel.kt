@@ -50,6 +50,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.domain.entity.pdf.LastPageViewedInPdf
 import mega.privacy.android.domain.exception.DataTooLargeException
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
@@ -165,6 +166,7 @@ internal class PdfViewerViewModel @AssistedInject constructor(
 
     init {
         loadFileExplorerFeatureFlag()
+        loadTextSelectionFeatureFlag()
         initializeFromArgs()
         observeSearchPipeline()
         observeConnectivity()
@@ -179,6 +181,15 @@ internal class PdfViewerViewModel @AssistedInject constructor(
             val enabled =
                 runCatching { getFeatureFlagValueUseCase(AppFeatures.CloudExplorer) }.getOrElse { false }
             _state.update { it.copy(isFileExplorerEnabled = enabled) }
+        }
+    }
+
+    private fun loadTextSelectionFeatureFlag() {
+        viewModelScope.launch {
+            val enabled = runCatching {
+                getFeatureFlagValueUseCase(ApiFeatures.PdfViewerTextSelection)
+            }.getOrElse { false }
+            _state.update { it.copy(isTextSelectionEnabled = enabled) }
         }
     }
 
@@ -588,10 +599,11 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     }
 
     /**
-     * Selects the word at a point in PDF coordinates. Does nothing when the document forbids
-     * copying or no character is near the point.
+     * Selects the word at a point in PDF coordinates. Does nothing when text selection is
+     * disabled, the document forbids copying or no character is near the point.
      */
     fun onTextLongPress(pageIndex: Int, pdfX: Float, pdfY: Float) {
+        if (!_state.value.isTextSelectionEnabled) return
         val version = ++selectionVersion
         viewModelScope.launch {
             val selection = withEngine { engine ->

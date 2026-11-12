@@ -104,6 +104,7 @@ internal data class PdfViewerState(
     val isExternalFile: Boolean = false,
     val isFromZip: Boolean = false,
     val isFileExplorerEnabled: Boolean = false,
+    val isTextSelectionEnabled: Boolean = false,
     val searchState: PdfViewerSearchState = PdfViewerSearchState(),
     val isOffline: Boolean = false,
     val isFromChat: Boolean = false,

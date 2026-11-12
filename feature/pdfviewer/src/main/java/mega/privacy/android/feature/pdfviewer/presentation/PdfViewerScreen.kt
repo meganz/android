@@ -1,5 +1,7 @@
 package mega.privacy.android.feature.pdfviewer.presentation
 
+import android.content.ClipData
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -26,12 +28,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -39,7 +44,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import de.palm.composestateevents.EventEffect
+import de.palm.composestateevents.StateEventWithContent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.indicators.InfiniteProgressBarIndicator
 import mega.android.core.ui.model.menu.MenuActionWithIcon
@@ -54,11 +64,13 @@ import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerE
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerPasswordDialog
 import mega.privacy.android.feature.pdfviewer.presentation.components.PdfViewerTopBar
 import mega.privacy.android.feature.pdfviewer.presentation.components.getPdfUri
+import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelectionCallbacks
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.search.presentation.component.SearchResultsBar
 import mega.privacy.android.shared.search.presentation.component.SearchTopAppBar
+import timber.log.Timber
 
 /**
  * Stateless PDF Viewer screen.
@@ -85,6 +97,7 @@ import mega.privacy.android.shared.search.presentation.component.SearchTopAppBar
  * @param singleNodeActionHandler Dispatcher for floating-toolbar actions on the current node
  * @param onShare Callback to share the PDF. Null hides the Share action. Shares the public link
  *  for file links and the file itself for externally-opened PDFs (decided by the caller).
+ * @param textSelectionCallbacks Actions on the text selection of the document
  * @param modifier Modifier for the composable
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,6 +123,7 @@ internal fun PdfViewerScreen(
     singleNodeActionHandler: SingleNodeActionHandler,
     modifier: Modifier = Modifier,
     onShare: (() -> Unit)? = null,
+    textSelectionCallbacks: PdfTextSelectionCallbacks = PdfTextSelectionCallbacks(),
 ) {
     val searchState = uiState.searchState
 
@@ -163,6 +177,12 @@ internal fun PdfViewerScreen(
     // External opens: route hardware back through onBack so the activity finishes instead of revealing the underlying stack.
     BackHandler(enabled = uiState.isExternalFile && !searchState.isSearchActive) {
         onBack()
+    }
+
+    // Declared last so that it wins: back clears the selection before it closes search
+    // or the viewer.
+    BackHandler(enabled = uiState.textSelection != null) {
+        textSelectionCallbacks.onSelectionCleared()
     }
 
     val pdfUri = remember(uiState.source) { getPdfUri(uiState.source) }
@@ -282,6 +302,12 @@ internal fun PdfViewerScreen(
             // return-to-call banner) that a host provides through `LocalMegaScaffoldTopBanner`.
             showTopBanner = false,
             content = { innerPadding ->
+                // Inside the scaffold content, because the scaffold provides the snackbar host.
+                CopyTextEventEffect(
+                    event = uiState.copyTextEvent,
+                    onConsumed = textSelectionCallbacks.onCopyTextEventConsumed,
+                )
+
                 Box(modifier = Modifier.fillMaxSize()) {
 
                     // PDF deliberately ignores innerPadding so the page doesn't resize/jump when chrome toggles.
@@ -334,14 +360,18 @@ internal fun PdfViewerScreen(
                                 allMatchRectsByPage = searchState.allMatchRectsByPage,
                                 scrubProgress = scrubProgress,
                                 isScrubPressed = isScrubPressed,
+                                textSelection = uiState.textSelection,
+                                textSelectionCallbacks = textSelectionCallbacks,
                                 onPageChanged = onPageChanged,
                                 onLoadComplete = onLoadComplete,
                                 onError = onError,
-                                // Suppressed during search so a tap doesn't pull the search bar away.
                                 onTap = {
-                                    if (!searchState.isSearchActive) {
-                                        chromeVisible = !chromeVisible
-                                    }
+                                    onDocumentTap(
+                                        hasTextSelection = uiState.textSelection != null,
+                                        isSearchActive = searchState.isSearchActive,
+                                        onSelectionCleared = textSelectionCallbacks.onSelectionCleared,
+                                        onToggleChrome = { chromeVisible = !chromeVisible },
+                                    )
                                 },
                                 // Suppressed during search so the search bar stays put.
                                 onChromeVisibilityChange = { visible ->
@@ -383,7 +413,12 @@ internal fun PdfViewerScreen(
                                 // LaunchedEffect re-runs when a press or drag begins.
                                 isVisible = indicatorVisible || scrubProgress != null || isScrubPressed,
                                 onScrub = { scrubProgress = it },
-                                onScrubPressed = { isScrubPressed = it },
+                                onScrubPressed = { isPressed ->
+                                    isScrubPressed = isPressed
+                                    if (isPressed && uiState.textSelection != null) {
+                                        textSelectionCallbacks.onSelectionCleared()
+                                    }
+                                },
                             )
                         }
                     }
@@ -460,6 +495,50 @@ private fun PdfViewerScreenErrorPreview() {
             bottomBarActions = emptyList(),
             singleNodeActionHandler = SingleNodeActionHandler { _, _ -> },
         )
+    }
+}
+
+/**
+ * Writes the copied text to the clipboard. Android 13 and later confirm a copy with their own
+ * clipboard preview, so the snackbar shows only on older versions.
+ */
+@Composable
+private fun CopyTextEventEffect(
+    event: StateEventWithContent<String>,
+    onConsumed: () -> Unit,
+) {
+    val clipboard = LocalClipboard.current
+    val snackbarHostState = LocalSnackBarHostState.current
+    val coroutineScope = rememberCoroutineScope()
+    val copiedMessage = stringResource(sharedR.string.pdf_viewer_text_copied_snackbar)
+    EventEffect(event = event, onConsumed = onConsumed) { text ->
+        // A very large selection can exceed the Binder transaction limit of the clipboard.
+        val isCopied = runCatching {
+            clipboard.setClipEntry(ClipData.newPlainText(null, text).toClipEntry())
+        }.onFailure {
+            if (it is CancellationException) throw it
+            Timber.e(it, "Failed to copy the selected PDF text")
+        }.isSuccess
+        if (isCopied && Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+            // Its own scope, so that consuming the event does not cancel the snackbar.
+            coroutineScope.launch { snackbarHostState?.showSnackbar(copiedMessage) }
+        }
+    }
+}
+
+/**
+ * A tap on the document clears the text selection when there is one. Otherwise it toggles the
+ * chrome, except during search, so that the search bar stays.
+ */
+internal fun onDocumentTap(
+    hasTextSelection: Boolean,
+    isSearchActive: Boolean,
+    onSelectionCleared: () -> Unit,
+    onToggleChrome: () -> Unit,
+) {
+    when {
+        hasTextSelection -> onSelectionCleared()
+        !isSearchActive -> onToggleChrome()
     }
 }
 

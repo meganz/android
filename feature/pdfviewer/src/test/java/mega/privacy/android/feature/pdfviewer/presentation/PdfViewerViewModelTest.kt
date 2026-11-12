@@ -37,6 +37,7 @@ import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.exception.DataTooLargeException
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.continuewhereleftoff.SaveRecentlyUsedItemIfQualifiesUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
@@ -65,6 +66,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
@@ -165,6 +168,8 @@ class PdfViewerViewModelTest {
         whenever(monitorNodeUpdatesUseCase()).thenReturn(emptyFlow())
         wheneverBlocking { isNodeInRubbishOrDeletedUseCase(any()) }.thenReturn(false)
         wheneverBlocking { getFeatureFlagValueUseCase(AppFeatures.CloudExplorer) }.thenReturn(false)
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.PdfViewerTextSelection) }
+            .thenReturn(true)
     }
 
     private fun initViewModel(
@@ -2253,5 +2258,30 @@ class PdfViewerViewModelTest {
         val state = underTest.state.value
         assertThat(state.copyTextEvent).isEqualTo(triggered("selected"))
         assertThat(state.textSelection?.start).isEqualTo(PdfTextPosition(1, 0))
+    }
+
+    @ParameterizedTest(name = "flag enabled: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that isTextSelectionEnabled reflects the feature flag`(enabled: Boolean) = runTest {
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.PdfViewerTextSelection) }
+            .thenReturn(enabled)
+
+        underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.isTextSelectionEnabled).isEqualTo(enabled)
+    }
+
+    @Test
+    fun `test that onTextLongPress does nothing when text selection is disabled`() = runTest {
+        wheneverBlocking { getFeatureFlagValueUseCase(ApiFeatures.PdfViewerTextSelection) }
+            .thenReturn(false)
+        val engine = FakePdfSearchEngine().apply { rectsResult = listOf(RectF()) }
+        initViewModelWithEngine(engine)
+
+        selectWord(engine, PdfTextRange(0, 0, 3))
+
+        assertThat(underTest.state.value.textSelection).isNull()
+        assertThat(engine.rectsCalls).isEmpty()
     }
 }

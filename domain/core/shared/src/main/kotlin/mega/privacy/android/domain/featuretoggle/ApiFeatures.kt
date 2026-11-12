@@ -22,6 +22,15 @@ enum class ApiFeatures(
 ) : ApiFeature {
 
     /**
+     * Long-press selects text in the PDF viewer, and the selected text can be copied.
+     */
+    PdfViewerTextSelection(
+        experimentName = "pdfts",
+        description = "Enable text selection and copy in the PDF viewer",
+        defaultValue = false,
+    ),
+
+    /**
      * Pinned items widget on the Home screen (server flag `ff_apini`)
      */
     PinnedHomeItems(
