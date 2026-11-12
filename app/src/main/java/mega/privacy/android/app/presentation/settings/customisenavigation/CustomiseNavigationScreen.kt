@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +41,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.palm.composestateevents.consumed
-import mega.android.core.ui.components.MegaScaffold
+import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.button.PrimaryFilledButton
 import mega.android.core.ui.components.button.TextOnlyButton
@@ -51,6 +53,7 @@ import mega.android.core.ui.components.list.MegaReorderableLazyColumn
 import mega.android.core.ui.components.toggle.Toggle
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.modifiers.scrolledTopAppBarBackgroundColor
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
@@ -118,21 +121,33 @@ internal fun CustomiseNavigationScreen(
     }
 }
 
+/**
+ * @param header Content that is part of the top app bar, below the title. The header must use
+ * [scrolledTopAppBarBackgroundColor] so that its background changes to the scrolled top app bar
+ * color at the same time as the top app bar when the content scrolls.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomiseNavigationScaffold(
     onBackPressed: () -> Unit,
     modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    MegaScaffold(
+    MegaScaffoldWithTopAppBarScrollBehavior(
         modifier = modifier.fillMaxSize(),
+        scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(),
+        scrollToHideBehavior = null,
         topBar = {
-            MegaTopAppBar(
-                title = stringResource(sharedR.string.settings_customise_navigation_title),
-                navigationType = AppBarNavigationType.Back(onBackPressed),
-                subtitle = stringResource(sharedR.string.settings_customise_navigation_subtitle),
-            )
+            Column {
+                MegaTopAppBar(
+                    title = stringResource(sharedR.string.settings_customise_navigation_title),
+                    navigationType = AppBarNavigationType.Back(onBackPressed),
+                    subtitle = stringResource(sharedR.string.settings_customise_navigation_subtitle),
+                )
+                header()
+            }
         },
         bottomBar = bottomBar,
         content = content,
@@ -163,37 +178,30 @@ private fun CustomiseNavigationContent(
     CustomiseNavigationScaffold(
         onBackPressed = onBackPressed,
         modifier = modifier,
-        bottomBar = {
-            // The scaffold does not inset the bottom bar. The horizontal insets must match the
-            // content insets, so that Save aligns with the cards beside a landscape display cutout.
-            Column(
+        header = {
+            NavigationPreviewOrWarning(
+                items = pendingItems,
+                firstItem = data.firstItem,
+                menuItem = data.menuItem,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .scrolledTopAppBarBackgroundColor()
                     .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(
-                            WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
-                        )
-                    ),
-            ) {
-                PrimaryFilledButton(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .testTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON),
-                    text = stringResource(sharedR.string.general_action_save),
-                    enabled = pendingIds != baseIds && !isOverMaxNavigationItems(pendingIds),
-                    onClick = {
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                    )
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        },
+        bottomBar = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SubtleDivider(modifier = Modifier.fillMaxWidth())
+                CustomiseNavigationFooter(
+                    isSaveEnabled = pendingIds != baseIds && !isOverMaxNavigationItems(pendingIds),
+                    onSave = {
                         Analytics.tracker.trackEvent(CustomiseNavigationSaveButtonPressedEvent)
                         onSave(pendingIds)
                     },
-                )
-                TextOnlyButton(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(vertical = 8.dp)
-                        .testTag(CustomiseNavigationScreenTestTags.RESET_BUTTON),
-                    text = stringResource(sharedR.string.home_configuration_screen_menu_reset_to_default),
-                    onClick = {
+                    onReset = {
                         Analytics.tracker.trackEvent(CustomiseNavigationResetButtonPressedEvent)
                         pendingIds = data.defaultArrangementIds
                     },
@@ -204,56 +212,81 @@ private fun CustomiseNavigationContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState()),
         ) {
-            NavigationPreviewOrWarning(
+            var arrangementBeforeDrag by remember { mutableStateOf<List<String>?>(null) }
+            YourNavigationCard(
                 items = pendingItems,
                 firstItem = data.firstItem,
                 menuItem = data.menuItem,
+                onMove = { from, to -> pendingIds = pendingIds.moveNavigationItem(from, to) },
+                onDragStarted = { arrangementBeforeDrag = pendingIds },
+                onDragStopped = {
+                    if (arrangementBeforeDrag != null && arrangementBeforeDrag != pendingIds) {
+                        Analytics.tracker.trackEvent(CustomiseNavigationItemsReorderedEvent)
+                    }
+                    arrangementBeforeDrag = null
+                },
+                onItemDisabled = { id ->
+                    pendingIds = pendingIds.removeNavigationItem(id)
+                    trackItemToggled(id = id, isAdded = false)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                var arrangementBeforeDrag by remember { mutableStateOf<List<String>?>(null) }
-                YourNavigationCard(
-                    items = pendingItems,
-                    firstItem = data.firstItem,
-                    menuItem = data.menuItem,
-                    onMove = { from, to -> pendingIds = pendingIds.moveNavigationItem(from, to) },
-                    onDragStarted = { arrangementBeforeDrag = pendingIds },
-                    onDragStopped = {
-                        if (arrangementBeforeDrag != null && arrangementBeforeDrag != pendingIds) {
-                            Analytics.tracker.trackEvent(CustomiseNavigationItemsReorderedEvent)
-                        }
-                        arrangementBeforeDrag = null
-                    },
-                    onItemDisabled = { id ->
-                        pendingIds = pendingIds.removeNavigationItem(id)
-                        trackItemToggled(id = id, isAdded = false)
+            if (availableItems.isNotEmpty()) {
+                AvailableToAddCard(
+                    items = availableItems,
+                    onItemEnabled = { id ->
+                        pendingIds = pendingIds.addNavigationItem(id)
+                        trackItemToggled(id = id, isAdded = true)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
-                if (availableItems.isNotEmpty()) {
-                    AvailableToAddCard(
-                        items = availableItems,
-                        onItemEnabled = { id ->
-                            pendingIds = pendingIds.addNavigationItem(id)
-                            trackItemToggled(id = id, isAdded = true)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
             }
         }
+    }
+}
+
+@Composable
+private fun CustomiseNavigationFooter(
+    isSaveEnabled: Boolean,
+    onSave: () -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // The scaffold does not inset the bottom bar. The horizontal insets must match the content
+    // insets, so that Save aligns with the cards beside a landscape display cutout.
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                )
+            ),
+    ) {
+        PrimaryFilledButton(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag(CustomiseNavigationScreenTestTags.SAVE_BUTTON),
+            text = stringResource(sharedR.string.general_action_save),
+            enabled = isSaveEnabled,
+            onClick = onSave,
+        )
+        TextOnlyButton(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(vertical = 8.dp)
+                .testTag(CustomiseNavigationScreenTestTags.RESET_BUTTON),
+            text = stringResource(sharedR.string.home_configuration_screen_menu_reset_to_default),
+            onClick = onReset,
+        )
     }
 }
 
