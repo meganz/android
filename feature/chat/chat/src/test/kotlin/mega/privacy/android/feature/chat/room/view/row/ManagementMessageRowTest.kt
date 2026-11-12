@@ -52,7 +52,6 @@ class ManagementMessageRowTest {
                 ),
                 ownerName = ownerName,
                 targetName = targetName,
-                selfJoinedTemplate = SELF_JOINED_TEMPLATE,
                 isSelectMode = false,
                 callbacks = ChatMessageRowCallbacks(
                     onLongClick = onLongClick,
@@ -79,7 +78,10 @@ class ManagementMessageRowTest {
     fun `test that the row shows the self joined text when a participant joins by themselves`() {
         setRow(alterParticipantsMessage(privilege = ChatRoomPermission.Standard, handleOfAction = 1L))
 
-        composeRule.onNodeWithText("$OWNER joined the group chat").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            sharedR.string.non_format_message_joined_public_chat_autoinvitation,
+            OWNER,
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -313,6 +315,5 @@ class ManagementMessageRowTest {
     private companion object {
         const val OWNER = "Ann"
         const val TARGET = "Bob"
-        const val SELF_JOINED_TEMPLATE = "%1\$s joined the group chat"
     }
 }

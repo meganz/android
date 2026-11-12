@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import mega.android.core.ui.theme.AndroidTheme
+import mega.privacy.android.core.ui.test.onNodeWithText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,6 +15,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.annotation.Config
+import mega.privacy.android.shared.resources.R as sharedR
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -30,13 +32,6 @@ class EnableRichLinkPromptTest {
         composeRule.setContent {
             AndroidTheme(isDark = false) {
                 EnableRichLinkPrompt(
-                    title = "Title",
-                    description = "Description",
-                    alwaysAllowText = "Always allow",
-                    notNowText = "Not now",
-                    neverText = "Never",
-                    yesText = "Yes",
-                    noText = "No",
                     showsNeverButton = showsNeverButton,
                     onAlwaysAllowClick = onAlwaysAllowClick,
                     onNotNowClick = onNotNowClick,
@@ -44,6 +39,29 @@ class EnableRichLinkPromptTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `test that the prompt shows the title, the description and the buttons`() {
+        setPrompt()
+
+        listOf(
+            sharedR.string.title_enable_rich_links,
+            sharedR.string.text_enable_rich_links,
+            sharedR.string.button_always_rich_links,
+            sharedR.string.button_not_now_rich_links,
+            sharedR.string.button_never_rich_links,
+        ).forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    @Test
+    fun `test that the never confirmation shows the yes and no buttons`() {
+        setPrompt()
+
+        composeRule.onNodeWithTag(ENABLE_RICH_LINK_PROMPT_NEVER_TAG).performClick()
+
+        composeRule.onNodeWithText(sharedR.string.general_yes).assertIsDisplayed()
+        composeRule.onNodeWithText(sharedR.string.general_no).assertIsDisplayed()
     }
 
     @Test

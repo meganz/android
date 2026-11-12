@@ -35,8 +35,6 @@ import mega.privacy.android.shared.resources.R as sharedR
  * message. Null if the name is not known.
  * @param targetName The full name of the user that a participant change or a permission change
  * applies to. Null if the name is not known or the message has no such user.
- * @param selfJoinedTemplate Text for a participant who joined the group chat without an
- * invitation, with a `%1$s` placeholder for the name of the participant.
  * @param isSelectMode True if the chat room is in select mode.
  * @param callbacks The actions of the row.
  * @param modifier [Modifier]
@@ -46,7 +44,6 @@ fun ManagementMessageRow(
     item: ChatMessageItem.ManagementMessageItem,
     ownerName: String?,
     targetName: String?,
-    selfJoinedTemplate: String,
     isSelectMode: Boolean,
     callbacks: ChatMessageRowCallbacks,
     modifier: Modifier = Modifier,
@@ -59,7 +56,6 @@ fun ManagementMessageRow(
             message = message,
             owner = owner,
             target = target,
-            selfJoinedTemplate = selfJoinedTemplate,
         )
 
         is PermissionChangeMessage -> permissionChangeTemplate(message.privilege)?.let {
@@ -126,7 +122,6 @@ private fun alterParticipantsText(
     message: AlterParticipantsMessage,
     owner: String,
     target: String,
-    selfJoinedTemplate: String,
 ): ManagementMessageText {
     val isOwnAction = message.userHandle == message.handleOfAction
     val isRemoved = message.privilege == ChatRoomPermission.Removed
@@ -137,7 +132,9 @@ private fun alterParticipantsText(
         )
 
         isOwnAction -> ManagementMessageText(
-            template = selfJoinedTemplate,
+            template = stringResource(
+                sharedR.string.non_format_message_joined_public_chat_autoinvitation
+            ),
             arguments = listOf(owner),
         )
 
@@ -199,7 +196,6 @@ private fun ManagementMessageRowPreview() {
             ),
             ownerName = "Ann",
             targetName = "Bob",
-            selfJoinedTemplate = "%1\$s joined the group chat",
             isSelectMode = false,
             callbacks = ChatMessageRowCallbacks(
                 onLongClick = {},

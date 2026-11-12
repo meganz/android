@@ -4689,6 +4689,22 @@
     <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s updated the meeting</string>
     <!-- Chat room: snackbar text shown when the user taps a location message and no app on the device can open the location -->
     <string name="intent_not_available_location">There are no apps available on your device to open this location</string>
+    <!-- Chat room: message in the chat history when a participant joins a public group chat with the chat link, without an invitation. %1$s is the name of the participant -->
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s joined the group chat</string>
+    <!-- Chat room: title of the prompt below a message with a link that the user sent. The prompt asks the user to turn on previews of the links that the user sends. -->
+    <string name="title_enable_rich_links">Enable sent link previews</string>
+    <!-- Chat room: text of the prompt that asks the user to turn on previews of the links that the user sends. It tells what link previews do. -->
+    <string name="text_enable_rich_links">Generates previews for certain links you send in chat, when available. Note that retrieving these previews isn’t protected by zero-knowledge encryption.</string>
+    <!-- Chat room: button of the link preview prompt that turns on previews of the links that the user sends -->
+    <string name="button_always_rich_links">Always allow</string>
+    <!-- Chat room: button of the link preview prompt that closes the prompt. The app asks again later. -->
+    <string name="button_not_now_rich_links">Not now</string>
+    <!-- Chat room: button of the link preview prompt that keeps link previews off. The app asks the user to confirm it. -->
+    <string name="button_never_rich_links">Never</string>
+    <!-- General answer “Yes” of a confirmation, for example the button that confirms that link previews stay off in the chat room -->
+    <string name="general_yes">Yes</string>
+    <!-- General answer “No” of a confirmation, for example the button that cancels the choice to keep link previews off in the chat room -->
+    <string name="general_no">No</string>
     <!-- Title of the error state shown in place of a folder's contents when the first page of the folder could not be loaded -->
     <string name="node_list_load_error_title">Couldn’t load this folder</string>
     <!-- Message shown at the end of a folder's list when the next page of items could not be loaded. A "Try again" button is next to it -->

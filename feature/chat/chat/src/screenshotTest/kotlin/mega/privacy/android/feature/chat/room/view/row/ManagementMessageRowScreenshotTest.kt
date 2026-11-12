@@ -39,6 +39,13 @@ class ManagementMessageRowScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
+    fun ManagementMessageRowParticipantJoinedWithChatLink() {
+        Row(message = alterParticipants(ChatRoomPermission.Standard, handleOfAction = OWNER_HANDLE))
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
     fun ManagementMessageRowPermissionChangedToHost() {
         Row(
             message = PermissionChangeMessage(
@@ -135,7 +142,6 @@ class ManagementMessageRowScreenshotTest {
                 ),
                 ownerName = "Ann Smith",
                 targetName = "Bob Jones",
-                selfJoinedTemplate = "%1\$s joined the group chat",
                 isSelectMode = false,
                 callbacks = ChatMessageRowCallbacks(
                     onLongClick = {},

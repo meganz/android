@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.button.TextOnlyButtonM3
@@ -25,6 +26,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.feature.chat.components.ChatBubble
 import mega.privacy.android.icon.pack.R as iconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Asks the user to enable link previews for the links that the user sends. It shows below the
@@ -33,36 +35,27 @@ import mega.privacy.android.icon.pack.R as iconPackR
  * The never button asks for a confirmation first. A "no" in the confirmation has the same result
  * as [onNotNowClick].
  *
- * @param title Title of the prompt.
- * @param description Text that tells what link previews do.
- * @param alwaysAllowText Label of the button that enables link previews.
- * @param notNowText Label of the button that asks again later.
- * @param neverText Label of the button that disables link previews.
- * @param yesText Label of the button that confirms [neverText].
- * @param noText Label of the button that cancels [neverText].
  * @param showsNeverButton True to show the never button. The app shows it after the user selected
- * [notNowText] a number of times.
+ * the not now button a number of times.
  * @param onAlwaysAllowClick Invoked when the user enables link previews.
  * @param onNotNowClick Invoked when the user asks to be asked again later.
  * @param onNeverClick Invoked when the user confirms that link previews stay disabled.
  * @param modifier [Modifier]
+ * @param initialShowsNeverConfirmation True to show the confirmation of the never button when the
+ * prompt first shows, so that previews and screenshot tests can render the confirmation.
  */
 @Composable
 fun EnableRichLinkPrompt(
-    title: String,
-    description: String,
-    alwaysAllowText: String,
-    notNowText: String,
-    neverText: String,
-    yesText: String,
-    noText: String,
     showsNeverButton: Boolean,
     onAlwaysAllowClick: () -> Unit,
     onNotNowClick: () -> Unit,
     onNeverClick: () -> Unit,
     modifier: Modifier = Modifier,
+    initialShowsNeverConfirmation: Boolean = false,
 ) {
-    var showsNeverConfirmation by rememberSaveable { mutableStateOf(false) }
+    var showsNeverConfirmation by rememberSaveable {
+        mutableStateOf(initialShowsNeverConfirmation)
+    }
     Column(
         modifier = modifier.padding(vertical = 12.dp),
         horizontalAlignment = Alignment.End,
@@ -80,12 +73,12 @@ fun EnableRichLinkPrompt(
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MegaText(
-                    text = title,
+                    text = stringResource(sharedR.string.title_enable_rich_links),
                     textColor = TextColor.Primary,
                     style = AppTheme.typography.titleSmall,
                 )
                 MegaText(
-                    text = description,
+                    text = stringResource(sharedR.string.text_enable_rich_links),
                     textColor = TextColor.Secondary,
                     style = AppTheme.typography.bodySmall,
                 )
@@ -97,12 +90,12 @@ fun EnableRichLinkPrompt(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextOnlyButtonM3(
-                    text = yesText,
+                    text = stringResource(sharedR.string.general_yes),
                     onClick = onNeverClick,
                     modifier = Modifier.testTag(ENABLE_RICH_LINK_PROMPT_YES_TAG),
                 )
                 TextOnlyButtonM3(
-                    text = noText,
+                    text = stringResource(sharedR.string.general_no),
                     onClick = onNotNowClick,
                     modifier = Modifier.testTag(ENABLE_RICH_LINK_PROMPT_NO_TAG),
                 )
@@ -113,18 +106,18 @@ fun EnableRichLinkPrompt(
                 horizontalAlignment = Alignment.End,
             ) {
                 TextOnlyButtonM3(
-                    text = alwaysAllowText,
+                    text = stringResource(sharedR.string.button_always_rich_links),
                     onClick = onAlwaysAllowClick,
                     modifier = Modifier.testTag(ENABLE_RICH_LINK_PROMPT_ALWAYS_TAG),
                 )
                 TextOnlyButtonM3(
-                    text = notNowText,
+                    text = stringResource(sharedR.string.button_not_now_rich_links),
                     onClick = onNotNowClick,
                     modifier = Modifier.testTag(ENABLE_RICH_LINK_PROMPT_NOT_NOW_TAG),
                 )
                 if (showsNeverButton) {
                     TextOnlyButtonM3(
-                        text = neverText,
+                        text = stringResource(sharedR.string.button_never_rich_links),
                         onClick = { showsNeverConfirmation = true },
                         modifier = Modifier.testTag(ENABLE_RICH_LINK_PROMPT_NEVER_TAG),
                     )
@@ -142,13 +135,6 @@ private fun EnableRichLinkPromptPreview() {
             isMine = true,
             subContent = {
                 EnableRichLinkPrompt(
-                    title = "Enable sent link previews",
-                    description = "Generates previews for certain links you send in chat.",
-                    alwaysAllowText = "Always allow",
-                    notNowText = "Not now",
-                    neverText = "Never",
-                    yesText = "Yes",
-                    noText = "No",
                     showsNeverButton = true,
                     onAlwaysAllowClick = {},
                     onNotNowClick = {},

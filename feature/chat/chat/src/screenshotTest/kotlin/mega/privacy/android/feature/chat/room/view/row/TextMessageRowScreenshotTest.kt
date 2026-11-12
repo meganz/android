@@ -78,22 +78,29 @@ class TextMessageRowScreenshotTest {
         )
     }
 
+    @PreviewTest
+    @CombinedThemePreviews
     @Composable
-    private fun RichLinkPrompt(showsNeverButton: Boolean) {
+    fun TextMessageRowMineWithRichLinkPromptNeverConfirmation() {
+        Row(
+            isMine = true,
+            text = "https://mega.io",
+            links = listOf("https://mega.io"),
+            isEdited = false,
+            richLinkPrompt = {
+                RichLinkPrompt(showsNeverButton = true, showsNeverConfirmation = true)
+            },
+        )
+    }
+
+    @Composable
+    private fun RichLinkPrompt(showsNeverButton: Boolean, showsNeverConfirmation: Boolean = false) {
         EnableRichLinkPrompt(
-            title = "Enable sent link previews",
-            description = "Generates previews for certain links you send in chat, when " +
-                    "available. Note that retrieving these previews isn’t protected by " +
-                    "zero-knowledge encryption.",
-            alwaysAllowText = "Always allow",
-            notNowText = "Not now",
-            neverText = "Never",
-            yesText = "Yes",
-            noText = "No",
             showsNeverButton = showsNeverButton,
             onAlwaysAllowClick = {},
             onNotNowClick = {},
             onNeverClick = {},
+            initialShowsNeverConfirmation = showsNeverConfirmation,
         )
     }
 
