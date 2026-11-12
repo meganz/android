@@ -72,7 +72,7 @@ class SaveVideoPlaybackInfoUseCaseTest {
     }
 
     @Test
-    fun `test that invoke drops the item when it is played to the last 3 seconds`() = runTest {
+    fun `test that invoke drops the item when it is played within the near-completion threshold`() = runTest {
         val info = playbackInfo(currentPosition = 199_000)
 
         underTest(info)
@@ -80,6 +80,25 @@ class SaveVideoPlaybackInfoUseCaseTest {
         verify(mediaPlayerRepository).deletePlaybackInformation(mediaId)
         verify(removeRecentlyUsedItemUseCase).invoke(mediaId)
         verify(mediaPlayerRepository, never()).updatePlaybackInformation(any())
+        verify(persistVideoPlaybackInfoUseCase).invoke(info)
+    }
+
+    @Test
+    fun `test that invoke keeps the item when 2500 ms of playback are left`() = runTest {
+        // Literal on purpose, not derived from the threshold.
+        val info = playbackInfo(currentPosition = 197_500)
+
+        underTest(info)
+
+        verify(mediaPlayerRepository).updatePlaybackInformation(
+            PlaybackInformation(
+                mediaId = mediaId,
+                totalDuration = 200_000,
+                currentPosition = 197_500,
+            )
+        )
+        verify(mediaPlayerRepository, never()).deletePlaybackInformation(any())
+        verifyNoInteractions(removeRecentlyUsedItemUseCase)
         verify(persistVideoPlaybackInfoUseCase).invoke(info)
     }
 

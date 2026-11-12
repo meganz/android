@@ -32,9 +32,8 @@ class TrackAudioPlaybackInfoUseCase @Inject constructor(
                 // Start update the playback information when the audio position is more than 15 seconds
                 it.currentPosition > CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS
             }.collect {
-                // When the audio is playing until last 3 seconds, remove playback information
-                // and drop it from the Continue Where Left Off index so it is not surfaced
-                // back to the user as resumable.
+                // Within the near-completion threshold the item counts as played through: drop
+                // the position and the carousel entry so it is not surfaced as resumable.
                 if (it.totalDuration - it.currentPosition < CWLO_NEAR_COMPLETION_THRESHOLD_MS) {
                     mediaPlayerRepository.deleteMediaPlaybackInfo(it.mediaHandle)
                     removeRecentlyUsedItemUseCase(it.mediaHandle)
