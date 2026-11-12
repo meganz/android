@@ -83,6 +83,15 @@ internal class ExternalVideoContentHandlerTest {
     }
 
     @Test
+    fun `test that navOptions removes an earlier video player and everything above it`() {
+        val popUpTo = underTest.navOptions.popUpTo
+
+        assertThat(popUpTo?.routeClass).isEqualTo(ExternalVideoPlayerNavKey::class)
+        assertThat(popUpTo?.inclusive).isTrue()
+        assertThat(popUpTo?.firstOccurrence).isTrue()
+    }
+
+    @Test
     fun `test that getNavKeys returns the player for the uri that the other app sent`() = runTest {
         whenever(getFileNameFromStringUriUseCase(CONTENT_URI)).thenReturn("clip.mp4")
 

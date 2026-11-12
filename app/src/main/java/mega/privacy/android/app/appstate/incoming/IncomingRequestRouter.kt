@@ -99,8 +99,10 @@ class IncomingRequestRouter @Inject constructor(
             ?: return IncomingRequestResult.Rejected(RejectReason.UnsupportedType)
         return externalContentHandlers
             .filter { it.canHandle(mimeType) }
-            .firstNotNullOfOrNull { it.getNavKeys(uri, mimeType) }
-            ?.let { IncomingRequestResult.ExternalContent(it) }
+            .firstNotNullOfOrNull { handler ->
+                handler.getNavKeys(uri, mimeType)
+                    ?.let { IncomingRequestResult.ExternalContent(it, handler.navOptions) }
+            }
             ?: IncomingRequestResult.Rejected(RejectReason.UnsupportedType)
     }
 

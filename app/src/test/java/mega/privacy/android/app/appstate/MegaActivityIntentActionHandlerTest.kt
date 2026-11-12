@@ -33,6 +33,7 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.network.GetCurrentConnectivityStateUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLocationUseCase
 import mega.privacy.android.navigation.ACTION_PENDING_DEEP_LINK
+import mega.privacy.android.navigation.contract.navOptions
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
@@ -438,6 +439,22 @@ class MegaActivityIntentActionHandlerTest {
             verify(navigationEventQueue).emit(navKeys)
             verify(intent).action = null
             verify(intent).data = null
+        }
+
+    @Test
+    fun `test that handleAction emits the external content with the nav options of the result`() =
+        runTest {
+            val intent = mockIntent(Intent.ACTION_VIEW)
+            val request = IncomingRequest.ExternalContent("content://x/1", "application/pdf")
+            val navKeys = listOf(pdfNavKey)
+            val navOptions = navOptions { launchSingleTop = true }
+            whenever(incomingRequestRouter.fromIntent(intent)).thenReturn(request)
+            whenever(incomingRequestRouter.resolve(request))
+                .thenReturn(IncomingRequestResult.ExternalContent(navKeys, navOptions))
+
+            underTest.handleAction(intent, {})
+
+            verify(navigationEventQueue).emit(navKeys = navKeys, navOptions = navOptions)
         }
 
     @Test

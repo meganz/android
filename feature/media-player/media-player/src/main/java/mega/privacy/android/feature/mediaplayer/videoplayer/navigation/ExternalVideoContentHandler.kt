@@ -5,6 +5,7 @@ import android.webkit.MimeTypeMap
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.domain.usecase.transfers.GetFileNameFromStringUriUseCase
 import mega.privacy.android.navigation.contract.externalcontent.ExternalContentHandler
+import mega.privacy.android.navigation.contract.navOptions
 import mega.privacy.android.navigation.destination.ExternalVideoPlayerNavKey
 import javax.inject.Inject
 
@@ -18,6 +19,18 @@ import javax.inject.Inject
 internal class ExternalVideoContentHandler @Inject constructor(
     private val getFileNameFromStringUriUseCase: GetFileNameFromStringUriUseCase,
 ) : ExternalContentHandler {
+
+    /**
+     * A new video replaces the player of an earlier one, and everything above that player. All
+     * video player screens share one player, so a player screen under the new one would pause or
+     * hide the new video.
+     */
+    override val navOptions = navOptions {
+        popUpTo<ExternalVideoPlayerNavKey> {
+            inclusive = true
+            firstOccurrence = true
+        }
+    }
 
     override fun canHandle(mimeType: String): Boolean = mimeType in VIDEO_MIME_TYPES
 

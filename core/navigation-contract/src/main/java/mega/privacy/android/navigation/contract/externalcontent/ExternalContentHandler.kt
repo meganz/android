@@ -2,6 +2,7 @@ package mega.privacy.android.navigation.contract.externalcontent
 
 import android.net.Uri
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.navigation.contract.NavOptions
 
 /**
  * Opens content that another app sends with [android.content.Intent.ACTION_VIEW], for example a
@@ -20,6 +21,11 @@ interface ExternalContentHandler {
      * Priority of this handler. Lower values are tried first.
      */
     val priority: Int get() = 10
+
+    /**
+     * Options for the navigation to the destinations of [getNavKeys], or null for none.
+     */
+    val navOptions: NavOptions? get() = null
 
     /**
      * @param mimeType the normalized MIME type of the content, for example "application/pdf"

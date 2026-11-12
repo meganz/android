@@ -199,7 +199,7 @@ internal class VideoPlayQueueBuilderTest {
         }
         val defaultItem = mock<MediaItem>()
         val defaultNodeItem = mock<MediaItem>()
-        whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull()))
+        whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull(), any()))
             .thenReturn(defaultItem)
         whenever(videoNodeToMediaItemMapper(any<TypedVideoNode>(), any<Uri>()))
             .thenReturn(defaultNodeItem)
@@ -319,7 +319,7 @@ internal class VideoPlayQueueBuilderTest {
     @Test
     fun `test that invoke emits the tapped video on its own first`() = runTest {
         val firstItem = mock<MediaItem>()
-        whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull()))
+        whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull(), any()))
             .thenReturn(firstItem)
 
         underTest(launchSource()).test {
@@ -329,6 +329,42 @@ internal class VideoPlayQueueBuilderTest {
             assertThat(emitted.currentIndex).isEqualTo(0)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `test that invoke gives the tapped video its handle as the media id`() = runTest {
+        underTest(launchSource(isPlaylist = false)).test {
+            awaitItem()
+            awaitComplete()
+        }
+
+        verify(videoNodeToMediaItemMapper)
+            .invoke(eq(TAPPED_HANDLE), any(), anyOrNull(), eq(TAPPED_HANDLE.toString()))
+    }
+
+    @Test
+    fun `test that invoke gives videos from other apps different media ids`() = runTest {
+        val firstUri = mock<Uri> { on { toString() }.thenReturn(FIRST_EXTERNAL_URI) }
+        val secondUri = mock<Uri> { on { toString() }.thenReturn(SECOND_EXTERNAL_URI) }
+
+        listOf(firstUri, secondUri).forEach { uri ->
+            underTest(
+                launchSource(
+                    contentUri = uri,
+                    handle = 0L,
+                    sourceType = VideoPlayerLaunchSourceType.External,
+                    isPlaylist = false,
+                )
+            ).test {
+                awaitItem()
+                awaitComplete()
+            }
+        }
+
+        verify(videoNodeToMediaItemMapper)
+            .invoke(eq(0L), eq(firstUri), anyOrNull(), eq("external:$FIRST_EXTERNAL_URI"))
+        verify(videoNodeToMediaItemMapper)
+            .invoke(eq(0L), eq(secondUri), anyOrNull(), eq("external:$SECOND_EXTERNAL_URI"))
     }
 
     @Test
@@ -464,7 +500,7 @@ internal class VideoPlayQueueBuilderTest {
     @Test
     fun `test that the full queue keeps the item the tapped video started on`() = runTest {
         val firstItem = mock<MediaItem>()
-        whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull()))
+        whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull(), any()))
             .thenReturn(firstItem)
         val nodes = listOf(videoNode(1L), videoNode(TAPPED_HANDLE), videoNode(3L))
         whenever(getVideoNodesUseCase(any())).thenReturn(nodes)
@@ -492,7 +528,7 @@ internal class VideoPlayQueueBuilderTest {
     fun `test that the full queue puts the tapped video first when it is not among the siblings`() =
         runTest {
             val firstItem = mock<MediaItem>()
-            whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull()))
+            whenever(videoNodeToMediaItemMapper(any<Long>(), any<Uri>(), anyOrNull(), any()))
                 .thenReturn(firstItem)
             val nodes = listOf(videoNode(1L), videoNode(3L))
             whenever(getVideoNodesUseCase(any())).thenReturn(nodes)
@@ -683,9 +719,9 @@ internal class VideoPlayQueueBuilderTest {
             whenever(getOfflineNodesByParentIdUseCase(OFFLINE_PARENT_ID, null)).thenReturn(
                 listOf(offlineNode(TAPPED_HANDLE), offlineNode(OFFLINE_SIBLING_HANDLE))
             )
-            whenever(videoNodeToMediaItemMapper(eq(TAPPED_HANDLE), any<Uri>(), anyOrNull()))
+            whenever(videoNodeToMediaItemMapper(eq(TAPPED_HANDLE), any<Uri>(), anyOrNull(), any()))
                 .thenReturn(tapped)
-            whenever(videoNodeToMediaItemMapper(eq(OFFLINE_SIBLING_HANDLE), any<Uri>(), anyOrNull()))
+            whenever(videoNodeToMediaItemMapper(eq(OFFLINE_SIBLING_HANDLE), any<Uri>(), anyOrNull(), any()))
                 .thenReturn(sibling)
 
             Mockito.mockStatic(Uri::class.java).use {
@@ -747,9 +783,9 @@ internal class VideoPlayQueueBuilderTest {
 
         val tapped = mock<MediaItem>()
         val sibling = mock<MediaItem>()
-        whenever(videoNodeToMediaItemMapper(eq(ZIP_TAPPED_HANDLE), any<Uri>(), anyOrNull()))
+        whenever(videoNodeToMediaItemMapper(eq(ZIP_TAPPED_HANDLE), any<Uri>(), anyOrNull(), any()))
             .thenReturn(tapped)
-        whenever(videoNodeToMediaItemMapper(eq(ZIP_SIBLING_HANDLE), any<Uri>(), anyOrNull()))
+        whenever(videoNodeToMediaItemMapper(eq(ZIP_SIBLING_HANDLE), any<Uri>(), anyOrNull(), any()))
             .thenReturn(sibling)
 
         Mockito.mockStatic(Uri::class.java).use {
@@ -927,6 +963,8 @@ internal class VideoPlayQueueBuilderTest {
         const val ROOT_HANDLE = 99L
         const val OFFLINE_PARENT_ID = 42
         const val OFFLINE_SIBLING_HANDLE = 5L
+        const val FIRST_EXTERNAL_URI = "content://provider/first.mp4"
+        const val SECOND_EXTERNAL_URI = "content://provider/second.mp4"
 
         /** A zip entry's id is its file name's hash, which is what the builder keys it on. */
         val ZIP_TAPPED_HANDLE = "a.mp4".hashCode().toLong()

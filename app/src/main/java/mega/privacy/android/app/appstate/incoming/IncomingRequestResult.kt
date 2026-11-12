@@ -1,6 +1,7 @@
 package mega.privacy.android.app.appstate.incoming
 
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.navigation.contract.NavOptions
 
 /**
  * Result of resolving an [IncomingRequest].
@@ -16,8 +17,13 @@ sealed interface IncomingRequestResult {
 
     /**
      * The request is external content, and [navKeys] show it.
+     *
+     * @property navOptions the options of the navigation to [navKeys], or null for none
      */
-    data class ExternalContent(val navKeys: List<NavKey>) : IncomingRequestResult
+    data class ExternalContent(
+        val navKeys: List<NavKey>,
+        val navOptions: NavOptions? = null,
+    ) : IncomingRequestResult
 
     /**
      * The request is external content that must not or cannot be opened.

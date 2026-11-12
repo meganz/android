@@ -7,6 +7,8 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -229,6 +231,31 @@ internal class ExternalVideoPlayerViewModelTest {
         assertThat(state.saveEvent).isEqualTo(consumed())
         verifyNoInteractions(snackbarEventQueue)
     }
+
+    @Test
+    fun `test that onSaveToMegaClick waits for the cancelled copy before it copies again`() =
+        runTest {
+            val cancelledCopyEnd = CompletableDeferred<Unit>()
+            whenever(copyExternalContentToCacheUseCase(UriPath(CONTENT_URI), FILE_NAME))
+                .doSuspendableAnswer {
+                    // The real copy does not stop at once when it is cancelled.
+                    withContext(NonCancellable) { cancelledCopyEnd.await() }
+                    null
+                }
+            initViewModel()
+            underTest.onSaveToMegaClick()
+            advanceUntilIdle()
+            underTest.onCancelSave()
+            advanceUntilIdle()
+
+            underTest.onSaveToMegaClick()
+            advanceUntilIdle()
+            verify(copyExternalContentToCacheUseCase, times(1)).invoke(any(), any())
+
+            cancelledCopyEnd.complete(Unit)
+            advanceUntilIdle()
+            verify(copyExternalContentToCacheUseCase, times(2)).invoke(any(), any())
+        }
 
     @Test
     fun `test that onSaveEventConsumed consumes the save event`() = runTest {

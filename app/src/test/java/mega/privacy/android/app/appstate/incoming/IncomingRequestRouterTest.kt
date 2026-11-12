@@ -13,6 +13,7 @@ import mega.privacy.android.domain.usecase.file.IsUriInAppPrivateStorageUseCase
 import mega.privacy.android.domain.usecase.link.GetDecodedUrlRegexPatternTypeUseCase
 import mega.privacy.android.navigation.ACTION_PENDING_DEEP_LINK
 import mega.privacy.android.navigation.contract.externalcontent.ExternalContentHandler
+import mega.privacy.android.navigation.contract.navOptions
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -212,6 +213,24 @@ class IncomingRequestRouterTest {
             )
 
             assertThat(result).isEqualTo(IncomingRequestResult.ExternalContent(navKeys))
+        }
+
+    @Test
+    fun `test that resolve returns the nav options of the handler that opens the content`() =
+        runTest {
+            val navKeys = listOf(mock<NavKey>())
+            val navOptions = navOptions { launchSingleTop = true }
+            stubMimeType("application/pdf")
+            whenever(firstHandler.canHandle("application/pdf")).thenReturn(true)
+            whenever(firstHandler.getNavKeys(contentUri, "application/pdf")).thenReturn(navKeys)
+            whenever(firstHandler.navOptions).thenReturn(navOptions)
+
+            val result = underTest.resolve(
+                IncomingRequest.ExternalContent(contentUriString, "application/pdf")
+            )
+
+            assertThat(result)
+                .isEqualTo(IncomingRequestResult.ExternalContent(navKeys, navOptions))
         }
 
     @Test

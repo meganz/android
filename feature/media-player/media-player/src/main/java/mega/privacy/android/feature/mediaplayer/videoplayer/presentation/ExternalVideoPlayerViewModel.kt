@@ -103,8 +103,12 @@ internal class ExternalVideoPlayerViewModel @AssistedInject constructor(
      */
     fun onSaveToMegaClick() {
         if (saveJob?.isActive == true) return
+        val cancelledJob = saveJob
         saveJob = viewModelScope.launch {
             _uiState.update { it.copy(isPreparingSave = true) }
+            // A cancelled copy continues until its next cancellation check. The new copy must
+            // wait for it, so that two copies of a large video are not written at the same time.
+            cancelledJob?.join()
             runCatching {
                 val copy = getOrCreateCopy()
                     ?: throw IllegalStateException("The copy of the external video is missing")

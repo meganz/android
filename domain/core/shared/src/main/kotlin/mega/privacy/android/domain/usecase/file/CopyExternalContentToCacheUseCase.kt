@@ -1,6 +1,7 @@
 package mega.privacy.android.domain.usecase.file
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.qualifier.IoDispatcher
@@ -44,8 +45,22 @@ class CopyExternalContentToCacheUseCase @Inject constructor(
         val folder = cacheRepository.getCacheFolder("$EXTERNAL_CONTENT_FOLDER/${UUID.randomUUID()}")
             ?: return null
         val target = File(folder, fileName.toSafeFileName())
-        fileSystemRepository.copyContentUriToFile(uriPath, target)
-        return withContext(ioDispatcher) { target.takeIf { it.exists() } }
+        val copy = try {
+            fileSystemRepository.copyContentUriToFile(uriPath, target)
+            withContext(ioDispatcher) { target.takeIf { it.exists() } }
+        } catch (e: Throwable) {
+            // A cancelled or failed copy can leave part of the file. The caller does not get the
+            // folder in that case, so the folder must be deleted here.
+            withContext(NonCancellable) { deleteFolder(folder) }
+            throw e
+        }
+        if (copy == null) deleteFolder(folder)
+        return copy
+    }
+
+    // A failure to delete must not hide the result or the original error of the copy.
+    private suspend fun deleteFolder(folder: File) {
+        runCatching { fileSystemRepository.deleteFolderAndItsFiles(folder.path) }
     }
 
     private suspend fun deleteStaleCopies(root: File) {

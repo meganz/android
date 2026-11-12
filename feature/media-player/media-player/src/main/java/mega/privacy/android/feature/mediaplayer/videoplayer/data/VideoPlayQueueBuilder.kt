@@ -123,6 +123,14 @@ class VideoPlayQueueBuilder @Inject constructor(
             handle = source.handle,
             uri = contentUri,
             displayName = source.fileName,
+            mediaId = if (source.sourceType == VideoPlayerLaunchSourceType.External) {
+                // Every video from another app has the same placeholder handle, so the handle
+                // cannot tell two of them apart. The player keeps the current item when the media
+                // id does not change, and then a second video would play the first one.
+                "$EXTERNAL_MEDIA_ID_PREFIX$contentUri"
+            } else {
+                source.handle.toString()
+            },
         )
         emit(VideoPlayQueue(mediaItems = listOf(firstItem), currentIndex = 0))
 
@@ -516,5 +524,11 @@ class VideoPlayQueueBuilder @Inject constructor(
          * nodes one at a time takes minutes, and this keeps the I/O from going the other way.
          */
         const val URI_RESOLUTION_CONCURRENCY = 16
+
+        /**
+         * Starts the media id of a video from another app, so that the id cannot be the same as
+         * the handle of a MEGA node.
+         */
+        const val EXTERNAL_MEDIA_ID_PREFIX = "external:"
     }
 }

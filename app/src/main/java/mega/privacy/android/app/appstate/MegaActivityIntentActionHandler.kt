@@ -311,7 +311,10 @@ class MegaActivityIntentActionHandler @Inject constructor(
                 navigationEventQueue.emit(DeepLinksDialogNavKey(result.url))
 
             is IncomingRequestResult.ExternalContent ->
-                navigationEventQueue.emit(result.navKeys)
+                navigationEventQueue.emit(
+                    navKeys = result.navKeys,
+                    navOptions = result.navOptions,
+                )
 
             is IncomingRequestResult.Rejected -> snackbarEventQueue.queueMessage(
                 when (result.reason) {

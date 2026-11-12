@@ -17,6 +17,7 @@ import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.ExternalVideoPlayerNavKey
 import mega.privacy.android.navigation.destination.LoginNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
+import mega.privacy.android.navigation.destination.contentKey
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -30,7 +31,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 internal fun EntryProviderScope<NavKey>.externalVideoPlayerScreen(
     navigationHandler: NavigationHandler,
 ) {
-    entry<ExternalVideoPlayerNavKey> { key ->
+    entry<ExternalVideoPlayerNavKey>(clazzContentKey = ExternalVideoPlayerNavKey::contentKey) { key ->
         val activity = LocalActivity.current
         val context = LocalContext.current
         val viewModel =
@@ -56,6 +57,8 @@ internal fun EntryProviderScope<NavKey>.externalVideoPlayerScreen(
         if (uiState.isPreparingSave) {
             BasicSpinnerDialog(
                 contentText = stringResource(sharedR.string.video_editor_preparing_dialog_title),
+                // The copy of a large video can take a long time, so Back must stop it.
+                dismissOnBackPress = true,
                 onDismiss = viewModel::onCancelSave,
             )
         }

@@ -21,6 +21,13 @@ internal class VideoNodeToMediaItemMapperTest {
     }
 
     @Test
+    fun `test that invoke puts the given media id in place of the handle`() {
+        val result = underTest(handle = TEST_HANDLE, uri = mock<Uri>(), mediaId = TEST_MEDIA_ID)
+
+        assertThat(result.mediaId).isEqualTo(TEST_MEDIA_ID)
+    }
+
+    @Test
     fun `test that invoke puts the file name in the display title`() {
         val result = underTest(handle = TEST_HANDLE, uri = mock<Uri>(), displayName = TEST_NAME)
 
@@ -62,5 +69,6 @@ internal class VideoNodeToMediaItemMapperTest {
     private companion object {
         const val TEST_HANDLE = 123456L
         const val TEST_NAME = "video.mp4"
+        const val TEST_MEDIA_ID = "external:content://provider/video"
     }
 }

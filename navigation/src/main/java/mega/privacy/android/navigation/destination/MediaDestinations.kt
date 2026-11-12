@@ -125,3 +125,14 @@ data class ExternalVideoPlayerNavKey(
 ) : NoSessionNavKey.Optional {
     override fun toString() = "ExternalVideoPlayerNavKey(mimeType=$mimeType)"
 }
+
+/**
+ * Identifies the content of an [ExternalVideoPlayerNavKey] destination: its view model store and
+ * its saved state.
+ *
+ * Navigation 3 uses the `toString()` of the key when no content key is given, and that string
+ * does not contain the uri, so that the uri is not written to a log. Without this key, two videos
+ * with the same MIME type share one view model store, and a second video opens the player of the
+ * first one.
+ */
+fun ExternalVideoPlayerNavKey.contentKey(): String = "ExternalVideoPlayerNavKey|$contentUri"

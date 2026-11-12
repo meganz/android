@@ -44,6 +44,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
@@ -75,6 +76,7 @@ import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.URLDecoder
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -612,10 +614,10 @@ internal class FileFacade @Inject constructor(
         }
     }
 
-    private fun copyFile(sourceFile: DocumentFile, targetFile: File) {
+    private suspend fun copyFile(sourceFile: DocumentFile, targetFile: File) {
         context.contentResolver.openInputStream(sourceFile.uri)?.use { inputStream ->
             targetFile.outputStream().use { output ->
-                inputStream.copyTo(output)
+                inputStream.copyToCancellable(output)
             }
             (sourceFile.lastModified().takeIf { it > 0 }
                 ?: getLastModifiedFromContentResolver(sourceFile.uri)).let { lastModified ->
@@ -623,6 +625,19 @@ internal class FileFacade @Inject constructor(
                     targetFile.setLastModified(lastModified)
                 }
             }
+        }
+    }
+
+    // copyTo() does not stop when the coroutine is cancelled, so a cancelled copy of a large
+    // file continues to write until the end of the file.
+    private suspend fun InputStream.copyToCancellable(output: OutputStream) {
+        val context = currentCoroutineContext()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var count = read(buffer)
+        while (count >= 0) {
+            context.ensureActive()
+            output.write(buffer, 0, count)
+            count = read(buffer)
         }
     }
 
