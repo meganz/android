@@ -383,9 +383,8 @@ class AlbumContentViewModel @AssistedInject constructor(
     }
 
     /**
-     * Reads one page from [offset]. It reads the next page at once only when a page adds no
-     * visible photo (all SVG files or hidden photos), because the screen asks for more photos
-     * only when it shows new photos.
+     * Reads one page from [offset]. It reads the next page at once only when all photos of a page
+     * are hidden, because the screen asks for more photos only when it shows new photos.
      */
     private suspend fun loadSystemAlbumPages(
         album: SystemAlbum,
@@ -619,6 +618,8 @@ class AlbumContentViewModel @AssistedInject constructor(
                 albumType = albumType.orEmpty(),
                 sortType = legacyPhotosSortMapper(_state.value.albumSortConfiguration.sortDirection).name,
                 title = albumTitle,
+                anchorIndex = _state.value.photos.indexOfFirst { it.id == photo.id }.coerceAtLeast(0),
+                totalCount = _state.value.photos.size,
             )
 
             _state.update { it.copy(previewAlbumContentEvent = triggered(args)) }

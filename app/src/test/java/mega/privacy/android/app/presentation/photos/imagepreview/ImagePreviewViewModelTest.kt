@@ -2,6 +2,12 @@
 
 package mega.privacy.android.app.presentation.photos.imagepreview
 
+import mega.privacy.android.domain.entity.media.SystemAlbum
+import mega.privacy.android.domain.entity.media.MediaTimelineFilter
+import mega.privacy.android.app.presentation.photos.albums.model.AlbumType
+import mega.privacy.android.app.presentation.imagepreview.fetcher.AlbumContentImageNodeFetcher
+import mega.privacy.android.feature.photos.presentation.albums.model.GifSystemAlbum
+import mega.privacy.android.feature.photos.presentation.albums.model.FavouriteSystemAlbum
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
@@ -169,6 +175,7 @@ class ImagePreviewViewModelTest {
     private val setVideoEditorTooltipShownUseCase: SetVideoEditorTooltipShownUseCase = mock()
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase = mock()
     private val timelineImagePreviewManager: TimelineImagePreviewManager = mock()
+    private var systemAlbums: Set<SystemAlbum> = emptySet()
 
     private val accountLevelDetail = mock<AccountLevelDetail> {
         on { accountType }.thenReturn(AccountType.PRO_III)
@@ -179,6 +186,7 @@ class ImagePreviewViewModelTest {
 
     @BeforeEach
     fun setup() {
+        systemAlbums = emptySet()
         wheneverBlocking { monitorShowHiddenItemsUseCase() }.thenReturn(flowOf(false))
         wheneverBlocking { monitorAccountDetailUseCase() }.thenReturn(flowOf(accountDetail))
         wheneverBlocking { isHiddenNodesOnboardedUseCase() }.thenReturn(false)
@@ -273,6 +281,7 @@ class ImagePreviewViewModelTest {
             setVideoEditorTooltipShownUseCase = setVideoEditorTooltipShownUseCase,
             monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
             timelineImagePreviewManager = timelineImagePreviewManager,
+            systemAlbums = systemAlbums,
             context = mock(),
         )
     }
@@ -1468,6 +1477,103 @@ class ImagePreviewViewModelTest {
                 any(),
             )
         }
+
+    @Test
+    fun `test that a GIF album loads the album ordering instead of the full image node list`() =
+        runTest {
+            val gifAlbum = stubSystemAlbumSession<GifSystemAlbum>(AlbumType.Gif)
+            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
+            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
+            whenever(timelineImagePreviewManager.initializeAlbum(any(), any())).thenReturn(5)
+            initViewModel()
+
+            advanceUntilIdle()
+
+            verify(timelineImagePreviewManager).initializeAlbum(
+                eq(gifAlbum.mediaTimelineFilter.copy(sensitivity = MediaTimelineFilter.Sensitivity.ShowAll)),
+                eq(SortOrder.ORDER_MODIFICATION_DESC),
+            )
+            assertThat(underTest.state.value.totalImageCount).isEqualTo(5)
+        }
+
+    @Test
+    fun `test that a system album hides sensitive photos for a paid account that hides them`() =
+        runTest {
+            val gifAlbum = stubSystemAlbumSession<GifSystemAlbum>(AlbumType.Gif)
+            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
+            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(true))
+            whenever(timelineImagePreviewManager.initializeAlbum(any(), any())).thenReturn(5)
+            initViewModel()
+
+            advanceUntilIdle()
+
+            verify(timelineImagePreviewManager).initializeAlbum(
+                eq(gifAlbum.mediaTimelineFilter.copy(sensitivity = MediaTimelineFilter.Sensitivity.HideSensitive)),
+                any(),
+            )
+        }
+
+    @Test
+    fun `test that favouriteNode removes the photo from the Favourites album when it was a favourite`() =
+        runTest {
+            stubSystemAlbumSession<FavouriteSystemAlbum>(AlbumType.Favourite)
+            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
+            whenever(timelineImagePreviewManager.initializeAlbum(any(), any())).thenReturn(5)
+            val favouriteNode = mock<ImageNode> {
+                on { id }.thenReturn(NodeId(7L))
+                on { isFavourite }.thenReturn(true)
+            }
+            initViewModel()
+            advanceUntilIdle()
+
+            underTest.favouriteNode(favouriteNode)
+            advanceUntilIdle()
+
+            verify(removeFavouritesUseCase).invoke(listOf(NodeId(7L)))
+            verify(timelineImagePreviewManager).removeImageNode(NodeId(7L))
+        }
+
+    @Test
+    fun `test that a user album keeps the full image node list`() = runTest {
+        val bundle = mock<Bundle> {
+            on { getSerializable(AlbumContentImageNodeFetcher.ALBUM_TYPE) } doReturn AlbumType.Custom
+        }
+        whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
+            .thenReturn(ImagePreviewFetcherSource.ALBUM_CONTENT)
+        whenever(savedStateHandle.get<String>(FETCHER_PARAMS)).thenReturn("params")
+        whenever(largeBundleHolder.get("params")).thenReturn(bundle)
+        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
+        initViewModel()
+
+        advanceUntilIdle()
+
+        verify(timelineImagePreviewManager, never()).initializeAlbum(any(), any())
+    }
+
+    /**
+     * Puts the ViewModel on the paged system album path for [albumType].
+     */
+    private suspend inline fun <reified T : SystemAlbum> stubSystemAlbumSession(albumType: AlbumType): T {
+        val filter = MediaTimelineFilter(
+            granularity = MediaTimelineFilter.Granularity.Day,
+            category = MediaTimelineFilter.Category.All,
+            location = MediaTimelineFilter.Location.CloudDriveAndVault,
+            sensitivity = MediaTimelineFilter.Sensitivity.ShowAll,
+        )
+        val systemAlbum = mock<T> { on { mediaTimelineFilter } doReturn filter }
+        systemAlbums = setOf(systemAlbum)
+        val bundle = mock<Bundle> {
+            on { getSerializable(AlbumContentImageNodeFetcher.ALBUM_TYPE) } doReturn albumType
+            on { getString(AlbumContentImageNodeFetcher.ALBUM_SORT_TYPE) } doReturn "NEWEST"
+        }
+        whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
+            .thenReturn(ImagePreviewFetcherSource.ALBUM_CONTENT)
+        whenever(savedStateHandle.get<String>(FETCHER_PARAMS)).thenReturn("params")
+        whenever(largeBundleHolder.get("params")).thenReturn(bundle)
+        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
+        whenever(timelineImagePreviewManager.indexOfImageNode(0, NodeId(0L))).thenReturn(0)
+        return systemAlbum
+    }
 
     /**
      * Puts the ViewModel on the paginated timeline path with [params] readable as the fetcher bundle.

@@ -386,9 +386,12 @@ data class AlbumContentPreviewNavKey(
     val albumType: String,
     val sortType: String,
     val title: String,
+    val anchorIndex: Int = 0,
+    val totalCount: Int = 0,
 ) : NavKey {
     override fun toString() = "AlbumContentPreviewNavKey(albumId=$albumId, photoId=$photoId, " +
-            "albumType=$albumType, sortType=$sortType)"
+            "albumType=$albumType, sortType=$sortType, anchorIndex=$anchorIndex, " +
+            "totalCount=$totalCount)"
 }
 
 @Serializable

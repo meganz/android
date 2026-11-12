@@ -39,6 +39,7 @@ import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetc
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenuSource
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewState
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
+import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
@@ -52,6 +53,13 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.chat.ChatImageFile
 import mega.privacy.android.domain.entity.photos.FilterMediaType
 import mega.privacy.android.domain.entity.photos.Sort
+import mega.privacy.android.domain.entity.media.MediaTimelineFilter
+import mega.privacy.android.domain.entity.media.SystemAlbum
+import mega.privacy.android.app.presentation.photos.albums.model.AlbumType
+import mega.privacy.android.core.sharedcomponents.serializable
+import mega.privacy.android.feature.photos.presentation.albums.model.FavouriteSystemAlbum
+import mega.privacy.android.feature.photos.presentation.albums.model.GifSystemAlbum
+import mega.privacy.android.feature.photos.presentation.albums.model.RawSystemAlbum
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
@@ -147,6 +155,7 @@ class ImagePreviewViewModel @Inject constructor(
     private val setVideoEditorTooltipShownUseCase: SetVideoEditorTooltipShownUseCase,
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val timelineImagePreviewManager: TimelineImagePreviewManager,
+    private val systemAlbums: Set<@JvmSuppressWildcards SystemAlbum>,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -182,6 +191,10 @@ class ImagePreviewViewModel @Inject constructor(
 
     private var anchorImageNode: ImageNode? = null
     private var anchorPageIndex: Int = -1
+
+    private var pagedSystemAlbum: SystemAlbum? = null
+
+    private var pagedAlbumHidesSensitive: Boolean = false
 
     private val _state = MutableStateFlow(
         ImagePreviewState(
@@ -249,10 +262,25 @@ class ImagePreviewViewModel @Inject constructor(
     }
 
     private suspend fun handleInitFlow() {
-        if (isTimelinePaginationEnabled()) {
-            handlePaginatedTimelineFlow()
-        } else {
-            handleFullImageNodesFlow()
+        val systemAlbum = getSystemAlbumToPage()
+        when {
+            isTimelinePaginationEnabled() -> handlePaginatedTimelineFlow()
+            systemAlbum != null -> handlePaginatedAlbumFlow(systemAlbum)
+            else -> handleFullImageNodesFlow()
+        }
+    }
+
+    /**
+     * A system album (GIFs, RAW, Favourites) is paged, because the full list of a system album
+     * comes from a search of every media node of the account. A user album keeps the full list.
+     */
+    private suspend fun getSystemAlbumToPage(): SystemAlbum? {
+        if (imagePreviewFetcherSource != ImagePreviewFetcherSource.ALBUM_CONTENT) return null
+        return when (loadParams().serializable<AlbumType>(AlbumContentImageNodeFetcher.ALBUM_TYPE)) {
+            AlbumType.Gif -> systemAlbums.firstOrNull { it is GifSystemAlbum }
+            AlbumType.Raw -> systemAlbums.firstOrNull { it is RawSystemAlbum }
+            AlbumType.Favourite -> systemAlbums.firstOrNull { it is FavouriteSystemAlbum }
+            else -> null
         }
     }
 
@@ -356,6 +384,63 @@ class ImagePreviewViewModel @Inject constructor(
             knownTotal = currentImageNodeTotalCountValue,
         )
 
+        showPagedOrdering(
+            total = total,
+            accountType = accountType,
+            isBusinessAccountExpired = isBusinessAccountExpired,
+            isHiddenNodesOnboarded = isHiddenNodesOnboarded,
+        )
+    }
+
+    private suspend fun handlePaginatedAlbumFlow(systemAlbum: SystemAlbum) {
+        pagedSystemAlbum = systemAlbum
+        previewAnchor()
+        loadAlbumOrdering(systemAlbum)
+    }
+
+    private suspend fun loadAlbumOrdering(systemAlbum: SystemAlbum) {
+        val params = loadParams()
+        val showHiddenItems = monitorShowHiddenItemsUseCase().firstOrNull() ?: false
+        val hiddenNodesEnabled = monitorHiddenNodesEnabledUseCase().firstOrNull() ?: false
+        val accountType = monitorAccountDetailUseCase().firstOrNull()?.levelDetail?.accountType
+        val isBusinessAccountExpired = accountType?.isBusinessAccount == true &&
+                getBusinessStatusUseCase() == BusinessAccountStatus.Expired
+        val isHiddenNodesOnboarded = isHiddenNodesOnboardedUseCase()
+        // The album grid hides sensitive photos with these rules. The viewer must use the same
+        // rules, so that each index points at the same photo as in the grid.
+        pagedAlbumHidesSensitive = !(showHiddenItems && hiddenNodesEnabled) &&
+                accountType?.isPaid == true && !isBusinessAccountExpired
+
+        val total = timelineImagePreviewManager.initializeAlbum(
+            filter = systemAlbum.mediaTimelineFilter.copy(
+                sensitivity = if (pagedAlbumHidesSensitive) {
+                    MediaTimelineFilter.Sensitivity.HideSensitive
+                } else {
+                    MediaTimelineFilter.Sensitivity.ShowAll
+                }
+            ),
+            sortOrder = (params.readEnum<Sort>(AlbumContentImageNodeFetcher.ALBUM_SORT_TYPE)
+                ?: Sort.NEWEST).toSortOrder(),
+        )
+
+        showPagedOrdering(
+            total = total,
+            accountType = accountType,
+            isBusinessAccountExpired = isBusinessAccountExpired,
+            isHiddenNodesOnboarded = isHiddenNodesOnboarded,
+        )
+    }
+
+    /**
+     * Shows the paged ordering: the total count switches the pager into paginated mode, then the
+     * pager is positioned on the anchor, with the index corrected if the tapped node moved.
+     */
+    private suspend fun showPagedOrdering(
+        total: Int,
+        accountType: AccountType?,
+        isBusinessAccountExpired: Boolean,
+        isHiddenNodesOnboarded: Boolean,
+    ) {
         _state.update { state ->
             state.copy(
                 isInitialized = true,
@@ -734,6 +819,24 @@ class ImagePreviewViewModel @Inject constructor(
             } else {
                 addFavouritesUseCase(listOf(imageNode.id))
             }
+            if (pagedSystemAlbum != null) updatePagedAlbumNode(imageNode)
+        }
+    }
+
+    /**
+     * A paged album does not monitor node updates, so the change of [imageNode] must be applied
+     * here: the Favourites album removes a node that is not a favourite any more, and the other
+     * albums show the new state of the node.
+     */
+    private suspend fun updatePagedAlbumNode(imageNode: ImageNode) {
+        if (pagedSystemAlbum is FavouriteSystemAlbum && imageNode.isFavourite) {
+            removeTimelineImageNode(imageNode.id)
+            return
+        }
+        val updatedNode = timelineImagePreviewManager.getImageNode(imageNode.id) ?: return
+        if (anchorImageNode?.id == updatedNode.id) anchorImageNode = updatedNode
+        if (_state.value.currentImageNode?.id == updatedNode.id) {
+            setCurrentImageNode(updatedNode)
         }
     }
 
@@ -1099,6 +1202,10 @@ class ImagePreviewViewModel @Inject constructor(
     fun hideNode(nodeId: NodeId) = viewModelScope.launch {
         runCatching {
             updateNodeSensitiveUseCase(nodeId = nodeId, isSensitive = true)
+        }.onSuccess {
+            if (pagedSystemAlbum != null && pagedAlbumHidesSensitive) {
+                removeTimelineImageNode(nodeId)
+            }
         }.onFailure {
             Timber.e(it)
         }
@@ -1126,12 +1233,16 @@ class ImagePreviewViewModel @Inject constructor(
             ImagePreviewFetcherSource.TIMELINE ->
                 timelineImagePreviewManager.getVideoHandlesInOrder()
 
-            // Album nodes load as one complete list (the fetcher contract has no paging),
-            // so imageNodes is the full album in browsing order.
+            // A paged system album keeps its ordering in the manager. A user album loads as one
+            // complete list, so imageNodes is the full album in browsing order.
             ImagePreviewFetcherSource.ALBUM_CONTENT ->
-                _state.value.imageNodes
-                    .filter { it.type is VideoFileTypeInfo }
-                    .map { it.id.longValue }
+                if (_state.value.isPaginated) {
+                    timelineImagePreviewManager.getVideoHandlesInOrder()
+                } else {
+                    _state.value.imageNodes
+                        .filter { it.type is VideoFileTypeInfo }
+                        .map { it.id.longValue }
+                }
 
             else -> null
         }?.takeIf { it.isNotEmpty() }

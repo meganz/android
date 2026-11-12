@@ -44,6 +44,8 @@ fun EntryProviderScope<NavKey>.legacyAlbumContentPreview(
                 imageSource = ImagePreviewFetcherSource.ALBUM_CONTENT,
                 menuOptionsSource = ImagePreviewMenuSource.ALBUM_CONTENT,
                 anchorImageNodeId = NodeId(args.photoId),
+                anchorImageNodeIndex = args.anchorIndex,
+                anchorImageNodeTotalCount = args.totalCount,
                 params = buildMap {
                     // Legacy convert string value to AlbumType
                     this[AlbumContentImageNodeFetcher.ALBUM_TYPE] =

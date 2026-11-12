@@ -1,14 +1,9 @@
 package mega.privacy.android.domain.usecase.media
 
-import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
-import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
-import mega.privacy.android.domain.entity.SvgFileTypeInfo
 import mega.privacy.android.domain.entity.media.MediaTimelineFilter
 import mega.privacy.android.domain.entity.media.SystemAlbum
-import mega.privacy.android.domain.entity.photos.Photo
 import mega.privacy.android.domain.entity.photos.PhotosPage
 import mega.privacy.android.domain.repository.PhotosRepository
 import org.junit.jupiter.api.BeforeAll
@@ -69,26 +64,5 @@ class GetSystemAlbumPhotosPageUseCaseTest {
             maxElements = 500,
             offset = 500L,
         )
-    }
-
-    @Test
-    fun `test that invoke removes svg photos and keeps the node count`() = runTest {
-        val image = photo(StaticImageFileTypeInfo(mimeType = "image/gif", extension = "gif"))
-        val svg = photo(SvgFileTypeInfo(mimeType = "image/svg+xml", extension = "svg"))
-        whenever(photosRepository.listPhotosByPage(any(), any(), any(), any())) doReturn
-                PhotosPage(photos = listOf(image, svg), nodeCount = 3, hasMore = true)
-
-        val actual = underTest(
-            systemAlbum = systemAlbum,
-            order = SortOrder.ORDER_MODIFICATION_DESC,
-            offset = 0L,
-            pageSize = 3,
-        )
-
-        assertThat(actual).isEqualTo(PhotosPage(photos = listOf(image), nodeCount = 3, hasMore = true))
-    }
-
-    private fun photo(fileType: FileTypeInfo): Photo.Image = mock {
-        on { fileTypeInfo } doReturn fileType
     }
 }

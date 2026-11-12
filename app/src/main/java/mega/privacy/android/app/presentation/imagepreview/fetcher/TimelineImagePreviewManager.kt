@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.media.MediaTimelineFilter
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
@@ -14,6 +15,7 @@ import mega.privacy.android.domain.entity.photos.FilterMediaType
 import mega.privacy.android.domain.entity.photos.ImageNodeInfo
 import mega.privacy.android.domain.entity.photos.Sort
 import mega.privacy.android.domain.qualifier.IoDispatcher
+import mega.privacy.android.domain.usecase.GetFileTypeInfoByNameUseCase
 import mega.privacy.android.domain.usecase.GetImageNodeByIdUseCase
 import mega.privacy.android.domain.usecase.photos.GetMediaTimelineSectionsUseCase
 import mega.privacy.android.domain.usecase.photos.ListTimelineImageNodeInfoByOffsetUseCase
@@ -27,12 +29,15 @@ import kotlin.time.Duration.Companion.seconds
  * the node at any global index — paging a lightweight id list on demand — or by id for the tapped
  * anchor. Index-based resolution suspends until [initialize] completes, so callers can query it as
  * soon as the pager renders. A fresh instance per viewer session.
+ *
+ * A system album (GIFs, RAW, Favourites) uses [initializeAlbum] instead of [initialize].
  */
 class TimelineImagePreviewManager @Inject constructor(
     private val getMediaTimelineSectionsUseCase: GetMediaTimelineSectionsUseCase,
     private val listTimelineImageNodeInfoByOffsetUseCase: ListTimelineImageNodeInfoByOffsetUseCase,
     private val getImageNodeByIdUseCase: GetImageNodeByIdUseCase,
     private val timelineMediaFilterBuilder: TimelineMediaFilterBuilder,
+    private val getFileTypeInfoByNameUseCase: GetFileTypeInfoByNameUseCase,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
     // All session fields are written in initialize() before ready.complete() and only read
@@ -44,6 +49,7 @@ class TimelineImagePreviewManager @Inject constructor(
     private var order: SortOrder = SortOrder.ORDER_MODIFICATION_DESC
     private var total: Int = 0
     private val loadedInfos = mutableMapOf<Int, ImageNodeInfo>()
+    private var albumVideoHandles: List<Long>? = null
     private val mutex = Mutex()
     private val ready = CompletableDeferred<Unit>()
 
@@ -80,6 +86,48 @@ class TimelineImagePreviewManager @Inject constructor(
         } finally {
             // Completed even on failure so awaiting callers fall through to their
             // empty/null fallbacks instead of suspending forever.
+            ready.complete(Unit)
+        }
+    }
+
+    /**
+     * Loads the complete ordering of a system album, such as GIFs, RAW or Favourites, with one
+     * query of lightweight node references. The album grid shows the same nodes in the same order,
+     * so each index points at the same node as in the grid. Runs once per session instead of
+     * [initialize] and unblocks [getImageNodeAtIndex] and [indexOfImageNode].
+     *
+     * @param filter the album filter, with the sensitivity that the album grid uses
+     * @param sortOrder must be the order of the album grid
+     * @return the number of nodes in the album
+     */
+    suspend fun initializeAlbum(
+        filter: MediaTimelineFilter,
+        sortOrder: SortOrder,
+    ): Int = withContext(ioDispatcher) {
+        try {
+            this@TimelineImagePreviewManager.filter = filter
+            order = sortOrder
+            val albumInfos = runCatching {
+                listTimelineImageNodeInfoByOffsetUseCase(
+                    filter = filter,
+                    section = null,
+                    order = sortOrder,
+                    maxElements = 0,
+                    offset = 0,
+                )
+            }.onFailure { Timber.e(it, "Failed to load the album ordering") }
+                .getOrDefault(emptyList())
+                .map { info -> info to getFileTypeInfoByNameUseCase(info.name) }
+            mutex.withLock {
+                loadedInfos.clear()
+                albumInfos.forEachIndexed { index, (info, _) -> loadedInfos[index] = info }
+            }
+            albumVideoHandles = albumInfos
+                .filter { (_, fileType) -> fileType is VideoFileTypeInfo }
+                .map { (info, _) -> info.id.longValue }
+            total = albumInfos.size
+            total
+        } finally {
             ready.complete(Unit)
         }
     }
@@ -137,6 +185,7 @@ class TimelineImagePreviewManager @Inject constructor(
             }
             loadedInfos.clear()
             loadedInfos.putAll(shiftedInfos)
+            albumVideoHandles = albumVideoHandles?.minus(nodeId.longValue)
             total -= 1
             removedIndex
         }
@@ -155,6 +204,7 @@ class TimelineImagePreviewManager @Inject constructor(
             return emptyList()
         }
         if (total <= 0) return emptyList()
+        albumVideoHandles?.let { return it }
         val videoFilter =
             timelineMediaFilterBuilder(FilterMediaType.VIDEOS, mediaSource, hideSensitive)
         return withContext(ioDispatcher) {

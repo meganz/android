@@ -3,13 +3,18 @@ package mega.privacy.android.app.presentation.imagepreview.fetcher
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.entity.GifFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
+import mega.privacy.android.domain.entity.SvgFileTypeInfo
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.media.MediaTimelineFilter
 import mega.privacy.android.domain.entity.media.MediaTimelineSection
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.photos.FilterMediaType
 import mega.privacy.android.domain.entity.photos.ImageNodeInfo
+import mega.privacy.android.domain.usecase.GetFileTypeInfoByNameUseCase
 import mega.privacy.android.domain.usecase.GetImageNodeByIdUseCase
 import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadFolderHandlesUseCase
 import mega.privacy.android.domain.usecase.photos.GetMediaTimelineSectionsUseCase
@@ -20,7 +25,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import kotlin.time.Duration
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -38,6 +45,7 @@ class TimelineImagePreviewManagerTest {
         mock<ListTimelineImageNodeInfoByOffsetUseCase>()
     private val getImageNodeByIdUseCase = mock<GetImageNodeByIdUseCase>()
     private val getCameraUploadFolderHandlesUseCase = mock<GetCameraUploadFolderHandlesUseCase>()
+    private val getFileTypeInfoByNameUseCase = mock<GetFileTypeInfoByNameUseCase>()
     private val timelineFilterUiStateMapper = TimelineFilterUiStateMapper()
 
     private lateinit var underTest: TimelineImagePreviewManager
@@ -53,6 +61,7 @@ class TimelineImagePreviewManagerTest {
                 getCameraUploadFolderHandlesUseCase = getCameraUploadFolderHandlesUseCase,
                 timelineFilterUiStateMapper = timelineFilterUiStateMapper,
             ),
+            getFileTypeInfoByNameUseCase = getFileTypeInfoByNameUseCase,
             ioDispatcher = UnconfinedTestDispatcher(),
         )
     }
@@ -64,7 +73,58 @@ class TimelineImagePreviewManagerTest {
             listTimelineImageNodeInfoByOffsetUseCase,
             getImageNodeByIdUseCase,
             getCameraUploadFolderHandlesUseCase,
+            getFileTypeInfoByNameUseCase,
         )
+    }
+
+    @Test
+    fun `test that initializeAlbum loads the whole album ordering with one query`() = runTest {
+        stubAlbumOrdering(listOf("a.gif"))
+
+        underTest.initializeAlbum(
+            filter = albumFilter,
+            sortOrder = SortOrder.ORDER_MODIFICATION_ASC,
+        )
+
+        verify(listTimelineImageNodeInfoByOffsetUseCase).invoke(
+            filter = albumFilter,
+            section = null,
+            order = SortOrder.ORDER_MODIFICATION_ASC,
+            maxElements = 0,
+            offset = 0L,
+        )
+    }
+
+    @Test
+    fun `test that initializeAlbum keeps every node of the album in album order`() =
+        runTest {
+            stubAlbumOrdering(listOf("a.gif", "b.svg", "c.jpg"))
+            val svgNode = mock<ImageNode>()
+            val nodeC = mock<ImageNode>()
+            whenever(getImageNodeByIdUseCase(NodeId(1L))).thenReturn(svgNode)
+            whenever(getImageNodeByIdUseCase(NodeId(2L))).thenReturn(nodeC)
+
+            val total = underTest.initializeAlbum(
+                filter = albumFilter,
+                sortOrder = SortOrder.ORDER_MODIFICATION_DESC,
+            )
+
+            assertThat(total).isEqualTo(3)
+            assertThat(underTest.getImageNodeAtIndex(1)).isEqualTo(svgNode)
+            assertThat(underTest.getImageNodeAtIndex(2)).isEqualTo(nodeC)
+        }
+
+    @Test
+    fun `test that getVideoHandlesInOrder returns the album videos in album order`() = runTest {
+        stubAlbumOrdering(listOf("a.mp4", "b.jpg", "c.mp4"))
+
+        underTest.initializeAlbum(
+            filter = albumFilter,
+            sortOrder = SortOrder.ORDER_MODIFICATION_DESC,
+        )
+
+        assertThat(underTest.getVideoHandlesInOrder()).containsExactly(0L, 2L).inOrder()
+        verify(listTimelineImageNodeInfoByOffsetUseCase).invoke(any(), anyOrNull(), any(), any(), any())
     }
 
     @Test
@@ -345,6 +405,28 @@ class TimelineImagePreviewManagerTest {
                 val offset = invocation.getArgument<Long>(4)
                 (offset until offset + maxElements).map { ImageNodeInfo(NodeId(it), "n$it.jpg") }
             }
+    }
+
+    private val albumFilter = MediaTimelineFilter(
+        granularity = MediaTimelineFilter.Granularity.Day,
+        category = MediaTimelineFilter.Category.All,
+        location = MediaTimelineFilter.Location.CloudDriveAndVault,
+        sensitivity = MediaTimelineFilter.Sensitivity.ShowAll,
+        subCategory = MediaTimelineFilter.SubCategory.Gif,
+    )
+
+    private suspend fun stubAlbumOrdering(names: List<String>) {
+        whenever(listTimelineImageNodeInfoByOffsetUseCase(any(), eq(null), any(), eq(0), eq(0L)))
+            .thenReturn(names.mapIndexed { index, name -> ImageNodeInfo(NodeId(index.toLong()), name) })
+        names.forEach { name ->
+            val fileType = when (name.substringAfterLast('.')) {
+                "gif" -> GifFileTypeInfo(mimeType = "image/gif", extension = "gif")
+                "mp4" -> VideoFileTypeInfo(mimeType = "video/mp4", extension = "mp4", duration = Duration.ZERO)
+                "svg" -> SvgFileTypeInfo(mimeType = "image/svg+xml", extension = "svg")
+                else -> StaticImageFileTypeInfo(mimeType = "image/jpeg", extension = "jpg")
+            }
+            whenever(getFileTypeInfoByNameUseCase(name)).thenReturn(fileType)
+        }
     }
 
     private fun section(groupId: String, count: Int) = MediaTimelineSection(
