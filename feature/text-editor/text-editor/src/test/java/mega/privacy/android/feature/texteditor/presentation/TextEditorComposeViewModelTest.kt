@@ -1502,6 +1502,60 @@ internal class TextEditorComposeViewModelTest {
         }
 
     @Test
+    fun `test that saveFile keeps the editor open in Edit mode when the device is offline`() =
+        runTest {
+            doReturn(flowOf(listOf("hello")).asTextContent()).whenever(getTextContentForTextEditorUseCase)
+                .invoke(nodeHandle = any(), localPath = anyOrNull(), chunkSizeLines = any())
+            stubSaveUploadRequired(isEditMode = true)
+            initUnderTest(nodeHandle = 1L, mode = TextEditorMode.Edit)
+            advanceUntilIdle()
+            whenever(isConnectedToInternetUseCase()).thenReturn(false)
+
+            underTest.saveFile()
+            advanceUntilIdle()
+
+            assertSaveBlockedOffline(expectedMode = TextEditorMode.Edit)
+        }
+
+    @Test
+    fun `test that saveFile does not close a new file when the device is offline`() =
+        runTest {
+            stubSaveUploadRequired(isEditMode = false)
+            initUnderTest(mode = TextEditorMode.Create)
+            advanceUntilIdle()
+            whenever(isConnectedToInternetUseCase()).thenReturn(false)
+
+            underTest.saveFile()
+            advanceUntilIdle()
+
+            assertSaveBlockedOffline(expectedMode = TextEditorMode.Create)
+        }
+
+    private suspend fun stubSaveUploadRequired(isEditMode: Boolean) {
+        whenever(saveTextContentForTextEditorUseCase(any(), any(), any(), any(), any(), any()))
+            .thenReturn(
+                TextEditorSaveResult.UploadRequired(
+                    tempPath = "/tmp/file.txt",
+                    parentHandle = 1L,
+                    isEditMode = isEditMode,
+                    fromHome = false,
+                )
+            )
+    }
+
+    private suspend fun assertSaveBlockedOffline(expectedMode: TextEditorMode) {
+        val state = underTest.uiState.value
+        assertThat(state.mode).isEqualTo(expectedMode)
+        assertThat(state.closeEvent).isEqualTo(consumed)
+        assertThat(state.transferEvent).isEqualTo(consumed())
+        assertThat(state.isSaving).isFalse()
+        verify(saveTextContentForTextEditorUseCase, never())
+            .invoke(any(), any(), any(), any(), any(), any())
+        verify(snackbarEventQueue).queueMessage(sharedR.string.error_server_connection_problem)
+        verify(snackbarEventQueue, never()).queueMessage(sharedR.string.general_changes_saved)
+    }
+
+    @Test
     fun `test that isContentDirty returns true after chunk disposed with edits`() = runTest {
         val lines = (1..100).map { "line$it" }
         doReturn(flowOf(lines).asTextContent()).whenever(getTextContentForTextEditorUseCase)

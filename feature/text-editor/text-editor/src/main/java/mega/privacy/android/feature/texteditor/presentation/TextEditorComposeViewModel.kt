@@ -1088,6 +1088,12 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     }
 
     private suspend fun writeFile() {
+        // The transfer component discards an upload that starts offline, so the editor must stay
+        // open with the edits instead of reporting a save that never reaches the cloud.
+        if (!runCatching { isConnectedToInternetUseCase() }.getOrDefault(true)) {
+            snackbarEventQueue.queueMessage(sharedR.string.error_server_connection_problem)
+            return
+        }
         formatSession.flushInBackground()
         flushAllActiveChunks()
         rebuildLinesFromChunks()
