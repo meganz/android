@@ -45,10 +45,8 @@ data class Achievement(
  *
  * @property awardId Id of the award
  * @property type Type of the achievement
- * @property expirationTimestampInSeconds After this moment, the storage and transfer quota granted.
- * as result of the award will not be valid anymore. For example "expirationTimestampInDays = 86400" is 1 day.
- * 1 day = 86400 seconds
- * No timestamp conversion needed
+ * @property expirationTimestampInSeconds The expiration time of the award as a Unix timestamp in
+ * seconds. After this time, the storage and transfer quota that the award grants are not valid.
  * @property rewardedStorageInBytes The storage rewarded by the award
  * @property rewardedTransferInBytes The transfer quota rewarded by the award
  */

@@ -212,13 +212,13 @@ internal fun ReferralListItem(
                     bottom.linkTo(parent.bottom)
                     end.linkTo(parent.end, 10.dp)
                 },
-            text = if (data.expirationTimestampInSeconds > 0) {
+            text = if (data.expirationInDays > 0) {
                 stringResource(R.string.general_num_days_left, data.expirationInDays)
             } else {
                 stringResource(id = R.string.expired_label)
             },
             style = MaterialTheme.typography.body2,
-            color = if (data.expirationTimestampInSeconds <= 15) red_800 else grey_500
+            color = if (data.expirationInDays <= 15) red_800 else grey_500
         )
         Divider(
             modifier = Modifier
@@ -263,9 +263,9 @@ private fun ReferralBonusViewPreview() {
                             lastSeen = null,
                             chatroomId = null,
                         ),
-                        expirationInDays = 1,
+                        expirationInDays = 10,
                         awardId = 1,
-                        expirationTimestampInSeconds = 100,
+                        expirationTimestampInSeconds = 1_800_000_000,
                         rewardedStorageInBytes = 51283102,
                         rewardedTransferInBytes = 12381273,
                         referredEmails = listOf("qwerty@uiop.com")

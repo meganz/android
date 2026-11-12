@@ -14,6 +14,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidTest
 import mega.privacy.android.app.R
 import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.core.ui.test.hasTextColor
 import mega.privacy.android.app.presentation.achievements.referral.model.ReferralBonusesUIState
 import mega.privacy.android.app.presentation.achievements.referral.view.ReferralBonusView
 import mega.privacy.android.app.presentation.achievements.referral.view.TestTags
@@ -23,10 +24,13 @@ import mega.privacy.android.domain.entity.contacts.ContactData
 import mega.privacy.android.domain.entity.contacts.ContactItem
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
 import mega.privacy.android.domain.entity.user.UserVisibility
+import mega.privacy.android.shared.original.core.ui.theme.grey_500
+import mega.privacy.android.shared.original.core.ui.theme.red_800
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.days
 
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -113,9 +117,65 @@ class ReferralBonusViewTest {
         }
     }
 
+    @Test
+    fun `test that days left text shows Expired when expirationInDays is 0 or less`() {
+        val achievements = listOf(
+            createReferralBonusAchievements(name, null, expirationInDays = -3L),
+            createReferralBonusAchievements(name, null, expirationInDays = 0L),
+        )
+
+        composeTestRule.setContent {
+            ReferralBonusView(uiState = ReferralBonusesUIState(awardedInviteAchievements = achievements))
+        }
+
+        achievements.forEachIndexed { index, _ ->
+            composeTestRule.onNodeWithTag(TestTags.DAYS_LEFT + index)
+                .assertWithText(fromId(R.string.expired_label))
+        }
+    }
+
+    @Test
+    fun `test that days left text shows the number of days when expirationInDays is greater than 0`() {
+        val daysLeft = 30L
+        val achievements =
+            listOf(createReferralBonusAchievements(name, null, expirationInDays = daysLeft))
+
+        composeTestRule.setContent {
+            ReferralBonusView(uiState = ReferralBonusesUIState(awardedInviteAchievements = achievements))
+        }
+
+        composeTestRule.onNodeWithTag(TestTags.DAYS_LEFT + 0)
+            .assertWithText(fromId(R.string.general_num_days_left, daysLeft))
+    }
+
+    @Test
+    fun `test that days left text is red when 15 days or less are left`() {
+        val achievements =
+            listOf(createReferralBonusAchievements(name, null, expirationInDays = 15L))
+
+        composeTestRule.setContent {
+            ReferralBonusView(uiState = ReferralBonusesUIState(awardedInviteAchievements = achievements))
+        }
+
+        composeTestRule.onNodeWithTag(TestTags.DAYS_LEFT + 0).assert(hasTextColor(red_800))
+    }
+
+    @Test
+    fun `test that days left text is grey when more than 15 days are left`() {
+        val achievements =
+            listOf(createReferralBonusAchievements(name, null, expirationInDays = 16L))
+
+        composeTestRule.setContent {
+            ReferralBonusView(uiState = ReferralBonusesUIState(awardedInviteAchievements = achievements))
+        }
+
+        composeTestRule.onNodeWithTag(TestTags.DAYS_LEFT + 0).assert(hasTextColor(grey_500))
+    }
+
     private fun createReferralBonusAchievements(
         name: String?,
         avatar: String?,
+        expirationInDays: Long = this.expirationInDays,
     ): ReferralBonusAchievements {
         return ReferralBonusAchievements(
             contact = ContactItem(
@@ -134,7 +194,8 @@ class ReferralBonusViewTest {
             ),
             expirationInDays = expirationInDays,
             awardId = 1,
-            expirationTimestampInSeconds = 12312312,
+            expirationTimestampInSeconds = System.currentTimeMillis() / 1000 +
+                    expirationInDays.days.inWholeSeconds,
             rewardedStorageInBytes = oneHundredMbInBytes,
             rewardedTransferInBytes = oneHundredMbInBytes,
             referredEmails = listOf(email)
