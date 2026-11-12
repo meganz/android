@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
+import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -44,6 +45,7 @@ import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.call.MonitorParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.SaveMediaPlaybackSpeedUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepeatModeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
@@ -130,6 +132,7 @@ class AudioPlayerViewModel @Inject constructor(
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val getCurrentTimeInMillisUseCase: GetCurrentTimeInMillisUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val saveMediaPlaybackSpeedUseCase: SaveMediaPlaybackSpeedUseCase,
     private val artworkGlowColorMapper: ArtworkGlowColorMapper,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -1218,9 +1221,32 @@ class AudioPlayerViewModel @Inject constructor(
      */
     fun setPlaybackSpeed(speed: Float, source: PlaybackSpeedSource) {
         gateway.setPlaybackSpeed(speed)
+        storePlaybackSpeed(speed)
         when (source) {
             PlaybackSpeedSource.Slider -> Analytics.tracker.trackEvent(AudioPlayerSpeedChangeBySliderEvent)
             PlaybackSpeedSource.Preset -> presetSpeedEvent(speed)?.let(Analytics.tracker::trackEvent)
+        }
+    }
+
+    /**
+     * Stores the speed against the track it was chosen for, so that reopening the track plays it
+     * at that speed. Returning a track to the default speed drops its stored speed.
+     */
+    private fun storePlaybackSpeed(speed: Float) {
+        if (!_isPhaseTwoEnabled.value) return
+        val handle = currentControllerState?.currentMediaItemHandle ?: return
+        // Not cancelling the previous write: it may belong to the track played before this one,
+        // and dropping it would lose that track's speed for good.
+        applicationScope.launch {
+            runCatching {
+                saveMediaPlaybackSpeedUseCase(
+                    mediaHandle = handle,
+                    speed = speed,
+                    mediaType = MediaType.Audio,
+                )
+            }.onFailure {
+                if (it !is CancellationException) Timber.e(it, "Failed to store the playback speed")
+            }
         }
     }
 

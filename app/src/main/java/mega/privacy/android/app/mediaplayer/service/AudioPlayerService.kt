@@ -47,6 +47,7 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -76,19 +77,23 @@ import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
 import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.exception.BlockedMegaException
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.continuewhereleftoff.SaveRecentlyUsedMediaItemIfQualifiesUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiFolderHttpServerStopUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.MegaApiHttpServerStopUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.PlayedPastThresholdTracker
+import mega.privacy.android.domain.usecase.mediaplayer.GetMediaPlaybackSpeedUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.GetAudioResumePositionUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.MonitorAudioBackgroundPlayEnabledUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.MonitorAudioContinuousPlaybackEnabledUseCase
@@ -150,6 +155,12 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
 
     @Inject
     lateinit var saveRecentlyUsedMediaItemIfQualifiesUseCase: SaveRecentlyUsedMediaItemIfQualifiesUseCase
+
+    @Inject
+    lateinit var getMediaPlaybackSpeedUseCase: GetMediaPlaybackSpeedUseCase
+
+    @Inject
+    lateinit var getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase
 
     /**
      * Forced playback-info saves run on the application scope, not [lifecycleScope]: the ones
@@ -283,6 +294,10 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     private var retryJob: Job? = null
     private var blockedCheckJob: Job? = null
     private var absorbJob: Job? = null
+    private var applyPlaybackSpeedJob: Job? = null
+
+    /** Whether the second phase of the revamped player is on. Completed once, in [onCreate]. */
+    private val isPhaseTwoEnabled = CompletableDeferred<Boolean>()
     private var pausedByExternalCommand = false
 
     private val cacheEventListener = object : CacheDataSource.EventListener {
@@ -304,6 +319,17 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         super.onCreate()
         isRunning = true
         Analytics.tracker.trackEvent(AudioPlayerIsActivatedEvent)
+        lifecycleScope.launch {
+            isPhaseTwoEnabled.complete(
+                runCatching { getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo) }
+                    .onFailure {
+                        if (it !is CancellationException) {
+                            Timber.e(it, "Failed to read the audio player phase two flag")
+                        }
+                    }
+                    .getOrDefault(false)
+            )
+        }
         initializePlayer()
         initializeMediaNotificationProvider()
         initializeSession()
@@ -695,6 +721,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             // — would be skipped for it.
             resetRetryBudget()
             startBlockedNodeCheck()
+            applyStoredPlaybackSpeed(mediaItem, reason)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1520,6 +1547,34 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             mediaHandleStore.getHandle(currentPlayer.getMediaItemAt(index).mediaId)
         }
 
+    /**
+     * Plays the new track at the speed it was last played at, or at the default speed when it has
+     * none. The speed belongs to the player, so it carries over and has to be set on every
+     * transition, not only when a speed is stored.
+     */
+    private fun applyStoredPlaybackSpeed(mediaItem: MediaItem?, reason: Int) {
+        val handle = mediaItem?.mediaId?.let { mediaHandleStore.getHandle(it) } ?: return
+        applyPlaybackSpeedJob?.cancel()
+        applyPlaybackSpeedJob = lifecycleScope.launch {
+            val speed = resolvePlaybackSpeedForTransition(
+                reason = reason,
+                handle = handle,
+                // Awaited rather than read from a field: the flag read starts in onCreate and
+                // the first transition can arrive before it finishes.
+                isPhaseTwoEnabled = isPhaseTwoEnabled::await,
+                getStoredSpeed = { getMediaPlaybackSpeedUseCase(it) },
+            ) ?: return@launch
+            val currentPlayer = player ?: return@launch
+            applyPlaybackSpeedIfStillCurrent(
+                player = currentPlayer,
+                targetHandle = handle,
+                currentHandle = currentPlayer.currentMediaItem?.mediaId
+                    ?.let { mediaHandleStore.getHandle(it) },
+                speed = speed,
+            )
+        }
+    }
+
     private fun applyMediaSources(mediaSources: MediaPlaySources, resumePositionMs: Long?) {
         val currentPlayer = player ?: return
         if (mediaSources.mediaItems.isEmpty()) return
@@ -1612,6 +1667,7 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         cancelRetry()
         blockedCheckJob?.cancel()
         absorbJob?.cancel()
+        applyPlaybackSpeedJob?.cancel()
         forceSaveCurrentPlaybackInfo()
         MiniAudioPlayerController.notifyV2AudioPlayerPlaying(false)
         // Stop audio immediately so playback cannot continue even if the service is kept alive
@@ -1928,3 +1984,44 @@ internal fun buildAudioMediaSourceFactory(
 ): MediaSource.Factory =
     ProgressiveMediaSource.Factory(dataSourceFactory)
         .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(loadErrorRetryCount))
+
+/**
+ * The speed the track brought in by [reason] must play at, or null to leave the player's speed
+ * as it is.
+ */
+internal suspend fun resolvePlaybackSpeedForTransition(
+    reason: Int,
+    handle: Long,
+    isPhaseTwoEnabled: suspend () -> Boolean,
+    getStoredSpeed: suspend (Long) -> Float,
+): Float? {
+    // A repeat keeps the track, and with it the speed the player already has. Reading the stored
+    // speed again would overwrite a speed the user has just chosen but whose write has not landed.
+    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return null
+    if (!isPhaseTwoEnabled()) return null
+    return runCatching { getStoredSpeed(handle) }
+        .onFailure {
+            if (it is CancellationException) throw it
+            Timber.e(it, "Failed to resolve the stored playback speed")
+        }
+        .getOrDefault(MediaPlaybackSpeed.DEFAULT_SPEED)
+}
+
+/**
+ * Sets [speed] on [player], unless [currentHandle] shows the track moved on while the speed for
+ * [targetHandle] was being resolved.
+ */
+internal fun applyPlaybackSpeedIfStillCurrent(
+    player: Player,
+    targetHandle: Long,
+    currentHandle: Long?,
+    speed: Float,
+) {
+    if (currentHandle != targetHandle) return
+    player.setPlaybackSpeed(speed.coerceIn(MINIMUM_PLAYBACK_SPEED, MAXIMUM_PLAYBACK_SPEED))
+}
+
+/** The range a stored speed is clamped to before it is applied. */
+private const val MINIMUM_PLAYBACK_SPEED = 0.5f
+
+private const val MAXIMUM_PLAYBACK_SPEED = 2f

@@ -24,6 +24,7 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.Node
@@ -38,6 +39,7 @@ import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.call.MonitorParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.SaveMediaPlaybackSpeedUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.DeleteAudioPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioRepeatModeUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.audioplayer.SetAudioShuffleEnabledUseCase
@@ -108,6 +110,7 @@ class AudioPlayerViewModelTest {
     private lateinit var inCallUpdates: MutableSharedFlow<Boolean>
     private val gateway = mock<AudioMediaControllerGateway>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val saveMediaPlaybackSpeedUseCase = mock<SaveMediaPlaybackSpeedUseCase>()
     private val artworkGlowColorMapper = mock<ArtworkGlowColorMapper>()
     private val getNodeByHandleUseCase = mock<GetNodeByHandleUseCase>()
     private val monitorNodeUpdatesUseCase = mock<MonitorNodeUpdatesUseCase>()
@@ -192,6 +195,7 @@ class AudioPlayerViewModelTest {
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             getCurrentTimeInMillisUseCase = getCurrentTimeInMillisUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            saveMediaPlaybackSpeedUseCase = saveMediaPlaybackSpeedUseCase,
             artworkGlowColorMapper = artworkGlowColorMapper,
             defaultDispatcher = UnconfinedTestDispatcher(),
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -227,6 +231,7 @@ class AudioPlayerViewModelTest {
             setAudioRepeatModeUseCase,
             deleteAudioPlaybackInfoUseCase,
             getCurrentTimeInMillisUseCase,
+            saveMediaPlaybackSpeedUseCase,
         )
     }
 
@@ -1928,6 +1933,56 @@ class AudioPlayerViewModelTest {
     fun `test that setPlaybackSpeed delegates to gateway`() = runTest {
         underTest.setPlaybackSpeed(1.5f, PlaybackSpeedSource.Preset)
         verify(gateway).setPlaybackSpeed(1.5f)
+    }
+
+    @Test
+    fun `test that setPlaybackSpeed stores the speed against the playing track`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        createUnderTest()
+        underTest.uiState.test {
+            awaitItem()
+            gatewayPlayerState.emit(audioControllerState(currentMediaItemHandle = 7L))
+            awaitItem()
+        }
+
+        underTest.setPlaybackSpeed(1.5f, PlaybackSpeedSource.Preset)
+        advanceUntilIdle()
+
+        verify(saveMediaPlaybackSpeedUseCase)(
+            mediaHandle = 7L,
+            speed = 1.5f,
+            mediaType = MediaType.Audio,
+        )
+    }
+
+    @Test
+    fun `test that setPlaybackSpeed does not store the speed while phase two is off`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(false)
+        createUnderTest()
+        underTest.uiState.test {
+            awaitItem()
+            gatewayPlayerState.emit(audioControllerState(currentMediaItemHandle = 7L))
+            awaitItem()
+        }
+
+        underTest.setPlaybackSpeed(1.5f, PlaybackSpeedSource.Preset)
+        advanceUntilIdle()
+
+        verifyNoInteractions(saveMediaPlaybackSpeedUseCase)
+    }
+
+    @Test
+    fun `test that setPlaybackSpeed does not store the speed when no track is playing`() = runTest {
+        reset(getFeatureFlagValueUseCase)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.AudioPlayerPhaseTwo)).thenReturn(true)
+        createUnderTest()
+
+        underTest.setPlaybackSpeed(1.5f, PlaybackSpeedSource.Preset)
+        advanceUntilIdle()
+
+        verifyNoInteractions(saveMediaPlaybackSpeedUseCase)
     }
 
     @Test

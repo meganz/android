@@ -23,5 +23,5 @@ data class MediaPlaybackSpeedEntity(
     @ColumnInfo(name = "media_type")
     val mediaType: MediaType,
     @ColumnInfo(name = "updated_at", defaultValue = "0")
-    val updatedAt: Long = 0L,
+    val updatedAt: Long,
 )
