@@ -66,6 +66,20 @@ class CustomiseNavigationScreenDestinationTest {
     }
 
     @Test
+    fun `test that exit removes the key when the screen resumes without stopping after settings opens`() {
+        val key = CustomiseNavigationNavKey(returnToSettings = true)
+        setContent(key)
+
+        composeRule.runOnIdle { exit() }
+        composeRule.runOnIdle { lifecycleOwner.registry.currentState = Lifecycle.State.STARTED }
+        composeRule.runOnIdle { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
+        composeRule.waitForIdle()
+
+        verify(navigationHandler).remove(key)
+        verifyNoMoreInteractions(navigationHandler)
+    }
+
+    @Test
     fun `test that exit opens settings only once when called twice`() {
         setContent(CustomiseNavigationNavKey(returnToSettings = true))
 
