@@ -42,6 +42,8 @@ import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenu
 import mega.privacy.android.app.presentation.meeting.chat.ChatActivity
 import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_ACTION
 import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_LINK
+import mega.privacy.android.app.presentation.meeting.managechathistory.view.screen.ManageChatHistoryActivity
+import mega.privacy.android.app.presentation.meeting.managechathistory.view.screen.ManageChatHistoryComposeActivity
 import mega.privacy.android.app.presentation.pdfviewer.PdfViewerActivity
 import mega.privacy.android.app.presentation.photos.mediadiscovery.MediaDiscoveryActivity
 import mega.privacy.android.app.presentation.qrcode.QRCodeComposeActivity
@@ -354,13 +356,22 @@ internal class MegaNavigatorImpl @Inject constructor(
         chatId: Long,
         email: String?,
     ) {
-        navigateForSingleActivity(
-            context = context,
-            singleActivityDestination = ManageChatHistoryNavKey(
-                chatId = chatId,
-                email = email,
-            )
-        )
+        navigateIfInSingleActivity(
+            singleActivityDestination = ManageChatHistoryNavKey(chatId = chatId, email = email)
+        ) {
+            val isCustomisableBottomNavigationEnabled = runCatching {
+                getFeatureFlagValueUseCase(ApiFeatures.CustomisableBottomNavigation)
+            }.getOrDefault(false)
+            val intent = if (isCustomisableBottomNavigationEnabled) {
+                ManageChatHistoryComposeActivity.getIntent(context, chatId, email)
+            } else {
+                Intent(context, ManageChatHistoryActivity::class.java).apply {
+                    putExtra(ChatNavKey.LEGACY_CHAT_ID, chatId)
+                    email?.let { putExtra(Constants.EMAIL, it) }
+                }
+            }
+            withContext(mainDispatcher) { context.startActivity(intent) }
+        }
     }
 
     override fun openZipBrowserActivity(
