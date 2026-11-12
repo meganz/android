@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -199,8 +200,8 @@ fun ChangePasswordView(
         }
     ) { padding ->
         val context = LocalContext.current
-        var passwordText: String? by remember { mutableStateOf(null) }
-        var confirmPasswordText: String? by remember { mutableStateOf(null) }
+        var passwordText: String? by rememberSaveable { mutableStateOf(null) }
+        var confirmPasswordText: String? by rememberSaveable { mutableStateOf(null) }
         var isTnCChecked by remember { mutableStateOf(false) }
         var showParkAccountConfirmation by remember { mutableStateOf(false) }
         var parkAccountPassword by remember { mutableStateOf("") }

@@ -1,21 +1,30 @@
 package mega.privacy.android.app.presentation.changepassword
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidTest
 import mega.privacy.android.app.R
@@ -61,24 +70,51 @@ class ChangePasswordComposeViewTest {
 
     private fun setComposeContent(uiState: ChangePasswordUIState = ChangePasswordUIState()) {
         composeTestRule.setContent {
-            ChangePasswordView(
-                uiState = uiState,
-                onSnackBarShown = {},
-                onPasswordTextChanged = {},
-                onConfirmPasswordTextChanged = {},
-                onTnCLinkClickListener = {},
-                onTriggerChangePassword = {},
-                onTriggerResetPassword = {},
-                onValidatePassword = {},
-                onValidateOnSave = { _, _ -> },
-                onResetValidationState = {},
-                onAfterPasswordChanged = {},
-                onAfterPasswordReset = { _, _ -> },
-                onPromptedMultiFactorAuth = {},
-                onFinishActivity = {},
-                onShowAlert = {}
-            )
+            ChangePasswordViewWithNoActions(uiState)
         }
+    }
+
+    @Composable
+    private fun ChangePasswordViewWithNoActions(uiState: ChangePasswordUIState) {
+        ChangePasswordView(
+            uiState = uiState,
+            onSnackBarShown = {},
+            onPasswordTextChanged = {},
+            onConfirmPasswordTextChanged = {},
+            onTnCLinkClickListener = {},
+            onTriggerChangePassword = {},
+            onTriggerResetPassword = {},
+            onValidatePassword = {},
+            onValidateOnSave = { _, _ -> },
+            onResetValidationState = {},
+            onAfterPasswordChanged = {},
+            onAfterPasswordReset = { _, _ -> },
+            onPromptedMultiFactorAuth = {},
+            onFinishActivity = {},
+            onShowAlert = {}
+        )
+    }
+
+    @Test
+    fun `test that password and confirm password text are kept when the saved instance state is restored`() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+        restorationTester.setContent {
+            ChangePasswordViewWithNoActions(ChangePasswordUIState())
+        }
+        val passwordField = hasSetTextAction() and hasAnyAncestor(hasTestTag(PASSWORD_TEST_TAG))
+        val confirmPasswordField =
+            hasSetTextAction() and hasAnyAncestor(hasTestTag(CONFIRM_PASSWORD_TEST_TAG))
+
+        composeTestRule.onNode(passwordField).performTextInput(NEW_PASSWORD)
+        composeTestRule.onNode(confirmPasswordField).performTextInput(NEW_PASSWORD)
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        val hasNewPassword = SemanticsMatcher.expectValue(
+            SemanticsProperties.InputText,
+            AnnotatedString(NEW_PASSWORD)
+        )
+        composeTestRule.onNode(passwordField).assert(hasNewPassword)
+        composeTestRule.onNode(confirmPasswordField).assert(hasNewPassword)
     }
 
     @Test
@@ -371,5 +407,9 @@ class ChangePasswordComposeViewTest {
                 .onAllNodesWithTag(PASSWORD_STRENGTH_BAR_TEST_TAG)[index]
                 .assert(hasBackgroundColor(color))
         }
+    }
+
+    companion object {
+        private const val NEW_PASSWORD = "NewPassword#2026"
     }
 }
