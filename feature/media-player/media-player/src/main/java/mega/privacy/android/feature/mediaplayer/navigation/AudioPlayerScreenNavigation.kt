@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -141,6 +142,10 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
                 )
             )
             viewModel.onResumeEventConsumed()
+        }
+        LifecycleResumeEffect(viewModel) {
+            viewModel.startClaimingPlaybackErrors()
+            onPauseOrDispose { viewModel.stopClaimingPlaybackErrors() }
         }
         val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
         playbackError?.let { error ->

@@ -9,6 +9,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
+import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
+import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
@@ -30,6 +32,7 @@ class AudioMiniPlayerViewModelTest {
     private lateinit var playerStateFlow: MutableSharedFlow<AudioControllerState>
     private lateinit var sessionSignals: AudioPlayerSessionSignals
     private lateinit var audioPlaybackRetryState: AudioPlaybackRetryState
+    private lateinit var audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue
 
     private val gateway = mock<AudioMediaControllerGateway>()
 
@@ -39,8 +42,14 @@ class AudioMiniPlayerViewModelTest {
         playerStateFlow = MutableSharedFlow(replay = 1)
         sessionSignals = AudioPlayerSessionSignals()
         audioPlaybackRetryState = AudioPlaybackRetryState()
+        audioPlayerErrorEventQueue = AudioPlayerErrorEventQueue()
         whenever(gateway.playerState).thenReturn(playerStateFlow)
-        underTest = AudioMiniPlayerViewModel(gateway, sessionSignals, audioPlaybackRetryState)
+        underTest = AudioMiniPlayerViewModel(
+            gateway,
+            sessionSignals,
+            audioPlaybackRetryState,
+            audioPlayerErrorEventQueue,
+        )
     }
 
     @Test
@@ -138,7 +147,12 @@ class AudioMiniPlayerViewModelTest {
                 throw IllegalStateException("controller disconnected")
             }
         )
-        underTest = AudioMiniPlayerViewModel(gateway, sessionSignals, audioPlaybackRetryState)
+        underTest = AudioMiniPlayerViewModel(
+            gateway,
+            sessionSignals,
+            audioPlaybackRetryState,
+            audioPlayerErrorEventQueue,
+        )
 
         underTest.uiState.test {
             var visible = awaitItem()
@@ -272,12 +286,136 @@ class AudioMiniPlayerViewModelTest {
             whenever(failingGateway.playerState).thenReturn(
                 flow { throw IllegalStateException("controller disconnected") }
             )
-            underTest = AudioMiniPlayerViewModel(failingGateway, sessionSignals, audioPlaybackRetryState)
+            underTest = AudioMiniPlayerViewModel(
+                failingGateway,
+                sessionSignals,
+                audioPlaybackRetryState,
+                audioPlayerErrorEventQueue,
+            )
             advanceUntilIdle()
 
             sessionSignals.onSessionStarted()
             advanceUntilIdle()
 
             verify(failingGateway).reconnectIfDisconnected()
+        }
+
+    @Test
+    fun `test that playbackError emits when a bar is on screen`() = runTest {
+        underTest.onBarResumed()
+
+        underTest.playbackError.test {
+            assertThat(awaitItem()).isNull()
+
+            audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+
+            assertThat(awaitItem()).isEqualTo(AudioPlayerError.NodeBlocked)
+        }
+    }
+
+    @Test
+    fun `test that playbackError stays empty while no bar is on screen`() = runTest {
+        underTest.playbackError.test {
+            assertThat(awaitItem()).isNull()
+
+            audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+
+            expectNoEvents()
+        }
+        assertThat(audioPlayerErrorEventQueue.consume()).isEqualTo(AudioPlayerError.NodeBlocked)
+    }
+
+    @Test
+    fun `test that playbackError keeps emitting while another bar is still on screen`() = runTest {
+        underTest.onBarResumed()
+        underTest.onBarResumed()
+        underTest.onBarPaused()
+
+        underTest.playbackError.test {
+            assertThat(awaitItem()).isNull()
+
+            audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+
+            assertThat(awaitItem()).isEqualTo(AudioPlayerError.NodeBlocked)
+        }
+    }
+
+    @Test
+    fun `test that playbackError stops emitting once the last bar leaves the screen`() = runTest {
+        underTest.onBarResumed()
+        underTest.onBarPaused()
+
+        underTest.playbackError.test {
+            assertThat(awaitItem()).isNull()
+
+            audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+
+            expectNoEvents()
+        }
+        assertThat(audioPlayerErrorEventQueue.consume()).isEqualTo(AudioPlayerError.NodeBlocked)
+    }
+
+    @Test
+    fun `test that onPlaybackErrorAcknowledged ends the session when the error is not a blocked node`() =
+        runTest {
+            underTest.onBarResumed()
+            underTest.uiState.test {
+                awaitItem()
+                playerStateFlow.emit(
+                    AudioControllerState(mediaItemCount = 3, hasNext = true, title = "Orange")
+                )
+                awaitItem()
+            }
+            audioPlayerErrorEventQueue.emit(
+                AudioPlayerError.RetryExhausted(isNetworkAvailable = false)
+            )
+            advanceUntilIdle()
+
+            underTest.onPlaybackErrorAcknowledged()
+
+            verify(gateway).endSession()
+            verify(gateway, never()).skipToNext()
+            assertThat(underTest.playbackError.value).isNull()
+        }
+
+    @Test
+    fun `test that onPlaybackErrorAcknowledged skips to the next item when a blocked node has a queue`() =
+        runTest {
+            underTest.onBarResumed()
+            underTest.uiState.test {
+                awaitItem()
+                playerStateFlow.emit(
+                    AudioControllerState(mediaItemCount = 3, hasNext = true, title = "Orange")
+                )
+                awaitItem()
+            }
+            audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+            advanceUntilIdle()
+
+            underTest.onPlaybackErrorAcknowledged()
+
+            verify(gateway).skipToNext()
+            verify(gateway).play()
+            verify(gateway, never()).endSession()
+        }
+
+    @Test
+    fun `test that onPlaybackErrorAcknowledged ends the session when a blocked node is the only item`() =
+        runTest {
+            underTest.onBarResumed()
+            underTest.uiState.test {
+                awaitItem()
+                playerStateFlow.emit(
+                    AudioControllerState(mediaItemCount = 1, hasNext = false, title = "Orange")
+                )
+                awaitItem()
+            }
+            audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+            advanceUntilIdle()
+
+            underTest.onPlaybackErrorAcknowledged()
+
+            verify(gateway).endSession()
+            verify(gateway, never()).skipToNext()
         }
 }

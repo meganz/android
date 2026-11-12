@@ -200,6 +200,8 @@ class AudioPlayerViewModelTest {
             defaultDispatcher = UnconfinedTestDispatcher(),
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
+        // The screen claims errors only while it is showing, which is the default here.
+        underTest.startClaimingPlaybackErrors()
     }
 
     private fun launchIntent(adapterType: Int): Intent = mock<Intent>().apply {
@@ -2543,6 +2545,35 @@ class AudioPlayerViewModelTest {
                 .isEqualTo(AudioPlayerError.RetryExhausted(isNetworkAvailable = true))
         }
     }
+
+    @Test
+    fun `test that playbackError stays empty while the screen is not claiming`() = runTest {
+        underTest.stopClaimingPlaybackErrors()
+
+        underTest.playbackError.test {
+            assertThat(awaitItem()).isNull()
+
+            audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+
+            expectNoEvents()
+        }
+        assertThat(audioPlayerErrorEventQueue.consume()).isEqualTo(AudioPlayerError.NodeBlocked)
+    }
+
+    @Test
+    fun `test that playbackError emits an error queued before the screen started claiming`() =
+        runTest {
+            underTest.stopClaimingPlaybackErrors()
+            audioPlayerErrorEventQueue.emit(AudioPlayerError.NodeBlocked)
+
+            underTest.playbackError.test {
+                assertThat(awaitItem()).isNull()
+
+                underTest.startClaimingPlaybackErrors()
+
+                assertThat(awaitItem()).isEqualTo(AudioPlayerError.NodeBlocked)
+            }
+        }
 
     @Test
     fun `test that onPlaybackErrorAcknowledged clears playbackError`() = runTest {

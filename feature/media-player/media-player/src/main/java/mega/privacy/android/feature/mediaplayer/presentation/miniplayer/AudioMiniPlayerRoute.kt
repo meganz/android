@@ -12,12 +12,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import mega.privacy.android.feature.mediaplayer.presentation.AudioPlayerErrorDialog
 
 /**
  * Stateful entry point of the Compose mini player.
  *
  * Renders nothing while no playback session exists, so a host can place it unconditionally.
+ *
+ * Announces a terminal playback error while it is on screen, because the player screen that owns
+ * the same dialog only claims one while it is showing.
  *
  * Opening the full-screen player and closing the session are both left to the host: the
  * destination belongs to the app module, and ending a session means stopping
@@ -71,5 +76,18 @@ fun AudioMiniPlayerRoute(
                 onSwipeToPrevious = viewModel::onSwipedToPrevious,
             )
         }
+    }
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onBarResumed()
+        onPauseOrDispose { viewModel.onBarPaused() }
+    }
+
+    val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
+    playbackError?.let { error ->
+        AudioPlayerErrorDialog(
+            error = error,
+            onDismiss = viewModel::onPlaybackErrorAcknowledged,
+        )
     }
 }

@@ -3,14 +3,22 @@ package mega.privacy.android.feature.mediaplayer.presentation.miniplayer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
+import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
+import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
+import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -26,7 +34,10 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
     private val gateway: AudioMediaControllerGateway,
     sessionSignals: AudioPlayerSessionSignals,
     audioPlaybackRetryState: AudioPlaybackRetryState,
+    private val audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue,
 ) : ViewModel() {
+
+    private var currentControllerState: AudioControllerState? = null
 
     init {
         // The bar outlives the sessions it shows, and a MediaController dies with its session,
@@ -43,7 +54,7 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
 
     val uiState: StateFlow<AudioMiniPlayerUiState> by lazy(LazyThreadSafetyMode.NONE) {
         combine(
-            gateway.playerState,
+            gateway.playerState.onEach { currentControllerState = it },
             sessionSignals.isDismissed,
             audioPlaybackRetryState.isRetrying,
         ) { state, isNotificationDismissed, isRetrying ->
@@ -72,6 +83,65 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
                 emit(AudioMiniPlayerUiState.Hidden)
             }
             .asUiStateFlow(viewModelScope, AudioMiniPlayerUiState.Hidden)
+    }
+
+    private val _playbackError = MutableStateFlow<AudioPlayerError?>(null)
+
+    /** Terminal playback error for the bar to announce, cleared by [onPlaybackErrorAcknowledged]. */
+    val playbackError: StateFlow<AudioPlayerError?> = _playbackError.asStateFlow()
+
+    private var resumedBars = 0
+    private var playbackErrorJob: Job? = null
+
+    /**
+     * Starts claiming terminal playback errors while a bar is on screen.
+     *
+     * One ViewModel serves every bar of its activity, so a bar that is not resumed must not claim
+     * one: a backgrounded activity would raise the dialog where nobody is looking.
+     */
+    fun onBarResumed() {
+        resumedBars++
+        if (playbackErrorJob?.isActive == true) return
+        playbackErrorJob = viewModelScope.launch {
+            audioPlayerErrorEventQueue.events
+                .catch { Timber.e(it, "Failed to collect mini player playback errors") }
+                .collect {
+                    // The collected value is only a wake-up signal; consume() claims the event
+                    // atomically so the player screen cannot also take it.
+                    audioPlayerErrorEventQueue.consume()?.let { error ->
+                        _playbackError.value = error
+                    }
+                }
+        }
+    }
+
+    /** Stops claiming once no bar of this activity is on screen. */
+    fun onBarPaused() {
+        resumedBars = (resumedBars - 1).coerceAtLeast(0)
+        if (resumedBars > 0) return
+        playbackErrorJob?.cancel()
+        playbackErrorJob = null
+    }
+
+    /**
+     * Marks the announced playback error as shown and ends the session, unless the queue goes on.
+     *
+     * A taken-down track is one item of a queue whose other items still play, so the queue moves
+     * on to the next one. Every other error ends the session.
+     */
+    fun onPlaybackErrorAcknowledged() {
+        // A second press before the dialog leaves the composition must not undo the first one.
+        val error = _playbackError.getAndUpdate { null } ?: return
+        val state = currentControllerState
+        val hasOtherItem = state != null && state.mediaItemCount > 1 && state.hasNext
+        if (error !is AudioPlayerError.NodeBlocked || !hasOtherItem) {
+            gateway.endSession()
+            return
+        }
+        gateway.skipToNext()
+        // The service stopped the player to end the failed load, so playWhenReady must be set
+        // again for the next item to be prepared.
+        gateway.play()
     }
 
     /** Moves to the next track, for a swipe across the bar. */

@@ -233,6 +233,8 @@ class AudioPlayerViewModel @Inject constructor(
     /** Terminal playback error waiting to be announced, cleared via [onPlaybackErrorAcknowledged]. */
     val playbackError: StateFlow<AudioPlayerError?> = _playbackError.asStateFlow()
 
+    private var playbackErrorJob: Job? = null
+
     /**
      * Emits true once the connected player holds a non-empty queue. Lets the route entry decide
      * whether a screen restored without a launch intent (process death) still has a running
@@ -317,7 +319,6 @@ class AudioPlayerViewModel @Inject constructor(
         observePlayerState()
         observeRetryState()
         observeResumeEvents()
-        observePlaybackErrors()
         observeNodeUpdates()
         observeCurrentLaunch()
     }
@@ -371,16 +372,31 @@ class AudioPlayerViewModel @Inject constructor(
         if (hasOtherItem) gateway.skipToNext() else gateway.endSession()
     }
 
-    private fun observePlaybackErrors() {
-        viewModelScope.launch {
-            audioPlayerErrorEventQueue.events.collect {
-                // The collected value is only a wake-up signal; consume() claims the event
-                // atomically so a concurrent clear() cannot lead to a double delivery.
-                audioPlayerErrorEventQueue.consume()?.let { error ->
-                    _playbackError.value = error
+    /**
+     * Starts claiming terminal playback errors while this screen is showing.
+     *
+     * The mini player announces them whenever this screen is not, so claiming while the screen is
+     * not resumed would take the error away from the bar the user is actually looking at.
+     */
+    fun startClaimingPlaybackErrors() {
+        playbackErrorJob?.cancel()
+        playbackErrorJob = viewModelScope.launch {
+            audioPlayerErrorEventQueue.events
+                .catch { Timber.e(it, "Failed to collect playback errors") }
+                .collect {
+                    // The collected value is only a wake-up signal; consume() claims the event
+                    // atomically so a concurrent clear() cannot lead to a double delivery.
+                    audioPlayerErrorEventQueue.consume()?.let { error ->
+                        _playbackError.value = error
+                    }
                 }
-            }
         }
+    }
+
+    /** Stops claiming playback errors, leaving them to the mini player. */
+    fun stopClaimingPlaybackErrors() {
+        playbackErrorJob?.cancel()
+        playbackErrorJob = null
     }
 
     /**
