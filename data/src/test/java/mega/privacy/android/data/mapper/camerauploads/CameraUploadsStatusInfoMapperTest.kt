@@ -10,7 +10,6 @@ import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CHEC
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.COMPRESSION_ERROR
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.COMPRESSION_PROGRESS
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_BACKUP_NAME
-import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_DEVICE_NAME
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_FOLDER_NAME
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_IS_LOCAL
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CURRENT_FILE_INDEX
@@ -236,7 +235,6 @@ class CameraUploadsStatusInfoMapperTest {
         Arguments.of(
             workDataOf(
                 STATUS_INFO to FOLDER_CONFLICT_WITH_SYNC_OR_BACKUP,
-                CONFLICT_DEVICE_NAME to "TestDevice",
                 CONFLICT_BACKUP_NAME to "TestBackup",
                 CONFLICT_FOLDER_NAME to "TestFolder",
                 CONFLICT_IS_LOCAL to false,
@@ -244,7 +242,6 @@ class CameraUploadsStatusInfoMapperTest {
             WorkInfo.State.RUNNING,
             WorkInfo.STOP_REASON_NOT_STOPPED,
             CameraUploadsStatusInfo.FolderConflictWithSyncOrBackup(
-                deviceName = "TestDevice",
                 backupName = "TestBackup",
                 folderName = "TestFolder",
                 isLocalFolder = false,

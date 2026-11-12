@@ -26,46 +26,11 @@ internal fun DisableBatteryOptimizationDialog(
     )
 }
 
-/**
- * Dialog to confirm the removal of the sync or backup connection of another device.
- */
-@Composable
-internal fun RemoveFolderConnectionDialog(
-    deviceName: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    BasicDialog(
-        title = stringResource(sharedR.string.sync_folder_connection_dialog_title),
-        description = stringResource(
-            sharedR.string.sync_folder_connection_dialog_message,
-            deviceName,
-        ),
-        positiveButtonText = stringResource(sharedR.string.device_center_bottom_sheet_item_remove_connection),
-        onPositiveButtonClicked = onConfirm,
-        negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
-        onNegativeButtonClicked = onDismiss,
-        onDismiss = onDismiss,
-    )
-}
-
 @Preview
 @Composable
 private fun DisableBatteryOptimizationDialogPreview() {
     AndroidThemeForPreviews {
         DisableBatteryOptimizationDialog(
-            onConfirm = {},
-            onDismiss = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun RemoveFolderConnectionDialogPreview() {
-    AndroidThemeForPreviews {
-        RemoveFolderConnectionDialog(
-            deviceName = "My Device",
             onConfirm = {},
             onDismiss = {},
         )

@@ -127,14 +127,9 @@ object CameraUploadsWorkerStatusConstant {
     const val NO_NETWORK_CONNECTION = "no_network_connection"
 
     /**
-     * Folder conflict with Sync or Backup key (covers both local and cross-device conflicts)
+     * Folder conflict with Sync or Backup key (covers both local and cloud folder conflicts)
      */
     const val FOLDER_CONFLICT_WITH_SYNC_OR_BACKUP = "folder_conflict_with_sync_or_backup"
-
-    /**
-     * Conflict device name key
-     */
-    const val CONFLICT_DEVICE_NAME = "conflict_device_name"
 
     /**
      * Conflict backup name key

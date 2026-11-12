@@ -9,8 +9,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
-import mega.privacy.android.domain.usecase.backup.RemoveDeviceFolderConnectionUseCase
+import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadsFolderUsageUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.NodeExistsInCurrentLocationUseCase
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
@@ -34,13 +33,12 @@ internal class SyncFolderPickerHandlerImpl @Inject constructor(
     private val monitorMegaPickerFolderNodesUseCase: MonitorMegaPickerFolderNodesUseCase,
     private val getRootNodeUseCase: GetRootNodeUseCase,
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase,
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+    private val getCameraUploadsFolderUsageUseCase: GetCameraUploadsFolderUsageUseCase,
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter,
     private val tryNodeSyncUseCase: TryNodeSyncUseCase,
     private val deviceFolderUINodeErrorMessageMapper: DeviceFolderUINodeErrorMessageMapper,
     private val nodeExistsInCurrentLocationUseCase: NodeExistsInCurrentLocationUseCase,
     private val setSelectedMegaFolderUseCase: SetSelectedMegaFolderUseCase,
-    private val removeDeviceFolderConnectionUseCase: RemoveDeviceFolderConnectionUseCase,
 ) : SyncFolderPickerHandler {
 
     override fun monitorPickerNodes(
@@ -69,8 +67,6 @@ internal class SyncFolderPickerHandlerImpl @Inject constructor(
                                 nodeId = info.node.id,
                                 name = info.node.name,
                                 isUsedBySyncOrBackup = info.isUsedBySyncOrBackup,
-                                backupId = info.backupId,
-                                deviceName = info.deviceName,
                             )
                         },
                     isSelectEnabled = result.isSelectEnabled,
@@ -81,12 +77,7 @@ internal class SyncFolderPickerHandlerImpl @Inject constructor(
 
     override suspend fun getFolderUsageConflictMessage(folderId: NodeId): String? {
         val folderUsageResult = runCatching {
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = folderId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = false,
-                useCache = false,
-            )
+            getCameraUploadsFolderUsageUseCase(folderId)
         }.getOrNull() ?: FolderUsageResult.NotUsed
 
         val folderName = runCatching { getNodeByHandleUseCase(folderId.longValue)?.name }
@@ -120,9 +111,5 @@ internal class SyncFolderPickerHandlerImpl @Inject constructor(
             .getOrNull() ?: return false
         setSelectedMegaFolderUseCase(RemoteFolder(node.id, node.name))
         return true
-    }
-
-    override suspend fun removeFolderConnection(backupId: Long) {
-        removeDeviceFolderConnectionUseCase(backupId)
     }
 }

@@ -60,9 +60,4 @@ interface SyncFolderPickerHandler {
      * @return True if the folder was saved, false if the node no longer exists
      */
     suspend fun saveSelectedFolder(folderId: NodeId): Boolean
-
-    /**
-     * Removes the sync or backup connection of another device identified by [backupId].
-     */
-    suspend fun removeFolderConnection(backupId: Long)
 }

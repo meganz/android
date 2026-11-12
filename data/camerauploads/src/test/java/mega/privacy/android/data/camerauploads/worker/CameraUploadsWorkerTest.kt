@@ -42,7 +42,6 @@ import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.COMP
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.COMPRESSION_PROGRESS
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.COMPRESSION_SUCCESS
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_BACKUP_NAME
-import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_DEVICE_NAME
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_FOLDER_NAME
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_IS_LOCAL
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CURRENT_FILE_INDEX
@@ -73,7 +72,6 @@ import mega.privacy.android.domain.entity.camerauploads.CameraUploadsFinishedRea
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRecord
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsSettingsAction
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsTransferProgress
-import mega.privacy.android.domain.entity.camerauploads.FolderConflictResult
 import mega.privacy.android.domain.entity.camerauploads.HeartbeatStatus
 import mega.privacy.android.domain.entity.node.FolderUsageResult
 import mega.privacy.android.domain.entity.node.Node
@@ -91,7 +89,7 @@ import mega.privacy.android.domain.repository.TimeSystemRepository
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.account.IsStorageOverQuotaUseCase
 import mega.privacy.android.domain.usecase.backup.InitializeBackupsUseCase
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
+import mega.privacy.android.domain.usecase.backup.GetSyncOrBackupFolderUsageUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AddCameraUploadsCopyInProgressTransferUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AreCameraUploadsFoldersInRubbishBinUseCase
 import mega.privacy.android.domain.usecase.camerauploads.BroadcastCameraUploadsSettingsActionUseCase
@@ -120,7 +118,6 @@ import mega.privacy.android.domain.usecase.camerauploads.IsMediaUploadsEnabledUs
 import mega.privacy.android.domain.usecase.camerauploads.IsPrimaryFolderPathValidUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsSecondaryFolderSetUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsWifiNotSatisfiedUseCase
-import mega.privacy.android.domain.usecase.camerauploads.MonitorCrossDeviceFolderConflictsUseCase
 import mega.privacy.android.domain.usecase.camerauploads.MonitorIsChargingRequiredToUploadContentUseCase
 import mega.privacy.android.domain.usecase.camerauploads.ProcessCameraUploadsMediaUseCase
 import mega.privacy.android.domain.usecase.camerauploads.RemoveCameraUploadsCopyInProgressTransferUseCase
@@ -261,11 +258,9 @@ internal class CameraUploadsWorkerTest {
     private val checkEnableCameraUploadsStatusUseCase =
         mock<CheckEnableCameraUploadsStatusUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
-    private val monitorCrossDeviceFolderConflictsUseCase: MonitorCrossDeviceFolderConflictsUseCase =
-        mock()
     private val hasLocalFolderConflictWithSyncUseCase: HasLocalFolderConflictWithSyncUseCase =
         mock()
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase =
+    private val getSyncOrBackupFolderUsageUseCase: GetSyncOrBackupFolderUsageUseCase =
         mock()
     private val getSecondaryFolderPathUseCase: GetSecondaryFolderPathUseCase = mock()
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase = mock()
@@ -371,9 +366,8 @@ internal class CameraUploadsWorkerTest {
                 checkEnableCameraUploadsStatusUseCase = checkEnableCameraUploadsStatusUseCase,
                 getUploadFileSizeDifferenceUseCase = getUploadFileSizeDifferenceUseCase,
                 getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
-                monitorCrossDeviceFolderConflictsUseCase = monitorCrossDeviceFolderConflictsUseCase,
                 hasLocalFolderConflictWithSyncUseCase = hasLocalFolderConflictWithSyncUseCase,
-                isFolderUsedBySyncOrBackupAcrossDevicesUseCase = isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+                getSyncOrBackupFolderUsageUseCase = getSyncOrBackupFolderUsageUseCase,
                 getSecondaryFolderPathUseCase = getSecondaryFolderPathUseCase,
                 getNodeByHandleUseCase = getNodeByHandleUseCase,
             )
@@ -428,9 +422,8 @@ internal class CameraUploadsWorkerTest {
         whenever(getUploadFileSizeDifferenceUseCase(any())).thenReturn(null)
 
         // mock folder conflict checks
-        whenever(monitorCrossDeviceFolderConflictsUseCase()).thenReturn(emptyFlow())
         whenever(hasLocalFolderConflictWithSyncUseCase(any())).thenReturn(false)
-        whenever(isFolderUsedBySyncOrBackupAcrossDevicesUseCase(any(), any(), any(), any()))
+        whenever(getSyncOrBackupFolderUsageUseCase(any()))
             .thenReturn(FolderUsageResult.NotUsed)
     }
 
@@ -2035,7 +2028,6 @@ internal class CameraUploadsWorkerTest {
             verify(underTest).setProgress(
                 workDataOf(
                     STATUS_INFO to FOLDER_CONFLICT_WITH_SYNC_OR_BACKUP,
-                    CONFLICT_DEVICE_NAME to "",
                     CONFLICT_BACKUP_NAME to "",
                     CONFLICT_FOLDER_NAME to "primaryPath",
                     CONFLICT_IS_LOCAL to true,
@@ -2048,8 +2040,8 @@ internal class CameraUploadsWorkerTest {
     fun `test that the worker returns failure when remote folder conflicts with sync or backup`() =
         runTest {
             setupDefaultCheckConditionMocks()
-            whenever(isFolderUsedBySyncOrBackupAcrossDevicesUseCase(any(), any(), any(), any()))
-                .thenReturn(FolderUsageResult.UsedBySyncOrBackup(null))
+            whenever(getSyncOrBackupFolderUsageUseCase(any()))
+                .thenReturn(FolderUsageResult.UsedBySyncOrBackup())
 
             val result = underTest.doWork()
 
@@ -2062,40 +2054,6 @@ internal class CameraUploadsWorkerTest {
             verify(underTest).setProgress(
                 workDataOf(
                     STATUS_INFO to FOLDER_CONFLICT_WITH_SYNC_OR_BACKUP,
-                    CONFLICT_DEVICE_NAME to "",
-                    CONFLICT_BACKUP_NAME to "",
-                    CONFLICT_FOLDER_NAME to "",
-                    CONFLICT_IS_LOCAL to false,
-                )
-            )
-            assertThat(result).isEqualTo(ListenableWorker.Result.failure())
-        }
-
-    @Test
-    fun `test that the worker returns failure when cross-device folder conflict is detected`() =
-        runTest {
-            setupDefaultCheckConditionMocks()
-            whenever(monitorCrossDeviceFolderConflictsUseCase()).thenReturn(
-                flowOf(
-                    FolderConflictResult(
-                        folderUsageResult = FolderUsageResult.UsedBySyncOrBackup(null),
-                        cameraUploadFolderType = CameraUploadFolderType.Primary,
-                    )
-                )
-            )
-
-            val result = underTest.doWork()
-
-            verify(underTest).setProgress(
-                workDataOf(
-                    STATUS_INFO to FINISHED,
-                    FINISHED_REASON to CameraUploadsFinishedReason.FOLDER_CONFLICT_WITH_SYNC_OR_BACKUP.name
-                )
-            )
-            verify(underTest).setProgress(
-                workDataOf(
-                    STATUS_INFO to FOLDER_CONFLICT_WITH_SYNC_OR_BACKUP,
-                    CONFLICT_DEVICE_NAME to "",
                     CONFLICT_BACKUP_NAME to "",
                     CONFLICT_FOLDER_NAME to "",
                     CONFLICT_IS_LOCAL to false,
@@ -2139,12 +2097,7 @@ internal class CameraUploadsWorkerTest {
 
             verify(hasLocalFolderConflictWithSyncUseCase).invoke(primaryLocalPath)
             verify(hasLocalFolderConflictWithSyncUseCase).invoke("secondaryPath")
-            verify(isFolderUsedBySyncOrBackupAcrossDevicesUseCase, times(2)).invoke(
-                any(),
-                any(),
-                any(),
-                any()
-            )
+            verify(getSyncOrBackupFolderUsageUseCase, times(2)).invoke(any())
         }
 
     @Test
@@ -2168,15 +2121,6 @@ internal class CameraUploadsWorkerTest {
             )
             assertThat(result).isEqualTo(ListenableWorker.Result.failure())
         }
-
-    @Test
-    fun `test that the worker monitors cross device folder conflicts when started`() = runTest {
-        setupDefaultCheckConditionMocks()
-
-        underTest.doWork()
-
-        verify(monitorCrossDeviceFolderConflictsUseCase).invoke()
-    }
 
     @Test
     fun `test that cleanup operations are executed when the worker is cancelled after a foreground service timeout`() =

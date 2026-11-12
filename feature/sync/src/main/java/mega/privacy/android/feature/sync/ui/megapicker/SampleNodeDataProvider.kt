@@ -153,9 +153,7 @@ internal class SampleNodeDataProvider {
                 TypedNodeUiModel(nodeUIItem1),
                 TypedNodeUiModel(
                     nodeUIItem2,
-                    isDisabled = true,
-                    backupId = 123L,
-                    deviceName = "My Laptop"
+                    isDisabled = true
                 ),
                 TypedNodeUiModel(nodeUIItem3),
                 TypedNodeUiModel(nodeUIItem4)
@@ -166,15 +164,11 @@ internal class SampleNodeDataProvider {
                 TypedNodeUiModel(nodeUIItem1),
                 TypedNodeUiModel(
                     nodeUIItem2,
-                    isDisabled = true,
-                    backupId = 123L,
-                    deviceName = "My Laptop"
+                    isDisabled = true
                 ),
                 TypedNodeUiModel(
                     nodeUIItem3,
-                    isDisabled = true,
-                    backupId = null,
-                    deviceName = null
+                    isDisabled = true
                 ),
                 TypedNodeUiModel(nodeUIItem4)
             )

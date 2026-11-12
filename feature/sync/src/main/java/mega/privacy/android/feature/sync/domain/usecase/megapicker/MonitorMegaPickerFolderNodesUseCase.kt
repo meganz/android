@@ -5,24 +5,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
-import mega.privacy.android.domain.entity.backup.BackupInfo
-import mega.privacy.android.domain.entity.backup.BackupInfoType
-import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.uri.UriPath
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetTypedNodesFromFolderUseCase
-import mega.privacy.android.domain.usecase.backup.GetBackupInfoUseCase
-import mega.privacy.android.domain.usecase.backup.GetDeviceIdAndNameMapUseCase
-import mega.privacy.android.domain.usecase.backup.GetDeviceIdUseCase
 import mega.privacy.android.domain.usecase.camerauploads.GetPrimarySyncHandleUseCase
 import mega.privacy.android.domain.usecase.camerauploads.GetSecondaryFolderNodeUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsCameraUploadsEnabledUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsMediaUploadsEnabledUseCase
 import mega.privacy.android.domain.usecase.chat.GetMyChatsFilesFolderIdUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.GetFullNodePathByIdUseCase
 import mega.privacy.android.domain.usecase.node.NodeExistsInCurrentLocationUseCase
 import mega.privacy.android.feature.sync.domain.entity.megapicker.MegaPickerFolderResult
@@ -32,8 +23,7 @@ import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * Use case that loads folder nodes for the Mega Picker with exclude/disabled and other-device
- * connection info.
+ * Use case that loads folder nodes for the Mega Picker with exclude/disabled info.
  */
 internal class MonitorMegaPickerFolderNodesUseCase @Inject constructor(
     private val getTypedNodesFromFolder: GetTypedNodesFromFolderUseCase,
@@ -41,10 +31,6 @@ internal class MonitorMegaPickerFolderNodesUseCase @Inject constructor(
     private val getMediaUploadsFolderHandleUseCase: GetSecondaryFolderNodeUseCase,
     private val getMyChatsFilesFolderIdUseCase: GetMyChatsFilesFolderIdUseCase,
     private val getSyncedNodeIdsUseCase: GetSyncedNodeIdsUseCase,
-    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
-    private val getBackupInfoUseCase: GetBackupInfoUseCase,
-    private val getDeviceIdUseCase: GetDeviceIdUseCase,
-    private val getDeviceIdAndNameMapUseCase: GetDeviceIdAndNameMapUseCase,
     private val getFullNodePathByIdUseCase: GetFullNodePathByIdUseCase,
     private val nodeExistsInCurrentLocationUseCase: NodeExistsInCurrentLocationUseCase,
     private val isCameraUploadsEnabledUseCase: IsCameraUploadsEnabledUseCase,
@@ -53,7 +39,7 @@ internal class MonitorMegaPickerFolderNodesUseCase @Inject constructor(
 
     /**
      * Returns a Flow of [MegaPickerFolderResult] for the given folder and options.
-     * Emits whenever the list of child nodes or backup info changes.
+     * Emits whenever the list of child nodes changes.
      *
      * @param currentFolder The folder to load children for
      * @param rootFolderId The root folder id (null if not at root), used for exclude list and isSelectEnabled
@@ -86,8 +72,6 @@ internal class MonitorMegaPickerFolderNodesUseCase @Inject constructor(
                                     node = node,
                                     isDisabled = false,
                                     isUsedBySyncOrBackup = false,
-                                    backupId = null,
-                                    deviceName = null,
                                 )
                             },
                             isSelectEnabled = isSelectEnabled,
@@ -97,8 +81,6 @@ internal class MonitorMegaPickerFolderNodesUseCase @Inject constructor(
             return@flow
         }
 
-        // Original logic for sync setup flow
-        val currentDeviceId = runCatching { getDeviceIdUseCase() }.getOrNull()
         val syncedNodeIds = runCatching {
             getSyncedNodeIdsUseCase()
         }.getOrElse {
@@ -112,84 +94,22 @@ internal class MonitorMegaPickerFolderNodesUseCase @Inject constructor(
         }.getOrDefault(emptyList())
         val excludeFolders = (reservedFolderIds + syncedNodeIds).ifEmpty { null }
 
-        val restrictSyncAcrossDevices = runCatching {
-            getFeatureFlagValueUseCase(ApiFeatures.RestrictSyncAcrossDevices)
-        }.getOrElse { false }
-
-        val syncBackupInfoListOtherDevice = runCatching {
-            getBackupInfoUseCase()
-                .filter { backup ->
-                    (backup.deviceId != null && backup.deviceId != currentDeviceId) &&
-                            when (backup.type) {
-                                // Camera/Media Uploads from other devices - always check
-                                BackupInfoType.CAMERA_UPLOADS,
-                                BackupInfoType.MEDIA_UPLOADS,
-                                    -> true
-
-                                // Sync from other devices
-                                BackupInfoType.TWO_WAY_SYNC,
-                                    -> {
-                                    // Include if feature flag is enabled (revert to old behavior)
-                                    // Exclude if feature flag is disabled (allow Sync-Sync across devices)
-                                    restrictSyncAcrossDevices
-                                }
-
-                                else -> false
-                            }
-                }
-        }.getOrElse {
-            Timber.d(it, "Error getting backup info for folder usage check")
-            emptyList()
-        }
-        val deviceNameMap = runCatching {
-            getDeviceIdAndNameMapUseCase()
-        }.getOrElse {
-            Timber.d(it, "Error getting device name map")
-            emptyMap()
-        }
-
-        // Pre-fetch all backup root paths
-        val backupPaths: Map<NodeId, String> =
-            syncBackupInfoListOtherDevice.mapNotNull { backupInfo ->
-                runCatching {
-                    getFullNodePathByIdUseCase(backupInfo.rootHandle)?.let { path ->
-                        backupInfo.rootHandle to path
-                    }
-                }.getOrNull()
-            }.toMap()
-
         // Used to detect if the current folder is an ancestor of an existing sync/backup below
         val (currentFolderPath, usedNodePaths) = getCurrentFolderAndUsedNodePaths(
             currentFolder = currentFolder,
             syncedNodeIds = syncedNodeIds,
             reservedFolderIds = reservedFolderIds,
-            backupPaths = backupPaths,
         )
         getTypedNodesFromFolder(currentFolder.id)
             .catch {
                 Timber.d(it, "Error getting child folders of current folder ${currentFolder.name}")
             }
             .collect { childFolders ->
-                val folderNodePaths: Map<NodeId, String> = childFolders
-                    .filterIsInstance<FolderNode>()
-                    .mapNotNull { node ->
-                        runCatching {
-                            getFullNodePathByIdUseCase(node.id)?.let { path ->
-                                node.id to path
-                            }
-                        }.getOrNull()
-                    }.toMap()
-
-                // Map nodes using pre-fetched paths
                 val nodes = childFolders.map { node ->
-                    mapNodeToMegaPickerNodeInfo(
+                    MegaPickerNodeInfo(
                         node = node,
-                        nodePath = folderNodePaths[node.id],
-                        excludeFolders = excludeFolders,
-                        backupPaths = backupPaths,
-                        syncBackupInfoListOtherDevice = syncBackupInfoListOtherDevice,
-                        deviceNameMap = deviceNameMap,
-                        syncedFolderIds = syncedNodeIds,
+                        isDisabled = excludeFolders?.contains(node.id) == true,
+                        isUsedBySyncOrBackup = node.id in syncedNodeIds,
                     )
                 }
 
@@ -248,75 +168,14 @@ internal class MonitorMegaPickerFolderNodesUseCase @Inject constructor(
         currentFolder: Node,
         syncedNodeIds: List<NodeId>,
         reservedFolderIds: List<NodeId>,
-        backupPaths: Map<NodeId, String>,
     ): Pair<String?, List<String>> {
         val currentFolderPath = runCatching { getFullNodePathByIdUseCase(currentFolder.id) }
             .onFailure { Timber.d(it, "Error getting current folder path") }
             .getOrNull()
             ?.trimEnd('/')
-        val usedNodePaths = (
-                (syncedNodeIds + reservedFolderIds).mapNotNull { usedNodeId ->
-                    runCatching { getFullNodePathByIdUseCase(usedNodeId) }.getOrNull()
-                } + backupPaths.values
-                ).map { it.trimEnd('/') }
+        val usedNodePaths = (syncedNodeIds + reservedFolderIds).mapNotNull { usedNodeId ->
+            runCatching { getFullNodePathByIdUseCase(usedNodeId) }.getOrNull()?.trimEnd('/')
+        }
         return currentFolderPath to usedNodePaths
-    }
-
-    private fun mapNodeToMegaPickerNodeInfo(
-        node: TypedNode,
-        nodePath: String?,
-        excludeFolders: List<NodeId>?,
-        backupPaths: Map<NodeId, String>,
-        syncBackupInfoListOtherDevice: List<BackupInfo>,
-        deviceNameMap: Map<String, String>,
-        syncedFolderIds: List<NodeId>,
-    ): MegaPickerNodeInfo {
-        val isExcluded = excludeFolders?.contains(node.id) == true
-
-        val matchingBackupInfoOtherDevice = if (nodePath != null) {
-            syncBackupInfoListOtherDevice.firstOrNull { backupInfo ->
-                val backupPath = backupPaths[backupInfo.rootHandle]
-                backupPath != null && isNodeInBackupPath(
-                    nodeId = node.id,
-                    nodePath = nodePath,
-                    backupRootHandle = backupInfo.rootHandle,
-                    backupPath = backupPath,
-                )
-            }
-        } else null
-
-        val isUsedBySyncOrBackup =
-            matchingBackupInfoOtherDevice != null || node.id in syncedFolderIds
-        val isDisabled = isExcluded || isUsedBySyncOrBackup
-
-        return MegaPickerNodeInfo(
-            node = node,
-            isDisabled = isDisabled,
-            isUsedBySyncOrBackup = isUsedBySyncOrBackup,
-            backupId = matchingBackupInfoOtherDevice?.id,
-            deviceName = matchingBackupInfoOtherDevice?.deviceId?.let { deviceNameMap[it] },
-        )
-    }
-
-    /**
-     * Checks if the node is the backup root or inside the backup tree.
-     *
-     * The backup root is matched by [NodeId] so we do not treat two different folders as the same
-     * when paths are ambiguous (e.g. same display name or same leaf segment only).
-     * Descendants are detected via path prefix using [UriPath.isSubPathOf].
-     */
-    private fun isNodeInBackupPath(
-        nodeId: NodeId,
-        nodePath: String,
-        backupRootHandle: NodeId,
-        backupPath: String,
-    ): Boolean {
-        if (nodeId == backupRootHandle) return true
-
-        val normalizedNodePath = nodePath.trimEnd('/')
-        val normalizedBackupPath = backupPath.trimEnd('/')
-        if (normalizedBackupPath.isEmpty()) return false
-
-        return UriPath(normalizedNodePath).isSubPathOf(UriPath(normalizedBackupPath))
     }
 }

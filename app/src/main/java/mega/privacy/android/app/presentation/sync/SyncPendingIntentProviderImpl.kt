@@ -16,8 +16,7 @@ class SyncPendingIntentProviderImpl @Inject constructor() : SyncPendingIntentPro
         syncNotificationMessage: SyncNotificationMessage,
     ): PendingIntent {
         val initialTab = when (syncNotificationMessage.syncNotificationType) {
-            SyncNotificationType.STALLED_ISSUE,
-            SyncNotificationType.CROSS_DEVICE_CONFLICT -> SyncTab.STALLED_ISSUES
+            SyncNotificationType.STALLED_ISSUE -> SyncTab.STALLED_ISSUES
             else -> SyncTab.FOLDERS
         }
         return MegaActivity.getPendingIntentWithExtraDestination(

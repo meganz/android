@@ -18,30 +18,30 @@ class FolderConflictMessageFormatter @Inject constructor(
         folderDisplayName: String,
         @StringRes folderTypeLabelRes: Int,
         featureLabel: String,
-        deviceName: String?,
-    ): String {
-        val device = deviceName ?: context.getString(sharedR.string.sync_label_this_device)
-        return context.getString(
-            sharedR.string.sync_error_folder_conflict,
-            folderDisplayName,
-            context.getString(folderTypeLabelRes),
-            featureLabel,
-            device,
-        )
-    }
+    ): String = context.getString(
+        sharedR.string.sync_error_folder_conflict,
+        folderDisplayName,
+        context.getString(folderTypeLabelRes),
+        featureLabel,
+        context.getString(sharedR.string.sync_label_this_device),
+    )
 
     fun formatDeviceFolderCameraUploadsConflict(folderDisplayName: String): String = format(
         folderDisplayName = folderDisplayName,
         folderTypeLabelRes = sharedR.string.sync_label_device_folder,
         featureLabel = context.getString(sharedR.string.sync_label_camera_uploads),
-        deviceName = null,
     )
 
     fun formatDeviceFolderMediaUploadsConflict(folderDisplayName: String): String = format(
         folderDisplayName = folderDisplayName,
         folderTypeLabelRes = sharedR.string.sync_label_device_folder,
         featureLabel = context.getString(sharedR.string.sync_label_media_uploads),
-        deviceName = null,
+    )
+
+    fun formatDeviceFolderSyncOrBackupConflict(folderDisplayName: String): String = format(
+        folderDisplayName = folderDisplayName,
+        folderTypeLabelRes = sharedR.string.sync_label_device_folder,
+        featureLabel = context.getString(sharedR.string.sync_label_a_sync_or_backup),
     )
 
     fun formatFromFolderUsage(
@@ -57,7 +57,6 @@ class FolderConflictMessageFormatter @Inject constructor(
             folderDisplayName,
             folderTypeLabelRes,
             context.getString(sharedR.string.sync_label_camera_uploads),
-            null,
         )
 
         is FolderUsageResult.UsedByMediaUpload,
@@ -67,28 +66,24 @@ class FolderConflictMessageFormatter @Inject constructor(
             folderDisplayName,
             folderTypeLabelRes,
             context.getString(sharedR.string.sync_label_media_uploads),
-            null,
         )
 
         is FolderUsageResult.UsedBySyncOrBackup -> format(
             folderDisplayName,
             folderTypeLabelRes,
             context.getString(sharedR.string.sync_label_a_sync_or_backup),
-            result.deviceName,
         )
 
         is FolderUsageResult.UsedBySyncOrBackupParent -> format(
             folderDisplayName,
             folderTypeLabelRes,
             result.backupName ?: context.getString(sharedR.string.sync_label_a_sync_or_backup),
-            result.deviceName,
         )
 
         is FolderUsageResult.UsedBySyncOrBackupChild -> format(
             folderDisplayName,
             folderTypeLabelRes,
             result.backupName ?: context.getString(sharedR.string.sync_label_a_sync_or_backup),
-            result.deviceName,
         )
     }
 }

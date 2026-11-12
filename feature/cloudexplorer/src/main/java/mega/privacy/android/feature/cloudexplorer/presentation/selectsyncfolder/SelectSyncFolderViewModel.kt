@@ -32,7 +32,6 @@ import mega.privacy.android.feature.cloudexplorer.presentation.selectsyncfolder.
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.sync.featuretoggles.SyncFeatures
 import mega.privacy.android.shared.sync.folderpicker.SyncFolderPickerHandler
-import mega.privacy.android.shared.sync.folderpicker.SyncFolderPickerRestrictedNode
 import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import timber.log.Timber
 
@@ -74,7 +73,6 @@ internal class SelectSyncFolderViewModel @AssistedInject constructor(
 
     /** VM-controlled signals that affect the view but are not one-shot events. */
     private data class SelectionState(
-        val removeConnectionNode: SyncFolderPickerRestrictedNode? = null,
         val isProcessing: Boolean = false,
     )
 
@@ -123,7 +121,6 @@ internal class SelectSyncFolderViewModel @AssistedInject constructor(
                 currentFolderId = picker.currentFolderId,
                 restrictedNodes = picker.restrictedNodes,
                 isSelectEnabled = picker.isSelectEnabled,
-                removeConnectionNode = selection.removeConnectionNode,
                 isProcessing = selection.isProcessing,
                 disableBatteryOptimizationsEvent = batteryEvent,
                 warningEvent = warningEvent,
@@ -141,15 +138,6 @@ internal class SelectSyncFolderViewModel @AssistedInject constructor(
                 disableBatteryOptimizationsHandled = true
             }
 
-            is SelectSyncFolderAction.RestrictedFolderClicked ->
-                onRestrictedFolderClicked(action.nodeId)
-
-            SelectSyncFolderAction.RemoveConnectionConfirmed ->
-                removeFolderConnection()
-
-            SelectSyncFolderAction.RemoveConnectionNodeConsumed ->
-                selectionState.update { it.copy(removeConnectionNode = null) }
-
             SelectSyncFolderAction.DisableBatteryOptimizationsEventConsumed ->
                 disableBatteryOptimizationsEventChannel.trySend(consumed)
 
@@ -158,15 +146,6 @@ internal class SelectSyncFolderViewModel @AssistedInject constructor(
 
             SelectSyncFolderAction.FolderConfirmedEventConsumed ->
                 folderConfirmedEventChannel.trySend(consumed)
-        }
-    }
-
-    private fun onRestrictedFolderClicked(nodeId: NodeId) {
-        // Only ask to remove the connection when the folder has a removable backup (other device).
-        val restrictedNode = (uiState.value as? SelectSyncFolderUiState.Data)
-            ?.restrictedNodes?.get(nodeId)
-        if (restrictedNode?.backupId != null) {
-            selectionState.update { it.copy(removeConnectionNode = restrictedNode) }
         }
     }
 
@@ -244,35 +223,6 @@ internal class SelectSyncFolderViewModel @AssistedInject constructor(
     private suspend fun emitWarning(message: LocalizedText) {
         selectionState.update { it.copy(isProcessing = false) }
         warningEventChannel.send(triggered(message))
-    }
-
-    private fun removeFolderConnection() {
-        val backupId = selectionState.value.removeConnectionNode?.backupId
-        if (backupId == null) {
-            Timber.w("RemoveConnectionConfirmed received but no removable node is stored")
-            selectionState.update { it.copy(removeConnectionNode = null) }
-            return
-        }
-        viewModelScope.launch {
-            runCatching {
-                syncFolderPickerHandler.removeFolderConnection(backupId)
-            }.onSuccess {
-                selectionState.update { it.copy(removeConnectionNode = null) }
-                warningEventChannel.send(
-                    triggered(
-                        LocalizedText.StringRes(
-                            sharedR.string.device_center_snackbar_message_connection_removed
-                        )
-                    )
-                )
-            }.onFailure {
-                Timber.e(it, "Failed to remove folder connection")
-                selectionState.update { it.copy(removeConnectionNode = null) }
-                warningEventChannel.send(
-                    triggered(LocalizedText.StringRes(sharedR.string.general_text_error))
-                )
-            }
-        }
     }
 
     companion object {

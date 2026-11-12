@@ -48,16 +48,14 @@ class FolderConflictMessageFormatterTest {
     )
 
     @Test
-    fun `test that format builds conflict string with all provided values`() {
+    fun `test that format builds conflict string with the this device label`() {
         val folderDisplayName = "Photos"
         val featureLabel = context.getString(sharedR.string.sync_label_camera_uploads)
-        val deviceName = "My Phone"
 
         val result = underTest.format(
             folderDisplayName = folderDisplayName,
             folderTypeLabelRes = sharedR.string.sync_label_cloud_folder,
             featureLabel = featureLabel,
-            deviceName = deviceName,
         )
 
         assertThat(result).isEqualTo(
@@ -65,29 +63,7 @@ class FolderConflictMessageFormatterTest {
                 folderDisplayName,
                 sharedR.string.sync_label_cloud_folder,
                 featureLabel,
-                deviceName,
-            )
-        )
-    }
-
-    @Test
-    fun `test that format falls back to sync_label_this_device when deviceName is null`() {
-        val thisDevice = context.getString(sharedR.string.sync_label_this_device)
-        val featureLabel = context.getString(sharedR.string.sync_label_a_sync_or_backup)
-
-        val result = underTest.format(
-            folderDisplayName = "DCIM",
-            folderTypeLabelRes = sharedR.string.sync_label_device_folder,
-            featureLabel = featureLabel,
-            deviceName = null,
-        )
-
-        assertThat(result).isEqualTo(
-            expectedSyncConflict(
-                "DCIM",
-                sharedR.string.sync_label_device_folder,
-                featureLabel,
-                thisDevice,
+                context.getString(sharedR.string.sync_label_this_device),
             )
         )
     }
@@ -115,6 +91,20 @@ class FolderConflictMessageFormatterTest {
                 "DCIM",
                 sharedR.string.sync_label_device_folder,
                 context.getString(sharedR.string.sync_label_media_uploads),
+                context.getString(sharedR.string.sync_label_this_device),
+            )
+        )
+    }
+
+    @Test
+    fun `test that formatDeviceFolderSyncOrBackupConflict delegates with device folder label and sync or backup feature`() {
+        val result = underTest.formatDeviceFolderSyncOrBackupConflict("DCIM")
+
+        assertThat(result).isEqualTo(
+            expectedSyncConflict(
+                "DCIM",
+                sharedR.string.sync_label_device_folder,
+                context.getString(sharedR.string.sync_label_a_sync_or_backup),
                 context.getString(sharedR.string.sync_label_this_device),
             )
         )
@@ -240,36 +230,14 @@ class FolderConflictMessageFormatterTest {
     }
 
     @Test
-    fun `test that formatFromFolderUsage uses backup deviceName for UsedBySyncOrBackup`() {
-        val syncOrBackup = context.getString(sharedR.string.sync_label_a_sync_or_backup)
-        val result = underTest.formatFromFolderUsage(
-            folderDisplayName = "Backup",
-            folderTypeLabelRes = sharedR.string.sync_label_cloud_folder,
-            result = FolderUsageResult.UsedBySyncOrBackup(
-                deviceId = "dev-1",
-                deviceName = "Other Device"
-            ),
-        )
-
-        assertThat(result).isEqualTo(
-            expectedSyncConflict(
-                "Backup",
-                sharedR.string.sync_label_cloud_folder,
-                syncOrBackup,
-                "Other Device",
-            )
-        )
-    }
-
-    @Test
-    fun `test that formatFromFolderUsage falls back to sync_label_this_device when UsedBySyncOrBackup has null deviceName`() {
+    fun `test that formatFromFolderUsage returns a_sync_or_backup message for UsedBySyncOrBackup`() {
         val thisDevice = context.getString(sharedR.string.sync_label_this_device)
         val syncOrBackup = context.getString(sharedR.string.sync_label_a_sync_or_backup)
 
         val result = underTest.formatFromFolderUsage(
             folderDisplayName = "Backup",
             folderTypeLabelRes = sharedR.string.sync_label_cloud_folder,
-            result = FolderUsageResult.UsedBySyncOrBackup(deviceId = "dev-1", deviceName = null),
+            result = FolderUsageResult.UsedBySyncOrBackup(),
         )
 
         assertThat(result).isEqualTo(
@@ -288,8 +256,6 @@ class FolderConflictMessageFormatterTest {
             folderDisplayName = "Photos",
             folderTypeLabelRes = sharedR.string.sync_label_cloud_folder,
             result = FolderUsageResult.UsedBySyncOrBackupParent(
-                deviceId = "dev-1",
-                deviceName = "PC",
                 backupName = "My Backup",
             ),
         )
@@ -299,7 +265,7 @@ class FolderConflictMessageFormatterTest {
                 "Photos",
                 sharedR.string.sync_label_cloud_folder,
                 "My Backup",
-                "PC",
+                context.getString(sharedR.string.sync_label_this_device),
             )
         )
     }
@@ -312,8 +278,6 @@ class FolderConflictMessageFormatterTest {
             folderDisplayName = "Photos",
             folderTypeLabelRes = sharedR.string.sync_label_cloud_folder,
             result = FolderUsageResult.UsedBySyncOrBackupParent(
-                deviceId = "dev-1",
-                deviceName = "PC",
                 backupName = null,
             ),
         )
@@ -323,7 +287,7 @@ class FolderConflictMessageFormatterTest {
                 "Photos",
                 sharedR.string.sync_label_cloud_folder,
                 syncOrBackup,
-                "PC",
+                context.getString(sharedR.string.sync_label_this_device),
             )
         )
     }
@@ -334,8 +298,6 @@ class FolderConflictMessageFormatterTest {
             folderDisplayName = "Photos",
             folderTypeLabelRes = sharedR.string.sync_label_cloud_folder,
             result = FolderUsageResult.UsedBySyncOrBackupChild(
-                deviceId = "dev-1",
-                deviceName = "PC",
                 backupName = "Child Backup",
             ),
         )
@@ -345,7 +307,7 @@ class FolderConflictMessageFormatterTest {
                 "Photos",
                 sharedR.string.sync_label_cloud_folder,
                 "Child Backup",
-                "PC",
+                context.getString(sharedR.string.sync_label_this_device),
             )
         )
     }
@@ -358,8 +320,6 @@ class FolderConflictMessageFormatterTest {
             folderDisplayName = "Photos",
             folderTypeLabelRes = sharedR.string.sync_label_cloud_folder,
             result = FolderUsageResult.UsedBySyncOrBackupChild(
-                deviceId = "dev-1",
-                deviceName = "PC",
                 backupName = null,
             ),
         )
@@ -369,7 +329,7 @@ class FolderConflictMessageFormatterTest {
                 "Photos",
                 sharedR.string.sync_label_cloud_folder,
                 syncOrBackup,
-                "PC",
+                context.getString(sharedR.string.sync_label_this_device),
             )
         )
     }

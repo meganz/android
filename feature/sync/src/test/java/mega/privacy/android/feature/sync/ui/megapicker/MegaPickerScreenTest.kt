@@ -18,7 +18,9 @@ import nz.mega.sdk.MegaApiJava
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
@@ -34,7 +36,6 @@ internal class MegaPickerScreenTest {
     private val mockFolderClicked = mock<(TypedNode) -> Unit>()
     private val mockCurrentFolderSelected = mock<() -> Unit>()
     private val mockSnackbarMessageShown = mock<() -> Unit>()
-    private val mockDisabledFolderClicked = mock<(TypedNodeUiModel) -> Unit>()
 
     private fun createMockFolderNode(
         id: Long = 1L,
@@ -64,7 +65,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = null,
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -85,7 +85,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -111,7 +110,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = mockNodes,
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -142,7 +140,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -166,7 +163,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -192,7 +188,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = rootFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -216,7 +211,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -243,7 +237,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -270,7 +263,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -298,7 +290,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -321,7 +312,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -346,7 +336,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -373,7 +362,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = null,
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -397,7 +385,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -423,7 +410,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -449,7 +435,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -478,7 +463,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -507,7 +491,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -535,7 +518,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -562,7 +544,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -588,7 +569,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -622,7 +602,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = mockNodes,
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -655,7 +634,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = null,
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -685,7 +663,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = currentFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = {},
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -709,12 +686,10 @@ internal class MegaPickerScreenTest {
     }
 
     @Test
-    fun `test that screen displays disabled folder with device name`() {
+    fun `test that screen displays disabled folder`() {
         val disabledFolder = TypedNodeUiModel(
             node = createMockFolderNode(1L, "Disabled Folder"),
-            isDisabled = true,
-            backupId = 123L,
-            deviceName = "My Laptop"
+            isDisabled = true
         )
 
         composeTestRule.setContent {
@@ -722,7 +697,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = listOf(disabledFolder),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -739,12 +713,10 @@ internal class MegaPickerScreenTest {
     }
 
     @Test
-    fun `test that clicking disabled folder triggers disabledFolderClicked callback`() {
+    fun `test that clicking disabled folder does not trigger folderClicked callback`() {
         val disabledFolder = TypedNodeUiModel(
             node = createMockFolderNode(1L, "Disabled Folder"),
-            isDisabled = true,
-            backupId = 123L,
-            deviceName = "My Laptop"
+            isDisabled = true
         )
 
         composeTestRule.setContent {
@@ -752,7 +724,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = listOf(disabledFolder),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -767,8 +738,7 @@ internal class MegaPickerScreenTest {
         // Click on the disabled folder
         composeTestRule.onNodeWithText("Disabled Folder").performClick()
 
-        // Verify the disabledFolderClicked callback was called with the correct node
-        verify(mockDisabledFolderClicked).invoke(disabledFolder)
+        verify(mockFolderClicked, never()).invoke(any())
     }
 
     @Test
@@ -781,7 +751,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = LocalizedText.Literal(expectedMessage),
@@ -809,7 +778,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = listOf(enabledFolder),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -841,7 +809,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = rootFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -867,7 +834,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -897,7 +863,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = rootFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -929,7 +894,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = rootFolder,
                 nodes = emptyList(),
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,
@@ -952,9 +916,7 @@ internal class MegaPickerScreenTest {
             TypedNodeUiModel(createMockFolderNode(1L, "Enabled Folder 1"), isDisabled = false),
             TypedNodeUiModel(
                 node = createMockFolderNode(2L, "Disabled Folder"),
-                isDisabled = true,
-                backupId = 123L,
-                deviceName = "My Laptop"
+                isDisabled = true
             ),
             TypedNodeUiModel(createMockFolderNode(3L, "Enabled Folder 2"), isDisabled = false),
         )
@@ -964,7 +926,6 @@ internal class MegaPickerScreenTest {
                 currentFolder = null,
                 nodes = folders,
                 folderClicked = mockFolderClicked,
-                disabledFolderClicked = mockDisabledFolderClicked,
                 currentFolderSelected = mockCurrentFolderSelected,
                 fileTypeIconMapper = mockFileTypeIconMapper,
                 snackbarMessage = null,

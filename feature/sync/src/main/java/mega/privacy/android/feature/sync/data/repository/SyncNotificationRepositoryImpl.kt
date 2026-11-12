@@ -2,10 +2,8 @@ package mega.privacy.android.feature.sync.data.repository
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import mega.privacy.android.domain.entity.node.FolderUsageResult
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.feature.sync.data.gateway.notification.SyncNotificationGateway
-import mega.privacy.android.feature.sync.data.mapper.notification.CrossDeviceConflictNotificationMessageMapper
 import mega.privacy.android.feature.sync.data.mapper.notification.GenericErrorToNotificationMessageMapper
 import mega.privacy.android.feature.sync.data.mapper.notification.StalledIssuesToNotificationMessageMapper
 import mega.privacy.android.feature.sync.data.mapper.notification.SyncShownNotificationEntityToSyncNotificationMessageMapper
@@ -21,7 +19,6 @@ internal class SyncNotificationRepositoryImpl @Inject constructor(
     private val stalledIssuesToNotificationMessageMapper: StalledIssuesToNotificationMessageMapper,
     private val genericErrorToNotificationMessageMapper: GenericErrorToNotificationMessageMapper,
     private val syncShownNotificationEntityToSyncNotificationMessageMapper: SyncShownNotificationEntityToSyncNotificationMessageMapper,
-    private val crossDeviceConflictNotificationMessageMapper: CrossDeviceConflictNotificationMessageMapper,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SyncNotificationRepository {
 
@@ -94,58 +91,10 @@ internal class SyncNotificationRepositoryImpl @Inject constructor(
         return genericErrorToNotificationMessageMapper(type)
     }
 
-    override suspend fun getCrossDeviceConflictNotification(
-        conflictingSyncs: List<FolderPair>,
-        folderUsageResult: FolderUsageResult,
-    ): SyncNotificationMessage {
-        val first = conflictingSyncs.first()
-        return crossDeviceConflictNotificationMessageMapper(first, folderUsageResult)
-    }
-
-    override suspend fun setPendingCrossDeviceConflictNotification(
-        conflictingSyncs: List<FolderPair>,
-        folderUsageResult: FolderUsageResult,
-    ) {
-        if (conflictingSyncs.isNotEmpty()) {
-            val notification =
-                getCrossDeviceConflictNotification(conflictingSyncs, folderUsageResult)
-            withContext(ioDispatcher) {
-                syncNotificationGateway.deletePendingNotificationByType(
-                    SyncNotificationType.CROSS_DEVICE_CONFLICT.name
-                )
-                syncNotificationGateway.setNotificationShown(
-                    syncShownNotificationEntityToSyncNotificationMessageMapper(
-                        domainModel = notification,
-                        id = null,
-                    )
-                )
-            }
-        }
-    }
-
-    override suspend fun clearPendingCrossDeviceConflictNotification() {
-        withContext(ioDispatcher) {
-            syncNotificationGateway.deletePendingNotificationByType(
-                SyncNotificationType.CROSS_DEVICE_CONFLICT.name
-            )
-        }
-    }
-
-    override suspend fun getPendingCrossDeviceConflictNotification(): SyncNotificationMessage? {
-        return withContext(ioDispatcher) {
-            syncNotificationGateway
-                .getPendingNotificationByType(SyncNotificationType.CROSS_DEVICE_CONFLICT.name)
-                .firstOrNull()
-                ?.let { syncShownNotificationEntityToSyncNotificationMessageMapper(it) }
-        }
-    }
-
     private fun SyncNotificationMessage.hasSameIdentityAs(other: SyncNotificationMessage): Boolean {
         if (syncNotificationType != other.syncNotificationType) return false
         return when (syncNotificationType) {
-            SyncNotificationType.ERROR,
-            SyncNotificationType.CROSS_DEVICE_CONFLICT,
-                -> notificationDetails.path.equals(other.notificationDetails.path, ignoreCase = true)
+            SyncNotificationType.ERROR -> notificationDetails.path.equals(other.notificationDetails.path, ignoreCase = true)
 
             SyncNotificationType.STALLED_ISSUE -> {
                 val issueId = notificationDetails.issueId

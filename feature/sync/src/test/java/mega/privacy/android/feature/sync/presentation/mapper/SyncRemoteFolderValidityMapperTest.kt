@@ -7,7 +7,7 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.domain.entity.node.FolderUsageResult
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
+import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadsFolderUsageUseCase
 import mega.privacy.android.feature.sync.ui.formatter.FolderConflictMessageFormatter
 import mega.privacy.android.feature.sync.ui.mapper.sync.SyncRemoteFolderValidityMapper
 import mega.privacy.android.feature.sync.ui.mapper.sync.SyncValidityResult
@@ -26,7 +26,7 @@ import org.mockito.kotlin.whenever
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SyncRemoteFolderValidityMapperTest {
 
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase =
+    private val getCameraUploadsFolderUsageUseCase: GetCameraUploadsFolderUsageUseCase =
         mock()
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter = mock()
 
@@ -40,7 +40,7 @@ class SyncRemoteFolderValidityMapperTest {
     fun setUp() {
         Analytics.initialise(mock<AnalyticsTracker>())
         underTest = SyncRemoteFolderValidityMapper(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase = isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+            getCameraUploadsFolderUsageUseCase = getCameraUploadsFolderUsageUseCase,
             folderConflictMessageFormatter = folderConflictMessageFormatter,
         )
     }
@@ -49,7 +49,7 @@ class SyncRemoteFolderValidityMapperTest {
     fun resetAndTearDown() {
         Analytics.initialise(null)
         reset(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+            getCameraUploadsFolderUsageUseCase,
             folderConflictMessageFormatter,
         )
     }
@@ -58,12 +58,7 @@ class SyncRemoteFolderValidityMapperTest {
     fun `test that exact match with Camera Uploads shows correct snackbar`() = runTest {
         val nodeId = NodeId(123L)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
+            getCameraUploadsFolderUsageUseCase(nodeId)
         )
             .thenReturn(FolderUsageResult.UsedByCameraUpload)
         whenever(
@@ -82,7 +77,7 @@ class SyncRemoteFolderValidityMapperTest {
     @Test
     fun `test that child of Camera Uploads shows correct snackbar`() = runTest {
         val nodeId = NodeId(123L)
-        whenever(isFolderUsedBySyncOrBackupAcrossDevicesUseCase(nodeId, true, true, false))
+        whenever(getCameraUploadsFolderUsageUseCase(nodeId))
             .thenReturn(FolderUsageResult.UsedByCameraUploadChild)
         whenever(
             folderConflictMessageFormatter.formatFromFolderUsage(
@@ -101,12 +96,7 @@ class SyncRemoteFolderValidityMapperTest {
     fun `test that parent of Camera Uploads shows correct snackbar`() = runTest {
         val nodeId = NodeId(123L)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
+            getCameraUploadsFolderUsageUseCase(nodeId)
         )
             .thenReturn(FolderUsageResult.UsedByCameraUploadParent)
         whenever(
@@ -126,12 +116,7 @@ class SyncRemoteFolderValidityMapperTest {
     fun `test that exact match with Media Uploads shows correct snackbar`() = runTest {
         val nodeId = NodeId(123L)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
+            getCameraUploadsFolderUsageUseCase(nodeId)
         )
             .thenReturn(FolderUsageResult.UsedByMediaUpload)
         whenever(
@@ -151,12 +136,7 @@ class SyncRemoteFolderValidityMapperTest {
     fun `test that child of Media Uploads shows correct snackbar`() = runTest {
         val nodeId = NodeId(123L)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
+            getCameraUploadsFolderUsageUseCase(nodeId)
         )
             .thenReturn(FolderUsageResult.UsedByMediaUploadChild)
         whenever(
@@ -176,89 +156,9 @@ class SyncRemoteFolderValidityMapperTest {
     fun `test that parent of Media Uploads shows correct snackbar`() = runTest {
         val nodeId = NodeId(123L)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
+            getCameraUploadsFolderUsageUseCase(nodeId)
         )
             .thenReturn(FolderUsageResult.UsedByMediaUploadParent)
-        whenever(
-            folderConflictMessageFormatter.formatFromFolderUsage(
-                eq(remoteFolderDisplayName),
-                eq(sharedR.string.sync_label_cloud_folder),
-                any(),
-            )
-        ).thenReturn(formattedMessage)
-
-        val result = underTest(nodeId, remoteFolderDisplayName)
-
-        assertThat(result).isEqualTo(SyncValidityResult.ShowSnackbarMessage(formattedMessage))
-    }
-
-    @Test
-    fun `test that UsedBySyncOrBackup shows correct snackbar`() = runTest {
-        val nodeId = NodeId(123L)
-        whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
-        )
-            .thenReturn(FolderUsageResult.UsedBySyncOrBackup("device-id"))
-        whenever(
-            folderConflictMessageFormatter.formatFromFolderUsage(
-                eq(remoteFolderDisplayName),
-                eq(sharedR.string.sync_label_cloud_folder),
-                any(),
-            )
-        ).thenReturn(formattedMessage)
-
-        val result = underTest(nodeId, remoteFolderDisplayName)
-
-        assertThat(result).isEqualTo(SyncValidityResult.ShowSnackbarMessage(formattedMessage))
-    }
-
-    @Test
-    fun `test that UsedBySyncOrBackupParent shows correct snackbar`() = runTest {
-        val nodeId = NodeId(123L)
-        whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
-        )
-            .thenReturn(FolderUsageResult.UsedBySyncOrBackupParent("device-id"))
-        whenever(
-            folderConflictMessageFormatter.formatFromFolderUsage(
-                eq(remoteFolderDisplayName),
-                eq(sharedR.string.sync_label_cloud_folder),
-                any(),
-            )
-        ).thenReturn(formattedMessage)
-
-        val result = underTest(nodeId, remoteFolderDisplayName)
-
-        assertThat(result).isEqualTo(SyncValidityResult.ShowSnackbarMessage(formattedMessage))
-    }
-
-    @Test
-    fun `test that UsedBySyncOrBackupChild shows correct snackbar`() = runTest {
-        val nodeId = NodeId(123L)
-        whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
-        )
-            .thenReturn(FolderUsageResult.UsedBySyncOrBackupChild("device-id"))
         whenever(
             folderConflictMessageFormatter.formatFromFolderUsage(
                 eq(remoteFolderDisplayName),
@@ -276,12 +176,7 @@ class SyncRemoteFolderValidityMapperTest {
     fun `test that NotUsed returns ValidFolderSelected`() = runTest {
         val nodeId = NodeId(123L)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
+            getCameraUploadsFolderUsageUseCase(nodeId)
         )
             .thenReturn(FolderUsageResult.NotUsed)
 
@@ -294,12 +189,7 @@ class SyncRemoteFolderValidityMapperTest {
     fun `test that exception in validation returns ValidFolderSelected`() = runTest {
         val nodeId = NodeId(123L)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = true,
-                useCache = false
-            )
+            getCameraUploadsFolderUsageUseCase(nodeId)
         )
             .thenThrow(RuntimeException("Test exception"))
 

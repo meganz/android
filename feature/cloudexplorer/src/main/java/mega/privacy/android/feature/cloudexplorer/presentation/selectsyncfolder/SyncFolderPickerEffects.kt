@@ -3,7 +3,6 @@ package mega.privacy.android.feature.cloudexplorer.presentation.selectsyncfolder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,8 +15,8 @@ import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 
 /**
  * Renders the side effects of the sync MEGA folder picker on top of the explorer: snackbar
- * messages, the permission dialog shown when the current folder is selected, the remove folder
- * connection dialog and the folder confirmed event.
+ * messages, the permission dialog shown when the current folder is selected and the folder
+ * confirmed event.
  *
  * Dialog visibility is owned by the view; the [uiState] only emits the events that toggle it.
  */
@@ -33,12 +32,6 @@ internal fun SyncFolderPickerEffects(
     val context = LocalContext.current
 
     var showDisableBatteryOptimizationsDialog by rememberSaveable { mutableStateOf(false) }
-    // Only the device name is kept in the view (saveable, so it survives config changes); the node
-    // used by the action lives in the state.
-    var removeConnectionNodeName by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(data.removeConnectionNode) {
-        removeConnectionNodeName = data.removeConnectionNode?.let { it.deviceName.orEmpty() }
-    }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -78,19 +71,6 @@ internal fun SyncFolderPickerEffects(
                 showDisableBatteryOptimizationsDialog = false
                 onAction(SelectSyncFolderAction.DisableBatteryOptimizationsHandled)
                 onAction(SelectSyncFolderAction.CurrentFolderSelected)
-            },
-        )
-    }
-    removeConnectionNodeName?.let { deviceName ->
-        RemoveFolderConnectionDialog(
-            deviceName = deviceName,
-            onConfirm = {
-                removeConnectionNodeName = null
-                onAction(SelectSyncFolderAction.RemoveConnectionConfirmed)
-            },
-            onDismiss = {
-                removeConnectionNodeName = null
-                onAction(SelectSyncFolderAction.RemoveConnectionNodeConsumed)
             },
         )
     }

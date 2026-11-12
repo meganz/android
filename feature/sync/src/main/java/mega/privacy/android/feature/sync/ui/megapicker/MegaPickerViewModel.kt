@@ -17,15 +17,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.android.core.ui.model.LocalizedText
-import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.node.FolderUsageResult
 import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
-import mega.privacy.android.domain.usecase.backup.RemoveDeviceFolderConnectionUseCase
+import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadsFolderUsageUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.CreateFolderNodeUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
@@ -39,7 +37,6 @@ import mega.privacy.android.feature.sync.ui.formatter.FolderConflictMessageForma
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
 import mega.privacy.android.shared.sync.featuretoggles.SyncFeatures
-import mega.privacy.mobile.analytics.event.SyncMegaPickerFolderDisabledEvent
 import timber.log.Timber
 
 @HiltViewModel(assistedFactory = MegaPickerViewModel.MegaPickerViewModelFactory::class)
@@ -53,8 +50,7 @@ internal class MegaPickerViewModel @AssistedInject constructor(
     private val deviceFolderUINodeErrorMessageMapper: DeviceFolderUINodeErrorMessageMapper,
     private val createFolderNodeUseCase: CreateFolderNodeUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase,
-    private val removeDeviceFolderConnectionUseCase: RemoveDeviceFolderConnectionUseCase,
+    private val getCameraUploadsFolderUsageUseCase: GetCameraUploadsFolderUsageUseCase,
     private val monitorMegaPickerFolderNodesUseCase: MonitorMegaPickerFolderNodesUseCase,
     private val nodeExistsInCurrentLocationUseCase: NodeExistsInCurrentLocationUseCase,
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter,
@@ -106,12 +102,7 @@ internal class MegaPickerViewModel @AssistedInject constructor(
                     if (!isStopBackup) {
                         val folderUsageResult = runCatching {
                             state.value.currentFolder?.let { currentFolder ->
-                                isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                                    nodeId = currentFolder.id,
-                                    isSyncFolderSelection = true,
-                                    shouldExcludeCurrentDevice = false,
-                                    useCache = false,
-                                )
+                                getCameraUploadsFolderUsageUseCase(currentFolder.id)
                             } ?: FolderUsageResult.NotUsed
                         }.getOrNull() ?: FolderUsageResult.NotUsed
 
@@ -196,43 +187,6 @@ internal class MegaPickerViewModel @AssistedInject constructor(
                     it.copy(snackbarMessage = null)
                 }
             }
-
-            is MegaPickerAction.DisabledFolderClicked -> {
-                // Only show remove-connection dialog when folder has a removable backup (other device)
-                Analytics.tracker.trackEvent(SyncMegaPickerFolderDisabledEvent)
-                if (action.node.backupId != null) {
-                    _state.update {
-                        it.copy(
-                            showRemoveConnectionDialog = true,
-                            selectedDisabledFolder = action.node
-                        )
-                    }
-                }
-            }
-
-            MegaPickerAction.RemoveConnectionConfirmed -> {
-                val backupId = state.value.selectedDisabledFolder?.backupId
-                if (backupId != null) {
-                    removeFolderConnection(backupId)
-                } else {
-                    Timber.w("RemoveConnectionConfirmed action received but backupId is null")
-                    _state.update {
-                        it.copy(
-                            showRemoveConnectionDialog = false,
-                            selectedDisabledFolder = null
-                        )
-                    }
-                }
-            }
-
-            MegaPickerAction.RemoveConnectionDialogDismissed -> {
-                _state.update {
-                    it.copy(
-                        showRemoveConnectionDialog = false,
-                        selectedDisabledFolder = null
-                    )
-                }
-            }
         }
     }
 
@@ -283,32 +237,6 @@ internal class MegaPickerViewModel @AssistedInject constructor(
         }
     }
 
-    private fun removeFolderConnection(backupId: Long) {
-        viewModelScope.launch {
-            runCatching {
-                removeDeviceFolderConnectionUseCase(backupId)
-            }.onSuccess {
-                _state.update {
-                    it.copy(
-                        showRemoveConnectionDialog = false,
-                        selectedDisabledFolder = null,
-                        snackbarMessage = LocalizedText.StringRes(sharedR.string.device_center_snackbar_message_connection_removed)
-                    )
-                }
-                state.value.currentFolder?.let(::fetchFolders)
-            }.onFailure {
-                Timber.e(it, "Failed to remove folder connection")
-                _state.update { state ->
-                    state.copy(
-                        showRemoveConnectionDialog = false,
-                        selectedDisabledFolder = null,
-                        snackbarMessage = LocalizedText.StringRes(sharedR.string.general_text_error)
-                    )
-                }
-            }
-        }
-    }
-
     private fun fetchFolders(currentFolder: Node) {
         getNodesFromFolderJob?.cancel()
         getNodesFromFolderJob = viewModelScope.launch {
@@ -337,8 +265,6 @@ internal class MegaPickerViewModel @AssistedInject constructor(
         TypedNodeUiModel(
             node = node,
             isDisabled = isDisabled,
-            backupId = backupId,
-            deviceName = deviceName,
         )
 
     private suspend fun isFolderExists(currentFolder: NodeId) =

@@ -14,6 +14,4 @@ internal data class MegaPickerState(
     val navigateNextEvent: StateEvent = consumed,
     val isSelectEnabled: Boolean = false,
     val isLoading: Boolean = false,
-    val showRemoveConnectionDialog: Boolean = false,
-    val selectedDisabledFolder: TypedNodeUiModel? = null,
 )

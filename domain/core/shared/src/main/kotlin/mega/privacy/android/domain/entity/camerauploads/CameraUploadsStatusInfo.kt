@@ -104,15 +104,12 @@ sealed interface CameraUploadsStatusInfo {
         CameraUploadsStatusInfo
 
     /**
-     * Camera/Media Uploads folder conflicts with an existing Sync or Backup folder
-     * (either on the current device or on another device)
-     * @property deviceName The name of the device where the conflicting sync/backup is located
+     * Camera/Media Uploads folder conflicts with an existing Sync or Backup folder of this device
      * @property backupName The name of the conflicting sync/backup
      * @property folderName The display name of the conflicting folder (e.g., "DCIM")
      * @property isLocalFolder Whether the conflicting folder is a local/device folder
      */
     data class FolderConflictWithSyncOrBackup(
-        val deviceName: String? = null,
         val backupName: String? = null,
         val folderName: String? = null,
         val isLocalFolder: Boolean = false,

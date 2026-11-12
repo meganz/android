@@ -1,7 +1,5 @@
 package mega.privacy.android.feature.cloudexplorer.presentation.selectsyncfolder
 
-import mega.privacy.android.domain.entity.node.NodeId
-
 internal sealed interface SelectSyncFolderAction {
 
     /**
@@ -15,22 +13,6 @@ internal sealed interface SelectSyncFolderAction {
      * flow can continue without showing it again.
      */
     data object DisableBatteryOptimizationsHandled : SelectSyncFolderAction
-
-    /**
-     * A restricted (disabled) folder was clicked.
-     */
-    data class RestrictedFolderClicked(val nodeId: NodeId) : SelectSyncFolderAction
-
-    /**
-     * The user confirmed removing the sync/backup connection of another device's folder. The
-     * node (and its backup id) is read from the state.
-     */
-    data object RemoveConnectionConfirmed : SelectSyncFolderAction
-
-    /**
-     * The remove-connection dialog was dismissed without confirming, clearing the stored node.
-     */
-    data object RemoveConnectionNodeConsumed : SelectSyncFolderAction
 
     /** Event-consumed callbacks, resetting each one-shot event back to consumed. */
     data object DisableBatteryOptimizationsEventConsumed : SelectSyncFolderAction

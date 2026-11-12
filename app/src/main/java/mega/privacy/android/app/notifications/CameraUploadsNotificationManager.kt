@@ -139,7 +139,6 @@ class CameraUploadsNotificationManager @Inject constructor(
             CameraUploadsStatusInfo.NoNetworkConnection -> showNoNetworkConnectionNotification()
             is CameraUploadsStatusInfo.FolderConflictWithSyncOrBackup ->
                 showFolderConflictWithSyncOrBackupNotification(
-                    deviceName = cameraUploadsStatusInfo.deviceName,
                     backupName = cameraUploadsStatusInfo.backupName,
                     folderName = cameraUploadsStatusInfo.folderName,
                     isLocalFolder = cameraUploadsStatusInfo.isLocalFolder,
@@ -445,13 +444,11 @@ class CameraUploadsNotificationManager @Inject constructor(
 
     /**
      * Display a notification when Camera/Media Uploads folder conflicts with Sync/Backup folder
-     * @param deviceName The name of the device where the conflicting sync/backup is located
      * @param backupName The name of the conflicting sync/backup
      * @param folderName The display name of the conflicting folder
      * @param isLocalFolder Whether the conflicting folder is a local/device folder
      */
     private suspend fun showFolderConflictWithSyncOrBackupNotification(
-        deviceName: String?,
         backupName: String?,
         folderName: String?,
         isLocalFolder: Boolean,
@@ -466,7 +463,6 @@ class CameraUploadsNotificationManager @Inject constructor(
             folderTypeLabelRes = folderTypeLabelRes,
             featureLabel = backupName
                 ?: context.getString(sharedR.string.sync_label_a_sync_or_backup),
-            deviceName = deviceName,
         )
         val notification = createNotification(
             title = context.getString(R.string.section_photo_sync),

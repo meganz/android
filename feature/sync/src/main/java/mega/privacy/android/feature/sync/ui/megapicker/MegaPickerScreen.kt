@@ -48,7 +48,6 @@ internal fun MegaPickerScreen(
     currentFolder: Node?,
     nodes: List<TypedNodeUiModel>?,
     folderClicked: (TypedNode) -> Unit,
-    disabledFolderClicked: (TypedNodeUiModel) -> Unit,
     currentFolderSelected: () -> Unit,
     fileTypeIconMapper: FileTypeIconMapper,
     snackbarMessage: LocalizedText?,
@@ -96,7 +95,6 @@ internal fun MegaPickerScreen(
                 currentFolder = currentFolder,
                 nodes = nodes,
                 folderClicked = folderClicked,
-                disabledFolderClicked = disabledFolderClicked,
                 currentFolderSelected = currentFolderSelected,
                 fileTypeIconMapper = fileTypeIconMapper,
                 modifier = Modifier.padding(paddingValues),
@@ -140,7 +138,6 @@ private fun MegaPickerScreenContent(
     currentFolder: Node?,
     nodes: List<TypedNodeUiModel>?,
     folderClicked: (TypedNode) -> Unit,
-    disabledFolderClicked: (TypedNodeUiModel) -> Unit,
     currentFolderSelected: () -> Unit,
     fileTypeIconMapper: FileTypeIconMapper,
     isLoading: Boolean,
@@ -174,7 +171,6 @@ private fun MegaPickerScreenContent(
             onFolderClick = {
                 folderClicked(it)
             },
-            onDisabledFolderClick = disabledFolderClicked,
             fileTypeIconMapper = fileTypeIconMapper,
             isLoading = isLoading,
         )
@@ -218,7 +214,6 @@ private fun SyncNewFolderScreenPreview(
             currentFolder = null,
             nodes = SampleNodeDataProvider.values,
             folderClicked = {},
-            disabledFolderClicked = {},
             currentFolderSelected = {},
             fileTypeIconMapper = FileTypeIconMapper(),
             snackbarMessage = null,

@@ -58,8 +58,7 @@ internal class SyncShownNotificationEntityToSyncNotificationMessageMapperTest {
             genericErrorToNotificationMessageMapper(
                 SyncNotificationType.BATTERY_LOW,
                 "",
-                0,
-                null
+                0
             )
         )
             .thenReturn(notificationMessage)
@@ -86,7 +85,6 @@ internal class SyncShownNotificationEntityToSyncNotificationMessageMapperTest {
                 SyncNotificationType.NOT_CONNECTED_TO_WIFI,
                 "",
                 0,
-                null,
             )
         )
             .thenReturn(notificationMessage)
@@ -117,7 +115,6 @@ internal class SyncShownNotificationEntityToSyncNotificationMessageMapperTest {
                 SyncNotificationType.ERROR,
                 notificationDetails.path.orEmpty(),
                 notificationDetails.errorCode ?: 0,
-                null,
             )
         ).thenReturn(notificationMessage)
 

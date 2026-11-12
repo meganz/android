@@ -5,12 +5,10 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.database.entity.SyncShownNotificationEntity
-import mega.privacy.android.domain.entity.node.FolderUsageResult
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.data.gateway.notification.SyncNotificationGateway
-import mega.privacy.android.feature.sync.data.mapper.notification.CrossDeviceConflictNotificationMessageMapper
 import mega.privacy.android.feature.sync.data.mapper.notification.GenericErrorToNotificationMessageMapper
 import mega.privacy.android.feature.sync.data.mapper.notification.StalledIssuesToNotificationMessageMapper
 import mega.privacy.android.feature.sync.data.mapper.notification.SyncShownNotificationEntityToSyncNotificationMessageMapper
@@ -47,8 +45,6 @@ internal class SyncNotificationRepositoryImplTest {
     private val scheduler = TestCoroutineScheduler()
     private val dbEntityToDomainMapper: SyncShownNotificationEntityToSyncNotificationMessageMapper =
         mock()
-    private val crossDeviceConflictNotificationMessageMapper: CrossDeviceConflictNotificationMessageMapper =
-        mock()
     private val unconfinedTestDispatcher = UnconfinedTestDispatcher(scheduler)
 
     private val underTest = SyncNotificationRepositoryImpl(
@@ -56,7 +52,6 @@ internal class SyncNotificationRepositoryImplTest {
         stalledIssuesToNotificationMessageMapper = stalledIssuesToNotificationMessageMapper,
         genericErrorToNotificationMessageMapper = genericErrorToNotificationMessageMapper,
         syncShownNotificationEntityToSyncNotificationMessageMapper = dbEntityToDomainMapper,
-        crossDeviceConflictNotificationMessageMapper = crossDeviceConflictNotificationMessageMapper,
         ioDispatcher = unconfinedTestDispatcher
     )
 
@@ -66,7 +61,6 @@ internal class SyncNotificationRepositoryImplTest {
             syncNotificationGateway,
             stalledIssuesToNotificationMessageMapper,
             genericErrorToNotificationMessageMapper,
-            crossDeviceConflictNotificationMessageMapper,
         )
     }
 
@@ -90,7 +84,6 @@ internal class SyncNotificationRepositoryImplTest {
                     SyncNotificationType.STALLED_ISSUE -> sharedResR.string.general_sync_notification_stalled_issues_title
                     SyncNotificationType.CHANGE_SYNC_ROOT -> sharedResR.string.general_sync_notification_generic_error_title
                     SyncNotificationType.NOT_CHARGING -> sharedResR.string.general_sync_notification_generic_error_title
-                    SyncNotificationType.CROSS_DEVICE_CONFLICT -> sharedResR.string.sync_snackbar_message_confirm_sync_stopped
                 },
                 text = when (notificationType) {
                     SyncNotificationType.BATTERY_LOW -> sharedResR.string.general_sync_notification_low_battery_text
@@ -99,7 +92,6 @@ internal class SyncNotificationRepositoryImplTest {
                     SyncNotificationType.STALLED_ISSUE -> sharedResR.string.general_sync_notification_stalled_issues_text
                     SyncNotificationType.CHANGE_SYNC_ROOT -> sharedResR.string.general_sync_notification_generic_error_text
                     SyncNotificationType.NOT_CHARGING -> sharedResR.string.general_sync_notification_low_battery_text
-                    SyncNotificationType.CROSS_DEVICE_CONFLICT -> sharedResR.string.general_sync_notification_generic_error_text
                 },
                 syncNotificationType = notificationType,
                 notificationDetails = NotificationDetails(path = "Path", errorCode = 0)
@@ -119,16 +111,16 @@ internal class SyncNotificationRepositoryImplTest {
     @Test
     fun `test that getDisplayedNotificationsByType ignores pending notifications`() = runTest {
         val pendingEntity = SyncShownNotificationEntity(
-            notificationType = SyncNotificationType.CROSS_DEVICE_CONFLICT.name,
+            notificationType = SyncNotificationType.ERROR.name,
         )
         val displayedEntity = pendingEntity.copy(notificationId = 1234)
         val notificationMessage = mock<SyncNotificationMessage>()
         whenever(
-            syncNotificationGateway.getNotificationByType(SyncNotificationType.CROSS_DEVICE_CONFLICT.name)
+            syncNotificationGateway.getNotificationByType(SyncNotificationType.ERROR.name)
         ).thenReturn(listOf(pendingEntity, displayedEntity))
         whenever(dbEntityToDomainMapper(displayedEntity)).thenReturn(notificationMessage)
 
-        val result = underTest.getDisplayedNotificationsByType(SyncNotificationType.CROSS_DEVICE_CONFLICT)
+        val result = underTest.getDisplayedNotificationsByType(SyncNotificationType.ERROR)
 
         assertThat(result).containsExactly(notificationMessage)
     }
@@ -147,7 +139,6 @@ internal class SyncNotificationRepositoryImplTest {
                     SyncNotificationType.STALLED_ISSUE -> sharedResR.string.general_sync_notification_stalled_issues_title
                     SyncNotificationType.CHANGE_SYNC_ROOT -> sharedResR.string.general_sync_notification_generic_error_title
                     SyncNotificationType.NOT_CHARGING -> sharedResR.string.general_sync_notification_generic_error_title
-                    SyncNotificationType.CROSS_DEVICE_CONFLICT -> sharedResR.string.sync_snackbar_message_confirm_sync_stopped
                 },
                 text = when (notificationType) {
                     SyncNotificationType.BATTERY_LOW -> sharedResR.string.general_sync_notification_low_battery_text
@@ -156,7 +147,6 @@ internal class SyncNotificationRepositoryImplTest {
                     SyncNotificationType.STALLED_ISSUE -> sharedResR.string.general_sync_notification_stalled_issues_text
                     SyncNotificationType.CHANGE_SYNC_ROOT -> sharedResR.string.general_sync_notification_generic_error_text
                     SyncNotificationType.NOT_CHARGING -> sharedResR.string.general_sync_notification_low_battery_text
-                    SyncNotificationType.CROSS_DEVICE_CONFLICT -> sharedResR.string.general_sync_notification_generic_error_text
                 },
                 syncNotificationType = notificationType,
                 notificationDetails = NotificationDetails(path = "Path", errorCode = null)
@@ -320,60 +310,5 @@ internal class SyncNotificationRepositoryImplTest {
         val result = underTest.getSyncIssueNotificationByType(notificationType)
 
         assertThat(result).isEqualTo(notificationMessage)
-    }
-
-    @Test
-    fun `test that setPendingCrossDeviceConflictNotification stores notification when conflicting syncs is not empty`() =
-        runTest {
-            val folderPair = FolderPair(
-                id = 1,
-                syncType = SyncType.TYPE_TWOWAY,
-                pairName = "someName",
-                localFolderPath = "somePath",
-                remoteFolder = RemoteFolder(id = NodeId(1L), name = "someName"),
-                syncStatus = SyncStatus.SYNCED,
-                syncError = null,
-            )
-            val folderUsageResult = FolderUsageResult.UsedBySyncOrBackup("other-device")
-            val notificationMessage: SyncNotificationMessage = mock()
-            whenever(
-                crossDeviceConflictNotificationMessageMapper(folderPair, folderUsageResult)
-            ).thenReturn(notificationMessage)
-            val notificationEntity =
-                SyncShownNotificationEntity(notificationType = SyncNotificationType.CROSS_DEVICE_CONFLICT.name)
-            whenever(dbEntityToDomainMapper(eq(notificationMessage), eq(null))).thenReturn(
-                notificationEntity
-            )
-
-            underTest.setPendingCrossDeviceConflictNotification(
-                listOf(folderPair),
-                folderUsageResult,
-            )
-
-            verify(syncNotificationGateway).deletePendingNotificationByType(
-                SyncNotificationType.CROSS_DEVICE_CONFLICT.name
-            )
-            verify(syncNotificationGateway).setNotificationShown(notificationEntity)
-        }
-
-    @Test
-    fun `test that setPendingCrossDeviceConflictNotification does nothing when conflicting syncs is empty`() =
-        runTest {
-            underTest.setPendingCrossDeviceConflictNotification(
-                emptyList(),
-                FolderUsageResult.UsedBySyncOrBackup("other-device"),
-            )
-
-            verifyNoInteractions(crossDeviceConflictNotificationMessageMapper)
-            verifyNoInteractions(syncNotificationGateway)
-        }
-
-    @Test
-    fun `test that clearPendingCrossDeviceConflictNotification deletes pending conflict`() = runTest {
-        underTest.clearPendingCrossDeviceConflictNotification()
-
-        verify(syncNotificationGateway).deletePendingNotificationByType(
-            SyncNotificationType.CROSS_DEVICE_CONFLICT.name
-        )
     }
 }

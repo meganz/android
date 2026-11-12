@@ -43,7 +43,6 @@ import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.COMP
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.COMPRESSION_PROGRESS
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.COMPRESSION_SUCCESS
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_BACKUP_NAME
-import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_DEVICE_NAME
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_FOLDER_NAME
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CONFLICT_IS_LOCAL
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CURRENT_FILE_INDEX
@@ -95,7 +94,7 @@ import mega.privacy.android.domain.repository.TimeSystemRepository
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.account.IsStorageOverQuotaUseCase
 import mega.privacy.android.domain.usecase.backup.InitializeBackupsUseCase
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
+import mega.privacy.android.domain.usecase.backup.GetSyncOrBackupFolderUsageUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AddCameraUploadsCopyInProgressTransferUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AreCameraUploadsFoldersInRubbishBinUseCase
 import mega.privacy.android.domain.usecase.camerauploads.BroadcastCameraUploadsSettingsActionUseCase
@@ -124,7 +123,6 @@ import mega.privacy.android.domain.usecase.camerauploads.IsMediaUploadsEnabledUs
 import mega.privacy.android.domain.usecase.camerauploads.IsPrimaryFolderPathValidUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsSecondaryFolderSetUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsWifiNotSatisfiedUseCase
-import mega.privacy.android.domain.usecase.camerauploads.MonitorCrossDeviceFolderConflictsUseCase
 import mega.privacy.android.domain.usecase.camerauploads.MonitorIsChargingRequiredToUploadContentUseCase
 import mega.privacy.android.domain.usecase.camerauploads.ProcessCameraUploadsMediaUseCase
 import mega.privacy.android.domain.usecase.camerauploads.RemoveCameraUploadsCopyInProgressTransferUseCase
@@ -222,9 +220,8 @@ class CameraUploadsWorker @AssistedInject constructor(
     private val clearCameraUploadsInProgressTransfersUseCase: ClearCameraUploadsInProgressTransfersUseCase,
     private val checkEnableCameraUploadsStatusUseCase: CheckEnableCameraUploadsStatusUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
-    private val monitorCrossDeviceFolderConflictsUseCase: MonitorCrossDeviceFolderConflictsUseCase,
     private val hasLocalFolderConflictWithSyncUseCase: HasLocalFolderConflictWithSyncUseCase,
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase,
+    private val getSyncOrBackupFolderUsageUseCase: GetSyncOrBackupFolderUsageUseCase,
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase,
     @LoginMutex private val loginMutex: Mutex,
 ) : CoroutineWorker(context, workerParams) {
@@ -325,7 +322,6 @@ class CameraUploadsWorker @AssistedInject constructor(
     /**
      * Job to monitor cross-device folder conflicts
      */
-    private var monitorCrossDeviceFolderConflictsJob: Job? = null
 
     /**
      * Job to retrieve and upload files
@@ -383,7 +379,6 @@ class CameraUploadsWorker @AssistedInject constructor(
                     monitorBatteryLevelAndChargingStatusesJob()
                 monitorStorageOverQuotaStatusJob = monitorStorageOverQuotaStatus()
                 monitorParentNodesDeletedJob = monitorParentNodesDeleted()
-                monitorCrossDeviceFolderConflictsJob = monitorCrossDeviceFolderConflicts()
                 monitorCameraUploadsTransfers = monitorCameraUploadsTransfers()
                 monitorUploadPauseStatusJob = monitorUploadPauseStatus()
 
@@ -598,30 +593,6 @@ class CameraUploadsWorker @AssistedInject constructor(
         }
     }
 
-    /**
-     * Monitors folder conflicts from other devices using Camera/Media Uploads folders
-     * Delegates to domain use case for cleaner separation of concerns
-     */
-    private fun CoroutineScope.monitorCrossDeviceFolderConflicts() = launch {
-        monitorCrossDeviceFolderConflictsUseCase()
-            .collect { conflictResult ->
-                if (conflictResult != null) {
-                    Timber.w("Cross-device folder conflict detected: $conflictResult")
-                    val (deviceName, backupName) = extractConflictInfo(conflictResult.folderUsageResult)
-                    val handle = getUploadFolderHandleUseCase(conflictResult.cameraUploadFolderType)
-                    sendFolderConflictWithSyncOrBackupStatus(
-                        deviceName = deviceName,
-                        backupName = backupName,
-                        folderName = getNodeNameByHandle(handle),
-                        isLocalFolder = false,
-                    )
-                    abortWork(
-                        reason = CameraUploadsFinishedReason.FOLDER_CONFLICT_WITH_SYNC_OR_BACKUP,
-                        restartMode = CameraUploadsRestartMode.Stop
-                    )
-                }
-            }
-    }
 
     /**
      * Monitors and processes only the Camera Uploads Transfers
@@ -1486,7 +1457,6 @@ class CameraUploadsWorker @AssistedInject constructor(
             monitorBatteryLevelAndChargingStatusesJob,
             monitorStorageOverQuotaStatusJob,
             monitorParentNodesDeletedJob,
-            monitorCrossDeviceFolderConflictsJob,
             sendBackupHeartbeatJob,
             monitorCameraUploadsTransfers,
         ).forEach { it?.cancelAndJoin() }
@@ -1862,13 +1832,11 @@ class CameraUploadsWorker @AssistedInject constructor(
     }
 
     /**
-     * Notify observers that Camera/Media Uploads folder conflicts with an existing Sync or Backup folder
-     * (either on the current device or on another device)
-     * @param deviceName The name of the device where the conflicting sync/backup is located
+     * Notify observers that Camera/Media Uploads folder conflicts with an existing Sync or Backup
+     * folder of this device
      * @param backupName The name of the conflicting sync/backup
      */
     private suspend fun sendFolderConflictWithSyncOrBackupStatus(
-        deviceName: String? = null,
         backupName: String? = null,
         folderName: String? = null,
         isLocalFolder: Boolean = false,
@@ -1877,7 +1845,6 @@ class CameraUploadsWorker @AssistedInject constructor(
             setProgress(
                 workDataOf(
                     STATUS_INFO to FOLDER_CONFLICT_WITH_SYNC_OR_BACKUP,
-                    CONFLICT_DEVICE_NAME to (deviceName ?: ""),
                     CONFLICT_BACKUP_NAME to (backupName ?: ""),
                     CONFLICT_FOLDER_NAME to (folderName ?: ""),
                     CONFLICT_IS_LOCAL to isLocalFolder,
@@ -1931,71 +1898,37 @@ class CameraUploadsWorker @AssistedInject constructor(
     }
 
     /**
-     * Checks if the Camera Uploads or Media Uploads remote folder conflicts with an existing
-     * Sync or Backup folder across devices.
+     * Checks if the Camera Uploads or Media Uploads cloud folder conflicts with an existing
+     * Sync or Backup folder of this device.
      *
-     * @return true if a remote folder conflict is detected
+     * @return true if a cloud folder conflict is detected
      */
     private suspend fun hasRemoteFolderConflictWithSyncOrBackup(): Boolean {
-        val primaryHandle = getUploadFolderHandleUseCase(CameraUploadFolderType.Primary)
-        if (primaryHandle == -1L) {
-            return false
-        }
-        val primaryUsage = isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-            nodeId = NodeId(primaryHandle),
-            isSyncFolderSelection = false,
-            shouldExcludeCurrentDevice = false,
-            useCache = true,
-        )
-        if (primaryUsage != FolderUsageResult.NotUsed) {
-            Timber.d("Camera Uploads remote folder conflicts with sync/backup: $primaryHandle")
-            val (deviceName, backupName) = extractConflictInfo(primaryUsage)
-            sendFolderConflictWithSyncOrBackupStatus(
-                deviceName = deviceName,
-                backupName = backupName,
-                folderName = getNodeNameByHandle(primaryHandle),
-                isLocalFolder = false,
-            )
-            return true
-        }
-
-        if (isMediaUploadsEnabledUseCase()) {
-            val secondaryHandle = getUploadFolderHandleUseCase(CameraUploadFolderType.Secondary)
-            if (secondaryHandle == -1L) {
-                return false
-            }
-            val secondaryUsage = isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = NodeId(secondaryHandle),
-                isSyncFolderSelection = false,
-                shouldExcludeCurrentDevice = false,
-                useCache = true,
-            )
-            if (secondaryUsage != FolderUsageResult.NotUsed) {
-                Timber.d("Media Uploads remote folder conflicts with sync/backup: $secondaryHandle")
-                val (deviceName, backupName) = extractConflictInfo(secondaryUsage)
-                sendFolderConflictWithSyncOrBackupStatus(
-                    deviceName = deviceName,
-                    backupName = backupName,
-                    folderName = getNodeNameByHandle(secondaryHandle),
-                    isLocalFolder = false,
-                )
-                return true
-            }
-        }
-
-        return false
+        if (hasRemoteFolderConflictWithSyncOrBackup(CameraUploadFolderType.Primary)) return true
+        return isMediaUploadsEnabledUseCase() &&
+                hasRemoteFolderConflictWithSyncOrBackup(CameraUploadFolderType.Secondary)
     }
 
-    /**
-     * Extracts device name and backup name from a [FolderUsageResult] conflict variant.
-     */
-    private fun extractConflictInfo(result: FolderUsageResult): Pair<String?, String?> =
-        when (result) {
-            is FolderUsageResult.UsedBySyncOrBackup -> result.deviceName to result.backupName
-            is FolderUsageResult.UsedBySyncOrBackupParent -> result.deviceName to result.backupName
-            is FolderUsageResult.UsedBySyncOrBackupChild -> result.deviceName to result.backupName
-            else -> null to null
+    private suspend fun hasRemoteFolderConflictWithSyncOrBackup(
+        folderType: CameraUploadFolderType,
+    ): Boolean {
+        val handle = getUploadFolderHandleUseCase(folderType)
+        if (handle == -1L) return false
+        val backupName = when (val usage = getSyncOrBackupFolderUsageUseCase(NodeId(handle))) {
+            FolderUsageResult.NotUsed -> return false
+            is FolderUsageResult.UsedBySyncOrBackup -> usage.backupName
+            is FolderUsageResult.UsedBySyncOrBackupParent -> usage.backupName
+            is FolderUsageResult.UsedBySyncOrBackupChild -> usage.backupName
+            else -> null
         }
+        Timber.d("$folderType cloud folder conflicts with sync/backup: $handle")
+        sendFolderConflictWithSyncOrBackupStatus(
+            backupName = backupName,
+            folderName = getNodeNameByHandle(handle),
+            isLocalFolder = false,
+        )
+        return true
+    }
 
     /**
      * Gets the display name of a node by its handle.

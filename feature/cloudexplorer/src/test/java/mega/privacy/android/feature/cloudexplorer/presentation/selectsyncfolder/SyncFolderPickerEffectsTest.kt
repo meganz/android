@@ -14,7 +14,6 @@ import de.palm.composestateevents.triggered
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.shared.resources.R as sharedR
-import mega.privacy.android.shared.sync.folderpicker.SyncFolderPickerRestrictedNode
 import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +33,6 @@ internal class SyncFolderPickerEffectsTest {
     private var folderConfirmedCount = 0
 
     private fun dataState(
-        removeConnectionNode: SyncFolderPickerRestrictedNode? = null,
         disableBatteryOptimizationsEvent: StateEvent = consumed,
         warningEvent: StateEventWithContent<LocalizedText> = consumed(),
         folderConfirmedEvent: StateEvent = consumed,
@@ -42,7 +40,6 @@ internal class SyncFolderPickerEffectsTest {
         currentFolderId = NodeId(1L),
         restrictedNodes = emptyMap(),
         isSelectEnabled = true,
-        removeConnectionNode = removeConnectionNode,
         isProcessing = false,
         disableBatteryOptimizationsEvent = disableBatteryOptimizationsEvent,
         warningEvent = warningEvent,
@@ -78,23 +75,6 @@ internal class SyncFolderPickerEffectsTest {
         composeTestRule
             .onNodeWithText(context.getString(sharedR.string.sync_dialog_battery_optimization_title))
             .assertDoesNotExist()
-    }
-
-    @Test
-    fun `test that the remove connection dialog is shown when a node is set in the state`() {
-        val node = SyncFolderPickerRestrictedNode(
-            nodeId = NodeId(2L),
-            name = "Other device backup",
-            isUsedBySyncOrBackup = true,
-            backupId = 5L,
-            deviceName = "Other device",
-        )
-
-        setContent(dataState(removeConnectionNode = node))
-
-        composeTestRule
-            .onNodeWithText(context.getString(sharedR.string.sync_folder_connection_dialog_title))
-            .assertIsDisplayed()
     }
 
     @Test

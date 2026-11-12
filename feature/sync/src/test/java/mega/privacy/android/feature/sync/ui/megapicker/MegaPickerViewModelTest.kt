@@ -22,8 +22,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
-import mega.privacy.android.domain.usecase.backup.IsFolderUsedBySyncOrBackupAcrossDevicesUseCase
-import mega.privacy.android.domain.usecase.backup.RemoveDeviceFolderConnectionUseCase
+import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadsFolderUsageUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.CreateFolderNodeUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
@@ -69,9 +68,8 @@ internal class MegaPickerViewModelTest {
     private val createFolderNodeUseCase: CreateFolderNodeUseCase = mock()
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val nodeExistsInCurrentLocationUseCase: NodeExistsInCurrentLocationUseCase = mock()
-    private val isFolderUsedBySyncOrBackupAcrossDevicesUseCase: IsFolderUsedBySyncOrBackupAcrossDevicesUseCase =
+    private val getCameraUploadsFolderUsageUseCase: GetCameraUploadsFolderUsageUseCase =
         mock()
-    private val removeDeviceFolderConnectionUseCase: RemoveDeviceFolderConnectionUseCase = mock()
     private val monitorMegaPickerFolderNodesUseCase: MonitorMegaPickerFolderNodesUseCase = mock()
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter = mock()
 
@@ -91,8 +89,7 @@ internal class MegaPickerViewModelTest {
             createFolderNodeUseCase,
             getFeatureFlagValueUseCase,
             nodeExistsInCurrentLocationUseCase,
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
-            removeDeviceFolderConnectionUseCase,
+            getCameraUploadsFolderUsageUseCase,
             monitorMegaPickerFolderNodesUseCase,
             folderConflictMessageFormatter,
         )
@@ -1135,12 +1132,7 @@ internal class MegaPickerViewModelTest {
         whenever(getRootNodeUseCase()).thenReturn(currentFolder)
         whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = currentFolderId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = false,
-                useCache = false,
-            )
+            getCameraUploadsFolderUsageUseCase(currentFolderId)
         ).thenReturn(FolderUsageResult.UsedByCameraUpload)
 
         initViewModel()
@@ -1168,12 +1160,7 @@ internal class MegaPickerViewModelTest {
         whenever(getRootNodeUseCase()).thenReturn(currentFolder)
         whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = currentFolderId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = false,
-                useCache = false,
-            )
+            getCameraUploadsFolderUsageUseCase(currentFolderId)
         ).thenReturn(FolderUsageResult.UsedByMediaUpload)
 
         initViewModel()
@@ -1191,39 +1178,6 @@ internal class MegaPickerViewModelTest {
     }
 
     @Test
-    fun `test that error is shown when selected folder is used by sync or backup`() = runTest {
-        val currentFolderId = NodeId(2323L)
-        val currentFolderName = "some folder"
-        val currentFolder: TypedFolderNode = mock {
-            on { id } doReturn currentFolderId
-            on { name } doReturn currentFolderName
-        }
-        whenever(getRootNodeUseCase()).thenReturn(currentFolder)
-        whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
-        whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = currentFolderId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = false,
-                useCache = false,
-            )
-        ).thenReturn(FolderUsageResult.UsedBySyncOrBackup(deviceId = "device123"))
-
-        initViewModel()
-
-        underTest.handleAction(
-            MegaPickerAction.CurrentFolderSelected(
-                allFilesAccessPermissionGranted = true,
-                disableBatteryOptimizationPermissionGranted = true
-            )
-        )
-
-        val event = underTest.state.value.snackbarMessage
-        assertThat(event).isEqualTo(LocalizedText.Literal("sync-conflict-some folder"))
-        verifyNoInteractions(tryNodeSyncUseCase)
-    }
-
-    @Test
     fun `test that error is shown when selected folder is parent of camera uploads`() = runTest {
         val currentFolderId = NodeId(2323L)
         val currentFolderName = "some folder"
@@ -1234,12 +1188,7 @@ internal class MegaPickerViewModelTest {
         whenever(getRootNodeUseCase()).thenReturn(currentFolder)
         whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = currentFolderId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = false,
-                useCache = false,
-            )
+            getCameraUploadsFolderUsageUseCase(currentFolderId)
         ).thenReturn(FolderUsageResult.UsedByCameraUploadParent)
 
         initViewModel()
@@ -1257,7 +1206,7 @@ internal class MegaPickerViewModelTest {
     }
 
     @Test
-    fun `test that folder selection proceeds when isFolderUsedBySyncOrBackupAcrossDevicesUseCase throws`() =
+    fun `test that folder selection proceeds when getCameraUploadsFolderUsageUseCase throws`() =
         runTest {
             val currentFolderId = NodeId(2323L)
             val currentFolderName = "some folder"
@@ -1269,12 +1218,7 @@ internal class MegaPickerViewModelTest {
             whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
             whenever(tryNodeSyncUseCase(currentFolderId)).thenReturn(Unit)
             whenever(
-                isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                    nodeId = currentFolderId,
-                    isSyncFolderSelection = true,
-                    shouldExcludeCurrentDevice = false,
-                    useCache = false,
-                )
+                getCameraUploadsFolderUsageUseCase(currentFolderId)
             ).thenThrow(RuntimeException("API error"))
 
             initViewModel()
@@ -1305,12 +1249,7 @@ internal class MegaPickerViewModelTest {
         whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
         whenever(tryNodeSyncUseCase(currentFolderId)).thenReturn(Unit)
         whenever(
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase(
-                nodeId = currentFolderId,
-                isSyncFolderSelection = true,
-                shouldExcludeCurrentDevice = false,
-                useCache = false,
-            )
+            getCameraUploadsFolderUsageUseCase(currentFolderId)
         ).thenReturn(FolderUsageResult.NotUsed)
 
         initViewModel()
@@ -1355,8 +1294,8 @@ internal class MegaPickerViewModelTest {
             assertThat(state.navigateNextEvent).isEqualTo(triggered)
             assertThat(state.snackbarMessage).isNull()
         }
-        // Verify that isFolderUsedBySyncOrBackupAcrossDevicesUseCase was NOT called
-        verifyNoInteractions(isFolderUsedBySyncOrBackupAcrossDevicesUseCase)
+        // Verify that getCameraUploadsFolderUsageUseCase was NOT called
+        verifyNoInteractions(getCameraUploadsFolderUsageUseCase)
     }
 
     @Test
@@ -1559,194 +1498,6 @@ internal class MegaPickerViewModelTest {
             }
         }
 
-    @Test
-    fun `test that DisabledFolderClicked shows dialog when backupId is not null`() = runTest {
-        val rootFolder: FolderNode = mock { on { id } doReturn NodeId(123456L) }
-        whenever(getRootNodeUseCase()).thenReturn(rootFolder)
-        whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
-
-        initViewModel()
-
-        val node = mock<TypedFolderNode> {
-            on { id } doReturn NodeId(1L)
-            on { name } doReturn "Test Folder"
-        }
-        val nodeUiModel = TypedNodeUiModel(
-            node = node,
-            isDisabled = true,
-            backupId = 123L,
-            deviceName = "My Laptop"
-        )
-
-        underTest.handleAction(MegaPickerAction.DisabledFolderClicked(nodeUiModel))
-
-        underTest.state.test {
-            val state = awaitItem()
-            assertThat(state.showRemoveConnectionDialog).isTrue()
-            assertThat(state.selectedDisabledFolder).isEqualTo(nodeUiModel)
-        }
-    }
-
-    @Test
-    fun `test that DisabledFolderClicked does nothing when backupId is null`() = runTest {
-        val rootFolder: FolderNode = mock { on { id } doReturn NodeId(123456L) }
-        whenever(getRootNodeUseCase()).thenReturn(rootFolder)
-        whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
-
-        initViewModel()
-
-        val node = mock<TypedFolderNode> {
-            on { id } doReturn NodeId(1L)
-            on { name } doReturn "Test Folder"
-        }
-        val nodeUiModel = TypedNodeUiModel(
-            node = node,
-            isDisabled = true,
-            backupId = null,
-            deviceName = null
-        )
-
-        underTest.handleAction(MegaPickerAction.DisabledFolderClicked(nodeUiModel))
-
-        underTest.state.test {
-            val state = awaitItem()
-            assertThat(state.showRemoveConnectionDialog).isFalse()
-            assertThat(state.selectedDisabledFolder).isNull()
-        }
-    }
-
-    @Test
-    fun `test that RemoveConnectionConfirmed removes connection when backupId is not null`() =
-        runTest {
-            val rootFolder: FolderNode = mock { on { id } doReturn NodeId(123456L) }
-            val currentFolder: TypedFolderNode = mock {
-                on { id } doReturn NodeId(1L)
-                on { name } doReturn "Test Folder"
-            }
-            whenever(getRootNodeUseCase()).thenReturn(rootFolder)
-            whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
-            whenever(removeDeviceFolderConnectionUseCase(any())).thenReturn(
-                BackupRemovalStatus(
-                    backupId = 123L,
-                    isOutdated = false
-                )
-            )
-
-            initViewModel()
-
-            // First set up the state with a selected disabled folder
-            val nodeUiModel = TypedNodeUiModel(
-                node = currentFolder,
-                isDisabled = true,
-                backupId = 123L,
-                deviceName = "My Laptop"
-            )
-            underTest.handleAction(MegaPickerAction.DisabledFolderClicked(nodeUiModel))
-
-            // Then confirm removal
-            underTest.handleAction(MegaPickerAction.RemoveConnectionConfirmed)
-
-            underTest.state.test {
-                val state = awaitItem()
-                assertThat(state.showRemoveConnectionDialog).isFalse()
-                assertThat(state.selectedDisabledFolder).isNull()
-                assertThat(state.snackbarMessage)
-                    .isEqualTo(LocalizedText.StringRes(sharedR.string.device_center_snackbar_message_connection_removed))
-            }
-            verify(removeDeviceFolderConnectionUseCase).invoke(123L)
-        }
-
-    @Test
-    fun `test that RemoveConnectionConfirmed dismisses dialog when backupId is null`() = runTest {
-        val rootFolder: FolderNode = mock { on { id } doReturn NodeId(123456L) }
-        whenever(getRootNodeUseCase()).thenReturn(rootFolder)
-        whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
-
-        initViewModel()
-
-        // Manually set state with null backupId (edge case)
-        val node = mock<TypedFolderNode> {
-            on { id } doReturn NodeId(1L)
-            on { name } doReturn "Test Folder"
-        }
-        val nodeUiModel = TypedNodeUiModel(
-            node = node,
-            isDisabled = true,
-            backupId = null,
-            deviceName = null
-        )
-
-        underTest.handleAction(MegaPickerAction.DisabledFolderClicked(nodeUiModel))
-        underTest.handleAction(MegaPickerAction.RemoveConnectionConfirmed)
-
-        underTest.state.test {
-            val state = awaitItem()
-            assertThat(state.showRemoveConnectionDialog).isFalse()
-            assertThat(state.selectedDisabledFolder).isNull()
-        }
-        verify(removeDeviceFolderConnectionUseCase, never()).invoke(any())
-    }
-
-    @Test
-    fun `test that RemoveConnectionConfirmed shows error when removal fails`() = runTest {
-        val rootFolder: FolderNode = mock { on { id } doReturn NodeId(123456L) }
-        val currentFolder: TypedFolderNode = mock {
-            on { id } doReturn NodeId(1L)
-            on { name } doReturn "Test Folder"
-        }
-        whenever(getRootNodeUseCase()).thenReturn(rootFolder)
-        whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
-        whenever(removeDeviceFolderConnectionUseCase(any())).thenThrow(RuntimeException("Network error"))
-
-        initViewModel()
-
-        val nodeUiModel = TypedNodeUiModel(
-            node = currentFolder,
-            isDisabled = true,
-            backupId = 123L,
-            deviceName = "My Laptop"
-        )
-        underTest.handleAction(MegaPickerAction.DisabledFolderClicked(nodeUiModel))
-        underTest.handleAction(MegaPickerAction.RemoveConnectionConfirmed)
-
-        underTest.state.test {
-            val state = awaitItem()
-            assertThat(state.showRemoveConnectionDialog).isFalse()
-            assertThat(state.selectedDisabledFolder).isNull()
-            assertThat(state.snackbarMessage).isEqualTo(LocalizedText.StringRes(sharedR.string.general_text_error))
-        }
-    }
-
-    @Test
-    fun `test that RemoveConnectionDialogDismissed hides dialog and clears selected folder`() =
-        runTest {
-            val rootFolder: FolderNode = mock { on { id } doReturn NodeId(123456L) }
-            whenever(getRootNodeUseCase()).thenReturn(rootFolder)
-            whenever(nodeExistsInCurrentLocationUseCase(any(), any())).thenReturn(false)
-
-            initViewModel()
-
-            val node = mock<TypedFolderNode> {
-                on { id } doReturn NodeId(1L)
-                on { name } doReturn "Test Folder"
-            }
-            val nodeUiModel = TypedNodeUiModel(
-                node = node,
-                isDisabled = true,
-                backupId = 123L,
-                deviceName = "My Laptop"
-            )
-
-            underTest.handleAction(MegaPickerAction.DisabledFolderClicked(nodeUiModel))
-            underTest.handleAction(MegaPickerAction.RemoveConnectionDialogDismissed)
-
-            underTest.state.test {
-                val state = awaitItem()
-                assertThat(state.showRemoveConnectionDialog).isFalse()
-                assertThat(state.selectedDisabledFolder).isNull()
-            }
-        }
-
     private fun initViewModel(
         isStopBackup: Boolean = false,
         folderName: String? = null,
@@ -1821,8 +1572,7 @@ internal class MegaPickerViewModelTest {
             deviceFolderUINodeErrorMessageMapper = deviceFolderUINodeErrorMessageMapper,
             createFolderNodeUseCase = createFolderNodeUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
-            isFolderUsedBySyncOrBackupAcrossDevicesUseCase = isFolderUsedBySyncOrBackupAcrossDevicesUseCase,
-            removeDeviceFolderConnectionUseCase = removeDeviceFolderConnectionUseCase,
+            getCameraUploadsFolderUsageUseCase = getCameraUploadsFolderUsageUseCase,
             monitorMegaPickerFolderNodesUseCase = monitorMegaPickerFolderNodesUseCase,
             nodeExistsInCurrentLocationUseCase = nodeExistsInCurrentLocationUseCase,
             folderConflictMessageFormatter = folderConflictMessageFormatter,
