@@ -1,49 +1,42 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.invites.view
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import mega.android.core.ui.components.MegaScaffold
+import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.components.button.PrimaryFilledButton
+import mega.android.core.ui.components.dialogs.BasicImageDialog
+import mega.android.core.ui.components.surface.ColumnSurface
+import mega.android.core.ui.components.surface.SurfaceColor
+import mega.android.core.ui.components.toolbar.AppBarNavigationType
+import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.feature.myaccount.presentation.achievements.invites.model.InviteFriendsUIState
 import mega.privacy.android.feature.myaccount.presentation.achievements.util.getTextByDurationInDays
 import mega.privacy.android.feature.myaccount.presentation.achievements.util.toUnitString
 import mega.privacy.android.icon.pack.R as iconPackR
-import mega.privacy.android.legacy.core.ui.controls.appbar.SimpleTopAppBar
-import mega.privacy.android.shared.original.core.ui.controls.buttons.RaisedDefaultMegaButton
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
-import mega.privacy.android.shared.original.core.ui.theme.extensions.dark_blue_500_dark_blue_200
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_020_dark_grey
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_038_white_alpha_038
-import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSecondary
 import mega.privacy.android.shared.resources.R as sharedR
 
 internal object InviteFriendsViewTestTags {
@@ -60,10 +53,6 @@ internal object InviteFriendsViewTestTags {
     // InviteConfirmationDialog
     private const val INVITE_CONFIRMATION_DIALOG = "invite_friends_confirmation_dialog"
     const val DIALOG_CONTAINER = "$INVITE_CONFIRMATION_DIALOG:dialog_container"
-    const val DIALOG_IMAGE_ICON = "$INVITE_CONFIRMATION_DIALOG:image_icon"
-    const val DIALOG_TITLE = "$INVITE_CONFIRMATION_DIALOG:title"
-    const val DIALOG_SUBTITLE = "$INVITE_CONFIRMATION_DIALOG:subtitle"
-    const val DIALOG_BUTTON = "$INVITE_CONFIRMATION_DIALOG:button"
 }
 
 /**
@@ -74,33 +63,30 @@ internal object InviteFriendsViewTestTags {
  * when no invitations were sent; a non-null value shows the confirmation dialog.
  * @param onInviteClick invoked when the invite-contacts button is tapped.
  * @param onConfirmationDismiss invoked when the confirmation dialog is dismissed.
+ * @param onBack invoked when the toolbar back arrow is tapped.
  */
 @Composable
 internal fun InviteFriendsView(
-    modifier: Modifier = Modifier,
     uiState: InviteFriendsUIState,
     sentInvitesCount: Int?,
     onInviteClick: () -> Unit,
     onConfirmationDismiss: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val storageFormatted = remember(uiState.grantStorageInBytes) {
         uiState.grantStorageInBytes.toUnitString(context)
     }
-    val onBackPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val scrollState = rememberScrollState()
 
-    Scaffold(
+    MegaScaffold(
         modifier = Modifier.fillMaxSize(),
-        scaffoldState = rememberScaffoldState(),
         topBar = {
-            SimpleTopAppBar(
+            MegaTopAppBar(
                 modifier = Modifier.testTag(InviteFriendsViewTestTags.TOOLBAR),
-                titleId = sharedR.string.title_referral_bonuses,
-                elevation = scrollState.value > 0,
-                onBackPressed = {
-                    onBackPressedDispatcher?.onBackPressed()
-                }
+                title = stringResource(id = sharedR.string.title_referral_bonuses),
+                navigationType = AppBarNavigationType.Back(onBack),
             )
         },
     ) { padding ->
@@ -108,15 +94,14 @@ internal fun InviteFriendsView(
             modifier = modifier
                 .padding(padding)
                 .fillMaxSize()
-                .background(MaterialTheme.colors.grey_020_dark_grey)
                 .verticalScroll(scrollState)
         ) {
-            Column(
+            ColumnSurface(
+                surfaceColor = SurfaceColor.Surface1,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight()
                     .padding(top = 6.dp)
-                    .background(MaterialTheme.colors.surface)
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
             ) {
                 Image(
                     modifier = Modifier
@@ -126,7 +111,7 @@ internal fun InviteFriendsView(
                     painter = painterResource(id = iconPackR.drawable.ic_invite_friends_big),
                     contentDescription = "Invite Friends Image"
                 )
-                Text(
+                MegaText(
                     modifier = Modifier
                         .testTag(InviteFriendsViewTestTags.DESCRIPTION)
                         .padding(top = 24.dp, start = 24.dp, end = 24.dp)
@@ -137,53 +122,53 @@ internal fun InviteFriendsView(
                         permanentStringId = sharedR.string.figures_storage_referrals_achievements_text_permanent,
                         storage = storageFormatted
                     ),
-                    color = MaterialTheme.colors.textColorSecondary,
-                    textAlign = TextAlign.Center
+                    textColor = TextColor.Secondary,
+                    style = AppTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
                 )
-                RaisedDefaultMegaButton(
+                PrimaryFilledButton(
                     modifier = Modifier
                         .testTag(InviteFriendsViewTestTags.INVITE_CONTACTS_BUTTON)
                         .padding(top = 16.dp, bottom = 26.dp)
                         .align(Alignment.CenterHorizontally),
-                    textId = sharedR.string.invite_contacts,
-                    onClick = onInviteClick
+                    text = stringResource(id = sharedR.string.invite_contacts),
+                    onClick = onInviteClick,
                 )
             }
 
-            Column(
+            ColumnSurface(
+                surfaceColor = SurfaceColor.Surface1,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight()
                     .padding(top = 6.dp)
-                    .background(MaterialTheme.colors.surface)
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
             ) {
-                Text(
+                MegaText(
                     modifier = Modifier
                         .testTag(InviteFriendsViewTestTags.HOW_IT_WORKS_TITLE)
                         .padding(top = 24.dp)
                         .align(Alignment.CenterHorizontally),
-                    style = MaterialTheme.typography.subtitle1.copy(letterSpacing = 0.sp),
-                    color = MaterialTheme.colors.dark_blue_500_dark_blue_200,
-                    text = stringResource(id = sharedR.string.title_achievement_invite_friends)
+                    text = stringResource(id = sharedR.string.title_achievement_invite_friends),
+                    textColor = TextColor.Info,
+                    style = AppTheme.typography.titleMedium,
                 )
-                Text(
+                MegaText(
                     modifier = Modifier
                         .testTag(InviteFriendsViewTestTags.HOW_IT_WORKS_DESCRIPTION)
                         .padding(top = 24.dp, start = 24.dp, end = 24.dp)
                         .align(Alignment.CenterHorizontally),
-                    style = MaterialTheme.typography.body2.copy(letterSpacing = 0.sp),
-                    color = MaterialTheme.colors.textColorSecondary,
-                    text = stringResource(id = sharedR.string.first_paragraph_achievement_invite_friends)
+                    text = stringResource(id = sharedR.string.first_paragraph_achievement_invite_friends),
+                    textColor = TextColor.Secondary,
+                    style = AppTheme.typography.bodyMedium,
                 )
-                Text(
+                MegaText(
                     modifier = Modifier
                         .testTag(InviteFriendsViewTestTags.FOOTER)
                         .padding(top = 40.dp, start = 24.dp, end = 24.dp, bottom = 24.dp)
                         .align(Alignment.CenterHorizontally),
-                    style = MaterialTheme.typography.caption.copy(letterSpacing = 0.sp),
-                    fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colors.grey_alpha_038_white_alpha_038,
-                    text = stringResource(id = sharedR.string.second_paragraph_achievement_invite_friends)
+                    text = stringResource(id = sharedR.string.second_paragraph_achievement_invite_friends),
+                    textColor = TextColor.Placeholder,
+                    style = AppTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
                 )
             }
 
@@ -210,67 +195,24 @@ internal fun InviteConfirmationDialog(
     onDismiss: () -> Unit,
 ) {
     if (isDialogVisible) {
-        Dialog(onDismissRequest = onDismiss) {
-            Card(
-                modifier = Modifier
-                    .testTag(InviteFriendsViewTestTags.DIALOG_CONTAINER)
-                    .wrapContentHeight()
-                    .fillMaxWidth(),
-                elevation = 8.dp,
-                shape = RoundedCornerShape(4.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .wrapContentHeight()
-                        .fillMaxWidth()
-                ) {
-                    Image(
-                        modifier = Modifier
-                            .testTag(InviteFriendsViewTestTags.DIALOG_IMAGE_ICON)
-                            .padding(top = 40.dp)
-                            .align(Alignment.CenterHorizontally),
-                        painter = painterResource(id = iconPackR.drawable.ic_success_invite),
-                        contentDescription = "Invite Friends Check Icon"
-                    )
-                    Text(
-                        modifier = Modifier
-                            .testTag(InviteFriendsViewTestTags.DIALOG_TITLE)
-                            .padding(top = 34.dp, start = 17.dp, end = 17.dp)
-                            .align(Alignment.CenterHorizontally),
-                        color = MaterialTheme.colors.textColorSecondary,
-                        fontWeight = FontWeight.Bold,
-                        text = stringResource(id = sharedR.string.subtitle_confirmation_invite_friends)
-                    )
-                    Text(
-                        modifier = Modifier
-                            .testTag(InviteFriendsViewTestTags.DIALOG_SUBTITLE)
-                            .padding(top = 50.dp, start = 17.dp, end = 17.dp)
-                            .align(Alignment.CenterHorizontally),
-                        color = MaterialTheme.colors.textColorSecondary,
-                        text = stringResource(id = description),
-                        textAlign = TextAlign.Center
-                    )
-                    RaisedDefaultMegaButton(
-                        modifier = Modifier
-                            .testTag(InviteFriendsViewTestTags.DIALOG_BUTTON)
-                            .fillMaxWidth()
-                            .padding(top = 50.dp, start = 26.dp, end = 26.dp, bottom = 16.dp)
-                            .align(Alignment.CenterHorizontally),
-                        textId = sharedR.string.general_close,
-                        onClick = onDismiss
-                    )
-                }
-            }
-        }
+        BasicImageDialog(
+            modifier = Modifier.testTag(InviteFriendsViewTestTags.DIALOG_CONTAINER),
+            title = stringResource(id = sharedR.string.subtitle_confirmation_invite_friends),
+            imagePainter = painterResource(id = iconPackR.drawable.ic_success_invite),
+            contentScale = ContentScale.Inside,
+            description = stringResource(id = description),
+            positiveButtonText = stringResource(id = sharedR.string.general_close),
+            onPositiveButtonClicked = onDismiss,
+            onDismiss = onDismiss,
+        )
     }
 }
 
 @Composable
 @CombinedThemePreviews
 internal fun InviteFriendsViewPreview() {
-    OriginalTheme(isDark = isSystemInDarkTheme()) {
+    AndroidThemeForPreviews {
         InviteFriendsView(
-            modifier = Modifier,
             uiState = InviteFriendsUIState(
                 grantStorageInBytes = 5368709120,
                 durationInDays = 365,
@@ -278,6 +220,7 @@ internal fun InviteFriendsViewPreview() {
             sentInvitesCount = null,
             onInviteClick = {},
             onConfirmationDismiss = {},
+            onBack = {},
         )
     }
 }
@@ -285,7 +228,7 @@ internal fun InviteFriendsViewPreview() {
 @Composable
 @CombinedThemePreviews
 internal fun InviteConfirmationDialogPreview() {
-    OriginalTheme(isDark = isSystemInDarkTheme()) {
+    AndroidThemeForPreviews {
         InviteConfirmationDialog(
             isDialogVisible = true,
             description = sharedR.string.invite_sent_text_multi,

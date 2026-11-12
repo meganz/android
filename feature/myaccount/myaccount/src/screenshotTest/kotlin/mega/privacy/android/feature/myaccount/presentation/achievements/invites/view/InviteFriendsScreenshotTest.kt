@@ -1,11 +1,10 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.invites.view
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.myaccount.presentation.achievements.invites.model.InviteFriendsUIState
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -22,7 +21,7 @@ class InviteFriendsScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun InviteFriendsScreen() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             InviteFriendsView(
                 uiState = InviteFriendsUIState(
                     grantStorageInBytes = 5L * 1024 * 1024 * 1024,
@@ -31,6 +30,7 @@ class InviteFriendsScreenshotTest {
                 sentInvitesCount = null,
                 onInviteClick = {},
                 onConfirmationDismiss = {},
+                onBack = {},
             )
         }
     }
@@ -39,7 +39,7 @@ class InviteFriendsScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun InviteSentConfirmationDialogSingle() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             InviteConfirmationDialog(
                 isDialogVisible = true,
                 description = sharedR.string.invite_sent_text,
@@ -52,7 +52,7 @@ class InviteFriendsScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun InviteSentConfirmationDialogMulti() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             InviteConfirmationDialog(
                 isDialogVisible = true,
                 description = sharedR.string.invite_sent_text_multi,

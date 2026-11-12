@@ -27,17 +27,16 @@ internal fun EntryProviderScope<NavKey>.inviteFriends(navigationHandler: Navigat
             .monitorResult<Int>(InviteContactNavKey.KEY)
             .collectAsStateWithLifecycle(initialValue = null)
 
-        AchievementsLegacyTheme {
-            InviteFriendsView(
-                uiState = uiState,
-                sentInvitesCount = sentInvitesCount,
-                onInviteClick = {
-                    navigationHandler.navigate(InviteContactNavKey(isFromAchievement = true))
-                },
-                onConfirmationDismiss = {
-                    navigationHandler.clearResult(InviteContactNavKey.KEY)
-                },
-            )
-        }
+        InviteFriendsView(
+            uiState = uiState,
+            sentInvitesCount = sentInvitesCount,
+            onInviteClick = {
+                navigationHandler.navigate(InviteContactNavKey(isFromAchievement = true))
+            },
+            onConfirmationDismiss = {
+                navigationHandler.clearResult(InviteContactNavKey.KEY)
+            },
+            onBack = navigationHandler::back,
+        )
     }
 }
