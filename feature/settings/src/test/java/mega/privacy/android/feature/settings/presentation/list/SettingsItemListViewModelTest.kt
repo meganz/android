@@ -1,4 +1,4 @@
-package mega.privacy.android.feature.settings.presentation.security
+package mega.privacy.android.feature.settings.presentation.list
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -12,14 +12,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
-class SecuritySettingsViewModelTest {
+class SettingsItemListViewModelTest {
 
     @Test
     fun `test that uiState sorts the items by preferredOrdinal`() = runTest {
         val first = FakeSettingsItem(key = "first", preferredOrdinal = 1)
         val second = FakeSettingsItem(key = "second", preferredOrdinal = 2)
         val third = FakeSettingsItem(key = "third", preferredOrdinal = 3)
-        val underTest = SecuritySettingsViewModel(items = linkedSetOf(third, first, second))
+        val underTest = TestSettingsItemListViewModel(items = linkedSetOf(third, first, second))
 
         underTest.uiState.test {
             assertThat(awaitItem().items).containsExactly(first, second, third).inOrder()
@@ -28,12 +28,16 @@ class SecuritySettingsViewModelTest {
 
     @Test
     fun `test that uiState has no items when no feature contributes an item`() = runTest {
-        val underTest = SecuritySettingsViewModel(items = emptySet())
+        val underTest = TestSettingsItemListViewModel(items = emptySet())
 
         underTest.uiState.test {
             assertThat(awaitItem().items).isEmpty()
         }
     }
+
+    private class TestSettingsItemListViewModel(
+        items: Set<SettingsItem>,
+    ) : SettingsItemListViewModel(items)
 
     private class FakeSettingsItem(
         override val key: String,

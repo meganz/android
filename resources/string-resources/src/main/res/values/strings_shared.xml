@@ -5122,4 +5122,6 @@
     <string name="edit_profile_add_phone_number_option">Add phone number</string>
     <!-- Name of a MEGA call that the system shows in its call UI, for example on the lock screen, on a smartwatch or on a car display. "MEGA" is the brand name and must not be translated. -->
     <string name="system_call_display_name">MEGA call</string>
+    <!-- Title of the File management settings screen, and of the row on the Settings screen that opens it. The screen has the settings for files, for example the sorting and view mode of file lists -->
+    <string name="settings_section_file_management">File management</string>
 </resources>
