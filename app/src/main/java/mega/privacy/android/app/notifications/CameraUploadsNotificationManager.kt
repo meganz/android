@@ -13,12 +13,13 @@ import androidx.work.ForegroundInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
+import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.presentation.settings.SettingsActivity
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.INITIAL_PREFERENCE
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.NAVIGATE_TO_INITIAL_PREFERENCE
 import mega.privacy.android.app.presentation.settings.camerauploads.INTENT_EXTRA_KEY_SHOW_DISABLE_CU
 import mega.privacy.android.app.presentation.settings.camerauploads.SettingsCameraUploadsActivity
-import mega.privacy.android.app.presentation.settings.compose.SettingsHomeActivity
+import mega.privacy.android.app.presentation.settings.mapper.SettingsNavKeysMapper
 import mega.privacy.android.app.presentation.settings.model.cameraUploadsTargetPreference
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.app.utils.Constants.INTENT_EXTRA_KEY_SHOW_HOW_TO_UPLOAD_PROMPT
@@ -53,6 +54,7 @@ class CameraUploadsNotificationManager @Inject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val megaNavigator: MegaNavigator,
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter,
+    private val settingsNavKeysMapper: SettingsNavKeysMapper,
 ) {
 
     companion object {
@@ -232,9 +234,10 @@ class CameraUploadsNotificationManager @Inject constructor(
             )
             val subText = stringWrapper.getProgressSize(totalUploadedBytes, totalUploadBytes)
             val actionIntent = (if (getFeatureFlagValueUseCase(ApiFeatures.SettingsComposeUI)) {
-                SettingsHomeActivity.getIntent(context, cameraUploadsTargetPreference).also {
-                    it.putExtra(INTENT_EXTRA_KEY_SHOW_DISABLE_CU, true)
-                }
+                MegaActivity.getIntentWithExtraDestinations(
+                    context = context,
+                    navKeys = settingsNavKeysMapper(cameraUploadsTargetPreference),
+                )
             } else {
                 Intent(context, SettingsActivity::class.java).apply {
                     putExtra(INITIAL_PREFERENCE, cameraUploadsTargetPreference.preferenceId)

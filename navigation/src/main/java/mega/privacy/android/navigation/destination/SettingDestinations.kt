@@ -7,6 +7,12 @@ import kotlinx.serialization.Serializable
 import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 import mega.privacy.android.navigation.settings.arguments.TargetPreference
 
+/**
+ * Settings destination that a caller outside the single activity can open, so it must be
+ * [Parcelable] to be sent in an intent.
+ */
+interface SettingsNavKey : NavKey, Parcelable
+
 @Serializable
 data class LegacySettingsNavKey(
     val targetPreference: TargetPreference?,
@@ -32,7 +38,7 @@ data object CookieSettingsNavKey : NavKey
 
 @Serializable
 @Parcelize
-data object SettingsCameraUploadsNavKey : NavKey, Parcelable
+data object SettingsCameraUploadsNavKey : SettingsNavKey
 
 @Serializable
 @Parcelize
@@ -45,25 +51,33 @@ data object TransfersSettingsNavKey : NavKey
 data object SortingAndViewModeSettingsNavKey : NavKey
 
 @Serializable
-data object SettingsHomeNavKey : NavKey
+@Parcelize
+data object SettingsHomeNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable
-data object AppearanceSettingsNavKey : NavKey
+@Parcelize
+data object AppearanceSettingsNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable
-data object FileManagementSettingsNavKey : NavKey
+@Parcelize
+data object FileManagementSettingsNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable
-data object MediaSettingsNavKey : NavKey
+@Parcelize
+data object MediaSettingsNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable
-data object SecuritySettingsNavKey : NavKey
+@Parcelize
+data object SecuritySettingsNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable
-data object AdvancedSettingsNavKey : NavKey
+@Parcelize
+data object AdvancedSettingsNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable
-data object HelpAndFeedbackSettingsNavKey : NavKey
+@Parcelize
+data object HelpAndFeedbackSettingsNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable
-data object AboutSettingsNavKey : NavKey
+@Parcelize
+data object AboutSettingsNavKey : SettingsNavKey, NoNodeNavKey

@@ -4,10 +4,11 @@ import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.presentation.settings.SettingsActivity
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.INITIAL_PREFERENCE
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.NAVIGATE_TO_INITIAL_PREFERENCE
-import mega.privacy.android.app.presentation.settings.compose.SettingsHomeActivity
+import mega.privacy.android.app.presentation.settings.mapper.SettingsNavKeysMapper
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
@@ -24,6 +25,7 @@ import javax.inject.Inject
  */
 class SettingsNavigatorImpl @Inject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val settingsNavKeysMapper: SettingsNavKeysMapper,
     @ApplicationScope private val coroutineScope: CoroutineScope,
 ) : SettingsNavigator {
     override fun openSettings(
@@ -32,7 +34,12 @@ class SettingsNavigatorImpl @Inject constructor(
     ) {
         coroutineScope.launch {
             if (getFeatureFlagValueUseCase(ApiFeatures.SettingsComposeUI)) {
-                context.startActivity(SettingsHomeActivity.getIntent(context, targetPreference))
+                context.startActivity(
+                    MegaActivity.getIntentWithExtraDestinations(
+                        context = context,
+                        navKeys = settingsNavKeysMapper(targetPreference),
+                    )
+                )
             } else {
                 Intent(context, SettingsActivity::class.java).apply {
                     putExtra(INITIAL_PREFERENCE, targetPreference?.preferenceId)

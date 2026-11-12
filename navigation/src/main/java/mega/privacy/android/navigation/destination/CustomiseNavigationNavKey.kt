@@ -1,7 +1,5 @@
 package mega.privacy.android.navigation.destination
 
-import android.os.Parcelable
-import androidx.navigation3.runtime.NavKey
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 
@@ -15,4 +13,4 @@ import kotlinx.serialization.Serializable
 @Parcelize
 data class CustomiseNavigationNavKey(
     val returnToSettings: Boolean = false,
-) : NavKey, Parcelable
+) : SettingsNavKey

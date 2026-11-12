@@ -38,11 +38,15 @@ import mega.android.core.ui.theme.values.LinkColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
+import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.presentation.settings.SettingsActivity
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.NAVIGATE_TO_SHOW_HIDDEN_ITEMS_PREFERENCE
 import mega.privacy.android.domain.entity.AccountType
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.icon.pack.R as RPack
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
+import mega.privacy.android.navigation.destination.SettingsHomeNavKey
 import mega.privacy.android.shared.original.core.ui.controls.buttons.RaisedDefaultMegaButton
 import mega.privacy.android.shared.original.core.ui.controls.images.MegaIcon
 import mega.privacy.android.shared.original.core.ui.controls.layouts.MegaScaffold
@@ -84,9 +88,37 @@ internal fun HiddenNodesOnboardingScreen(
             }
         },
         content = { paddingValues ->
-            HiddenNodesOnboardingContent(
-                disableNavigateToSettings = state.accountType?.isPaid == false || state.isBusinessAccountExpired,
-                modifier = Modifier.padding(paddingValues),
+            val context = LocalContext.current
+            val content: @Composable (onNavigateToSettings: () -> Unit) -> Unit = {
+                HiddenNodesOnboardingContent(
+                    disableNavigateToSettings = state.accountType?.isPaid == false || state.isBusinessAccountExpired,
+                    onNavigateToSettings = it,
+                    modifier = Modifier.padding(paddingValues),
+                )
+            }
+            FeatureFlagGate(
+                feature = ApiFeatures.SettingsComposeUI,
+                loading = { content {} },
+                disabled = {
+                    content {
+                        context.startActivity(
+                            Intent(context, SettingsActivity::class.java)
+                                .putExtra(NAVIGATE_TO_SHOW_HIDDEN_ITEMS_PREFERENCE, true)
+                        )
+                    }
+                },
+                enabled = {
+                    content {
+                        // The Compose settings have no screen for the hidden items preference
+                        // yet, so the landing screen opens.
+                        context.startActivity(
+                            MegaActivity.getIntentWithExtraDestinations(
+                                context = context,
+                                navKeys = listOf(SettingsHomeNavKey),
+                            )
+                        )
+                    }
+                },
             )
         },
     )
@@ -140,10 +172,10 @@ private fun HiddenNodesOnboardingBottomBar(
 @Composable
 private fun HiddenNodesOnboardingContent(
     disableNavigateToSettings: Boolean,
+    onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
-    val context = LocalContext.current
 
     Column(
         modifier = modifier.verticalScroll(scrollState),
@@ -186,14 +218,7 @@ private fun HiddenNodesOnboardingContent(
                     icon = painterResource(id = RPack.drawable.ic_images),
                     title = stringResource(id = sharedR.string.hidden_nodes_title_control_visibility),
                     description = stringResource(id = sharedR.string.hidden_nodes_description_control_visibility_tag),
-                    onActionClicked = {
-                        context.startActivity(
-                            Intent(
-                                context,
-                                SettingsActivity::class.java
-                            ).putExtra(NAVIGATE_TO_SHOW_HIDDEN_ITEMS_PREFERENCE, true)
-                        )
-                    }
+                    onActionClicked = onNavigateToSettings
                 )
             }
 

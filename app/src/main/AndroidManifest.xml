@@ -917,7 +917,6 @@
             android:launchMode="singleTop" />
         <activity android:name=".presentation.settings.passcode.PasscodeSettingsActivity" />
         <activity android:name=".presentation.photos.albums.add.AddToAlbumActivity" />
-        <activity android:name=".presentation.settings.compose.SettingsHomeActivity" />
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"
             android:theme="@style/Theme.Mega.PhotoEditor" />
