@@ -12,7 +12,7 @@ import mega.privacy.android.feature.texteditor.components.rememberMarkdownColors
 
 /**
  * Read-only view of an RTF document that [RtfParser] parsed: paragraphs with their formatting,
- * list markers, links and page breaks. Text selection, scrolling and the mapping between the
+ * list markers, links, tables, pictures and page breaks. Text selection, scrolling and the mapping between the
  * scroll position and a source line work as in the Markdown preview, because both use
  * [DocumentPreviewScaffold].
  *
@@ -21,12 +21,14 @@ import mega.privacy.android.feature.texteditor.components.rememberMarkdownColors
  * @param restoreLine a line of the RTF source to scroll to, or null
  * @param onTopLine reports the line of the RTF source at the top of the viewport
  * @param onLinkClick called with the URL of a link that the user taps
+ * @param imagePlaceholder the text to show in place of a picture that cannot be shown
  */
 @Composable
 fun RtfPreview(
     document: RtfDocument,
     lazyListState: LazyListState,
     onLinkClick: (String) -> Unit,
+    imagePlaceholder: String,
     modifier: Modifier = Modifier,
     restoreLine: Int? = null,
     onRestoreConsumed: () -> Unit = {},
@@ -48,6 +50,7 @@ fun RtfPreview(
         RtfBlockView(
             block = block,
             colors = colors,
+            imagePlaceholder = imagePlaceholder,
             onLinkClick = onLinkClick,
             modifier = blockModifier,
         )
@@ -70,10 +73,25 @@ private fun RtfPreviewPreview() {
                 )
             }.finish().document
         }
-        RtfPreview(document = document, lazyListState = rememberLazyListState(), onLinkClick = {})
+        RtfPreview(
+            document = document,
+            lazyListState = rememberLazyListState(),
+            onLinkClick = {},
+            imagePlaceholder = "Image not supported",
+        )
     }
 }
 
-private fun RtfDocument.charCount(): Int = blocks.sumOf { block ->
-    if (block is RtfBlock.Paragraph) block.runs.sumOf { it.text.length } else 0
+private fun RtfDocument.charCount(): Int = blocks.sumOf { it.charCount() }
+
+private fun RtfBlock.charCount(): Int = when (this) {
+    is RtfBlock.Paragraph -> runs.sumOf { it.text.length }
+    is RtfBlock.Table -> rows.sumOf { row -> row.cells.sumOf { cell -> cell.blocks.sumOf { it.charCount() } } }
+    // A picture counts as PICTURE_CHAR_COUNT characters, so that a document with many pictures
+    // exceeds the limit of the full selection path and shows in the virtualized list, which
+    // decodes only the pictures on screen.
+    is RtfBlock.Image -> PICTURE_CHAR_COUNT
+    is RtfBlock.PageBreak -> 0
 }
+
+private const val PICTURE_CHAR_COUNT = 5_000

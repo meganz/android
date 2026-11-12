@@ -43,11 +43,14 @@ import mega.privacy.android.feature.texteditor.components.MarkdownColors
 internal fun RtfBlockView(
     block: RtfBlock,
     colors: MarkdownColors,
+    imagePlaceholder: String,
     onLinkClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (block) {
         is RtfBlock.Paragraph -> RtfParagraphView(block, colors, onLinkClick, modifier)
+        is RtfBlock.Table -> RtfTableView(block, colors, imagePlaceholder, onLinkClick, modifier)
+        is RtfBlock.Image -> RtfImageView(block, colors, imagePlaceholder, modifier)
         is RtfBlock.PageBreak -> HorizontalDivider(
             color = colors.divider,
             modifier = modifier
@@ -231,7 +234,7 @@ private fun RtfCharProps.toSpanStyle(colors: MarkdownColors, bodySize: TextUnit)
  * inch, so 9 twips per dp at true size). The preview shows lengths at 60% of the true size,
  * which is the same scale that shows 12 pt text at the body size.
  */
-private fun twipsToDp(twips: Int): Dp = (twips / TWIPS_PER_DP).dp
+internal fun twipsToDp(twips: Int): Dp = (twips / TWIPS_PER_DP).dp
 
 internal const val RTF_PAGE_BREAK_TAG = "rtf_preview:page_break"
 

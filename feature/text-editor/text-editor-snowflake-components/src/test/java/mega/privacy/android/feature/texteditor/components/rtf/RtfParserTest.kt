@@ -274,11 +274,154 @@ class RtfParserTest {
         ).inOrder()
     }
 
-    @Test
-    fun `test that feed shows the text of table cells as paragraphs`() {
-        val document = document("\\trowd\\cellx1000\\cellx2000\\intbl a\\cell b\\cell\\row\\pard c\\par")
+    private fun RtfBlock.Table.cellTexts(): List<List<String>> = rows.map { row ->
+        row.cells.map { cell ->
+            cell.blocks.filterIsInstance<RtfBlock.Paragraph>().joinToString("|") { it.text() }
+        }
+    }
 
-        assertThat(document.texts()).containsExactly("a", "b", "c").inOrder()
+    @Test
+    fun `test that feed reads consecutive rows as one table with the column widths`() {
+        val blocks = document(
+            "Before\\par\\trowd\\cellx1440\\cellx4320\\pard\\intbl a\\cell\\pard\\intbl b\\cell\\row" +
+                    "\\trowd\\cellx1440\\cellx4320\\pard\\intbl c\\cell\\pard\\intbl d\\cell\\row\\pard After\\par",
+        ).blocks
+
+        assertThat(blocks.map { it::class }).containsExactly(
+            RtfBlock.Paragraph::class, RtfBlock.Table::class, RtfBlock.Paragraph::class,
+        ).inOrder()
+        val table = blocks[1] as RtfBlock.Table
+        assertThat(table.cellTexts()).containsExactly(listOf("a", "b"), listOf("c", "d")).inOrder()
+        assertThat(table.rows[0].cells.map { it.widthTwips }).containsExactly(1440, 2880).inOrder()
+    }
+
+    @Test
+    fun `test that feed keeps an empty cell and the paragraphs inside a cell`() {
+        val table = document(
+            "\\trowd\\cellx1000\\cellx2000\\cellx3000\\intbl one\\par two\\cell\\cell three\\cell\\row",
+        ).blocks.single() as RtfBlock.Table
+
+        assertThat(table.cellTexts()).containsExactly(listOf("one|two", "", "three"))
+    }
+
+    @Test
+    fun `test that feed starts a new table after a paragraph outside the table`() {
+        val blocks = document(
+            "\\trowd\\cellx1000\\intbl a\\cell\\row\\pard Between\\par\\trowd\\cellx1000\\intbl b\\cell\\row",
+        ).blocks
+
+        assertThat(blocks.map { it::class }).containsExactly(
+            RtfBlock.Table::class, RtfBlock.Paragraph::class, RtfBlock.Table::class,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that feed reads a row whose widths follow its cells`() {
+        val table = document("\\intbl a\\cell b\\cell\\trowd\\cellx720\\cellx1440\\row")
+            .blocks.single() as RtfBlock.Table
+
+        assertThat(table.rows.single().cells.map { it.widthTwips }).containsExactly(720, 720).inOrder()
+    }
+
+    @Test
+    fun `test that feed puts the text of a table inside a cell into the outer cell`() {
+        val table = document(
+            "\\trowd\\cellx3000\\intbl outer\\par\\itap2 inner\\nestcell{\\nonesttables\\par}" +
+                    "{\\*\\nesttableprops\\trowd\\cellx1000\\nestrow}\\cell\\row",
+        ).blocks.single() as RtfBlock.Table
+
+        assertThat(table.cellTexts()).containsExactly(listOf("outer|inner"))
+    }
+
+    @Test
+    fun `test that finish keeps the cells of a row that the file does not end`() {
+        val document = RtfFixtures.document("{\\rtf1\\ansi\\trowd\\cellx1000\\intbl a\\cell b")
+
+        val table = document.blocks.single() as RtfBlock.Table
+        assertThat(table.cellTexts()).containsExactly(listOf("a", "b"))
+        assertThat(document.diagnostics).containsExactly(RtfDiagnostic.Truncated)
+    }
+
+    @Test
+    fun `test that feed reads a PNG picture with the size the file gives`() {
+        val blocks = document(
+            "a{\\*\\shppict{\\pict{\\*\\picprop{\\sp{\\sn x}{\\sv 1}}}{\\*\\blipuid abcdef}" +
+                    "\\picw10\\pich10\\picwgoal1440\\pichgoal720\\picscalex50\\pngblip 89504e47\n0d0a1\na0a}}" +
+                    "{\\nonshppict{\\pict\\wmetafile8 0100}}b\\par",
+        ).blocks
+
+        assertThat(blocks.map { it::class }).containsExactly(
+            RtfBlock.Paragraph::class, RtfBlock.Image::class, RtfBlock.Paragraph::class,
+        ).inOrder()
+        val picture = blocks[1] as RtfBlock.Image
+        assertThat(picture.data?.bytes?.toList())
+            .containsExactly(0x89.toByte(), 0x50.toByte(), 0x4e.toByte(), 0x47.toByte(), 0x0d.toByte(),
+                0x0a.toByte(), 0x1a.toByte(), 0x0a.toByte()).inOrder()
+        assertThat(picture.widthTwips).isEqualTo(720)
+        assertThat(picture.heightTwips).isEqualTo(720)
+    }
+
+    @Test
+    fun `test that feed records no diagnostic for PNG and JPEG pictures`() {
+        val document = document("{\\pict\\pngblip 8950}{\\pict\\jpegblip ffd8}\\par")
+
+        assertThat(document.blocks.filterIsInstance<RtfBlock.Image>().map { it.data != null })
+            .containsExactly(true, true)
+        assertThat(document.diagnostics).isEmpty()
+    }
+
+    @Test
+    fun `test that feed gives a picture without data for a format that cannot be shown`() {
+        val document = document("{\\pict\\wmetafile8\\picwgoal1440\\pichgoal1440 0100}\\par")
+
+        val picture = document.blocks.single() as RtfBlock.Image
+        assertThat(picture.data).isNull()
+        assertThat(picture.widthTwips).isEqualTo(1440)
+        assertThat(document.diagnostics).containsExactly(RtfDiagnostic.UnsupportedImage("wmf"))
+    }
+
+    @Test
+    fun `test that feed gives a picture without data when it is larger than the limit`() {
+        val document = document("{\\pict\\pngblip " + "00".repeat(5 * 1024 * 1024 + 1) + "}\\par")
+
+        assertThat((document.blocks.single() as RtfBlock.Image).data).isNull()
+        assertThat(document.diagnostics).containsExactly(RtfDiagnostic.UnsupportedImage("png"))
+    }
+
+    @Test
+    fun `test that feed limits the size of a picture to the largest page`() {
+        val picture = document("{\\pict\\pngblip\\picwgoal15000\\pichgoal200000\\picscalex10000 8950}\\par")
+            .blocks.single() as RtfBlock.Image
+
+        assertThat(picture.widthTwips).isEqualTo(31_680)
+        assertThat(picture.heightTwips).isEqualTo(31_680)
+    }
+
+    @Test
+    fun `test that feed gives a picture the line where it starts`() {
+        val picture = RtfParser().apply {
+            feed(listOf("{\\rtf1\\ansi a\\par", "{\\pict\\pngblip", "8950", "4e47}\\par}"))
+        }.finish().document.blocks[1]
+
+        assertThat(picture.sourceLine).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that feed does not add a blank paragraph for a paragraph that holds only a picture`() {
+        val blocks = document("One\\par{\\pict\\pngblip 8950}\\par Two\\par\\par").blocks
+
+        assertThat(blocks.map { it::class }).containsExactly(
+            RtfBlock.Paragraph::class, RtfBlock.Image::class, RtfBlock.Paragraph::class,
+            RtfBlock.Paragraph::class,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that feed puts a picture of a table cell into the cell`() {
+        val table = document("\\trowd\\cellx2000\\intbl{\\pict\\pngblip 8950}\\cell\\row")
+            .blocks.single() as RtfBlock.Table
+
+        assertThat(table.rows.single().cells.single().blocks.single()).isInstanceOf(RtfBlock.Image::class.java)
     }
 
     @Test
@@ -293,6 +436,16 @@ class RtfParserTest {
         assertThat(paragraph[0].props.listLevel).isEqualTo(1)
         assertThat(paragraph[0].props.leftIndentTwips).isEqualTo(720)
         assertThat(paragraph[1].listMarker).isNull()
+    }
+
+    @Test
+    fun `test that feed maps the private use form of a symbol in a text font`() {
+        val paragraph = document(
+            "{\\fonttbl{\\f7\\froman DejaVu Sans;}}" +
+                    "{\\listtext\\pard\\plain\\f7 \\u61623\\'3f\\tab}\\pard\\fi-360\\li720 Item\\par",
+        ).paragraphs().single()
+
+        assertThat(paragraph.listMarker).isEqualTo("\u2022")
     }
 
     @Test
@@ -355,17 +508,6 @@ class RtfParserTest {
     }
 
     @Test
-    fun `test that feed records one diagnostic for the picture pair that Word writes`() {
-        val document = document(
-            "a{\\*\\shppict{\\pict{\\*\\picprop{\\sp{\\sn x}{\\sv 1}}}\\picw10\\pich10\\pngblip 89504e47}}" +
-                    "{\\nonshppict{\\pict\\wmetafile8 0100}}b\\par",
-        )
-
-        assertThat(document.texts()).containsExactly("ab")
-        assertThat(document.diagnostics).containsExactly(RtfDiagnostic.UnsupportedImage("png"))
-    }
-
-    @Test
     fun `test that feed records skipped objects and shapes once`() {
         val document = document("{\\object\\objemb{\\*\\objdata 0105}{\\result x}}{\\shp{\\*\\shpinst y}}a\\par")
 
@@ -377,7 +519,8 @@ class RtfParserTest {
     fun `test that feed records binary data and keeps the text after it`() {
         val document = document("a{\\pict\\bin4 \u0001\u0002\u0003\u0004}b\\par")
 
-        assertThat(document.texts()).containsExactly("ab")
+        assertThat(document.texts()).containsExactly("a", "b").inOrder()
+        assertThat((document.blocks[1] as RtfBlock.Image).data).isNull()
         assertThat(document.diagnostics)
             .containsExactly(RtfDiagnostic.BinaryData, RtfDiagnostic.UnsupportedImage("unknown"))
     }

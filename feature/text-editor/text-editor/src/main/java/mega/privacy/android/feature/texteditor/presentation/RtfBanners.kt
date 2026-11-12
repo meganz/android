@@ -44,3 +44,4 @@ internal const val TEXT_EDITOR_RTF_NOT_VALID_BANNER_TAG = "text_editor:rtf_not_v
 // TODO Move the RTF strings to strings_shared.xml and Weblate once the product team confirms the wording.
 private const val RtfContentNotShownWarning = "Some content in this file cannot be shown."
 private const val RtfNotValidWarning = "This file is not a valid RTF document. It opens as plain text."
+internal const val RtfImageNotSupported = "Image not supported"

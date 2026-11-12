@@ -53,7 +53,7 @@ internal object OracleHtml {
     )
 
     fun describe(document: RtfDocument): List<Paragraph> =
-        document.blocks.filterIsInstance<RtfBlock.Paragraph>().map { paragraph ->
+        document.blocks.flatMap { it.paragraphs() }.map { paragraph ->
             val text = StringBuilder()
             val styles = ArrayList<Style>()
             for (run in paragraph.runs) {
@@ -70,6 +70,13 @@ internal object OracleHtml {
             }
             Paragraph(text.toString(), styles, paragraph.props.alignment, paragraph.listMarker != null)
         }
+
+    /** The paragraphs of a block in the order of the HTML: a table gives those of its cells. */
+    private fun RtfBlock.paragraphs(): List<RtfBlock.Paragraph> = when (this) {
+        is RtfBlock.Paragraph -> listOf(this)
+        is RtfBlock.Table -> rows.flatMap { row -> row.cells.flatMap { cell -> cell.blocks.flatMap { it.paragraphs() } } }
+        else -> emptyList()
+    }
 
     fun parse(html: String): List<Paragraph> {
         val paragraphs = ArrayList<Paragraph>()

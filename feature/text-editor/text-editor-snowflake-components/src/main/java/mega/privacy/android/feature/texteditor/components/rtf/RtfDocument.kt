@@ -5,7 +5,7 @@ import androidx.compose.runtime.Immutable
 /**
  * An RTF file read into the blocks the text editor shows.
  *
- * @property blocks the paragraphs and page breaks, in file order
+ * @property blocks the paragraphs, tables, pictures and page breaks, in file order
  * @property diagnostics what [RtfParser] could not show, each kind once
  */
 @Immutable
@@ -40,7 +40,48 @@ sealed interface RtfBlock {
     ) : RtfBlock
 
     data class PageBreak(override val sourceLine: Int) : RtfBlock
+
+    /** A table. Consecutive rows of the file form one table. */
+    data class Table(
+        val rows: List<RtfTableRow>,
+        override val sourceLine: Int,
+    ) : RtfBlock
+
+    /**
+     * A picture.
+     *
+     * @property data the PNG or JPEG file of the picture; null when the picture cannot be shown,
+     *   which [RtfDiagnostic.UnsupportedImage] then records
+     * @property widthTwips the width to show the picture at, in twips; 0 when the file does not
+     *   give one
+     * @property heightTwips the height to show the picture at, in twips; 0 when the file does
+     *   not give one
+     */
+    data class Image(
+        val data: RtfImageData?,
+        val widthTwips: Int,
+        val heightTwips: Int,
+        override val sourceLine: Int,
+    ) : RtfBlock
 }
+
+@Immutable
+data class RtfTableRow(val cells: List<RtfTableCell>)
+
+/**
+ * @property blocks the paragraphs and pictures of the cell; a table inside a cell is not kept
+ *   as a table, its text is part of the cell
+ * @property widthTwips the width of the cell in twips; 0 when the file does not give one
+ */
+@Immutable
+data class RtfTableCell(val blocks: List<RtfBlock>, val widthTwips: Int)
+
+/**
+ * The encoded bytes of a picture. It is a class of its own so that two documents compare their
+ * pictures by identity and not byte by byte.
+ */
+@Immutable
+class RtfImageData(val bytes: ByteArray)
 
 /**
  * A stretch of text with one formatting.
@@ -105,7 +146,10 @@ sealed interface RtfDiagnostic {
     /** The text does not start with an RTF header. */
     data object NotRtf : RtfDiagnostic
 
-    /** A picture was left out. [format] is `png`, `jpeg`, `emf`, `wmf`, `dib`, `pict` or `unknown`. */
+    /**
+     * A picture shows as a placeholder, because its format is not PNG or JPEG or because it is
+     * too large. [format] is `png`, `jpeg`, `emf`, `wmf`, `dib`, `pict` or `unknown`.
+     */
     data class UnsupportedImage(val format: String) : RtfDiagnostic
 
     /** An embedded object or a drawing shape was left out. */

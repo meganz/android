@@ -13,8 +13,9 @@ import java.nio.charset.Charset
  * [RtfDiagnostic.Truncated]. Input that does not start with `{\rtf` is not parsed:
  * [isNotRtf] becomes true and the result has no blocks.
  *
- * Tables are not read as tables yet: the text of each cell is a paragraph. Pictures, embedded
- * objects and drawing shapes are left out and recorded in [RtfDocument.diagnostics].
+ * A table inside a table cell is not kept as a table: its text is part of the outer cell. A
+ * picture that is not PNG or JPEG gives a block without data, and embedded objects and drawing
+ * shapes are left out; both are recorded in [RtfDocument.diagnostics].
  *
  * Not thread-safe: feed from one coroutine at a time.
  */
@@ -46,6 +47,27 @@ class RtfParser {
     private var entryGreen = -1
     private var entryBlue = -1
     private var pictureFormat: String? = null
+    private var pictureBytes = ByteArray(0)
+    private var pictureByteCount = 0
+
+    /** The first hex digit of a byte whose second digit has not arrived yet; -1 when none. */
+    private var pictureHighNibble = -1
+    private var pictureUnreadable = false
+    private var pictureWidthTwips = 0
+    private var pictureHeightTwips = 0
+    private var pictureScaleX = 100
+    private var pictureScaleY = 100
+    private var pictureLine = 0
+
+    /** Right edges of the columns of the row in progress, in twips, from `\cellxN`. */
+    private val cellEdges = ArrayList<Int>()
+    private val tableRows = ArrayList<RtfTableRow>()
+    private val rowCells = ArrayList<RtfTableCell>()
+    private val cellBlocks = ArrayList<RtfBlock>()
+    private var tableLine = -1
+
+    /** True when a picture was added since the last paragraph ended. */
+    private var pictureInParagraph = false
 
     /**
      * Bytes from `\'hh` escapes that are not decoded yet. They are decoded together, so that
@@ -90,9 +112,10 @@ class RtfParser {
         }
         if (!closed) {
             flushBytes()
-            if (hasParagraphContent) endParagraph(state.paragraph)
+            if (hasParagraphContent) endParagraph(state)
             diagnostics += RtfDiagnostic.Truncated
         }
+        endTable()
         return RtfParseResult(RtfDocument(blocks.toList(), diagnostics.toList()), true)
     }
 
@@ -156,7 +179,7 @@ class RtfParser {
             }
             val ended = groups.removeAt(groups.lastIndex)
             if (groups.isEmpty()) {
-                if (hasParagraphContent) endParagraph(ended.paragraph)
+                if (hasParagraphContent) endParagraph(ended)
                 closed = true
                 return
             }
@@ -182,7 +205,7 @@ class RtfParser {
                 }
 
                 Destination.Picture -> {
-                    if (pictureFormat == null) pictureFormat = PICTURE_FORMATS[name]
+                    if (!pictureWord(name, parameter) && ignorable) state.destination = Destination.Skip
                     return
                 }
 
@@ -248,6 +271,7 @@ class RtfParser {
             if (!isInDocument()) return
             flushBytes()
             ignorablePending = false
+            if (state.destination == Destination.Picture) pictureUnreadable = true
             diagnostics += RtfDiagnostic.BinaryData
         }
     }
@@ -263,10 +287,7 @@ class RtfParser {
                 markerText.setLength(0)
             }
 
-            Destination.Picture -> {
-                diagnostics += RtfDiagnostic.UnsupportedImage(pictureFormat ?: UNKNOWN_PICTURE_FORMAT)
-                pictureFormat = null
-            }
+            Destination.Picture -> endPicture()
 
             Destination.FontTable -> {
                 commitFont()
@@ -284,7 +305,13 @@ class RtfParser {
         when (name) {
             "u" -> if (hasParameter) {
                 val unit = (if (parameter < 0) parameter + 0x10000 else parameter) and 0xFFFF
-                val glyph = if (unit in SYMBOL_FONT_UNITS) state.font?.glyphs?.get(unit and 0xFF) else null
+                // LibreOffice writes a bullet in this form with a text font. No font has a glyph
+                // for these code points, so a text font takes the glyph table of Symbol.
+                val glyph = if (unit in SYMBOL_FONT_UNITS) {
+                    (state.font?.glyphs ?: RtfCharsets.symbolGlyphs(SYMBOL_FONT_NAME))?.get(unit and 0xFF)
+                } else {
+                    null
+                }
                 emitChar(glyph ?: unit.toChar())
                 pendingSkip = state.unicodeSkip
             }
@@ -358,11 +385,26 @@ class RtfParser {
         val paragraph = state.paragraph
         val isBody = state.destination == Destination.Body
         when (name) {
-            "par", "sect" -> if (isBody) endParagraph(paragraph)
-            "cell", "row", "nestcell", "nestrow" -> if (isBody && hasParagraphContent) endParagraph(paragraph)
+            "par", "sect" -> if (isBody) {
+                // A paragraph that holds only a picture is the picture block, not a blank line.
+                if (hasParagraphContent || !pictureInParagraph) endParagraph(state)
+                pictureInParagraph = false
+            }
+
+            "trowd" -> cellEdges.clear()
+            "cellx" -> cellEdges += parameter
+            "intbl" -> state.inTable = isOn
+            "cell" -> if (isBody) endCell(state)
+            "row" -> if (isBody) endRow(state)
+            // A table inside a cell is not kept: its paragraphs go into the outer cell.
+            "nestcell", "nestrow" -> if (isBody && hasParagraphContent) {
+                state.inTable = true
+                endParagraph(state)
+            }
+
             "page" -> if (isBody) {
-                if (hasParagraphContent) endParagraph(paragraph)
-                blocks += RtfBlock.PageBreak(line)
+                if (hasParagraphContent) endParagraph(state)
+                addBlock(RtfBlock.PageBreak(line), inTable = false)
             }
 
             "line" -> emitChar('\n')
@@ -402,7 +444,10 @@ class RtfParser {
             "deleted" -> state.deleted = isOn
             "caps" -> state.caps = isOn
 
-            "pard" -> state.paragraph = DEFAULT_PARAGRAPH
+            "pard" -> {
+                state.paragraph = DEFAULT_PARAGRAPH
+                state.inTable = false
+            }
             "ql" -> state.paragraph = paragraph.copy(alignment = RtfAlignment.Left)
             "qc" -> state.paragraph = paragraph.copy(alignment = RtfAlignment.Center)
             "qr" -> state.paragraph = paragraph.copy(alignment = RtfAlignment.Right)
@@ -442,6 +487,14 @@ class RtfParser {
             "fldrslt" -> state.chars = chars.copy(link = hyperlinkUrl(state.field))
             "pict" -> {
                 pictureFormat = null
+                pictureByteCount = 0
+                pictureHighNibble = -1
+                pictureUnreadable = false
+                pictureWidthTwips = 0
+                pictureHeightTwips = 0
+                pictureScaleX = 100
+                pictureScaleY = 100
+                pictureLine = line
                 state.destination = Destination.Picture
             }
 
@@ -536,6 +589,8 @@ class RtfParser {
                 if (source[index] == ';') commitColor()
             }
 
+            Destination.Picture -> appendPictureHex(source, start, end)
+
             else -> Unit
         }
     }
@@ -560,11 +615,11 @@ class RtfParser {
         runText.setLength(0)
     }
 
-    private fun endParagraph(props: RtfParagraphProps) {
+    private fun endParagraph(state: GroupState) {
         flushRun()
-        blocks += RtfBlock.Paragraph(
+        val paragraph = RtfBlock.Paragraph(
             runs = runs.toList(),
-            props = props,
+            props = state.paragraph,
             listMarker = listMarker,
             sourceLine = if (paragraphLine >= 0) paragraphLine else line,
         )
@@ -572,7 +627,116 @@ class RtfParser {
         runStyle = null
         listMarker = null
         paragraphLine = -1
+        pictureInParagraph = false
+        addBlock(paragraph, state.inTable)
     }
+
+    /** Adds [block] to the cell in progress when [inTable] is true, otherwise to the document. */
+    private fun addBlock(block: RtfBlock, inTable: Boolean) {
+        if (inTable) {
+            if (tableLine < 0) tableLine = block.sourceLine
+            cellBlocks += block
+        } else {
+            endTable()
+            blocks += block
+        }
+    }
+
+    private fun endCell(state: GroupState) {
+        state.inTable = true
+        if (hasParagraphContent) endParagraph(state)
+        if (tableLine < 0) tableLine = line
+        // The width is set at the end of the row, because `\cellxN` can follow the cells.
+        rowCells += RtfTableCell(cellBlocks.toList(), widthTwips = 0)
+        cellBlocks.clear()
+        pictureInParagraph = false
+    }
+
+    private fun endRow(state: GroupState) {
+        if (hasParagraphContent || cellBlocks.isNotEmpty()) endCell(state)
+        if (rowCells.isEmpty()) return
+        val cells = rowCells.mapIndexed { index, cell ->
+            val right = cellEdges.getOrNull(index) ?: return@mapIndexed cell
+            val left = if (index == 0) 0 else cellEdges[index - 1]
+            cell.copy(widthTwips = maxOf(0, right - left))
+        }
+        tableRows += RtfTableRow(cells)
+        rowCells.clear()
+    }
+
+    /** Adds the rows read so far to the document as one table. */
+    private fun endTable() {
+        if (cellBlocks.isNotEmpty()) {
+            rowCells += RtfTableCell(cellBlocks.toList(), widthTwips = 0)
+            cellBlocks.clear()
+        }
+        if (rowCells.isNotEmpty()) {
+            tableRows += RtfTableRow(rowCells.toList())
+            rowCells.clear()
+        }
+        if (tableRows.isNotEmpty()) {
+            blocks += RtfBlock.Table(tableRows.toList(), sourceLine = maxOf(0, tableLine))
+            tableRows.clear()
+        }
+        tableLine = -1
+    }
+
+    /** A control word inside `\pict`. Returns false when the word is not a picture property. */
+    private fun pictureWord(name: String, parameter: Int): Boolean {
+        val format = PICTURE_FORMATS[name]
+        when {
+            format != null -> if (pictureFormat == null) pictureFormat = format
+            name == "picwgoal" -> pictureWidthTwips = parameter
+            name == "pichgoal" -> pictureHeightTwips = parameter
+            name == "picscalex" -> pictureScaleX = parameter
+            name == "picscaley" -> pictureScaleY = parameter
+            else -> return false
+        }
+        return true
+    }
+
+    /** Reads the hex digits of a PNG or JPEG picture into [pictureBytes]. */
+    private fun appendPictureHex(source: CharSequence, start: Int, end: Int) {
+        if (pictureUnreadable || pictureFormat !in SHOWN_PICTURE_FORMATS) return
+        for (index in start until end) {
+            val digit = Character.digit(source[index], 16)
+            if (digit < 0) continue
+            if (pictureHighNibble < 0) {
+                pictureHighNibble = digit
+                continue
+            }
+            if (pictureByteCount == MAX_PICTURE_BYTES) {
+                pictureUnreadable = true
+                return
+            }
+            if (pictureByteCount == pictureBytes.size) {
+                pictureBytes = pictureBytes.copyOf(maxOf(INITIAL_PICTURE_BYTES, pictureByteCount * 2))
+            }
+            pictureBytes[pictureByteCount++] = (pictureHighNibble * 16 + digit).toByte()
+            pictureHighNibble = -1
+        }
+    }
+
+    private fun endPicture() {
+        val format = pictureFormat ?: UNKNOWN_PICTURE_FORMAT
+        val isShown = format in SHOWN_PICTURE_FORMATS && !pictureUnreadable && pictureByteCount > 0
+        if (!isShown) diagnostics += RtfDiagnostic.UnsupportedImage(format)
+        val state = state
+        if (state.destination != Destination.Body) return
+        if (hasParagraphContent) endParagraph(state)
+        val picture = RtfBlock.Image(
+            data = if (isShown) RtfImageData(pictureBytes.copyOf(pictureByteCount)) else null,
+            widthTwips = scaled(pictureWidthTwips, pictureScaleX),
+            heightTwips = scaled(pictureHeightTwips, pictureScaleY),
+            sourceLine = pictureLine,
+        )
+        pictureByteCount = 0
+        pictureInParagraph = true
+        addBlock(picture, state.inTable)
+    }
+
+    private fun scaled(twips: Int, percent: Int): Int =
+        if (twips <= 0 || percent <= 0) 0 else (twips.toLong() * percent / 100).coerceAtMost(MAX_PICTURE_TWIPS).toInt()
 
     /** Whitespace and a byte order mark may come before the header. */
     private fun isHeaderPadding(source: String, start: Int, end: Int): Boolean {
@@ -619,7 +783,7 @@ class RtfParser {
         FieldInstruction(true),
         FontTable(true),
         ColorTable(true),
-        Picture(false),
+        Picture(true),
 
         /** Inside `\upr`: everything is skipped up to `\ud`, which holds the Unicode version. */
         Unicode(false),
@@ -649,10 +813,12 @@ class RtfParser {
         var hidden: Boolean = false,
         var deleted: Boolean = false,
         var caps: Boolean = false,
+        var inTable: Boolean = false,
         var field: StringBuilder? = null,
     ) {
         fun copy() = GroupState(
-            chars, paragraph, destination, outerDestination, unicodeSkip, font, hidden, deleted, caps, field,
+            chars, paragraph, destination, outerDestination, unicodeSkip, font, hidden, deleted, caps,
+            inTable, field,
         )
     }
 
@@ -670,8 +836,17 @@ class RtfParser {
 
         /** Word writes a character of a symbol font as U+F000 plus the glyph index. */
         val SYMBOL_FONT_UNITS = 0xF000..0xF0FF
+        const val SYMBOL_FONT_NAME = "Symbol"
         val DEFAULT_PARAGRAPH = RtfParagraphProps()
 
+        const val MAX_PICTURE_BYTES = 5 * 1024 * 1024
+        const val INITIAL_PICTURE_BYTES = 4096
+
+        /** 22 inches, the largest page of Word. A larger size is an error of the file. */
+        const val MAX_PICTURE_TWIPS = 31_680L
+
+        /** The picture formats that the preview decodes. */
+        val SHOWN_PICTURE_FORMATS = setOf("png", "jpeg")
         val PICTURE_FORMATS = mapOf(
             "pngblip" to "png",
             "jpegblip" to "jpeg",

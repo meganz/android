@@ -35,6 +35,7 @@ internal fun RtfPreviewContent(
             document = document,
             lazyListState = lazyListState,
             onLinkClick = onLinkClick,
+            imagePlaceholder = RtfImageNotSupported,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),

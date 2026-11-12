@@ -15,6 +15,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class RtfPreviewTest {
@@ -32,6 +33,7 @@ class RtfPreviewTest {
                     document = document,
                     lazyListState = rememberLazyListState(),
                     onLinkClick = { clickedLinks += it },
+                    imagePlaceholder = "Image not supported",
                 )
             }
         }
@@ -58,6 +60,36 @@ class RtfPreviewTest {
         setContent("One\\par\\page Two\\par")
 
         composeRule.onNodeWithTag(RTF_PAGE_BREAK_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that a table shows the text of its cells`() {
+        setContent("\\trowd\\cellx2000\\cellx4000\\intbl Item\\cell Price\\cell\\row\\pard After\\par")
+
+        composeRule.onNodeWithTag(RTF_TABLE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("Item").assertIsDisplayed()
+        composeRule.onNodeWithText("Price").assertIsDisplayed()
+        composeRule.onNodeWithText("After").assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that a picture in a format that cannot be shown shows the placeholder`() {
+        setContent("{\\pict\\wmetafile8 0100}\\par")
+
+        composeRule.onNodeWithTag(RTF_IMAGE_PLACEHOLDER_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("Image not supported").assertIsDisplayed()
+    }
+
+    // Uses `GraphicsMode.Mode.NATIVE` because the default graphics of Robolectric accept any
+    // bytes as a picture, and only the native graphics fail to decode bytes that are not an image.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `test that a picture whose data is not an image shows the placeholder`() {
+        setContent("{\\pict\\pngblip 00112233}\\par")
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("Image not supported")).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
