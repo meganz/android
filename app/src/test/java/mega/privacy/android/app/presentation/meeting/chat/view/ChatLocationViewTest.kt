@@ -3,6 +3,7 @@ package mega.privacy.android.app.presentation.meeting.chat.view
 import mega.privacy.android.shared.resources.R as sharedR
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.meeting.chat.view.dialog.TEST_TAG_ENABLE_GEOLOCATION_DIALOG
@@ -73,6 +75,49 @@ class ChatLocationViewTest {
     }
 
     @Test
+    fun `test that view requests precise location when it is missing and can be requested`() {
+        initComposeRule(isLocationPermissionGranted = false, isPreciseLocationRequestable = true)
+        composeRule.waitForIdle()
+
+        assertThat(
+            shadowOf(composeRule.activity).lastRequestedPermission?.requestedPermissions?.toList()
+        ).containsExactly(Manifest.permission.ACCESS_FINE_LOCATION)
+        verify(onLocationPermissionMissing, never()).invoke()
+        verify(onDismissView, never()).invoke()
+    }
+
+    @Test
+    fun `test that view opens the location picker when precise location is granted from the request`() {
+        initComposeRule(isLocationPermissionGranted = false, isPreciseLocationRequestable = true)
+        composeRule.waitForIdle()
+
+        grantLocationAndRespond(PackageManager.PERMISSION_GRANTED)
+
+        assertThat(shadowOf(composeRule.activity).nextStartedActivityForResult).isNotNull()
+        verify(onLocationPermissionMissing, never()).invoke()
+        verify(onDismissView, never()).invoke()
+    }
+
+    @Test
+    fun `test that view reports the missing permission and is dismissed when the location request is denied`() {
+        initComposeRule(isLocationPermissionGranted = false, isPreciseLocationRequestable = true)
+        composeRule.waitForIdle()
+
+        respondToLocationRequest(PackageManager.PERMISSION_DENIED)
+
+        verify(onLocationPermissionMissing).invoke()
+        verify(onDismissView).invoke()
+    }
+
+    @Test
+    fun `test that view does not request precise location when it cannot be requested`() {
+        initComposeRule(isLocationPermissionGranted = false, isPreciseLocationRequestable = false)
+        composeRule.waitForIdle()
+
+        assertThat(shadowOf(composeRule.activity).lastRequestedPermission).isNull()
+    }
+
+    @Test
     fun `test that view reports the missing permission when location permission is revoked while the app is in background`() {
         initComposeRule(isGeolocationEnabled = false, isLocationPermissionGranted = true)
         composeRule.onNodeWithTag(TEST_TAG_ENABLE_GEOLOCATION_DIALOG).assertIsDisplayed()
@@ -109,9 +154,28 @@ class ChatLocationViewTest {
         verify(onDismissView).invoke()
     }
 
+    private fun grantLocationAndRespond(vararg results: Int) {
+        shadowOf(composeRule.activity.application)
+            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        respondToLocationRequest(*results)
+    }
+
+    private fun respondToLocationRequest(vararg results: Int) {
+        val request = shadowOf(composeRule.activity).lastRequestedPermission
+        composeRule.runOnUiThread {
+            composeRule.activity.onRequestPermissionsResult(
+                request.requestCode,
+                request.requestedPermissions,
+                results,
+            )
+        }
+        composeRule.waitForIdle()
+    }
+
     private fun initComposeRule(
         isGeolocationEnabled: Boolean = true,
         isLocationPermissionGranted: Boolean = true,
+        isPreciseLocationRequestable: Boolean = false,
     ) {
         val application = shadowOf(composeRule.activity.application)
         if (isLocationPermissionGranted) {
@@ -127,6 +191,7 @@ class ChatLocationViewTest {
                 onDismissView = onDismissView,
                 onLocationPermissionMissing = onLocationPermissionMissing,
                 msgId = INVALID_LOCATION_MESSAGE_ID,
+                isPreciseLocationRequestable = isPreciseLocationRequestable,
             )
         }
     }

@@ -44,6 +44,7 @@ import mega.privacy.android.app.presentation.meeting.chat.model.ChatUiState
 import mega.privacy.android.app.presentation.meeting.chat.view.showPermissionNotAllowedSnackbar
 import mega.privacy.android.app.presentation.qrcode.findActivity
 import mega.privacy.android.app.utils.permission.PermissionUtils
+import mega.privacy.android.app.utils.permission.canRequestPreciseLocation
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.icon.pack.IconPack
@@ -89,6 +90,7 @@ fun ChatToolbarBottomSheet(
     onDocumentScannerInitializationFailed: () -> Unit = {},
     onDocumentScannerFailedToOpen: () -> Unit = {},
     onGmsDocumentScannerConsumed: () -> Unit = {},
+    isPreciseLocationRequestable: Boolean = canRequestPreciseLocation(),
 ) {
     val context = LocalContext.current
 
@@ -286,23 +288,35 @@ fun ChatToolbarBottomSheet(
                 .padding(start = 24.dp, end = 24.dp, bottom = 40.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            LocationCellButton(
-                itemName = stringResource(id = R.string.chat_room_toolbar_location_option),
-                onPermissionResult = { isGranted ->
-                    Analytics.tracker.trackEvent(ChatConversationLocationMenuItemEvent)
-                    if (isGranted) {
+            if (isPreciseLocationRequestable) {
+                CellButton(
+                    iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.MapPin),
+                    itemName = stringResource(id = R.string.chat_room_toolbar_location_option),
+                    onItemClick = {
+                        Analytics.tracker.trackEvent(ChatConversationLocationMenuItemEvent)
                         onPickLocation()
-                    } else {
-                        showPermissionNotAllowedSnackbar(
-                            context,
-                            coroutineScope,
-                            scaffoldState.snackbarHostState,
-                            R.string.chat_attach_location_deny_permission
-                        )
-                    }
-                },
-                modifier = Modifier.testTag(TEST_TAG_ATTACH_FROM_LOCATION)
-            )
+                    },
+                    modifier = Modifier.testTag(TEST_TAG_ATTACH_FROM_LOCATION)
+                )
+            } else {
+                LocationCellButton(
+                    itemName = stringResource(id = R.string.chat_room_toolbar_location_option),
+                    onPermissionResult = { isGranted ->
+                        Analytics.tracker.trackEvent(ChatConversationLocationMenuItemEvent)
+                        if (isGranted) {
+                            onPickLocation()
+                        } else {
+                            showPermissionNotAllowedSnackbar(
+                                context,
+                                coroutineScope,
+                                scaffoldState.snackbarHostState,
+                                R.string.chat_attach_location_deny_permission
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag(TEST_TAG_ATTACH_FROM_LOCATION)
+                )
+            }
             CellButton(
                 iconPainter = rememberVectorPainter(IconPack.Medium.Thin.Outline.User),
                 itemName = stringResource(id = R.string.attachment_upload_panel_contact),

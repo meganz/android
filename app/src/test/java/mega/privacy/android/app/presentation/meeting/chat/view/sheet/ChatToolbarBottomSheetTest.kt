@@ -120,6 +120,15 @@ internal class ChatToolbarBottomSheetTest {
     }
 
     @Test
+    fun `test that location cell opens the location picker without the location button when precise location can be requested`() {
+        initComposeRuleContent(isPreciseLocationRequestable = true)
+        composeTestRule.onNodeWithTag(TEST_TAG_LOCATION_CELL_BUTTON).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(TEST_TAG_ATTACH_FROM_LOCATION).performClick()
+        verify(onPickLocation).invoke()
+        assertThat(analyticsRule.events).contains(ChatConversationLocationMenuItemEvent)
+    }
+
+    @Test
     fun `test that file button click records analytics event`() {
         initComposeRuleContent()
         composeTestRule.onNodeWithTag(TEST_TAG_ATTACH_FROM_FILE).performClick()
@@ -148,7 +157,7 @@ internal class ChatToolbarBottomSheetTest {
         assertThat(analyticsRule.events).contains(ChatConversationContactMenuItemEvent)
     }
 
-    private fun initComposeRuleContent() {
+    private fun initComposeRuleContent(isPreciseLocationRequestable: Boolean = false) {
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalViewModelStoreOwner provides viewModelStoreOwner
@@ -165,6 +174,7 @@ internal class ChatToolbarBottomSheetTest {
                     onNavigateToAddContacts = {},
                     onAttachFiles = onAttachFileClicked,
                     onAttachScan = onAttachScan,
+                    isPreciseLocationRequestable = isPreciseLocationRequestable,
                 )
             }
         }

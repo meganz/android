@@ -1,6 +1,7 @@
 package mega.privacy.android.app.camera.setting
 
 import mega.privacy.android.shared.resources.R as sharedR
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -8,11 +9,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class CameraSettingBottomSheetTest {
@@ -45,14 +48,38 @@ class CameraSettingBottomSheetTest {
         verify(onEnableGeoTagging).invoke(false)
     }
 
+    @Test
+    fun `test that turning on save location requests precise location when it can be requested`() {
+        initComposeRule(isGeoTaggingEnabled = false, isPreciseLocationRequestable = true)
+        composeRule.onNodeWithTag(SAVE_LOCATION_SWITCH_TEST_TAG).performClick()
+
+        assertThat(lastRequestedPermissions())
+            .containsExactly(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+
+    @Test
+    fun `test that turning on save location requests approximate location when precise location cannot be requested`() {
+        initComposeRule(isGeoTaggingEnabled = false, isPreciseLocationRequestable = false)
+        composeRule.onNodeWithTag(SAVE_LOCATION_SWITCH_TEST_TAG).performClick()
+
+        assertThat(lastRequestedPermissions())
+            .containsExactly(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
+    private fun lastRequestedPermissions() =
+        shadowOf(composeRule.activity).lastRequestedPermission?.requestedPermissions?.toList()
+
     private fun initComposeRule(
         onEnableGeoTagging: (Boolean) -> Unit = {},
+        isGeoTaggingEnabled: Boolean = true,
+        isPreciseLocationRequestable: Boolean = false,
     ) {
         composeRule.setContent {
             CameraSettingBottomSheet(
-                state = CameraSettingUiState(isGeoTaggingEnabled = true),
+                state = CameraSettingUiState(isGeoTaggingEnabled = isGeoTaggingEnabled),
                 onEnableGeoTagging = onEnableGeoTagging,
-                showPermissionDeniedSnackbar = {}
+                showPermissionDeniedSnackbar = {},
+                isPreciseLocationRequestable = isPreciseLocationRequestable,
             )
         }
     }

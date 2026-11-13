@@ -21,17 +21,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.rememberPermissionState
 import mega.privacy.android.app.presentation.meeting.chat.view.dialog.EnableGeolocationDialog
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.INVALID_LOCATION_MESSAGE_ID
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.openLocationPicker
+import mega.privacy.android.app.utils.permission.canRequestPreciseLocation
 
 /**
  * ChatLocationView where pick location action is managed.
  *
- * Precise location must already be granted, because on API 37 only a tap on the system location
- * button in the attach panel can grant it. When it is missing, [onLocationPermissionMissing] is
- * called and the view is dismissed.
+ * When precise location is missing, the view requests it with the permission dialog if
+ * [isPreciseLocationRequestable] is true. Otherwise, or when the user denies it,
+ * [onLocationPermissionMissing] is called and the view is dismissed. From API 37, only a tap on the
+ * system location button in the attach panel can grant precise location.
  */
+@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun ChatLocationView(
     isGeolocationEnabled: Boolean,
@@ -40,6 +45,7 @@ fun ChatLocationView(
     onDismissView: () -> Unit,
     onLocationPermissionMissing: () -> Unit,
     msgId: Long = INVALID_LOCATION_MESSAGE_ID,
+    isPreciseLocationRequestable: Boolean = canRequestPreciseLocation(),
 ) {
     val context = LocalContext.current
     var showEnableGeolocationDialog by rememberSaveable { mutableStateOf(!isGeolocationEnabled) }
@@ -59,11 +65,30 @@ fun ChatLocationView(
             it.data?.let { location -> onSendLocationMessage(location) }
             onDismissView()
         }
+    val locationPermissionState =
+        rememberPermissionState(Manifest.permission.ACCESS_FINE_LOCATION) { isGranted ->
+            if (isGranted) {
+                waitingForLocation = true
+                openLocationPicker(context, locationPickerLauncher, msgId)
+            } else {
+                onLocationPermissionMissing()
+                onDismissView()
+            }
+        }
 
     Spacer(modifier = Modifier.testTag(CHAT_LOCATION_VIEW_TAG))
 
     if (!waitingForLocation) {
         when {
+            !hasLocationPermission && isPreciseLocationRequestable -> {
+                // LaunchedEffect sends the request once. A request on every recomposition shows
+                // the dialog again after a denial, because onLocationPermissionMissing updates the
+                // chat state before the view is dismissed.
+                LaunchedEffect(Unit) {
+                    locationPermissionState.launchPermissionRequest()
+                }
+            }
+
             !hasLocationPermission -> {
                 LaunchedEffect(Unit) {
                     onLocationPermissionMissing()

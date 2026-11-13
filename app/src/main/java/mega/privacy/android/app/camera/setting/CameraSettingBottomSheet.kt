@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import mega.privacy.android.app.utils.permission.canRequestPreciseLocation
 import mega.privacy.android.shared.original.core.ui.controls.controlssliders.MegaSwitch
 import mega.privacy.android.shared.original.core.ui.controls.lists.GenericTwoLineListItem
 import mega.privacy.android.shared.original.core.ui.controls.text.MegaText
@@ -26,6 +27,7 @@ internal fun CameraSettingBottomSheet(
     state: CameraSettingUiState = CameraSettingUiState(),
     onEnableGeoTagging: (Boolean) -> Unit = {},
     showPermissionDeniedSnackbar: () -> Unit = {},
+    isPreciseLocationRequestable: Boolean = canRequestPreciseLocation(),
 ) {
     val locationPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
@@ -55,7 +57,13 @@ internal fun CameraSettingBottomSheet(
                     checked = state.isGeoTaggingEnabled,
                     onCheckedChange = { isChecked ->
                         if (isChecked) {
-                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                            locationPermissionLauncher.launch(
+                                if (isPreciseLocationRequestable) {
+                                    Manifest.permission.ACCESS_FINE_LOCATION
+                                } else {
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                }
+                            )
                         } else {
                             onEnableGeoTagging(false)
                         }
