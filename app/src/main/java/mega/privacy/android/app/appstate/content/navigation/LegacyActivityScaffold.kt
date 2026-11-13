@@ -84,13 +84,50 @@ fun LegacyActivityScaffold(
     transitionSpec: AnimatedContentTransitionScope<*>.() -> ContentTransform = { fadeTransition },
     popTransitionSpec: AnimatedContentTransitionScope<*>.() -> ContentTransform = { fadeTransition },
     entryContent: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit,
+) = LegacyActivityScaffold(
+    container = container,
+    initialKeys = listOf(initialKey),
+    navigationResultManager = navigationResultManager,
+    appDialogDestinations = appDialogDestinations,
+    featureDestinations = featureDestinations,
+    onEmptyBackStack = onEmptyBackStack,
+    excludeOwnDestination = excludeOwnDestination,
+    showTopBanner = showTopBanner,
+    overlayContent = overlayContent,
+    transitionSpec = transitionSpec,
+    popTransitionSpec = popTransitionSpec,
+    entryContent = entryContent,
+)
+
+/**
+ * [LegacyActivityScaffold] whose back stack starts with [initialKeys], from the bottom to the
+ * top, so that back from the last key opens the key below it instead of finishing the activity.
+ * The other parameters are the same as in the single-key [LegacyActivityScaffold].
+ *
+ * @param initialKeys keys of the initial back stack. It must not be empty. A back stack restored
+ * from `savedInstanceState` keeps the keys it had when it was saved.
+ */
+@Composable
+fun LegacyActivityScaffold(
+    container: @Composable (content: @Composable () -> Unit) -> Unit,
+    initialKeys: List<NavKey>,
+    navigationResultManager: NavigationResultManager,
+    appDialogDestinations: Set<AppDialogDestinations>,
+    featureDestinations: Set<FeatureDestination> = emptySet(),
+    onEmptyBackStack: () -> Unit = {},
+    excludeOwnDestination: KClass<out FeatureDestination>? = null,
+    showTopBanner: Boolean = true,
+    overlayContent: @Composable (handler: NavigationHandler) -> Unit = {},
+    transitionSpec: AnimatedContentTransitionScope<*>.() -> ContentTransform = { fadeTransition },
+    popTransitionSpec: AnimatedContentTransitionScope<*>.() -> ContentTransform = { fadeTransition },
+    entryContent: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit,
 ) {
     // [container] removes the whole body from composition while the passcode lock is up, so the
     // registry is created outside it for the entries' retained values to outlive the lock.
     val retainedValuesStoreRegistry = retainRetainedValuesStoreRegistry()
     container {
         val (backStack, baseNavigationHandler) = rememberLegacyActivityNavigation(
-            initialKey = initialKey,
+            initialKeys = initialKeys,
             navigationResultManager = navigationResultManager,
             onEmptyBackStack = onEmptyBackStack,
         )

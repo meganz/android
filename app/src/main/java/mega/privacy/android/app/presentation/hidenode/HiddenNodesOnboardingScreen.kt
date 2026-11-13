@@ -38,7 +38,6 @@ import mega.android.core.ui.theme.values.LinkColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
-import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.presentation.settings.SettingsActivity
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.NAVIGATE_TO_SHOW_HIDDEN_ITEMS_PREFERENCE
 import mega.privacy.android.domain.entity.AccountType
@@ -46,7 +45,6 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.icon.pack.R as RPack
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
-import mega.privacy.android.navigation.destination.SettingsHomeNavKey
 import mega.privacy.android.shared.original.core.ui.controls.buttons.RaisedDefaultMegaButton
 import mega.privacy.android.shared.original.core.ui.controls.images.MegaIcon
 import mega.privacy.android.shared.original.core.ui.controls.layouts.MegaScaffold
@@ -55,12 +53,22 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.HideNodeOnboardingScreenEvent
 import mega.privacy.mobile.analytics.event.HideNodeUpgradeScreenEvent
 
+/**
+ * Hidden nodes onboarding screen
+ *
+ * @param onNavigateToComposeSettings opens the Compose settings landing screen when the settings
+ * link is clicked and [ApiFeatures.SettingsComposeUI] is enabled. The landing screen opens because
+ * the Compose settings have no screen for the hidden items preference yet. The host decides how
+ * to open it, because only a host outside [mega.privacy.android.app.appstate.MegaActivity] must
+ * start an activity.
+ */
 @Composable
 internal fun HiddenNodesOnboardingScreen(
     state: HiddenNodesOnboardingState,
     isOnboarding: Boolean,
     onClickBack: () -> Unit,
     onClickContinue: () -> Unit,
+    onNavigateToComposeSettings: () -> Unit,
 ) {
     LaunchedEffect(Unit) {
         Analytics.tracker.trackEvent(
@@ -89,16 +97,20 @@ internal fun HiddenNodesOnboardingScreen(
         },
         content = { paddingValues ->
             val context = LocalContext.current
-            val content: @Composable (onNavigateToSettings: () -> Unit) -> Unit = {
+            val isAccountWithoutSettingsLink =
+                state.accountType?.isPaid == false || state.isBusinessAccountExpired
+            val content: @Composable (onNavigateToSettings: (() -> Unit)?) -> Unit = {
                 HiddenNodesOnboardingContent(
-                    disableNavigateToSettings = state.accountType?.isPaid == false || state.isBusinessAccountExpired,
-                    onNavigateToSettings = it,
+                    disableNavigateToSettings = isAccountWithoutSettingsLink || it == null,
+                    onNavigateToSettings = it ?: {},
                     modifier = Modifier.padding(paddingValues),
                 )
             }
             FeatureFlagGate(
                 feature = ApiFeatures.SettingsComposeUI,
-                loading = { content {} },
+                // The link has no target until the flag value is known, so the text shows
+                // without the link, instead of a link that does nothing.
+                loading = { content(null) },
                 disabled = {
                     content {
                         context.startActivity(
@@ -107,18 +119,7 @@ internal fun HiddenNodesOnboardingScreen(
                         )
                     }
                 },
-                enabled = {
-                    content {
-                        // The Compose settings have no screen for the hidden items preference
-                        // yet, so the landing screen opens.
-                        context.startActivity(
-                            MegaActivity.getIntentWithExtraDestinations(
-                                context = context,
-                                navKeys = listOf(SettingsHomeNavKey),
-                            )
-                        )
-                    }
-                },
+                enabled = { content(onNavigateToComposeSettings) },
             )
         },
     )

@@ -920,6 +920,9 @@
             android:name=".presentation.tags.TagsActivity"
             android:launchMode="singleTop" />
         <activity android:name=".presentation.settings.passcode.PasscodeSettingsActivity" />
+        <activity
+            android:name=".presentation.settings.SettingsComposeActivity"
+            android:exported="false" />
         <activity android:name=".presentation.photos.albums.add.AddToAlbumActivity" />
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"

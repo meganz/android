@@ -162,8 +162,29 @@ fun rememberLegacyActivityNavigation(
     initialKey: NavKey,
     navigationResultManager: NavigationResultManager,
     onEmptyBackStack: () -> Unit = {},
+): LegacyActivityNavigation = rememberLegacyActivityNavigation(
+    initialKeys = listOf(initialKey),
+    navigationResultManager = navigationResultManager,
+    onEmptyBackStack = onEmptyBackStack,
+)
+
+/**
+ * Builds a [LegacyActivityNavigation] whose back stack starts with [initialKeys], from the bottom
+ * to the top, so that back from the last key opens the key below it.
+ *
+ * [initialKeys] are used only when the back stack is first created. A back stack restored from
+ * `savedInstanceState` keeps the keys it had when it was saved.
+ *
+ * @param initialKeys keys of the initial back stack. It must not be empty.
+ */
+@Composable
+fun rememberLegacyActivityNavigation(
+    initialKeys: List<NavKey>,
+    navigationResultManager: NavigationResultManager,
+    onEmptyBackStack: () -> Unit = {},
 ): LegacyActivityNavigation {
-    val backStack = rememberPendingBackStack(initialKey)
+    require(initialKeys.isNotEmpty()) { "The initial back stack must have at least one key" }
+    val backStack = rememberPendingBackStack(*initialKeys.toTypedArray())
     val handler = remember {
         LegacyActivityNavigationHandler(
             backStack = backStack,

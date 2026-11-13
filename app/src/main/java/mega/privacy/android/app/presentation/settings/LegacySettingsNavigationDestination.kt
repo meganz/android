@@ -61,9 +61,12 @@ fun EntryProviderScope<NavKey>.legacySettingsScreen(
     }
 }
 
-class SettingFeatureDestination : FeatureDestination {
-    private val settingsNavKeysMapper = SettingsNavKeysMapper()
-
+/**
+ * Registers the legacy settings entry point.
+ */
+class SettingFeatureDestination(
+    private val settingsNavKeysMapper: SettingsNavKeysMapper,
+) : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit =
         { navigationHandler, _ ->
             legacySettingsScreen(

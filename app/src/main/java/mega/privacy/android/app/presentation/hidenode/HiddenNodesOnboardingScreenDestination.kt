@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.HiddenNodesOnboardingNavKey
+import mega.privacy.android.navigation.destination.SettingsHomeNavKey
 
 fun EntryProviderScope<NavKey>.hiddenNodesOnboardingScreen(
     navigationHandler: NavigationHandler,
@@ -20,6 +21,7 @@ fun EntryProviderScope<NavKey>.hiddenNodesOnboardingScreen(
             isOnboarding = true,
             onClickBack = onClose,
             onClickContinue = onClose,
+            onNavigateToComposeSettings = { navigationHandler.navigate(SettingsHomeNavKey) },
         )
     }
 }
