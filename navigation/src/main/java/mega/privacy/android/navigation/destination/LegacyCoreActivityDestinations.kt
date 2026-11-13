@@ -499,13 +499,16 @@ data class LegacyImageViewerNavKey(
  * @property nodeHandle Handle of the node of the image that the viewer shows first. The viewer
  * finds its first image by the node, not by the message.
  * @property messageIds Ids of the attachment messages with the images to show. Messages that
- * have no image are ignored.
+ * have no image are ignored. This field is not serialized, because the list has no size limit and
+ * the saved back stack goes through a Binder transaction, which can fail with
+ * `TransactionTooLargeException`. The entry reads the list once and then removes the key, so a key
+ * restored from saved state has an empty list.
  */
 @Serializable
 data class LegacyChatImageViewerNavKey(
     val chatId: Long,
     val nodeHandle: Long,
-    val messageIds: List<Long>,
+    @Transient val messageIds: List<Long> = emptyList(),
 ) : NavKey
 
 /**
