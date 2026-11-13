@@ -69,32 +69,34 @@ private fun CreateAlbumDialogBody(
         mutableStateOf(TextFieldValue(""))
     }
 
-    BasicInputDialog(
-        modifier = modifier.testTag(CREATE_ALBUM_DIALOG_TAG),
-        title = stringResource(sharedResR.string.media_add_new_album_dialog_title),
-        positiveButtonText = stringResource(sharedResR.string.general_create_label),
-        negativeButtonText = stringResource(sharedResR.string.general_dialog_cancel_button),
-        inputValue = albumName,
-        onPositiveButtonClicked = {
-            resetErrorMessage()
-            onConfirm(albumName.text)
-        },
-        onNegativeButtonClicked = {
-            resetErrorMessage()
-            onDismiss()
-        },
-        onValueChange = {
-            resetErrorMessage()
-            albumName = it
-        },
-        onDismiss = {
-            resetErrorMessage()
-            onDismiss()
-        },
-        errorText = errorText,
-        placeholder = placeholder,
-        capitalization = KeyboardCapitalization.Sentences,
-    )
+    IgnoreKeyboardRichContent {
+        BasicInputDialog(
+            modifier = modifier.testTag(CREATE_ALBUM_DIALOG_TAG),
+            title = stringResource(sharedResR.string.media_add_new_album_dialog_title),
+            positiveButtonText = stringResource(sharedResR.string.general_create_label),
+            negativeButtonText = stringResource(sharedResR.string.general_dialog_cancel_button),
+            inputValue = albumName,
+            onPositiveButtonClicked = {
+                resetErrorMessage()
+                onConfirm(albumName.text)
+            },
+            onNegativeButtonClicked = {
+                resetErrorMessage()
+                onDismiss()
+            },
+            onValueChange = {
+                resetErrorMessage()
+                albumName = it
+            },
+            onDismiss = {
+                resetErrorMessage()
+                onDismiss()
+            },
+            errorText = errorText,
+            placeholder = placeholder,
+            capitalization = KeyboardCapitalization.Sentences,
+        )
+    }
 }
 
 @CombinedThemePreviews

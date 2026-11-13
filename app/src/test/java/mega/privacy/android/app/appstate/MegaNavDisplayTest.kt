@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentSetOf
@@ -66,6 +67,12 @@ class MegaNavDisplayTest {
     @Serializable
     private data object SuppressableTarget : NavKey, Suppressable
 
+    @Serializable
+    private data object FirstDialogKey : NavKey
+
+    @Serializable
+    private data object SecondDialogKey : NavKey
+
     private val emittedEvents = mutableListOf<QueueEvent>()
     private lateinit var eventChannel: Channel<suspend () -> QueueEvent?>
     private lateinit var receiver: NavigationEventQueueReceiver
@@ -83,6 +90,8 @@ class MegaNavDisplayTest {
                 entry<SuppressingNavKey>(
                     metadata = mapOf(OverlaySuppressionMetadata.KEY to SuppressionType.Complete),
                 ) { Box {} }
+                entry<FirstDialogKey>(metadata = DialogSceneStrategy.dialog()) { Box {} }
+                entry<SecondDialogKey>(metadata = DialogSceneStrategy.dialog()) { Box {} }
             }
     }
 
@@ -124,6 +133,54 @@ class MegaNavDisplayTest {
         setContent(backStack)
 
         verify(navigationHandler, timeout(2_000)).navigate(event.keys, event.navOptions)
+    }
+
+    @Test
+    fun `test that NavigationQueueEvent removes the dialog on top when it opens a screen`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(PlainNavKey, FirstDialogKey))
+        val event = NavigationQueueEvent(keys = listOf(PlainNavKey))
+        eventChannel.trySend { event }
+
+        setContent(backStack)
+
+        verify(navigationHandler, timeout(2_000)).navigate(event.keys, event.navOptions)
+        verify(navigationHandler).remove(FirstDialogKey)
+    }
+
+    @Test
+    fun `test that NavigationQueueEvent keeps the dialog on top when it opens another dialog`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(PlainNavKey, FirstDialogKey))
+        val event = NavigationQueueEvent(keys = listOf(SecondDialogKey))
+        eventChannel.trySend { event }
+
+        setContent(backStack)
+
+        verify(navigationHandler, timeout(2_000)).navigate(event.keys, event.navOptions)
+        verify(navigationHandler, never()).remove(any())
+    }
+
+    @Test
+    fun `test that NavigationQueueEvent removes the dialog on top when it opens a screen and then a dialog`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(PlainNavKey, FirstDialogKey))
+        val event = NavigationQueueEvent(keys = listOf(PlainNavKey, SecondDialogKey))
+        eventChannel.trySend { event }
+
+        setContent(backStack)
+
+        verify(navigationHandler, timeout(2_000)).navigate(event.keys, event.navOptions)
+        verify(navigationHandler).remove(FirstDialogKey)
+    }
+
+    @Test
+    fun `test that NavigationQueueEvent does not remove screens when no dialog is on top`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(PlainNavKey))
+        val event = NavigationQueueEvent(keys = listOf(PlainNavKey))
+        eventChannel.trySend { event }
+
+        setContent(backStack)
+
+        verify(navigationHandler, timeout(2_000)).navigate(event.keys, event.navOptions)
+        verify(navigationHandler, never()).remove(any())
     }
 
     @Test

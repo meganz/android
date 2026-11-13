@@ -9,6 +9,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.contains
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.DialogSceneStrategy
@@ -24,6 +25,7 @@ import mega.privacy.android.app.presentation.login.loginEntryProvider
 import mega.privacy.android.app.presentation.logout.LogoutConfirmationDialog
 import mega.privacy.android.feature.passcode.presentation.navigation.passcodeView
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.contract.bottomsheet.BottomSheetMetadata
 import mega.privacy.android.navigation.contract.bottomsheet.BottomSheetSceneStrategy
 import mega.privacy.android.navigation.contract.queue.NavigationQueueEvent
 import mega.privacy.android.navigation.contract.queue.QueueEvent
@@ -75,6 +77,38 @@ internal fun MegaNavDisplay(
     val navigationEventViewModel = hiltViewModel<QueueEventViewModel>()
     val navigationEvents by navigationEventViewModel.navigationEvents.collectAsStateWithLifecycle()
 
+    val navEntryProvider = entryProvider {
+        graphstate.featureDestinations
+            .forEach { destination ->
+                destination.navigationGraph(
+                    this,
+                    navigationHandler,
+                    transferHandler
+                )
+            }
+
+        graphstate.appDialogDestinations.forEach { destination ->
+            destination.navigationGraph(
+                this,
+                navigationHandler,
+                navigationEventViewModel::eventHandled
+            )
+        }
+
+        loginEntryProvider(
+            navigationHandler = navigationHandler,
+            loginViewModel = loginViewModel,
+            onFinish = onFinish
+        )
+
+        passcodeView(
+            logoutConfirmationDialog = { onDismissed ->
+                LogoutConfirmationDialog(onDismissed = onDismissed)
+            },
+        )
+    }
+    val isOverlay: (NavKey) -> Boolean = { key -> navEntryProvider(key).metadata.isOverlay() }
+
     NavDisplay(
         backStack = backStack,
         onBack = { navigationHandler.back() },
@@ -89,36 +123,7 @@ internal fun MegaNavDisplay(
                 suppressionState
             ),
         ),
-        entryProvider = entryProvider {
-            graphstate.featureDestinations
-                .forEach { destination ->
-                    destination.navigationGraph(
-                        this,
-                        navigationHandler,
-                        transferHandler
-                    )
-                }
-
-            graphstate.appDialogDestinations.forEach { destination ->
-                destination.navigationGraph(
-                    this,
-                    navigationHandler,
-                    navigationEventViewModel::eventHandled
-                )
-            }
-
-            loginEntryProvider(
-                navigationHandler = navigationHandler,
-                loginViewModel = loginViewModel,
-                onFinish = onFinish
-            )
-
-            passcodeView(
-                logoutConfirmationDialog = { onDismissed ->
-                    LogoutConfirmationDialog(onDismissed = onDismissed)
-                },
-            )
-        },
+        entryProvider = navEntryProvider,
         transitionSpec = { fadeTransition },
         popTransitionSpec = { fadeTransition },
         predictivePopTransitionSpec = { fadeTransition }
@@ -140,6 +145,12 @@ internal fun MegaNavDisplay(
         } else {
             when (queueEvent) {
                 is NavigationQueueEvent -> {
+                    removeOverlaysBelowScreen(
+                        backStack = backStack,
+                        incomingKeys = queueEvent.keys,
+                        isOverlay = isOverlay,
+                        remove = navigationHandler::remove,
+                    )
                     navigationHandler.navigate(
                         queueEvent.keys,
                         queueEvent.navOptions
@@ -168,3 +179,19 @@ internal fun MegaNavDisplay(
     }
 }
 
+/**
+ * Removes the overlays (dialogs and bottom sheets) at the top of [backStack] when [incomingKeys]
+ * opens a screen, because Navigation 3 can crash when it restores an overlay on back.
+ */
+internal fun removeOverlaysBelowScreen(
+    backStack: List<NavKey>,
+    incomingKeys: List<NavKey>,
+    isOverlay: (NavKey) -> Boolean,
+    remove: (NavKey) -> Unit,
+) {
+    if (incomingKeys.all(isOverlay)) return
+    backStack.takeLastWhile(isOverlay).forEach(remove)
+}
+
+private fun Map<String, Any>.isOverlay(): Boolean =
+    DialogSceneStrategy.Companion.DialogKey in this || this[BottomSheetMetadata.KEY] == true
