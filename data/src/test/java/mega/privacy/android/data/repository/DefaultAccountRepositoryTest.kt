@@ -1272,6 +1272,13 @@ class DefaultAccountRepositoryTest {
         }
 
     @Test
+    fun `test that clearAccountPreferences clears the navigation items preference`() =
+        runTest {
+            underTest.clearAccountPreferences()
+            verify(uiPreferencesGateway).clearSerialisedNavigationItemsPreference()
+        }
+
+    @Test
     fun `test that monitorShow2FADialog is invoked when get2FADialogPreference called`() = runTest {
         whenever(accountPreferencesGateway.monitorShow2FADialog()).thenReturn(flowOf(false))
         underTest.get2FADialogPreference()

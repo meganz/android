@@ -263,6 +263,12 @@ internal class UIPreferencesDatastore @Inject constructor(
             stringPreferencesKey(SERIALISED_NAVIGATION_ITEMS_PREFERENCE)
         )
 
+    override suspend fun clearSerialisedNavigationItemsPreference() {
+        context.uiPreferenceDataStore.edit {
+            it.remove(stringPreferencesKey(SERIALISED_NAVIGATION_ITEMS_PREFERENCE))
+        }
+    }
+
     override suspend fun setCustomiseNavigationTooltipShown() {
         context.uiPreferenceDataStore.edit {
             it[booleanPreferencesKey(CUSTOMISE_NAVIGATION_TOOLTIP_SHOWN)] = true

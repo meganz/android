@@ -240,6 +240,11 @@ interface UIPreferencesGateway {
     fun monitorSerialisedNavigationItemsPreference(): Flow<String?>
 
     /**
+     * Clear serialised navigation items preference
+     */
+    suspend fun clearSerialisedNavigationItemsPreference()
+
+    /**
      * Set the customise navigation tooltip as shown
      */
     suspend fun setCustomiseNavigationTooltipShown()

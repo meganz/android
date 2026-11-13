@@ -823,6 +823,7 @@ internal class DefaultAccountRepository @Inject constructor(
         chatPreferencesGateway.clearPreferences()
         accountPreferencesGateway.clearPreferences()
         cameraUploadsSettingsPreferenceGateway.clearPreferences()
+        uiPreferencesGateway.clearSerialisedNavigationItemsPreference()
     }
 
     override suspend fun clearSharedPreferences() = withContext(ioDispatcher) {
