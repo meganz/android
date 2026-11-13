@@ -41,6 +41,16 @@ class DefaultQARepository @Inject constructor(
             featureFlagPreferencesGateway.setFeature(featureName, isEnabled)
         }
 
+    override suspend fun clearFeature(featureName: String) =
+        withContext(ioDispatcher) {
+            featureFlagPreferencesGateway.clearFeature(featureName)
+        }
+
+    override suspend fun clearAllFeatures() =
+        withContext(ioDispatcher) {
+            featureFlagPreferencesGateway.clearAllFeatures()
+        }
+
     override suspend fun getAllFeatures(): List<Feature> = features.toList()
 
     override fun monitorLocalFeatureFlags(): Flow<Map<String, Boolean>> {

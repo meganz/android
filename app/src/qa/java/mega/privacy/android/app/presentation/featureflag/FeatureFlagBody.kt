@@ -28,6 +28,7 @@ fun FeatureFlagBody(
     onFilterChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
     useRadioButton: Boolean = false,
+    onResetFeatureFlag: ((String) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     LazyColumn(
@@ -48,13 +49,16 @@ fun FeatureFlagBody(
         items(
             items = featureFlags,
             key = { it.featureName }
-        ) { (name, description, isEnabled) ->
+        ) { (name, description, isEnabled, isSetLocally) ->
             FeatureFlagRow(
                 name = name,
                 description = description.takeIf { displayDescriptions },
                 isEnabled = isEnabled,
                 onCheckedChange = onFeatureFlagChecked,
                 useRadioButton = useRadioButton,
+                onReset = onResetFeatureFlag
+                    ?.takeIf { isSetLocally }
+                    ?.let { reset -> { reset(name) } },
             )
             Divider(color = Color.Black)
         }

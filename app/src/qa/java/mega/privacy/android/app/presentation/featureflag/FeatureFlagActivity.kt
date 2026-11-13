@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import mega.privacy.android.app.BaseActivity
 import mega.privacy.android.app.R
+import mega.privacy.android.app.presentation.featureflag.model.ResetAllFeatureFlagsMenuAction
 import mega.privacy.android.core.sharedcomponents.extension.isDarkMode
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
@@ -59,7 +60,15 @@ class FeatureFlagActivity : BaseActivity() {
                                 MegaAppBar(
                                     appBarType = AppBarType.BACK_NAVIGATION,
                                     title = stringResource(id = R.string.settings_qa_feature_flags_title),
-                                    onNavigationPressed = ::finish
+                                    onNavigationPressed = ::finish,
+                                    actions = listOfNotNull(
+                                        ResetAllFeatureFlagsMenuAction.takeIf { uiState.hasLocalFeatureFlags }
+                                    ),
+                                    onActionPressed = { action ->
+                                        if (action == ResetAllFeatureFlagsMenuAction) {
+                                            featureFlagMenuViewModel.resetAllFeatures()
+                                        }
+                                    },
                                 )
                             }
                         ) { paddingValues ->
@@ -69,6 +78,7 @@ class FeatureFlagActivity : BaseActivity() {
                                 displayDescriptions = uiState.showDescription,
                                 filter = uiState.filter,
                                 onFilterChanged = featureFlagMenuViewModel::onFilterChanged,
+                                onResetFeatureFlag = featureFlagMenuViewModel::resetFeature,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(paddingValues),

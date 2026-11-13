@@ -6,15 +6,19 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import mega.privacy.android.app.domain.usecase.ClearAllFeatureFlagsUseCase
+import mega.privacy.android.app.domain.usecase.ClearFeatureFlagUseCase
 import mega.privacy.android.app.domain.usecase.GetAllFeatureFlags
+import mega.privacy.android.app.domain.usecase.MonitorLocalFeatureFlagNamesUseCase
 import mega.privacy.android.app.domain.usecase.SetFeatureFlag
 import mega.privacy.android.app.featuretoggle.QAFeatures
 import mega.privacy.android.app.presentation.featureflag.model.FeatureFlag
 import mega.privacy.android.app.presentation.featureflag.model.FeatureFlagMapper
 import mega.privacy.android.domain.entity.Feature
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -25,6 +29,9 @@ class FeatureFlagMenuViewModel @Inject constructor(
     private val setFeatureFlag: SetFeatureFlag,
     private val getAllFeatureFlags: GetAllFeatureFlags,
     private val featureFlagMapper: FeatureFlagMapper,
+    private val clearFeatureFlagUseCase: ClearFeatureFlagUseCase,
+    private val monitorLocalFeatureFlagNamesUseCase: MonitorLocalFeatureFlagNamesUseCase,
+    private val clearAllFeatureFlagsUseCase: ClearAllFeatureFlagsUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(FeatureFlagState())
@@ -36,9 +43,12 @@ class FeatureFlagMenuViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            getAllFeatureFlags().map { map: Map<Feature, Boolean> ->
+            combine(
+                getAllFeatureFlags(),
+                monitorLocalFeatureFlagNamesUseCase(),
+            ) { map: Map<Feature, Boolean>, localNames: Set<String> ->
                 map.mapValues { (key, value) ->
-                    featureFlagMapper(key, value)
+                    featureFlagMapper(key, value).copy(isSetLocally = key.name in localNames)
                 }
             }.collect { featureFlags ->
                 _state.value =
@@ -48,6 +58,30 @@ class FeatureFlagMenuViewModel @Inject constructor(
                         showDescription = featureFlags[QAFeatures.QATest]?.isEnabled == true
                     )
             }
+        }
+    }
+
+    /**
+     * Removes the local value of a feature flag, so that the remote or default value applies
+     * again
+     *
+     * @param featureName Name of the feature
+     */
+    fun resetFeature(featureName: String) {
+        viewModelScope.launch {
+            runCatching { clearFeatureFlagUseCase(featureName) }
+                .onFailure { Timber.e(it, "Failed to reset feature flag $featureName") }
+        }
+    }
+
+    /**
+     * Removes the local values of all feature flags, so that the remote or default values apply
+     * again
+     */
+    fun resetAllFeatures() {
+        viewModelScope.launch {
+            runCatching { clearAllFeatureFlagsUseCase() }
+                .onFailure { Timber.e(it, "Failed to reset all feature flags") }
         }
     }
 
@@ -78,6 +112,8 @@ internal data class FeatureFlagState(
     val filter: String? = null,
     val showDescription: Boolean = true,
 ) {
+    val hasLocalFeatureFlags = featureFlags.any { it.isSetLocally }
+
     val filteredFeatureFlags = if (filter.isNullOrBlank()) {
         featureFlags
     } else {

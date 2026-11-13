@@ -7,12 +7,14 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import mega.privacy.android.app.data.gateway.FeatureFlagPreferencesGateway
 import mega.privacy.android.app.domain.repository.QARepository
 import mega.privacy.android.domain.entity.Feature
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultQARepositoryTest{
@@ -26,6 +28,7 @@ class DefaultQARepositoryTest{
     }
 
     private val dispatcher = StandardTestDispatcher()
+    private val featureFlagPreferencesGateway = mock<FeatureFlagPreferencesGateway>()
 
     @Before
     fun setUp() {
@@ -34,7 +37,7 @@ class DefaultQARepositoryTest{
             distributionGateway = mock(),
             ioDispatcher = dispatcher,
             features = features.toSet(),
-            featureFlagPreferencesGateway = mock(),
+            featureFlagPreferencesGateway = featureFlagPreferencesGateway,
             booleanPreferenceMapper = mock()
         )
     }
@@ -48,5 +51,21 @@ class DefaultQARepositoryTest{
     fun `test that all features are returned`() = runTest {
         assertThat(underTest.getAllFeatures()).containsExactlyElementsIn(features)
     }
+
+    @Test
+    fun `test that clearFeature removes the local value from the gateway`() =
+        runTest(dispatcher) {
+            underTest.clearFeature("featureName")
+
+            verify(featureFlagPreferencesGateway).clearFeature("featureName")
+        }
+
+    @Test
+    fun `test that clearAllFeatures removes all local values from the gateway`() =
+        runTest(dispatcher) {
+            underTest.clearAllFeatures()
+
+            verify(featureFlagPreferencesGateway).clearAllFeatures()
+        }
 
 }

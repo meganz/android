@@ -26,6 +26,20 @@ interface QARepository {
     suspend fun setFeature(featureName: String, isEnabled: Boolean)
 
     /**
+     * Removes the local value of a feature flag, so that the remote or default value applies
+     * again
+     *
+     * @param featureName: Name of the feature
+     */
+    suspend fun clearFeature(featureName: String)
+
+    /**
+     * Removes the local values of all feature flags, so that the remote or default values apply
+     * again
+     */
+    suspend fun clearAllFeatures()
+
+    /**
      * Get all features
      *
      * @return a list of all defined Feature toggles

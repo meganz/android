@@ -17,6 +17,19 @@ interface FeatureFlagPreferencesGateway {
     suspend fun setFeature(featureName: String, isEnabled: Boolean)
 
     /**
+     * Removes the local value of a feature, so that the remote or default value applies again
+     *
+     * @param featureName : name of the feature
+     */
+    suspend fun clearFeature(featureName: String)
+
+    /**
+     * Removes the local values of all features, so that the remote or default values apply again.
+     * The feature flag for the quick settings tile is kept.
+     */
+    suspend fun clearAllFeatures()
+
+    /**
      * Gets all features
      *
      * @return Flow of Map of feature name & boolean value

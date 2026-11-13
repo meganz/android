@@ -46,6 +46,21 @@ class FeatureFlagPreferencesDataStore
         }
     }
 
+    override suspend fun clearFeature(featureName: String) {
+        context.featureFlagDataStore.edit { mutablePreferences ->
+            mutablePreferences.remove(booleanPreferencesKey(featureName))
+        }
+    }
+
+    override suspend fun clearAllFeatures() {
+        context.featureFlagDataStore.edit { mutablePreferences ->
+            mutablePreferences.asMap()
+                .filterValues { it is Boolean }
+                .keys
+                .forEach { mutablePreferences.remove(it) }
+        }
+    }
+
     override fun getAllFeatures() = context.featureFlagDataStore.data
         .catch { exception ->
             if (exception is IOException) {
