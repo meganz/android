@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -29,15 +30,19 @@ class AnswerChatCallUseCaseTest {
     private lateinit var underTest: AnswerChatCallUseCase
 
     private val callRepository = mock<CallRepository>()
+    private val stopIncomingCallAlertUseCase = mock<StopIncomingCallAlertUseCase>()
 
     @BeforeAll
     fun setUp() {
-        underTest = AnswerChatCallUseCase(callRepository = callRepository)
+        underTest = AnswerChatCallUseCase(
+            callRepository = callRepository,
+            stopIncomingCallAlertUseCase = stopIncomingCallAlertUseCase,
+        )
     }
 
     @BeforeEach
     fun resetMocks() {
-        reset(callRepository)
+        reset(callRepository, stopIncomingCallAlertUseCase)
     }
 
     @Test
@@ -46,8 +51,53 @@ class AnswerChatCallUseCaseTest {
             underTest(chatId = -1L, video = false, audio = true)
         }
 
-        verifyNoInteractions(callRepository)
+        verifyNoInteractions(callRepository, stopIncomingCallAlertUseCase)
     }
+
+    @ParameterizedTest(name = "status {0}")
+    @EnumSource(
+        value = ChatCallStatus::class,
+        names = ["UserNoPresent", "TerminatingUserParticipation", "Destroyed"],
+        mode = EnumSource.Mode.EXCLUDE,
+    )
+    fun `test that invoke stops the incoming call alert when the user already participates`(
+        status: ChatCallStatus,
+    ) = runTest {
+        whenever(callRepository.getChatCall(CHAT_ID))
+            .thenReturn(ChatCall(chatId = CHAT_ID, callId = CALL_ID, status = status))
+
+        underTest(chatId = CHAT_ID, video = false, audio = true)
+
+        verify(stopIncomingCallAlertUseCase).invoke(CHAT_ID)
+    }
+
+    @Test
+    fun `test that invoke stops the incoming call alert after the call is answered`() = runTest {
+        val request = mock<ChatRequest> { on { chatHandle } doReturn CHAT_ID }
+        whenever(callRepository.getChatCall(anyOrNull())).thenReturn(null)
+        whenever(callRepository.answerChatCall(CHAT_ID, false, true)).thenReturn(request)
+
+        underTest(chatId = CHAT_ID, video = false, audio = true)
+
+        inOrder(callRepository, stopIncomingCallAlertUseCase) {
+            verify(callRepository).answerChatCall(CHAT_ID, false, true)
+            verify(stopIncomingCallAlertUseCase).invoke(CHAT_ID)
+        }
+    }
+
+    @Test
+    fun `test that invoke does not stop the incoming call alert when the answer fails`() =
+        runTest {
+            whenever(callRepository.getChatCall(anyOrNull())).thenReturn(null)
+            whenever(callRepository.answerChatCall(CHAT_ID, false, true))
+                .thenThrow(RuntimeException())
+
+            assertThrows<RuntimeException> {
+                underTest(chatId = CHAT_ID, video = false, audio = true)
+            }
+
+            verifyNoInteractions(stopIncomingCallAlertUseCase)
+        }
 
     @ParameterizedTest(name = "status {0}")
     @EnumSource(

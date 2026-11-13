@@ -10,6 +10,7 @@ import javax.inject.Inject
  */
 class AnswerChatCallUseCase @Inject constructor(
     private val callRepository: CallRepository,
+    private val stopIncomingCallAlertUseCase: StopIncomingCallAlertUseCase,
 ) {
 
     /**
@@ -17,6 +18,10 @@ class AnswerChatCallUseCase @Inject constructor(
      *
      * When the user already participates in the call of the chat, the current call is returned
      * and the call is not answered again.
+     *
+     * The incoming call alert of the chat stops when the user participates in the call, so that
+     * the ringtone does not continue until the call status changes. The alert continues when the
+     * answer fails, because the call still rings.
      *
      * @param chatId  The chat id.
      * @param video True for audio-video call, false for audio call
@@ -28,9 +33,13 @@ class AnswerChatCallUseCase @Inject constructor(
 
         callRepository.getChatCall(chatId)
             ?.takeIf { it.status !in notParticipatingStatuses }
-            ?.let { return it }
+            ?.let {
+                stopIncomingCallAlertUseCase(chatId)
+                return it
+            }
 
         val chatCallRequest = callRepository.answerChatCall(chatId, video, audio)
+        stopIncomingCallAlertUseCase(chatId)
         return callRepository.getChatCall(chatCallRequest.chatHandle)
     }
 
