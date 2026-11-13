@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import mega.privacy.android.app.appstate.content.navigation.LegacyActivityScaffold
@@ -58,7 +57,6 @@ class SettingsComposeActivity : AppCompatActivity() {
         setContent {
             val themeMode by monitorThemeModeUseCase()
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.System)
-            val startKeys = remember { initialKeys }
             LegacyActivityScaffold(
                 container = { content ->
                     MegaAppContainer(
@@ -67,7 +65,7 @@ class SettingsComposeActivity : AppCompatActivity() {
                         content = content,
                     )
                 },
-                initialKeys = startKeys,
+                initialKeys = initialKeys,
                 navigationResultManager = navigationResultManager,
                 featureDestinations = featureDestinations,
                 appDialogDestinations = appDialogDestinations,

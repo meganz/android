@@ -101,8 +101,7 @@ internal fun HiddenNodesOnboardingScreen(
                 state.accountType?.isPaid == false || state.isBusinessAccountExpired
             val content: @Composable (onNavigateToSettings: (() -> Unit)?) -> Unit = {
                 HiddenNodesOnboardingContent(
-                    disableNavigateToSettings = isAccountWithoutSettingsLink || it == null,
-                    onNavigateToSettings = it ?: {},
+                    onNavigateToSettings = it.takeUnless { isAccountWithoutSettingsLink },
                     modifier = Modifier.padding(paddingValues),
                 )
             }
@@ -172,8 +171,7 @@ private fun HiddenNodesOnboardingBottomBar(
 
 @Composable
 private fun HiddenNodesOnboardingContent(
-    disableNavigateToSettings: Boolean,
-    onNavigateToSettings: () -> Unit,
+    onNavigateToSettings: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -208,7 +206,7 @@ private fun HiddenNodesOnboardingContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            if (disableNavigateToSettings) {
+            if (onNavigateToSettings == null) {
                 HiddenNodesBenefit(
                     icon = painterResource(id = RPack.drawable.ic_images),
                     title = stringResource(id = sharedR.string.hidden_nodes_title_control_visibility),
