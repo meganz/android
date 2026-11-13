@@ -7,11 +7,13 @@ import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.entity.offline.OfflineNodeInformation
 import mega.privacy.android.domain.entity.offline.OtherOfflineNodeInformation
 import mega.privacy.android.domain.repository.NodeRepository
+import mega.privacy.android.domain.usecase.folderpreference.GetOfflineFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflineFileInformationUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -27,9 +29,9 @@ class GetOfflineNodesByParentIdUseCaseTest {
     private val nodeRepository = mock<NodeRepository>()
     private val getOfflineFileInformationUseCase = mock<GetOfflineFileInformationUseCase>()
     private val sortOfflineInfoUseCase = mock<SortOfflineInfoUseCase>()
-    private val getOfflineSortOrder = mock<GetOfflineSortOrder>()
+    private val getOfflineFolderSortOrderUseCase = mock<GetOfflineFolderSortOrderUseCase>()
 
-    private val globalSortOrder = SortOrder.ORDER_DEFAULT_ASC
+    private val folderSortOrder = SortOrder.ORDER_DEFAULT_ASC
 
     @BeforeAll
     fun setUp() {
@@ -37,7 +39,7 @@ class GetOfflineNodesByParentIdUseCaseTest {
             nodeRepository = nodeRepository,
             getOfflineFileInformationUseCase = getOfflineFileInformationUseCase,
             sortOfflineInfoUseCase = sortOfflineInfoUseCase,
-            getOfflineSortOrder = getOfflineSortOrder,
+            getOfflineFolderSortOrderUseCase = getOfflineFolderSortOrderUseCase,
         )
     }
 
@@ -47,9 +49,9 @@ class GetOfflineNodesByParentIdUseCaseTest {
             nodeRepository,
             getOfflineFileInformationUseCase,
             sortOfflineInfoUseCase,
-            getOfflineSortOrder,
+            getOfflineFolderSortOrderUseCase,
         )
-        wheneverBlocking { getOfflineSortOrder() }.thenReturn(globalSortOrder)
+        wheneverBlocking { getOfflineFolderSortOrderUseCase(any()) }.thenReturn(folderSortOrder)
     }
 
     @Test
@@ -75,7 +77,7 @@ class GetOfflineNodesByParentIdUseCaseTest {
         whenever(getOfflineFileInformationUseCase(mockOfflineNodes[1], false)).thenReturn(
             mockOfflineFileInfo[1]
         )
-        whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, globalSortOrder)).thenReturn(expectedSortedResult)
+        whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, folderSortOrder)).thenReturn(expectedSortedResult)
 
         val result = underTest(parentId)
 
@@ -103,7 +105,7 @@ class GetOfflineNodesByParentIdUseCaseTest {
             whenever(getOfflineFileInformationUseCase(mockOfflineNodes[0], false)).thenReturn(
                 mockOfflineFileInfo[0]
             )
-            whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, globalSortOrder)).thenReturn(expectedSortedResult)
+            whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, folderSortOrder)).thenReturn(expectedSortedResult)
 
             val result = underTest(parentId, searchQuery)
 
@@ -117,7 +119,7 @@ class GetOfflineNodesByParentIdUseCaseTest {
         val emptyOfflineFileInfo = emptyList<OfflineFileInformation>()
 
         whenever(nodeRepository.getOfflineNodesByParentId(parentId)).thenReturn(emptyOfflineNodes)
-        whenever(sortOfflineInfoUseCase(emptyOfflineFileInfo, globalSortOrder)).thenReturn(emptyOfflineFileInfo)
+        whenever(sortOfflineInfoUseCase(emptyOfflineFileInfo, folderSortOrder)).thenReturn(emptyOfflineFileInfo)
 
         val result = underTest(parentId)
 
@@ -142,7 +144,7 @@ class GetOfflineNodesByParentIdUseCaseTest {
         whenever(getOfflineFileInformationUseCase(mockOfflineNodes[0], false)).thenReturn(
             mockOfflineFileInfo[0]
         )
-        whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, globalSortOrder)).thenReturn(expectedSortedResult)
+        whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, folderSortOrder)).thenReturn(expectedSortedResult)
 
         val result = underTest(parentId, blankSearchQuery)
 
@@ -167,7 +169,7 @@ class GetOfflineNodesByParentIdUseCaseTest {
         whenever(getOfflineFileInformationUseCase(mockOfflineNodes[0], false)).thenReturn(
             mockOfflineFileInfo[0]
         )
-        whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, globalSortOrder)).thenReturn(expectedSortedResult)
+        whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, folderSortOrder)).thenReturn(expectedSortedResult)
 
         val result = underTest(parentId, nullSearchQuery)
 
@@ -198,13 +200,15 @@ class GetOfflineNodesByParentIdUseCaseTest {
         val result = underTest(parentId, null, sortOrder)
 
         assertThat(result).isEqualTo(expectedSortedResult)
-        verify(getOfflineSortOrder, never()).invoke()
+        verify(getOfflineFolderSortOrderUseCase, never()).invoke(any())
     }
 
     @Test
-    fun `test that invoke sorts by the global offline sort order when no sort order is passed`() =
+    fun `test that invoke sorts by the sort order of the parent folder when no sort order is passed`() =
         runTest {
             val parentId = 1
+            whenever(getOfflineFolderSortOrderUseCase(parentId))
+                .thenReturn(SortOrder.ORDER_MODIFICATION_DESC)
             val mockOfflineNodes = listOf(
                 createMockOfflineNodeInformation(id = 1, name = "file1.txt"),
             )
@@ -217,12 +221,12 @@ class GetOfflineNodesByParentIdUseCaseTest {
             whenever(getOfflineFileInformationUseCase(mockOfflineNodes[0], false)).thenReturn(
                 mockOfflineFileInfo[0]
             )
-            whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, globalSortOrder))
+            whenever(sortOfflineInfoUseCase(mockOfflineFileInfo, SortOrder.ORDER_MODIFICATION_DESC))
                 .thenReturn(mockOfflineFileInfo)
 
             underTest(parentId)
 
-            verify(sortOfflineInfoUseCase).invoke(mockOfflineFileInfo, globalSortOrder)
+            verify(sortOfflineInfoUseCase).invoke(mockOfflineFileInfo, SortOrder.ORDER_MODIFICATION_DESC)
         }
 
     private fun createMockOfflineNodeInformation(

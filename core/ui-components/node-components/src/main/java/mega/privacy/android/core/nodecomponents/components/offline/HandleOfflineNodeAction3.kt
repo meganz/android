@@ -133,6 +133,7 @@ private suspend fun openFile(
                 context = context,
                 node = content.nodeId,
                 path = content.path,
+                parentId = content.parentId,
             )
         }
 

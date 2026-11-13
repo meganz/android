@@ -219,7 +219,10 @@ private suspend fun openImageViewerActivity(
         imageSource = ImagePreviewFetcherSource.OFFLINE,
         menuOptionsSource = ImagePreviewMenuSource.OFFLINE,
         anchorImageNodeId = content.nodeId,
-        params = mapOf(OfflineImageNodeFetcher.PATH to content.path),
+        params = mapOf(
+            OfflineImageNodeFetcher.PATH to content.path,
+            OfflineImageNodeFetcher.PARENT_ID to content.parentId,
+        ),
     )
     safeLaunchActivity(
         context = context,

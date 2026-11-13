@@ -150,9 +150,10 @@ class OfflineNodeActionsViewModel @Inject constructor(
      *
      * @param info the offline file to open
      * @param parentId id of the Offline folder that lists [info], or -1 for the root of the Offline
-     * section. The media player builds its queue from this folder, so the queue must match the
-     * list the user sees. Do not use the parent of [info] instead, because that parent can be a
-     * folder that is stored only as an ancestor and is not shown.
+     * section. The media player builds its queue from this folder and the image preview uses the
+     * order of this folder, so that both match the list the user sees. Do not use the parent of
+     * [info] instead, because that parent can be a folder that is stored only as an ancestor and
+     * is not shown.
      */
     fun handleOpenOfflineFile(info: OfflineFileInformation, parentId: Int) {
         viewModelScope.launch {
@@ -177,7 +178,8 @@ class OfflineNodeActionsViewModel @Inject constructor(
 
                     fileType is ImageFileTypeInfo -> OfflineNodeActionUiEntity.Image(
                         nodeId = nodeId,
-                        path = info.path
+                        path = info.path,
+                        parentId = parentId,
                     )
 
                     fileType is TextFileTypeInfo && localFile.length() <= TextFileTypeInfo.MAX_SIZE_OPENABLE_TEXT_FILE -> OfflineNodeActionUiEntity.Text(

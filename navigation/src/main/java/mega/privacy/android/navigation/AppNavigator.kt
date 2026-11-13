@@ -493,11 +493,14 @@ interface AppNavigator {
      * @param context Context
      * @param node the NodeId of the current node
      * @param path the local path of the current node
+     * @param parentId id of the Offline folder that lists the node, or -1 for the root of the
+     * Offline section. The image viewer shows the images in the order of this folder.
      */
     fun openImageViewerForOfflineNode(
         context: Context,
         node: NodeId,
         path: String,
+        parentId: Int,
     )
 
     /**

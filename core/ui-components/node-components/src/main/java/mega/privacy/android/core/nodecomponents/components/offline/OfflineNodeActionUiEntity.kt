@@ -13,10 +13,13 @@ sealed interface OfflineNodeActionUiEntity {
      * Image content
      * @property nodeId [NodeId]
      * @property path [String]
+     * @property parentId id of the Offline folder that lists the image, or -1 for the root of
+     * the Offline section
      */
     data class Image(
         val nodeId: NodeId,
         val path: String,
+        val parentId: Int,
     ) : OfflineNodeActionUiEntity
 
     /**

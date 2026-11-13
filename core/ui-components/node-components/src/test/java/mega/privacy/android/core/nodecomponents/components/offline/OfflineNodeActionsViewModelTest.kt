@@ -313,6 +313,32 @@ class OfflineNodeActionsViewModelTest {
             }
         }
 
+    @Test
+    fun `test that handleOpenOfflineFile uses the listed folder as the image parent when the stored parent differs`() =
+        runTest {
+            val listedParentId = -1
+            val nodeInfo = mock<OtherOfflineNodeInformation>()
+            val nodeFileInfo = mock<OfflineFileInformation>().stub {
+                on { this.nodeInfo } doReturn nodeInfo
+                on { fileTypeInfo } doReturn StaticImageFileTypeInfo(
+                    extension = "jpeg",
+                    mimeType = "image",
+                )
+                on { handle } doReturn "123"
+                on { path } doReturn "path"
+                on { parentId } doReturn 7
+            }
+            whenever(getOfflineFileUseCase(nodeInfo)).thenReturn(File("path"))
+
+            underTest.handleOpenOfflineFile(nodeFileInfo, parentId = listedParentId)
+
+            underTest.uiState.test {
+                val content = (awaitItem().openFileEvent as StateEventWithContentTriggered).content
+                assertThat((content as OfflineNodeActionUiEntity.Image).parentId)
+                    .isEqualTo(listedParentId)
+            }
+        }
+
     private fun provideOfflineNodeType() = Stream.of(
         Arguments.of(
             PdfFileTypeInfo,

@@ -911,13 +911,17 @@ internal class MegaNavigatorImpl @Inject constructor(
         context: Context,
         node: NodeId,
         path: String,
+        parentId: Int,
     ) {
         val intent = ImagePreviewActivity.createIntent(
             context = context,
             imageSource = ImagePreviewFetcherSource.OFFLINE,
             menuOptionsSource = ImagePreviewMenuSource.OFFLINE,
             anchorImageNodeId = node,
-            params = mapOf(OfflineImageNodeFetcher.PATH to path),
+            params = mapOf(
+                OfflineImageNodeFetcher.PATH to path,
+                OfflineImageNodeFetcher.PARENT_ID to parentId,
+            ),
         )
 
         context.startActivity(intent)
