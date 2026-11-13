@@ -203,6 +203,15 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Plays videos inline in the photo slideshow instead of skipping them
+     */
+    SlideshowVideoPlayback(
+        experimentName = "aslvd",
+        description = "Play videos inline in the photo slideshow",
+        defaultValue = false,
+    ),
+
+    /**
      * Enables Picture in Picture (PIP) in Video Player
      */
     VideoPlayerPictureInPicture(
