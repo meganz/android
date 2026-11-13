@@ -584,7 +584,7 @@ enum class ApiFeatures(
      * the Shared Items order, so that users keep the order that they selected for incoming shares.
      */
     SharedItemsSortOrder(
-        experimentName = "ashso",
+        experimentName = "asho",
         description = "Use one sort order for the Incoming shares, Outgoing shares and Links tabs",
         defaultValue = false,
     ),
