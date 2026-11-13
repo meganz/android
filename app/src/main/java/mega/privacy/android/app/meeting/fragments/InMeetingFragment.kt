@@ -62,7 +62,6 @@ import mega.privacy.android.app.meeting.AnimationTool.moveY
 import mega.privacy.android.app.meeting.CallLocalVideoController
 import mega.privacy.android.app.meeting.CallServiceStarter
 import mega.privacy.android.app.meeting.OnDragTouchListener
-import mega.privacy.android.app.meeting.RtcAudioManagerController
 import mega.privacy.android.app.meeting.activity.MeetingActivity
 import mega.privacy.android.app.meeting.activity.MeetingActivity.Companion.MEETING_ACTION_CREATE
 import mega.privacy.android.app.meeting.activity.MeetingActivity.Companion.MEETING_ACTION_GUEST
@@ -148,9 +147,6 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
 
     @Inject
     lateinit var callServiceStarter: CallServiceStarter
-
-    @Inject
-    lateinit var rtcAudioManagerController: RtcAudioManagerController
 
     @Inject
     lateinit var megaNavigator: MegaNavigator
@@ -452,7 +448,7 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
     private fun monitorProximityWhileResumed() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                rtcAudioManagerController.monitorProximity()
+                callLocalVideoController.monitorProximity()
             }
         }
     }

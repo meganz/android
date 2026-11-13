@@ -1,19 +1,26 @@
 package mega.privacy.android.app.meeting
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.meeting.gateway.CameraInUseGateway
 import mega.privacy.android.domain.entity.call.LocalVideoAction
 import mega.privacy.android.domain.entity.call.LocalVideoContext
 import mega.privacy.android.domain.entity.call.LocalVideoTrigger
+import mega.privacy.android.domain.entity.chat.ProximitySensorState
 import mega.privacy.android.domain.entity.environment.ScreenLockState
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.call.GetChatCallInProgress
 import mega.privacy.android.domain.usecase.call.ResolveLocalVideoActionUseCase
+import mega.privacy.android.domain.usecase.call.RouteCallAudioByProximityUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorScreenLockStateUseCase
 import mega.privacy.android.domain.usecase.meeting.BroadcastLocalVideoChangedDueToProximitySensorUseCase
 import mega.privacy.android.domain.usecase.meeting.EnableOrDisableVideoUseCase
+import mega.privacy.android.domain.usecase.proximity.KeepScreenOffWhileNearUseCase
+import mega.privacy.android.domain.usecase.proximity.MonitorProximityUseCase
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,7 +32,8 @@ import javax.inject.Singleton
  * It holds the per-chat video status and the screen-lock / temporary-state flags, collects the
  * screen lock state via [MonitorScreenLockStateUseCase] while monitoring is active, and applies the
  * [LocalVideoAction]s resolved by the pure [ResolveLocalVideoActionUseCase]. It has no dependency on
- * `ChatManagement`, which breaks the previous audio-manager dependency cycle.
+ * `ChatManagement`, which breaks the previous audio-manager dependency cycle. It also applies the
+ * proximity of the phone to the call while the in-call screen is resumed.
  */
 @Singleton
 class CallLocalVideoController @Inject constructor(
@@ -35,6 +43,9 @@ class CallLocalVideoController @Inject constructor(
     private val enableOrDisableVideoUseCase: EnableOrDisableVideoUseCase,
     private val broadcastLocalVideoChangedDueToProximitySensorUseCase: BroadcastLocalVideoChangedDueToProximitySensorUseCase,
     private val monitorScreenLockStateUseCase: MonitorScreenLockStateUseCase,
+    private val monitorProximityUseCase: MonitorProximityUseCase,
+    private val keepScreenOffWhileNearUseCase: KeepScreenOffWhileNearUseCase,
+    private val routeCallAudioByProximityUseCase: RouteCallAudioByProximityUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
 
@@ -116,6 +127,20 @@ class CallLocalVideoController @Inject constructor(
     }
 
     /**
+     * Applies the proximity of the phone to the call until the calling coroutine is cancelled: the
+     * screen turns off near the ear, the call audio moves from the speaker to the earpiece, and
+     * [onProximityChanged] receives each proximity change. The proximity sensor runs only while
+     * this function runs, so the caller must call it only while the in-call screen is resumed.
+     */
+    suspend fun monitorProximity() = coroutineScope {
+        launch { runLogged("Proximity screen off failed") { keepScreenOffWhileNearUseCase() } }
+        launch { runLogged("Proximity routing failed") { routeCallAudioByProximityUseCase() } }
+        monitorProximityUseCase()
+            .catch { Timber.e(it, "Proximity monitoring failed") }
+            .collect { onProximityChanged(it == ProximitySensorState.Near) }
+    }
+
+    /**
      * Method for checking when there are changes in the proximity sensor
      *
      * @param isNear True, if the device is close to the ear. False, if it is far away
@@ -172,6 +197,16 @@ class CallLocalVideoController @Inject constructor(
     private fun broadcastChangesInLocalVideoDueToProximitySensor(shouldVideoBeEnabled: Boolean) {
         applicationScope.launch {
             broadcastLocalVideoChangedDueToProximitySensorUseCase(shouldVideoBeEnabled)
+        }
+    }
+
+    private suspend fun runLogged(message: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.e(e, message)
         }
     }
 }
