@@ -90,6 +90,7 @@ import mega.privacy.android.domain.usecase.call.MonitorCallEndedUseCase
 import mega.privacy.android.domain.usecase.call.RingIndividualInACallUseCase
 import mega.privacy.android.domain.usecase.call.SetCallSpeakerUseCase
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
+import mega.privacy.android.domain.usecase.call.SetMeetingOnboardingAudioUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
 import mega.privacy.android.domain.usecase.chat.CreateChatLinkUseCase
 import mega.privacy.android.domain.usecase.chat.IsEphemeralPlusPlusUseCase
@@ -228,6 +229,7 @@ class MeetingActivityViewModel @Inject constructor(
     private val monitorChatConnectionStateUseCase: MonitorChatConnectionStateUseCase,
     private val isMeetingPermissionsEducationShownUseCase: IsMeetingPermissionsEducationShownUseCase,
     private val setMeetingPermissionsEducationShownUseCase: SetMeetingPermissionsEducationShownUseCase,
+    private val setMeetingOnboardingAudioUseCase: SetMeetingOnboardingAudioUseCase,
     savedStateHandle: SavedStateHandle,
     @ApplicationContext private val context: Context,
     private val getUserAvatarUseCase: GetUserAvatarUseCase,
@@ -972,6 +974,9 @@ class MeetingActivityViewModel @Inject constructor(
                                 Timber.d("Chat call status: ${call.status}")
                                 when (call.status) {
                                     ChatCallStatus.InProgress -> {
+                                        // The call keeps the session, so the onboarding value
+                                        // must not keep it after the call ends.
+                                        onMeetingOnboardingClosed()
                                         Timber.d("Call in progress, check my user handle and ephemeral account")
                                         getMyUserHandle()
                                         checkEphemeralAccountAndWaitingRoom(call)
@@ -1615,13 +1620,32 @@ class MeetingActivityViewModel @Inject constructor(
     }
 
     /**
-     * init RTC Audio Manager
+     * Starts the call audio of the meeting onboarding screen, so that the speaker toggle works
+     * before the call exists. The legacy audio manager ignores the call when the call audio owner
+     * owns the call audio.
      */
     fun initRTCAudioManager() {
+        setMeetingOnboardingAudio(true)
         rtcAudioManagerController.createOrUpdateAudioManager(
             true,
             AUDIO_MANAGER_CREATING_JOINING_MEETING,
         )
+    }
+
+    /**
+     * Tells the call audio owner that the meeting onboarding screen no longer needs audio. A call
+     * that started from the screen keeps its own session.
+     */
+    fun onMeetingOnboardingClosed() = setMeetingOnboardingAudio(false)
+
+    private fun setMeetingOnboardingAudio(isNeeded: Boolean) {
+        runCatching { setMeetingOnboardingAudioUseCase(isNeeded) }
+            .onFailure { Timber.e(it, "Failed to set the meeting onboarding audio") }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        onMeetingOnboardingClosed()
     }
 
     /**

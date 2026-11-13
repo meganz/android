@@ -2,6 +2,7 @@ package mega.privacy.android.app.presentation.meeting
 
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.consumed
@@ -56,6 +57,7 @@ import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.MonitorCallEndedUseCase
 import mega.privacy.android.domain.usecase.call.RingIndividualInACallUseCase
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
+import mega.privacy.android.domain.usecase.call.SetMeetingOnboardingAudioUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
 import mega.privacy.android.domain.usecase.chat.CreateChatLinkUseCase
 import mega.privacy.android.domain.usecase.chat.IsEphemeralPlusPlusUseCase
@@ -155,6 +157,7 @@ class MeetingActivityViewModelTest {
     private val monitorCallEndedUseCase: MonitorCallEndedUseCase = mock()
     private val monitorCallAudioRouteUseCase: MonitorCallAudioRouteUseCase = mock()
     private val setCallSpeakerUseCase: SetCallSpeakerUseCase = mock()
+    private val setMeetingOnboardingAudioUseCase: SetMeetingOnboardingAudioUseCase = mock()
     private val monitorChatConnectionStateUseCase: MonitorChatConnectionStateUseCase = mock()
 
     private val enableOrDisableVideoUseCase: EnableOrDisableVideoUseCase = mock()
@@ -227,6 +230,7 @@ class MeetingActivityViewModelTest {
             setCallSpeakerUseCase,
             isMeetingPermissionsEducationShownUseCase,
             setMeetingPermissionsEducationShownUseCase,
+            setMeetingOnboardingAudioUseCase,
             savedStateHandle,
         )
         wheneverBlocking { monitorChatConnectionStateUseCase() } doReturn emptyFlow()
@@ -305,6 +309,7 @@ class MeetingActivityViewModelTest {
             megaChatApi = mock(),
             isMeetingPermissionsEducationShownUseCase = isMeetingPermissionsEducationShownUseCase,
             setMeetingPermissionsEducationShownUseCase = setMeetingPermissionsEducationShownUseCase,
+            setMeetingOnboardingAudioUseCase = setMeetingOnboardingAudioUseCase,
         )
     }
 
@@ -644,6 +649,49 @@ class MeetingActivityViewModelTest {
             initialState.copy(action = MeetingActivity.MEETING_ACTION_CREATE)
         )
     }
+
+    @Test
+    fun `test that initRTCAudioManager sets that the meeting onboarding needs audio`() = runTest {
+        initUnderTest()
+
+        underTest.initRTCAudioManager()
+
+        verify(setMeetingOnboardingAudioUseCase).invoke(true)
+    }
+
+    @Test
+    fun `test that onMeetingOnboardingClosed sets that the meeting onboarding does not need audio`() =
+        runTest {
+            initUnderTest()
+            underTest.initRTCAudioManager()
+
+            underTest.onMeetingOnboardingClosed()
+
+            verify(setMeetingOnboardingAudioUseCase).invoke(false)
+        }
+
+    @Test
+    fun `test that onCleared sets that the meeting onboarding does not need audio`() = runTest {
+        initUnderTest()
+
+        ViewModelStore().apply { put("meeting", underTest) }.clear()
+
+        verify(setMeetingOnboardingAudioUseCase).invoke(false)
+    }
+
+    @Test
+    fun `test that the meeting onboarding audio is cleared when the call reaches InProgress`() =
+        runTest {
+            stubChatCallUpdate(
+                status = ChatCallStatus.InProgress,
+                changes = listOf(ChatCallChanges.Status),
+                termCode = ChatCallTermCodeType.Invalid,
+            )
+
+            initUnderTest()
+
+            verify(setMeetingOnboardingAudioUseCase).invoke(false)
+        }
 
     private fun stubChatCallUpdate(
         status: ChatCallStatus,

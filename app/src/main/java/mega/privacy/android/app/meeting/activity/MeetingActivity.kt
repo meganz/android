@@ -827,6 +827,7 @@ class MeetingActivity : PasscodeActivity() {
      * Method to remove the RTC Audio Manager when the call has not been finally established
      */
     private fun removeRTCAudioManager() {
+        meetingViewModel.onMeetingOnboardingClosed()
         if (!meetingViewModel.isChatCreatedAndIParticipating()) {
             rtcAudioManagerGateway.removeRTCAudioManager()
         }

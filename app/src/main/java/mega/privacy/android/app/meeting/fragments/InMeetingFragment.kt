@@ -2981,6 +2981,7 @@ class InMeetingFragment : MeetingBaseFragment(), BottomFloatingPanelListener, Sn
         ).setMessage(getString(R.string.meeting_is_failed_content))
             .setCancelable(false)
             .setPositiveButton(sharedResR.string.general_ok) { _, _ ->
+                sharedModel.onMeetingOnboardingClosed()
                 rtcAudioManagerGateway.removeRTCAudioManager()
                 finishActivity()
             }.show()

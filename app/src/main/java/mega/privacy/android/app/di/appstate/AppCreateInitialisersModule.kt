@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.AnalyticsInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.ApiServerInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.appcreate.CallAudioInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CallObserverInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CameraUploadsWorkerNotificationInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.ChatApiInitialiser
@@ -59,6 +60,7 @@ internal class AppCreateInitialisersModule {
         folderApiSetupInitialiser: FolderApiSetupInitialiser,
         callObserverInitialiser: CallObserverInitialiser,
         systemCallIntegrationInitialiser: SystemCallIntegrationInitialiser,
+        callAudioInitialiser: CallAudioInitialiser,
         chatApiInitialiser: ChatApiInitialiser,
     ): List<@JvmSuppressWildcards CriticalAsyncAppCreateInitialiser> = listOf(
         sdkBootInitialiser,
@@ -66,6 +68,7 @@ internal class AppCreateInitialisersModule {
         folderApiSetupInitialiser,
         callObserverInitialiser,
         systemCallIntegrationInitialiser,
+        callAudioInitialiser,
         chatApiInitialiser,
     )
 
