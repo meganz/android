@@ -12,6 +12,7 @@ import org.mockito.Mockito.mockConstruction
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.never
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -111,5 +112,53 @@ class CallAudioModeFacadeTest {
         underTest.enterCommunicationMode()
 
         verify(audioManager).mode = AudioManager.MODE_IN_COMMUNICATION
+    }
+
+    @Test
+    fun `test that enterCommunicationMode turns off the microphone mute when the microphone is muted`() {
+        whenever(audioManager.isMicrophoneMute).thenReturn(true)
+
+        underTest.enterCommunicationMode()
+
+        verify(audioManager).isMicrophoneMute = false
+    }
+
+    @Test
+    fun `test that enterCommunicationMode does not change the microphone mute when the microphone is not muted`() {
+        whenever(audioManager.isMicrophoneMute).thenReturn(false)
+
+        underTest.enterCommunicationMode()
+
+        verify(audioManager, never()).isMicrophoneMute = any()
+    }
+
+    @Test
+    fun `test that exitCommunicationMode turns the microphone mute on again when enterCommunicationMode turned it off`() {
+        whenever(audioManager.isMicrophoneMute).thenReturn(true, false)
+        underTest.enterCommunicationMode()
+
+        underTest.exitCommunicationMode()
+
+        verify(audioManager).isMicrophoneMute = true
+    }
+
+    @Test
+    fun `test that exitCommunicationMode does not change the microphone mute when another component already muted it`() {
+        whenever(audioManager.isMicrophoneMute).thenReturn(true, true)
+        underTest.enterCommunicationMode()
+
+        underTest.exitCommunicationMode()
+
+        verify(audioManager, never()).isMicrophoneMute = true
+    }
+
+    @Test
+    fun `test that exitCommunicationMode does not mute the microphone when enterCommunicationMode did not unmute it`() {
+        whenever(audioManager.isMicrophoneMute).thenReturn(false)
+        underTest.enterCommunicationMode()
+
+        underTest.exitCommunicationMode()
+
+        verify(audioManager, never()).isMicrophoneMute = any()
     }
 }

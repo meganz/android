@@ -27,12 +27,17 @@ internal class CallAudioModeFacade @Inject constructor(
     }
 
     private var previousMode: Int? = null
+    private var isMicrophoneUnmuted = false
 
     override fun enterCommunicationMode() {
         if (previousMode != null) return
         previousMode = audioManager.mode
         audioManager.requestAudioFocus(focusRequest)
         audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        if (audioManager.isMicrophoneMute) {
+            audioManager.isMicrophoneMute = false
+            isMicrophoneUnmuted = true
+        }
     }
 
     override fun exitCommunicationMode() {
@@ -40,5 +45,9 @@ internal class CallAudioModeFacade @Inject constructor(
         previousMode = null
         audioManager.abandonAudioFocusRequest(focusRequest)
         audioManager.mode = mode
+        if (isMicrophoneUnmuted && !audioManager.isMicrophoneMute) {
+            audioManager.isMicrophoneMute = true
+        }
+        isMicrophoneUnmuted = false
     }
 }

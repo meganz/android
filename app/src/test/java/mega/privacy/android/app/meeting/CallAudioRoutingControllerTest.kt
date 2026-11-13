@@ -79,6 +79,23 @@ class CallAudioRoutingControllerTest {
     }
 
     @Test
+    fun `test that stopAndJoin returns after the routing ended`() = runTest {
+        stubRoutingUntilCancelled()
+        underTest.start(CallAudioScenario.VideoCall)
+
+        underTest.stopAndJoin()
+
+        assertThat(activeSessions).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that stopAndJoin does nothing when no routing is active`() = runTest {
+        underTest.stopAndJoin()
+
+        assertThat(activeSessions).isEqualTo(0)
+    }
+
+    @Test
     fun `test that start ends the previous routing before the new routing starts`() = runTest {
         stubRoutingUntilCancelled()
         underTest.start(CallAudioScenario.VideoCall)

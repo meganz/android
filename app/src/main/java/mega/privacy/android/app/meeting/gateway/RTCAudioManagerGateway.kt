@@ -49,4 +49,13 @@ interface RTCAudioManagerGateway {
      * @param callStatus Call status.
      */
     fun updateRTCAudioMangerTypeStatus(callStatus: Int)
+
+    /**
+     * Stops the legacy call audio and hands the call audio session and the ringback to the call
+     * audio owner for the life of the process. After this call, [createOrUpdateAudioManager],
+     * [removeRTCAudioManager], [stopSounds] and [updateRTCAudioMangerTypeStatus] do nothing,
+     * because the call audio route has no reference count and two owners end each other's session.
+     * Returns after the legacy session ended, so that the owner can start its session.
+     */
+    suspend fun handOverToCallAudioOwner()
 }

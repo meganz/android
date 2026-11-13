@@ -52,4 +52,13 @@ class CallAudioRoutingController @Inject constructor(
         routingJob?.cancel()
         routingJob = null
     }
+
+    /**
+     * Stops routing call audio like [stop], and returns after the session ended, so that another
+     * owner of the call audio can start a session that this end cannot end.
+     */
+    suspend fun stopAndJoin() {
+        val job = synchronized(this) { routingJob.also { routingJob = null } }
+        job?.cancelAndJoin()
+    }
 }
