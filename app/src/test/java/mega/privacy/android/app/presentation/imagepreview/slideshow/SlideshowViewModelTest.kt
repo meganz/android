@@ -5,19 +5,25 @@ package mega.privacy.android.app.presentation.imagepreview.slideshow
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.components.largebundle.LargeBundleHolder
 import mega.privacy.android.app.presentation.imagepreview.ImagePreviewViewModel.Companion.IMAGE_NODE_FETCHER_SOURCE
 import mega.privacy.android.app.presentation.imagepreview.ImagePreviewViewModel.Companion.PARAMS_CURRENT_IMAGE_NODE_ID_VALUE
 import mega.privacy.android.app.presentation.imagepreview.fetcher.ImageNodeFetcher
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
+import mega.privacy.android.app.presentation.imagepreview.slideshow.video.SlideshowVideoPlaybackState
+import mega.privacy.android.app.presentation.imagepreview.slideshow.video.SlideshowVideoPlayer
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
@@ -25,10 +31,12 @@ import mega.privacy.android.domain.entity.imageviewer.ImageResult
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.slideshow.SlideshowOrder
+import mega.privacy.android.domain.entity.slideshow.SlideshowSpeed
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.MonitorSlideshowOrderSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowSpeedSettingUseCase
+import mega.privacy.android.domain.usecase.MonitorSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
@@ -44,14 +52,18 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.milliseconds
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -76,6 +88,10 @@ class SlideshowViewModelTest {
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase = mock()
     private val monitorSlideshowVideosSettingUseCase: MonitorSlideshowVideosSettingUseCase = mock()
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
+    private val monitorSlideshowVideoSoundSettingUseCase: MonitorSlideshowVideoSoundSettingUseCase =
+        mock()
+    private val videoPlayer: SlideshowVideoPlayer = mock()
+    private val videoState = MutableStateFlow(SlideshowVideoPlaybackState())
 
     @BeforeEach
     fun resetHiddenNodeMocks() {
@@ -86,8 +102,16 @@ class SlideshowViewModelTest {
 
     @BeforeEach
     fun resetVideoMocks() {
-        reset(monitorSlideshowVideosSettingUseCase, getFeatureFlagValueUseCase)
+        reset(
+            monitorSlideshowVideosSettingUseCase,
+            getFeatureFlagValueUseCase,
+            monitorSlideshowVideoSoundSettingUseCase,
+            videoPlayer,
+        )
         stubVideos(isFeatureEnabled = false, videosSetting = flowOf(null))
+        videoState.value = SlideshowVideoPlaybackState()
+        whenever(videoPlayer.state) doReturn videoState
+        whenever(monitorSlideshowVideoSoundSettingUseCase()) doReturn flowOf(null)
     }
 
     private fun initViewModel() = SlideshowViewModel(
@@ -107,6 +131,8 @@ class SlideshowViewModelTest {
         monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
         monitorSlideshowVideosSettingUseCase = monitorSlideshowVideosSettingUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+        monitorSlideshowVideoSoundSettingUseCase = monitorSlideshowVideoSoundSettingUseCase,
+        videoPlayer = videoPlayer,
     )
 
     @Test
@@ -392,6 +418,433 @@ class SlideshowViewModelTest {
         assertThat(underTest.state.value.isInitialized).isTrue()
         assertThat(underTest.state.value.imageNodes).containsExactly(image)
     }
+
+    @Test
+    fun `test that advanceToPage is triggered with the next page when an image and the next slide are ready`() =
+        runTest {
+            val first = imageNode(id = 1L, modificationTime = 200L)
+            val second = imageNode(id = 2L, modificationTime = 100L)
+            stubHiddenNodeSlideshow(listOf(first, second))
+            whenever(monitorSlideshowRepeatSettingUseCase()) doReturn flowOf(true)
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            underTest.setNodeReady(NodeId(1L), true)
+            underTest.setNodeReady(NodeId(2L), true)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isEqualTo(1)
+        }
+
+    @Test
+    fun `test that advanceToPage is not triggered when the next slide is not ready`() = runTest {
+        val first = imageNode(id = 1L, modificationTime = 200L)
+        val second = imageNode(id = 2L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(first, second))
+        whenever(monitorSlideshowRepeatSettingUseCase()) doReturn flowOf(true)
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        underTest.setNodeReady(NodeId(1L), true)
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+    }
+
+    @Test
+    fun `test that advanceToPage is not triggered when the slideshow is paused`() = runTest {
+        val first = imageNode(id = 1L, modificationTime = 200L)
+        val second = imageNode(id = 2L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(first, second))
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        underTest.updateIsPlaying(false)
+        underTest.setNodeReady(NodeId(1L), true)
+        underTest.setNodeReady(NodeId(2L), true)
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+    }
+
+    @Test
+    fun `test that advanceToPage is not triggered when the slideshow is in the background`() =
+        runTest {
+            val first = imageNode(id = 1L, modificationTime = 200L)
+            val second = imageNode(id = 2L, modificationTime = 100L)
+            stubHiddenNodeSlideshow(listOf(first, second))
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            underTest.onBackground()
+            underTest.setNodeReady(NodeId(1L), true)
+            underTest.setNodeReady(NodeId(2L), true)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+        }
+
+    @Test
+    fun `test that onAdvanceConsumed consumes advanceToPage`() = runTest {
+        val first = imageNode(id = 1L, modificationTime = 200L)
+        val second = imageNode(id = 2L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(first, second))
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        underTest.setNodeReady(NodeId(1L), true)
+        underTest.setNodeReady(NodeId(2L), true)
+        advanceUntilIdle()
+
+        underTest.onAdvanceConsumed()
+
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+    }
+
+    @Test
+    fun `test that advanceToPage is not triggered for a video until it ends`() = runTest {
+        stubVideoThenImageSlideshow()
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        underTest.setNodeReady(NodeId(1L), true)
+        underTest.setNodeReady(NodeId(2L), true)
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+    }
+
+    @Test
+    fun `test that advanceToPage is triggered with the next page when a video ends`() = runTest {
+        stubVideoThenImageSlideshow()
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        videoState.value = SlideshowVideoPlaybackState(endedNodeId = NodeId(1L))
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that advanceToPage is triggered after the slideshow speed when a video fails`() =
+        runTest {
+            stubVideoThenImageSlideshow()
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            videoState.value = SlideshowVideoPlaybackState(failedNodeIds = setOf(NodeId(1L)))
+            runCurrent()
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isEqualTo(1)
+        }
+
+    @Test
+    fun `test that the slideshow pauses when the last video ends and repeat is off`() = runTest {
+        stubImageThenVideoSlideshowOnVideo()
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        videoState.value = SlideshowVideoPlaybackState(endedNodeId = NodeId(1L))
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.isPlaying).isFalse()
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+    }
+
+    @Test
+    fun `test that advanceToPage is triggered with the first page when the slideshow plays again after the last video ended`() =
+        runTest {
+            stubImageThenVideoSlideshowOnVideo()
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            videoState.value = SlideshowVideoPlaybackState(endedNodeId = NodeId(1L))
+            advanceUntilIdle()
+
+            underTest.updateIsPlaying(true)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isEqualTo(0)
+        }
+
+    @Test
+    fun `test that the player holds the video on screen and plays it when its page settles`() =
+        runTest {
+            val video = stubVideoThenImageSlideshow()
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            underTest.onPageSettled(0)
+            advanceUntilIdle()
+
+            verify(videoPlayer, atLeastOnce())
+                .setUpcoming(listOf(video), ImagePreviewFetcherSource.DEFAULT)
+            verify(videoPlayer).play(NodeId(1L))
+        }
+
+    @Test
+    fun `test that the video is not played before its page settles`() = runTest {
+        stubVideoThenImageSlideshow()
+
+        initViewModel()
+        advanceUntilIdle()
+
+        verify(videoPlayer, never()).play(any())
+    }
+
+    @Test
+    fun `test that the video is paused when the slideshow is paused`() = runTest {
+        stubVideoThenImageSlideshow()
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        underTest.onPageSettled(0)
+        advanceUntilIdle()
+        clearInvocations(videoPlayer)
+
+        underTest.updateIsPlaying(false)
+        advanceUntilIdle()
+
+        verify(videoPlayer).pause()
+        verify(videoPlayer, never()).play(any())
+    }
+
+    @Test
+    fun `test that the video is paused when the slideshow goes to the background`() = runTest {
+        stubVideoThenImageSlideshow()
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        underTest.onPageSettled(0)
+        advanceUntilIdle()
+        clearInvocations(videoPlayer)
+
+        underTest.onBackground()
+        advanceUntilIdle()
+
+        verify(videoPlayer).pause()
+    }
+
+    @Test
+    fun `test that the player prepares the next video while an image is on screen`() = runTest {
+        val image = imageNode(id = 1L, modificationTime = 200L)
+        val video = videoNode(id = 2L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(image, video))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+
+        initViewModel()
+        advanceUntilIdle()
+
+        verify(videoPlayer, atLeastOnce())
+            .setUpcoming(listOf(video), ImagePreviewFetcherSource.DEFAULT)
+        verify(videoPlayer, never()).play(any())
+    }
+
+    @Test
+    fun `test that the player sound follows the video sound setting`() = runTest {
+        stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
+        whenever(monitorSlideshowVideoSoundSettingUseCase()) doReturn flowOf(false)
+
+        initViewModel()
+        advanceUntilIdle()
+
+        verify(videoPlayer).setSoundEnabled(false)
+    }
+
+    @Test
+    fun `test that the player sound is on when the video sound setting was never set`() = runTest {
+        stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
+
+        initViewModel()
+        advanceUntilIdle()
+
+        verify(videoPlayer).setSoundEnabled(true)
+    }
+
+    @Test
+    fun `test that advanceToPage is triggered only after the slideshow speed for an image`() =
+        runTest {
+            val first = imageNode(id = 1L, modificationTime = 200L)
+            val second = imageNode(id = 2L, modificationTime = 100L)
+            stubHiddenNodeSlideshow(listOf(first, second))
+            whenever(monitorSlideshowSpeedSettingUseCase()) doReturn flowOf(SlideshowSpeed.Fast)
+            val underTest = initViewModel()
+            runCurrent()
+            underTest.setNodeReady(NodeId(1L), true)
+            underTest.setNodeReady(NodeId(2L), true)
+
+            advanceTimeBy(SlideshowSpeed.Fast.duration - 1.milliseconds)
+            runCurrent()
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+
+            advanceTimeBy(1.milliseconds)
+            runCurrent()
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isEqualTo(1)
+        }
+
+    @Test
+    fun `test that advanceToPage is triggered with the first page from the last image when repeat is on`() =
+        runTest {
+            val first = imageNode(id = 2L, modificationTime = 200L)
+            val last = imageNode(id = 1L, modificationTime = 100L)
+            stubHiddenNodeSlideshow(listOf(first, last))
+            whenever(monitorSlideshowRepeatSettingUseCase()) doReturn flowOf(true)
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            underTest.setNodeReady(NodeId(1L), true)
+            underTest.setNodeReady(NodeId(2L), true)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.currentImageNodeIndex).isEqualTo(1)
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isEqualTo(0)
+        }
+
+    @Test
+    fun `test that advanceToPage is not triggered for a slideshow with one image`() = runTest {
+        stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
+        whenever(monitorSlideshowRepeatSettingUseCase()) doReturn flowOf(true)
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        underTest.setNodeReady(NodeId(1L), true)
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+    }
+
+    @Test
+    fun `test that the image delay starts again when the slideshow returns to the foreground`() =
+        runTest {
+            val first = imageNode(id = 1L, modificationTime = 200L)
+            val second = imageNode(id = 2L, modificationTime = 100L)
+            stubHiddenNodeSlideshow(listOf(first, second))
+            whenever(monitorSlideshowSpeedSettingUseCase()) doReturn flowOf(SlideshowSpeed.Fast)
+            val underTest = initViewModel()
+            runCurrent()
+            underTest.setNodeReady(NodeId(1L), true)
+            underTest.setNodeReady(NodeId(2L), true)
+            advanceTimeBy(SlideshowSpeed.Fast.duration - 1.milliseconds)
+
+            underTest.onBackground()
+            advanceTimeBy(SlideshowSpeed.Fast.duration)
+            runCurrent()
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+
+            underTest.onForeground()
+            advanceTimeBy(SlideshowSpeed.Fast.duration - 1.milliseconds)
+            runCurrent()
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+
+            advanceTimeBy(1.milliseconds)
+            runCurrent()
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isEqualTo(1)
+        }
+
+    @Test
+    fun `test that onBackground drops an advance that the screen has not carried out`() = runTest {
+        val first = imageNode(id = 1L, modificationTime = 200L)
+        val second = imageNode(id = 2L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(first, second))
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        underTest.setNodeReady(NodeId(1L), true)
+        underTest.setNodeReady(NodeId(2L), true)
+        advanceUntilIdle()
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isEqualTo(1)
+
+        underTest.onBackground()
+
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+    }
+
+    @Test
+    fun `test that advanceToPage is not triggered again for an ended video when the next slide becomes ready`() =
+        runTest {
+            stubVideoThenImageSlideshow()
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            videoState.value = SlideshowVideoPlaybackState(endedNodeId = NodeId(1L))
+            advanceUntilIdle()
+            underTest.onAdvanceConsumed()
+
+            underTest.setNodeReady(NodeId(2L), false)
+            underTest.setNodeReady(NodeId(2L), true)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+        }
+
+    @Test
+    fun `test that a single video is replayed when it ends and repeat is on`() = runTest {
+        val video = videoNode(id = 1L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(video))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+        whenever(monitorSlideshowRepeatSettingUseCase()) doReturn flowOf(true)
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        videoState.value = SlideshowVideoPlaybackState(endedNodeId = NodeId(1L))
+        advanceUntilIdle()
+
+        verify(videoPlayer).replay(NodeId(1L))
+        assertThat(underTest.state.value.advanceToPage.triggeredPage()).isNull()
+    }
+
+    @Test
+    fun `test that the slideshow pauses when the player is paused by the system`() = runTest {
+        stubVideoThenImageSlideshow()
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        assertThat(underTest.state.value.isPlaying).isTrue()
+
+        videoState.value = SlideshowVideoPlaybackState(isPausedBySystem = true)
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.isPlaying).isFalse()
+    }
+
+    @Test
+    fun `test that a video that is not on screen is put back at its start when an image is on screen`() =
+        runTest {
+            val image = imageNode(id = 1L, modificationTime = 200L)
+            val video = videoNode(id = 2L, modificationTime = 100L)
+            stubHiddenNodeSlideshow(listOf(image, video))
+            stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+
+            initViewModel()
+            advanceUntilIdle()
+
+            verify(videoPlayer, atLeastOnce()).rewindVideoNotOnScreen(null)
+        }
+
+    @Test
+    fun `test that the video on screen is not put back at its start`() = runTest {
+        stubVideoThenImageSlideshow()
+
+        initViewModel()
+        advanceUntilIdle()
+
+        verify(videoPlayer, atLeastOnce()).rewindVideoNotOnScreen(NodeId(1L))
+    }
+
+    private fun stubVideoThenImageSlideshow(): ImageNode {
+        val video = videoNode(id = 1L, modificationTime = 200L)
+        val image = imageNode(id = 2L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(video, image))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+        return video
+    }
+
+    private fun stubImageThenVideoSlideshowOnVideo() {
+        val image = imageNode(id = 2L, modificationTime = 200L)
+        val video = videoNode(id = 1L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(image, video))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+    }
+
+    private fun StateEventWithContent<Int>.triggeredPage(): Int? =
+        (this as? StateEventWithContentTriggered<Int>)?.content
 
     private fun stubVideos(isFeatureEnabled: Boolean, videosSetting: Flow<Boolean?>) {
         whenever(monitorSlideshowVideosSettingUseCase()) doReturn videosSetting

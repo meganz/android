@@ -1,5 +1,7 @@
 package mega.privacy.android.app.presentation.imagepreview.slideshow.model
 
+import de.palm.composestateevents.StateEventWithContent
+import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.slideshow.SlideshowOrder
 import mega.privacy.android.domain.entity.slideshow.SlideshowSpeed
@@ -16,6 +18,7 @@ import mega.privacy.android.domain.entity.slideshow.SlideshowSpeed
  * @property repeat Loop play
  * @property isPlaying play or pause
  * @property includeVideos Whether [imageNodes] can contain videos as well as images
+ * @property advanceToPage Triggered with the page the slideshow should move to next
  */
 data class SlideshowState(
     val isInitialized: Boolean = false,
@@ -28,6 +31,7 @@ data class SlideshowState(
     val isPlaying: Boolean = false,
     val isSecureSlideshowTutorialShown: Boolean? = null,
     val includeVideos: Boolean = false,
+    val advanceToPage: StateEventWithContent<Int> = consumed(),
 )
 
 internal data class ImageResultStatus(

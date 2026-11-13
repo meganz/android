@@ -7,11 +7,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -32,6 +36,9 @@ import mega.privacy.android.app.presentation.imagepreview.fetcher.TimelineImageN
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenuSource
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowState
+import mega.privacy.android.app.presentation.imagepreview.slideshow.video.SlideshowVideoPlayer
+import mega.privacy.android.app.presentation.imagepreview.slideshow.video.isVideo
+import mega.privacy.android.app.presentation.imagepreview.slideshow.video.upcomingVideos
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.imageviewer.ImageResult
 import mega.privacy.android.domain.entity.node.ImageNode
@@ -42,6 +49,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.MonitorSlideshowOrderSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowSpeedSettingUseCase
+import mega.privacy.android.domain.usecase.MonitorSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
@@ -74,6 +82,8 @@ class SlideshowViewModel @Inject constructor(
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
     private val monitorSlideshowVideosSettingUseCase: MonitorSlideshowVideosSettingUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val monitorSlideshowVideoSoundSettingUseCase: MonitorSlideshowVideoSoundSettingUseCase,
+    private val videoPlayer: SlideshowVideoPlayer,
 ) : ViewModel() {
     private val imagePreviewFetcherSource: ImagePreviewFetcherSource
         get() = savedStateHandle[ImagePreviewViewModel.IMAGE_NODE_FETCHER_SOURCE]
@@ -98,11 +108,30 @@ class SlideshowViewModel @Inject constructor(
     private val _state = MutableStateFlow(SlideshowState())
     val state = _state.asStateFlow()
 
+    private val settledPage = MutableStateFlow(NO_PAGE)
+    private val isInForeground = MutableStateFlow(true)
+
+    /**
+     * Nodes whose image, or poster for a video, is loaded and can be shown.
+     */
+    private val readyNodeIds = MutableStateFlow(emptySet<NodeId>())
+
+    /**
+     * The video on the last slide at which the slideshow paused because `repeat` is off. When
+     * the user plays the slideshow again from this video, the slideshow advances to the first
+     * slide, the same as from a last image.
+     */
+    private var pausedAtEndNodeId: NodeId? = null
+
     init {
         monitorSpeedSetting()
         monitorRepeatSetting()
         monitorSlideshowSettings()
         monitorSecureSlideshowTutorialShown()
+        monitorVideoSoundSetting()
+        monitorVideoPlayback()
+        monitorVideoPausedBySystem()
+        monitorAdvance()
     }
 
     private fun monitorSecureSlideshowTutorialShown() {
@@ -345,6 +374,168 @@ class SlideshowViewModel @Inject constructor(
             }
         }.launchIn(viewModelScope)
 
+    private fun monitorVideoSoundSetting() = monitorSlideshowVideoSoundSettingUseCase()
+        .map { it ?: true }
+        .distinctUntilChanged()
+        .catch { Timber.e(it) }
+        .onEach { videoPlayer.setSoundEnabled(it) }
+        .launchIn(viewModelScope)
+
+    /**
+     * Updates the player so that it holds only the video on screen and the upcoming videos, and
+     * plays the video on screen after its page settles.
+     */
+    private fun monitorVideoPlayback() = viewModelScope.launch {
+        combine(
+            _state.map {
+                VideoPlaybackInput(
+                    nodes = it.imageNodes,
+                    index = it.currentImageNodeIndex,
+                    isPlaying = it.isPlaying,
+                    repeat = it.repeat,
+                )
+            }.distinctUntilChanged(),
+            settledPage,
+            isInForeground,
+            ::Triple,
+        ).collectLatest { (input, settledPage, isInForeground) ->
+            val current = input.nodes.getOrNull(input.index)
+            val upcoming = upcomingVideos(
+                nodes = input.nodes,
+                currentIndex = input.index,
+                // A paused slideshow keeps only the video on screen; it must not stream ahead.
+                lookahead = if (input.isPlaying) VIDEO_LOOKAHEAD_SLIDES else 0,
+                wrapAround = input.repeat,
+            )
+            videoPlayer.setUpcoming(upcoming, imagePreviewFetcherSource)
+            videoPlayer.rewindVideoNotOnScreen(current?.id?.takeIf { current.isVideo })
+
+            val shouldPlay = current != null && current.isVideo && input.isPlaying &&
+                    isInForeground && settledPage == input.index
+            if (shouldPlay) videoPlayer.play(current.id) else videoPlayer.pause()
+        }
+    }
+
+    private fun monitorAdvance() = viewModelScope.launch {
+        combine(
+            _state,
+            readyNodeIds,
+            videoPlayer.state,
+            isInForeground,
+        ) { state, readyNodeIds, video, isInForeground ->
+            val input = state.toAdvanceInput(readyNodeIds)
+            input.copy(
+                isVideoEnded = input.nodeId != null && video.endedNodeId == input.nodeId,
+                isVideoFailed = input.nodeId in video.failedNodeIds,
+                isInForeground = isInForeground,
+            )
+        }.distinctUntilChanged().collectLatest { advance(it) }
+    }
+
+    /**
+     * The player pauses itself when another app takes audio focus or the audio output is
+     * disconnected. The video then never ends, so the slideshow pauses with it and the user
+     * decides when to continue.
+     */
+    private fun monitorVideoPausedBySystem() = videoPlayer.state
+        .map { it.isPausedBySystem }
+        .distinctUntilChanged()
+        .onEach { isPausedBySystem -> if (isPausedBySystem) updateIsPlaying(false) }
+        .launchIn(viewModelScope)
+
+    private fun SlideshowState.toAdvanceInput(readyNodeIds: Set<NodeId>): AdvanceInput {
+        val node = imageNodes.getOrNull(currentImageNodeIndex)
+        val isLast = currentImageNodeIndex >= imageNodes.lastIndex
+        val nextIndex = if (isLast) 0 else currentImageNodeIndex + 1
+        val next = imageNodes.getOrNull(nextIndex)
+        val isVideo = node?.isVideo == true
+        return AdvanceInput(
+            isPlaying = isPlaying,
+            index = currentImageNodeIndex,
+            nodeId = node?.id,
+            isCurrentNodeInSync = node != null && node == currentImageNode,
+            isVideo = isVideo,
+            isLast = isLast,
+            nextIndex = nextIndex,
+            hasNext = next != null,
+            speed = speed ?: SlideshowSpeed.Normal,
+            repeat = repeat,
+            // A video does not wait for `readyNodeIds`. Both flags are always true for a video,
+            // so that a slide that finishes loading during the page transition does not change
+            // this `AdvanceInput` and trigger the same advance again.
+            isCurrentReady = isVideo || node?.id in readyNodeIds,
+            isNextReady = isVideo || next?.id in readyNodeIds,
+        )
+    }
+
+    /**
+     * An image stays on screen for the duration of the slideshow speed, after the image and the
+     * next slide are loaded. A video stays until it ends. A video that fails to play shows its
+     * poster and stays for the same duration as an image.
+     */
+    private suspend fun advance(input: AdvanceInput) {
+        val nodeId = input.nodeId ?: return
+        if (!input.isPlaying || !input.isInForeground) return
+        if (!input.isCurrentNodeInSync || !input.hasNext) return
+
+        if (input.isVideo) {
+            when {
+                input.isVideoFailed -> delay(input.speed.duration)
+                !input.isVideoEnded -> return
+            }
+            if (input.isLast && !input.repeat && pausedAtEndNodeId != nodeId) {
+                pausedAtEndNodeId = nodeId
+                updateIsPlaying(false)
+                return
+            }
+        } else {
+            if (!input.isCurrentReady || !input.isNextReady) return
+            delay(input.speed.duration)
+        }
+
+        pausedAtEndNodeId = null
+        if (input.nextIndex == input.index) {
+            if (input.isVideo) videoPlayer.replay(nodeId)
+            return
+        }
+        _state.update { it.copy(advanceToPage = triggered(input.nextIndex)) }
+    }
+
+    fun onAdvanceConsumed() {
+        _state.update { it.copy(advanceToPage = consumed()) }
+    }
+
+    /**
+     * @param page the page that the pager settled on. A video starts only after its page
+     * settles, not during the page transition.
+     */
+    fun onPageSettled(page: Int) {
+        settledPage.value = page
+    }
+
+    fun onForeground() {
+        isInForeground.value = true
+    }
+
+    /**
+     * Consumes an `advanceToPage` event that the screen has not performed yet, because the
+     * slide list or the order can change while the screen is in the background, and the page
+     * in the event would then show a different slide.
+     */
+    fun onBackground() {
+        isInForeground.value = false
+        onAdvanceConsumed()
+    }
+
+    fun setNodeReady(nodeId: NodeId, isReady: Boolean) {
+        readyNodeIds.update { if (isReady) it + nodeId else it - nodeId }
+    }
+
+    override fun onCleared() {
+        videoPlayer.release()
+        super.onCleared()
+    }
+
     fun clearImageResultCache() = clearImageResultUseCase(true)
 
     fun setCurrentImageNodeIndex(currentImageNodeIndex: Int) {
@@ -367,10 +558,38 @@ class SlideshowViewModel @Inject constructor(
     // the cross-fade effect which indicating a bug in Coil lib.
     //
     // This manual preloading is the alternative to simulate same behavior.
-    fun preloadImageNode(page: Int, callback: (NodeId, Boolean) -> Unit) = viewModelScope.launch {
+    fun preloadImageNode(page: Int) = viewModelScope.launch {
         val node = _state.value.imageNodes.getOrNull(page) ?: return@launch
         monitorImageResult(node).collect {
-            callback(node.id, it.isFullyLoaded)
+            setNodeReady(node.id, it.isFullyLoaded)
         }
     }
+
+    private data class VideoPlaybackInput(
+        val nodes: List<ImageNode>,
+        val index: Int,
+        val isPlaying: Boolean,
+        val repeat: Boolean,
+    )
+
+    private data class AdvanceInput(
+        val isPlaying: Boolean,
+        val index: Int,
+        val nodeId: NodeId?,
+        val isCurrentNodeInSync: Boolean,
+        val isVideo: Boolean,
+        val isLast: Boolean,
+        val nextIndex: Int,
+        val hasNext: Boolean,
+        val speed: SlideshowSpeed,
+        val repeat: Boolean,
+        val isCurrentReady: Boolean,
+        val isNextReady: Boolean,
+        val isVideoEnded: Boolean = false,
+        val isVideoFailed: Boolean = false,
+        val isInForeground: Boolean = true,
+    )
 }
+
+private const val NO_PAGE = -1
+private const val VIDEO_LOOKAHEAD_SLIDES = 3

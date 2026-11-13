@@ -29,7 +29,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,10 +49,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.request.ImageRequest
-import kotlinx.coroutines.delay
+import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
@@ -74,10 +74,10 @@ import mega.privacy.android.app.presentation.imagepreview.slideshow.model.ImageR
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowMenuAction.SettingOptionsMenuAction
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowMenuAction.SettingTutorialMenuAction
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowState
+import mega.privacy.android.app.presentation.imagepreview.slideshow.video.isVideo
 import mega.privacy.android.domain.entity.imageviewer.ImageResult
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.domain.entity.slideshow.SlideshowSpeed
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.shared.original.core.ui.controls.appbar.AppBarType
 import mega.privacy.android.shared.original.core.ui.controls.appbar.MegaAppBar
@@ -138,12 +138,9 @@ fun SlideshowScreen(
     val currentImageNode = viewState.currentImageNode
     currentImageNode?.let { node ->
         val zoomableStateMap = remember { mutableMapOf<NodeId, ZoomableState?>() }
-        val isNodeDownloaded = remember { mutableStateMapOf<NodeId, Boolean>() }
-        var nodeStatusDownload by remember { mutableStateOf("") }
 
         val scaffoldState = rememberScaffoldState()
         val coroutineScope = rememberCoroutineScope()
-        val speed = viewState.speed ?: SlideshowSpeed.Normal
         val repeat = viewState.repeat
         val isPlaying = viewState.isPlaying
         val pagerState = key(viewState.order, viewState.includeVideos) {
@@ -222,7 +219,7 @@ fun SlideshowScreen(
                     zoomableStateMap[node.id] = zoomState
                 },
                 onImageDownloadStatus = { node, isDownloaded ->
-                    isNodeDownloaded[node.id] = isDownloaded
+                    viewModel.setNodeReady(node.id, isDownloaded)
                 },
             )
         }
@@ -232,10 +229,7 @@ fun SlideshowScreen(
             viewState.imageNodes.getOrNull(page)?.let { node ->
                 viewModel.setCurrentImageNode(node)
                 viewModel.setCurrentImageNodeIndex(page)
-                viewModel.preloadImageNode(page + 1) { nodeId, isDownloaded ->
-                    isNodeDownloaded[nodeId] = isDownloaded
-                    nodeStatusDownload = "$nodeId-$isDownloaded"
-                }
+                viewModel.preloadImageNode(page + 1)
             }
 
             for (candidatePage in page - 1..page + 1) {
@@ -247,44 +241,39 @@ fun SlideshowScreen(
             }
         }
 
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.settledPage }.collect { viewModel.onPageSettled(it) }
+        }
+
         LaunchedEffect(pagerState.canScrollForward) {
-            // Not repeat and the last one.
-            if (!pagerState.canScrollForward && !repeat && isPlaying) {
+            // Pause the slideshow on the last slide when repeat is off. If the last slide is a
+            // video, the ViewModel pauses the slideshow after the video ends instead.
+            if (!pagerState.canScrollForward && !repeat && isPlaying && !node.isVideo) {
                 viewModel.updateIsPlaying(false)
             }
         }
 
-        LaunchedEffect(
-            isPlaying,
-            currentImageNodeIndex,
-            speed,
-            isNodeDownloaded[node.id],
-            nodeStatusDownload,
-        ) {
-            if (viewState.imageNodes.getOrNull(currentImageNodeIndex) == node) {
-                var nextIdx = if (pagerState.canScrollForward) currentImageNodeIndex + 1 else 0
-                if (nextIdx >= pagerState.pageCount) nextIdx = 0
-
-                val nextNode = viewState.imageNodes.getOrNull(nextIdx)
-                if (nextNode != null) {
-                    if (isPlaying && isNodeDownloaded[node.id] == true && isNodeDownloaded[nextNode.id] == true) {
-                        delay(speed.duration.inWholeMilliseconds)
-
-                        coroutineScope.launch {
-                            if (nextIdx == 0) {
-                                pagerState.scrollToPage(
-                                    page = 0,
-                                )
-                            }
-                            pagerState.animateScrollToPage(
-                                page = nextIdx,
-                                animationSpec = tween(1500),
-                            )
-                        }
-                    }
+        EventEffect(
+            event = viewState.advanceToPage,
+            onConsumed = viewModel::onAdvanceConsumed,
+        ) { nextIdx ->
+            coroutineScope.launch {
+                if (nextIdx == 0) {
+                    pagerState.scrollToPage(
+                        page = 0,
+                    )
                 }
+                pagerState.animateScrollToPage(
+                    page = nextIdx,
+                    animationSpec = tween(1500),
+                )
             }
         }
+    }
+
+    LifecycleStartEffect(viewModel) {
+        viewModel.onForeground()
+        onStopOrDispose { viewModel.onBackground() }
     }
 }
 
@@ -417,7 +406,9 @@ private fun SlideShowContent(
             }
 
             val (progress, isDownloaded, fullSizePath, errorImagePath) = status
-            onImageDownloadStatus(imageNode, isDownloaded)
+            LaunchedEffect(imageNode.id, isDownloaded) {
+                onImageDownloadStatus(imageNode, isDownloaded)
+            }
 
             val zoomableState = rememberZoomableState(
                 zoomSpec = ZoomSpec(maxZoomFactor = 10.0f)
