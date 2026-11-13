@@ -38,6 +38,7 @@ class SettingsHomeScreenAccessibilityTest {
                 uiState = SettingsHomeUiState(
                     myAccountItem = RowItem("Jane Doe"),
                     featureItems = persistentListOf(RowItem("Appearance"), RowItem("Security")),
+                    moreItems = persistentListOf(RowItem("About")),
                     logoutEvent = consumed(),
                 ),
                 itemContent = { item, modifier -> (item as RowItem).Row(modifier) },

@@ -31,6 +31,7 @@ class SettingsHomeScreenScreenshotTest {
                 uiState = SettingsHomeUiState(
                     myAccountItem = myAccountItem,
                     featureItems = previewFeatureItems.toImmutableList(),
+                    moreItems = previewMoreItems.toImmutableList(),
                     logoutEvent = consumed(),
                 ),
                 itemContent = previewItemContent,

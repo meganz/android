@@ -15,4 +15,13 @@ class FileManagementSettingsRowScreenshotTest {
             FileManagementSettingsRow(onClick = {})
         }
     }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SortingAndViewModeSettingsRowDefault() {
+        AndroidThemeForPreviews {
+            SortingAndViewModeSettingsRow(onClick = {})
+        }
+    }
 }

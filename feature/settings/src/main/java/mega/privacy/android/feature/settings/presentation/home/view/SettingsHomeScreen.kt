@@ -107,6 +107,20 @@ fun SettingsHomeScreen(
                 itemContent(item, Modifier.fillMaxWidth())
             }
 
+            if (uiState.moreItems.isNotEmpty()) {
+                item(key = SETTINGS_HOME_MORE_HEADER_TAG) {
+                    PrimaryHeaderListItem(
+                        modifier = Modifier.testTag(SETTINGS_HOME_MORE_HEADER_TAG),
+                        text = stringResource(sharedR.string.settings_section_more),
+                        enableClick = false,
+                    )
+                }
+            }
+
+            items(items = uiState.moreItems, key = { it.key }) { item ->
+                itemContent(item, Modifier.fillMaxWidth())
+            }
+
             item(key = SETTINGS_HOME_LOGOUT_BUTTON_TAG) {
                 MegaOutlinedButton(
                     modifier = Modifier
@@ -126,6 +140,7 @@ internal const val SETTINGS_HOME_LIST_TAG = "$SETTINGS_HOME_SCREEN_TAG:list"
 internal const val SETTINGS_HOME_MY_ACCOUNT_HEADER_TAG =
     "$SETTINGS_HOME_SCREEN_TAG:my_account_header"
 internal const val SETTINGS_HOME_FEATURES_HEADER_TAG = "$SETTINGS_HOME_SCREEN_TAG:features_header"
+internal const val SETTINGS_HOME_MORE_HEADER_TAG = "$SETTINGS_HOME_SCREEN_TAG:more_header"
 internal const val SETTINGS_HOME_LOGOUT_BUTTON_TAG = "$SETTINGS_HOME_SCREEN_TAG:logout_button"
 
 @CombinedThemePreviews
@@ -136,6 +151,7 @@ private fun SettingsHomeScreenPreview() {
             uiState = SettingsHomeUiState(
                 myAccountItem = previewMyAccountItem,
                 featureItems = previewFeatureItems.toImmutableList(),
+                moreItems = previewMoreItems.toImmutableList(),
                 logoutEvent = consumed(),
             ),
             itemContent = previewItemContent,

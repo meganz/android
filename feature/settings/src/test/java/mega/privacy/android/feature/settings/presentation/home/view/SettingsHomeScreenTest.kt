@@ -53,6 +53,7 @@ class SettingsHomeScreenTest {
     private fun initComposeRuleContent(
         myAccountItem: SettingsItem? = null,
         featureItems: List<SettingsItem> = emptyList(),
+        moreItems: List<SettingsItem> = emptyList(),
         logoutEvent: StateEventWithContent<LogoutStep> = consumed(),
     ) {
         composeRule.setContent {
@@ -60,6 +61,7 @@ class SettingsHomeScreenTest {
                 uiState = SettingsHomeUiState(
                     myAccountItem = myAccountItem,
                     featureItems = featureItems.toImmutableList(),
+                    moreItems = moreItems.toImmutableList(),
                     logoutEvent = logoutEvent,
                 ),
                 itemContent = { item, modifier -> item.Content(navigationHandler, modifier) },
@@ -144,6 +146,33 @@ class SettingsHomeScreenTest {
         initComposeRuleContent(featureItems = emptyList())
 
         composeRule.onNodeWithTag(SETTINGS_HOME_FEATURES_HEADER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the more header is displayed below the feature items and above the more items when more items are present`() {
+        initComposeRuleContent(
+            featureItems = listOf(TaggedSettingsItem("feature")),
+            moreItems = listOf(TaggedSettingsItem("about")),
+        )
+
+        val featureTop = composeRule.onNodeWithTag(itemTag("feature"))
+            .fetchSemanticsNode().boundsInRoot.top
+        val headerTop = composeRule.onNodeWithTag(SETTINGS_HOME_MORE_HEADER_TAG)
+            .assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot.top
+        composeRule.onNodeWithText(getString(sharedR.string.settings_section_more))
+            .assertIsDisplayed()
+        val moreItemTop = composeRule.onNodeWithTag(itemTag("about")).assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot.top
+
+        assertThat(listOf(featureTop, headerTop, moreItemTop)).isInStrictOrder()
+    }
+
+    @Test
+    fun `test that the more header is not displayed when more items are absent`() {
+        initComposeRuleContent(moreItems = emptyList())
+
+        composeRule.onNodeWithTag(SETTINGS_HOME_MORE_HEADER_TAG).assertDoesNotExist()
     }
 
     @Test

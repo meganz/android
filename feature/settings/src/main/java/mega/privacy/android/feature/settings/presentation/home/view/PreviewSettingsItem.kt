@@ -51,6 +51,11 @@ internal val previewFeatureItems = listOf(
     "Advanced",
 ).mapIndexed { index, title -> PreviewSettingsItem(key = title, preferredOrdinal = index) }
 
+internal val previewMoreItems = listOf(
+    "Help and feedback",
+    "About",
+).mapIndexed { index, title -> PreviewSettingsItem(key = title, preferredOrdinal = index) }
+
 internal val previewSecurityItems = listOf(
     "Passcode lock",
     "Recovery key",

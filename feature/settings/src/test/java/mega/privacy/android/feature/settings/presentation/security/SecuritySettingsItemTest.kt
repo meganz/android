@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -45,6 +46,16 @@ class SecuritySettingsItemTest {
         initComposeRuleContent()
 
         composeRule.onNodeWithText(securityTitle()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the row shows the leading icon`() {
+        initComposeRuleContent()
+
+        composeRule.onNodeWithTag(
+            "settings_$SECURITY_SETTINGS_ITEM_KEY:leading_icon",
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
     }
 
     @Test

@@ -9,6 +9,7 @@ import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
+import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.settings.SettingsItem
@@ -87,6 +88,15 @@ class SettingsHomeViewModelTest {
                 assertThat(awaitItem().myAccountItem).isNull()
             }
         }
+
+    @Test
+    fun `test that uiState contains the about item in the more items`() = runTest {
+        initUnderTest()
+
+        underTest.uiState.test {
+            assertThat(awaitItem().moreItems).containsExactly(AboutSettingsItem)
+        }
+    }
 
     @Test
     fun `test that uiState has a consumed logout event initially`() = runTest {

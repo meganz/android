@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
+import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
 import mega.privacy.android.navigation.contract.settings.MyAccountSettingsItem
@@ -40,6 +42,9 @@ class SettingsHomeViewModel @Inject constructor(
     private val featureItems = rootItems.sortedBy { it.preferredOrdinal }.toImmutableList()
     private val accountItem = myAccountItem.orElse(null)
 
+    // `:feature:settings` owns every row of the "More" section, so the rows are not a multibinding.
+    private val moreItems = persistentListOf<SettingsItem>(AboutSettingsItem)
+
     private val logoutEventChannel = Channel<StateEventWithContent<LogoutStep>>(Channel.BUFFERED)
 
     /**
@@ -56,6 +61,7 @@ class SettingsHomeViewModel @Inject constructor(
         SettingsHomeUiState(
             myAccountItem = accountItem,
             featureItems = featureItems,
+            moreItems = moreItems,
             logoutEvent = logoutEvent,
         )
 

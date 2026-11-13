@@ -5,8 +5,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import mega.privacy.android.feature.settings.presentation.about.CookieSettingsItem
+import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
+import mega.privacy.android.feature.settings.presentation.filemanagement.SortingAndViewModeSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.SecuritySettingsItem
+import mega.privacy.android.navigation.contract.settings.AboutSettings
+import mega.privacy.android.navigation.contract.settings.FileManagementSettings
 import mega.privacy.android.navigation.contract.settings.RootSettings
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 
@@ -26,4 +31,19 @@ object ContributedSettingsItemModule {
     @IntoSet
     @RootSettings
     fun provideSecuritySettingsItem(): SettingsItem = SecuritySettingsItem
+
+    @Provides
+    @IntoSet
+    @RootSettings
+    fun provideAdvancedSettingsItem(): SettingsItem = AdvancedSettingsItem
+
+    @Provides
+    @IntoSet
+    @FileManagementSettings
+    fun provideSortingAndViewModeSettingsItem(): SettingsItem = SortingAndViewModeSettingsItem
+
+    @Provides
+    @IntoSet
+    @AboutSettings
+    fun provideCookieSettingsItem(): SettingsItem = CookieSettingsItem
 }

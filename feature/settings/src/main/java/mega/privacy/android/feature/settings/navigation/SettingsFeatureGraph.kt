@@ -2,6 +2,8 @@ package mega.privacy.android.feature.settings.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import mega.privacy.android.feature.settings.presentation.about.AboutSettingsViewModel
+import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSettingsViewModel
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsViewModel
 import mega.privacy.android.feature.settings.presentation.home.settingsHomeScreen
 import mega.privacy.android.feature.settings.presentation.list.settingsItemListScreen
@@ -10,6 +12,8 @@ import mega.privacy.android.feature.settings.presentation.sortingAndViewModeSett
 import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.destination.AboutSettingsNavKey
+import mega.privacy.android.navigation.destination.AdvancedSettingsNavKey
 import mega.privacy.android.navigation.destination.FileManagementSettingsNavKey
 import mega.privacy.android.navigation.destination.SecuritySettingsNavKey
 import mega.privacy.android.shared.resources.R as sharedR
@@ -24,6 +28,14 @@ class SettingsFeatureGraph : FeatureDestination {
             )
             settingsItemListScreen<SecuritySettingsNavKey, SecuritySettingsViewModel>(
                 titleId = sharedR.string.settings_section_security,
+                navigationHandler = navigationHandler,
+            )
+            settingsItemListScreen<AdvancedSettingsNavKey, AdvancedSettingsViewModel>(
+                titleId = sharedR.string.settings_section_advanced,
+                navigationHandler = navigationHandler,
+            )
+            settingsItemListScreen<AboutSettingsNavKey, AboutSettingsViewModel>(
+                titleId = sharedR.string.settings_section_about,
                 navigationHandler = navigationHandler,
             )
             sortingAndViewModeSettingsDestination(onNavigateBack = navigationHandler::remove)
