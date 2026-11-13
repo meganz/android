@@ -78,6 +78,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -681,6 +682,10 @@ internal fun VideoPlayerScreen(
                     )
                     root.findViewById<View>(R.id.navigation_bar_bg).isVisible =
                         orientation != ORIENTATION_PORTRAIT
+
+                    // A decoder failure still leaves the video track selected, so PlayerView keeps
+                    // showing the surface, which still holds the previous item's last frame.
+                    playerComposeView.videoSurfaceView?.isInvisible = uiState.isVideoNotRendered
 
                     // While streaming is paused for over quota, show the paused controls instead
                     // of the loading indicator: buffering can never finish, and the play button
