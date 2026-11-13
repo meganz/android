@@ -19,12 +19,16 @@ import mega.privacy.android.app.presentation.imagepreview.fetcher.ImageNodeFetch
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.slideshow.SlideshowOrder
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.MonitorSlideshowOrderSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowSpeedSettingUseCase
+import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
@@ -40,8 +44,10 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -68,12 +74,20 @@ class SlideshowViewModelTest {
     private val largeBundleHolder: LargeBundleHolder = mock()
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase = mock()
+    private val monitorSlideshowVideosSettingUseCase: MonitorSlideshowVideosSettingUseCase = mock()
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
 
     @BeforeEach
     fun resetHiddenNodeMocks() {
         reset(monitorShowHiddenItemsUseCase, monitorHiddenNodesEnabledUseCase)
         whenever(monitorShowHiddenItemsUseCase()) doReturn flowOf(false)
         whenever(monitorHiddenNodesEnabledUseCase()) doReturn flowOf(false)
+    }
+
+    @BeforeEach
+    fun resetVideoMocks() {
+        reset(monitorSlideshowVideosSettingUseCase, getFeatureFlagValueUseCase)
+        stubVideos(isFeatureEnabled = false, videosSetting = flowOf(null))
     }
 
     private fun initViewModel() = SlideshowViewModel(
@@ -92,6 +106,8 @@ class SlideshowViewModelTest {
         largeBundleHolder = largeBundleHolder,
         monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
         monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
+        monitorSlideshowVideosSettingUseCase = monitorSlideshowVideosSettingUseCase,
+        getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
     )
 
     @Test
@@ -248,6 +264,160 @@ class SlideshowViewModelTest {
 
             assertThat(underTest.state.value.imageNodes).containsExactly(firstNode)
         }
+
+    @Test
+    fun `test that videos are excluded when the feature flag is off`() = runTest {
+        val image = imageNode(id = 1L, modificationTime = 100L)
+        val video = videoNode(id = 2L, modificationTime = 200L)
+        stubHiddenNodeSlideshow(listOf(image, video))
+        stubVideos(isFeatureEnabled = false, videosSetting = flowOf(true))
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.imageNodes).containsExactly(image)
+        assertThat(underTest.state.value.includeVideos).isFalse()
+    }
+
+    @Test
+    fun `test that videos are excluded when the videos setting was never set`() = runTest {
+        val image = imageNode(id = 1L, modificationTime = 100L)
+        val video = videoNode(id = 2L, modificationTime = 200L)
+        stubHiddenNodeSlideshow(listOf(image, video))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(null))
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.imageNodes).containsExactly(image)
+        assertThat(underTest.state.value.includeVideos).isFalse()
+    }
+
+    @Test
+    fun `test that videos are included when the feature flag and the videos setting are on`() =
+        runTest {
+            val image = imageNode(id = 1L, modificationTime = 100L)
+            val video = videoNode(id = 2L, modificationTime = 200L)
+            stubHiddenNodeSlideshow(listOf(image, video))
+            stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.imageNodes).containsExactly(image, video)
+            assertThat(underTest.state.value.includeVideos).isTrue()
+        }
+
+    @Test
+    fun `test that unsupported videos are excluded when videos are included`() = runTest {
+        val supported = videoNode(id = 1L, modificationTime = 100L)
+        val unsupported = videoNode(id = 2L, modificationTime = 200L, isSupported = false)
+        stubHiddenNodeSlideshow(listOf(supported, unsupported))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.imageNodes).containsExactly(supported)
+    }
+
+    @Test
+    fun `test that hidden videos are excluded when videos are included`() = runTest {
+        val visibleVideo = videoNode(id = 1L, modificationTime = 100L)
+        val hiddenVideo = videoNode(id = 2L, modificationTime = 200L, isMarkedSensitive = true)
+        stubHiddenNodeSlideshow(listOf(visibleVideo, hiddenVideo))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+        whenever(monitorHiddenNodesEnabledUseCase()) doReturn flowOf(true)
+        whenever(monitorShowHiddenItemsUseCase()) doReturn flowOf(false)
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.imageNodes).containsExactly(visibleVideo)
+    }
+
+    @Test
+    fun `test that the list is rebuilt when the videos setting changes while the slideshow plays`() =
+        runTest {
+            val image = imageNode(id = 1L, modificationTime = 100L)
+            val video = videoNode(id = 2L, modificationTime = 200L)
+            stubHiddenNodeSlideshow(listOf(image, video))
+            val videosSetting = MutableStateFlow<Boolean?>(false)
+            stubVideos(isFeatureEnabled = true, videosSetting = videosSetting)
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            assertThat(underTest.state.value.imageNodes).containsExactly(image)
+
+            videosSetting.value = true
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.imageNodes).containsExactly(image, video)
+            assertThat(underTest.state.value.includeVideos).isTrue()
+        }
+
+    @Test
+    fun `test that the current node moves to a remaining image when videos are turned off on a video`() =
+        runTest {
+            val image = imageNode(id = 1L, modificationTime = 200L)
+            val video = videoNode(id = 2L, modificationTime = 100L)
+            stubHiddenNodeSlideshow(listOf(image, video))
+            whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE)).thenReturn(2L)
+            val videosSetting = MutableStateFlow<Boolean?>(true)
+            stubVideos(isFeatureEnabled = true, videosSetting = videosSetting)
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            assertThat(underTest.state.value.currentImageNode).isEqualTo(video)
+
+            videosSetting.value = false
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.imageNodes).containsExactly(image)
+            assertThat(underTest.state.value.currentImageNode).isEqualTo(image)
+        }
+
+    @Test
+    fun `test that videos are excluded when reading the feature flag fails`() = runTest {
+        val image = imageNode(id = 1L, modificationTime = 100L)
+        val video = videoNode(id = 2L, modificationTime = 200L)
+        stubHiddenNodeSlideshow(listOf(image, video))
+        whenever(monitorSlideshowVideosSettingUseCase()) doReturn flowOf(true)
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.SlideshowVideoPlayback) } doThrow RuntimeException()
+        }
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.isInitialized).isTrue()
+        assertThat(underTest.state.value.imageNodes).containsExactly(image)
+    }
+
+    private fun stubVideos(isFeatureEnabled: Boolean, videosSetting: Flow<Boolean?>) {
+        whenever(monitorSlideshowVideosSettingUseCase()) doReturn videosSetting
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.SlideshowVideoPlayback) } doReturn isFeatureEnabled
+        }
+    }
+
+    private fun videoNode(
+        id: Long,
+        modificationTime: Long,
+        isSupported: Boolean = true,
+        isMarkedSensitive: Boolean = false,
+    ): ImageNode {
+        val videoType = mock<VideoFileTypeInfo> {
+            on { this.isSupported } doReturn isSupported
+        }
+        return mock {
+            on { this.id } doReturn NodeId(id)
+            on { type } doReturn videoType
+            on { hasThumbnail } doReturn true
+            on { this.modificationTime } doReturn modificationTime
+            on { this.isMarkedSensitive } doReturn isMarkedSensitive
+        }
+    }
 
     private fun stubHiddenNodeSlideshow(imageNodes: List<ImageNode>) =
         stubHiddenNodeSlideshow(flowOf(imageNodes))

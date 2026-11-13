@@ -15,6 +15,7 @@ import mega.privacy.android.domain.entity.slideshow.SlideshowSpeed
  * @property speed Slideshow speed
  * @property repeat Loop play
  * @property isPlaying play or pause
+ * @property includeVideos Whether [imageNodes] can contain videos as well as images
  */
 data class SlideshowState(
     val isInitialized: Boolean = false,
@@ -26,6 +27,7 @@ data class SlideshowState(
     val repeat: Boolean = false,
     val isPlaying: Boolean = false,
     val isSecureSlideshowTutorialShown: Boolean? = null,
+    val includeVideos: Boolean = false,
 )
 
 internal data class ImageResultStatus(

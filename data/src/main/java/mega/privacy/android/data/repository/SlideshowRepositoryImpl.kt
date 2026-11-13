@@ -30,6 +30,18 @@ internal class SlideshowRepositoryImpl @Inject constructor(
     override suspend fun saveRepeatSetting(isRepeat: Boolean) =
         slideshowPreferencesGateway.saveRepeatSetting(megaApiGateway.myUserHandle, isRepeat)
 
+    override fun monitorVideosSetting(): Flow<Boolean?> =
+        slideshowPreferencesGateway.monitorVideosSetting(megaApiGateway.myUserHandle)
+
+    override suspend fun saveVideosSetting(isEnabled: Boolean) =
+        slideshowPreferencesGateway.saveVideosSetting(megaApiGateway.myUserHandle, isEnabled)
+
+    override fun monitorVideoSoundSetting(): Flow<Boolean?> =
+        slideshowPreferencesGateway.monitorVideoSoundSetting(megaApiGateway.myUserHandle)
+
+    override suspend fun saveVideoSoundSetting(isEnabled: Boolean) =
+        slideshowPreferencesGateway.saveVideoSoundSetting(megaApiGateway.myUserHandle, isEnabled)
+
     override fun monitorSecureSlideshowTutorialShown() =
         slideshowPreferencesGateway.monitorSecureSlideshowTutorialShown()
 

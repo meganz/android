@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Divider
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.RadioButton
@@ -21,22 +23,22 @@ import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowSettingViewModel
+import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowSettingViewState
 import mega.privacy.android.domain.entity.slideshow.SlideshowOrder
 import mega.privacy.android.domain.entity.slideshow.SlideshowSpeed
 import mega.privacy.android.legacy.core.ui.controls.controlssliders.LabelledSwitch
@@ -70,6 +72,27 @@ fun SlideshowSettingsView(
     topPadding: Dp = 100.dp,
 ) {
     val state by slideshowSettingViewModel.state.collectAsStateWithLifecycle()
+    SlideshowSettingsContent(
+        state = state,
+        onSpeedSelected = slideshowSettingViewModel::saveSpeedSetting,
+        onOrderSelected = slideshowSettingViewModel::saveOrderSetting,
+        onRepeatChanged = slideshowSettingViewModel::saveRepeatSetting,
+        onVideosChanged = slideshowSettingViewModel::saveVideosSetting,
+        onVideoSoundChanged = slideshowSettingViewModel::saveVideoSoundSetting,
+        topPadding = topPadding,
+    )
+}
+
+@Composable
+internal fun SlideshowSettingsContent(
+    state: SlideshowSettingViewState,
+    onSpeedSelected: (SlideshowSpeed) -> Unit,
+    onOrderSelected: (SlideshowOrder) -> Unit,
+    onRepeatChanged: (Boolean) -> Unit,
+    onVideosChanged: (Boolean) -> Unit,
+    onVideoSoundChanged: (Boolean) -> Unit,
+    topPadding: Dp = 100.dp,
+) {
     val isLight = MaterialTheme.colors.isLight
     val settingsTitleFontSize = 16.sp
     val settingsSubtitleFontSize = 14.sp
@@ -83,6 +106,7 @@ fun SlideshowSettingsView(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(top = topPadding)
     ) {
         Column(
@@ -139,7 +163,7 @@ fun SlideshowSettingsView(
                 checked = state.repeat,
                 onCheckChanged = {
                     slideshowRepeatAnalytics(!state.repeat)
-                    slideshowSettingViewModel.saveRepeatSetting(!state.repeat)
+                    onRepeatChanged(!state.repeat)
                 },
                 modifier = Modifier
                     .fillMaxWidth(),
@@ -148,6 +172,48 @@ fun SlideshowSettingsView(
 
         Divider(color = settingsDividerColour, thickness = 1.dp)
 
+        if (state.isVideoPlaybackFeatureEnabled) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag(SLIDESHOW_SETTINGS_VIDEOS_TAG),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LabelledSwitch(
+                    label = stringResource(sharedR.string.media_videos_tab_title),
+                    checked = state.videos,
+                    onCheckChanged = { onVideosChanged(!state.videos) },
+                    modifier = Modifier
+                        .fillMaxWidth(),
+                )
+            }
+
+            Divider(color = settingsDividerColour, thickness = 1.dp)
+
+            if (state.videos) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .testTag(SLIDESHOW_SETTINGS_VIDEO_SOUND_TAG),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LabelledSwitch(
+                        label = VIDEO_SOUND_LABEL,
+                        checked = state.videoSound,
+                        onCheckChanged = { onVideoSoundChanged(!state.videoSound) },
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                    )
+                }
+
+                Divider(color = settingsDividerColour, thickness = 1.dp)
+            }
+        }
+
         if (openSpeedDialog) {
             SlideshowSpeedDialog(
                 onDialogDismissed = { openSpeedDialog = false },
@@ -155,7 +221,7 @@ fun SlideshowSettingsView(
                 selectedOption = state.speed ?: SlideshowSpeed.Normal,
             ) {
                 slideshowSpeedAnalytics(it)
-                slideshowSettingViewModel.saveSpeedSetting(it)
+                onSpeedSelected(it)
             }
         }
 
@@ -166,7 +232,7 @@ fun SlideshowSettingsView(
                 selectedOption = state.order ?: SlideshowOrder.Shuffle,
             ) {
                 slideshowOrderAnalytics(it)
-                slideshowSettingViewModel.saveOrderSetting(it)
+                onOrderSelected(it)
             }
         }
     }
@@ -316,12 +382,21 @@ private fun SlideshowSpeed.displayName(): String = when (this) {
 @Preview
 @Composable
 fun PreviewSlideshowSettingsView() {
-    var selectedSpeed by remember { mutableStateOf("Normal (4s)") }
-    var selectedOrder by remember { mutableStateOf("Shuffle") }
-    var repeat by remember { mutableStateOf(false) }
     OriginalTheme(isSystemInDarkTheme()) {
         Scaffold {
-            SlideshowSettingsView(hiltViewModel())
+            SlideshowSettingsContent(
+                state = SlideshowSettingViewState(
+                    order = SlideshowOrder.Shuffle,
+                    speed = SlideshowSpeed.Normal,
+                    videos = true,
+                    isVideoPlaybackFeatureEnabled = true,
+                ),
+                onSpeedSelected = {},
+                onOrderSelected = {},
+                onRepeatChanged = {},
+                onVideosChanged = {},
+                onVideoSoundChanged = {},
+            )
         }
     }
 }
@@ -362,3 +437,9 @@ private fun slideshowRepeatAnalytics(repeat: Boolean) {
     if (repeat) Analytics.tracker.trackEvent(SlideshowSettingRepeatOnButtonEvent)
     else Analytics.tracker.trackEvent(SlideshowSettingRepeatOffButtonEvent)
 }
+
+internal const val SLIDESHOW_SETTINGS_VIDEOS_TAG = "slideshow_settings:videos"
+internal const val SLIDESHOW_SETTINGS_VIDEO_SOUND_TAG = "slideshow_settings:video_sound"
+
+// TODO Replace with a string resource once the product team confirms the label
+internal const val VIDEO_SOUND_LABEL = "Video sound"

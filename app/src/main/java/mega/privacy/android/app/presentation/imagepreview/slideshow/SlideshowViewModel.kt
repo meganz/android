@@ -38,9 +38,12 @@ import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.slideshow.SlideshowOrder
 import mega.privacy.android.domain.entity.slideshow.SlideshowSpeed
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.MonitorSlideshowOrderSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowSpeedSettingUseCase
+import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
@@ -71,6 +74,8 @@ class SlideshowViewModel @Inject constructor(
     private val largeBundleHolder: LargeBundleHolder,
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
     private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
+    private val monitorSlideshowVideosSettingUseCase: MonitorSlideshowVideosSettingUseCase,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
 ) : ViewModel() {
     private val imagePreviewFetcherSource: ImagePreviewFetcherSource
         get() = savedStateHandle[ImagePreviewViewModel.IMAGE_NODE_FETCHER_SOURCE]
@@ -134,11 +139,12 @@ class SlideshowViewModel @Inject constructor(
         combine(
             monitorSortedImageNodes(params, orderFlow),
             monitorHideSensitiveNodes(),
-            ::Pair,
-        ).onEach { (sortedImageNodes, hideSensitiveNodes) ->
+            monitorIncludeVideos(),
+            ::Triple,
+        ).onEach { (sortedImageNodes, hideSensitiveNodes, includeVideos) ->
             val (settingOrder, imageNodes) = sortedImageNodes
             val sortedItems = imageNodes.filter {
-                it.type !is VideoFileTypeInfo && (it.hasThumbnail || it.hasPreview) &&
+                it.isAllowedType(includeVideos) && (it.hasThumbnail || it.hasPreview) &&
                         !(hideSensitiveNodes && (it.isMarkedSensitive || it.isSensitiveInherited))
             }.distinctBy { it.id }
 
@@ -164,10 +170,36 @@ class SlideshowViewModel @Inject constructor(
                     isPlaying = isPlaying,
                     currentImageNode = currentImageNode,
                     currentImageNodeIndex = if (settingOrder == SlideshowOrder.Shuffle) 0 else currentImageNodeIndex,
+                    includeVideos = includeVideos,
                 )
             }
         }.launchIn(viewModelScope)
     }
+
+    private fun ImageNode.isAllowedType(includeVideos: Boolean): Boolean {
+        val videoType = type as? VideoFileTypeInfo ?: return true
+        return includeVideos && videoType.isSupported
+    }
+
+    /**
+     * Emits true only when the `ApiFeatures.SlideshowVideoPlayback` feature flag is on and the
+     * videos setting is on. A videos setting that the user never set counts as off, so the
+     * slideshow shows only images until the user turns the videos setting on.
+     */
+    private fun monitorIncludeVideos(): Flow<Boolean> = monitorSlideshowVideosSettingUseCase()
+        .map { it ?: false }
+        .distinctUntilChanged()
+        // Read the videos setting first, so that a user who never turned the videos setting on
+        // does not wait for the feature flag before the first slide shows.
+        .map { isSettingOn -> isSettingOn && isVideoPlaybackFeatureEnabled() }
+        .catch {
+            Timber.e(it)
+            emit(false)
+        }.distinctUntilChanged()
+
+    private suspend fun isVideoPlaybackFeatureEnabled(): Boolean = runCatching {
+        getFeatureFlagValueUseCase(ApiFeatures.SlideshowVideoPlayback)
+    }.onFailure { Timber.e(it) }.getOrDefault(false)
 
     /**
      * Applies the same hidden node rule as the image viewer, so that the slideshow does not show

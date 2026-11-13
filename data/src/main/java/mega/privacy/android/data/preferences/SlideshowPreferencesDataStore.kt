@@ -40,6 +40,8 @@ internal class SlideshowPreferencesDataStore @Inject constructor(
         private const val speedPreferenceKeyString = "SLIDESHOW_SPEED"
         private const val orderPreferenceKeyString = "SLIDESHOW_ORDER"
         private const val repeatPreferenceKeyString = "SLIDESHOW_REPEAT"
+        private const val videosPreferenceKeyString = "SLIDESHOW_VIDEOS"
+        private const val videoSoundPreferenceKeyString = "SLIDESHOW_VIDEO_SOUND"
         private const val secureTutorialPreferenceKeyString = "SLIDESHOW_SECURE_TUTORIAL"
     }
 
@@ -90,6 +92,34 @@ internal class SlideshowPreferencesDataStore @Inject constructor(
                 booleanPreferencesKey(userHandle.toString() + repeatPreferenceKeyString)
             context.dataStore.edit {
                 it[repeatPreferenceKey] = isRepeat
+            }
+        }
+    }
+
+    override fun monitorVideosSetting(userHandle: Long): Flow<Boolean?> =
+        context.dataStore.data.map { prefs ->
+            prefs[booleanPreferencesKey(userHandle.toString() + videosPreferenceKeyString)]
+        }.flowOn(ioDispatcher)
+
+    override suspend fun saveVideosSetting(userHandle: Long, isEnabled: Boolean) {
+        withContext(ioDispatcher) {
+            context.dataStore.edit {
+                it[booleanPreferencesKey(userHandle.toString() + videosPreferenceKeyString)] =
+                    isEnabled
+            }
+        }
+    }
+
+    override fun monitorVideoSoundSetting(userHandle: Long): Flow<Boolean?> =
+        context.dataStore.data.map { prefs ->
+            prefs[booleanPreferencesKey(userHandle.toString() + videoSoundPreferenceKeyString)]
+        }.flowOn(ioDispatcher)
+
+    override suspend fun saveVideoSoundSetting(userHandle: Long, isEnabled: Boolean) {
+        withContext(ioDispatcher) {
+            context.dataStore.edit {
+                it[booleanPreferencesKey(userHandle.toString() + videoSoundPreferenceKeyString)] =
+                    isEnabled
             }
         }
     }

@@ -146,7 +146,7 @@ fun SlideshowScreen(
         val speed = viewState.speed ?: SlideshowSpeed.Normal
         val repeat = viewState.repeat
         val isPlaying = viewState.isPlaying
-        val pagerState = key(viewState.order) {
+        val pagerState = key(viewState.order, viewState.includeVideos) {
             rememberPagerState(
                 initialPage = currentImageNodeIndex,
                 initialPageOffsetFraction = 0f,

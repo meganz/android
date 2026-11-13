@@ -42,6 +42,28 @@ interface SlideshowRepository {
     suspend fun saveRepeatSetting(isRepeat: Boolean)
 
     /**
+     * Monitor from local preference whether the slideshow includes videos
+     * @return flow of the latest videos setting, null when the user never set it
+     */
+    fun monitorVideosSetting(): Flow<Boolean?>
+
+    /**
+     * Save into local preference whether the slideshow includes videos
+     */
+    suspend fun saveVideosSetting(isEnabled: Boolean)
+
+    /**
+     * Monitor from local preference whether slideshow videos play with sound
+     * @return flow of the latest video sound setting, null when the user never set it
+     */
+    fun monitorVideoSoundSetting(): Flow<Boolean?>
+
+    /**
+     * Save into local preference whether slideshow videos play with sound
+     */
+    suspend fun saveVideoSoundSetting(isEnabled: Boolean)
+
+    /**
      * Monitor in local preference if the secure slideshow mode tutorial has been shown
      */
     fun monitorSecureSlideshowTutorialShown(): Flow<Boolean>

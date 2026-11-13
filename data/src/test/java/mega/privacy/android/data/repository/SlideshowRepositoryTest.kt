@@ -13,6 +13,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -76,6 +77,43 @@ class SlideshowRepositoryTest {
             assertEquals(actualSetting, expectedSetting)
             awaitComplete()
         }
+    }
+
+    @Test
+    fun `test that monitorVideosSetting emits the gateway value for the current user`() = runTest {
+        whenever(slideshowPreferencesGateway.monitorVideosSetting(1234L))
+            .thenReturn(flowOf(true))
+
+        underTest.monitorVideosSetting().test {
+            assertEquals(true, awaitItem())
+            awaitComplete()
+        }
+    }
+
+    @Test
+    fun `test that saveVideosSetting saves the value for the current user`() = runTest {
+        underTest.saveVideosSetting(true)
+
+        verify(slideshowPreferencesGateway).saveVideosSetting(1234L, true)
+    }
+
+    @Test
+    fun `test that monitorVideoSoundSetting emits the gateway value for the current user`() =
+        runTest {
+            whenever(slideshowPreferencesGateway.monitorVideoSoundSetting(1234L))
+                .thenReturn(flowOf(false))
+
+            underTest.monitorVideoSoundSetting().test {
+                assertEquals(false, awaitItem())
+                awaitComplete()
+            }
+        }
+
+    @Test
+    fun `test that saveVideoSoundSetting saves the value for the current user`() = runTest {
+        underTest.saveVideoSoundSetting(false)
+
+        verify(slideshowPreferencesGateway).saveVideoSoundSetting(1234L, false)
     }
 
     @Test
