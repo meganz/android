@@ -111,6 +111,7 @@ import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocu
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpan
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanAdjuster
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanStyle
+import mega.privacy.android.feature.texteditor.components.rtf.RtfPreview
 import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
 import mega.privacy.android.feature.texteditor.presentation.model.MarkdownEditMode
@@ -576,14 +577,15 @@ fun TextEditorScreen(
                     showRtfPreview -> {
                         val rtfDocument = rtfFormat?.document
                         if (rtfDocument != null) {
-                            RtfPreviewContent(
+                            RtfPreview(
                                 document = rtfDocument,
                                 lazyListState = rtfListState,
+                                onLinkClick = { url -> openContentLink(context, megaNavigator, url) },
+                                imagePlaceholder = RtfImageNotSupported,
+                                modifier = Modifier.fillMaxSize(),
                                 restoreLine = uiState.restorePreviewLine,
                                 onRestoreConsumed = viewModel::consumeRestorePreviewLine,
                                 onTopLine = viewModel::updateTopLine,
-                                onLinkClick = { url -> openContentLink(context, megaNavigator, url) },
-                                modifier = Modifier.fillMaxSize(),
                             )
                         } else {
                             DelayedLoadingIndicator()

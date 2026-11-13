@@ -508,11 +508,42 @@ class RtfParserTest {
     }
 
     @Test
-    fun `test that feed records skipped objects and shapes once`() {
-        val document = document("{\\object\\objemb{\\*\\objdata 0105}{\\result x}}{\\shp{\\*\\shpinst y}}a\\par")
+    fun `test that feed shows the result of an embedded object`() {
+        val document = document("{\\object\\objemb{\\*\\objdata 0105}{\\result x}}a\\par")
 
+        assertThat(document.texts()).containsExactly("xa")
+    }
+
+    @Test
+    fun `test that feed gives a picture without data for an embedded object without a result`() {
+        val document = document("{\\object\\objemb{\\*\\objdata 0105}}a\\par")
+
+        assertThat((document.blocks[0] as RtfBlock.Image).data).isNull()
         assertThat(document.texts()).containsExactly("a")
-        assertThat(document.diagnostics).containsExactly(RtfDiagnostic.SkippedObject)
+        assertThat(document.diagnostics).isEmpty()
+    }
+
+    @Test
+    fun `test that feed shows the picture of a shape once`() {
+        val document = document(
+            "{\\shp{\\*\\shpinst\\shpleft0{\\sp{\\sn pib}{\\sv {\\pict\\pngblip 8950}}}}" +
+                    "{\\shprslt{\\pict\\pngblip 8950}}}a\\par",
+        )
+
+        val pictures = document.blocks.filterIsInstance<RtfBlock.Image>()
+        assertThat(pictures.single().data?.bytes?.toList()).containsExactly(0x89.toByte(), 0x50.toByte()).inOrder()
+        assertThat(document.texts()).containsExactly("a")
+    }
+
+    @Test
+    fun `test that feed shows the text of a text box and leaves out a shape without content`() {
+        val document = document(
+            "{\\shp{\\*\\shpinst{\\sp{\\sn shapeType}{\\sv 1}}}}" +
+                    "{\\shp{\\*\\shpinst{\\sp{\\sn shapeType}{\\sv 202}}{\\shptxt Box\\par}}}a\\par",
+        )
+
+        assertThat(document.texts()).containsExactly("Box", "a").inOrder()
+        assertThat(document.diagnostics).isEmpty()
     }
 
     @Test

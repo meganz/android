@@ -152,9 +152,6 @@ sealed interface RtfDiagnostic {
      */
     data class UnsupportedImage(val format: String) : RtfDiagnostic
 
-    /** An embedded object or a drawing shape was left out. */
-    data object SkippedObject : RtfDiagnostic
-
     /** The text ended inside a group, so the end of the document is missing. */
     data object Truncated : RtfDiagnostic
 

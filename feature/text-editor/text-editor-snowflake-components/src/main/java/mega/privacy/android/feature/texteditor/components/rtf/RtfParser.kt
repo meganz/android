@@ -14,8 +14,9 @@ import java.nio.charset.Charset
  * [isNotRtf] becomes true and the result has no blocks.
  *
  * A table inside a table cell is not kept as a table: its text is part of the outer cell. A
- * picture that is not PNG or JPEG gives a block without data, and embedded objects and drawing
- * shapes are left out; both are recorded in [RtfDocument.diagnostics].
+ * picture that is not PNG or JPEG gives a block without data. An embedded object gives the
+ * content of its `\result`, or a picture block without data when it has none. A drawing shape
+ * gives its picture and the text of its text box; a shape that has neither is left out.
  *
  * Not thread-safe: feed from one coroutine at a time.
  */
@@ -58,6 +59,7 @@ class RtfParser {
     private var pictureScaleX = 100
     private var pictureScaleY = 100
     private var pictureLine = 0
+    private var objectHasContent = false
 
     /** Right edges of the columns of the row in progress, in twips, from `\cellxN`. */
     private val cellEdges = ArrayList<Int>()
@@ -213,6 +215,8 @@ class RtfParser {
                         fontTableWord(name, parameter)
 
                 Destination.ColorTable -> colorTableWord(name, parameter)
+                Destination.Object -> objectWord(state, name)
+                Destination.Shape -> shapeWord(state, name)
                 else -> unicodeWord(state, name, parameter, hasParameter) ||
                         bodyWord(state, name, parameter, hasParameter)
             }
@@ -288,6 +292,7 @@ class RtfParser {
             }
 
             Destination.Picture -> endPicture()
+            Destination.Object -> if (!objectHasContent) addPicture(data = null, widthTwips = 0, heightTwips = 0, line)
 
             Destination.FontTable -> {
                 commitFont()
@@ -485,23 +490,14 @@ class RtfParser {
                 state.destination = if (state.field == null) Destination.Skip else Destination.FieldInstruction
 
             "fldrslt" -> state.chars = chars.copy(link = hyperlinkUrl(state.field))
-            "pict" -> {
-                pictureFormat = null
-                pictureByteCount = 0
-                pictureHighNibble = -1
-                pictureUnreadable = false
-                pictureWidthTwips = 0
-                pictureHeightTwips = 0
-                pictureScaleX = 100
-                pictureScaleY = 100
-                pictureLine = line
-                state.destination = Destination.Picture
+            "pict" -> startPicture(state)
+            "object" -> {
+                objectHasContent = false
+                state.destination = Destination.Object
             }
 
-            "object", "shp", "shpgrp", "do" -> {
-                diagnostics += RtfDiagnostic.SkippedObject
-                state.destination = Destination.Skip
-            }
+            "shp", "shpgrp" -> state.destination = Destination.Shape
+            "do" -> state.destination = Destination.Skip
 
             "upr" -> {
                 state.outerDestination = state.destination
@@ -514,6 +510,40 @@ class RtfParser {
                 name in SKIPPED_DESTINATIONS -> state.destination = Destination.Skip
                 else -> return false
             }
+        }
+        return true
+    }
+
+    private fun startPicture(state: GroupState) {
+        pictureFormat = null
+        pictureByteCount = 0
+        pictureHighNibble = -1
+        pictureUnreadable = false
+        pictureWidthTwips = 0
+        pictureHeightTwips = 0
+        pictureScaleX = 100
+        pictureScaleY = 100
+        pictureLine = line
+        state.destination = Destination.Picture
+    }
+
+    /** An embedded object shows its `\result`, which is what the writer drew in its place. */
+    private fun objectWord(state: GroupState, name: String): Boolean {
+        if (name == "result") state.destination = Destination.Body
+        return name == "result"
+    }
+
+    /**
+     * A drawing shape shows its picture (the `pib` property) and the text of its text box.
+     * `\shprslt` repeats the shape for a reader that does not know shapes, so it is skipped.
+     */
+    private fun shapeWord(state: GroupState, name: String): Boolean {
+        when (name) {
+            "shpinst" -> Unit
+            "pict" -> startPicture(state)
+            "shptxt" -> state.destination = Destination.Body
+            "shprslt" -> state.destination = Destination.Skip
+            else -> return false
         }
         return true
     }
@@ -602,6 +632,7 @@ class RtfParser {
             runStyle = state.chars
         }
         if (paragraphLine < 0) paragraphLine = line
+        objectHasContent = true
         if (state.caps) {
             for (index in start until end) runText.append(source[index].uppercaseChar())
         } else {
@@ -721,18 +752,23 @@ class RtfParser {
         val format = pictureFormat ?: UNKNOWN_PICTURE_FORMAT
         val isShown = format in SHOWN_PICTURE_FORMATS && !pictureUnreadable && pictureByteCount > 0
         if (!isShown) diagnostics += RtfDiagnostic.UnsupportedImage(format)
-        val state = state
-        if (state.destination != Destination.Body) return
-        if (hasParagraphContent) endParagraph(state)
-        val picture = RtfBlock.Image(
+        addPicture(
             data = if (isShown) RtfImageData(pictureBytes.copyOf(pictureByteCount)) else null,
             widthTwips = scaled(pictureWidthTwips, pictureScaleX),
             heightTwips = scaled(pictureHeightTwips, pictureScaleY),
             sourceLine = pictureLine,
         )
         pictureByteCount = 0
+    }
+
+    /** Adds a picture to the group that holds it, when that group shows its content. */
+    private fun addPicture(data: RtfImageData?, widthTwips: Int, heightTwips: Int, sourceLine: Int) {
+        val state = state
+        if (state.destination != Destination.Body && state.destination != Destination.Shape) return
+        if (hasParagraphContent) endParagraph(state)
+        objectHasContent = true
         pictureInParagraph = true
-        addBlock(picture, state.inTable)
+        addBlock(RtfBlock.Image(data, widthTwips, heightTwips, sourceLine), state.inTable)
     }
 
     private fun scaled(twips: Int, percent: Int): Int =
@@ -787,6 +823,12 @@ class RtfParser {
 
         /** Inside `\upr`: everything is skipped up to `\ud`, which holds the Unicode version. */
         Unicode(false),
+
+        /** Inside `\object`: only its `\result` is read. */
+        Object(false),
+
+        /** Inside `\shp`: only its picture and the text of its text box are read. */
+        Shape(false),
         Skip(false),
     }
 
