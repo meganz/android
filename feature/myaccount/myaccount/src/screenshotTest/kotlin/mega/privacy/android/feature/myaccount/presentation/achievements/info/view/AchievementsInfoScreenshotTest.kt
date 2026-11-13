@@ -1,12 +1,11 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.info.view
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.domain.entity.achievement.AchievementType
 import mega.privacy.android.feature.myaccount.presentation.achievements.info.model.AchievementsInfoUIState
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 
 /**
  * Screenshot tests for the achievements info screen, covering the states that surface each of its
@@ -21,7 +20,7 @@ class AchievementsInfoScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun MobileInstallAwarded() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             AchievementsInfoView(
                 uiState = AchievementsInfoUIState(
                     awardId = -1,
@@ -32,7 +31,8 @@ class AchievementsInfoScreenshotTest {
                     isAchievementExpired = false,
                     isAchievementAlmostExpired = false,
                     durationInDays = 365,
-                )
+                ),
+                onBack = {},
             )
         }
     }
@@ -41,7 +41,7 @@ class AchievementsInfoScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun DesktopInstallAwarded() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             AchievementsInfoView(
                 uiState = AchievementsInfoUIState(
                     awardId = -1,
@@ -52,7 +52,8 @@ class AchievementsInfoScreenshotTest {
                     isAchievementExpired = false,
                     isAchievementAlmostExpired = false,
                     durationInDays = 365,
-                )
+                ),
+                onBack = {},
             )
         }
     }
@@ -61,7 +62,7 @@ class AchievementsInfoScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun RegistrationExpired() {
-        OriginalTheme(isDark = isSystemInDarkTheme()) {
+        AndroidThemeForPreviews {
             AchievementsInfoView(
                 uiState = AchievementsInfoUIState(
                     awardId = -1,
@@ -72,7 +73,8 @@ class AchievementsInfoScreenshotTest {
                     isAchievementExpired = true,
                     isAchievementAlmostExpired = true,
                     durationInDays = 365,
-                )
+                ),
+                onBack = {},
             )
         }
     }

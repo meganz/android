@@ -1,6 +1,5 @@
 package mega.privacy.android.feature.myaccount.presentation.achievements.info.view
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,14 +12,9 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -29,22 +23,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import mega.android.core.ui.components.MegaScaffold
+import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.components.surface.ColumnSurface
+import mega.android.core.ui.components.surface.SurfaceColor
+import mega.android.core.ui.components.toolbar.AppBarNavigationType
+import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.android.core.ui.theme.AppTheme
+import mega.android.core.ui.theme.supportColor
+import mega.android.core.ui.theme.surfaceColor
+import mega.android.core.ui.theme.values.SupportColor
+import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.domain.entity.achievement.AchievementType
 import mega.privacy.android.feature.myaccount.presentation.achievements.info.model.AchievementsInfoUIState
 import mega.privacy.android.feature.myaccount.presentation.achievements.info.util.toAchievementsInfoAttribute
 import mega.privacy.android.feature.myaccount.presentation.achievements.util.getTextByDurationInDays
 import mega.privacy.android.feature.myaccount.presentation.achievements.util.toUnitString
 import mega.privacy.android.icon.pack.R as iconPackR
-import mega.privacy.android.legacy.core.ui.controls.appbar.SimpleTopAppBar
-import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
-import mega.privacy.android.shared.original.core.ui.theme.extensions.conditional
-import mega.privacy.android.shared.original.core.ui.theme.extensions.dark_blue_500_dark_blue_200
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_020_dark_grey
-import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_012_white_alpha_012
-import mega.privacy.android.shared.original.core.ui.theme.extensions.red_600_red_300
-import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSecondary
-import mega.privacy.android.shared.original.core.ui.theme.extensions.white_transparent
 import mega.privacy.android.shared.resources.R as sharedR
 
 internal object AchievementsInfoViewTestTags {
@@ -59,31 +56,31 @@ internal object AchievementsInfoViewTestTags {
 
 /**
  * Achievements Information Screen in Jetpack Compose
+ *
+ * @param uiState the achievement to show
+ * @param onBack called when the user taps the Back arrow in the top app bar
+ * @param modifier the modifier for the scrollable content
  */
 @Composable
 internal fun AchievementsInfoView(
-    modifier: Modifier = Modifier,
     uiState: AchievementsInfoUIState,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val attributes = uiState.achievementType.toAchievementsInfoAttribute(
         uiState.isAchievementAwarded,
         uiState.durationInDays
     )
 
-    val onBackPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val scrollState = rememberScrollState()
 
-    Scaffold(
+    MegaScaffold(
         modifier = Modifier.fillMaxSize(),
-        scaffoldState = rememberScaffoldState(),
         topBar = {
-            SimpleTopAppBar(
+            MegaTopAppBar(
                 modifier = Modifier.testTag(AchievementsInfoViewTestTags.TOOLBAR),
-                titleId = sharedR.string.general_section_achievements,
-                elevation = scrollState.value > 0,
-                onBackPressed = {
-                    onBackPressedDispatcher?.onBackPressed()
-                }
+                title = stringResource(id = sharedR.string.general_section_achievements),
+                navigationType = AppBarNavigationType.Back(onBack),
             )
         },
     ) { padding ->
@@ -91,18 +88,12 @@ internal fun AchievementsInfoView(
             modifier = modifier
                 .padding(padding)
                 .fillMaxSize()
-                .background(MaterialTheme.colors.surface)
                 .verticalScroll(scrollState)
         ) {
-
-            // Grey header behind the icon and title
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colors.grey_020_dark_grey)
+            ColumnSurface(
+                surfaceColor = SurfaceColor.Surface1,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-
-                // Center Icon
                 Box(
                     modifier = Modifier
                         .padding(top = 48.dp)
@@ -133,59 +124,40 @@ internal fun AchievementsInfoView(
                     }
                 }
 
-                // Title
                 Box(
                     modifier = Modifier
                         .padding(24.dp)
                         .wrapContentSize()
                         .align(Alignment.CenterHorizontally)
-                        .conditional(uiState.isAchievementAwarded.not()) {
-                            this.background(Color.Transparent)
-                        }
-                        .conditional(uiState.isAchievementAwarded && uiState.isAchievementAlmostExpired) {
-                            this
-                                .background(Color.Transparent, RoundedCornerShape(5.dp))
-                                .border(1.dp, MaterialTheme.colors.red_600_red_300)
-                        }
-                        .conditional(uiState.isAchievementAwarded && uiState.isAchievementAlmostExpired.not()) {
-                            this
-                                .background(
-                                    MaterialTheme.colors.white_transparent,
-                                    RoundedCornerShape(5.dp)
-                                )
-                                .border(1.dp, MaterialTheme.colors.grey_alpha_012_white_alpha_012)
-                        }
+                        .then(achievementTitleFrame(uiState))
                 ) {
-                    Text(
+                    MegaText(
                         modifier = Modifier
                             .testTag(AchievementsInfoViewTestTags.TITLE)
                             .padding(vertical = 8.dp, horizontal = 12.dp)
                             .align(Alignment.Center),
                         text = getAchievementTitle(uiState = uiState),
-                        style = MaterialTheme.typography.body2.copy(
-                            letterSpacing = 0.sp,
-                            color = getAchievementTitleColor(uiState = uiState)
-                        )
+                        textColor = if (uiState.isAchievementAwarded && uiState.isAchievementAlmostExpired) {
+                            TextColor.Error
+                        } else {
+                            TextColor.Secondary
+                        },
+                        style = AppTheme.typography.bodyMedium,
                     )
                 }
             }
 
-            // How it Works Section
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-            ) {
-                Text(
+            Column(modifier = Modifier.fillMaxWidth()) {
+                MegaText(
                     modifier = Modifier
                         .testTag(AchievementsInfoViewTestTags.HOW_IT_WORKS)
                         .padding(top = 24.dp)
                         .align(Alignment.CenterHorizontally),
                     text = stringResource(id = sharedR.string.title_achievement_invite_friends),
-                    style = MaterialTheme.typography.subtitle1.copy(letterSpacing = 0.sp),
-                    color = MaterialTheme.colors.dark_blue_500_dark_blue_200
+                    textColor = TextColor.Info,
+                    style = AppTheme.typography.titleMedium,
                 )
-                // Subtitle
-                Text(
+                MegaText(
                     modifier = Modifier
                         .testTag(AchievementsInfoViewTestTags.SUBTITLE)
                         .padding(24.dp)
@@ -208,11 +180,28 @@ internal fun AchievementsInfoView(
                             )
                         }
                     },
-                    style = MaterialTheme.typography.body2.copy(letterSpacing = 0.sp),
-                    color = MaterialTheme.colors.textColorSecondary,
+                    textColor = TextColor.Secondary,
+                    style = AppTheme.typography.bodyMedium,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun achievementTitleFrame(uiState: AchievementsInfoUIState): Modifier {
+    val shape = RoundedCornerShape(5.dp)
+    return when {
+        !uiState.isAchievementAwarded -> Modifier
+        uiState.isAchievementAlmostExpired -> Modifier.border(
+            width = 1.dp,
+            color = supportColor(SupportColor.Error),
+            shape = shape,
+        )
+
+        else -> Modifier
+            .background(color = surfaceColor(SurfaceColor.PageBackground), shape = shape)
+            .border(width = 1.dp, color = surfaceColor(SurfaceColor.Surface3), shape = shape)
     }
 }
 
@@ -241,28 +230,21 @@ private fun getAchievementTitle(uiState: AchievementsInfoUIState): String {
 }
 
 @Composable
-private fun getAchievementTitleColor(uiState: AchievementsInfoUIState): Color {
-    return if (uiState.isAchievementAwarded && uiState.isAchievementAlmostExpired) {
-        MaterialTheme.colors.red_600_red_300
-    } else {
-        MaterialTheme.colors.textColorSecondary
-    }
-}
-
-@Composable
 @CombinedThemePreviews
 internal fun AchievementsInfoViewPreview() {
-    AchievementsInfoView(
-        modifier = Modifier,
-        uiState = AchievementsInfoUIState(
-            awardId = -1,
-            achievementType = AchievementType.MEGA_ACHIEVEMENT_MOBILE_INSTALL,
-            achievementRemainingDays = 16,
-            awardStorageInBytes = 1 * 1024 * 1024 * 1024,
-            isAchievementAwarded = false,
-            isAchievementExpired = false,
-            isAchievementAlmostExpired = false,
-            durationInDays = 365
+    AndroidThemeForPreviews {
+        AchievementsInfoView(
+            uiState = AchievementsInfoUIState(
+                awardId = -1,
+                achievementType = AchievementType.MEGA_ACHIEVEMENT_MOBILE_INSTALL,
+                achievementRemainingDays = 16,
+                awardStorageInBytes = 1 * 1024 * 1024 * 1024,
+                isAchievementAwarded = false,
+                isAchievementExpired = false,
+                isAchievementAlmostExpired = false,
+                durationInDays = 365
+            ),
+            onBack = {},
         )
-    )
+    }
 }

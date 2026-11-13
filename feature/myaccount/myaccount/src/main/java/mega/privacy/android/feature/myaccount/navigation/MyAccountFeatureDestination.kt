@@ -16,7 +16,7 @@ import mega.privacy.android.navigation.contract.TransferHandler
 class MyAccountFeatureDestination : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(navigationHandler: NavigationHandler, transferHandler: TransferHandler) -> Unit =
         { navigationHandler, _ ->
-            achievementsInfo()
+            achievementsInfo(navigationHandler)
             referralBonus(navigationHandler)
             inviteFriends(navigationHandler)
             megaVpnFreeTrial(navigationHandler)
