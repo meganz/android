@@ -147,27 +147,39 @@ internal class DefaultSortOrderRepositoryTest {
     }
 
     @Test
-    fun `test that get others sort order return type is sort order`() = runTest {
-        val order = MegaApiJava.ORDER_SIZE_DESC
-        whenever(megaLocalStorageGateway.getOthersSortOrder()).thenReturn(order)
-        whenever(sortOrderMapper.invoke(order)).thenReturn(SortOrder.ORDER_SIZE_DESC)
-        assertThat(underTest.getOthersSortOrder()).isInstanceOf(SortOrder::class.java)
-    }
+    fun `test that getOthersSortOrder returns the account preferences value when it is stored`() =
+        runTest {
+            val order = MegaApiJava.ORDER_SIZE_DESC
+            whenever(accountPreferencesGateway.getOthersSortOrder()).thenReturn(order)
+            whenever(sortOrderMapper(order)).thenReturn(SortOrder.ORDER_SIZE_DESC)
+
+            assertThat(underTest.getOthersSortOrder()).isEqualTo(SortOrder.ORDER_SIZE_DESC)
+            verify(megaLocalStorageGateway, never()).getOthersSortOrder()
+            verify(accountPreferencesGateway, never()).setOthersSortOrder(any())
+        }
 
     @Test
-    fun `test that get others sort order invokes get others sort order of gateway`() = runTest {
-        val order = MegaApiJava.ORDER_SIZE_DESC
-        whenever(megaLocalStorageGateway.getOthersSortOrder()).thenReturn(order)
-        underTest.getOthersSortOrder()
-        verify(megaLocalStorageGateway).getOthersSortOrder()
-    }
+    fun `test that getOthersSortOrder returns and saves the legacy value when account preferences has none`() =
+        runTest {
+            val legacy = MegaApiJava.ORDER_SIZE_DESC
+            whenever(accountPreferencesGateway.getOthersSortOrder()).thenReturn(null)
+            whenever(megaLocalStorageGateway.getOthersSortOrder()).thenReturn(legacy)
+            whenever(sortOrderMapper(legacy)).thenReturn(SortOrder.ORDER_SIZE_DESC)
+
+            assertThat(underTest.getOthersSortOrder()).isEqualTo(SortOrder.ORDER_SIZE_DESC)
+            verify(accountPreferencesGateway).setOthersSortOrder(legacy)
+        }
 
     @Test
-    fun `test that get others sort order invokes sort order mapper`() = runTest {
-        val order = MegaApiJava.ORDER_SIZE_DESC
-        whenever(megaLocalStorageGateway.getOthersSortOrder()).thenReturn(order)
-        underTest.getOthersSortOrder()
-        verify(sortOrderMapper).invoke(order)
+    fun `test that getOthersSortOrder returns the legacy value when saving it fails`() = runTest {
+        val legacy = MegaApiJava.ORDER_SIZE_DESC
+        whenever(accountPreferencesGateway.getOthersSortOrder()).thenReturn(null)
+        whenever(megaLocalStorageGateway.getOthersSortOrder()).thenReturn(legacy)
+        whenever(accountPreferencesGateway.setOthersSortOrder(legacy))
+            .thenAnswer { throw IOException() }
+        whenever(sortOrderMapper(legacy)).thenReturn(SortOrder.ORDER_SIZE_DESC)
+
+        assertThat(underTest.getOthersSortOrder()).isEqualTo(SortOrder.ORDER_SIZE_DESC)
     }
 
     @Test
@@ -249,12 +261,12 @@ internal class DefaultSortOrderRepositoryTest {
     }
 
     @Test
-    fun `test that set others sort order invokes set others sort order of gateway`() = runTest {
+    fun `test that setOthersSortOrder saves the order to account preferences`() = runTest {
         val order = SortOrder.ORDER_DEFAULT_ASC
         val expected = MegaApiJava.ORDER_DEFAULT_ASC
         whenever(sortOrderIntMapper.invoke(order)).thenReturn(expected)
         underTest.setOthersSortOrder(order)
-        verify(megaLocalStorageGateway).setOthersSortOrder(expected)
+        verify(accountPreferencesGateway).setOthersSortOrder(expected)
     }
 
     @Test
@@ -385,8 +397,8 @@ internal class DefaultSortOrderRepositoryTest {
     fun `test that getOthersSortOrder returns the stored order when setOthersSortOrder stores a link or share creation order`(
         order: SortOrder,
     ) = runTest {
-        var storedOrder = MegaApiJava.ORDER_DEFAULT_ASC
-        val gateway = mock<MegaLocalStorageGateway> {
+        var storedOrder: Int? = null
+        val gateway = mock<AccountPreferencesGateway> {
             onBlocking { setOthersSortOrder(any()) } doAnswer {
                 storedOrder = it.getArgument(0)
             }
@@ -394,8 +406,8 @@ internal class DefaultSortOrderRepositoryTest {
         }
         val repository = DefaultSortOrderRepository(
             ioDispatcher = UnconfinedTestDispatcher(),
-            megaLocalStorageGateway = gateway,
-            accountPreferencesGateway = accountPreferencesGateway,
+            megaLocalStorageGateway = megaLocalStorageGateway,
+            accountPreferencesGateway = gateway,
             sortOrderMapper = SortOrderMapperImpl(),
             sortOrderIntMapper = SortOrderIntMapper(),
         )

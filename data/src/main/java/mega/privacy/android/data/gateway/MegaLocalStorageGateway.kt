@@ -27,7 +27,11 @@ interface MegaLocalStorageGateway {
     suspend fun getCameraSortOrder(): Int
 
     /**
-     * Get others sort order
+     * Get others sort order, as stored in the legacy database.
+     *
+     * Only read to migrate the value to
+     * [mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway].
+     *
      * @return others sort order
      */
     suspend fun getOthersSortOrder(): Int
@@ -55,12 +59,6 @@ interface MegaLocalStorageGateway {
      * @param order
      */
     suspend fun setCloudSortOrder(order: Int)
-
-    /**
-     * Set others sort order
-     * @param order
-     */
-    suspend fun setOthersSortOrder(order: Int)
 
     /**
      * Do user preferences exist

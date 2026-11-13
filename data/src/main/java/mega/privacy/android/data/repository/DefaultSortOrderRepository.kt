@@ -85,7 +85,12 @@ internal class DefaultSortOrderRepository @Inject constructor(
         }
 
     override suspend fun getOthersSortOrder(): SortOrder? = withContext(ioDispatcher) {
-        sortOrderMapper(megaLocalStorageGateway.getOthersSortOrder()).also {
+        val order = accountPreferencesGateway.getOthersSortOrder()
+            ?: megaLocalStorageGateway.getOthersSortOrder().also { legacy ->
+                runCatching { accountPreferencesGateway.setOthersSortOrder(legacy) }
+                    .onFailure { Timber.w(it, "Failed to migrate others sort order to DataStore") }
+            }
+        sortOrderMapper(order).also {
             othersSortOrderFlow.emit(it)
         }
     }
@@ -109,7 +114,7 @@ internal class DefaultSortOrderRepository @Inject constructor(
     }
 
     override suspend fun setOthersSortOrder(order: SortOrder) = withContext(ioDispatcher) {
-        megaLocalStorageGateway.setOthersSortOrder(sortOrderIntMapper(order))
+        accountPreferencesGateway.setOthersSortOrder(sortOrderIntMapper(order))
         othersSortOrderFlow.emit(order)
     }
 }

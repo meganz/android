@@ -82,7 +82,6 @@ interface DatabaseHandler {
     fun exists(handle: Long): Boolean
     fun setFirstTime(firstTime: Boolean)
     fun setPreferredSortCloud(order: String?)
-    fun setPreferredSortOthers(order: String?)
     fun setStorageDownloadLocation(storageDownloadLocation: String?)
     fun clearCredentials()
 

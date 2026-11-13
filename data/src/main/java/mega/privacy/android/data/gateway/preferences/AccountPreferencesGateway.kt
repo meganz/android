@@ -204,6 +204,20 @@ interface AccountPreferencesGateway {
     suspend fun setCameraSortOrder(order: Int)
 
     /**
+     * Get the sort order of the shared items lists (incoming and outgoing shares)
+     *
+     * @return the stored order as a MegaApi ORDER_* value, or null if it has not been stored yet
+     */
+    suspend fun getOthersSortOrder(): Int?
+
+    /**
+     * Set the sort order of the shared items lists (incoming and outgoing shares)
+     *
+     * @param order a MegaApi ORDER_* value
+     */
+    suspend fun setOthersSortOrder(order: Int)
+
+    /**
      * Clears account preferences except last registered email
      */
     suspend fun clearPreferences()

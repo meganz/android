@@ -295,13 +295,8 @@ class IncomingSharesExplorerFragment : RotatableFragment(), CheckScrollInterface
         binding.fileGridViewBrowser.adapter = adapter
         binding.fastscroll.setRecyclerView(recyclerView)
 
-        context?.let { getPreferences(it) }?.let { prefs ->
-            prefs.preferredSortOthers?.let {
-                orderParent = it.toInt()
-            }
-            prefs.preferredSortCloud?.let {
-                order = it.toInt()
-            }
+        context?.let { getPreferences(it) }?.preferredSortCloud?.let {
+            order = it.toInt()
         }
 
         val latestTargetPathTab = fileExplorerViewModel.latestCopyTargetPathTab
@@ -368,6 +363,9 @@ class IncomingSharesExplorerFragment : RotatableFragment(), CheckScrollInterface
         sortByHeaderViewModel.refreshData(isUpdatedOrderChangeState = true)
 
         viewLifecycleOwner.collectFlow(sortByHeaderViewModel.orderChangeState) { order ->
+            // Set `orderParent` even when the explorer opens inside a folder, because the
+            // explorer uses `orderParent` to sort the incoming shares when the user goes back to the root.
+            orderParent = sortOrderIntMapper(order.othersSortOrder)
             (activity as? FileExplorerActivity)?.refreshIncomingExplorerOrderNodes(
                 sortOrderIntMapper(
                     if (parentHandle == INVALID_HANDLE) {

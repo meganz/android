@@ -78,10 +78,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
         dbHandler.get().setPreferredSortCloud(order.toString())
     }
 
-    override suspend fun setOthersSortOrder(order: Int) = withContext(databaseDispatcher) {
-        dbHandler.get().setPreferredSortOthers(order.toString())
-    }
-
     override suspend fun doPreferencesExist(): Boolean = withContext(databaseDispatcher) {
         dbHandler.get().preferences != null
     }

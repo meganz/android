@@ -44,6 +44,7 @@ private const val TRANSFERS_PAUSED = "TRANSFERS_PAUSED"
 private const val ASK_BEFORE_LARGE_DOWNLOADS = "ASK_BEFORE_LARGE_DOWNLOADS"
 private const val ASK_FOR_DOWNLOAD_LOCATION = "ASK_FOR_DOWNLOAD_LOCATION"
 private const val CAMERA_SORT_ORDER = "CAMERA_SORT_ORDER"
+private const val OTHERS_SORT_ORDER = "OTHERS_SORT_ORDER"
 
 private val Context.accountPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = accountPreferenceFileName,
@@ -80,6 +81,7 @@ class AccountPreferencesDataStore @Inject constructor(
     private val askBeforeLargeDownloadsKey = booleanPreferencesKey(ASK_BEFORE_LARGE_DOWNLOADS)
     private val askForDownloadLocationKey = booleanPreferencesKey(ASK_FOR_DOWNLOAD_LOCATION)
     private val cameraSortOrderKey = intPreferencesKey(CAMERA_SORT_ORDER)
+    private val othersSortOrderKey = intPreferencesKey(OTHERS_SORT_ORDER)
 
     override suspend fun setDisplay2FADialog(show2FA: Boolean) {
         context.accountPreferencesDataStore.edit {
@@ -268,6 +270,19 @@ class AccountPreferencesDataStore @Inject constructor(
         withContext(ioDispatcher) {
             context.accountPreferencesDataStore.edit {
                 it[cameraSortOrderKey] = order
+            }
+        }
+    }
+
+    override suspend fun getOthersSortOrder(): Int? =
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.monitor(othersSortOrderKey).firstOrNull()
+        }
+
+    override suspend fun setOthersSortOrder(order: Int) {
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.edit {
+                it[othersSortOrderKey] = order
             }
         }
     }
