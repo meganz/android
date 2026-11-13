@@ -81,7 +81,6 @@ interface DatabaseHandler {
     @Deprecated("Should be removed when OfflineUtils is removed")
     fun exists(handle: Long): Boolean
     fun setFirstTime(firstTime: Boolean)
-    fun setPreferredSortCloud(order: String?)
     fun setStorageDownloadLocation(storageDownloadLocation: String?)
     fun clearCredentials()
 

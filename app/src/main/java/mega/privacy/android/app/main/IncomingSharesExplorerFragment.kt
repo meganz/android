@@ -36,7 +36,6 @@ import mega.privacy.android.app.search.callback.SearchCallback
 import mega.privacy.android.app.utils.ColorUtils
 import mega.privacy.android.app.utils.Constants.SCROLLING_UP_DIRECTION
 import mega.privacy.android.app.utils.TextUtil
-import mega.privacy.android.app.utils.Util.getPreferences
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.domain.entity.node.NodeId
@@ -295,10 +294,6 @@ class IncomingSharesExplorerFragment : RotatableFragment(), CheckScrollInterface
         binding.fileGridViewBrowser.adapter = adapter
         binding.fastscroll.setRecyclerView(recyclerView)
 
-        context?.let { getPreferences(it) }?.preferredSortCloud?.let {
-            order = it.toInt()
-        }
-
         val latestTargetPathTab = fileExplorerViewModel.latestCopyTargetPathTab
         val latestMoveTargetPathTab = fileExplorerViewModel.latestMoveTargetPathTab
         if (latestMoveTargetPathTab == FileExplorerActivity.INCOMING_TAB || latestTargetPathTab == FileExplorerActivity.INCOMING_TAB) {
@@ -363,9 +358,11 @@ class IncomingSharesExplorerFragment : RotatableFragment(), CheckScrollInterface
         sortByHeaderViewModel.refreshData(isUpdatedOrderChangeState = true)
 
         viewLifecycleOwner.collectFlow(sortByHeaderViewModel.orderChangeState) { order ->
-            // Set `orderParent` even when the explorer opens inside a folder, because the
-            // explorer uses `orderParent` to sort the incoming shares when the user goes back to the root.
+            // Set both orders, because the user can move between the root and the folders after this
+            // emission: the explorer sorts the incoming shares with `orderParent` and the folder
+            // content with `order`.
             orderParent = sortOrderIntMapper(order.othersSortOrder)
+            this.order = sortOrderIntMapper(order.cloudSortOrder)
             (activity as? FileExplorerActivity)?.refreshIncomingExplorerOrderNodes(
                 sortOrderIntMapper(
                     if (parentHandle == INVALID_HANDLE) {

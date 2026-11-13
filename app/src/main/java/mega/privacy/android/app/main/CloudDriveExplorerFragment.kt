@@ -43,7 +43,6 @@ import mega.privacy.android.app.search.callback.SearchCallback
 import mega.privacy.android.app.utils.Constants.INVALID_VALUE
 import mega.privacy.android.app.utils.Constants.SCROLLING_UP_DIRECTION
 import mega.privacy.android.app.utils.TextUtil.formatEmptyScreenText
-import mega.privacy.android.app.utils.Util.getPreferences
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.domain.entity.node.NodeId
@@ -335,13 +334,6 @@ class CloudDriveExplorerFragment : RotatableFragment(), CheckScrollInterface, Se
                 }
                 setParentHandle(targetPath)
             }
-        }
-
-        context?.let { getPreferences(it) }.let { prefs ->
-            order = if (prefs != null && prefs.preferredSortCloud != null)
-                prefs.preferredSortCloud.toInt()
-            else
-                ORDER_DEFAULT_ASC
         }
 
         initOriginalData()

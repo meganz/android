@@ -11,7 +11,11 @@ import mega.privacy.android.domain.entity.Contact
 interface MegaLocalStorageGateway {
 
     /**
-     * Get cloud sort order
+     * Get cloud sort order, as stored in the legacy database.
+     *
+     * Only read to migrate the value to
+     * [mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway].
+     *
      * @return cloud sort order
      */
     suspend fun getCloudSortOrder(): Int
@@ -35,30 +39,6 @@ interface MegaLocalStorageGateway {
      * @return others sort order
      */
     suspend fun getOthersSortOrder(): Int
-
-    /**
-     * Get links sort order
-     * @return links sort order
-     */
-    suspend fun getLinksSortOrder(): Int
-
-    /**
-     * Get offline sort order
-     * @return offline sort order
-     */
-    suspend fun getOfflineSortOrder(): Int
-
-    /**
-     * Set offline sort order
-     * @param order
-     */
-    suspend fun setOfflineSortOrder(order: Int)
-
-    /**
-     * Set cloud sort order
-     * @param order
-     */
-    suspend fun setCloudSortOrder(order: Int)
 
     /**
      * Do user preferences exist

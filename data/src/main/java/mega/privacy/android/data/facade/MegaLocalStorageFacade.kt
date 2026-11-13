@@ -8,16 +8,8 @@ import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.model.chat.NonContactInfo
 import mega.privacy.android.domain.qualifier.DatabaseDispatcher
-import nz.mega.sdk.MegaApiJava.ORDER_CREATION_ASC
-import nz.mega.sdk.MegaApiJava.ORDER_CREATION_DESC
 import nz.mega.sdk.MegaApiJava.ORDER_DEFAULT_ASC
-import nz.mega.sdk.MegaApiJava.ORDER_DEFAULT_DESC
-import nz.mega.sdk.MegaApiJava.ORDER_LINK_CREATION_ASC
-import nz.mega.sdk.MegaApiJava.ORDER_LINK_CREATION_DESC
-import nz.mega.sdk.MegaApiJava.ORDER_MODIFICATION_ASC
 import nz.mega.sdk.MegaApiJava.ORDER_MODIFICATION_DESC
-import nz.mega.sdk.MegaApiJava.ORDER_SIZE_ASC
-import nz.mega.sdk.MegaApiJava.ORDER_SIZE_DESC
 import javax.inject.Inject
 
 /**
@@ -43,39 +35,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
 
     override suspend fun getOthersSortOrder(): Int = withContext(databaseDispatcher) {
         dbHandler.get().preferences?.preferredSortOthers?.toInt() ?: ORDER_DEFAULT_ASC
-    }
-
-    override suspend fun getLinksSortOrder(): Int =
-        when (val order = getCloudSortOrder()) {
-            ORDER_CREATION_ASC -> ORDER_LINK_CREATION_ASC
-            ORDER_CREATION_DESC -> ORDER_LINK_CREATION_DESC
-            else -> order
-        }
-
-    /**
-     * Since offline nodes cannot be ordered by labels and favorites, the offline order will be same as
-     * cloud order except when cloud order is ORDER_LABEL_ASC or ORDER_FAV_ASC where it defaults to
-     * ORDER_DEFAULT_ASC.
-     */
-    override suspend fun getOfflineSortOrder(): Int =
-        when (val order = getCloudSortOrder()) {
-            ORDER_DEFAULT_ASC,
-            ORDER_DEFAULT_DESC,
-            ORDER_SIZE_ASC,
-            ORDER_SIZE_DESC,
-            ORDER_MODIFICATION_ASC,
-            ORDER_MODIFICATION_DESC,
-                -> order
-
-            else -> ORDER_DEFAULT_ASC
-        }
-
-    override suspend fun setOfflineSortOrder(order: Int) = withContext(databaseDispatcher) {
-        dbHandler.get().setPreferredSortCloud(order.toString())
-    }
-
-    override suspend fun setCloudSortOrder(order: Int) = withContext(databaseDispatcher) {
-        dbHandler.get().setPreferredSortCloud(order.toString())
     }
 
     override suspend fun doPreferencesExist(): Boolean = withContext(databaseDispatcher) {

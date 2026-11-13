@@ -46,6 +46,7 @@ private const val ASK_FOR_DOWNLOAD_LOCATION = "ASK_FOR_DOWNLOAD_LOCATION"
 private const val SHOULD_PROMPT_TO_SAVE_DESTINATION = "SHOULD_PROMPT_TO_SAVE_DESTINATION"
 private const val CAMERA_SORT_ORDER = "CAMERA_SORT_ORDER"
 private const val OTHERS_SORT_ORDER = "OTHERS_SORT_ORDER"
+private const val CLOUD_SORT_ORDER = "CLOUD_SORT_ORDER"
 
 private val Context.accountPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = accountPreferenceFileName,
@@ -85,6 +86,7 @@ class AccountPreferencesDataStore @Inject constructor(
         booleanPreferencesKey(SHOULD_PROMPT_TO_SAVE_DESTINATION)
     private val cameraSortOrderKey = intPreferencesKey(CAMERA_SORT_ORDER)
     private val othersSortOrderKey = intPreferencesKey(OTHERS_SORT_ORDER)
+    private val cloudSortOrderKey = intPreferencesKey(CLOUD_SORT_ORDER)
 
     override suspend fun setDisplay2FADialog(show2FA: Boolean) {
         context.accountPreferencesDataStore.edit {
@@ -300,6 +302,19 @@ class AccountPreferencesDataStore @Inject constructor(
         withContext(ioDispatcher) {
             context.accountPreferencesDataStore.edit {
                 it[othersSortOrderKey] = order
+            }
+        }
+    }
+
+    override suspend fun getCloudSortOrder(): Int? =
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.monitor(cloudSortOrderKey).firstOrNull()
+        }
+
+    override suspend fun setCloudSortOrder(order: Int) {
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.edit {
+                it[cloudSortOrderKey] = order
             }
         }
     }

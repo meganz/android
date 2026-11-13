@@ -15,6 +15,16 @@ import mega.privacy.android.data.mapper.SortOrderMapper
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.SortOrderRepository
+import nz.mega.sdk.MegaApiJava.ORDER_CREATION_ASC
+import nz.mega.sdk.MegaApiJava.ORDER_CREATION_DESC
+import nz.mega.sdk.MegaApiJava.ORDER_DEFAULT_ASC
+import nz.mega.sdk.MegaApiJava.ORDER_DEFAULT_DESC
+import nz.mega.sdk.MegaApiJava.ORDER_LINK_CREATION_ASC
+import nz.mega.sdk.MegaApiJava.ORDER_LINK_CREATION_DESC
+import nz.mega.sdk.MegaApiJava.ORDER_MODIFICATION_ASC
+import nz.mega.sdk.MegaApiJava.ORDER_MODIFICATION_DESC
+import nz.mega.sdk.MegaApiJava.ORDER_SIZE_ASC
+import nz.mega.sdk.MegaApiJava.ORDER_SIZE_DESC
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -74,14 +84,19 @@ internal class DefaultSortOrderRepository @Inject constructor(
         monitorCloudSortOrder().map { getLinksSortOrder() }
 
     override suspend fun getCloudSortOrder(): SortOrder? = withContext(ioDispatcher) {
-        sortOrderMapper(megaLocalStorageGateway.getCloudSortOrder()).also {
+        sortOrderMapper(getCloudSortOrderValue()).also {
             sortOrderFlow.emit(it)
         }
     }
 
     override suspend fun getLinksSortOrder(): SortOrder? =
         withContext(ioDispatcher) {
-            sortOrderMapper(megaLocalStorageGateway.getLinksSortOrder())
+            val order = when (val cloudOrder = getCloudSortOrderValue()) {
+                ORDER_CREATION_ASC -> ORDER_LINK_CREATION_ASC
+                ORDER_CREATION_DESC -> ORDER_LINK_CREATION_DESC
+                else -> cloudOrder
+            }
+            sortOrderMapper(order)
         }
 
     override suspend fun getOthersSortOrder(): SortOrder? = withContext(ioDispatcher) {
@@ -95,12 +110,27 @@ internal class DefaultSortOrderRepository @Inject constructor(
         }
     }
 
+    /**
+     * Offline nodes cannot be sorted by label or favourite, so these cloud orders become
+     * ORDER_DEFAULT_ASC.
+     */
     override suspend fun getOfflineSortOrder(): SortOrder? = withContext(ioDispatcher) {
-        sortOrderMapper(megaLocalStorageGateway.getOfflineSortOrder())
+        val order = when (val cloudOrder = getCloudSortOrderValue()) {
+            ORDER_DEFAULT_ASC,
+            ORDER_DEFAULT_DESC,
+            ORDER_SIZE_ASC,
+            ORDER_SIZE_DESC,
+            ORDER_MODIFICATION_ASC,
+            ORDER_MODIFICATION_DESC,
+                -> cloudOrder
+
+            else -> ORDER_DEFAULT_ASC
+        }
+        sortOrderMapper(order)
     }
 
     override suspend fun setOfflineSortOrder(order: SortOrder) = withContext(ioDispatcher) {
-        megaLocalStorageGateway.setOfflineSortOrder(sortOrderIntMapper(order))
+        accountPreferencesGateway.setCloudSortOrder(sortOrderIntMapper(order))
         sortOrderFlow.emit(order)
     }
 
@@ -109,7 +139,7 @@ internal class DefaultSortOrderRepository @Inject constructor(
     }
 
     override suspend fun setCloudSortOrder(order: SortOrder) = withContext(ioDispatcher) {
-        megaLocalStorageGateway.setCloudSortOrder(sortOrderIntMapper(order))
+        accountPreferencesGateway.setCloudSortOrder(sortOrderIntMapper(order))
         sortOrderFlow.emit(order)
     }
 
@@ -117,4 +147,11 @@ internal class DefaultSortOrderRepository @Inject constructor(
         accountPreferencesGateway.setOthersSortOrder(sortOrderIntMapper(order))
         othersSortOrderFlow.emit(order)
     }
+
+    private suspend fun getCloudSortOrderValue(): Int =
+        accountPreferencesGateway.getCloudSortOrder()
+            ?: megaLocalStorageGateway.getCloudSortOrder().also { legacy ->
+                runCatching { accountPreferencesGateway.setCloudSortOrder(legacy) }
+                    .onFailure { Timber.w(it, "Failed to migrate cloud sort order to DataStore") }
+            }
 }

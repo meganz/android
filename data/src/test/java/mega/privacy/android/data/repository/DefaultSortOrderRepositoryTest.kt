@@ -17,16 +17,19 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
-import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.IOException
+import java.util.stream.Stream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -98,53 +101,71 @@ internal class DefaultSortOrderRepositoryTest {
     }
 
     @Test
-    fun `test that get cloud sort order return type is sort order`() = runTest {
-        val order = MegaApiJava.ORDER_DEFAULT_DESC
-        whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(order)
-        whenever(sortOrderMapper.invoke(order)).thenReturn(SortOrder.ORDER_DEFAULT_DESC)
-        assertThat(underTest.getCloudSortOrder()).isInstanceOf(SortOrder::class.java)
-    }
-
-    @Test
-    fun `test that get cloud sort order invokes get cloud sort order of gateway`() =
+    fun `test that getCloudSortOrder returns the account preferences value when it is stored`() =
         runTest {
             val order = MegaApiJava.ORDER_DEFAULT_DESC
-            whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(order)
-            underTest.getCloudSortOrder()
-            verify(megaLocalStorageGateway).getCloudSortOrder()
+            whenever(accountPreferencesGateway.getCloudSortOrder()).thenReturn(order)
+            whenever(sortOrderMapper(order)).thenReturn(SortOrder.ORDER_DEFAULT_DESC)
+
+            assertThat(underTest.getCloudSortOrder()).isEqualTo(SortOrder.ORDER_DEFAULT_DESC)
+            verify(megaLocalStorageGateway, never()).getCloudSortOrder()
+            verify(accountPreferencesGateway, never()).setCloudSortOrder(any())
         }
 
     @Test
-    fun `test that get cloud sort order invokes sort order mapper`() = runTest {
-        val order = MegaApiJava.ORDER_DEFAULT_DESC
-        whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(order)
-        underTest.getCloudSortOrder()
-        verify(sortOrderMapper).invoke(order)
-    }
+    fun `test that getCloudSortOrder returns and saves the legacy value when account preferences has none`() =
+        runTest {
+            val legacy = MegaApiJava.ORDER_DEFAULT_DESC
+            whenever(accountPreferencesGateway.getCloudSortOrder()).thenReturn(null)
+            whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(legacy)
+            whenever(sortOrderMapper(legacy)).thenReturn(SortOrder.ORDER_DEFAULT_DESC)
+
+            assertThat(underTest.getCloudSortOrder()).isEqualTo(SortOrder.ORDER_DEFAULT_DESC)
+            verify(accountPreferencesGateway).setCloudSortOrder(legacy)
+        }
 
     @Test
-    fun `test that get links sort order return type is sort order`() = runTest {
-        val order = MegaApiJava.ORDER_SIZE_ASC
-        whenever(megaLocalStorageGateway.getLinksSortOrder()).thenReturn(order)
-        whenever(sortOrderMapper.invoke(order)).thenReturn(SortOrder.ORDER_SIZE_ASC)
-        assertThat(underTest.getLinksSortOrder()).isInstanceOf(SortOrder::class.java)
+    fun `test that getCloudSortOrder returns the legacy value when saving it fails`() = runTest {
+        val legacy = MegaApiJava.ORDER_DEFAULT_DESC
+        whenever(accountPreferencesGateway.getCloudSortOrder()).thenReturn(null)
+        whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(legacy)
+        whenever(accountPreferencesGateway.setCloudSortOrder(legacy))
+            .thenAnswer { throw IOException() }
+        whenever(sortOrderMapper(legacy)).thenReturn(SortOrder.ORDER_DEFAULT_DESC)
+
+        assertThat(underTest.getCloudSortOrder()).isEqualTo(SortOrder.ORDER_DEFAULT_DESC)
     }
 
-    @Test
-    fun `test that get links sort order invokes get links sort order of gateway`() = runTest {
-        val order = MegaApiJava.ORDER_SIZE_ASC
-        whenever(megaLocalStorageGateway.getLinksSortOrder()).thenReturn(order)
-        underTest.getLinksSortOrder()
-        verify(megaLocalStorageGateway).getLinksSortOrder()
+    @ParameterizedTest(name = "cloud order {0} gives links order {1}")
+    @MethodSource("linksSortOrderCases")
+    fun `test that getLinksSortOrder derives the order from the cloud sort order`(
+        cloudOrder: SortOrder,
+        expected: SortOrder,
+    ) = runTest {
+        val repository = repositoryWithStoredCloudSortOrder(cloudOrder)
+
+        assertThat(repository.getLinksSortOrder()).isEqualTo(expected)
     }
 
+    private fun linksSortOrderCases() = Stream.of(
+        Arguments.of(SortOrder.ORDER_CREATION_ASC, SortOrder.ORDER_LINK_CREATION_ASC),
+        Arguments.of(SortOrder.ORDER_CREATION_DESC, SortOrder.ORDER_LINK_CREATION_DESC),
+        Arguments.of(SortOrder.ORDER_SIZE_ASC, SortOrder.ORDER_SIZE_ASC),
+        Arguments.of(SortOrder.ORDER_LABEL_ASC, SortOrder.ORDER_LABEL_ASC),
+    )
+
     @Test
-    fun `test that get links sort order invokes sort order mapper`() = runTest {
-        val order = MegaApiJava.ORDER_SIZE_ASC
-        whenever(megaLocalStorageGateway.getLinksSortOrder()).thenReturn(order)
-        underTest.getLinksSortOrder()
-        verify(sortOrderMapper).invoke(order)
-    }
+    fun `test that getLinksSortOrder migrates the legacy cloud sort order when account preferences has none`() =
+        runTest {
+            val legacy = MegaApiJava.ORDER_CREATION_ASC
+            whenever(accountPreferencesGateway.getCloudSortOrder()).thenReturn(null)
+            whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(legacy)
+
+            underTest.getLinksSortOrder()
+
+            verify(accountPreferencesGateway).setCloudSortOrder(legacy)
+            verify(sortOrderMapper).invoke(MegaApiJava.ORDER_LINK_CREATION_ASC)
+        }
 
     @Test
     fun `test that getOthersSortOrder returns the account preferences value when it is stored`() =
@@ -182,38 +203,35 @@ internal class DefaultSortOrderRepositoryTest {
         assertThat(underTest.getOthersSortOrder()).isEqualTo(SortOrder.ORDER_SIZE_DESC)
     }
 
-    @Test
-    fun `test that get offline sort order return type is sort order`() = runTest {
-        val order = MegaApiJava.ORDER_CREATION_ASC
-        whenever(megaLocalStorageGateway.getOfflineSortOrder()).thenReturn(order)
-        whenever(sortOrderMapper.invoke(order)).thenReturn(SortOrder.ORDER_CREATION_ASC)
-        assertThat(underTest.getOfflineSortOrder()).isInstanceOf(SortOrder::class.java)
+    @ParameterizedTest(name = "cloud order {0} gives offline order {1}")
+    @MethodSource("offlineSortOrderCases")
+    fun `test that getOfflineSortOrder derives the order from the cloud sort order`(
+        cloudOrder: SortOrder,
+        expected: SortOrder,
+    ) = runTest {
+        val repository = repositoryWithStoredCloudSortOrder(cloudOrder)
+
+        assertThat(repository.getOfflineSortOrder()).isEqualTo(expected)
     }
 
-    @Test
-    fun `test that get offline sort order invokes get offline sort order of gateway`() = runTest {
-        val order = MegaApiJava.ORDER_CREATION_ASC
-        whenever(megaLocalStorageGateway.getOfflineSortOrder()).thenReturn(order)
-        underTest.getOfflineSortOrder()
-        verify(megaLocalStorageGateway).getOfflineSortOrder()
-    }
+    private fun offlineSortOrderCases() = Stream.of(
+        Arguments.of(SortOrder.ORDER_DEFAULT_DESC, SortOrder.ORDER_DEFAULT_DESC),
+        Arguments.of(SortOrder.ORDER_SIZE_ASC, SortOrder.ORDER_SIZE_ASC),
+        Arguments.of(SortOrder.ORDER_MODIFICATION_DESC, SortOrder.ORDER_MODIFICATION_DESC),
+        Arguments.of(SortOrder.ORDER_LABEL_ASC, SortOrder.ORDER_DEFAULT_ASC),
+        Arguments.of(SortOrder.ORDER_FAV_ASC, SortOrder.ORDER_DEFAULT_ASC),
+        Arguments.of(SortOrder.ORDER_CREATION_ASC, SortOrder.ORDER_DEFAULT_ASC),
+    )
 
     @Test
-    fun `test that get offline sort order invokes sort order mapper`() = runTest {
-        val order = MegaApiJava.ORDER_CREATION_ASC
-        whenever(megaLocalStorageGateway.getOfflineSortOrder()).thenReturn(order)
-        underTest.getOfflineSortOrder()
-        verify(sortOrderMapper).invoke(order)
-    }
-
-    @Test
-    fun `test that set offline sort order invokes set offline sort order of gateway`() = runTest {
-        val order = SortOrder.ORDER_CREATION_DESC
-        val expected = MegaApiJava.ORDER_CREATION_DESC
-        whenever(sortOrderIntMapper.invoke(order)).thenReturn(expected)
-        underTest.setOfflineSortOrder(order)
-        verify(megaLocalStorageGateway).setOfflineSortOrder(expected)
-    }
+    fun `test that setOfflineSortOrder saves the order as the cloud sort order in account preferences`() =
+        runTest {
+            val order = SortOrder.ORDER_CREATION_DESC
+            val expected = MegaApiJava.ORDER_CREATION_DESC
+            whenever(sortOrderIntMapper.invoke(order)).thenReturn(expected)
+            underTest.setOfflineSortOrder(order)
+            verify(accountPreferencesGateway).setCloudSortOrder(expected)
+        }
 
     @Test
     fun `test that set offline sort order invokes sort order int mapper`() = runTest {
@@ -243,12 +261,12 @@ internal class DefaultSortOrderRepositoryTest {
     }
 
     @Test
-    fun `test that set cloud sort order invokes set cloud sort order of gateway`() = runTest {
+    fun `test that setCloudSortOrder saves the order to account preferences`() = runTest {
         val order = SortOrder.ORDER_MODIFICATION_DESC
         val expected = MegaApiJava.ORDER_MODIFICATION_DESC
         whenever(sortOrderIntMapper.invoke(order)).thenReturn(expected)
         underTest.setCloudSortOrder(order)
-        verify(megaLocalStorageGateway).setCloudSortOrder(expected)
+        verify(accountPreferencesGateway).setCloudSortOrder(expected)
     }
 
     @Test
@@ -282,7 +300,7 @@ internal class DefaultSortOrderRepositoryTest {
     fun `test that monitorCloudSortOrder is emit as expected`() = runTest {
         val order = SortOrder.ORDER_DEFAULT_ASC
         val expected = MegaApiJava.ORDER_DEFAULT_ASC
-        whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(expected)
+        whenever(accountPreferencesGateway.getCloudSortOrder()).thenReturn(expected)
         whenever(sortOrderMapper(expected)).thenReturn(order)
 
         initUnderTest()
@@ -296,7 +314,7 @@ internal class DefaultSortOrderRepositoryTest {
             cancelAndIgnoreRemainingEvents()
 
             verify(sortOrderMapper).invoke(expected)
-            verify(megaLocalStorageGateway).getCloudSortOrder()
+            verify(accountPreferencesGateway).getCloudSortOrder()
         }
     }
 
@@ -347,7 +365,7 @@ internal class DefaultSortOrderRepositoryTest {
     fun `test that monitorCloudSortOrder emits the new value when the offline sort order is set`() =
         runTest {
             val initial = MegaApiJava.ORDER_DEFAULT_ASC
-            whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(initial)
+            whenever(accountPreferencesGateway.getCloudSortOrder()).thenReturn(initial)
             whenever(sortOrderMapper(initial)).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
             whenever(sortOrderIntMapper(SortOrder.ORDER_SIZE_DESC))
                 .thenReturn(MegaApiJava.ORDER_SIZE_DESC)
@@ -367,20 +385,11 @@ internal class DefaultSortOrderRepositoryTest {
     @Test
     fun `test that monitorLinksSortOrder emits the links sort order derived from the cloud sort order`() =
         runTest {
-            val cloudInt = MegaApiJava.ORDER_DEFAULT_ASC
-            val linksInt = MegaApiJava.ORDER_SIZE_ASC
-            whenever(megaLocalStorageGateway.getCloudSortOrder()).thenReturn(cloudInt)
-            whenever(sortOrderMapper(cloudInt)).thenReturn(SortOrder.ORDER_DEFAULT_ASC)
-            whenever(megaLocalStorageGateway.getLinksSortOrder()).thenReturn(linksInt)
-            whenever(sortOrderMapper(linksInt)).thenReturn(SortOrder.ORDER_SIZE_ASC)
+            val repository = repositoryWithStoredCloudSortOrder(SortOrder.ORDER_CREATION_ASC)
 
-            initUnderTest()
-
-            underTest.monitorLinksSortOrder().test {
-                assertThat(awaitItem()).isEqualTo(SortOrder.ORDER_SIZE_ASC)
+            repository.monitorLinksSortOrder().test {
+                assertThat(awaitItem()).isEqualTo(SortOrder.ORDER_LINK_CREATION_ASC)
                 cancelAndIgnoreRemainingEvents()
-
-                verify(megaLocalStorageGateway, atLeastOnce()).getLinksSortOrder()
             }
         }
 
@@ -415,5 +424,21 @@ internal class DefaultSortOrderRepositoryTest {
         repository.setOthersSortOrder(order)
 
         assertThat(repository.getOthersSortOrder()).isEqualTo(order)
+    }
+
+    private fun repositoryWithStoredCloudSortOrder(
+        cloudOrder: SortOrder,
+    ): DefaultSortOrderRepository {
+        val sortOrderIntMapper = SortOrderIntMapper()
+        val gateway = mock<AccountPreferencesGateway> {
+            onBlocking { getCloudSortOrder() } doReturn sortOrderIntMapper(cloudOrder)
+        }
+        return DefaultSortOrderRepository(
+            ioDispatcher = UnconfinedTestDispatcher(),
+            megaLocalStorageGateway = megaLocalStorageGateway,
+            accountPreferencesGateway = gateway,
+            sortOrderMapper = SortOrderMapperImpl(),
+            sortOrderIntMapper = sortOrderIntMapper,
+        )
     }
 }

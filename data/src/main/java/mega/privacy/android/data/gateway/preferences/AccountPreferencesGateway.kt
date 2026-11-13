@@ -234,6 +234,20 @@ interface AccountPreferencesGateway {
     suspend fun setOthersSortOrder(order: Int)
 
     /**
+     * Get the sort order of the cloud drive lists. The links and offline orders are derived from it.
+     *
+     * @return the stored order as a MegaApi ORDER_* value, or null if it has not been stored yet
+     */
+    suspend fun getCloudSortOrder(): Int?
+
+    /**
+     * Set the sort order of the cloud drive lists
+     *
+     * @param order a MegaApi ORDER_* value
+     */
+    suspend fun setCloudSortOrder(order: Int)
+
+    /**
      * Clears account preferences except last registered email
      */
     suspend fun clearPreferences()
