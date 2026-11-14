@@ -62,6 +62,9 @@ class DefaultNetworkRepositoryTest {
     private val connectedNetworkInfo = mock<NetworkInfo> {
         on { isConnected } doReturn true
     }
+    private val blockedNetworkInfo = mock<NetworkInfo> {
+        on { isConnected } doReturn false
+    }
 
     private val sslVerificationFailed = MutableSharedFlow<Unit>()
     private val logout = MutableSharedFlow<Boolean>()
@@ -189,6 +192,40 @@ class DefaultNetworkRepositoryTest {
                 advanceTimeBy(DEBOUNCE_MILLIS)
 
                 assertThat(awaitItem()).isEqualTo(ConnectivityState.Disconnected)
+            }
+        }
+
+    @Test
+    fun `test that onBlockedStatusChanged emits Connected when the network is unblocked`() =
+        runTest(StandardTestDispatcher(TestCoroutineScheduler())) {
+            stubActiveNetwork(wifiNetwork, wifiCapabilities)
+            @Suppress("DEPRECATION")
+            whenever(connectivityManager.activeNetworkInfo).thenReturn(blockedNetworkInfo)
+            val underTest = createRepository()
+
+            underTest.monitorConnectivityChanges().test {
+                assertThat(awaitItem()).isEqualTo(ConnectivityState.Disconnected)
+
+                captureCallback().onBlockedStatusChanged(wifiNetwork, false)
+                advanceTimeBy(DEBOUNCE_MILLIS)
+
+                assertThat(awaitItem()).isEqualTo(ConnectivityState.Connected(isOnWifi = true))
+            }
+        }
+
+    @Test
+    fun `test that onBlockedStatusChanged does not emit when the network is blocked`() =
+        runTest(StandardTestDispatcher(TestCoroutineScheduler())) {
+            stubActiveNetwork(wifiNetwork, wifiCapabilities)
+            val underTest = createRepository()
+
+            underTest.monitorConnectivityChanges().test {
+                assertThat(awaitItem()).isEqualTo(ConnectivityState.Connected(isOnWifi = true))
+
+                captureCallback().onBlockedStatusChanged(wifiNetwork, true)
+                advanceTimeBy(DEBOUNCE_MILLIS)
+
+                expectNoEvents()
             }
         }
 

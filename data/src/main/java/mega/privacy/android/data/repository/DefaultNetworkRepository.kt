@@ -88,13 +88,16 @@ internal class DefaultNetworkRepository @Inject constructor(
         ) else ConnectivityState.Disconnected
 
     private fun ConnectivityManager?.getActiveNetworkCapabilities(): NetworkCapabilities? =
-        this?.activeNetwork?.let { network ->
-            try {
-                getNetworkCapabilities(network)
-            } catch (ignore: SecurityException) {
-                Timber.w(ignore)
-                null
-            }
+        this?.activeNetwork?.let { getNetworkCapabilitiesOrNull(it) }
+
+    private fun ConnectivityManager?.getNetworkCapabilitiesOrNull(
+        network: Network,
+    ): NetworkCapabilities? =
+        try {
+            this?.getNetworkCapabilities(network)
+        } catch (ignore: SecurityException) {
+            Timber.w(ignore)
+            null
         }
 
     override fun monitorConnectivityChanges(): Flow<ConnectivityState> = monitorConnectivity
@@ -128,13 +131,20 @@ internal class DefaultNetworkRepository @Inject constructor(
             ) {
                 super.onCapabilitiesChanged(network, networkCapabilities)
                 Timber.d("onCapabilitiesChanged")
-                trySend(
-                    if (networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)) {
-                        ConnectivityState.Connected(hasWifiTransport(networkCapabilities))
-                    } else {
-                        ConnectivityState.Disconnected
-                    }
-                )
+                trySend(connectivityStateOf(networkCapabilities))
+            }
+
+            // When the system unblocks the network for this app (power saving, OEM firewall,
+            // Data Saver), the default network does not change, so Android calls only this
+            // method. Without this override, a `Disconnected` state that was read while the app
+            // was blocked stays until the app returns to the foreground or restarts.
+            override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+                super.onBlockedStatusChanged(network, blocked)
+                Timber.d("onBlockedStatusChanged blocked=$blocked")
+                if (blocked) return
+                connectivityManager.getNetworkCapabilitiesOrNull(network)?.let {
+                    trySend(connectivityStateOf(it))
+                }
             }
         }
         val handlerThread = HandlerThread("NetworkCallbackThread").apply {
@@ -172,6 +182,13 @@ internal class DefaultNetworkRepository @Inject constructor(
             started = SharingStarted.Lazily,
             initialValue = getCurrentConnectivityStateInternal()
         )
+
+    private fun connectivityStateOf(capabilities: NetworkCapabilities): ConnectivityState =
+        if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)) {
+            ConnectivityState.Connected(hasWifiTransport(capabilities))
+        } else {
+            ConnectivityState.Disconnected
+        }
 
     override fun isConnectedToInternet() = monitorConnectivity.value.connected
 
