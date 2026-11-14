@@ -38,6 +38,7 @@ pipeline {
         ARTIFACTORY_ACCESS_TOKEN = credentials('ARTIFACTORY_ACCESS_TOKEN')
         GRADLE_CACHE_USER = credentials('GRADLE_CACHE_USER')
         GRADLE_CACHE_TOKEN = credentials('GRADLE_CACHE_TOKEN')
+        SLACK_CHANNEL_ANDROID_DEV_TEAM = credentials('SLACK_CHANNEL_ANDROID_DEV_TEAM')
         LC_ALL = 'en_US.UTF-8'
         LANG = 'en_US.UTF-8'
 
@@ -78,7 +79,9 @@ pipeline {
                 } else if (triggerByPushToDevelop()) {
                     String jenkinsLog = common.uploadFileToArtifactory("android_upload", CONSOLE_LOG_FILE)
 
-                    slackSend color: 'danger', message: firebaseUploadFailureMessage("\n", jenkinsLog, false)
+                    String slackMessage = firebaseUploadFailureMessage("\n", jenkinsLog, false)
+                    slackSend color: 'danger', message: slackMessage
+                    slackSend channel: env.SLACK_CHANNEL_ANDROID_DEV_TEAM, color: 'danger', message: slackMessage
                 }
             }
         }
@@ -336,7 +339,7 @@ private String firebaseUploadFailureMessage(String lineBreak, String logFile, bo
     } else if (env.gitlabActionType == "NOTE") {
         message += "${lineBreak}Trigger Reason: MR comment (${gitlabTriggerPhrase})"
     }
-    message += "Build Log: <${logFile}|${CONSOLE_LOG_FILE}>"
+    message += "${lineBreak}Build Log: <${logFile}|${CONSOLE_LOG_FILE}>"
     if (env.gitlabTargetBranch == "develop" && env.gitlabSourceBranch == "develop") {
         message += "${lineBreak}Hi <!subteam^S02B2PB5SG7>,  latest `develop` has build failure, please check."
         //notify all Android devs
