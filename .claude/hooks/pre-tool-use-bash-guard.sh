@@ -70,6 +70,21 @@ is_settings_read() {
     echo "$1" | grep -qE "${ADB_SHELL_PREFIX}"'settings[[:space:]]+(get[[:space:]]+(system|secure|global)[[:space:]]+[A-Za-z0-9_.]+|list[[:space:]]+(system|secure|global))[[:space:]]*$'
 }
 
+# True when the segment pushes one branch with a lease on an exact commit. An agent uses this
+# form to update its own MR branch after a rebase. Git refuses the push when the remote branch is
+# not at that commit, so the push cannot remove commits that another person pushed. The branch
+# name must start with a letter or digit, so that it cannot be read as a push option.
+is_safe_lease_push() {
+    local re='^[[:space:]]*git[[:space:]]+push[[:space:]]+--force-with-lease=([A-Za-z0-9][A-Za-z0-9._/-]*):[0-9a-f]{40}[[:space:]]+origin[[:space:]]+([A-Za-z0-9][A-Za-z0-9._/-]*)[[:space:]]*$'
+    [[ "$1" =~ $re ]] || return 1
+    local branch="${BASH_REMATCH[1]}"
+    [[ "$branch" == "${BASH_REMATCH[2]}" ]] || return 1
+    case "$branch" in
+        develop|main|master|release/*|hotfix/*|*..*) return 1 ;;
+    esac
+    return 0
+}
+
 # Extract the base command from a segment
 get_base_cmd() {
     echo "$1" | sed 's/^[[:space:]]*//' | sed 's/^[A-Z_]*=[^ ]* //' | awk '{print $1}'
@@ -194,7 +209,8 @@ check_blacklist() {
             if echo "$cmd" | grep -qE '\bgit\s+(reset|clean)\b'; then
                 deny "Layer 2: Destructive git command — reset/clean"
             fi
-            if echo "$cmd" | grep -qE '\bgit\s+push\b.*(-f\b|--force\b|--force-with-lease\b)'; then
+            if echo "$cmd" | grep -qE '\bgit\s+push\b.*(-f\b|--force\b|--force-with-lease\b)' \
+                && ! is_safe_lease_push "$cmd"; then
                 deny "Layer 2: Force push — destructive"
             fi
             if echo "$cmd" | grep -qE '\bgit\s+checkout\s+--\s*\.'; then
