@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
+import mega.privacy.android.domain.entity.node.TypedNode
 
 /**
  * @property listState the listing of the current folder
@@ -15,6 +16,7 @@ import de.palm.composestateevents.consumed
  * save. It is consumed when the picker opens, so that a recreated screen does not open it again.
  * @property passwordPromptEvent triggered while the archive password must be asked for. The content
  * is true when the archive rejected the previous password.
+ * @property entryOptionsEvent the entry whose options the screen must open now
  */
 @Stable
 internal data class ZipBrowserUiState(
@@ -25,4 +27,5 @@ internal data class ZipBrowserUiState(
     val entryOpenEvent: StateEventWithContent<ZipEntryOpenState> = consumed(),
     val folderPickerEvent: StateEvent = consumed,
     val passwordPromptEvent: StateEventWithContent<Boolean> = consumed(),
+    val entryOptionsEvent: StateEventWithContent<TypedNode> = consumed(),
 )

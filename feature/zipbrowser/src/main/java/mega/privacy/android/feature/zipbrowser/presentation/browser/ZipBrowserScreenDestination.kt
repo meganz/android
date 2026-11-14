@@ -6,6 +6,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import de.palm.composestateevents.EventEffect
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.action.SingleNodeActionHandler
 import mega.privacy.android.core.nodecomponents.action.rememberSingleNodeActionHandler
@@ -82,6 +83,21 @@ fun EntryProviderScope<NavKey>.zipBrowserScreen(
 
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+        EventEffect(
+            event = uiState.entryOptionsEvent,
+            onConsumed = viewModel::onEntryOptionsEventConsumed,
+        ) { node ->
+            navigationHandler.navigate(
+                NodeOptionsBottomSheetNavKey(
+                    nodeHandle = node.id.longValue,
+                    nodeSourceType = NodeSourceType.ZIP_BROWSER,
+                    zipFilePath = key.zipFilePath,
+                    zipEntryPath = (node as? ZipEntryTypedFileNode)?.entryPath
+                        ?: (node as? ZipEntryTypedFolderNode)?.entryPath,
+                )
+            )
+        }
+
         ZipBrowserScreen(
             uiState = uiState,
             onPasswordEntered = viewModel::onPasswordEntered,
@@ -144,17 +160,7 @@ fun EntryProviderScope<NavKey>.zipBrowserScreen(
                     )
                 )
             },
-            onEntryMenuClicked = { node ->
-                navigationHandler.navigate(
-                    NodeOptionsBottomSheetNavKey(
-                        nodeHandle = node.id.longValue,
-                        nodeSourceType = NodeSourceType.ZIP_BROWSER,
-                        zipFilePath = key.zipFilePath,
-                        zipEntryPath = (node as? ZipEntryTypedFileNode)?.entryPath
-                            ?: (node as? ZipEntryTypedFolderNode)?.entryPath,
-                    )
-                )
-            },
+            onEntryMenuClicked = viewModel::onEntryMenuClicked,
         )
     }
 }

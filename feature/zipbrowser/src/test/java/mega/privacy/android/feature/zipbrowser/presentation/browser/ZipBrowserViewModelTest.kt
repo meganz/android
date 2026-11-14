@@ -43,6 +43,7 @@ import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntriesForUpload
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntryToFileUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.GetZipArchiveIndexUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.SaveZipEntriesToFolderUseCase
+import mega.privacy.android.domain.usecase.zipbrowser.ValidateZipPasswordUseCase
 import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
 import mega.privacy.android.feature.zipbrowser.model.ZipBatchAction
 import mega.privacy.android.feature.zipbrowser.model.ZipBatchProgress
@@ -104,6 +105,7 @@ class ZipBrowserViewModelTest {
     private val shouldAskDownloadDestinationUseCase = mock<ShouldAskDownloadDestinationUseCase>()
     private val getOrCreateDownloadLocationUseCase = mock<GetOrCreateDownloadLocationUseCase>()
     private val getDocumentEntityUseCase = mock<GetDocumentEntityUseCase>()
+    private val validateZipPasswordUseCase = mock<ValidateZipPasswordUseCase>()
 
     private val zipEntryNodeMapper = ZipEntryNodeMapper(getFileTypeInfoByNameUseCase)
     private lateinit var zipArchivePasswords: ZipArchivePasswords
@@ -149,6 +151,7 @@ class ZipBrowserViewModelTest {
             shouldAskDownloadDestinationUseCase,
             getOrCreateDownloadLocationUseCase,
             getDocumentEntityUseCase,
+            validateZipPasswordUseCase,
         )
     }
 
@@ -829,6 +832,138 @@ class ZipBrowserViewModelTest {
     }
 
     @Test
+    fun `test that onEntryMenuClicked opens the options of an entry that is not locked`() =
+        runTest {
+            stubIndex(entry(0, "a.txt"))
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onEntryMenuClicked(fileNode("a.txt"))
+
+                assertThat(expectMostRecentItem().entryOptionsEvent)
+                    .isEqualTo(triggered(fileNode("a.txt")))
+                verifyNoInteractions(validateZipPasswordUseCase)
+            }
+        }
+
+    @Test
+    fun `test that onEntryMenuClicked asks for the password before the options of a locked entry`() =
+        runTest {
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onEntryMenuClicked(fileNode())
+
+                val state = expectMostRecentItem()
+                assertThat(state.passwordPromptEvent).isEqualTo(triggered(false))
+                assertThat(state.entryOptionsEvent).isEqualTo(consumed())
+            }
+        }
+
+    @Test
+    fun `test that onEntryMenuClicked opens the options and holds the password once it is correct`() =
+        runTest {
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+            whenever(validateZipPasswordUseCase(ARCHIVE, PASSWORD)).thenReturn(true)
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onEntryMenuClicked(fileNode())
+                underTest.onPasswordEntered(PASSWORD)
+
+                assertThat(expectMostRecentItem().entryOptionsEvent)
+                    .isEqualTo(triggered(fileNode()))
+                assertThat(zipArchivePasswords[ARCHIVE]).isEqualTo(PASSWORD)
+            }
+        }
+
+    @Test
+    fun `test that onEntryMenuClicked asks again when the password for the options is wrong`() =
+        runTest {
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+            whenever(validateZipPasswordUseCase(any(), any())).thenReturn(false)
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onEntryMenuClicked(fileNode())
+                underTest.onPasswordEntered("wrong".toCharArray())
+
+                val state = expectMostRecentItem()
+                assertThat(state.passwordPromptEvent).isEqualTo(triggered(true))
+                assertThat(state.entryOptionsEvent).isEqualTo(consumed())
+            }
+        }
+
+    @Test
+    fun `test that onEntryMenuClicked opens the options without a prompt when another screen holds the password`() =
+        runTest {
+            zipArchivePasswords.hold(ARCHIVE, PASSWORD)
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onEntryMenuClicked(fileNode())
+
+                val state = expectMostRecentItem()
+                assertThat(state.entryOptionsEvent).isEqualTo(triggered(fileNode()))
+                assertThat(state.passwordPromptEvent).isEqualTo(consumed())
+                verifyNoInteractions(validateZipPasswordUseCase)
+            }
+        }
+
+    @Test
+    fun `test that onEntryMenuClicked does not open the options when the prompt is dismissed`() =
+        runTest {
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onEntryMenuClicked(fileNode())
+                underTest.onPasswordPromptDismissed()
+
+                val state = expectMostRecentItem()
+                assertThat(state.passwordPromptEvent).isEqualTo(consumed())
+                assertThat(state.entryOptionsEvent).isEqualTo(consumed())
+                verifyNoInteractions(validateZipPasswordUseCase)
+            }
+        }
+
+    @Test
+    fun `test that onEntryMenuClicked reports the failure when the password cannot be checked`() =
+        runTest {
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+            val cause = ZipArchiveException.RemoteReadFailed()
+            whenever(validateZipPasswordUseCase(any(), any())).thenAnswer { throw cause }
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onEntryMenuClicked(fileNode())
+                underTest.onPasswordEntered(PASSWORD)
+
+                val state = expectMostRecentItem()
+                assertThat(state.entryOpenEvent).isEqualTo(triggered(ZipEntryOpenState.Failed(cause)))
+                assertThat(state.entryOptionsEvent).isEqualTo(consumed())
+                assertThat(state.extractingEntry).isNull()
+                assertThat(zipArchivePasswords[ARCHIVE]).isNull()
+            }
+        }
+
+    @Test
+    fun `test that onEntryOptionsEventConsumed consumes the options event`() = runTest {
+        stubIndex(entry(0, "a.txt"))
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onEntryMenuClicked(fileNode("a.txt"))
+            underTest.onEntryOptionsEventConsumed()
+
+            assertThat(expectMostRecentItem().entryOptionsEvent).isEqualTo(consumed())
+        }
+    }
+
+    @Test
     fun `test that openEntry asks for the password when the entry is locked`() = runTest {
         stubLockedEntry()
 
@@ -1199,6 +1334,7 @@ class ZipBrowserViewModelTest {
         shouldAskDownloadDestinationUseCase = shouldAskDownloadDestinationUseCase,
         getOrCreateDownloadLocationUseCase = getOrCreateDownloadLocationUseCase,
         getDocumentEntityUseCase = getDocumentEntityUseCase,
+        validateZipPasswordUseCase = validateZipPasswordUseCase,
         zipArchivePasswords = zipArchivePasswords,
         zipEntryPreviewSiblings = zipEntryPreviewSiblings,
         args = ZipBrowserViewModel.Args(

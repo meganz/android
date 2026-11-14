@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import de.palm.composestateevents.EventEffect
 import de.palm.composestateevents.StateEventWithContentTriggered
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.indicators.LargeHUD
@@ -127,7 +128,7 @@ fun EntryProviderScope<NavKey>.zipSearchScreen(
                     )
                 )
             },
-            onEntryMenuClicked = { file ->
+            onOpenEntryOptions = { file ->
                 navigationHandler.navigate(
                     NodeOptionsBottomSheetNavKey(
                         nodeHandle = file.id.longValue,
@@ -150,7 +151,7 @@ private fun ZipSearchScreen(
     onOpenImage: (ZipEntryTypedFileNode) -> Unit,
     onOpenNestedArchive: (archivePath: String, name: String) -> Unit,
     onOpenPdf: (contentUri: String, title: String) -> Unit,
-    onEntryMenuClicked: (ZipEntryTypedFileNode) -> Unit,
+    onOpenEntryOptions: (ZipEntryTypedFileNode) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = LocalSnackBarHostState.current
@@ -179,6 +180,12 @@ private fun ZipSearchScreen(
             onDismiss = { notEnoughSpace = null },
         )
     }
+
+    EventEffect(
+        event = uiState.entryOptionsEvent,
+        onConsumed = viewModel::onEntryOptionsEventConsumed,
+        action = onOpenEntryOptions,
+    )
 
     (uiState.passwordPromptEvent as? StateEventWithContentTriggered<Boolean>)?.let { prompt ->
         ZipPasswordDialog(
@@ -248,7 +255,7 @@ private fun ZipSearchScreen(
                         // a folder result offers no options here.
                         hasMenu = { node -> node is ZipEntryTypedFileNode },
                         onMenuClicked = { node ->
-                            (node as? ZipEntryTypedFileNode)?.let(onEntryMenuClicked)
+                            (node as? ZipEntryTypedFileNode)?.let(viewModel::onEntryMenuClicked)
                         },
                         onItemClicked = { node ->
                             when (node) {

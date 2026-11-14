@@ -36,6 +36,7 @@ import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntryToFileUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.GetZipArchiveIndexUseCase
+import mega.privacy.android.domain.usecase.zipbrowser.ValidateZipPasswordUseCase
 import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
 import mega.privacy.android.feature.zipbrowser.model.ZipEntryOpenState
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
@@ -64,6 +65,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
     private val extractZipEntryToFileUseCase: ExtractZipEntryToFileUseCase,
     private val zipArchivePasswords: ZipArchivePasswords,
     private val zipEntryPreviewSiblings: ZipEntryPreviewSiblings,
+    private val validateZipPasswordUseCase: ValidateZipPasswordUseCase,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     @Assisted private val args: Args,
 ) : ViewModel() {
@@ -99,6 +101,9 @@ internal class ZipSearchViewModel @AssistedInject constructor(
     private val passwordPromptEventChannel =
         Channel<StateEventWithContent<Boolean>>(Channel.BUFFERED)
 
+    private val entryOptionsEventChannel =
+        Channel<StateEventWithContent<ZipEntryTypedFileNode>>(Channel.BUFFERED)
+
     val uiState: StateFlow<ZipSearchUiState> by lazy(LazyThreadSafetyMode.NONE) {
         val initialState = ZipSearchUiState(scopeName = scopeName, archiveName = archiveName)
         combine(
@@ -106,8 +111,13 @@ internal class ZipSearchViewModel @AssistedInject constructor(
             searchState(),
             extractingEntry,
             entryOpenEventChannel.receiveAsFlow().onStart { emit(consumed()) },
-            passwordPromptEventChannel.receiveAsFlow().onStart { emit(consumed()) },
-        ) { currentQuery, search, extracting, entryOpenEvent, passwordPromptEvent ->
+            combine(
+                passwordPromptEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+                entryOptionsEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+                ::Pair,
+            ),
+        ) { currentQuery, search, extracting, entryOpenEvent,
+            (passwordPromptEvent, entryOptionsEvent) ->
             ZipSearchUiState(
                 scopeName = scopeName,
                 archiveName = archiveName,
@@ -118,6 +128,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
                 extractingEntry = extracting,
                 entryOpenEvent = entryOpenEvent,
                 passwordPromptEvent = passwordPromptEvent,
+                entryOptionsEvent = entryOptionsEvent,
             )
         }.catch { e ->
             Timber.e(e, "Failed to build the archive search state")
@@ -126,6 +137,8 @@ internal class ZipSearchViewModel @AssistedInject constructor(
 
     private var index: ZipArchiveIndex? = null
     private var entryToOpenJob: Job? = null
+
+    private var entryOptionsJob: Job? = null
 
     /**
      * The password that extractions use, held for the session only and never written anywhere.
@@ -239,6 +252,58 @@ internal class ZipSearchViewModel @AssistedInject constructor(
             )
         )
         return true
+    }
+
+    /**
+     * Opens the options of [file]. For an encrypted file, asks for the archive password first if
+     * no screen of this archive holds a validated password, because every action in the options
+     * reads the file content and the options sheet cannot ask for a password.
+     */
+    fun onEntryMenuClicked(file: ZipEntryTypedFileNode) {
+        entryOptionsJob?.cancel()
+        val isLocked = index?.entries?.get(file.entryPath)?.isEncrypted == true
+        if (!isLocked || zipArchivePasswords[args.archivePath] != null) {
+            entryOptionsEventChannel.trySend(triggered(file))
+            return
+        }
+        pendingAfterPassword = { openOptionsWithPassword(file) }
+        passwordPromptEventChannel.trySend(triggered(false))
+    }
+
+    private fun openOptionsWithPassword(file: ZipEntryTypedFileNode) {
+        val password = sessionPassword ?: return
+        entryOptionsJob?.cancel()
+        entryOptionsJob = viewModelScope.launch {
+            // `validateZipPasswordUseCase` reads an encrypted entry, which can take a long time
+            // for a large entry or a cloud zip file, so the screen shows the same progress as
+            // when an entry opens.
+            extractingEntry.value = ZipEntryOpenState.Extracting(file.name)
+            val result = try {
+                runCatching { validateZipPasswordUseCase(args.archivePath, password) }
+                    .rethrowCancellation()
+            } finally {
+                extractingEntry.value = null
+            }
+            val isValid = result
+                .getOrElse { throwable ->
+                    Timber.e(throwable, "Could not check the archive password")
+                    val cause = throwable as? ZipArchiveException
+                        ?: ZipArchiveException.Corrupted(throwable)
+                    entryOpenEventChannel.send(triggered(ZipEntryOpenState.Failed(cause)))
+                    return@launch
+                }
+            if (isValid) {
+                onPasswordAccepted(password)
+                entryOptionsEventChannel.send(triggered(file))
+            } else {
+                pendingAfterPassword = { openOptionsWithPassword(file) }
+                passwordPromptEventChannel.send(triggered(true))
+            }
+        }
+    }
+
+    fun onEntryOptionsEventConsumed() {
+        entryOptionsEventChannel.trySend(consumed())
     }
 
     fun onEntryOpenEventConsumed() {

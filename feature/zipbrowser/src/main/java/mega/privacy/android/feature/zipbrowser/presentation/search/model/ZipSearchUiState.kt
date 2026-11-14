@@ -19,6 +19,7 @@ import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
  * @property entryOpenEvent the result that is ready for its viewer, or why it cannot be opened
  * @property passwordPromptEvent triggered while the archive password must be asked for. The content
  * is true when the archive rejected the previous password.
+ * @property entryOptionsEvent the result whose options the screen must open now
  */
 @Stable
 internal data class ZipSearchUiState(
@@ -31,6 +32,7 @@ internal data class ZipSearchUiState(
     val extractingEntry: ZipEntryOpenState.Extracting? = null,
     val entryOpenEvent: StateEventWithContent<ZipEntryOpenState> = consumed(),
     val passwordPromptEvent: StateEventWithContent<Boolean> = consumed(),
+    val entryOptionsEvent: StateEventWithContent<ZipEntryTypedFileNode> = consumed(),
 ) {
     val isEmpty: Boolean get() = !isPreSearch && results.isEmpty()
 
