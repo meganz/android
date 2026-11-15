@@ -32,7 +32,7 @@ class SettingsNavKeysMapper @Inject constructor() {
 
     private fun getTargetNavKey(targetPreference: TargetPreference): SettingsNavKey? =
         when (targetPreference) {
-            cameraUploadsTargetPreference -> SettingsCameraUploadsNavKey
+            cameraUploadsTargetPreference -> SettingsCameraUploadsNavKey()
             customiseNavigationTargetPreference -> CustomiseNavigationNavKey()
             qrCodeSettingsTargetPreference -> SecuritySettingsNavKey
             else -> null

@@ -49,7 +49,7 @@ class SettingsDeepLinkHandlerTest {
             .getNavKeysInternal(uri, ENABLE_CAMERA_UPLOADS_LINK, isLoggedIn)
 
         if (isLoggedIn) {
-            assertThat(actual).containsExactly(SettingsCameraUploadsNavKey)
+            assertThat(actual).containsExactly(SettingsCameraUploadsNavKey())
             verifyNoInteractions(snackbarEventQueue)
         } else {
             assertThat(actual).isEmpty()

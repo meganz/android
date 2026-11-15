@@ -67,7 +67,7 @@ internal fun SyncsTab(
             navigationHandler.navigate(SyncProgressNavKey(syncId, initialTab))
         },
         onCameraUploadsSettingsClicked = {
-            navigationHandler.navigate(SettingsCameraUploadsNavKey)
+            navigationHandler.navigate(SettingsCameraUploadsNavKey())
         },
         fabState = fabState,
     )

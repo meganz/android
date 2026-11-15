@@ -27,7 +27,7 @@ internal object CameraUploadsSettingsItem : SettingsItem {
             modifier = modifier,
             onClick = {
                 Analytics.tracker.trackEvent(CameraUploadsSettingsItemSelectedEvent)
-                navigationHandler.navigate(SettingsCameraUploadsNavKey)
+                navigationHandler.navigate(SettingsCameraUploadsNavKey())
             },
         )
     }

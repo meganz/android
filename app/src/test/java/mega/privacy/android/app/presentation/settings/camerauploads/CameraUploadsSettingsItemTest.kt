@@ -57,7 +57,7 @@ class CameraUploadsSettingsItemTest {
 
         composeRule.onNodeWithText(cameraUploadsTitle()).performClick()
 
-        verify(navigationHandler).navigate(SettingsCameraUploadsNavKey)
+        verify(navigationHandler).navigate(SettingsCameraUploadsNavKey())
     }
 
     @Test

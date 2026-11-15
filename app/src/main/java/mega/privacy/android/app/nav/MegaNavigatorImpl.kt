@@ -228,7 +228,7 @@ internal class MegaNavigatorImpl @Inject constructor(
 
     override fun openSettingsCameraUploads(context: Context) {
         navigateForSingleActivity(
-            context = context, singleActivityDestination = SettingsCameraUploadsNavKey
+            context = context, singleActivityDestination = SettingsCameraUploadsNavKey()
         )
     }
 

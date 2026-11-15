@@ -36,9 +36,18 @@ val qrCodeSettingsTargetPreference = TargetPreference(
 @Serializable
 data object CookieSettingsNavKey : NavKey
 
+/**
+ * Camera uploads settings
+ *
+ * @property showDisableCameraUploadsPrompt True if the screen must show the prompt to disable
+ * camera uploads when it opens, because the user selected the disable action of the camera
+ * uploads notification
+ */
 @Serializable
 @Parcelize
-data object SettingsCameraUploadsNavKey : SettingsNavKey
+data class SettingsCameraUploadsNavKey(
+    val showDisableCameraUploadsPrompt: Boolean = false,
+) : SettingsNavKey
 
 @Serializable
 @Parcelize

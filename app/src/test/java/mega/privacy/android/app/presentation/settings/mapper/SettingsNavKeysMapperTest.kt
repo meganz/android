@@ -36,7 +36,7 @@ class SettingsNavKeysMapperTest {
     @Test
     fun `test that invoke returns the camera uploads screen above the landing screen when the target is camera uploads`() {
         assertThat(underTest(cameraUploadsTargetPreference))
-            .containsExactly(SettingsHomeNavKey, SettingsCameraUploadsNavKey)
+            .containsExactly(SettingsHomeNavKey, SettingsCameraUploadsNavKey())
             .inOrder()
     }
 

@@ -65,7 +65,7 @@ class SettingsCameraUploadsActivity : ComponentActivity() {
                         content = content
                     )
                 },
-                initialKey = SettingsCameraUploadsNavKey,
+                initialKey = SettingsCameraUploadsNavKey(),
                 navigationResultManager = navigationResultManager,
                 featureDestinations = featureDestinations,
                 appDialogDestinations = appDialogDestinations,

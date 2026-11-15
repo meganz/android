@@ -42,7 +42,7 @@ internal fun EntryProviderScope<NavKey>.deviceCenterGraph(navigationHandler: Nav
             )
         },
         onNavigateToCameraUploads = {
-            navigationHandler.navigate(SettingsCameraUploadsNavKey)
+            navigationHandler.navigate(SettingsCameraUploadsNavKey())
         }
     )
 }

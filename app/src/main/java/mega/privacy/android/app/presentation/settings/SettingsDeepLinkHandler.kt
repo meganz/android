@@ -19,7 +19,7 @@ class SettingsDeepLinkHandler @Inject constructor(
         regexPatternType: RegexPatternType?,
     ): List<NavKey>? = when (regexPatternType) {
         RegexPatternType.ENABLE_CAMERA_UPLOADS_LINK -> {
-            listOf(SettingsCameraUploadsNavKey)
+            listOf(SettingsCameraUploadsNavKey())
         }
 
         else -> null

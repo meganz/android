@@ -19,7 +19,6 @@ import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion
 import mega.privacy.android.app.presentation.settings.SettingsFragment.Companion.NAVIGATE_TO_INITIAL_PREFERENCE
 import mega.privacy.android.app.presentation.settings.camerauploads.INTENT_EXTRA_KEY_SHOW_DISABLE_CU
 import mega.privacy.android.app.presentation.settings.camerauploads.SettingsCameraUploadsActivity
-import mega.privacy.android.app.presentation.settings.mapper.SettingsNavKeysMapper
 import mega.privacy.android.app.presentation.settings.model.cameraUploadsTargetPreference
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.app.utils.Constants.INTENT_EXTRA_KEY_SHOW_HOW_TO_UPLOAD_PROMPT
@@ -35,6 +34,7 @@ import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.destination.CameraUploadsProgressNavKey
 import mega.privacy.android.navigation.destination.QuotaWarningUpgradeNavKey
 import mega.privacy.android.navigation.destination.SettingsCameraUploadsNavKey
+import mega.privacy.android.navigation.destination.SettingsHomeNavKey
 import mega.privacy.android.navigation.payment.QuotaWarningTrigger
 import mega.privacy.android.navigation.payment.QuotaWarningType
 import mega.privacy.android.shared.resources.R as sharedR
@@ -54,7 +54,6 @@ class CameraUploadsNotificationManager @Inject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val megaNavigator: MegaNavigator,
     private val folderConflictMessageFormatter: FolderConflictMessageFormatter,
-    private val settingsNavKeysMapper: SettingsNavKeysMapper,
 ) {
 
     companion object {
@@ -207,7 +206,7 @@ class CameraUploadsNotificationManager @Inject constructor(
     private suspend fun getCUSettingsPendingIntent() = megaNavigator
         .getPendingIntentWithDestination(
             context = context,
-            singleActivityDestination = { SettingsCameraUploadsNavKey }
+            singleActivityDestination = { SettingsCameraUploadsNavKey() }
         )
 
     /**
@@ -236,7 +235,10 @@ class CameraUploadsNotificationManager @Inject constructor(
             val actionIntent = (if (getFeatureFlagValueUseCase(ApiFeatures.SettingsComposeUI)) {
                 MegaActivity.getIntentWithExtraDestinations(
                     context = context,
-                    navKeys = settingsNavKeysMapper(cameraUploadsTargetPreference),
+                    navKeys = listOf(
+                        SettingsHomeNavKey,
+                        SettingsCameraUploadsNavKey(showDisableCameraUploadsPrompt = true),
+                    ),
                 )
             } else {
                 Intent(context, SettingsActivity::class.java).apply {

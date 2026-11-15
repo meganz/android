@@ -103,7 +103,7 @@ fun EntryProviderScope<NavKey>.syncScreens(
                     navigationHandler.navigate(SyncProgressNavKey(syncId, initialTab))
                 },
                 onCameraUploadsSettingsClicked = {
-                    navigationHandler.navigate(SettingsCameraUploadsNavKey)
+                    navigationHandler.navigate(SettingsCameraUploadsNavKey())
                 },
                 onSyncSettingsClicked = {
                     navigationHandler.navigate(SyncSettingsNavKey)
