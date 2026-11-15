@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.app.presentation.meeting.chat.ChatActivity
@@ -47,6 +48,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -62,7 +64,9 @@ class ChatNavigationDestinationTest {
     @get:Rule
     val ruleChain: RuleChain = RuleChain.outerRule(AnalyticsTestRule()).around(composeTestRule)
 
-    private val navigationHandler = mock<NavigationHandler>()
+    private val navigationHandler = mock<NavigationHandler> {
+        on { monitorResult<Any>(any()) } doReturn emptyFlow()
+    }
     private val chatRoomInfoViewModel = mock<ChatRoomInfoViewModel> {
         on { uiState } doReturn MutableStateFlow(ChatRoomInfoUiState.Loading)
     }

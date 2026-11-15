@@ -78,6 +78,7 @@ import mega.privacy.android.domain.usecase.chat.ArchiveChatUseCase
 import mega.privacy.android.domain.usecase.chat.BroadcastChatArchivedUseCase
 import mega.privacy.android.domain.usecase.chat.ClearChatHistoryUseCase
 import mega.privacy.android.domain.usecase.chat.CloseChatPreviewUseCase
+import mega.privacy.android.domain.usecase.chat.GetChatMuteOptionListUseCase
 import mega.privacy.android.domain.usecase.chat.GetCustomSubtitleListUseCase
 import mega.privacy.android.domain.usecase.chat.GetOpenChatIdUseCase
 import mega.privacy.android.domain.usecase.chat.InviteToChatUseCase
@@ -133,6 +134,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private val monitorUserLastGreenUpdatesUseCase: MonitorUserLastGreenUpdatesUseCase,
     private val monitorHasAnyContactUseCase: MonitorHasAnyContactUseCase,
     private val monitorAllContactParticipantsInChatUseCase: MonitorAllContactParticipantsInChatUseCase,
+    private val getChatMuteOptionListUseCase: GetChatMuteOptionListUseCase,
     private val muteChatNotificationForChatRoomsUseCase: MuteChatNotificationForChatRoomsUseCase,
     private val unmuteChatNotificationUseCase: UnmuteChatNotificationUseCase,
     private val inviteToChatUseCase: InviteToChatUseCase,
@@ -676,6 +678,14 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
                 .onFailure { Timber.e(it, "Failed to join the chat room") }
         }
     }
+
+    /**
+     * The mute periods that the user can select for the chat room.
+     */
+    fun muteOptions(): List<ChatPushNotificationMuteOption> =
+        runCatching { getChatMuteOptionListUseCase() }
+            .onFailure { Timber.e(it, "Failed to get the mute options") }
+            .getOrDefault(emptyList())
 
     /**
      * Mutes the notifications of the chat room.

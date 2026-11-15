@@ -20,6 +20,7 @@ import mega.privacy.android.app.nav.MediaPlayerIntentMapper
 import mega.privacy.android.app.presentation.audiosection.audioSectionDestination
 import mega.privacy.android.app.presentation.changepassword.navigation.parkAccountDestination
 import mega.privacy.android.app.presentation.chat.navigation.chatLegacyDestination
+import mega.privacy.android.app.presentation.chat.navigation.chatRoomDialogsDestination
 import mega.privacy.android.app.presentation.chat.navigation.chatListDestination
 import mega.privacy.android.app.presentation.chat.navigation.showChatMessagesDestination
 import mega.privacy.android.app.presentation.contact.authenticitycredendials.navigation.authenticityCredentialsLegacyDestination
@@ -99,6 +100,7 @@ class LegacyCoreActivityFeatureGraph(
             authenticityCredentialsLegacyDestination(navigationHandler::back)
             chatLegacyDestination(navigationHandler)
             showChatMessagesDestination(navigationHandler)
+            chatRoomDialogsDestination(navigationHandler)
             manageChatHistoryDestination(navigationHandler)
             groupChatInfoDestination(navigationHandler::back)
             chatInfoDestination(navigationHandler::back)

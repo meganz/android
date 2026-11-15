@@ -21,6 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.paging.compose.collectAsLazyPagingItems
 import de.palm.composestateevents.EventEffect
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.feature.chat.files.mapper.ChatPdfViewerNavKeyMapper
 import mega.privacy.android.feature.chat.meeting.call.isJoined
@@ -44,6 +46,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.destination.AddChatParticipantsNavKey
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
@@ -67,7 +70,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  *
  * Hosted by the app module's gated `ChatNavKey` and `ShowChatMessagesNavKey` destinations. It
  * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the upgrade to the Pro plan,
- * the contact info and the chat room close from its events.
+ * the contact info and the chat room close from its events. It opens the dialogs of
+ * [chatRoomDialogDestinations] and runs the actions that they return.
  *
  * @param navigationHandler Opens the destinations of the chat room.
  * @param chatId Id of the chat room to open.
@@ -139,6 +143,32 @@ fun ChatRoomEntry(
     val requestCallPermissions = { call: CallAfterPermission ->
         callAfterPermission = call
         callPermissionsLauncher.launch(callPermissions())
+    }
+
+    LaunchedEffect(navigationHandler, chatId) {
+        navigationHandler.monitorResult<ChatRoomDialogResult>(ChatRoomDialogResult.KEY)
+            .filter { it?.chatId == chatId }
+            .collect {
+                val result = navigationHandler
+                    .takeResult<ChatRoomDialogResult>(ChatRoomDialogResult.KEY)
+                    ?.takeIf { it.chatId == chatId }
+                when (result) {
+                    is ChatRoomDialogResult.ClearHistory -> viewModel.onClearHistory()
+                    is ChatRoomDialogResult.Mute -> viewModel.onMute(result.option)
+                    is ChatRoomDialogResult.EndCallForAll -> viewModel.onEndCallForAll()
+                    null -> Unit
+                }
+            }
+    }
+
+    LaunchedEffect(navigationHandler) {
+        navigationHandler.monitorResult<List<String>>(AddChatParticipantsNavKey.KEY)
+            .filterNotNull()
+            .collect {
+                navigationHandler.takeResult<List<String>>(AddChatParticipantsNavKey.KEY)
+                    ?.takeIf { emails -> emails.isNotEmpty() }
+                    ?.let(viewModel::onInviteContacts)
+            }
     }
 
     LifecycleResumeEffect(chatId) {
@@ -218,12 +248,35 @@ fun ChatRoomEntry(
                 ChatRoomMenuOption.Unarchive -> viewModel.onUnarchive()
                 ChatRoomMenuOption.Unmute -> viewModel.onUnmute()
 
-                // These options need a confirmation dialog, a mute sheet or a contact picker,
-                // and the chat room does not have these destinations yet.
-                ChatRoomMenuOption.AddParticipants,
-                ChatRoomMenuOption.ClearHistory,
-                ChatRoomMenuOption.EndCallForAll,
-                ChatRoomMenuOption.Mute -> Unit
+                ChatRoomMenuOption.AddParticipants -> navigationHandler.navigate(
+                    when {
+                        !state.hasAnyContact ->
+                            ChatRoomInviteContactsDialogNavKey(allContactsAdded = false)
+
+                        state.allContactsParticipateInChat ->
+                            ChatRoomInviteContactsDialogNavKey(allContactsAdded = true)
+
+                        else -> AddChatParticipantsNavKey(chatId = state.chatRoom.chatId)
+                    }
+                )
+
+                ChatRoomMenuOption.ClearHistory -> navigationHandler.navigate(
+                    ChatRoomClearHistoryDialogNavKey(
+                        chatId = state.chatRoom.chatId,
+                        isMeeting = state.chatRoom.isMeeting,
+                    )
+                )
+
+                ChatRoomMenuOption.EndCallForAll -> navigationHandler.navigate(
+                    ChatRoomEndCallForAllDialogNavKey(chatId = state.chatRoom.chatId)
+                )
+
+                ChatRoomMenuOption.Mute -> navigationHandler.navigate(
+                    ChatRoomMuteDialogNavKey(
+                        chatId = state.chatRoom.chatId,
+                        options = viewModel.muteOptions(),
+                    )
+                )
             }
         },
         onCallAction = { action ->

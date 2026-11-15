@@ -51,6 +51,7 @@ import mega.privacy.android.domain.usecase.chat.ArchiveChatUseCase
 import mega.privacy.android.domain.usecase.chat.BroadcastChatArchivedUseCase
 import mega.privacy.android.domain.usecase.chat.ClearChatHistoryUseCase
 import mega.privacy.android.domain.usecase.chat.CloseChatPreviewUseCase
+import mega.privacy.android.domain.usecase.chat.GetChatMuteOptionListUseCase
 import mega.privacy.android.domain.usecase.chat.GetCustomSubtitleListUseCase
 import mega.privacy.android.domain.usecase.chat.GetOpenChatIdUseCase
 import mega.privacy.android.domain.usecase.chat.InviteToChatUseCase
@@ -120,6 +121,7 @@ class ChatRoomInfoViewModelTest {
         mock<MonitorAllContactParticipantsInChatUseCase>()
     private val muteChatNotificationForChatRoomsUseCase =
         mock<MuteChatNotificationForChatRoomsUseCase>()
+    private val getChatMuteOptionListUseCase = mock<GetChatMuteOptionListUseCase>()
     private val unmuteChatNotificationUseCase = mock<UnmuteChatNotificationUseCase>()
     private val inviteToChatUseCase = mock<InviteToChatUseCase>()
     private val inviteParticipantResultMapper = mock<InviteParticipantResultMapper>()
@@ -198,6 +200,7 @@ class ChatRoomInfoViewModelTest {
             monitorUserLastGreenUpdatesUseCase,
             monitorHasAnyContactUseCase,
             monitorAllContactParticipantsInChatUseCase,
+            getChatMuteOptionListUseCase,
             muteChatNotificationForChatRoomsUseCase,
             unmuteChatNotificationUseCase,
             inviteToChatUseCase,
@@ -860,6 +863,25 @@ class ChatRoomInfoViewModelTest {
         createViewModel().onJoinChat()
 
         verify(joinPublicChatUseCase).invoke(CHAT_ID)
+    }
+
+    @Test
+    fun `test that muteOptions returns the mute options of a single chat room`() = runTest {
+        val options = listOf(
+            ChatPushNotificationMuteOption.Mute30Minutes,
+            ChatPushNotificationMuteOption.MuteUntilTurnBackOn,
+        )
+        whenever(getChatMuteOptionListUseCase(emptyChatList = false)).thenReturn(options)
+
+        assertThat(createViewModel().muteOptions()).isEqualTo(options)
+    }
+
+    @Test
+    fun `test that muteOptions returns no options when the options cannot be loaded`() = runTest {
+        whenever(getChatMuteOptionListUseCase(emptyChatList = false))
+            .thenThrow(RuntimeException())
+
+        assertThat(createViewModel().muteOptions()).isEmpty()
     }
 
     @Test
@@ -1623,6 +1645,7 @@ class ChatRoomInfoViewModelTest {
         monitorUserLastGreenUpdatesUseCase = monitorUserLastGreenUpdatesUseCase,
         monitorHasAnyContactUseCase = monitorHasAnyContactUseCase,
         monitorAllContactParticipantsInChatUseCase = monitorAllContactParticipantsInChatUseCase,
+        getChatMuteOptionListUseCase = getChatMuteOptionListUseCase,
         muteChatNotificationForChatRoomsUseCase = muteChatNotificationForChatRoomsUseCase,
         unmuteChatNotificationUseCase = unmuteChatNotificationUseCase,
         inviteToChatUseCase = inviteToChatUseCase,

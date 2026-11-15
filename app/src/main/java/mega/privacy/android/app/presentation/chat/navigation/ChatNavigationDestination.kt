@@ -16,8 +16,10 @@ import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_LINK
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
+import mega.privacy.android.feature.chat.navigation.chatRoomDialogDestinations
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomDialogTexts
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageListTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
@@ -105,6 +107,19 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(navigationHandler: Na
 }
 
 /**
+ * Destinations for the dialogs of the chat room that [ChatRoomEntry] opens. The texts that only
+ * exist in the app module are supplied here.
+ *
+ * @param navigationHandler
+ */
+fun EntryProviderScope<NavKey>.chatRoomDialogsDestination(navigationHandler: NavigationHandler) {
+    chatRoomDialogDestinations(
+        navigationHandler = navigationHandler,
+        texts = { rememberChatRoomDialogTexts() },
+    )
+}
+
+/**
  * The chat room app bar texts that only exist in the app module.
  */
 @Composable
@@ -146,6 +161,34 @@ private fun rememberChatRoomCallTexts(): ChatRoomCallTexts {
             joinCallAction = resources.getString(R.string.title_join_call),
             answerCallAction = resources.getString(R.string.title_join_one_to_one_call),
             joinChatAction = resources.getString(R.string.action_join),
+        )
+    }
+}
+
+/**
+ * The chat room dialog texts that only exist in the app module.
+ */
+@Composable
+private fun rememberChatRoomDialogTexts(): ChatRoomDialogTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatRoomDialogTexts(
+            endCallForAllTitle = resources.getString(
+                R.string.meetings_chat_screen_dialog_title_end_call_for_all
+            ),
+            endCallForAllMessage = resources.getString(
+                R.string.meetings_chat_screen_dialog_description_end_call_for_all
+            ),
+            noContactsTitle = resources.getString(R.string.chat_add_participants_no_contacts_title),
+            noContactsMessage = resources.getString(
+                R.string.chat_add_participants_no_contacts_message
+            ),
+            allContactsAddedTitle = resources.getString(
+                R.string.chat_add_participants_no_contacts_left_to_add_title
+            ),
+            allContactsAddedMessage = resources.getString(
+                R.string.chat_add_participants_no_contacts_left_to_add_message
+            ),
         )
     }
 }
