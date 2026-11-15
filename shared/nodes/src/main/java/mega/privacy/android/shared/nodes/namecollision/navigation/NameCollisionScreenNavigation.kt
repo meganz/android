@@ -59,7 +59,6 @@ fun EntryProviderScope<NavKey>.nameCollisionScreen(
             onConsumed = viewModel::consumeOutcome,
         ) { outcome ->
             navigationHandler.returnResult(NameCollisionNavKey.RESULT, outcome)
-            navigationHandler.back()
         }
 
         EventEffect(
