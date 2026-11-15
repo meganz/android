@@ -13,23 +13,10 @@ class SettingsHomeScreenScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
-    fun SettingsHomeScreenWithMyAccount() {
-        SettingsHomeScreenContent(myAccountItem = previewMyAccountItem)
-    }
-
-    @PreviewTest
-    @CombinedThemePreviews
-    @Composable
-    fun SettingsHomeScreenWithoutMyAccount() {
-        SettingsHomeScreenContent(myAccountItem = null)
-    }
-
-    @Composable
-    private fun SettingsHomeScreenContent(myAccountItem: PreviewSettingsItem?) {
+    fun SettingsHomeScreenDefault() {
         AndroidThemeForPreviews {
             SettingsHomeScreen(
                 uiState = SettingsHomeUiState(
-                    myAccountItem = myAccountItem,
                     featureItems = previewFeatureItems.toImmutableList(),
                     moreItems = previewMoreItems.toImmutableList(),
                     logoutEvent = consumed(),

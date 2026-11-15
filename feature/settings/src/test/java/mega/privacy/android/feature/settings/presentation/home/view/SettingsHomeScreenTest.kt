@@ -51,7 +51,6 @@ class SettingsHomeScreenTest {
     private fun getString(resId: Int): String = composeRule.activity.getString(resId)
 
     private fun initComposeRuleContent(
-        myAccountItem: SettingsItem? = null,
         featureItems: List<SettingsItem> = emptyList(),
         moreItems: List<SettingsItem> = emptyList(),
         logoutEvent: StateEventWithContent<LogoutStep> = consumed(),
@@ -59,7 +58,6 @@ class SettingsHomeScreenTest {
         composeRule.setContent {
             SettingsHomeScreen(
                 uiState = SettingsHomeUiState(
-                    myAccountItem = myAccountItem,
                     featureItems = featureItems.toImmutableList(),
                     moreItems = moreItems.toImmutableList(),
                     logoutEvent = logoutEvent,
@@ -107,23 +105,6 @@ class SettingsHomeScreenTest {
             .fetchSemanticsNode().boundsInRoot.top
 
         assertThat(firstTop).isLessThan(secondTop)
-    }
-
-    @Test
-    fun `test that the my account section is displayed when the my account item is present`() {
-        initComposeRuleContent(myAccountItem = TaggedSettingsItem("my_account"))
-
-        composeRule.onNodeWithTag(SETTINGS_HOME_MY_ACCOUNT_HEADER_TAG).assertIsDisplayed()
-        composeRule.onNodeWithText(getString(sharedR.string.section_my_account))
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag(itemTag("my_account")).assertIsDisplayed()
-    }
-
-    @Test
-    fun `test that the my account section is not displayed when the my account item is absent`() {
-        initComposeRuleContent(myAccountItem = null)
-
-        composeRule.onNodeWithTag(SETTINGS_HOME_MY_ACCOUNT_HEADER_TAG).assertDoesNotExist()
     }
 
     @Test

@@ -22,7 +22,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
-import java.util.Optional
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 class SettingsHomeViewModelTest {
@@ -33,11 +32,9 @@ class SettingsHomeViewModelTest {
 
     private fun initUnderTest(
         rootItems: Set<SettingsItem> = emptySet(),
-        myAccountItem: Optional<SettingsItem> = Optional.empty(),
     ) {
         underTest = SettingsHomeViewModel(
             rootItems = rootItems,
-            myAccountItem = myAccountItem,
             checkPasswordReminderUseCase = checkPasswordReminderUseCase,
         )
     }
@@ -67,27 +64,6 @@ class SettingsHomeViewModelTest {
             assertThat(awaitItem().featureItems).isEmpty()
         }
     }
-
-    @Test
-    fun `test that uiState contains the my account item when the optional binding is present`() =
-        runTest {
-            val myAccountItem = FakeSettingsItem(key = "my_account", preferredOrdinal = 0)
-            initUnderTest(myAccountItem = Optional.of(myAccountItem))
-
-            underTest.uiState.test {
-                assertThat(awaitItem().myAccountItem).isEqualTo(myAccountItem)
-            }
-        }
-
-    @Test
-    fun `test that uiState has no my account item when the optional binding is absent`() =
-        runTest {
-            initUnderTest(myAccountItem = Optional.empty())
-
-            underTest.uiState.test {
-                assertThat(awaitItem().myAccountItem).isNull()
-            }
-        }
 
     @Test
     fun `test that uiState contains the about item in the more items`() = runTest {

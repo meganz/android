@@ -19,28 +19,23 @@ import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
 import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
-import mega.privacy.android.navigation.contract.settings.MyAccountSettingsItem
 import mega.privacy.android.navigation.contract.settings.RootSettings
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import timber.log.Timber
-import java.util.Optional
 import javax.inject.Inject
 
 /**
  * ViewModel for the settings landing screen.
  *
  * @param rootItems Items that features contribute to the "Features" section
- * @param myAccountItem Item of the "My account" section, if a feature contributes it
  */
 @HiltViewModel
 class SettingsHomeViewModel @Inject constructor(
     @RootSettings rootItems: Set<@JvmSuppressWildcards SettingsItem>,
-    @MyAccountSettingsItem myAccountItem: Optional<SettingsItem>,
     private val checkPasswordReminderUseCase: CheckPasswordReminderUseCase,
 ) : ViewModel() {
 
     private val featureItems = rootItems.sortedBy { it.preferredOrdinal }.toImmutableList()
-    private val accountItem = myAccountItem.orElse(null)
 
     // `:feature:settings` owns every row of the "More" section, so the rows are not a multibinding.
     private val moreItems = persistentListOf<SettingsItem>(AboutSettingsItem)
@@ -59,7 +54,6 @@ class SettingsHomeViewModel @Inject constructor(
 
     private fun createUiState(logoutEvent: StateEventWithContent<LogoutStep>) =
         SettingsHomeUiState(
-            myAccountItem = accountItem,
             featureItems = featureItems,
             moreItems = moreItems,
             logoutEvent = logoutEvent,

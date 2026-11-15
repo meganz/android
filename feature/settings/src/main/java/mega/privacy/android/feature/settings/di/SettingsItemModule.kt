@@ -1,6 +1,5 @@
 package mega.privacy.android.feature.settings.di
 
-import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -11,7 +10,6 @@ import mega.privacy.android.navigation.contract.settings.AppearanceSettings
 import mega.privacy.android.navigation.contract.settings.FileManagementSettings
 import mega.privacy.android.navigation.contract.settings.HelpAndFeedbackSettings
 import mega.privacy.android.navigation.contract.settings.MediaSettings
-import mega.privacy.android.navigation.contract.settings.MyAccountSettingsItem
 import mega.privacy.android.navigation.contract.settings.RootSettings
 import mega.privacy.android.navigation.contract.settings.SecuritySettings
 import mega.privacy.android.navigation.contract.settings.SettingsItem
@@ -55,8 +53,4 @@ abstract class SettingsItemModule {
     @Multibinds
     @AboutSettings
     abstract fun aboutSettingsItems(): Set<@JvmSuppressWildcards SettingsItem>
-
-    @BindsOptionalOf
-    @MyAccountSettingsItem
-    abstract fun myAccountSettingsItem(): SettingsItem
 }

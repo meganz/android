@@ -57,11 +57,3 @@ annotation class HelpAndFeedbackSettings
 @Retention(AnnotationRetention.RUNTIME)
 @Qualifier
 annotation class AboutSettings
-
-/**
- * Qualifies the single optional [SettingsItem] that shows the My account header on the settings
- * landing screen.
- */
-@Retention(AnnotationRetention.RUNTIME)
-@Qualifier
-annotation class MyAccountSettingsItem

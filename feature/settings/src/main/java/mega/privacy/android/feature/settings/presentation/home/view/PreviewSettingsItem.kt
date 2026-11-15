@@ -38,8 +38,6 @@ private fun PreviewSettingsRow(item: SettingsItem, modifier: Modifier) {
     )
 }
 
-internal val previewMyAccountItem = PreviewSettingsItem(key = "Jane Doe", preferredOrdinal = 0)
-
 internal val previewFeatureItems = listOf(
     "Appearance",
     "File management",

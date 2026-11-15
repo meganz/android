@@ -36,7 +36,6 @@ class SettingsHomeScreenAccessibilityTest {
         val sweep = composeTestRule.setScreenContent(reporters) {
             SettingsHomeScreen(
                 uiState = SettingsHomeUiState(
-                    myAccountItem = RowItem("Jane Doe"),
                     featureItems = persistentListOf(RowItem("Appearance"), RowItem("Security")),
                     moreItems = persistentListOf(RowItem("About")),
                     logoutEvent = consumed(),
