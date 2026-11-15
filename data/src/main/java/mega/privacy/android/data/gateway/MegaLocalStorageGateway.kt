@@ -126,14 +126,15 @@ interface MegaLocalStorageGateway {
     suspend fun isAskForDownloadLocation(): Boolean
 
     /**
-     * @return if should ask the user about set the download location as default
+     * Get if should ask the user to save the download destination as the default download
+     * location, as stored in the legacy database.
+     *
+     * Only read to migrate the value to
+     * [mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway].
+     *
+     * @return true if should ask, false otherwise
      */
     suspend fun isShouldPromptToSaveDestination(): Boolean
-
-    /**
-     * Set if should ask the user to save the download location
-     */
-    suspend fun setShouldPromptToSaveDestination(value: Boolean)
 
     /**
      * Set storage download location

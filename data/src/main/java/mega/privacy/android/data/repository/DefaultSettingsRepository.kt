@@ -272,14 +272,18 @@ internal class DefaultSettingsRepository @Inject constructor(
     override suspend fun setAskForDownloadLocation(askForDownloadLocation: Boolean) =
         accountPreferencesGateway.setAskForDownloadLocation(askForDownloadLocation)
 
-    override suspend fun isShouldPromptToSaveDestination() = withContext(ioDispatcher) {
-        megaLocalStorageGateway.isShouldPromptToSaveDestination()
+    override suspend fun isShouldPromptToSaveDestination(): Boolean = withContext(ioDispatcher) {
+        accountPreferencesGateway.isShouldPromptToSaveDestination()
+            ?: megaLocalStorageGateway.isShouldPromptToSaveDestination().also { legacy ->
+                runCatching { accountPreferencesGateway.setShouldPromptToSaveDestination(legacy) }
+                    .onFailure {
+                        Timber.w(it, "Failed to migrate shouldPromptToSaveDestination to DataStore")
+                    }
+            }
     }
 
     override suspend fun setShouldPromptToSaveDestination(value: Boolean) =
-        withContext(ioDispatcher) {
-            megaLocalStorageGateway.setShouldPromptToSaveDestination(value)
-        }
+        accountPreferencesGateway.setShouldPromptToSaveDestination(value)
 
     override suspend fun setDownloadLocation(downloadLocation: String?) =
         megaLocalStorageGateway.setDownloadLocation(downloadLocation)

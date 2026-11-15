@@ -56,6 +56,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.IOException
 import kotlin.contracts.ExperimentalContracts
@@ -212,23 +213,49 @@ internal class DefaultSettingsRepositoryTest {
 
     @ParameterizedTest(name = "expected: {0}")
     @ValueSource(booleans = [true, false])
-    fun `test that megaLocalStorageGateway value is returned when isShouldPromptToSaveDestination is invoked`(
+    fun `test that isShouldPromptToSaveDestination returns the account preferences value when it is stored`(
         expected: Boolean,
-    ) =
+    ) = runTest {
+        whenever(accountPreferencesGateway.isShouldPromptToSaveDestination()).thenReturn(expected)
+
+        assertThat(underTest.isShouldPromptToSaveDestination()).isEqualTo(expected)
+        verify(megaLocalStorageGateway, never()).isShouldPromptToSaveDestination()
+        verify(accountPreferencesGateway, never()).setShouldPromptToSaveDestination(any())
+    }
+
+    @ParameterizedTest(name = "legacy: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that isShouldPromptToSaveDestination returns and saves the legacy value when account preferences has none`(
+        legacy: Boolean,
+    ) = runTest {
+        whenever(accountPreferencesGateway.isShouldPromptToSaveDestination()).thenReturn(null)
+        whenever(megaLocalStorageGateway.isShouldPromptToSaveDestination()).thenReturn(legacy)
+
+        assertThat(underTest.isShouldPromptToSaveDestination()).isEqualTo(legacy)
+        verify(accountPreferencesGateway).setShouldPromptToSaveDestination(legacy)
+    }
+
+    @Test
+    fun `test that isShouldPromptToSaveDestination returns the legacy value when saving it fails`() =
         runTest {
-            whenever(megaLocalStorageGateway.isShouldPromptToSaveDestination()).thenReturn(expected)
-            assertThat(underTest.isShouldPromptToSaveDestination()).isEqualTo(expected)
+            whenever(accountPreferencesGateway.isShouldPromptToSaveDestination()).thenReturn(null)
+            whenever(megaLocalStorageGateway.isShouldPromptToSaveDestination()).thenReturn(false)
+            whenever(accountPreferencesGateway.setShouldPromptToSaveDestination(false))
+                .thenAnswer { throw IOException() }
+
+            assertThat(underTest.isShouldPromptToSaveDestination()).isFalse()
         }
 
     @ParameterizedTest(name = "expected: {0}")
     @ValueSource(booleans = [true, false])
-    fun `test that megaLocalStorageGateway is set with correct value when setShouldPromptToSaveDestination is invoked`(
+    fun `test that setShouldPromptToSaveDestination saves the value in account preferences only`(
         expected: Boolean,
-    ) =
-        runTest {
-            underTest.setShouldPromptToSaveDestination(expected)
-            verify(megaLocalStorageGateway).setShouldPromptToSaveDestination(expected)
-        }
+    ) = runTest {
+        underTest.setShouldPromptToSaveDestination(expected)
+
+        verify(accountPreferencesGateway).setShouldPromptToSaveDestination(expected)
+        verifyNoInteractions(megaLocalStorageGateway)
+    }
 
     @ParameterizedTest(name = "expected: {0}")
     @ValueSource(booleans = [true, false])

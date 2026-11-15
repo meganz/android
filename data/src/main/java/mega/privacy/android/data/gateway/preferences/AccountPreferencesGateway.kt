@@ -190,6 +190,22 @@ interface AccountPreferencesGateway {
     suspend fun setAskForDownloadLocation(askForDownloadLocation: Boolean)
 
     /**
+     * Get whether to prompt the user to save the chosen download destination as the default
+     * download location
+     *
+     * @return the stored value, or null if it has not been stored yet
+     */
+    suspend fun isShouldPromptToSaveDestination(): Boolean?
+
+    /**
+     * Set whether to prompt the user to save the chosen download destination as the default
+     * download location
+     *
+     * @param value true to prompt, false otherwise
+     */
+    suspend fun setShouldPromptToSaveDestination(value: Boolean)
+
+    /**
      * Get the sort order of the Camera Uploads timeline
      *
      * @return the stored order as a MegaApi ORDER_* value, or null if it has not been stored yet

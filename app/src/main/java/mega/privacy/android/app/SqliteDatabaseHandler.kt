@@ -468,20 +468,8 @@ class SqliteDatabaseHandler @Inject constructor(
      *
      * @return true if should ask, false otherwise.
      */
-    /**
-     * Sets the flag to indicate if should ask the user about set the current path as default download location.
-     *
-     * @param askSetDownloadLocation true if should ask, false otherwise.
-     */
-    override var askSetDownloadLocation: Boolean
+    override val askSetDownloadLocation: Boolean
         get() = getBooleanValue(TABLE_PREFERENCES, KEY_ASK_SET_DOWNLOAD_LOCATION, true)
-        set(askSetDownloadLocation) {
-            setStringValue(
-                TABLE_PREFERENCES,
-                KEY_ASK_SET_DOWNLOAD_LOCATION,
-                askSetDownloadLocation.toString()
-            )
-        }
 
     override fun setStorageDownloadLocation(storageDownloadLocation: String?) {
 

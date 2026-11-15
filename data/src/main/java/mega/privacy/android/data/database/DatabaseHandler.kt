@@ -30,11 +30,11 @@ interface DatabaseHandler {
     val chatSettings: ChatSettings?
 
     /**
-     * Sets the flag to indicate if should ask the user about set the current path as default download location.
-     *
-     * @param askSetDownloadLocation true if should ask, false otherwise.
+     * Flag to indicate if should ask the user about set the current path as default download
+     * location, as stored in the legacy database. Only read to migrate the value to
+     * AccountPreferencesGateway.
      */
-    var askSetDownloadLocation: Boolean
+    val askSetDownloadLocation: Boolean
 
     /**
      * Flag to determine whether user should be shown a copyright page
