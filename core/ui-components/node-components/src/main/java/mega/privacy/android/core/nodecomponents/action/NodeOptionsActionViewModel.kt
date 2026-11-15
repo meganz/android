@@ -44,6 +44,7 @@ import mega.privacy.android.core.nodecomponents.model.ZipFileTypedNode
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
+import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.TextFileTypeInfo
 import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
 import mega.privacy.android.domain.entity.UrlFileTypeInfo
@@ -84,6 +85,7 @@ import mega.privacy.android.domain.usecase.GetPathFromNodeContentUseCase
 import mega.privacy.android.domain.usecase.GetRubbishNodeUseCase
 import mega.privacy.android.domain.usecase.UpdateNodeSensitiveUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
+import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.account.MonitorUserCredentialsUseCase
 import mega.privacy.android.domain.usecase.account.SetCopyLatestTargetPathUseCase
 import mega.privacy.android.domain.usecase.account.SetMoveLatestTargetPathUseCase
@@ -115,6 +117,7 @@ import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction.Companion.DEFAULT_MAX_VISIBLE_ITEMS
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import mega.privacy.android.navigation.destination.OverDiskQuotaPaywallWarningNavKey
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.resources.R as sharedResR
 import timber.log.Timber
@@ -191,6 +194,7 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
     private val monitorUserCredentialsUseCase: MonitorUserCredentialsUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     @ApplicationContext private val applicationContext: Context,
+    private val monitorStorageStateEventUseCase: MonitorStorageStateEventUseCase,
     private val nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
     @Assisted private val nodeSourceType: NodeSourceType?,
 ) : ViewModel() {
@@ -286,9 +290,15 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
         }
     }
 
-    /** Run a COPY collision check for [nodeIds] → [target]. No-op if empty. */
+    /**
+     * Run a COPY collision check for [nodeIds] → [target]. No-op if empty.
+     *
+     * If the storage state is [StorageState.PayWall], this function emits
+     * [OverDiskQuotaPaywallWarningNavKey] and does not run the collision check, because the SDK
+     * rejects the copy.
+     */
     fun checkCopyNameCollision(nodeIds: List<NodeId>, target: NodeId) {
-        if (nodeIds.isEmpty()) return
+        if (nodeIds.isEmpty() || showOverDiskQuotaPaywallIfNeeded()) return
         checkNodesNameCollision(
             nodeIds.map { it.longValue },
             target.longValue,
@@ -298,12 +308,24 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
 
     /** Move counterpart of [checkCopyNameCollision]. */
     fun checkMoveNameCollision(nodeIds: List<NodeId>, target: NodeId) {
-        if (nodeIds.isEmpty()) return
+        if (nodeIds.isEmpty() || showOverDiskQuotaPaywallIfNeeded()) return
         checkNodesNameCollision(
             nodeIds.map { it.longValue },
             target.longValue,
             NodeNameCollisionType.MOVE,
         )
+    }
+
+    private fun showOverDiskQuotaPaywallIfNeeded(): Boolean {
+        val isPayWall = runCatching { monitorStorageStateEventUseCase().value.storageState }
+            .onFailure { Timber.e(it, "Failed to get the storage state") }
+            .getOrNull() == StorageState.PayWall
+        if (isPayWall) {
+            viewModelScope.launch {
+                navigationEventQueue.emit(OverDiskQuotaPaywallWarningNavKey)
+            }
+        }
+        return isPayWall
     }
 
     fun checkPublicCopyCollision(targetHandle: Long) {

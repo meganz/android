@@ -12,6 +12,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -50,6 +51,8 @@ import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.RawFileTypeInfo
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
+import mega.privacy.android.domain.entity.StorageState
+import mega.privacy.android.domain.entity.StorageStateEvent
 import mega.privacy.android.domain.entity.TextFileTypeInfo
 import mega.privacy.android.domain.entity.UnknownFileTypeInfo
 import mega.privacy.android.domain.entity.UrlFileTypeInfo
@@ -90,6 +93,7 @@ import mega.privacy.android.domain.usecase.GetPathFromNodeContentUseCase
 import mega.privacy.android.domain.usecase.GetRubbishNodeUseCase
 import mega.privacy.android.domain.usecase.UpdateNodeSensitiveUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
+import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.account.MonitorUserCredentialsUseCase
 import mega.privacy.android.domain.usecase.account.SetCopyLatestTargetPathUseCase
 import mega.privacy.android.domain.usecase.account.SetMoveLatestTargetPathUseCase
@@ -121,6 +125,7 @@ import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.navigation.destination.DriveSyncNavKey
 import mega.privacy.android.navigation.destination.HomeScreensNavKey
+import mega.privacy.android.navigation.destination.OverDiskQuotaPaywallWarningNavKey
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -135,6 +140,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.never
@@ -209,6 +215,7 @@ class NodeOptionsActionViewModelTest {
     private val getNodeLocationUseCase = mock<GetNodeLocationUseCase>()
     private val nodeDestinationMapper = mock<NodeDestinationMapper>()
     private val navigationEventQueue = mock<NavigationEventQueue>()
+    private val monitorStorageStateEventUseCase = mock<MonitorStorageStateEventUseCase>()
     private val removeRecentlyWatchedItemUseCase = mock<RemoveRecentlyWatchedItemUseCase>()
     private val mapTypedNodeToPublicLinkUseCase = mock<MapTypedNodeToPublicLinkUseCase>()
     private val copyPublicNodeUseCase = mock<CopyPublicNodeUseCase>()
@@ -290,6 +297,7 @@ class NodeOptionsActionViewModelTest {
             monitorUserCredentialsUseCase = monitorUserCredentialsUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             applicationContext = mockContext,
+            monitorStorageStateEventUseCase = monitorStorageStateEventUseCase,
             nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = nodeSourceType
         )
@@ -329,6 +337,7 @@ class NodeOptionsActionViewModelTest {
         getFeatureFlagValueUseCase.stub {
             on { invoke(ApiFeatures.ContactComposeFeature) } doReturn true
         }
+        stubStorageState(StorageState.Green)
     }
 
     @AfterEach
@@ -380,6 +389,7 @@ class NodeOptionsActionViewModelTest {
             getNodeLocationUseCase,
             nodeDestinationMapper,
             navigationEventQueue,
+            monitorStorageStateEventUseCase,
             removeRecentlyWatchedItemUseCase,
             copyPublicNodeUseCase,
             checkPublicNodesNameCollisionUseCase,
@@ -504,6 +514,50 @@ class NodeOptionsActionViewModelTest {
 
             verifyNoInteractions(checkNodesNameCollisionUseCase)
         }
+
+    @Test
+    fun `test that checkMoveNameCollision navigates to the over disk quota paywall when storage state is PayWall`() =
+        runTest {
+            stubStorageState(StorageState.PayWall)
+            initViewModel()
+
+            viewModel.checkMoveNameCollision(
+                nodeIds = listOf(sampleNode.id),
+                target = NodeId(999L),
+            )
+
+            verifyOverDiskQuotaPaywallShown()
+            verifyNoInteractions(checkNodesNameCollisionUseCase, moveNodesUseCase)
+        }
+
+    @Test
+    fun `test that checkCopyNameCollision navigates to the over disk quota paywall when storage state is PayWall`() =
+        runTest {
+            stubStorageState(StorageState.PayWall)
+            initViewModel()
+
+            viewModel.checkCopyNameCollision(
+                nodeIds = listOf(sampleNode.id),
+                target = NodeId(999L),
+            )
+
+            verifyOverDiskQuotaPaywallShown()
+            verifyNoInteractions(checkNodesNameCollisionUseCase, copyNodesUseCase)
+        }
+
+    private fun stubStorageState(storageState: StorageState) {
+        whenever(monitorStorageStateEventUseCase()).thenReturn(
+            MutableStateFlow(StorageStateEvent(handle = 1L, storageState = storageState))
+        )
+    }
+
+    private suspend fun verifyOverDiskQuotaPaywallShown() {
+        verify(navigationEventQueue).emit(
+            navKey = eq(OverDiskQuotaPaywallWarningNavKey),
+            priority = any(),
+            navOptions = anyOrNull(),
+        )
+    }
 
     private fun stubChatFile(
         nodeHandle: Long = 321L,
@@ -1468,6 +1522,7 @@ class NodeOptionsActionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             nodeOptionsActionEventSender = nodeOptionsActionEventSender,
             applicationContext = mockContext,
+            monitorStorageStateEventUseCase = monitorStorageStateEventUseCase,
             nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = null,
             getNodeLocationUseCase = getNodeLocationUseCase,
@@ -1544,6 +1599,7 @@ class NodeOptionsActionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             nodeOptionsActionEventSender = nodeOptionsActionEventSender,
             applicationContext = mockContext,
+            monitorStorageStateEventUseCase = monitorStorageStateEventUseCase,
             nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = null,
             getNodeLocationUseCase = getNodeLocationUseCase,
@@ -1614,6 +1670,7 @@ class NodeOptionsActionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             nodeOptionsActionEventSender = nodeOptionsActionEventSender,
             applicationContext = mockContext,
+            monitorStorageStateEventUseCase = monitorStorageStateEventUseCase,
             nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = null,
             getNodeLocationUseCase = getNodeLocationUseCase,
@@ -1676,6 +1733,7 @@ class NodeOptionsActionViewModelTest {
             checkNodeCanBeMovedToTargetNode = checkNodeCanBeMovedToTargetNode,
             nodeOptionsActionEventSender = nodeOptionsActionEventSender,
             applicationContext = mockContext,
+            monitorStorageStateEventUseCase = monitorStorageStateEventUseCase,
             nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
             nodeSourceType = null,
             getNodeLocationUseCase = getNodeLocationUseCase,
