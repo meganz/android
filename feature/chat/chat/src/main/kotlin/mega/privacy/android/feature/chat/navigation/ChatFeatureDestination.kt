@@ -12,6 +12,7 @@ class ChatFeatureDestination : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(navigationHandler: NavigationHandler, transferHandler: TransferHandler) -> Unit =
         { navigationHandler, _ ->
             archivedChatsScreen(navigationHandler = navigationHandler)
+            giphyViewerScreen()
         }
 }
 

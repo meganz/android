@@ -208,6 +208,7 @@ class NavKeyToStringTest {
             fileName = SENSITIVE,
             mimeType = "video/mp4",
         ),
+        GiphyViewerNavKey(src = SENSITIVE, title = SENSITIVE),
     ).map { Arguments.of(it::class.simpleName, it) }.stream()
 
     private companion object {
