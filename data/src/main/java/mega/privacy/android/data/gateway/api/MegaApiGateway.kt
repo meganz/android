@@ -504,6 +504,16 @@ interface MegaApiGateway {
     )
 
     /**
+     * Restores [nodeVersion] as the current version of its file
+     * @param nodeVersion MegaNode of a previous version
+     * @param listener a [MegaRequestListenerInterface] for callback purposes
+     */
+    fun restoreVersion(
+        nodeVersion: MegaNode,
+        listener: MegaRequestListenerInterface,
+    )
+
+    /**
      * Get a list of all incoming shares
      *
      * @param order sort order, if null the default order is applied

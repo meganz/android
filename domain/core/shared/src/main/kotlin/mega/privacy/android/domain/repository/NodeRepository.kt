@@ -291,6 +291,13 @@ interface NodeRepository {
     suspend fun deleteNodeVersionByHandle(nodeVersionToDelete: NodeId)
 
     /**
+     * Restores a previous version of a file. The SDK copies the version and sets the copy as the
+     * current version. The version history does not change.
+     * @param nodeVersionToRestore [NodeId] of the version to restore
+     */
+    suspend fun restoreNodeVersion(nodeVersionToRestore: NodeId)
+
+    /**
      * Monitor node updates
      *
      * @return a flow of all global node updates

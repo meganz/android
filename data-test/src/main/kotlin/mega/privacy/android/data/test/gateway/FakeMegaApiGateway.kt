@@ -679,6 +679,15 @@ class FakeMegaApiGateway(
         )
     }
 
+    override fun restoreVersion(nodeVersion: MegaNode, listener: MegaRequestListenerInterface) {
+        completeRequest(
+            MegaApiGateway::restoreVersion,
+            listOf(nodeVersion, listener),
+            listener,
+            MegaRequest.TYPE_RESTORE,
+        )
+    }
+
     override suspend fun getIncomingSharesNode(order: Int?): List<MegaNode> =
         engine.dispatch(MegaApiGateway::getIncomingSharesNode, listOf(order)) {
             shares.incomingShareNodes()

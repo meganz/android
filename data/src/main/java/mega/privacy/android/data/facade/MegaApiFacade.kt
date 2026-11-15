@@ -409,6 +409,11 @@ internal class MegaApiFacade @Inject constructor(
         listener: MegaRequestListenerInterface,
     ) = megaApi.removeVersion(nodeVersion, listener)
 
+    override fun restoreVersion(
+        nodeVersion: MegaNode,
+        listener: MegaRequestListenerInterface,
+    ) = megaApi.restoreVersion(nodeVersion, listener)
+
     override suspend fun getParentNode(node: MegaNode): MegaNode? = megaApi.getParentNode(node)
 
     override suspend fun getChildNode(parentNode: MegaNode?, name: String?): MegaNode? =

@@ -77,6 +77,7 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.exception.node.ForeignNodeException
+import mega.privacy.android.domain.exception.node.NodeDoesNotExistsException
 import mega.privacy.android.domain.repository.NodeRepository
 import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaCancelToken
@@ -826,6 +827,49 @@ internal class NodeRepositoryImplTest {
                 assertThat(e).isInstanceOf(ForeignNodeException::class.java)
             }
         }
+
+    @Test
+    fun `test that restoreNodeVersion throws NodeDoesNotExistsException when the version is not found`() =
+        runTest {
+            whenever(megaApiGateway.getMegaNodeByHandle(any())).thenReturn(null)
+
+            assertThrows<NodeDoesNotExistsException> {
+                underTest.restoreNodeVersion(NodeId(1L))
+            }
+        }
+
+    @Test
+    fun `test that restoreNodeVersion restores the version when the SDK returns API_OK`() =
+        runTest {
+            val version = mock<MegaNode>()
+            whenever(megaApiGateway.getMegaNodeByHandle(1L)).thenReturn(version)
+            stubRestoreVersion(MegaError.API_OK)
+
+            underTest.restoreNodeVersion(NodeId(1L))
+
+            verify(megaApiGateway).restoreVersion(eq(version), any())
+        }
+
+    @Test
+    fun `test that restoreNodeVersion throws MegaException when the SDK returns an error`() =
+        runTest {
+            whenever(megaApiGateway.getMegaNodeByHandle(1L)).thenReturn(mock())
+            stubRestoreVersion(MegaError.API_EACCESS)
+
+            assertThrows<MegaException> {
+                underTest.restoreNodeVersion(NodeId(1L))
+            }
+        }
+
+    private fun stubRestoreVersion(errorCode: Int) {
+        whenever(megaApiGateway.restoreVersion(any(), any())).thenAnswer {
+            (it.arguments[1] as MegaRequestListenerInterface).onRequestFinish(
+                mock(),
+                mock(),
+                mock { on { this.errorCode }.thenReturn(errorCode) },
+            )
+        }
+    }
 
     @Test
     fun `test that copy node returns the copied node id when the SDK returns API_OK`() = runTest {

@@ -87,6 +87,7 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.user.UserId
 import mega.privacy.android.domain.exception.SynchronisationException
 import mega.privacy.android.domain.exception.node.ForeignNodeException
+import mega.privacy.android.domain.exception.node.NodeDoesNotExistsException
 import mega.privacy.android.domain.extension.ConcurrencyStrategy
 import mega.privacy.android.domain.extension.getNodeMappingStrategy
 import mega.privacy.android.domain.extension.mapAsync
@@ -474,6 +475,18 @@ internal class NodeRepositoryImpl @Inject constructor(
                         continuation.getRequestListener("deleteNodeVersionByHandle") {})
                 }
             } ?: throw SynchronisationException("Non null node found be null when fetched from api")
+        }
+
+    override suspend fun restoreNodeVersion(nodeVersionToRestore: NodeId): Unit =
+        withContext(ioDispatcher) {
+            val version = megaApiGateway.getMegaNodeByHandle(nodeVersionToRestore.longValue)
+                ?: throw NodeDoesNotExistsException()
+            suspendCancellableCoroutine { continuation ->
+                megaApiGateway.restoreVersion(
+                    version,
+                    continuation.getRequestListener("restoreNodeVersion") {},
+                )
+            }
         }
 
     override fun monitorNodeUpdates(): Flow<NodeUpdate> = sharedNodeUpdates
