@@ -15,10 +15,13 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.paging.PagingData
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.app.presentation.meeting.chat.ChatActivity
 import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_ACTION
@@ -26,8 +29,14 @@ import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_LINK
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.CHAT_ROOM_ENTRY_TAG
+import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
+import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
+import mega.privacy.android.feature.chat.room.messages.ChatMessageListViewModel
+import mega.privacy.android.feature.chat.room.messages.model.ChatMessageListUiState
+import mega.privacy.android.feature.chat.room.voiceclip.ChatVoiceClipViewModel
+import mega.privacy.android.feature.chat.room.voiceclip.model.ChatVoiceClipUiState
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
 import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
@@ -56,6 +65,16 @@ class ChatNavigationDestinationTest {
     private val navigationHandler = mock<NavigationHandler>()
     private val chatRoomInfoViewModel = mock<ChatRoomInfoViewModel> {
         on { uiState } doReturn MutableStateFlow(ChatRoomInfoUiState.Loading)
+    }
+    private val chatMessageListViewModel = mock<ChatMessageListViewModel> {
+        on { uiState } doReturn MutableStateFlow(ChatMessageListUiState.Loading)
+        on { messages } doReturn flowOf(PagingData.empty())
+    }
+    private val chatVoiceClipViewModel = mock<ChatVoiceClipViewModel> {
+        on { uiState } doReturn MutableStateFlow(ChatVoiceClipUiState(persistentMapOf()))
+    }
+    private val chatRoomActionsViewModel = mock<ChatRoomActionsViewModel> {
+        on { uiState } doReturn MutableStateFlow(ChatRoomActionsUiState.Loading)
     }
 
     private val underTest: (NavKey) -> NavEntry<NavKey> = entryProvider {
@@ -147,22 +166,32 @@ class ChatNavigationDestinationTest {
     }
 
     /**
-     * The chat room entry gets its view model with Hilt. The test activity is not a Hilt entry
-     * point, so the owner already holds a mock view model and does not supply a default factory,
-     * which makes Hilt return the held view model instead of creating one.
+     * The chat room entry gets its view models with Hilt. The test activity is not a Hilt entry
+     * point, so the owner already holds mock view models and does not supply a default factory,
+     * which makes Hilt return the held view models instead of creating them.
      */
     private fun chatRoomViewModelStoreOwner() = object : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore().also { store ->
-            ViewModelProvider.create(
+            val viewModels = listOf(
+                chatRoomInfoViewModel,
+                chatMessageListViewModel,
+                chatVoiceClipViewModel,
+                chatRoomActionsViewModel,
+            )
+            val provider = ViewModelProvider.create(
                 store = store,
                 factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
                     override fun <T : ViewModel> create(
                         modelClass: KClass<T>,
                         extras: CreationExtras,
-                    ): T = chatRoomInfoViewModel as T
+                    ): T = viewModels.first { modelClass.isInstance(it) } as T
                 },
-            )[ChatRoomInfoViewModel::class]
+            )
+            provider[ChatRoomInfoViewModel::class]
+            provider[ChatMessageListViewModel::class]
+            provider[ChatVoiceClipViewModel::class]
+            provider[ChatRoomActionsViewModel::class]
         }
     }
 

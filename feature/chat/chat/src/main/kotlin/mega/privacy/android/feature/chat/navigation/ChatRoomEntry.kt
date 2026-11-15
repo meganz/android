@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -17,13 +18,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
+import androidx.paging.compose.collectAsLazyPagingItems
 import de.palm.composestateevents.EventEffect
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.feature.chat.files.mapper.ChatPdfViewerNavKeyMapper
 import mega.privacy.android.feature.chat.meeting.call.isJoined
+import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
+import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
+import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
+import mega.privacy.android.feature.chat.room.actions.rememberChatMessageSelectionState
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
 import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomMenuOption
+import mega.privacy.android.feature.chat.room.messages.ChatMessageListViewModel
+import mega.privacy.android.feature.chat.room.view.list.ChatMessageList
+import mega.privacy.android.feature.chat.room.view.list.ChatMessageListChat
+import mega.privacy.android.feature.chat.room.view.list.ChatMessageListTexts
+import mega.privacy.android.feature.chat.room.view.list.ChatMessageRowActions
+import mega.privacy.android.feature.chat.room.view.row.ChatMessageRowCallbacks
+import mega.privacy.android.feature.chat.room.voiceclip.ChatVoiceClipViewModel
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
@@ -31,6 +46,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
+import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
 import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
 import mega.privacy.mobile.analytics.event.ChatConversationAddParticipantsMenuToolbarEvent
@@ -63,6 +79,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * module supplies.
  * @param onOpenWaitingRoom Opens the waiting room of the meeting of the chat room, because only a
  * host can start or join the meeting directly. It receives the id of the chat room.
+ * @param messageListTexts Texts of the message list that the app module supplies.
  * @param onBack Leaves the chat room.
  */
 @SuppressLint("ComposeViewModelInjection")
@@ -76,6 +93,7 @@ fun ChatRoomEntry(
     appBarTexts: ChatRoomAppBarTexts,
     callTexts: ChatRoomCallTexts,
     onOpenWaitingRoom: (chatId: Long) -> Unit,
+    messageListTexts: ChatMessageListTexts,
     onBack: () -> Unit,
 ) {
     val viewModel = hiltViewModel<ChatRoomInfoViewModel, ChatRoomInfoViewModel.Factory> { factory ->
@@ -84,6 +102,25 @@ fun ChatRoomEntry(
         )
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val messageListViewModel =
+        hiltViewModel<ChatMessageListViewModel, ChatMessageListViewModel.Factory> { factory ->
+            factory.create(chatId)
+        }
+    val messageListUiState by messageListViewModel.uiState.collectAsStateWithLifecycle()
+    val messages = messageListViewModel.messages.collectAsLazyPagingItems()
+    val voiceClipViewModel =
+        hiltViewModel<ChatVoiceClipViewModel, ChatVoiceClipViewModel.Factory> { factory ->
+            factory.create(chatId)
+        }
+    val voiceClipUiState = voiceClipViewModel.uiState.collectAsStateWithLifecycle()
+    val actionsViewModel =
+        hiltViewModel<ChatRoomActionsViewModel, ChatRoomActionsViewModel.Factory> { factory ->
+            factory.create(chatId)
+        }
+    val actionsUiState by actionsViewModel.uiState.collectAsStateWithLifecycle()
+    val selectionState = rememberChatMessageSelectionState()
+    val rowSource = remember(voiceClipUiState) { ChatRoomMessageRowSource(voiceClipUiState) }
+    val pdfViewerNavKeyMapper = remember { ChatPdfViewerNavKeyMapper() }
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
     var callAfterPermission by rememberSaveable { mutableStateOf(CallAfterPermission.AudioCall) }
     val callPermissionsLauncher = rememberLauncherForActivityResult(
@@ -106,8 +143,12 @@ fun ChatRoomEntry(
 
     LifecycleResumeEffect(chatId) {
         viewModel.onChatShown()
+        messageListViewModel.onChatShown()
         Analytics.tracker.trackEvent(ChatConversationScreenEvent)
-        onPauseOrDispose { viewModel.onChatHidden() }
+        onPauseOrDispose {
+            viewModel.onChatHidden()
+            messageListViewModel.onChatHidden()
+        }
     }
 
     when (val state = uiState) {
@@ -133,6 +174,15 @@ fun ChatRoomEntry(
         }
 
         ChatRoomInfoUiState.Loading -> Unit
+    }
+
+    (actionsUiState as? ChatRoomActionsUiState.Data)?.let { state ->
+        EventEffect(
+            event = state.actionEvent,
+            onConsumed = actionsViewModel::onActionEventConsumed,
+        ) { event ->
+            event.openFileNavKey(pdfViewerNavKeyMapper)?.let(navigationHandler::navigate)
+        }
     }
 
     ChatRoomScreen(
@@ -196,7 +246,78 @@ fun ChatRoomEntry(
             }
         },
         modifier = Modifier.testTag(CHAT_ROOM_ENTRY_TAG),
-    )
+    ) { contentPadding ->
+        val infoState = uiState as? ChatRoomInfoUiState.Data
+        ChatMessageList(
+            items = messages,
+            uiState = messageListUiState,
+            chat = ChatMessageListChat(
+                title = infoState?.chatRoom?.title,
+                firstMessageSubtitle = null,
+                isNoteToSelf = infoState?.chatRoom?.isNoteToSelf == true,
+                isOneToOneChat = infoState?.chatRoom?.let { !it.isGroup && !it.isMeeting } == true,
+                areTransfersPaused = (actionsUiState as? ChatRoomActionsUiState.Data)
+                    ?.areTransfersPaused == true,
+            ),
+            texts = messageListTexts,
+            isSelectMode = selectionState.isSelectMode,
+            selectedIds = selectionState.selectedIds,
+            source = rowSource,
+            callbacks = remember(actionsViewModel, selectionState) {
+                ChatMessageRowCallbacks(
+                    // The message actions need the message options sheet, which the chat room
+                    // does not have yet.
+                    onLongClick = null,
+                    onSelectionChanged = { item, _ -> selectionState.toggleSelection(item.id) },
+                    onForwardClick = {},
+                    onNotSentClick = {},
+                    onReactionClick = { item, emoji ->
+                        item.reactions.firstOrNull { it.reaction == emoji }
+                            ?.let { actionsViewModel.onReactionClicked(item.id, it) }
+                    },
+                    onReactionLongClick = { item, emoji ->
+                        actionsViewModel.onShowReactionsInfo(emoji, item.reactions)
+                    },
+                    onMoreReactionsClick = {},
+                )
+            },
+            actions = remember(actionsViewModel, voiceClipViewModel, navigationHandler) {
+                ChatMessageRowActions(
+                    onFileClick = actionsViewModel::onOpenFile,
+                    // The giphy viewer has no destination in the single-activity app yet.
+                    onGiphyClick = { _, _ -> },
+                    onNavigate = navigationHandler::navigate,
+                    onContactLinkClick = { contact ->
+                        if (contact.isContact) {
+                            navigationHandler.navigate(ContactInfoNavKey(email = contact.email))
+                        }
+                    },
+                    onVoiceClipShown = voiceClipViewModel::onVoiceClipShown,
+                    onVoiceClipPlayOrPauseClick = voiceClipViewModel::onPlayOrPauseClick,
+                    onVoiceClipSeek = voiceClipViewModel::onSeek,
+                )
+            },
+            onLatestMessageShown = messageListViewModel::onLatestMessageShown,
+            onScrolledToLatestMessage = messageListViewModel::onScrolledToLatestMessage,
+            onScrolledToUnreadHeader = messageListViewModel::onScrolledToUnreadHeader,
+            contentPadding = contentPadding,
+        )
+    }
+}
+
+/**
+ * The destination that opens the file of a message, or null if the event does not open a file
+ * or the file type has no destination yet. The chat image viewer has no destination yet, so the
+ * image viewer event opens nothing.
+ */
+private fun ChatRoomActionEvent.openFileNavKey(
+    pdfViewerNavKeyMapper: ChatPdfViewerNavKeyMapper,
+): NavKey? = when (this) {
+    is ChatRoomActionEvent.OpenPdf -> pdfViewerNavKeyMapper(message, content)
+    is ChatRoomActionEvent.OpenTextEditor ->
+        LegacyTextEditorNavKey(chatId = chatId, messageId = messageId)
+
+    else -> null
 }
 
 /**

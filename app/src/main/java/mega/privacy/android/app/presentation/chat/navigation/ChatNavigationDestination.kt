@@ -18,6 +18,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
+import mega.privacy.android.feature.chat.room.view.list.ChatMessageListTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.destination.ChatNavKey
@@ -55,6 +56,7 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(navigationHandler: Navigati
                     callTexts = rememberChatRoomCallTexts(),
                     // No destination opens the waiting room from a chat id.
                     onOpenWaitingRoom = {},
+                    messageListTexts = rememberChatMessageListTexts(),
                     onBack = navigationHandler::back,
                 )
             },
@@ -94,6 +96,7 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(navigationHandler: Na
                     callTexts = rememberChatRoomCallTexts(),
                     // No destination opens the waiting room from a chat id.
                     onOpenWaitingRoom = {},
+                    messageListTexts = rememberChatMessageListTexts(),
                     onBack = navigationHandler::back,
                 )
             },
@@ -148,6 +151,19 @@ private fun rememberChatRoomCallTexts(): ChatRoomCallTexts {
 }
 
 /**
+ * The chat room message list texts that only exist in the app module.
+ */
+@Composable
+private fun rememberChatMessageListTexts(): ChatMessageListTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatMessageListTexts(
+            voiceClipUnavailable = resources.getString(R.string.error_message_voice_clip),
+        )
+    }
+}
+
+/**
  * Launches the legacy [ChatActivity] and pops the entry.
  */
 @Composable
@@ -193,3 +209,4 @@ private fun createChatIntent(context: Context, key: ChatNavKey): Intent {
     }
 
 }
+
