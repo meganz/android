@@ -49,7 +49,8 @@ class SettingsCallsFragment : Fragment() {
             settingsCallsState = uiState,
             onSoundNotificationsChanged = viewModel::setNewCallsSoundNotifications,
             onMeetingInvitationsChanged = viewModel::setNewCallsMeetingInvitations,
-            onMeetingRemindersChanged = viewModel::setNewCallsMeetingReminders
+            onMeetingRemindersChanged = viewModel::setNewCallsMeetingReminders,
+            onSystemCallIntegrationChanged = viewModel::setSystemCallIntegration,
         )
     }
 }

@@ -20,6 +20,7 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.meeting.IsPendingToHangUpUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorChatCallUpdatesUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorFakeIncomingCallStateUseCase
+import mega.privacy.android.domain.usecase.permisison.HasRecordAudioPermissionUseCase
 import javax.inject.Inject
 
 /**
@@ -30,6 +31,13 @@ import javax.inject.Inject
  * once. Each collection keeps its own state for each chat, so a repeated update does not emit the
  * same change again. A new call is registered only if [IsSystemCallIntegrationEnabledUseCase] is
  * true when the call starts, but a registered call stays in sync until it ends.
+ *
+ * An incoming call is registered only if the app can record audio. The system sets a call as
+ * active when the user answers it from the system UI, for example from a Bluetooth headset or a
+ * car, and the system cannot set an answered call back to ringing. Without the permission the
+ * chat call cannot be answered, so the call rings only with the call notification of the app,
+ * where the user can grant the permission. If the user answers the call there, the call is
+ * registered as outgoing when the local user connects to the call.
  *
  * A call that the local user starts or joins is registered as outgoing when the local user
  * enters the waiting room or connects to the call. The call type is the local video state when
@@ -42,6 +50,7 @@ class MonitorSystemCallRegistrationUseCase @Inject constructor(
     private val getChatCallUseCase: GetChatCallUseCase,
     private val isPendingToHangUpUseCase: IsPendingToHangUpUseCase,
     private val getMyUserHandleUseCase: GetMyUserHandleUseCase,
+    private val hasRecordAudioPermissionUseCase: HasRecordAudioPermissionUseCase,
 ) {
 
     /**
@@ -88,7 +97,7 @@ class MonitorSystemCallRegistrationUseCase @Inject constructor(
                 disconnect(chatId, ringingStopReason(call))
 
             phase == null && isNotPresent && call.isRinging && !call.isIgnored ->
-                if (!isPendingToHangUpUseCase(chatId) && isSystemCallIntegrationEnabledUseCase()) {
+                if (!isPendingToHangUpUseCase(chatId) && canRegisterIncomingCall()) {
                     register(chatId, SystemCallDirection.Incoming, isVideo = false)
                 } else {
                     this
@@ -160,7 +169,7 @@ class MonitorSystemCallRegistrationUseCase @Inject constructor(
         calls.filterValues { it in ringingPushStates }.keys
             .filter { it !in next.phases }
             .forEach { chatId ->
-                if (isSystemCallIntegrationEnabledUseCase()) {
+                if (canRegisterIncomingCall()) {
                     next = next.register(chatId, SystemCallDirection.Incoming, isVideo = false)
                         .let { it.copy(pushChatIds = it.pushChatIds + chatId) }
                 }
@@ -191,6 +200,9 @@ class MonitorSystemCallRegistrationUseCase @Inject constructor(
             else -> this
         }
     }
+
+    private suspend fun canRegisterIncomingCall(): Boolean =
+        isSystemCallIntegrationEnabledUseCase() && hasRecordAudioPermissionUseCase()
 
     private suspend fun ringingStopReason(call: ChatCall): SystemCallDisconnectReason =
         if (call.peerIdParticipants.orEmpty().contains(getMyUserHandleUseCase())) {

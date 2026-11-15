@@ -29,10 +29,16 @@ class CallSettingsViewTest {
         onBackPressed: () -> Unit = {},
         isSoundNotificationActive: Boolean? = false,
         onSoundNotificationChanged: (Boolean) -> Unit = {},
+        isSystemCallIntegrationEnabled: Boolean? = null,
+        onSystemCallIntegrationChanged: (Boolean) -> Unit = {},
     ) {
         composeRule.setContent {
             CallSettingsView(
-                onBackPressed, isSoundNotificationActive, onSoundNotificationChanged,
+                onBackPressed = onBackPressed,
+                isSoundNotificationActive = isSoundNotificationActive,
+                onSoundNotificationChanged = onSoundNotificationChanged,
+                isSystemCallIntegrationEnabled = isSystemCallIntegrationEnabled,
+                onSystemCallIntegrationChanged = onSystemCallIntegrationChanged,
             )
         }
     }
@@ -110,5 +116,35 @@ class CallSettingsViewTest {
         )
         composeRule.onNodeWithTag(SOUND_NOTIFICATION_TOGGLE_TEST_TAG).performClick()
         verify(onSoundNotificationChanged).invoke(any())
+    }
+
+    @Test
+    fun `test that system call integration setting is not shown when isSystemCallIntegrationEnabled is null`() {
+        initComposeRuleContent(isSystemCallIntegrationEnabled = null)
+        composeRule.onNodeWithTag(SYSTEM_CALL_INTEGRATION_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that system call integration toggle is checked when isSystemCallIntegrationEnabled is true`() {
+        initComposeRuleContent(isSystemCallIntegrationEnabled = true)
+        composeRule.onNodeWithTag(SYSTEM_CALL_INTEGRATION_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(SYSTEM_CALL_INTEGRATION_TOGGLE_TEST_TAG).assertIsOn()
+    }
+
+    @Test
+    fun `test that system call integration toggle is unchecked when isSystemCallIntegrationEnabled is false`() {
+        initComposeRuleContent(isSystemCallIntegrationEnabled = false)
+        composeRule.onNodeWithTag(SYSTEM_CALL_INTEGRATION_TOGGLE_TEST_TAG).assertIsOff()
+    }
+
+    @Test
+    fun `test that onSystemCallIntegrationChanged is invoked with the opposite value when item is clicked`() {
+        val onSystemCallIntegrationChanged = mock<(Boolean) -> Unit>()
+        initComposeRuleContent(
+            isSystemCallIntegrationEnabled = true,
+            onSystemCallIntegrationChanged = onSystemCallIntegrationChanged,
+        )
+        composeRule.onNodeWithTag(SYSTEM_CALL_INTEGRATION_TEST_TAG).performClick()
+        verify(onSystemCallIntegrationChanged).invoke(false)
     }
 }

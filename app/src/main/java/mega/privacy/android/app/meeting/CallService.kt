@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
 import mega.privacy.android.app.globalmanagement.CallChangesObserver
 import mega.privacy.android.app.main.controllers.ChatController
+import mega.privacy.android.app.notifications.CallStyleNotificationFactory
 import mega.privacy.android.app.utils.AvatarUtil
 import mega.privacy.android.app.utils.CacheFolderManager.buildAvatarFile
 import mega.privacy.android.app.utils.CallUtil
@@ -68,6 +69,7 @@ import javax.inject.Inject
  * @property monitorChatListItemUpdates     [MonitorChatListItemUpdates]
  * @property monitorCallScreenOpenedUseCase [MonitorCallScreenOpenedUseCase]
  * @property getMyUserHandleUseCase         [GetMyUserHandleUseCase]
+ * @property callStyleNotificationFactory   [CallStyleNotificationFactory]
  */
 @AndroidEntryPoint
 class CallService : LifecycleService() {
@@ -100,6 +102,9 @@ class CallService : LifecycleService() {
     @Inject
     lateinit var chatController: ChatController
 
+    @Inject
+    lateinit var callStyleNotificationFactory: CallStyleNotificationFactory
+
     private var monitorChatListItemUpdatesJob: Job? = null
     private var monitorChatCallUpdatesJob: Job? = null
     private var monitorCallScreenOpenedUpdatesJob: Job? = null
@@ -110,6 +115,7 @@ class CallService : LifecycleService() {
     private var mBuilderCompatO: NotificationCompat.Builder? = null
     private val notificationChannelId = Constants.NOTIFICATION_CHANNEL_IN_PROGRESS_MISSED_CALLS_ID
     private var myUserHandle: Long = MEGACHAT_INVALID_HANDLE
+    private var isSystemCallIntegrationEnabled = false
 
     /**
      * If is in meeting fragment.
@@ -178,8 +184,24 @@ class CallService : LifecycleService() {
         }
 
         showCallInProgressNotification()
+        checkSystemCallIntegration()
 
         return START_NOT_STICKY
+    }
+
+    /**
+     * Checks the system call integration after the first notification is shown, because
+     * startForeground must not wait for this check. If the integration is enabled, the
+     * [NotificationCompat.CallStyle] notification replaces the first notification.
+     */
+    private fun checkSystemCallIntegration() {
+        lifecycleScope.launch {
+            val isEnabled = callStyleNotificationFactory.shouldUseCallStyle()
+            if (isEnabled != isSystemCallIntegrationEnabled) {
+                isSystemCallIntegrationEnabled = isEnabled
+                updateNotificationContent()
+            }
+        }
     }
 
     /**
@@ -316,6 +338,20 @@ class CallService : LifecycleService() {
         return intentCall
     }
 
+    /**
+     * Returns the [PendingIntent] that hangs up the current call.
+     */
+    private fun getHangUpPendingIntent(requestCode: Int): PendingIntent =
+        PendingIntent.getService(
+            this,
+            requestCode,
+            Intent(this, CallNotificationIntentService::class.java).apply {
+                action = CallNotificationIntentService.HANG_UP
+                putExtra(Constants.CHAT_ID_OF_CURRENT_CALL, currentChatId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
     private fun PackageManager.hasPermission(
         permission: String,
         pn: String = packageName,
@@ -384,7 +420,19 @@ class CallService : LifecycleService() {
                     if (contentText.isNotBlank())
                         setContentText(contentText)
                 }
-                val newNotification: Notification? = mBuilderCompatO?.build()
+                val newNotification: Notification? = mBuilderCompatO?.let { builder ->
+                    if (isSystemCallIntegrationEnabled && call.status == MegaChatCall.CALL_STATUS_IN_PROGRESS) {
+                        callStyleNotificationFactory.createOngoingCallNotification(
+                            channelId = notificationChannelId,
+                            callerName = title,
+                            callerAvatar = largeIcon,
+                            hangUpIntent = getHangUpPendingIntent(notificationId + HANG_UP_REQUEST_CODE_OFFSET),
+                            contentIntent = pendingIntent,
+                        )
+                    } else {
+                        builder.build()
+                    }
+                }
                 newNotification?.let {
                     try {
                         val pm = packageManager
@@ -649,5 +697,14 @@ class CallService : LifecycleService() {
 
         callChangesObserver.setOpenCallChatId(MEGACHAT_INVALID_HANDLE)
         super.onDestroy()
+    }
+
+    private companion object {
+        /**
+         * Offset from the notification ID for the request code of the hang-up intent. The content
+         * intent of the notification uses the offset 1, so the hang-up intent uses another request
+         * code and does not replace a [PendingIntent] of the same notification.
+         */
+        const val HANG_UP_REQUEST_CODE_OFFSET = 2
     }
 }

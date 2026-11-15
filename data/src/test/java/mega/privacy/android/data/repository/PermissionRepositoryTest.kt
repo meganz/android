@@ -96,6 +96,18 @@ class PermissionRepositoryTest {
         assertThat(result).isEqualTo(expected)
     }
 
+    @ParameterizedTest(name = "granted: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that hasRecordAudioPermission returns the record audio permission state`(
+        granted: Boolean,
+    ) {
+        whenever(permissionGateway.hasPermissions(android.Manifest.permission.RECORD_AUDIO))
+            .thenReturn(granted)
+
+        val result = permissionRepository.hasRecordAudioPermission()
+        assertThat(result).isEqualTo(granted)
+    }
+
     @Test
     fun `test hasManageExternalStoragePermission returns true when permission is granted`() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

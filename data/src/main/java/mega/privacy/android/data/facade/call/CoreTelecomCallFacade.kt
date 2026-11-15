@@ -11,14 +11,15 @@ import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallsManager
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import mega.privacy.android.data.gateway.call.SystemCallAudioControl
 import mega.privacy.android.data.gateway.call.SystemCallControl
 import mega.privacy.android.data.gateway.call.SystemCallGateway
 import mega.privacy.android.data.gateway.call.SystemCallListener
+import mega.privacy.android.data.mapper.call.CallEndpointTypeMapper
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -33,6 +34,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 @Singleton
 internal class CoreTelecomCallFacade @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val callEndpointTypeMapper: CallEndpointTypeMapper,
 ) : SystemCallGateway {
 
     private val callsManager by lazy { CallsManager(context) }
@@ -40,6 +42,10 @@ internal class CoreTelecomCallFacade @Inject constructor(
     private val isRegistered: Boolean by lazy { registerWithTelecom() }
 
     private val setupMutex = Mutex()
+
+    private val callAudioControls = mutableListOf<CoreTelecomCallAudioControl>()
+
+    private val callAudioControl = MutableStateFlow<SystemCallAudioControl?>(null)
 
     override fun isSupported(): Boolean = isRegistered
 
@@ -63,7 +69,12 @@ internal class CoreTelecomCallFacade @Inject constructor(
             preferredStartingCallEndpoint = null,
             isLogExcluded = true,
         )
-        var muteJob: Job? = null
+        val session = CoreTelecomCallSession(
+            listener = listener,
+            callEndpointTypeMapper = callEndpointTypeMapper,
+            addAudioControl = { control -> updateCallAudioControls { it.add(control) } },
+            removeAudioControl = { control -> updateCallAudioControls { it.remove(control) } },
+        )
         // core-telecom rejects a new call while the setup of another call is in progress, so the
         // setups run one after the other.
         setupMutex.lock()
@@ -79,23 +90,34 @@ internal class CoreTelecomCallFacade @Inject constructor(
                         isVideo = callType == CallAttributesCompat.CALL_TYPE_VIDEO_CALL,
                     )
                 },
-                onDisconnect = { listener.onDisconnect() },
+                onDisconnect = {
+                    // addCall waits for the collectors of the session, so they must stop here
+                    // when the system disconnects the call, otherwise addCall does not return.
+                    session.end()
+                    listener.onDisconnect()
+                },
                 onSetActive = { listener.onSetActive() },
                 onSetInactive = { listener.onSetInactive() },
             ) {
                 unlockSetup()
                 onAdded(CoreTelecomCallControl(this))
-                muteJob = launch {
-                    // The first value is the mute state of the device when the call starts. It is
-                    // not a request of the user, so only the changes after it are sent.
-                    isMuted.distinctUntilChanged().drop(1).collect { listener.onMuteChanged(it) }
-                }
+                session.start(this)
             }
         } finally {
             unlockSetup()
-            // The mute collector is a child of the caller's coroutine, so it must be cancelled
-            // when the call ends, otherwise the caller's coroutine does not complete.
-            muteJob?.cancel()
+            // The session must also end when the call ends without onDisconnect, for example when
+            // the caller cancels the call or the setup of the call fails.
+            session.end()
+        }
+    }
+
+    override fun monitorCallAudioControl(): StateFlow<SystemCallAudioControl?> =
+        callAudioControl.asStateFlow()
+
+    private fun updateCallAudioControls(change: (MutableList<CoreTelecomCallAudioControl>) -> Unit) {
+        synchronized(callAudioControls) {
+            change(callAudioControls)
+            callAudioControl.value = callAudioControls.lastOrNull()
         }
     }
 

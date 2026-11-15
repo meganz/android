@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.catch
@@ -435,7 +436,7 @@ class CallChangesObserver @Inject constructor(
      *
      * @param incomingCallChatId
      */
-    private fun checkOneCall(incomingCallChatId: Long) {
+    private suspend fun checkOneCall(incomingCallChatId: Long) {
         Timber.d("One call : Chat ID is $incomingCallChatId, openCall Chat ID is $openCallChatId")
         if (openCallChatId == incomingCallChatId) {
             Timber.d("The call is already opened")
@@ -474,11 +475,12 @@ class CallChangesObserver @Inject constructor(
         checkOneToOneIncomingCall(callToLaunch = callToLaunch)
     }
 
-    private fun checkQueuedCalls(incomingCallChatId: Long) {
+    private suspend fun checkQueuedCalls(incomingCallChatId: Long) {
         try {
-            ChatAdvancedNotificationBuilder.newInstance(application)
-                .checkQueuedCalls(incomingCallChatId)
-        } catch (e: java.lang.Exception) {
+            incomingCallNotifier.showQueuedCallNotification(incomingCallChatId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             Timber.e(e)
         }
     }
@@ -488,7 +490,7 @@ class CallChangesObserver @Inject constructor(
      *
      * @param callToLaunch The incoming call
      */
-    private fun checkOneToOneIncomingCall(
+    private suspend fun checkOneToOneIncomingCall(
         callToLaunch: MegaChatCall,
     ) {
         if (shouldNotify(application) && !activityLifecycleHandler.isActivityVisible) {
@@ -512,7 +514,7 @@ class CallChangesObserver @Inject constructor(
      *
      * @param incomingCall The incoming call
      */
-    fun showOneCallNotification(incomingCall: MegaChatCall) {
+    suspend fun showOneCallNotification(incomingCall: MegaChatCall) {
         AudioPlayerCommands.pauseAudioPlayers(application)
         chatManagement.addNotificationShown(incomingCall.chatid)
         incomingCallNotifier(incomingCall)

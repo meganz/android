@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.CountDownTimer
 import androidx.preference.PreferenceManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.globalmanagement.IncomingCallNotifier
@@ -516,6 +517,14 @@ class ChatManagement @Inject constructor(
 
         Timber.d("Show incoming call notification")
         addNotificationShown(chatId)
-        incomingCallNotifier.invoke(call)
+        applicationScope.launch {
+            try {
+                incomingCallNotifier(call)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to show the incoming call notification")
+            }
+        }
     }
 }

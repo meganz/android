@@ -21,9 +21,12 @@ class IsSystemCallIntegrationEnabledUseCase @Inject constructor(
      * @return True when the [ApiFeatures.SystemCallIntegration] flag is on, the user setting is on
      * and the device supports the system call integration. The caller must check again for each
      * new call, so that a change to the setting applies to the next call.
+     *
+     * [SystemCallRepository.isSupported] is checked last, because the first check registers the
+     * app with the system, and the app must not be registered when the flag or the setting is off.
      */
     suspend operator fun invoke(): Boolean =
-        systemCallRepository.isSupported()
-                && getFeatureFlagValueUseCase(ApiFeatures.SystemCallIntegration)
+        getFeatureFlagValueUseCase(ApiFeatures.SystemCallIntegration)
                 && monitorSystemCallIntegrationSettingUseCase().first()
+                && systemCallRepository.isSupported()
 }

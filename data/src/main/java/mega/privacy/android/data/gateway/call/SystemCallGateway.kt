@@ -1,5 +1,7 @@
 package mega.privacy.android.data.gateway.call
 
+import kotlinx.coroutines.flow.StateFlow
+
 /**
  * Adds calls to the call integration of the system.
  */
@@ -28,4 +30,11 @@ internal interface SystemCallGateway {
         listener: SystemCallListener,
         onAdded: (SystemCallControl) -> Unit,
     )
+
+    /**
+     * Returns the [SystemCallAudioControl] of the call that the system routes audio for, or null
+     * when no call that this gateway added is in progress. When more than one call is in
+     * progress, the control is the one of the call that was added last.
+     */
+    fun monitorCallAudioControl(): StateFlow<SystemCallAudioControl?>
 }

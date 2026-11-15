@@ -12,6 +12,7 @@ import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.chat.HoldChatCallUseCase
 import mega.privacy.android.domain.usecase.meeting.EnableOrDisableAudioUseCase
 import mega.privacy.android.domain.usecase.meeting.SetPendingToHangUpCallUseCase
+import mega.privacy.android.domain.usecase.permisison.HasRecordAudioPermissionUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -24,6 +25,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -44,6 +46,7 @@ class HandleSystemCallActionsUseCaseTest {
     private val ignoreIncomingCallAlertUseCase = mock<IgnoreIncomingCallAlertUseCase>()
     private val holdChatCallUseCase = mock<HoldChatCallUseCase>()
     private val enableOrDisableAudioUseCase = mock<EnableOrDisableAudioUseCase>()
+    private val hasRecordAudioPermissionUseCase = mock<HasRecordAudioPermissionUseCase>()
 
     @BeforeAll
     fun setUp() {
@@ -58,6 +61,7 @@ class HandleSystemCallActionsUseCaseTest {
             ignoreIncomingCallAlertUseCase = ignoreIncomingCallAlertUseCase,
             holdChatCallUseCase = holdChatCallUseCase,
             enableOrDisableAudioUseCase = enableOrDisableAudioUseCase,
+            hasRecordAudioPermissionUseCase = hasRecordAudioPermissionUseCase,
         )
     }
 
@@ -74,7 +78,9 @@ class HandleSystemCallActionsUseCaseTest {
             ignoreIncomingCallAlertUseCase,
             holdChatCallUseCase,
             enableOrDisableAudioUseCase,
+            hasRecordAudioPermissionUseCase,
         )
+        whenever(hasRecordAudioPermissionUseCase()).thenReturn(true)
     }
 
     @ParameterizedTest(name = "isMeeting: {0}, audio: {1}, isVideo: {2}")
@@ -93,6 +99,27 @@ class HandleSystemCallActionsUseCaseTest {
             chatId = CHAT_ID,
             video = isVideo,
             audio = expectedAudio,
+        )
+        verify(systemCallRepository, never()).disconnect(any(), any())
+    }
+
+    @ParameterizedTest(name = "isVideo: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that invoke disconnects the system call and does not answer when the action is Answer and the record audio permission is not granted`(
+        isVideo: Boolean,
+    ) = runTest {
+        stubActions(SystemCallAction.Answer(CHAT_ID, isVideo))
+        stubChatRoom(isGroup = false, isMeeting = false)
+        whenever(hasRecordAudioPermissionUseCase()).thenReturn(false)
+
+        underTest()
+
+        verify(systemCallRepository).disconnect(CHAT_ID, SystemCallDisconnectReason.Error)
+        verifyNoInteractions(
+            answerChatCallUseCase,
+            hangChatCallByChatIdUseCase,
+            setIgnoredCallUseCase,
+            ignoreIncomingCallAlertUseCase,
         )
     }
 

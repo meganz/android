@@ -14,8 +14,11 @@ import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.CallsMeetingInvitations
 import mega.privacy.android.domain.entity.CallsMeetingReminders
 import mega.privacy.android.domain.entity.CallsSoundEnabledState
+import mega.privacy.android.domain.usecase.call.IsSystemCallIntegrationAvailableUseCase
 import mega.privacy.android.domain.usecase.call.MonitorCallSoundEnabledUseCase
+import mega.privacy.android.domain.usecase.call.MonitorSystemCallIntegrationSettingUseCase
 import mega.privacy.android.domain.usecase.call.SetCallsSoundEnabledStateUseCase
+import mega.privacy.android.domain.usecase.call.SetSystemCallIntegrationSettingUseCase
 import mega.privacy.android.domain.usecase.meeting.GetCallsMeetingInvitationsUseCase
 import mega.privacy.android.domain.usecase.meeting.GetCallsMeetingRemindersUseCase
 import mega.privacy.android.domain.usecase.meeting.SendStatisticsMeetingsUseCase
@@ -25,6 +28,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -49,6 +53,12 @@ class SettingsCallsViewModelTest {
     private val setCallsMeetingReminders = mock<SetCallsMeetingRemindersUseCase>()
 
     private val sendStatisticsMeetings = mock<SendStatisticsMeetingsUseCase>()
+    private val isSystemCallIntegrationAvailableUseCase =
+        mock<IsSystemCallIntegrationAvailableUseCase>()
+    private val monitorSystemCallIntegrationSettingUseCase =
+        mock<MonitorSystemCallIntegrationSettingUseCase>()
+    private val setSystemCallIntegrationSettingUseCase =
+        mock<SetSystemCallIntegrationSettingUseCase>()
 
     private fun stubCommon() {
         reset(
@@ -59,11 +69,15 @@ class SettingsCallsViewModelTest {
             getCallsMeetingReminders,
             setCallsMeetingReminders,
             sendStatisticsMeetings,
+            isSystemCallIntegrationAvailableUseCase,
+            monitorSystemCallIntegrationSettingUseCase,
+            setSystemCallIntegrationSettingUseCase,
         )
 
         whenever(monitorCallSoundEnabledUseCase()).thenReturn(emptyFlow())
         whenever(getCallsMeetingInvitations()).thenReturn(emptyFlow())
         whenever(getCallsMeetingReminders()).thenReturn(emptyFlow())
+        whenever(monitorSystemCallIntegrationSettingUseCase()).thenReturn(emptyFlow())
 
     }
 
@@ -80,6 +94,9 @@ class SettingsCallsViewModelTest {
             getCallsMeetingReminders = getCallsMeetingReminders,
             setCallsMeetingReminders = setCallsMeetingReminders,
             sendStatisticsMeetingsUseCase = sendStatisticsMeetings,
+            isSystemCallIntegrationAvailableUseCase = isSystemCallIntegrationAvailableUseCase,
+            monitorSystemCallIntegrationSettingUseCase = monitorSystemCallIntegrationSettingUseCase,
+            setSystemCallIntegrationSettingUseCase = setSystemCallIntegrationSettingUseCase,
         )
     }
 
@@ -91,6 +108,7 @@ class SettingsCallsViewModelTest {
             Truth.assertThat(initial.soundNotifications).isNull()
             Truth.assertThat(initial.callsMeetingInvitations).isNull()
             Truth.assertThat(initial.callsMeetingReminders).isNull()
+            Truth.assertThat(initial.isSystemCallIntegrationEnabled).isNull()
         }
     }
 
@@ -218,6 +236,61 @@ class SettingsCallsViewModelTest {
             underTest.setNewCallsMeetingReminders(false)
             scheduler.advanceUntilIdle()
             verify(setCallsMeetingReminders).invoke(CallsMeetingReminders.Disabled)
+        }
+
+    @Test
+    fun `test that isSystemCallIntegrationEnabled stays null when the system call integration is not available`() =
+        runTest {
+            setupUnderTest()
+            whenever(isSystemCallIntegrationAvailableUseCase()).thenReturn(false)
+            whenever(monitorSystemCallIntegrationSettingUseCase()).thenReturn(flowOf(true))
+
+            underTest.uiState.map { it.isSystemCallIntegrationEnabled }.distinctUntilChanged()
+                .test {
+                    Truth.assertThat(awaitItem()).isNull()
+                    scheduler.advanceUntilIdle()
+                    expectNoEvents()
+                }
+            verify(monitorSystemCallIntegrationSettingUseCase, never()).invoke()
+        }
+
+    @Test
+    fun `test that isSystemCallIntegrationEnabled stays null when the availability check fails`() =
+        runTest {
+            setupUnderTest()
+            whenever(isSystemCallIntegrationAvailableUseCase()).thenThrow(RuntimeException())
+
+            underTest.uiState.map { it.isSystemCallIntegrationEnabled }.distinctUntilChanged()
+                .test {
+                    Truth.assertThat(awaitItem()).isNull()
+                    scheduler.advanceUntilIdle()
+                    expectNoEvents()
+                }
+        }
+
+    @Test
+    fun `test that isSystemCallIntegrationEnabled reflects the setting when the system call integration is available`() =
+        runTest {
+            setupUnderTest()
+            whenever(isSystemCallIntegrationAvailableUseCase()).thenReturn(true)
+            whenever(monitorSystemCallIntegrationSettingUseCase()).thenReturn(flowOf(true, false))
+
+            underTest.uiState.map { it.isSystemCallIntegrationEnabled }.distinctUntilChanged()
+                .test {
+                    Truth.assertThat(awaitItem()).isNull()
+                    scheduler.advanceUntilIdle()
+                    Truth.assertThat(awaitItem()).isTrue()
+                    Truth.assertThat(awaitItem()).isFalse()
+                }
+        }
+
+    @Test
+    fun `test that setSystemCallIntegration calls the set use case with the new value`() =
+        runTest {
+            setupUnderTest()
+            underTest.setSystemCallIntegration(false)
+            scheduler.advanceUntilIdle()
+            verify(setSystemCallIntegrationSettingUseCase).invoke(false)
         }
 
     companion object {

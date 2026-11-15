@@ -41,6 +41,9 @@ internal class PermissionRepositoryImpl @Inject constructor(
     override fun hasAudioPermission(): Boolean =
         permissionGateway.hasPermissions(permissionGateway.getAudioPermissionByVersion())
 
+    override fun hasRecordAudioPermission(): Boolean =
+        permissionGateway.hasPermissions(Manifest.permission.RECORD_AUDIO)
+
     override fun hasManageExternalStoragePermission(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()

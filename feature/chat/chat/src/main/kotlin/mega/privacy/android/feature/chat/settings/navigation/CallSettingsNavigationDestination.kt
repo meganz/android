@@ -20,6 +20,7 @@ internal fun NavGraphBuilder.callSettingsHome(onBackPressed: () -> Unit) {
         CallSettingsScreen(
             uiState = uiState,
             onSoundNavigationChanged = viewModel::setSoundNotification,
+            onSystemCallIntegrationChanged = viewModel::setSystemCallIntegration,
             onBackPressed = onBackPressed,
         )
     }

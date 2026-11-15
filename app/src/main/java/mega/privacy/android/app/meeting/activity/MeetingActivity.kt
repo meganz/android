@@ -99,6 +99,12 @@ class MeetingActivity : PasscodeActivity() {
         const val MEETING_FREE_PLAN_USERS_LIMIT = "meeting_free_plan_users_limit"
         const val MEETING_PARTICIPANTS_LIMIT = "meeting_participants_limit"
 
+        /**
+         * True if the system call integration opens this activity, so that the ringing and
+         * answer screens can show on the lock screen.
+         */
+        const val MEETING_SHOW_ON_LOCK_SCREEN = "meeting_show_on_lock_screen"
+
         fun getIntentOngoingCall(context: Context, chatId: Long): Intent {
             return Intent(context, MeetingActivity::class.java).apply {
                 putExtra(MEETING_CHAT_ID, chatId)
@@ -435,6 +441,10 @@ class MeetingActivity : PasscodeActivity() {
 
             isGuest = it.getBooleanExtra(MEETING_IS_GUEST, false)
             meetingAction = it.action
+            updateShowOnLockScreen(
+                action = meetingAction,
+                isSystemCallIntegration = it.getBooleanExtra(MEETING_SHOW_ON_LOCK_SCREEN, false),
+            )
             val chatId = it.getLongExtra(MEETING_CHAT_ID, MEGACHAT_INVALID_HANDLE)
 
             if (meetingAction != MEETING_ACTION_RINGING &&
@@ -502,6 +512,25 @@ class MeetingActivity : PasscodeActivity() {
 
             meetingViewModel.setAction(meetingAction, it.toInCallInputs())
         }
+    }
+
+    /**
+     * Shows this activity on the lock screen for an incoming call from the system call
+     * integration, because the full-screen intent of its incoming call notification opens the
+     * ringing screen and the answer action of the notification opens this activity on a locked
+     * device. Only the system call integration sets [MEETING_SHOW_ON_LOCK_SCREEN], so that the
+     * call screens do not show on the lock screen when the integration is disabled. The in-call
+     * screen keeps the current state, so that a call answered on the lock screen stays visible
+     * there. Other screens do not show on the lock screen, because they can show private content.
+     */
+    private fun updateShowOnLockScreen(action: String?, isSystemCallIntegration: Boolean) {
+        val showOnLockScreen = when (action) {
+            MEETING_ACTION_RINGING, CallNotificationIntentService.ANSWER -> isSystemCallIntegration
+            MEETING_ACTION_IN -> return
+            else -> false
+        }
+        setShowWhenLocked(showOnLockScreen)
+        setTurnScreenOn(showOnLockScreen)
     }
 
     // Read from the intent rather than the SavedStateHandle: this activity is singleTask, so

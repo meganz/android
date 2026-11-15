@@ -5,6 +5,7 @@ import androidx.annotation.VisibleForTesting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import mega.privacy.android.app.fcm.ChatAdvancedNotificationBuilder
 import mega.privacy.android.app.mediaplayer.service.LegacyAudioPlayerService
+import mega.privacy.android.app.notifications.CallStyleNotificationFactory
 import mega.privacy.android.domain.usecase.call.StartIncomingCallAlertUseCase
 import nz.mega.sdk.MegaChatCall
 import timber.log.Timber
@@ -23,6 +24,7 @@ import javax.inject.Singleton
 class IncomingCallNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val startIncomingCallAlertUseCase: StartIncomingCallAlertUseCase,
+    private val callStyleNotificationFactory: CallStyleNotificationFactory,
 ) {
 
     /**
@@ -30,16 +32,40 @@ class IncomingCallNotifier @Inject constructor(
      *
      * @param incomingCall The incoming call.
      */
-    operator fun invoke(incomingCall: MegaChatCall) {
+    suspend operator fun invoke(incomingCall: MegaChatCall) {
         Timber.d("Show incoming call notification and start to sound. Chat ID is ${incomingCall.chatid}")
         LegacyAudioPlayerService.pauseAudioPlayer(context)
         startIncomingCallAlertUseCase(incomingCall.chatid)
-        showNotification(incomingCall)
+        showNotification(incomingCall, callStyleNotificationFactory.shouldUseCallStyle())
+    }
+
+    /**
+     * Present the incoming call notification for a ringing call while another call is in progress.
+     *
+     * @param incomingCallChatId The chat ID of the incoming call.
+     */
+    suspend fun showQueuedCallNotification(incomingCallChatId: Long) {
+        showQueuedNotification(
+            incomingCallChatId,
+            callStyleNotificationFactory.shouldUseCallStyle(),
+        )
     }
 
     @VisibleForTesting
-    internal fun showNotification(incomingCall: MegaChatCall) {
+    internal fun showNotification(
+        incomingCall: MegaChatCall,
+        useCallStyle: Boolean,
+    ) {
         ChatAdvancedNotificationBuilder.newInstance(context)
-            .showOneCallNotification(incomingCall)
+            .showOneCallNotification(incomingCall, callStyleNotificationFactory, useCallStyle)
+    }
+
+    @VisibleForTesting
+    internal fun showQueuedNotification(
+        incomingCallChatId: Long,
+        useCallStyle: Boolean,
+    ) {
+        ChatAdvancedNotificationBuilder.newInstance(context)
+            .checkQueuedCalls(incomingCallChatId, callStyleNotificationFactory, useCallStyle)
     }
 }

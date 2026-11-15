@@ -20,6 +20,7 @@ import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.meeting.IsPendingToHangUpUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorChatCallUpdatesUseCase
 import mega.privacy.android.domain.usecase.meeting.MonitorFakeIncomingCallStateUseCase
+import mega.privacy.android.domain.usecase.permisison.HasRecordAudioPermissionUseCase
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -41,6 +42,7 @@ class MonitorSystemCallRegistrationUseCaseTest {
     private lateinit var fakeIncomingCalls: MutableSharedFlow<Map<Long, FakeIncomingCallState>>
     private lateinit var operations: MutableList<SystemCallRegistrationChange>
     private var isEnabled = true
+    private var hasRecordAudioPermission = true
 
     private val isSystemCallIntegrationEnabledUseCase = mock<IsSystemCallIntegrationEnabledUseCase>()
     private val monitorChatCallUpdatesUseCase = mock<MonitorChatCallUpdatesUseCase>()
@@ -48,6 +50,7 @@ class MonitorSystemCallRegistrationUseCaseTest {
     private val getChatCallUseCase = mock<GetChatCallUseCase>()
     private val isPendingToHangUpUseCase = mock<IsPendingToHangUpUseCase>()
     private val getMyUserHandleUseCase = mock<GetMyUserHandleUseCase>()
+    private val hasRecordAudioPermissionUseCase = mock<HasRecordAudioPermissionUseCase>()
 
     @BeforeEach
     fun setUp() = runTest {
@@ -58,12 +61,15 @@ class MonitorSystemCallRegistrationUseCaseTest {
             getChatCallUseCase,
             isPendingToHangUpUseCase,
             getMyUserHandleUseCase,
+            hasRecordAudioPermissionUseCase,
         )
         callUpdates = MutableSharedFlow()
         fakeIncomingCalls = MutableSharedFlow()
         operations = mutableListOf()
         isEnabled = true
+        hasRecordAudioPermission = true
         whenever(isSystemCallIntegrationEnabledUseCase()).thenAnswer { isEnabled }
+        whenever(hasRecordAudioPermissionUseCase()).thenAnswer { hasRecordAudioPermission }
         whenever(isPendingToHangUpUseCase(any())).thenReturn(false)
         whenever(monitorChatCallUpdatesUseCase()).thenReturn(callUpdates)
         whenever(monitorFakeIncomingCallStateUseCase()).thenReturn(fakeIncomingCalls)
@@ -74,6 +80,7 @@ class MonitorSystemCallRegistrationUseCaseTest {
             getChatCallUseCase = getChatCallUseCase,
             isPendingToHangUpUseCase = isPendingToHangUpUseCase,
             getMyUserHandleUseCase = getMyUserHandleUseCase,
+            hasRecordAudioPermissionUseCase = hasRecordAudioPermissionUseCase,
         )
     }
 
@@ -119,6 +126,46 @@ class MonitorSystemCallRegistrationUseCaseTest {
             assertThat(operations).containsExactly(
                 SystemCallRegistrationChange.Register(CHAT_ID, SystemCallDirection.Incoming, isVideo = false),
             )
+        }
+
+    @Test
+    fun `test that invoke does not register a ringing call when the record audio permission is not granted`() =
+        runMonitorTest {
+            hasRecordAudioPermission = false
+
+            callUpdates.emit(ringingCall())
+
+            assertThat(operations).isEmpty()
+        }
+
+    @Test
+    fun `test that invoke registers the ringing call when the record audio permission is granted while the call rings`() =
+        runMonitorTest {
+            hasRecordAudioPermission = false
+            callUpdates.emit(ringingCall())
+            hasRecordAudioPermission = true
+
+            callUpdates.emit(ringingCall(changes = listOf(ChatCallChanges.CallComposition)))
+
+            assertThat(operations).containsExactly(
+                SystemCallRegistrationChange.Register(CHAT_ID, SystemCallDirection.Incoming, isVideo = false),
+            )
+        }
+
+    @Test
+    fun `test that invoke registers an outgoing call when the user answers in the app a call that was not registered without the record audio permission`() =
+        runMonitorTest {
+            hasRecordAudioPermission = false
+            callUpdates.emit(ringingCall())
+            hasRecordAudioPermission = true
+
+            callUpdates.emit(statusCall(ChatCallStatus.Connecting))
+            callUpdates.emit(statusCall(ChatCallStatus.InProgress))
+
+            assertThat(operations).containsExactly(
+                SystemCallRegistrationChange.Register(CHAT_ID, SystemCallDirection.Outgoing, isVideo = false),
+                SystemCallRegistrationChange.SetActive(CHAT_ID),
+            ).inOrder()
         }
 
     @Test
@@ -447,6 +494,17 @@ class MonitorSystemCallRegistrationUseCaseTest {
             isEnabled = false
 
             fakeIncomingCalls.emit(mapOf(CHAT_ID to FakeIncomingCallState.Notification))
+
+            assertThat(operations).isEmpty()
+        }
+
+    @Test
+    fun `test that invoke does not register a call from a push message when the record audio permission is not granted`() =
+        runMonitorTest {
+            hasRecordAudioPermission = false
+
+            fakeIncomingCalls.emit(mapOf(CHAT_ID to FakeIncomingCallState.Notification))
+            callUpdates.emit(ringingCall())
 
             assertThat(operations).isEmpty()
         }

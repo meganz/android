@@ -987,16 +987,25 @@ object CallUtil {
         )
     }
 
+    /**
+     * Returns the [PendingIntent] that opens the ringing screen.
+     *
+     * @param showOnLockScreen True if the ringing screen can show on the lock screen. Only the
+     * system call integration sets it.
+     */
     @JvmStatic
+    @JvmOverloads
     fun getPendingIntentMeetingRinging(
         context: Context,
         chatIdCallToAnswer: Long,
         requestCode: Int,
+        showOnLockScreen: Boolean = false,
     ): PendingIntent {
         val intentMeeting = Intent(context.applicationContext, MeetingActivity::class.java)
         intentMeeting.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
         intentMeeting.action = MeetingActivity.MEETING_ACTION_RINGING
         intentMeeting.putExtra(MeetingActivity.MEETING_CHAT_ID, chatIdCallToAnswer)
+        intentMeeting.putExtra(MeetingActivity.MEETING_SHOW_ON_LOCK_SCREEN, showOnLockScreen)
         return PendingIntent.getActivity(
             context,
             requestCode,

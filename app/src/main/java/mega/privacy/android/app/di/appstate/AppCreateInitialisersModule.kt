@@ -29,6 +29,7 @@ import mega.privacy.android.app.appstate.global.initialisation.appcreate.Session
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.StaticContextInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.SyncMonitorInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.SyncProgressMonitoringInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.appcreate.SystemCallIntegrationInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.ThemeInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.ZipCacheCleanupInitialiser
 import mega.privacy.android.app.appstate.global.lifecycle.AppLifecycleInitialiser
@@ -57,12 +58,14 @@ internal class AppCreateInitialisersModule {
         sdkSetupInitialiser: SdkSetupInitialiser,
         folderApiSetupInitialiser: FolderApiSetupInitialiser,
         callObserverInitialiser: CallObserverInitialiser,
+        systemCallIntegrationInitialiser: SystemCallIntegrationInitialiser,
         chatApiInitialiser: ChatApiInitialiser,
     ): List<@JvmSuppressWildcards CriticalAsyncAppCreateInitialiser> = listOf(
         sdkBootInitialiser,
         sdkSetupInitialiser,
         folderApiSetupInitialiser,
         callObserverInitialiser,
+        systemCallIntegrationInitialiser,
         chatApiInitialiser,
     )
 

@@ -26,6 +26,7 @@ import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
 import mega.privacy.android.domain.usecase.call.GetChatCallUseCase
+import mega.privacy.android.domain.usecase.call.HangChatCallByChatIdUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.IgnoreIncomingCallAlertUseCase
 import mega.privacy.android.domain.usecase.call.SetIgnoredCallUseCase
@@ -58,6 +59,7 @@ import javax.inject.Inject
  * @property megaChatApiGateway                     [MegaChatApiGateway]
  * @property holdChatCallUseCase                    [HoldChatCallUseCase]
  * @property hangChatCallUseCase                    [HangChatCallUseCase]
+ * @property hangChatCallByChatIdUseCase            [HangChatCallByChatIdUseCase]
  * @property setIgnoredCallUseCase                  [SetIgnoredCallUseCase]
  * @property setFakeIncomingCallStateUseCase        [SetFakeIncomingCallStateUseCase]
  * @property ignoreIncomingCallAlertUseCase         [IgnoreIncomingCallAlertUseCase]
@@ -91,6 +93,9 @@ class CallNotificationIntentService : Service() {
 
     @Inject
     lateinit var hangChatCallUseCase: HangChatCallUseCase
+
+    @Inject
+    lateinit var hangChatCallByChatIdUseCase: HangChatCallByChatIdUseCase
 
     @Inject
     lateinit var setIgnoredCallUseCase: SetIgnoredCallUseCase
@@ -230,6 +235,11 @@ class CallNotificationIntentService : Service() {
                     hangChatCall(callIdIncomingCall)
                 }
 
+                HANG_UP -> {
+                    Timber.d("Hanging up current call ... ")
+                    hangUpCurrentCall(chatIdCurrentCall)
+                }
+
                 IGNORE -> {
                     Timber.d("Ignore incoming call... ")
                     ignoreCall(chatIdIncomingCall)
@@ -326,6 +336,23 @@ class CallNotificationIntentService : Service() {
             }.onFailure { error ->
                 Timber.e(error)
             }
+        }
+    }
+
+    /**
+     * Hangs up the call of [chatId] and does not change the incoming call state, because the call
+     * is not an incoming call.
+     *
+     * @param chatId Chat ID of the current call
+     */
+    private fun hangUpCurrentCall(chatId: Long) {
+        coroutineScope.launch {
+            runCatching {
+                hangChatCallByChatIdUseCase(chatId)
+            }.onFailure { error ->
+                Timber.e(error)
+            }
+            stopSelf()
         }
     }
 
@@ -492,6 +519,7 @@ class CallNotificationIntentService : Service() {
     companion object {
         const val ANSWER = "ANSWER"
         const val DECLINE = "DECLINE"
+        const val HANG_UP = "HANG_UP"
         const val HOLD_ANSWER = "HOLD_ANSWER"
         const val END_ANSWER = "END_ANSWER"
         const val IGNORE = "IGNORE"

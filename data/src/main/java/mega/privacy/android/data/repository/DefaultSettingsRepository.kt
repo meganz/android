@@ -3,6 +3,7 @@ package mega.privacy.android.data.repository
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -635,8 +636,10 @@ internal class DefaultSettingsRepository @Inject constructor(
     override fun monitorSystemCallIntegrationSetting(): Flow<Boolean> =
         callsPreferencesGateway.monitorSystemCallIntegrationPreference()
 
+    // The save must complete when the settings screen closes right after the change, because
+    // the caller is cancelled with the screen.
     override suspend fun setSystemCallIntegrationSetting(enabled: Boolean) =
-        withContext(ioDispatcher) {
+        withContext(ioDispatcher + NonCancellable) {
             callsPreferencesGateway.setSystemCallIntegrationPreference(enabled)
         }
 

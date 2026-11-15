@@ -2,6 +2,7 @@ package mega.privacy.android.app.notifications
 
 import mega.privacy.android.icon.pack.R as iconPackR
 import android.Manifest
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import mega.privacy.android.app.R
 import mega.privacy.android.thirdpartylib.twemoji.EmojiUtilsShortcodes
 import mega.privacy.android.app.meeting.CallNotificationIntentService
@@ -38,6 +41,7 @@ class CallPushMessageNotificationManager @Inject constructor(
     private val notificationManagerCompat: NotificationManagerCompat,
     private val startIncomingCallAlertUseCase: StartIncomingCallAlertUseCase,
     private val stopIncomingCallAlertUseCase: StopIncomingCallAlertUseCase,
+    private val callStyleNotificationFactory: CallStyleNotificationFactory,
 ) {
     private val channelId = NOTIFICATION_CHANNEL_CHAT_SUMMARY_ID_V2
     private var callPushMessageChatId: Long? = null
@@ -48,19 +52,30 @@ class CallPushMessageNotificationManager @Inject constructor(
      * @param context       [Context]
      * @param chatId        Chat id
      */
-    fun show(context: Context, chatId: Long) {
+    suspend fun show(context: Context, chatId: Long) {
         Timber.d("Show call push message notification")
         callPushMessageChatId = chatId
         val title = context.getString(R.string.title_mega_info_empty_screen)
         val id = getNotificationId(chatId)
 
-        if (ActivityCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
-            startIncomingCallAlertUseCase(chatId)
-            notify(context = context, chatId = chatId, title = title, hasInfo = false, notifId = id)
+        // The caller collects with collectLatest. The notification must still show if the caller
+        // is cancelled during the check, because the incoming call alert already started.
+        withContext(NonCancellable) {
+            if (ActivityCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
+                startIncomingCallAlertUseCase(chatId)
+                notify(
+                    context = context,
+                    chatId = chatId,
+                    title = title,
+                    hasInfo = false,
+                    notifId = id,
+                    useCallStyle = callStyleNotificationFactory.shouldUseCallStyle(),
+                )
+            }
         }
     }
 
@@ -83,7 +98,20 @@ class CallPushMessageNotificationManager @Inject constructor(
         isOneToOne: Boolean? = null,
         hasInfo: Boolean,
         notifId: Int,
+        useCallStyle: Boolean,
     ) {
+        if (useCallStyle) {
+            createCallStyleNotification(
+                context = context,
+                chatId = chatId,
+                title = title,
+                isOneToOne = isOneToOne.takeIf { hasInfo },
+            )?.let {
+                notificationManagerCompat.notify(notifId, it)
+                return
+            }
+        }
+
         val description = context.getString(R.string.title_notification_incoming_call)
         val priority = NotificationCompat.PRIORITY_HIGH
 
@@ -155,7 +183,7 @@ class CallPushMessageNotificationManager @Inject constructor(
      * @param chat          [ChatRoom]
      */
     @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
-    fun update(context: Context, chat: ChatRoom) {
+    suspend fun update(context: Context, chat: ChatRoom) {
         Timber.d("Update call push message notification")
         notify(
             context = context,
@@ -163,7 +191,68 @@ class CallPushMessageNotificationManager @Inject constructor(
             isOneToOne = !chat.isMeeting && !chat.isGroup,
             title = chat.title,
             hasInfo = true,
-            notifId = getNotificationId(chat.chatId)
+            notifId = getNotificationId(chat.chatId),
+            useCallStyle = callStyleNotificationFactory.shouldUseCallStyle(),
+        )
+    }
+
+    /**
+     * Creates the [NotificationCompat.CallStyle] notification, or returns null if a
+     * [PendingIntent] cannot be created.
+     *
+     * @param isOneToOne Null before the chat is known. The answer action then opens the ringing
+     * screen and the decline action dismisses the notification, because the call is not available
+     * yet to answer, decline or ignore.
+     */
+    private fun createCallStyleNotification(
+        context: Context,
+        chatId: Long,
+        title: String,
+        isOneToOne: Boolean?,
+    ): Notification? {
+        val ringingIntent = getMeetingIntent(
+            context = context,
+            chatId = chatId,
+            showOnLockScreen = true,
+        ) ?: return null
+        val fullScreenIntent = getMeetingIntent(
+            context = context,
+            chatId = chatId,
+            requestCode = chatId.toInt() + 1,
+            showOnLockScreen = true,
+        ) ?: return null
+        val dismissIntent = getPendingIntent(
+            context = context,
+            chatId = chatId,
+            intentAction = CallNotificationIntentService.DISMISS
+        ) ?: return null
+        val answerIntent: PendingIntent
+        val declineIntent: PendingIntent
+        if (isOneToOne == null) {
+            answerIntent = ringingIntent
+            declineIntent = dismissIntent
+        } else {
+            answerIntent = getPendingIntent(
+                context = context,
+                chatId = chatId,
+                intentAction = CallNotificationIntentService.ANSWER
+            ) ?: return null
+            declineIntent = getPendingIntent(
+                context = context,
+                chatId = chatId,
+                intentAction = if (isOneToOne) CallNotificationIntentService.DECLINE else CallNotificationIntentService.IGNORE
+            ) ?: return null
+        }
+
+        return callStyleNotificationFactory.createIncomingCallNotification(
+            channelId = channelId,
+            callerName = EmojiUtilsShortcodes.emojify(title),
+            callerAvatar = null,
+            answerIntent = answerIntent,
+            declineIntent = declineIntent,
+            fullScreenIntent = fullScreenIntent,
+            contentIntent = ringingIntent,
+            deleteIntent = dismissIntent,
         )
     }
 
@@ -179,7 +268,12 @@ class CallPushMessageNotificationManager @Inject constructor(
         }
     }
 
-    private fun getMeetingIntent(context: Context, chatId: Long): PendingIntent? {
+    private fun getMeetingIntent(
+        context: Context,
+        chatId: Long,
+        requestCode: Int = chatId.toInt(),
+        showOnLockScreen: Boolean = false,
+    ): PendingIntent? {
         val intent = Intent(
             context,
             MeetingActivity::class.java
@@ -187,11 +281,12 @@ class CallPushMessageNotificationManager @Inject constructor(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             action = MeetingActivity.MEETING_ACTION_RINGING
             putExtra(MEETING_CHAT_ID, chatId)
+            putExtra(MeetingActivity.MEETING_SHOW_ON_LOCK_SCREEN, showOnLockScreen)
         }
 
         return PendingIntentCompat.getActivity(
             context,
-            chatId.toInt(),
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_ONE_SHOT,
             false

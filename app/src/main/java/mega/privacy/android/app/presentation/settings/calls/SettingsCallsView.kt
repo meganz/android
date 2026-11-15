@@ -31,6 +31,7 @@ fun SettingsCallsView(
     onSoundNotificationsChanged: (Boolean) -> Unit = {},
     onMeetingInvitationsChanged: (Boolean) -> Unit = {},
     onMeetingRemindersChanged: (Boolean) -> Unit = {},
+    onSystemCallIntegrationChanged: (Boolean) -> Unit = {},
 ) {
     Column {
         CallSettingItem(
@@ -39,6 +40,14 @@ fun SettingsCallsView(
             settingsCallsState.soundNotifications == CallsSoundEnabledState.Enabled,
             onCheckedChange = onSoundNotificationsChanged
         )
+        settingsCallsState.isSystemCallIntegrationEnabled?.let { enabled ->
+            CallSettingItem(
+                sharedR.string.settings_calls_system_call_integration_title,
+                sharedR.string.settings_calls_system_call_integration_body,
+                enabled,
+                onCheckedChange = onSystemCallIntegrationChanged
+            )
+        }
     }
 }
 
@@ -92,6 +101,7 @@ private fun PreviewSettingsCallsView() {
                 soundNotifications = CallsSoundEnabledState.Enabled,
                 callsMeetingInvitations = CallsMeetingInvitations.Enabled,
                 callsMeetingReminders = CallsMeetingReminders.Enabled,
+                isSystemCallIntegrationEnabled = true,
             )
         )
     }

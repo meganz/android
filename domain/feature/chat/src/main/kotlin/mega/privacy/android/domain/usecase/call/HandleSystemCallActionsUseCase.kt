@@ -10,6 +10,7 @@ import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.chat.HoldChatCallUseCase
 import mega.privacy.android.domain.usecase.meeting.EnableOrDisableAudioUseCase
 import mega.privacy.android.domain.usecase.meeting.SetPendingToHangUpCallUseCase
+import mega.privacy.android.domain.usecase.permisison.HasRecordAudioPermissionUseCase
 import javax.inject.Inject
 
 /**
@@ -27,12 +28,13 @@ class HandleSystemCallActionsUseCase @Inject constructor(
     private val ignoreIncomingCallAlertUseCase: IgnoreIncomingCallAlertUseCase,
     private val holdChatCallUseCase: HoldChatCallUseCase,
     private val enableOrDisableAudioUseCase: EnableOrDisableAudioUseCase,
+    private val hasRecordAudioPermissionUseCase: HasRecordAudioPermissionUseCase,
 ) {
 
     /**
-     * Collects [SystemCallRepository.monitorActions] until the caller cancels the coroutine. A
-     * failed action is logged and does not stop the collection, because the next action must
-     * still be applied.
+     * Applies the actions of [SystemCallRepository.monitorActions] until the caller cancels the
+     * coroutine. A failed action is logged and does not stop the collection, because the next
+     * action must still be applied.
      */
     suspend operator fun invoke() {
         systemCallRepository.monitorActions().collect { action ->
@@ -49,11 +51,19 @@ class HandleSystemCallActionsUseCase @Inject constructor(
     private suspend fun apply(action: SystemCallAction) {
         val chatId = action.chatId
         when (action) {
-            is SystemCallAction.Answer -> answerChatCallUseCase(
-                chatId = chatId,
-                video = action.isVideo,
-                audio = getChatRoomUseCase(chatId)?.isMeeting != true,
-            )
+            is SystemCallAction.Answer -> if (hasRecordAudioPermissionUseCase()) {
+                answerChatCallUseCase(
+                    chatId = chatId,
+                    video = action.isVideo,
+                    audio = getChatRoomUseCase(chatId)?.isMeeting != true,
+                )
+            } else {
+                // An incoming call is registered only when the app can record audio, so this is a
+                // safeguard. The system already set the call as active and cannot set it back to
+                // ringing, so the system call ends. The chat call still rings with the call
+                // notification of the app, where the user can grant the permission.
+                systemCallRepository.disconnect(chatId, SystemCallDisconnectReason.Error)
+            }
 
             is SystemCallAction.Disconnect -> disconnect(chatId)
             is SystemCallAction.SetActive -> holdChatCallUseCase(chatId = chatId, setOnHold = false)

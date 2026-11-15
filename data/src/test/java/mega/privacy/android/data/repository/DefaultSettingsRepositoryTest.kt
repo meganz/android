@@ -3,11 +3,13 @@ package mega.privacy.android.data.repository
 import android.content.Context
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.cache.Cache
@@ -49,6 +51,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -344,6 +347,29 @@ internal class DefaultSettingsRepositoryTest {
 
         verify(callsPreferencesGateway).setSystemCallIntegrationPreference(enabled)
     }
+
+    @Test
+    fun `test that setSystemCallIntegrationSetting completes the save when the caller is cancelled`() =
+        runTest {
+            val isSaveStarted = CompletableDeferred<Unit>()
+            val canSaveComplete = CompletableDeferred<Unit>()
+            var isSaved = false
+            callsPreferencesGateway.stub {
+                onBlocking { setSystemCallIntegrationPreference(true) } doSuspendableAnswer {
+                    isSaveStarted.complete(Unit)
+                    canSaveComplete.await()
+                    isSaved = true
+                }
+            }
+
+            val job = launch { underTest.setSystemCallIntegrationSetting(true) }
+            isSaveStarted.await()
+            job.cancel()
+            canSaveComplete.complete(Unit)
+            job.join()
+
+            assertThat(isSaved).isTrue()
+        }
 
     @Test
     fun `test that data return from cache when fileVersionsOptionCache is not null and call getFileVersionsOption with forceRefresh false`() =

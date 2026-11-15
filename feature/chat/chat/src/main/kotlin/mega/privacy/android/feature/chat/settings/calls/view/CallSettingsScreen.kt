@@ -32,11 +32,14 @@ internal fun CallSettingsScreen(
     uiState: CallSettingsUiState,
     onBackPressed: () -> Unit,
     onSoundNavigationChanged: (Boolean) -> Unit,
+    onSystemCallIntegrationChanged: (Boolean) -> Unit,
 ) {
     CallSettingsView(
         onBackPressed = onBackPressed,
         isSoundNotificationActive = uiState.isSoundNotificationActive,
         onSoundNotificationChanged = onSoundNavigationChanged,
+        isSystemCallIntegrationEnabled = uiState.isSystemCallIntegrationEnabled,
+        onSystemCallIntegrationChanged = onSystemCallIntegrationChanged,
     )
 }
 
@@ -45,6 +48,8 @@ internal fun CallSettingsView(
     onBackPressed: () -> Unit = {},
     isSoundNotificationActive: Boolean?,
     onSoundNotificationChanged: (Boolean) -> Unit,
+    isSystemCallIntegrationEnabled: Boolean?,
+    onSystemCallIntegrationChanged: (Boolean) -> Unit,
 ) {
     val snackbarHostState = remember {
         SnackbarHostState()
@@ -87,6 +92,23 @@ internal fun CallSettingsView(
                         )
                     }
                 )
+                if (isSystemCallIntegrationEnabled != null) {
+                    FlexibleLineListItem(
+                        modifier = Modifier.testTag(SYSTEM_CALL_INTEGRATION_TEST_TAG),
+                        onClickListener = {
+                            onSystemCallIntegrationChanged(!isSystemCallIntegrationEnabled)
+                        },
+                        title = stringResource(sharedR.string.settings_calls_system_call_integration_title),
+                        subtitle = stringResource(sharedR.string.settings_calls_system_call_integration_body),
+                        trailingElement = {
+                            Toggle(
+                                modifier = Modifier.testTag(SYSTEM_CALL_INTEGRATION_TOGGLE_TEST_TAG),
+                                isChecked = isSystemCallIntegrationEnabled,
+                                onCheckedChange = onSystemCallIntegrationChanged,
+                            )
+                        }
+                    )
+                }
             }
         }
     )
@@ -96,12 +118,20 @@ internal fun CallSettingsView(
 @Preview
 private fun MainComposeViewPreview() {
     var soundNotification by remember { mutableStateOf(false) }
+    var systemCallIntegration by remember { mutableStateOf(true) }
     AndroidThemeForPreviews {
-        CallSettingsView(isSoundNotificationActive = soundNotification) {
-            soundNotification = it
-        }
+        CallSettingsView(
+            isSoundNotificationActive = soundNotification,
+            onSoundNotificationChanged = { soundNotification = it },
+            isSystemCallIntegrationEnabled = systemCallIntegration,
+            onSystemCallIntegrationChanged = { systemCallIntegration = it },
+        )
     }
 }
 
 internal const val SOUND_NOTIFICATION_TEST_TAG = "calls_settings_screen:list_item"
 internal const val SOUND_NOTIFICATION_TOGGLE_TEST_TAG = "calls_settings_screen:toggle"
+internal const val SYSTEM_CALL_INTEGRATION_TEST_TAG =
+    "calls_settings_screen:system_call_integration_list_item"
+internal const val SYSTEM_CALL_INTEGRATION_TOGGLE_TEST_TAG =
+    "calls_settings_screen:system_call_integration_toggle"

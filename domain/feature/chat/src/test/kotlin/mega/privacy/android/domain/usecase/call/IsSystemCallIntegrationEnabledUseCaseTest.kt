@@ -8,12 +8,15 @@ import mega.privacy.android.domain.repository.SystemCallRepository
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.util.stream.Stream
 
@@ -59,6 +62,38 @@ class IsSystemCallIntegrationEnabledUseCaseTest {
 
         assertThat(underTest()).isEqualTo(expected)
     }
+
+    @Test
+    fun `test that invoke does not check the device support when the flag is off`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SystemCallIntegration)).thenReturn(false)
+        whenever(monitorSystemCallIntegrationSettingUseCase()).thenReturn(flowOf(true))
+
+        underTest()
+
+        verifyNoInteractions(systemCallRepository)
+    }
+
+    @Test
+    fun `test that invoke does not check the device support when the setting is off`() = runTest {
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SystemCallIntegration)).thenReturn(true)
+        whenever(monitorSystemCallIntegrationSettingUseCase()).thenReturn(flowOf(false))
+
+        underTest()
+
+        verifyNoInteractions(systemCallRepository)
+    }
+
+    @Test
+    fun `test that invoke checks the device support when the flag and the setting are on`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SystemCallIntegration))
+                .thenReturn(true)
+            whenever(monitorSystemCallIntegrationSettingUseCase()).thenReturn(flowOf(true))
+
+            underTest()
+
+            verify(systemCallRepository).isSupported()
+        }
 
     private fun provideParameters(): Stream<Arguments> = Stream.of(
         Arguments.of(true, true, true, true),

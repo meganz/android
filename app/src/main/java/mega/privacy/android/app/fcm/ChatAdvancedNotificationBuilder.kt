@@ -22,6 +22,7 @@ import mega.privacy.android.app.globalmanagement.ActivityLifecycleHandler
 import mega.privacy.android.app.main.controllers.ChatController
 import mega.privacy.android.app.meeting.CallNotificationIntentService
 import mega.privacy.android.app.meeting.activity.MeetingActivity
+import mega.privacy.android.app.notifications.CallStyleNotificationFactory
 import mega.privacy.android.app.utils.AvatarUtil
 import mega.privacy.android.app.utils.CallUtil
 import mega.privacy.android.app.utils.ChatUtil
@@ -184,7 +185,7 @@ class ChatAdvancedNotificationBuilder(
         chatIdCallToAnswer: Long,
         type: String,
         notificationId: Int,
-    ): PendingIntent? {
+    ): PendingIntent {
         val intent = Intent(context, CallNotificationIntentService::class.java)
         intent.putExtra(Constants.CHAT_ID_OF_CURRENT_CALL, chatIdCallInProgress)
         intent.putExtra(Constants.CHAT_ID_OF_INCOMING_CALL, chatIdCallToAnswer)
@@ -203,10 +204,15 @@ class ChatAdvancedNotificationBuilder(
      *
      * @param callToAnswer   The call that is being received.
      * @param callInProgress The current call in progress.
+     * @param callStyleNotificationFactory Creates the [NotificationCompat.CallStyle] notification.
+     * @param useCallStyle True when the system call integration is enabled. The notification then
+     * uses [NotificationCompat.CallStyle], and the call screens can show on the lock screen.
      */
     private fun showIncomingCallNotification(
         callToAnswer: MegaChatCall,
         callInProgress: MegaChatCall,
+        callStyleNotificationFactory: CallStyleNotificationFactory,
+        useCallStyle: Boolean,
     ) {
         Timber.d(
             "Call to answer ID: %d, Call in progress ID: %d",
@@ -218,7 +224,6 @@ class ChatAdvancedNotificationBuilder(
         val chatIdCallInProgress = callInProgress.chatid
         val chatToAnswer = megaChatApi.getChatRoom(chatIdCallToAnswer)
         val notificationId = CallUtil.getCallNotificationId(callToAnswer.callId)
-        val shouldVibrate = !CallUtil.participatingInACall()
 
         val intentIgnore = getPendingIntent(
             chatIdCallInProgress,
@@ -229,7 +234,8 @@ class ChatAdvancedNotificationBuilder(
         val callScreen = CallUtil.getPendingIntentMeetingRinging(
             context,
             callToAnswer.chatid,
-            notificationId + ONE_REQUEST_NEEDED
+            notificationId + ONE_REQUEST_NEEDED,
+            showOnLockScreen = useCallStyle,
         )
         val intentDecline = getPendingIntent(
             chatIdCallInProgress,
@@ -239,6 +245,48 @@ class ChatAdvancedNotificationBuilder(
         )
 
         val avatarIcon = setUserAvatar(chatToAnswer)
+        val numberButtons = this.numberButtons
+        val channelId = getIncomingCallChannelId()
+
+        if (useCallStyle) {
+            val isOneToOne = CallUtil.isOneToOneCall(chatToAnswer)
+            val intentAnswer = when (numberButtons) {
+                THREE_BUTTONS -> getPendingIntent(
+                    chatIdCallInProgress,
+                    chatIdCallToAnswer,
+                    if (isOneToOne) CallNotificationIntentService.HOLD_ANSWER else CallNotificationIntentService.HOLD_JOIN,
+                    notificationId
+                )
+
+                VERTICAL_TWO_BUTTONS -> getPendingIntent(
+                    CallUtil.existsAnotherCall(chatIdCallInProgress),
+                    chatIdCallToAnswer,
+                    if (isOneToOne) CallNotificationIntentService.END_ANSWER else CallNotificationIntentService.END_JOIN,
+                    notificationId
+                )
+
+                else -> getPendingIntent(
+                    CallUtil.isAnotherActiveCall(chatIdCallInProgress),
+                    chatIdCallToAnswer,
+                    CallNotificationIntentService.ANSWER,
+                    notificationId
+                )
+            }
+            notifyCall(
+                notificationId,
+                callStyleNotificationFactory.createIncomingCallNotification(
+                    channelId = channelId,
+                    callerName = ChatUtil.getTitleChat(chatToAnswer),
+                    callerAvatar = avatarIcon,
+                    answerIntent = intentAnswer,
+                    declineIntent = if (isOneToOne) intentDecline else intentIgnore,
+                    fullScreenIntent = callScreen,
+                    contentIntent = callScreen,
+                    deleteIntent = intentIgnore,
+                )
+            )
+            return
+        }
 
         //Collapsed
         val collapsedViews = CallUtil.collapsedAndExpandedIncomingCallNotification(
@@ -255,8 +303,6 @@ class ChatAdvancedNotificationBuilder(
             chatToAnswer,
             avatarIcon
         )
-
-        val numberButtons = this.numberButtons
 
         if (numberButtons != THREE_BUTTONS && numberButtons != VERTICAL_TWO_BUTTONS) {
             collapsedViews.setViewVisibility(R.id.arrow, View.GONE)
@@ -366,10 +412,6 @@ class ChatAdvancedNotificationBuilder(
 
         val contentView =
             if (numberButtons == HORIZONTAL_TWO_BUTTONS) expandedView else collapsedViews
-        //Create a channel for android Oreo or higher
-        val channelId =
-            if (shouldVibrate) Constants.NOTIFICATION_CHANNEL_INCOMING_CALLS_ID else Constants.NOTIFICATION_CHANNEL_INCOMING_CALLS_NO_VIBRATE_ID
-
 
         if (notificationManager == null) {
             notificationManager =
@@ -398,8 +440,15 @@ class ChatAdvancedNotificationBuilder(
      * Method for showing a incoming group or one-to-one call notification, when no other call is in progress
      *
      * @param callToAnswer The call that is being received.
+     * @param callStyleNotificationFactory Creates the [NotificationCompat.CallStyle] notification.
+     * @param useCallStyle True when the system call integration is enabled. The notification then
+     * uses [NotificationCompat.CallStyle], and the call screens can show on the lock screen.
      */
-    fun showOneCallNotification(callToAnswer: MegaChatCall) {
+    fun showOneCallNotification(
+        callToAnswer: MegaChatCall,
+        callStyleNotificationFactory: CallStyleNotificationFactory,
+        useCallStyle: Boolean,
+    ) {
         Timber.d("Call to answer ID: %s", callToAnswer.chatid)
 
         val chatIdCallToAnswer = callToAnswer.chatid
@@ -415,11 +464,12 @@ class ChatAdvancedNotificationBuilder(
         val callScreen = CallUtil.getPendingIntentMeetingRinging(
             context,
             callToAnswer.chatid,
-            notificationId + ONE_REQUEST_NEEDED
+            notificationId + ONE_REQUEST_NEEDED,
+            showOnLockScreen = useCallStyle,
         )
 
         val answerIntent: Intent?
-        val intentAnswer: PendingIntent?
+        val intentAnswer: PendingIntent
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Notification trampoline restrictions
             answerIntent = Intent(context, MeetingActivity::class.java)
@@ -428,6 +478,10 @@ class ChatAdvancedNotificationBuilder(
                 MegaChatApiJava.MEGACHAT_INVALID_HANDLE
             )
             answerIntent.putExtra(Constants.CHAT_ID_OF_INCOMING_CALL, callToAnswer.chatid)
+            answerIntent.putExtra(
+                MeetingActivity.MEETING_SHOW_ON_LOCK_SCREEN,
+                useCallStyle
+            )
             answerIntent.setAction(CallNotificationIntentService.ANSWER)
             intentAnswer = PendingIntent.getActivity(
                 context,
@@ -452,6 +506,33 @@ class ChatAdvancedNotificationBuilder(
         }
 
         val avatarIcon = setUserAvatar(chatToAnswer)
+
+        if (useCallStyle) {
+            val intentDeclineOrIgnore = if (CallUtil.isOneToOneCall(chatToAnswer)) {
+                getPendingIntent(
+                    MegaChatApiJava.MEGACHAT_INVALID_HANDLE,
+                    chatIdCallToAnswer,
+                    CallNotificationIntentService.DECLINE,
+                    notificationId
+                )
+            } else {
+                intentIgnore
+            }
+            notifyCall(
+                notificationId,
+                callStyleNotificationFactory.createIncomingCallNotification(
+                    channelId = getIncomingCallChannelId(),
+                    callerName = ChatUtil.getTitleChat(chatToAnswer),
+                    callerAvatar = avatarIcon,
+                    answerIntent = intentAnswer,
+                    declineIntent = intentDeclineOrIgnore,
+                    fullScreenIntent = callScreen,
+                    contentIntent = callScreen,
+                    deleteIntent = intentIgnore,
+                )
+            )
+            return
+        }
 
         //Collapsed
         val collapsedViews = CallUtil.collapsedAndExpandedIncomingCallNotification(
@@ -527,7 +608,19 @@ class ChatAdvancedNotificationBuilder(
         notifyCall(notificationId, notificationBuilderO.build())
     }
 
-    fun checkQueuedCalls(incomingCallChatId: Long) {
+    /**
+     * Shows the incoming call notification for a ringing call while another call is in progress.
+     *
+     * @param incomingCallChatId The chat ID of the incoming call.
+     * @param callStyleNotificationFactory Creates the [NotificationCompat.CallStyle] notification.
+     * @param useCallStyle True when the system call integration is enabled. The notification then
+     * uses [NotificationCompat.CallStyle], and the call screens can show on the lock screen.
+     */
+    fun checkQueuedCalls(
+        incomingCallChatId: Long,
+        callStyleNotificationFactory: CallStyleNotificationFactory,
+        useCallStyle: Boolean,
+    ) {
         Timber.d("Check several calls")
 
         val handleList = megaChatApi.chatCalls
@@ -559,9 +652,25 @@ class ChatAdvancedNotificationBuilder(
         val incomingCall = megaChatApi.getChatCall(incomingCallChatId)
         if (callInProgress != null && incomingCall != null && incomingCall.isRinging && !incomingCall.isIgnored) {
             chatManagement.addNotificationShown(incomingCall.chatid)
-            showIncomingCallNotification(incomingCall, callInProgress)
+            showIncomingCallNotification(
+                incomingCall,
+                callInProgress,
+                callStyleNotificationFactory,
+                useCallStyle,
+            )
         }
     }
+
+    /**
+     * Returns the incoming call channel that does not vibrate while the local user participates
+     * in a call, so that the vibration does not disturb that call.
+     */
+    private fun getIncomingCallChannelId(): String =
+        if (CallUtil.participatingInACall()) {
+            Constants.NOTIFICATION_CHANNEL_INCOMING_CALLS_NO_VIBRATE_ID
+        } else {
+            Constants.NOTIFICATION_CHANNEL_INCOMING_CALLS_ID
+        }
 
     suspend fun showMissedCallNotification(chatId: Long, chatCallId: Long) {
         Timber.d("MISSED CALL Chat ID: %d, Call ID: %d", chatId, chatCallId)

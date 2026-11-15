@@ -725,6 +725,10 @@
     <string name="settings_calls_sound_notifications_title">Sound notifications</string>
     <!-- Text for the sound notifications option on calls settings -->
     <string name="settings_calls_sound_notifications_body">Hear a sound when someone joins or leaves a call.</string>
+    <!-- Label for the option on calls settings that shows MEGA calls in the Android system call controls -->
+    <string name="settings_calls_system_call_integration_title">Use system call integration</string>
+    <!-- Text for the system call integration option on calls settings. A change of the option applies from the next call, not to a call in progress -->
+    <string name="settings_calls_system_call_integration_body">Show calls in the system call controls, such as the lock screen, Bluetooth devices and your car. Changes apply from the next call.</string>
     <!-- Text of the remove favourite option of the Favourites playlist bottom sheet  -->
     <string name="favourites_playlist_bottom_sheet_option_remove_favourite">Remove favourite</string>
     <!-- The empty hint of the Favourites playlist -->

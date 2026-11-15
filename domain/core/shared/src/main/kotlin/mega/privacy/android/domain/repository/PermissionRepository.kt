@@ -18,6 +18,11 @@ interface PermissionRepository {
     fun hasAudioPermission(): Boolean
 
     /**
+     * Returns true if the app can record audio from the microphone.
+     */
+    fun hasRecordAudioPermission(): Boolean
+
+    /**
      * Has manage external storage permission
      */
     fun hasManageExternalStoragePermission(): Boolean
