@@ -5158,4 +5158,70 @@
     <string name="settings_item_cookie_settings">Cookie settings</string>
     <!-- Title of the Advanced settings screen, and of the row on the Settings screen that opens it. The screen has the advanced settings, for example the settings of transfers -->
     <string name="settings_section_advanced">Advanced</string>
+    <!-- Text of the notification shown while a zip file is being extracted to the device. %1$d is how many items are done, %2$d is how many there are in total and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="one">%1$d of %2$d item • Saving to device</item>
+        <item quantity="other">%1$d of %2$d items • Saving to device</item>
+    </plurals>
+    <!-- Text of the notification shown while a zip file is being extracted to Cloud drive. %1$d is how many items are done, %2$d is how many there are in total and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="one">%1$d of %2$d item • Saving to Cloud drive</item>
+        <item quantity="other">%1$d of %2$d items • Saving to Cloud drive</item>
+    </plurals>
+    <!-- Snackbar or notification text shown when every file of a zip file was saved to the device. %1$d is how many and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="one">%1$d item saved to your device</item>
+        <item quantity="other">%1$d items saved to your device</item>
+    </plurals>
+    <!-- Snackbar or notification text shown when every file of a zip file was extracted and is uploading to Cloud drive. %1$d is how many and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="one">%1$d item is being uploaded to Cloud drive</item>
+        <item quantity="other">%1$d items are being uploaded to Cloud drive</item>
+    </plurals>
+    <!-- Title of the dialog or notification shown when some files of a zip file could not be extracted. %1$d is how many failed and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="one">%1$d item wasn’t extracted</item>
+        <item quantity="other">%1$d items weren’t extracted</item>
+    </plurals>
+    <!-- First sentence of the dialog shown when some files of a zip file could not be saved to the device. %1$d is how many were saved and drives the plural form, %2$d is how many there were in total. -->
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="one">%1$d of %2$d items was saved to your device.</item>
+        <item quantity="other">%1$d of %2$d items were saved to your device.</item>
+    </plurals>
+    <!-- First sentence of the dialog shown when some files of a zip file could not be extracted for Cloud drive. %1$d is how many are uploading and drives the plural form, %2$d is how many there were in total. -->
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="one">%1$d of %2$d items is being uploaded to Cloud drive.</item>
+        <item quantity="other">%1$d of %2$d items are being uploaded to Cloud drive.</item>
+    </plurals>
+    <!-- Names the one file of a zip file that could not be extracted. %1$s is the file name. -->
+    <string name="zip_browser_extract_all_failed_names_one">“%1$s”</string>
+    <!-- Names the two files of a zip file that could not be extracted. %1$s and %2$s are the file names. -->
+    <string name="zip_browser_extract_all_failed_names_two">“%1$s” and “%2$s”</string>
+    <!-- Names the first two of the files of a zip file that could not be extracted. %1$s and %2$s are file names, %3$d is how many more failed and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="one">“%1$s”, “%2$s” and %3$d more</item>
+        <item quantity="other">“%1$s”, “%2$s” and %3$d more</item>
+    </plurals>
+    <!-- Explains why files of a zip file were not extracted: the files are damaged. %1$s names the files, for example “a.mov” and “b.mov”. -->
+    <string name="zip_browser_extract_all_reason_damaged">%1$s may be damaged.</string>
+    <!-- Explains why files of a zip file were not extracted: they need a password. %1$s names the files, the plural form follows how many files failed. -->
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="one">%1$s is password-protected.</item>
+        <item quantity="other">%1$s are password-protected.</item>
+    </plurals>
+    <!-- Explains why files of a zip file were not extracted: their paths would have written outside the chosen folder, so they were skipped. %1$s names the files, the plural form follows how many files failed. -->
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="one">%1$s was skipped to keep your device safe.</item>
+        <item quantity="other">%1$s were skipped to keep your device safe.</item>
+    </plurals>
+    <!-- Explains why files of a zip file were not extracted: they came out but could not be written to the chosen folder. %1$s names the files. -->
+    <string name="zip_browser_extract_all_reason_not_saved">%1$s couldn’t be saved.</string>
+    <!-- Explains why files of a zip file were not extracted when the reasons differ. %1$s names the files. -->
+    <string name="zip_browser_extract_all_reason_other">%1$s couldn’t be extracted.</string>
+    <!-- Message shown when extracting a zip file could not start because the device is out of space. -->
+    <string name="zip_browser_extract_all_stopped_no_space">There isn’t enough space on your device to extract this zip file.</string>
+    <!-- Message shown when the files of a zip file were extracted but their upload to Cloud drive could not be started. -->
+    <string name="zip_browser_extract_all_stopped_upload">The files couldn’t be uploaded to Cloud drive. Try again.</string>
+    <!-- Message shown when extracting a zip file failed because the zip file itself could not be read. -->
+    <string name="zip_browser_extract_all_stopped_unreadable">This zip file couldn’t be read.</string>
 </resources>
