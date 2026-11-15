@@ -317,13 +317,11 @@ class MegaActivity : FragmentActivity() {
                     navigationHandler.onLoginChange(authStatus)
                 }
 
-                // Check for app updates when user logs in
-                val currentSession = (globalState as? GlobalState.LoggedIn)?.session
-                LaunchedEffect(currentSession) {
-                    currentSession?.let {
-                        checkForAppUpdates()
-                    }
-                }
+                InAppUpdateCheckEffect(
+                    session = (globalState as? GlobalState.LoggedIn)?.session,
+                    passcodeState = passcodeState,
+                    onCheckForAppUpdates = ::checkForAppUpdates,
+                )
 
                 LaunchedEffect(rootNodeState) {
                     navigationHandler.onRootNodeChange(rootNodeState)

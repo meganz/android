@@ -5,7 +5,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -33,12 +36,16 @@ internal class PasscodeRepositoryImpl @Inject constructor(
 ) : PasscodeRepository {
     private val unsavedLockState = MutableStateFlow<Boolean?>(null)
 
-    private val lockState = combine(
+    private val isLockStateEvaluated = MutableStateFlow(false)
+
+    private val lockState = currentLockState()
+        .stateIn(applicationScope, SharingStarted.Eagerly, null)
+
+    private fun currentLockState() = combine(
         passcodeStoreGateway.monitorLockState(),
         unsavedLockState,
     ) { stored, unsaved -> unsaved ?: stored }
         .flowOn(ioDispatcher)
-        .stateIn(applicationScope, SharingStarted.Eagerly, null)
 
     override fun monitorFailedAttempts() = passcodeStoreGateway.monitorFailedAttempts()
         .flowOn(ioDispatcher)
@@ -72,6 +79,19 @@ internal class PasscodeRepositoryImpl @Inject constructor(
     }
 
     override fun monitorLockState() = lockState
+
+    override fun setLockStateEvaluated() {
+        isLockStateEvaluated.value = true
+    }
+
+    /**
+     * Collects the store again instead of [lockState], because [lockState] can still hold the
+     * value from before the evaluation wrote the lock state.
+     */
+    override fun monitorEvaluatedLockState() = flow {
+        isLockStateEvaluated.first { it }
+        emitAll(currentLockState())
+    }
 
     override suspend fun setLastPausedTime(lastPausedUTCTimestamp: Long?) =
         withContext(ioDispatcher) {

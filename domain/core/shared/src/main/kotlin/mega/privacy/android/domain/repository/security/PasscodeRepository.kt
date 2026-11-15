@@ -55,6 +55,23 @@ interface PasscodeRepository {
      */
     fun monitorLockState(): Flow<Boolean?>
 
+    /**
+     * Records that the lock state of this process is evaluated. The value is kept in memory only,
+     * because each new process must evaluate the lock state again.
+     */
+    fun setLockStateEvaluated()
+
+    /**
+     * Monitor the lock state after the lock state of this process is evaluated
+     *
+     * On a cold start, the stored lock state is the value from the previous process until the
+     * lock state is evaluated. This flow emits nothing until [setLockStateEvaluated] is called,
+     * so that a collector does not get that previous value.
+     *
+     * @return flow of locked state - true for locked, false or null for not locked
+     */
+    fun monitorEvaluatedLockState(): Flow<Boolean?>
+
 
     /**
      * Set last paused time

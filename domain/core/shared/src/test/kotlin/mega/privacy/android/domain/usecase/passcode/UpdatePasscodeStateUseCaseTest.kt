@@ -8,11 +8,14 @@ import mega.privacy.android.domain.testutils.hotFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
+import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class UpdatePasscodeStateUseCaseTest {
@@ -187,5 +190,51 @@ internal class UpdatePasscodeStateUseCaseTest {
             underTest.invoke(currentTime = lastLockedTime + timeout - 1, isColdStart = true)
 
             verify(passcodeRepository, never()).setLocked(any())
+        }
+
+    @Test
+    internal fun `test that invoke sets the lock state evaluated after it sets the state to locked`() =
+        runTest {
+            passcodeRepository.stub {
+                on { monitorPasscodeTimeOut() }.thenReturn(hotFlow(PasscodeTimeout.Immediate))
+                on { monitorIsPasscodeEnabled() }.thenReturn(hotFlow(true))
+                on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(false))
+            }
+
+            underTest(currentTime = 12L, isColdStart = true)
+
+            inOrder(passcodeRepository) {
+                verify(passcodeRepository).setLocked(true)
+                verify(passcodeRepository).setLockStateEvaluated()
+            }
+        }
+
+    @Test
+    internal fun `test that invoke sets the lock state evaluated when the passcode is not enabled`() =
+        runTest {
+            passcodeRepository.stub {
+                on { monitorIsPasscodeEnabled() }.thenReturn(hotFlow(false))
+            }
+
+            underTest(currentTime = 12L, isColdStart = true)
+
+            verify(passcodeRepository).setLockStateEvaluated()
+        }
+
+    @Test
+    internal fun `test that invoke sets the lock state evaluated when the update fails`() =
+        runTest {
+            passcodeRepository.stub {
+                on { monitorPasscodeTimeOut() }.thenReturn(hotFlow(PasscodeTimeout.Immediate))
+                on { monitorIsPasscodeEnabled() }.thenReturn(hotFlow(true))
+                on { monitorConfigurationChangedStatus() }.thenReturn(hotFlow(false))
+                onBlocking { setLastPausedTime(null) }.thenAnswer { throw IOException() }
+            }
+
+            assertThrows<IOException> {
+                underTest(currentTime = 12L, isColdStart = true)
+            }
+
+            verify(passcodeRepository).setLockStateEvaluated()
         }
 }

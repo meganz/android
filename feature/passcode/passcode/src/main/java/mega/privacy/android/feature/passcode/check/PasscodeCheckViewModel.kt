@@ -12,14 +12,14 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.feature.passcode.check.model.PasscodeCheckState
-import mega.privacy.android.domain.usecase.passcode.MonitorPasscodeLockStateUseCase
+import mega.privacy.android.domain.usecase.passcode.MonitorEvaluatedPasscodeLockStateUseCase
 import timber.log.Timber
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PasscodeCheckViewModel @Inject constructor(
-    private val monitorPasscodeLockStateUseCase: MonitorPasscodeLockStateUseCase,
+    private val monitorEvaluatedPasscodeLockStateUseCase: MonitorEvaluatedPasscodeLockStateUseCase,
 ) : ViewModel() {
 
     private val _state: MutableStateFlow<PasscodeCheckState> =
@@ -29,7 +29,7 @@ class PasscodeCheckViewModel @Inject constructor(
     init {
         Timber.d("PasscodeCheckViewModel initialized")
         viewModelScope.launch {
-            monitorPasscodeLockStateUseCase()
+            monitorEvaluatedPasscodeLockStateUseCase()
                 .onEach { Timber.d("Passcode lock state changed: $it") }
                 .mapLatest { locked ->
                     if (locked) PasscodeCheckState.Locked else PasscodeCheckState.UnLocked

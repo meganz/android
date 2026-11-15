@@ -21,8 +21,19 @@ class UpdatePasscodeStateUseCase @Inject constructor(
      * @param isColdStart true for the first start of the process. The configuration change status
      * is valid only within one process, so a cold start ignores it. On a cold start, a null last
      * paused time also locks, because the process ended in the foreground.
+     *
+     * The lock state is recorded as evaluated also when the update fails, so that a collector of
+     * the evaluated lock state does not wait forever.
      */
     suspend operator fun invoke(currentTime: Long, isColdStart: Boolean) {
+        try {
+            updateLockState(currentTime, isColdStart)
+        } finally {
+            passcodeRepository.setLockStateEvaluated()
+        }
+    }
+
+    private suspend fun updateLockState(currentTime: Long, isColdStart: Boolean) {
         if (passcodeRepository.monitorIsPasscodeEnabled().firstOrNull() != true) return
         val isConfigurationChanged = passcodeRepository.monitorConfigurationChangedStatus().first()
 

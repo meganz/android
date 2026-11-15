@@ -11,7 +11,7 @@ import mega.privacy.android.feature.passcode.check.model.PasscodeCheckState
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.core.test.extension.asHotFlow
 import mega.privacy.android.core.test.extension.withCoroutineExceptions
-import mega.privacy.android.domain.usecase.passcode.MonitorPasscodeLockStateUseCase
+import mega.privacy.android.domain.usecase.passcode.MonitorEvaluatedPasscodeLockStateUseCase
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -21,7 +21,7 @@ import org.mockito.kotlin.stub
 class PasscodeCheckViewModelTest {
     private lateinit var underTest: PasscodeCheckViewModel
 
-    private val monitorPasscodeLockStateUseCase = mock<MonitorPasscodeLockStateUseCase>()
+    private val monitorEvaluatedPasscodeLockStateUseCase = mock<MonitorEvaluatedPasscodeLockStateUseCase>()
 
     @BeforeEach
     internal fun setUp() {
@@ -30,13 +30,13 @@ class PasscodeCheckViewModelTest {
 
     private fun initViewModel() {
         underTest = PasscodeCheckViewModel(
-            monitorPasscodeLockStateUseCase = monitorPasscodeLockStateUseCase,
+            monitorEvaluatedPasscodeLockStateUseCase = monitorEvaluatedPasscodeLockStateUseCase,
         )
     }
 
     @Test
     internal fun `test that initial state is loading`() = runTest {
-        monitorPasscodeLockStateUseCase.stub {
+        monitorEvaluatedPasscodeLockStateUseCase.stub {
             on { invoke() }.thenReturn(flow { awaitCancellation() })
         }
 
@@ -48,7 +48,7 @@ class PasscodeCheckViewModelTest {
 
     @Test
     internal fun `test that true locked state returns locked ui state`() = runTest {
-        monitorPasscodeLockStateUseCase.stub {
+        monitorEvaluatedPasscodeLockStateUseCase.stub {
             on { invoke() }.thenReturn(true.asHotFlow())
         }
         initViewModel()
@@ -60,7 +60,7 @@ class PasscodeCheckViewModelTest {
 
     @Test
     internal fun `test that false locked state returns unlocked ui state`() = runTest {
-        monitorPasscodeLockStateUseCase.stub {
+        monitorEvaluatedPasscodeLockStateUseCase.stub {
             on { invoke() }.thenReturn(false.asHotFlow())
         }
         initViewModel()
@@ -74,7 +74,7 @@ class PasscodeCheckViewModelTest {
     internal fun `test that exceptions thrown by monitor passcode use case are not propagated`() =
         withCoroutineExceptions {
             runTest {
-                monitorPasscodeLockStateUseCase.stub {
+                monitorEvaluatedPasscodeLockStateUseCase.stub {
                     on { invoke() }.thenAnswer { throw Exception("Broken use case") }
                 }
 
