@@ -118,10 +118,10 @@ class ReferralBonusViewTest {
     }
 
     @Test
-    fun `test that days left text shows Expired when expirationInDays is 0 or less`() {
+    fun `test that days left text shows Expired when isExpired is true`() {
         val achievements = listOf(
-            createReferralBonusAchievements(name, null, expirationInDays = -3L),
-            createReferralBonusAchievements(name, null, expirationInDays = 0L),
+            createReferralBonusAchievements(name, null, expirationInDays = -3L, isExpired = true),
+            createReferralBonusAchievements(name, null, expirationInDays = 0L, isExpired = true),
         )
 
         composeTestRule.setContent {
@@ -135,7 +135,7 @@ class ReferralBonusViewTest {
     }
 
     @Test
-    fun `test that days left text shows the number of days when expirationInDays is greater than 0`() {
+    fun `test that days left text shows the number of days when isExpired is false`() {
         val daysLeft = 30L
         val achievements =
             listOf(createReferralBonusAchievements(name, null, expirationInDays = daysLeft))
@@ -146,6 +146,20 @@ class ReferralBonusViewTest {
 
         composeTestRule.onNodeWithTag(TestTags.DAYS_LEFT + 0)
             .assertWithText(fromId(R.string.general_num_days_left, daysLeft))
+    }
+
+    @Test
+    fun `test that days left text shows 0 days left when isExpired is false and expirationInDays is 0`() {
+        val achievements = listOf(
+            createReferralBonusAchievements(name, null, expirationInDays = 0L, isExpired = false)
+        )
+
+        composeTestRule.setContent {
+            ReferralBonusView(uiState = ReferralBonusesUIState(awardedInviteAchievements = achievements))
+        }
+
+        composeTestRule.onNodeWithTag(TestTags.DAYS_LEFT + 0)
+            .assertWithText(fromId(R.string.general_num_days_left, 0L))
     }
 
     @Test
@@ -176,6 +190,7 @@ class ReferralBonusViewTest {
         name: String?,
         avatar: String?,
         expirationInDays: Long = this.expirationInDays,
+        isExpired: Boolean = false,
     ): ReferralBonusAchievements {
         return ReferralBonusAchievements(
             contact = ContactItem(
@@ -193,7 +208,7 @@ class ReferralBonusViewTest {
                 chatroomId = null,
             ),
             expirationInDays = expirationInDays,
-            isExpired = false,
+            isExpired = isExpired,
             awardId = 1,
             expirationTimestampInSeconds = System.currentTimeMillis() / 1000 +
                     expirationInDays.days.inWholeSeconds,

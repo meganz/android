@@ -212,7 +212,7 @@ internal fun ReferralListItem(
                     bottom.linkTo(parent.bottom)
                     end.linkTo(parent.end, 10.dp)
                 },
-            text = if (data.expirationInDays > 0) {
+            text = if (!data.isExpired) {
                 stringResource(R.string.general_num_days_left, data.expirationInDays)
             } else {
                 stringResource(id = R.string.expired_label)
