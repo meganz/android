@@ -12,6 +12,7 @@ import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.LegacyZipBrowserNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
+import mega.privacy.android.navigation.destination.ZipBrowserNavKey
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -52,19 +53,33 @@ class ChatFileNavKeyMapperTest {
 
     @Test
     fun `test that invoke opens a PDF through the chat PDF viewer mapper`() {
-        assertThat(underTest(message, FileNodeContent.Pdf(remoteContent))).isEqualTo(pdfNavKey)
+        assertThat(
+            underTest(
+                message = message,
+                content = FileNodeContent.Pdf(remoteContent),
+                isZipBrowserRevampEnabled = false,
+            )
+        ).isEqualTo(pdfNavKey)
     }
 
     @Test
     fun `test that invoke opens a text file in the text editor of the chat message`() {
-        assertThat(underTest(message, FileNodeContent.TextContent)).isEqualTo(
+        assertThat(
+            underTest(message, FileNodeContent.TextContent, isZipBrowserRevampEnabled = false)
+        ).isEqualTo(
             LegacyTextEditorNavKey(chatId = CHAT_ID, messageId = MESSAGE_ID)
         )
     }
 
     @Test
     fun `test that invoke plays an audio or video file without a play queue`() {
-        assertThat(underTest(message, FileNodeContent.AudioOrVideo(remoteContent))).isEqualTo(
+        assertThat(
+            underTest(
+                message = message,
+                content = FileNodeContent.AudioOrVideo(remoteContent),
+                isZipBrowserRevampEnabled = false,
+            )
+        ).isEqualTo(
             LegacyMediaPlayerNavKey(
                 nodeHandle = NODE_HANDLE,
                 nodeContentUri = remoteContent,
@@ -81,19 +96,36 @@ class ChatFileNavKeyMapperTest {
     }
 
     @Test
-    fun `test that invoke opens a local zip file in the zip browser`() {
+    fun `test that invoke opens a local zip file in the legacy zip browser when the revamp is off`() {
         val zip = File("/cache/archive.zip")
 
-        assertThat(underTest(message, FileNodeContent.LocalZipFile(zip))).isEqualTo(
+        assertThat(
+            underTest(message, FileNodeContent.LocalZipFile(zip), isZipBrowserRevampEnabled = false)
+        ).isEqualTo(
             LegacyZipBrowserNavKey(zipFilePath = zip.absolutePath)
         )
+    }
+
+    @Test
+    fun `test that invoke opens a local zip file in the revamped zip browser when the revamp is on`() {
+        val zip = File("/cache/archive.zip")
+
+        assertThat(
+            underTest(message, FileNodeContent.LocalZipFile(zip), isZipBrowserRevampEnabled = true)
+        ).isEqualTo(ZipBrowserNavKey(zipFilePath = zip.absolutePath, archiveName = "archive.zip"))
     }
 
     @Test
     fun `test that invoke opens an image in the image viewer of the chat on the tapped image`() {
         val messageIds = listOf(MESSAGE_ID, MESSAGE_ID + 1)
 
-        assertThat(underTest(message, FileNodeContent.ImageForChat(messageIds))).isEqualTo(
+        assertThat(
+            underTest(
+                message = message,
+                content = FileNodeContent.ImageForChat(messageIds),
+                isZipBrowserRevampEnabled = false,
+            )
+        ).isEqualTo(
             LegacyChatImageViewerNavKey(
                 chatId = CHAT_ID,
                 nodeHandle = NODE_HANDLE,
@@ -107,7 +139,7 @@ class ChatFileNavKeyMapperTest {
     fun `test that invoke returns null when no viewer opens the content`(
         content: FileNodeContent,
     ) {
-        assertThat(underTest(message, content)).isNull()
+        assertThat(underTest(message, content, isZipBrowserRevampEnabled = false)).isNull()
     }
 
     private fun contentWithoutViewer() = listOf(

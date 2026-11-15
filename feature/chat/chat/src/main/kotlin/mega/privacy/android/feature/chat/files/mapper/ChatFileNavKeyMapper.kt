@@ -7,6 +7,7 @@ import mega.privacy.android.navigation.destination.LegacyChatImageViewerNavKey
 import mega.privacy.android.navigation.destination.LegacyMediaPlayerNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.LegacyZipBrowserNavKey
+import mega.privacy.android.navigation.destination.ZipBrowserNavKey
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import javax.inject.Inject
 
@@ -20,10 +21,16 @@ class ChatFileNavKeyMapper @Inject constructor(
     /**
      * @param message The message with the file.
      * @param content The content of the file.
+     * @param isZipBrowserRevampEnabled Whether a zip file opens in the revamped zip browser
+     * instead of the legacy one.
      * @return The viewer destination, or null if no viewer in the app can open the content. The
      * caller then shows the file options.
      */
-    operator fun invoke(message: NodeAttachmentMessage, content: FileNodeContent): NavKey? =
+    operator fun invoke(
+        message: NodeAttachmentMessage,
+        content: FileNodeContent,
+        isZipBrowserRevampEnabled: Boolean,
+    ): NavKey? =
         when (content) {
             is FileNodeContent.Pdf -> chatPdfViewerNavKeyMapper(message, content.uri)
 
@@ -47,9 +54,14 @@ class ChatFileNavKeyMapper @Inject constructor(
                 msgId = message.msgId,
             )
 
-            is FileNodeContent.LocalZipFile -> LegacyZipBrowserNavKey(
-                zipFilePath = content.localFile.absolutePath,
-            )
+            is FileNodeContent.LocalZipFile -> if (isZipBrowserRevampEnabled) {
+                ZipBrowserNavKey(
+                    zipFilePath = content.localFile.absolutePath,
+                    archiveName = content.localFile.name,
+                )
+            } else {
+                LegacyZipBrowserNavKey(zipFilePath = content.localFile.absolutePath)
+            }
 
             is FileNodeContent.ImageForChat -> LegacyChatImageViewerNavKey(
                 chatId = message.chatId,

@@ -43,6 +43,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeNameCollision
 import mega.privacy.android.domain.entity.node.chat.ChatFile
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.SignalChatPresenceActivity
@@ -54,6 +55,7 @@ import mega.privacy.android.domain.usecase.chat.message.forward.ForwardMessagesU
 import mega.privacy.android.domain.usecase.chat.message.nodehistory.LoadChatNodeHistoryPageUseCase
 import mega.privacy.android.domain.usecase.chat.message.nodehistory.MonitorChatNodeHistoryUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.CheckChatNodesNameCollisionAndCopyUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
@@ -99,6 +101,7 @@ class SharedFilesViewModel @AssistedInject constructor(
     private val getNodePreviewFileUseCase: GetNodePreviewFileUseCase,
     private val resolveFileTypeInfoUseCase: ResolveFileTypeInfoUseCase,
     private val chatFileNavKeyMapper: ChatFileNavKeyMapper,
+    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val forwardMessagesResultMapper: ForwardMessagesResultMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val chatId: Long,
@@ -313,7 +316,13 @@ class SharedFilesViewModel @AssistedInject constructor(
         val entry = entriesOf(listOf(messageId)).firstOrNull() ?: return
         viewModelScope.launch {
             val destination = runCatchingCancellable {
-                chatFileNavKeyMapper(entry.message, contentOf(entry.item.file))
+                val content = contentOf(entry.item.file)
+                chatFileNavKeyMapper(
+                    message = entry.message,
+                    content = content,
+                    isZipBrowserRevampEnabled = content is FileNodeContent.LocalZipFile &&
+                            isZipBrowserRevampEnabled(),
+                )
             }.onFailure { Timber.e(it, "Failed to find the viewer of the chat file") }
                 .getOrNull()
             openFileEventChannel.send(
@@ -324,6 +333,15 @@ class SharedFilesViewModel @AssistedInject constructor(
             )
         }
     }
+
+    /**
+     * Read when the file opens, so that a change of the remote flag applies without a restart. A
+     * failed read opens the legacy browser, which every user has.
+     */
+    private suspend fun isZipBrowserRevampEnabled(): Boolean =
+        runCatchingCancellable { getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp) }
+            .onFailure { Timber.e(it, "Failed to read the zip browser flag") }
+            .getOrDefault(false)
 
     private suspend fun contentOf(file: ChatFile): FileNodeContent {
         return when (resolveFileTypeInfoUseCase(file)) {

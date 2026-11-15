@@ -46,6 +46,7 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.node.chat.ChatFile
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.SignalChatPresenceActivity
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
@@ -56,6 +57,7 @@ import mega.privacy.android.domain.usecase.chat.message.forward.ForwardMessagesU
 import mega.privacy.android.domain.usecase.chat.message.nodehistory.LoadChatNodeHistoryPageUseCase
 import mega.privacy.android.domain.usecase.chat.message.nodehistory.MonitorChatNodeHistoryUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.CheckChatNodesNameCollisionAndCopyUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
@@ -78,6 +80,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
@@ -85,6 +89,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -122,6 +127,7 @@ class SharedFilesViewModelTest {
     private val getNodePreviewFileUseCase = mock<GetNodePreviewFileUseCase>()
     private val resolveFileTypeInfoUseCase = mock<ResolveFileTypeInfoUseCase>()
     private val chatFileNavKeyMapper = mock<ChatFileNavKeyMapper>()
+    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val forwardMessagesResultMapper = mock<ForwardMessagesResultMapper>()
 
     @BeforeEach
@@ -164,6 +170,7 @@ class SharedFilesViewModelTest {
             getNodePreviewFileUseCase = getNodePreviewFileUseCase,
             resolveFileTypeInfoUseCase = resolveFileTypeInfoUseCase,
             chatFileNavKeyMapper = chatFileNavKeyMapper,
+            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             forwardMessagesResultMapper = forwardMessagesResultMapper,
             applicationScope = applicationScope,
             chatId = CHAT_ID,
@@ -192,6 +199,7 @@ class SharedFilesViewModelTest {
             getNodePreviewFileUseCase,
             resolveFileTypeInfoUseCase,
             chatFileNavKeyMapper,
+            getFeatureFlagValueUseCase,
             forwardMessagesResultMapper,
         )
     }
@@ -871,7 +879,7 @@ class SharedFilesViewModelTest {
         stubFiles(mapOf(2L to file))
         getNodeContentUriUseCase.stub { onBlocking { invoke(file) } doReturn content }
         chatFileNavKeyMapper.stub {
-            on { invoke(message, FileNodeContent.Pdf(content)) } doReturn viewer
+            on { invoke(message, FileNodeContent.Pdf(content), false) } doReturn viewer
         }
 
         underTest.uiState.test {
@@ -898,7 +906,7 @@ class SharedFilesViewModelTest {
             }
             getNodeContentUriUseCase.stub { onBlocking { invoke(file) } doReturn content }
             chatFileNavKeyMapper.stub {
-                on { invoke(message, FileNodeContent.Pdf(content)) } doReturn viewer
+                on { invoke(message, FileNodeContent.Pdf(content), false) } doReturn viewer
             }
 
             underTest.uiState.test {
@@ -931,6 +939,7 @@ class SharedFilesViewModelTest {
             verify(chatFileNavKeyMapper).invoke(
                 any(),
                 argThat { this is FileNodeContent.Other && localFile == null },
+                eq(false),
             )
         }
 
@@ -945,7 +954,9 @@ class SharedFilesViewModelTest {
         stubPages(ChatNodeHistoryPage(listOf(message(3L), message), hasMore = true))
         stubFiles(mapOf(2L to typedFile(2L, StaticImageFileTypeInfo("image/jpeg", "jpg"))))
         chatFileNavKeyMapper.stub {
-            on { invoke(message, FileNodeContent.ImageForChat(listOf(3L, 2L))) } doReturn viewer
+            on {
+                invoke(message, FileNodeContent.ImageForChat(listOf(3L, 2L)), false)
+            } doReturn viewer
         }
 
         underTest.uiState.test {
@@ -989,7 +1000,7 @@ class SharedFilesViewModelTest {
         )
         val contents = mutableListOf<FileNodeContent>()
         chatFileNavKeyMapper.stub {
-            on { invoke(any(), any()) } doAnswer {
+            on { invoke(any(), any(), any()) } doAnswer {
                 contents.add(it.getArgument(1))
                 null
             }
@@ -1020,7 +1031,7 @@ class SharedFilesViewModelTest {
         getNodePreviewFileUseCase.stub { onBlocking { invoke(file) } doReturn zip }
         val contents = mutableListOf<FileNodeContent>()
         chatFileNavKeyMapper.stub {
-            on { invoke(any(), any()) } doAnswer {
+            on { invoke(any(), any(), any()) } doAnswer {
                 contents.add(it.getArgument(1))
                 null
             }
@@ -1035,6 +1046,77 @@ class SharedFilesViewModelTest {
         }
         assertThat((contents.single() as FileNodeContent.LocalZipFile).localFile).isEqualTo(zip)
     }
+
+    @ParameterizedTest(name = "revamp flag {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that onOpenFile opens a zip file in the browser that the revamp flag selects`(
+        isRevampEnabled: Boolean,
+    ) = runTest {
+        val message = message(2L)
+        val file = typedFile(2L, ZipFileTypeInfo("application/zip", "zip"))
+        stubPages(ChatNodeHistoryPage(listOf(message), hasMore = true))
+        stubFiles(mapOf(2L to file))
+        getNodePreviewFileUseCase.stub {
+            onBlocking { invoke(file) } doReturn File("/cache/archive.zip")
+        }
+        getFeatureFlagValueUseCase.stub {
+            onBlocking { invoke(ApiFeatures.ZipBrowserRevamp) } doReturn isRevampEnabled
+        }
+
+        underTest.uiState.test {
+            historyEvents.emit(ChatNodeHistoryFileEvent.HistoryOpened)
+            awaitDataState()
+
+            underTest.onOpenFile(2L)
+            awaitOpenFile()
+        }
+        verify(chatFileNavKeyMapper).invoke(eq(message), any(), eq(isRevampEnabled))
+    }
+
+    @Test
+    fun `test that onOpenFile opens a zip file in the legacy browser when the flag read fails`() =
+        runTest {
+            val message = message(2L)
+            val file = typedFile(2L, ZipFileTypeInfo("application/zip", "zip"))
+            stubPages(ChatNodeHistoryPage(listOf(message), hasMore = true))
+            stubFiles(mapOf(2L to file))
+            getNodePreviewFileUseCase.stub {
+                onBlocking { invoke(file) } doReturn File("/cache/archive.zip")
+            }
+            getFeatureFlagValueUseCase.stub {
+                onBlocking { invoke(ApiFeatures.ZipBrowserRevamp) } doThrow RuntimeException()
+            }
+
+            underTest.uiState.test {
+                historyEvents.emit(ChatNodeHistoryFileEvent.HistoryOpened)
+                awaitDataState()
+
+                underTest.onOpenFile(2L)
+                awaitOpenFile()
+            }
+            verify(chatFileNavKeyMapper).invoke(eq(message), any(), eq(false))
+        }
+
+    @Test
+    fun `test that onOpenFile does not read the zip browser flag for a file that is not a zip`() =
+        runTest {
+            val file = typedFile(2L, PdfFileTypeInfo)
+            stubPages(ChatNodeHistoryPage(listOf(message(2L)), hasMore = true))
+            stubFiles(mapOf(2L to file))
+            getNodeContentUriUseCase.stub {
+                onBlocking { invoke(file) } doReturn
+                        NodeContentUri.RemoteContentUri("http://127.0.0.1/file", false)
+            }
+
+            underTest.uiState.test {
+                historyEvents.emit(ChatNodeHistoryFileEvent.HistoryOpened)
+                awaitDataState()
+
+                underTest.onOpenFile(2L)
+                awaitOpenFile()
+            }
+            verifyNoInteractions(getFeatureFlagValueUseCase)
+        }
 
     @Test
     fun `test that onUserInteraction signals the chat presence`() = runTest {
