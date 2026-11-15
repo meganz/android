@@ -169,7 +169,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
             val remote = remoteZipArchiveStore.isRemote(archivePath)
             if (remote) remoteZipArchiveStore.ensureDirectory(archivePath)
             val headers = runCatching { decodedHeaders(archivePath) }
-                .getOrElse { throw ZipArchiveException.Corrupted(it) }
+                .getOrElse { throw it.toHeaderReadFailure(archivePath) }
             // The ZipCrypto header check compares one byte, which a wrong password passes about
             // once in 128 tries. Only the CRC or the AES MAC at the end of an entry is a reliable
             // check, so the smallest encrypted entry is read to its end.
@@ -250,7 +250,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
             remoteZipArchiveStore.ensureDirectory(archivePath)
         }
         val headers = runCatching { decodedHeaders(archivePath, redetect = true) }
-            .getOrElse { throw ZipArchiveException.Corrupted(it) }
+            .getOrElse { throw it.toHeaderReadFailure(archivePath) }
         return zipArchiveIndexMapper(archivePath, headers)
     }
 
@@ -274,7 +274,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         }
         val headers = runCatching { decodedHeaders(archivePath) }
             .getOrElse {
-                emit(ZipExtractionState.Failed(ZipArchiveException.Corrupted(it)))
+                emit(ZipExtractionState.Failed(it.toHeaderReadFailure(archivePath)))
                 return@flow
             }
         val header = headers.headerFor(entryPath)
@@ -324,8 +324,10 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         }
 
         target.parentFile?.mkdirs()
+        var isOpened = false
         val failure = try {
             val input = readingEntry { zipArchiveGateway.getInputStream(archivePath, header, password) }
+            isOpened = true
             try {
                 copyWithProgress(
                     input = input,
@@ -346,7 +348,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
                     availableBytes = allocateBytesFor(destinationRoot, header.uncompressedSize),
                 )
             } else {
-                failure.cause.toArchiveFailure(entryPath, header)
+                failure.cause.toArchiveFailure(archivePath, entryPath, header, password, isOpened)
             }
         } catch (throwable: Throwable) {
             // Cancellation, or a failure thrown by the collector of a progress state. The file is
@@ -450,17 +452,46 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         return start to end
     }
 
-    private fun Throwable.toArchiveFailure(entryPath: String, header: FileHeader) = when {
-        this is ZipException && type == ZipException.Type.WRONG_PASSWORD ->
-            ZipArchiveException.WrongPassword
+    /**
+     * zip4j checks the password when it opens an entry. The check compares 1 byte for ZipCrypto and
+     * 2 bytes for AES, so a wrong password can still open the entry and fail later, as a CRC or MAC
+     * mismatch or as data that does not inflate. A failure after the entry opened is therefore
+     * blamed on the password only when [isPasswordValid] also rejects it; otherwise the entry
+     * itself cannot be read, for example because its data is damaged.
+     *
+     * @param isOpened whether zip4j opened the entry before the failure
+     */
+    private suspend fun Throwable.toArchiveFailure(
+        archivePath: String,
+        entryPath: String,
+        header: FileHeader,
+        password: CharArray?,
+        isOpened: Boolean,
+    ): ZipArchiveException = when {
+        this is ZipException && type in UNSUPPORTED_ENTRY_TYPES ->
+            ZipArchiveException.EntryExtractionFailed(entryPath, this)
 
-        // zip4j reports an AES mismatch as a generic failure once the MAC is checked, so an
-        // encrypted entry that fails to read is treated as a password problem rather than a
-        // corrupt archive.
-        header.isEncrypted -> ZipArchiveException.WrongPassword
+        !header.isEncrypted -> ZipArchiveException.EntryExtractionFailed(entryPath, this)
 
-        else -> ZipArchiveException.EntryExtractionFailed(entryPath, this)
+        !isOpened || password == null -> ZipArchiveException.WrongPassword
+
+        isPasswordValid(archivePath, password) ->
+            ZipArchiveException.EntryExtractionFailed(entryPath, this)
+
+        else -> ZipArchiveException.WrongPassword
     }
+
+    /**
+     * zip4j reads the compression method of every entry when it reads the central directory, so
+     * one entry compressed with a method it does not know, such as Deflate64 or BZip2, makes the
+     * whole archive unreadable.
+     */
+    private fun Throwable.toHeaderReadFailure(archivePath: String): ZipArchiveException =
+        if (this is ZipException && type == ZipException.Type.UNKNOWN_COMPRESSION_METHOD) {
+            ZipArchiveException.UnsupportedFormat(File(archivePath).extension)
+        } else {
+            ZipArchiveException.Corrupted(this)
+        }
 
     /**
      * Guards against an entry path that climbs out of the destination, which would otherwise let an
@@ -495,5 +526,13 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
     private companion object {
         const val BUFFER_BYTES = 64 * 1024
         const val REMOTE_READ_SHARE = 0.9f
+
+        /**
+         * Failures that come from how the entry is stored, which no password changes.
+         */
+        val UNSUPPORTED_ENTRY_TYPES = setOf(
+            ZipException.Type.UNKNOWN_COMPRESSION_METHOD,
+            ZipException.Type.UNSUPPORTED_ENCRYPTION,
+        )
     }
 }

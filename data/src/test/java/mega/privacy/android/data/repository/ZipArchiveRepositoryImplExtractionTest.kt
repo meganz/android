@@ -212,6 +212,50 @@ class ZipArchiveRepositoryImplExtractionTest {
     }
 
     @Test
+    fun `test that extractEntryToFolder fails with WrongPassword when a ZipCrypto password passes the header check`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = zipCryptoArchive(dir)
+        val headerOnlyMatch = passwordPassingTheHeaderCheck(archive)
+
+        val states = underTest
+            .extractEntryToFolder(archive.absolutePath, "secret.txt", File(dir, "cache").path, headerOnlyMatch)
+            .toList()
+
+        assertThat((states.last() as ZipExtractionState.Failed).cause)
+            .isEqualTo(ZipArchiveException.WrongPassword)
+    }
+
+    @Test
+    fun `test that extractEntryToFolder fails with EntryExtractionFailed when an encrypted entry is damaged`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = encryptedArchiveWithDamagedEntry(dir)
+
+        val states = underTest
+            .extractEntryToFolder(archive.absolutePath, "big.txt", File(dir, "cache").path, PASSWORD)
+            .toList()
+
+        assertThat((states.last() as ZipExtractionState.Failed).cause)
+            .isInstanceOf(ZipArchiveException.EntryExtractionFailed::class.java)
+    }
+
+    @Test
+    fun `test that extractEntryToFolder fails with UnsupportedFormat when the compression method is unknown`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = archiveOf(dir, "a.txt" to "content")
+        setCompressionMethod(archive, DEFLATE64)
+
+        val states = underTest
+            .extractEntryToFolder(archive.absolutePath, "a.txt", File(dir, "cache").path, null)
+            .toList()
+
+        assertThat((states.last() as ZipExtractionState.Failed).cause)
+            .isInstanceOf(ZipArchiveException.UnsupportedFormat::class.java)
+    }
+
+    @Test
     fun `test that extractEntryToFolder succeeds with the correct password`(@TempDir dir: File) = runTest {
         val archive = encryptedArchive(dir)
 
@@ -369,6 +413,48 @@ class ZipArchiveRepositoryImplExtractionTest {
             }
     }
 
+    /**
+     * Two AES entries: a small one that proves the password, and a stored one whose data has one
+     * byte changed, so its MAC check fails although the password is correct.
+     */
+    private fun encryptedArchiveWithDamagedEntry(dir: File) =
+        File(dir, "damaged.zip").also { file ->
+            val parameters = { name: String ->
+                ZipParameters().apply {
+                    fileNameInZip = name
+                    isEncryptFiles = true
+                    encryptionMethod = EncryptionMethod.AES
+                    compressionMethod = CompressionMethod.STORE
+                }
+            }
+            ZipFile(file, PASSWORD).apply {
+                addStream("b".repeat(64 * 1024).byteInputStream(), parameters("big.txt"))
+                addStream("small".byteInputStream(), parameters("small.txt"))
+            }
+            val bytes = file.readBytes()
+            bytes[32 * 1024] = (bytes[32 * 1024] + 1).toByte()
+            file.writeBytes(bytes)
+        }
+
+    /**
+     * Writes [method] into every local and central directory header, as an archiver that uses a
+     * method zip4j does not know would.
+     */
+    private fun setCompressionMethod(archive: File, method: Int) {
+        val bytes = archive.readBytes()
+        val signatures = mapOf(LOCAL_HEADER_SIGNATURE to 8, CENTRAL_HEADER_SIGNATURE to 10)
+        for (offset in 0..bytes.size - 4) {
+            val signature = (bytes[offset].toInt() and 0xFF) or
+                    ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+                    ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+                    ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+            val methodOffset = signatures[signature] ?: continue
+            bytes[offset + methodOffset] = method.toByte()
+            bytes[offset + methodOffset + 1] = 0
+        }
+        archive.writeBytes(bytes)
+    }
+
     private class CollectorFailure : Exception()
 
     private fun localOnlyStore() = mock<RemoteZipArchiveStore>().stub {
@@ -378,6 +464,9 @@ class ZipArchiveRepositoryImplExtractionTest {
     private companion object {
         val PASSWORD = "123456".toCharArray()
         val WRONG_PASSWORD = "nope".toCharArray()
+        const val DEFLATE64 = 9
+        const val LOCAL_HEADER_SIGNATURE = 0x04034b50
+        const val CENTRAL_HEADER_SIGNATURE = 0x02014b50
     }
 
     private fun usableSpaceFileGateway() = mock<FileGateway> {
