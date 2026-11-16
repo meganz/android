@@ -98,18 +98,21 @@ interface FileGateway {
 
 
     /**
-     * Get local file
+     * Get the local files that MediaStore indexes with this name, size and modification date
+     *
+     * The name, size and modification date do not identify the content. The caller must verify
+     * the content (for example with the node fingerprint) before it uses a file as a node's copy.
      *
      * @param fileName
      * @param fileSize
-     * @param lastModifiedDate
-     * @return local file if it exists
+     * @param lastModifiedDate modification date in seconds
+     * @return the existing files that match, external volume first
      */
-    suspend fun getLocalFile(
+    suspend fun getLocalFiles(
         fileName: String,
         fileSize: Long,
         lastModifiedDate: Long,
-    ): File?
+    ): List<File>
 
     /**
      * Get file by path if it exists

@@ -10,7 +10,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import mega.privacy.android.data.extensions.getRequestListener
-import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
@@ -24,6 +23,7 @@ import mega.privacy.android.data.mapper.node.FileNodeMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
 import mega.privacy.android.data.mapper.videos.TypedVideoNodeMapper
 import mega.privacy.android.data.model.MimeTypeList
+import mega.privacy.android.data.repository.files.LocalNodeFileFinder
 import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
@@ -54,7 +54,7 @@ internal class DefaultMediaPlayerRepository @Inject constructor(
     private val fileNodeMapper: FileNodeMapper,
     private val typedAudioNodeMapper: TypedAudioNodeMapper,
     private val typedVideoNodeMapper: TypedVideoNodeMapper,
-    private val fileGateway: FileGateway,
+    private val localNodeFileFinder: LocalNodeFileFinder,
     private val sortOrderIntMapper: SortOrderIntMapper,
     private val appPreferencesGateway: AppPreferencesGateway,
     private val subtitleFileInfoMapper: SubtitleFileInfoMapper,
@@ -472,10 +472,11 @@ internal class DefaultMediaPlayerRepository @Inject constructor(
     override suspend fun getLocalFilePath(typedFileNode: TypedFileNode?): String? =
         withContext(ioDispatcher) {
             typedFileNode?.let {
-                fileGateway.getLocalFile(
-                    typedFileNode.name,
-                    typedFileNode.size,
-                    typedFileNode.modificationTime
+                localNodeFileFinder(
+                    name = it.name,
+                    size = it.size,
+                    modificationTime = it.modificationTime,
+                    fingerprint = it.fingerprint,
                 )?.path
             }
         }

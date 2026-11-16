@@ -74,9 +74,7 @@ class ShareBottomSheetMenuItem @Inject constructor(
                             type = node.type.mimeType
                             putExtra(Intent.EXTRA_STREAM, Uri.parse(it))
                             putExtra(Intent.EXTRA_SUBJECT, node.name)
-                            addFlags(
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            )
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         parentCoroutineScope.ensureActive()
                         context.startActivity(

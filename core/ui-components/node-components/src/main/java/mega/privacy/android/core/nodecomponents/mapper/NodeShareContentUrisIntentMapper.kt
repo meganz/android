@@ -37,7 +37,7 @@ class NodeShareContentUrisIntentMapper @Inject constructor(
             Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                 type = mimeType
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
 

@@ -220,10 +220,10 @@ interface MediaPlayerRepository {
     suspend fun megaApiFolderHttpServerSetMaxBufferSize(bufferSize: Int)
 
     /**
-     * Get the local folder path
+     * Get the path of the local copy of a file node
      *
      * @param typedFileNode [TypedFileNode]
-     * @return local file if it exists
+     * @return the path of the local file whose fingerprint is equal to the node fingerprint, or null
      */
     suspend fun getLocalFilePath(typedFileNode: TypedFileNode?): String?
 

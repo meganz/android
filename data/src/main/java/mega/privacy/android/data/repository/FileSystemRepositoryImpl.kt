@@ -21,6 +21,7 @@ import mega.privacy.android.data.mapper.FileTypeInfoMapper
 import mega.privacy.android.data.mapper.file.DocumentFileMapper
 import mega.privacy.android.data.mapper.getFileTypeInfoForExtension
 import mega.privacy.android.data.model.MimeTypeList
+import mega.privacy.android.data.repository.files.LocalNodeFileFinder
 import mega.privacy.android.data.wrapper.DocumentFileWrapper
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.document.DocumentEntity
@@ -50,6 +51,7 @@ import kotlin.time.ExperimentalTime
  * @property fileTypeInfoMapper
  * @property fileGateway
  * @property fileAttributeGateway
+ * @property localNodeFileFinder
  */
 @Singleton
 internal class FileSystemRepositoryImpl @Inject constructor(
@@ -63,6 +65,7 @@ internal class FileSystemRepositoryImpl @Inject constructor(
     private val fileAttributeGateway: FileAttributeGateway,
     private val documentFileWrapper: DocumentFileWrapper,
     private val documentFileMapper: DocumentFileMapper,
+    private val localNodeFileFinder: LocalNodeFileFinder,
 ) : FileSystemRepository {
 
     override val localDCIMFolderPath: String
@@ -75,10 +78,11 @@ internal class FileSystemRepositoryImpl @Inject constructor(
         withContext(ioDispatcher) { fileGateway.getOfflineFilesBackupsRootPath() }
 
     override suspend fun getLocalFile(fileNode: FileNode) = withContext(ioDispatcher) {
-        fileGateway.getLocalFile(
-            fileName = fileNode.name,
-            fileSize = fileNode.size,
-            lastModifiedDate = fileNode.modificationTime,
+        localNodeFileFinder(
+            name = fileNode.name,
+            size = fileNode.size,
+            modificationTime = fileNode.modificationTime,
+            fingerprint = fileNode.fingerprint,
         )
     }
 

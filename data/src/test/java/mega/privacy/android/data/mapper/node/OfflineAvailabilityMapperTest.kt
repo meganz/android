@@ -63,12 +63,12 @@ class OfflineAvailabilityMapperTest {
         )
         whenever(megaLocalRoomGateway.getOfflineInformation(megaNode.handle)).thenReturn(offline)
         whenever(
-            fileGateway.getLocalFile(
+            fileGateway.getLocalFiles(
                 fileName = expectedName,
                 fileSize = expectedSize,
                 lastModifiedDate = expectedModificationTime
             )
-        ).thenReturn(file)
+        ).thenReturn(listOf(file))
 
         val availableOffline = underTest(megaNode, offline)
         Truth.assertThat(availableOffline).isEqualTo(expected)

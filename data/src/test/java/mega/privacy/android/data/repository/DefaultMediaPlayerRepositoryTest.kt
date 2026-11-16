@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
@@ -22,6 +21,7 @@ import mega.privacy.android.data.mapper.mediaplayer.SubtitleFileInfoMapper
 import mega.privacy.android.data.mapper.node.FileNodeMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
 import mega.privacy.android.data.mapper.videos.TypedVideoNodeMapper
+import mega.privacy.android.data.repository.files.LocalNodeFileFinder
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
@@ -31,6 +31,7 @@ import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedAudioNode
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedVideoNode
 import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchTarget
@@ -55,6 +56,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.File
 import java.util.stream.Stream
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,7 +66,7 @@ class DefaultMediaPlayerRepositoryTest {
 
     private val megaApi = mock<MegaApiGateway>()
     private val megaApiFolder = mock<MegaApiFolderGateway>()
-    private val fileGateway = mock<FileGateway>()
+    private val localNodeFileFinder = mock<LocalNodeFileFinder>()
     private val sortOrderIntMapper = mock<SortOrderIntMapper>()
     private val appPreferencesGateway = mock<AppPreferencesGateway>()
     private val subtitleFileInfoMapper = mock<SubtitleFileInfoMapper>()
@@ -90,7 +92,7 @@ class DefaultMediaPlayerRepositoryTest {
             fileNodeMapper = fileNodeMapper,
             typedAudioNodeMapper = typedAudioNodeMapper,
             typedVideoNodeMapper = typedVideoNodeMapper,
-            fileGateway = fileGateway,
+            localNodeFileFinder = localNodeFileFinder,
             sortOrderIntMapper = sortOrderIntMapper,
             appPreferencesGateway = appPreferencesGateway,
             ioDispatcher = UnconfinedTestDispatcher(),
@@ -107,7 +109,7 @@ class DefaultMediaPlayerRepositoryTest {
         reset(
             megaApi,
             megaApiFolder,
-            fileGateway,
+            localNodeFileFinder,
             sortOrderIntMapper,
             appPreferencesGateway,
             subtitleFileInfoMapper,
@@ -118,6 +120,41 @@ class DefaultMediaPlayerRepositoryTest {
             megaLocalRoomGateway,
         )
     }
+
+    @Test
+    fun `test that getLocalFilePath returns the path of the file that matches the node fingerprint`() =
+        runTest {
+            val node = mock<TypedFileNode> {
+                on { name } doReturn "video.mp4"
+                on { size } doReturn 2048L
+                on { modificationTime } doReturn 1767225600L
+                on { fingerprint } doReturn "fingerprint"
+            }
+            whenever(
+                localNodeFileFinder(
+                    name = "video.mp4",
+                    size = 2048L,
+                    modificationTime = 1767225600L,
+                    fingerprint = "fingerprint",
+                )
+            ).thenReturn(File("/storage/emulated/0/Movies/video.mp4"))
+
+            assertThat(underTest.getLocalFilePath(node))
+                .isEqualTo("/storage/emulated/0/Movies/video.mp4")
+        }
+
+    @Test
+    fun `test that getLocalFilePath returns null when no local file matches the node fingerprint`() =
+        runTest {
+            val node = mock<TypedFileNode> {
+                on { name } doReturn "video.mp4"
+                on { size } doReturn 2048L
+                on { modificationTime } doReturn 1767225600L
+                on { fingerprint } doReturn "fingerprint"
+            }
+
+            assertThat(underTest.getLocalFilePath(node)).isNull()
+        }
 
     @Test
     fun `test that updatePlayback information that there is no local data`() = runTest {

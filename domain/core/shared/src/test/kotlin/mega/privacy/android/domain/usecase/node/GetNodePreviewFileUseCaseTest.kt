@@ -9,13 +9,16 @@ import mega.privacy.android.domain.entity.offline.OtherOfflineNodeInformation
 import mega.privacy.android.domain.repository.CacheRepository
 import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.usecase.favourites.GetOfflineFileUseCase
+import mega.privacy.android.domain.usecase.filenode.IsValidNodeFileUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflineNodeInformationByNodeIdUseCase
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.File
@@ -27,13 +30,26 @@ class GetNodePreviewFileUseCaseTest {
     private val cacheRepository: CacheRepository = mock()
     private val getOfflineNodeInformationByNodeIdUseCase: GetOfflineNodeInformationByNodeIdUseCase = mock()
     private val getOfflineFileUseCase: GetOfflineFileUseCase = mock()
+    private val isValidNodeFileUseCase: IsValidNodeFileUseCase = mock()
 
     private val underTest = GetNodePreviewFileUseCase(
         fileSystemRepository = fileSystemRepository,
         cacheRepository = cacheRepository,
         getOfflineNodeInformationByNodeIdUseCase = getOfflineNodeInformationByNodeIdUseCase,
-        getOfflineFileUseCase = getOfflineFileUseCase
+        getOfflineFileUseCase = getOfflineFileUseCase,
+        isValidNodeFileUseCase = isValidNodeFileUseCase,
     )
+
+    @BeforeEach
+    fun resetMocks() {
+        reset(
+            fileSystemRepository,
+            cacheRepository,
+            getOfflineNodeInformationByNodeIdUseCase,
+            getOfflineFileUseCase,
+            isValidNodeFileUseCase,
+        )
+    }
 
     @ParameterizedTest(name = "test path for file is expected {0}")
     @MethodSource("provideParams")
@@ -48,9 +64,27 @@ class GetNodePreviewFileUseCaseTest {
         }
         whenever(cacheRepository.getPreviewFile(node.name, node.size, node.modificationTime))
             .thenReturn(expected)
+        whenever(isValidNodeFileUseCase(node, expected)).thenReturn(true)
         val actual = underTest(node)
         assertThat(actual).isEqualTo(expected)
     }
+
+    @Test
+    fun `test that invoke returns null when the cache preview file does not match the node`() =
+        runTest {
+            val node = mock<DefaultTypedFileNode> {
+                whenever(it.name).thenReturn(NODE_NAME)
+                whenever(it.size).thenReturn(NODE_SIZE)
+                whenever(it.modificationTime).thenReturn(NODE_MODIFICATION_TIME)
+            }
+            val preview = File("cached path")
+            whenever(fileSystemRepository.getLocalFile(node)).thenReturn(null)
+            whenever(cacheRepository.getPreviewFile(NODE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME))
+                .thenReturn(preview)
+            whenever(isValidNodeFileUseCase(node, preview)).thenReturn(false)
+
+            assertThat(underTest(node)).isNull()
+        }
 
     @Test
     fun `test that cache preview file is requested with the node size and modification time`() =

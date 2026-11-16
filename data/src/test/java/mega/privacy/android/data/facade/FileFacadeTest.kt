@@ -3012,57 +3012,58 @@ internal class FileFacadeTest {
     }
 
     @Test
-    fun `test that getLocalFile closes the cursor and stops at the external volume on a match`() =
+    fun `test that getLocalFiles returns every existing row and closes the cursor of each volume`() =
         runTest {
-            val existing = File(temporaryFolder, "video.mkv").apply { writeText("content") }
+            val first = File(temporaryFolder, "first.mkv").apply { writeText("content") }
+            val second = File(temporaryFolder, "second.mkv").apply { writeText("content") }
             withMediaStoreCursor { cursor ->
-                whenever(cursor.moveToFirst()) doReturn true
+                whenever(cursor.moveToNext()).doReturn(true, true, false, false)
                 whenever(cursor.getColumnIndex(DATA)) doReturn 0
-                whenever(cursor.getString(0)) doReturn existing.absolutePath
+                whenever(cursor.getString(0)).doReturn(first.absolutePath, second.absolutePath)
 
-                val actual = underTest.getLocalFile("video.mkv", 1024L, 1234567890L)
+                val actual = underTest.getLocalFiles("video.mkv", 1024L, 1234567890L)
 
-                assertThat(actual).isEqualTo(existing)
-                // One close, not two: a hit on the external volume must not query the internal one.
-                verify(cursor, times(1)).close()
+                assertThat(actual).containsExactly(first, second).inOrder()
+                verify(cursor, times(2)).close()
             }
         }
 
     @Test
-    fun `test that getLocalFile closes the cursor when the path column holds null`() = runTest {
+    fun `test that getLocalFiles skips rows whose path is null or does not exist`() = runTest {
         withMediaStoreCursor { cursor ->
-            whenever(cursor.moveToFirst()) doReturn true
+            whenever(cursor.moveToNext()).doReturn(true, true, false, false)
             whenever(cursor.getColumnIndex(DATA)) doReturn 0
-            whenever(cursor.getString(0)) doReturn null
+            whenever(cursor.getString(0))
+                .doReturn(null, File(temporaryFolder, "missing.mkv").absolutePath)
 
-            val actual = underTest.getLocalFile("video.mkv", 1024L, 1234567890L)
+            val actual = underTest.getLocalFiles("video.mkv", 1024L, 1234567890L)
 
-            assertThat(actual).isNull()
+            assertThat(actual).isEmpty()
             verify(cursor, times(2)).close()
         }
     }
 
     @Test
-    fun `test that getLocalFile closes the cursor when the path column is missing`() = runTest {
+    fun `test that getLocalFiles closes the cursor when the path column is missing`() = runTest {
         withMediaStoreCursor { cursor ->
-            whenever(cursor.moveToFirst()) doReturn true
+            whenever(cursor.moveToNext()) doReturn true
             whenever(cursor.getColumnIndex(DATA)) doReturn -1
 
-            val actual = underTest.getLocalFile("video.mkv", 1024L, 1234567890L)
+            val actual = underTest.getLocalFiles("video.mkv", 1024L, 1234567890L)
 
-            assertThat(actual).isNull()
+            assertThat(actual).isEmpty()
             verify(cursor, times(2)).close()
         }
     }
 
     @Test
-    fun `test that getLocalFile closes the cursor when no row matches`() = runTest {
+    fun `test that getLocalFiles closes the cursor when no row matches`() = runTest {
         withMediaStoreCursor { cursor ->
-            whenever(cursor.moveToFirst()) doReturn false
+            whenever(cursor.moveToNext()) doReturn false
 
-            val actual = underTest.getLocalFile("video.mkv", 1024L, 1234567890L)
+            val actual = underTest.getLocalFiles("video.mkv", 1024L, 1234567890L)
 
-            assertThat(actual).isNull()
+            assertThat(actual).isEmpty()
             verify(cursor, times(2)).close()
         }
     }

@@ -86,7 +86,7 @@ class ShareToolBarMenuItem @Inject constructor(
                     val shareIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                         type = intentType
                         putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(filesUri))
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     parentScope.ensureActive()
                     context.startActivity(

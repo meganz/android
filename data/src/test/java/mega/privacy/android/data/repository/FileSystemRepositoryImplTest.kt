@@ -21,6 +21,7 @@ import mega.privacy.android.data.mapper.FileContentTypeMapper
 import mega.privacy.android.data.mapper.FileTypeInfoMapper
 import mega.privacy.android.data.mapper.MimeTypeMapper
 import mega.privacy.android.data.mapper.file.DocumentFileMapper
+import mega.privacy.android.data.repository.files.LocalNodeFileFinder
 import mega.privacy.android.data.wrapper.DocumentFileWrapper
 import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
 import mega.privacy.android.domain.entity.document.DocumentEntity
@@ -71,6 +72,7 @@ internal class FileSystemRepositoryImplTest {
     private val fileTypeInfoMapper: FileTypeInfoMapper = mock()
     private val fileContentTypeMapper: FileContentTypeMapper = mock()
     private val fileGateway: FileGateway = mock()
+    private val localNodeFileFinder: LocalNodeFileFinder = mock()
     private val deviceGateway = mock<DeviceGateway>()
     private val fileAttributeGateway = mock<FileAttributeGateway>()
     private val mimeTypeMapper = mock<MimeTypeMapper>()
@@ -100,12 +102,14 @@ internal class FileSystemRepositoryImplTest {
             fileAttributeGateway = fileAttributeGateway,
             documentFileWrapper = documentFileWrapper,
             documentFileMapper = documentFileMapper,
+            localNodeFileFinder = localNodeFileFinder,
         )
     }
 
     @BeforeEach
     fun resetMocks() {
         reset(
+            localNodeFileFinder,
             context,
             cacheGateway,
             fileTypeInfoMapper,
@@ -381,19 +385,21 @@ internal class FileSystemRepositoryImplTest {
         }
 
     @Test
-    fun `test that getLocalFile invokes gateway method`() = runTest {
+    fun `test that getLocalFile returns the file that matches the node fingerprint`() = runTest {
         val file = mock<File>()
         val fileNode = mock<TypedFileNode> {
             on { id } doReturn NodeId(1L)
             on { name } doReturn "name"
             on { size } doReturn 123L
             on { modificationTime } doReturn 456L
+            on { fingerprint } doReturn "fingerprint"
         }
         whenever(
-            fileGateway.getLocalFile(
-                fileName = fileNode.name,
-                fileSize = fileNode.size,
-                lastModifiedDate = fileNode.modificationTime
+            localNodeFileFinder(
+                name = "name",
+                size = 123L,
+                modificationTime = 456L,
+                fingerprint = "fingerprint",
             )
         ).thenReturn(file)
         assertThat(underTest.getLocalFile(fileNode)).isEqualTo(file)

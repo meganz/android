@@ -39,10 +39,10 @@ interface FileSystemRepository {
     suspend fun getOfflineBackupsPath(): String
 
     /**
-     * Get local file
+     * Get the local copy of a file node
      *
      * @param fileNode
-     * @return local file if it exists
+     * @return the local file whose fingerprint is equal to the node fingerprint, or null
      */
     suspend fun getLocalFile(fileNode: FileNode): File?
 

@@ -21,11 +21,13 @@ internal class OfflineAvailabilityMapper @Inject constructor(
         offline: Offline,
     ): Boolean = withContext(ioDispatcher) {
         if (offline.lastModifiedTime <= 0) {
-            fileGateway.getLocalFile(
+            // The fingerprint is not verified, because only the modification time of the match is
+            // used here and the file content is not read or shared.
+            fileGateway.getLocalFiles(
                 fileName = megaNode.name,
                 fileSize = megaNode.size,
                 lastModifiedDate = megaNode.modificationTime
-            )?.let {
+            ).firstOrNull()?.let {
                 val lastModifiedFileTime = it.lastModified()
                     .milliseconds
                     .inWholeSeconds

@@ -173,7 +173,7 @@ internal class FileFacade @Inject constructor(
             } ?: context.filesDir
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    override suspend fun getLocalFile(
+    override suspend fun getLocalFiles(
         fileName: String,
         fileSize: Long,
         lastModifiedDate: Long,
@@ -183,9 +183,10 @@ internal class FileFacade @Inject constructor(
             fileSize.toString(),
             lastModifiedDate.toString()
         )
-        getFileFromVolume(MediaStore.Files.getContentUri(VOLUME_EXTERNAL), selectionArgs)
-            ?: getFileFromVolume(MediaStore.Files.getContentUri(VOLUME_INTERNAL), selectionArgs)
-    }.getOrNull()
+        (getFilesFromVolume(MediaStore.Files.getContentUri(VOLUME_EXTERNAL), selectionArgs)
+                + getFilesFromVolume(MediaStore.Files.getContentUri(VOLUME_INTERNAL), selectionArgs))
+            .distinct()
+    }.getOrDefault(emptyList())
 
     override suspend fun getFileByPath(path: String): File? {
         val file = File(path)
@@ -265,17 +266,17 @@ internal class FileFacade @Inject constructor(
     }
 
     /**
-     * Looks up a file on one MediaStore volume by name, size and modification date.
+     * Looks up the files on one MediaStore volume by name, size and modification date.
      *
      * A cursor returned by MediaStore keeps an observer registered inside MediaProvider until it is
      * closed, and the system kills a provider that accumulates too many of them, so the cursor is
      * closed on every path here, including the ones where the column is missing or holds null.
      */
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun getFileFromVolume(
+    private fun getFilesFromVolume(
         volumeUri: Uri,
         selectionArgs: Array<String>,
-    ): File? =
+    ): List<File> =
         context.contentResolver.query(
             /* uri = */
             volumeUri,
@@ -288,11 +289,16 @@ internal class FileFacade @Inject constructor(
             /* sortOrder = */
             null,
         )?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
             val pathColumn = cursor.getColumnIndex(DATA)
-            if (pathColumn < 0) return@use null
-            cursor.getString(pathColumn)?.let { path -> File(path).takeIf { it.exists() } }
-        }
+            if (pathColumn < 0) return@use emptyList()
+            buildList {
+                while (cursor.moveToNext()) {
+                    cursor.getString(pathColumn)
+                        ?.let { path -> File(path).takeIf { it.exists() } }
+                        ?.let { add(it) }
+                }
+            }
+        }.orEmpty()
 
     override suspend fun getOfflineFilesRootPath() =
         context.filesDir.absolutePath + File.separator + OFFLINE_DIR
