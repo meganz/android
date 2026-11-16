@@ -5,7 +5,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.dialogs.BasicDialog
+import mega.android.core.ui.components.dialogs.BasicDialogButton
+import mega.android.core.ui.components.dialogs.VERTICAL
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.shared.resources.R as sharedR
@@ -23,6 +26,18 @@ import mega.privacy.android.shared.resources.R as sharedR
  * user are already in the chat room.
  * @property allContactsAddedMessage Message of the dialog that shows when all the contacts of the
  * user are already in the chat room.
+ * @property participatingInACall Message of the dialog that shows when the user starts a call
+ * while the user is in another call.
+ * @property joinCallTitle Title of the dialog that joins the call of a group while the user is in
+ * another call.
+ * @property answerCallTitle Title of the dialog that answers the call of a 1:1 chat room while the
+ * user is in another call.
+ * @property joinAnotherCallMessage Message of the dialog that joins or answers a call while the
+ * user is in another call.
+ * @property holdAndJoinAction Label of the button that puts the other call on hold and joins.
+ * @property holdAndAnswerAction Label of the button that puts the other call on hold and answers.
+ * @property endAndJoinAction Label of the button that ends the other call and joins.
+ * @property endAndAnswerAction Label of the button that ends the other call and answers.
  */
 @Immutable
 data class ChatRoomDialogTexts(
@@ -32,6 +47,14 @@ data class ChatRoomDialogTexts(
     val noContactsMessage: String,
     val allContactsAddedTitle: String,
     val allContactsAddedMessage: String,
+    val participatingInACall: String,
+    val joinCallTitle: String,
+    val answerCallTitle: String,
+    val joinAnotherCallMessage: String,
+    val holdAndJoinAction: String,
+    val holdAndAnswerAction: String,
+    val endAndJoinAction: String,
+    val endAndAnswerAction: String,
 )
 
 /**
@@ -85,6 +108,76 @@ internal fun InviteContactsDialog(
     )
 }
 
+/**
+ * Asks the user how to leave the call that the user is in, so that the user can join or answer
+ * the call of the chat room. The user can put the other call on hold only when there is one other
+ * call, because the user can have only one call on hold.
+ *
+ * @param isGroup True when the chat room is a group, which joins the call instead of answering it.
+ * @param canHoldOtherCall True when the user can put the other call on hold.
+ */
+@Composable
+internal fun JoinAnswerCallDialog(
+    isGroup: Boolean,
+    canHoldOtherCall: Boolean,
+    texts: ChatRoomDialogTexts,
+    onHoldAndAnswer: () -> Unit,
+    onEndAndAnswer: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val endAndAnswerButton = BasicDialogButton(
+        text = if (isGroup) texts.endAndJoinAction else texts.endAndAnswerAction,
+        onClick = onEndAndAnswer,
+    )
+    val cancelButton = BasicDialogButton(
+        text = stringResource(sharedR.string.general_dialog_cancel_button),
+        onClick = onDismiss,
+    )
+    BasicDialog(
+        modifier = Modifier.testTag(JOIN_ANSWER_CALL_DIALOG_TAG),
+        title = if (isGroup) texts.joinCallTitle else texts.answerCallTitle,
+        description = if (canHoldOtherCall) {
+            texts.joinAnotherCallMessage
+        } else {
+            stringResource(sharedR.string.can_only_join_one_call_error_message)
+        },
+        buttons = if (canHoldOtherCall) {
+            persistentListOf(
+                BasicDialogButton(
+                    text = if (isGroup) texts.holdAndJoinAction else texts.holdAndAnswerAction,
+                    onClick = onHoldAndAnswer,
+                ),
+                endAndAnswerButton,
+                cancelButton,
+            )
+        } else {
+            persistentListOf(endAndAnswerButton, cancelButton)
+        },
+        onDismissRequest = onDismiss,
+        buttonDirection = VERTICAL,
+    )
+}
+
+/**
+ * Tells the user that a call cannot start while the user is in another call.
+ *
+ * @param onConfirm Returns to the call that the user is in.
+ */
+@Composable
+internal fun ParticipatingInACallDialog(
+    texts: ChatRoomDialogTexts,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BasicDialog(
+        modifier = Modifier.testTag(PARTICIPATING_IN_A_CALL_DIALOG_TAG),
+        description = texts.participatingInACall,
+        positiveButtonText = stringResource(sharedR.string.general_ok),
+        onPositiveButtonClicked = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
 @CombinedThemePreviews
 @Composable
 private fun EndCallForAllDialogPreview() {
@@ -110,6 +203,33 @@ private fun InviteContactsDialogPreview() {
     }
 }
 
+@CombinedThemePreviews
+@Composable
+private fun JoinAnswerCallDialogPreview() {
+    AndroidThemeForPreviews {
+        JoinAnswerCallDialog(
+            isGroup = false,
+            canHoldOtherCall = true,
+            texts = previewChatRoomDialogTexts(),
+            onHoldAndAnswer = {},
+            onEndAndAnswer = {},
+            onDismiss = {},
+        )
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun ParticipatingInACallDialogPreview() {
+    AndroidThemeForPreviews {
+        ParticipatingInACallDialog(
+            texts = previewChatRoomDialogTexts(),
+            onConfirm = {},
+            onDismiss = {},
+        )
+    }
+}
+
 internal fun previewChatRoomDialogTexts() = ChatRoomDialogTexts(
     endCallForAllTitle = "End call for all?",
     endCallForAllMessage = "This will end the call for all participants.",
@@ -119,7 +239,18 @@ internal fun previewChatRoomDialogTexts() = ChatRoomDialogTexts(
     allContactsAddedTitle = "All contacts added",
     allContactsAddedMessage = "You’ve already added all your contacts to this chat. If you " +
             "want to add more participants, first invite them to your contact list.",
+    participatingInACall = "Another call in progress. Please end your current call before " +
+            "making another.",
+    joinCallTitle = "Join call",
+    answerCallTitle = "Answer call",
+    joinAnotherCallMessage = "To join this call you have to end or hold the current call.",
+    holdAndJoinAction = "Hold and join",
+    holdAndAnswerAction = "Hold and answer",
+    endAndJoinAction = "End and join",
+    endAndAnswerAction = "End and answer",
 )
 
 internal const val END_CALL_FOR_ALL_DIALOG_TAG = "chat_room_dialogs:end_call_for_all"
 internal const val INVITE_CONTACTS_DIALOG_TAG = "chat_room_dialogs:invite_contacts"
+internal const val JOIN_ANSWER_CALL_DIALOG_TAG = "chat_room_dialogs:join_answer_call"
+internal const val PARTICIPATING_IN_A_CALL_DIALOG_TAG = "chat_room_dialogs:participating_in_a_call"

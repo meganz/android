@@ -16,8 +16,12 @@ import mega.privacy.android.feature.chat.managehistory.view.ClearChatHistoryDial
 import mega.privacy.android.feature.chat.room.view.ChatRoomDialogTexts
 import mega.privacy.android.feature.chat.room.view.EndCallForAllDialog
 import mega.privacy.android.feature.chat.room.view.InviteContactsDialog
+import mega.privacy.android.feature.chat.room.view.JoinAnswerCallDialog
+import mega.privacy.android.feature.chat.room.view.ParticipatingInACallDialog
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.InviteContactNavKey
+import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
+import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
 
 /**
  * Dialog that confirms to delete all the messages of a chat room.
@@ -62,6 +66,29 @@ data class ChatRoomEndCallForAllDialogNavKey(val chatId: Long) : NavKey
 data class ChatRoomInviteContactsDialogNavKey(val allContactsAdded: Boolean) : NavKey
 
 /**
+ * Dialog that asks the user how to leave the call that the user is in, so that the user can join
+ * or answer the call of a chat room.
+ *
+ * @property chatId Id of the chat room.
+ * @property isGroup True when the chat room is a group.
+ * @property canHoldOtherCall True when the user can put the other call on hold.
+ */
+@Serializable
+data class ChatRoomJoinAnswerCallDialogNavKey(
+    val chatId: Long,
+    val isGroup: Boolean,
+    val canHoldOtherCall: Boolean,
+) : NavKey
+
+/**
+ * Dialog that shows when the user starts a call while the user is in another call.
+ *
+ * @property callChatId Id of the chat room of the call that the user is in.
+ */
+@Serializable
+data class ChatRoomParticipatingInACallDialogNavKey(val callChatId: Long) : NavKey
+
+/**
  * The action that the user confirms in a chat room dialog. The dialog returns it under [KEY],
  * and the chat room with the same [chatId] runs it.
  */
@@ -91,6 +118,16 @@ sealed interface ChatRoomDialogResult {
      * End the call of the chat room for all the participants.
      */
     data class EndCallForAll(override val chatId: Long) : ChatRoomDialogResult
+
+    /**
+     * Put the other call on hold, then join or answer the call of the chat room.
+     */
+    data class HoldAndAnswerCall(override val chatId: Long) : ChatRoomDialogResult
+
+    /**
+     * End the other call, then join or answer the call of the chat room.
+     */
+    data class EndAndAnswerCall(override val chatId: Long) : ChatRoomDialogResult
 
     companion object {
         /**
@@ -169,6 +206,47 @@ fun EntryProviderScope<NavKey>.chatRoomDialogDestinations(
             onInvite = {
                 navigationHandler.back()
                 navigationHandler.navigate(InviteContactNavKey())
+            },
+            onDismiss = navigationHandler::back,
+        )
+    }
+
+    entry<ChatRoomJoinAnswerCallDialogNavKey>(
+        metadata = dialogMetadata("Join or answer call dialog")
+    ) { key ->
+        JoinAnswerCallDialog(
+            isGroup = key.isGroup,
+            canHoldOtherCall = key.canHoldOtherCall,
+            texts = texts(),
+            onHoldAndAnswer = {
+                navigationHandler.returnResult(
+                    ChatRoomDialogResult.KEY,
+                    ChatRoomDialogResult.HoldAndAnswerCall(key.chatId),
+                )
+            },
+            onEndAndAnswer = {
+                navigationHandler.returnResult(
+                    ChatRoomDialogResult.KEY,
+                    ChatRoomDialogResult.EndAndAnswerCall(key.chatId),
+                )
+            },
+            onDismiss = navigationHandler::back,
+        )
+    }
+
+    entry<ChatRoomParticipatingInACallDialogNavKey>(
+        metadata = dialogMetadata("Participating in a call dialog")
+    ) { key ->
+        ParticipatingInACallDialog(
+            texts = texts(),
+            onConfirm = {
+                navigationHandler.back()
+                navigationHandler.navigate(
+                    LegacyMeetingNavKey(
+                        chatId = key.callChatId,
+                        meetingInfo = MeetingNavKeyInfo.ReturnToInProgressCall(isGuest = false),
+                    )
+                )
             },
             onDismiss = navigationHandler::back,
         )

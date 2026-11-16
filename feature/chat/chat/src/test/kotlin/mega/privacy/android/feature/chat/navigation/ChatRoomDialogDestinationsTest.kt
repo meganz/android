@@ -14,9 +14,13 @@ import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.feature.chat.managehistory.view.CLEAR_CHAT_HISTORY_DIALOG_TAG
 import mega.privacy.android.feature.chat.room.view.END_CALL_FOR_ALL_DIALOG_TAG
 import mega.privacy.android.feature.chat.room.view.INVITE_CONTACTS_DIALOG_TAG
+import mega.privacy.android.feature.chat.room.view.JOIN_ANSWER_CALL_DIALOG_TAG
+import mega.privacy.android.feature.chat.room.view.PARTICIPATING_IN_A_CALL_DIALOG_TAG
 import mega.privacy.android.feature.chat.room.view.previewChatRoomDialogTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.InviteContactNavKey
+import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
+import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Test
 import org.junit.Rule
@@ -172,6 +176,98 @@ class ChatRoomDialogDestinationsTest {
         verify(navigationHandler, never()).navigate(any<NavKey>(), any())
     }
 
+    @Test
+    fun `test that the join answer call dialog returns the hold and answer result when hold and answer is clicked`() {
+        setContent(
+            ChatRoomJoinAnswerCallDialogNavKey(
+                chatId = CHAT_ID,
+                isGroup = false,
+                canHoldOtherCall = true,
+            )
+        )
+
+        composeTestRule.onNodeWithTag(JOIN_ANSWER_CALL_DIALOG_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText(texts.answerCallTitle).assertIsDisplayed()
+        composeTestRule.onNodeWithText(texts.holdAndAnswerAction).performClick()
+
+        verify(navigationHandler).returnResult(
+            ChatRoomDialogResult.KEY,
+            ChatRoomDialogResult.HoldAndAnswerCall(CHAT_ID),
+        )
+    }
+
+    @Test
+    fun `test that the join answer call dialog returns the end and answer result when end and join is clicked`() {
+        setContent(
+            ChatRoomJoinAnswerCallDialogNavKey(
+                chatId = CHAT_ID,
+                isGroup = true,
+                canHoldOtherCall = true,
+            )
+        )
+
+        composeTestRule.onNodeWithText(texts.joinCallTitle).assertIsDisplayed()
+        composeTestRule.onNodeWithText(texts.endAndJoinAction).performClick()
+
+        verify(navigationHandler).returnResult(
+            ChatRoomDialogResult.KEY,
+            ChatRoomDialogResult.EndAndAnswerCall(CHAT_ID),
+        )
+    }
+
+    @Test
+    fun `test that the join answer call dialog offers only end and answer when the other call cannot be held`() {
+        setContent(
+            ChatRoomJoinAnswerCallDialogNavKey(
+                chatId = CHAT_ID,
+                isGroup = false,
+                canHoldOtherCall = false,
+            )
+        )
+
+        composeTestRule.onNodeWithText(
+            context.getString(sharedR.string.can_only_join_one_call_error_message)
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText(texts.holdAndAnswerAction).assertDoesNotExist()
+        composeTestRule.onNodeWithText(texts.endAndAnswerAction).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the join answer call dialog closes without a result when it is cancelled`() {
+        setContent(
+            ChatRoomJoinAnswerCallDialogNavKey(
+                chatId = CHAT_ID,
+                isGroup = true,
+                canHoldOtherCall = true,
+            )
+        )
+
+        clickCancel()
+
+        verify(navigationHandler).back()
+        verify(navigationHandler, never()).returnResult(any(), any<ChatRoomDialogResult>())
+    }
+
+    @Test
+    fun `test that the participating in a call dialog returns to the other call when it is confirmed`() {
+        setContent(ChatRoomParticipatingInACallDialogNavKey(callChatId = OTHER_CHAT_ID))
+
+        composeTestRule.onNodeWithTag(PARTICIPATING_IN_A_CALL_DIALOG_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText(texts.participatingInACall).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(sharedR.string.general_ok))
+            .performClick()
+
+        inOrder(navigationHandler) {
+            verify(navigationHandler).back()
+            verify(navigationHandler).navigate(
+                LegacyMeetingNavKey(
+                    chatId = OTHER_CHAT_ID,
+                    meetingInfo = MeetingNavKeyInfo.ReturnToInProgressCall(isGuest = false),
+                )
+            )
+        }
+    }
+
     private fun clickCancel() {
         composeTestRule.onNodeWithText(
             context.getString(sharedR.string.general_dialog_cancel_button)
@@ -185,5 +281,6 @@ class ChatRoomDialogDestinationsTest {
 
     private companion object {
         const val CHAT_ID = 123L
+        const val OTHER_CHAT_ID = 456L
     }
 }

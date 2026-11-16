@@ -189,6 +189,14 @@ private fun rememberChatRoomDialogTexts(): ChatRoomDialogTexts {
             allContactsAddedMessage = resources.getString(
                 R.string.chat_add_participants_no_contacts_left_to_add_message
             ),
+            participatingInACall = resources.getString(R.string.ongoing_call_content),
+            joinCallTitle = resources.getString(R.string.title_join_call),
+            answerCallTitle = resources.getString(R.string.title_join_one_to_one_call),
+            joinAnotherCallMessage = resources.getString(R.string.text_join_another_call),
+            holdAndJoinAction = resources.getString(R.string.hold_and_join_call_incoming),
+            holdAndAnswerAction = resources.getString(R.string.hold_and_answer_call_incoming),
+            endAndJoinAction = resources.getString(R.string.end_and_join_call_incoming),
+            endAndAnswerAction = resources.getString(R.string.end_and_answer_call_incoming),
         )
     }
 }

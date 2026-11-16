@@ -137,6 +137,7 @@ fun ChatRoomEntry(
                 CallAfterPermission.StartOrJoinMeeting -> viewModel.onStartOrJoinMeeting()
                 CallAfterPermission.AnswerCall -> viewModel.onAnswerCall()
                 CallAfterPermission.HoldAndAnswerCall -> viewModel.onHoldAndAnswerCall()
+                CallAfterPermission.EndAndAnswerCall -> viewModel.onEndAndAnswerCall()
             }
         }
     }
@@ -156,6 +157,12 @@ fun ChatRoomEntry(
                     is ChatRoomDialogResult.ClearHistory -> viewModel.onClearHistory()
                     is ChatRoomDialogResult.Mute -> viewModel.onMute(result.option)
                     is ChatRoomDialogResult.EndCallForAll -> viewModel.onEndCallForAll()
+                    is ChatRoomDialogResult.HoldAndAnswerCall ->
+                        requestCallPermissions(CallAfterPermission.HoldAndAnswerCall)
+
+                    is ChatRoomDialogResult.EndAndAnswerCall ->
+                        requestCallPermissions(CallAfterPermission.EndAndAnswerCall)
+
                     null -> Unit
                 }
             }
@@ -225,8 +232,15 @@ fun ChatRoomEntry(
             option.analyticsEvent()?.let { Analytics.tracker.trackEvent(it) }
             when (option) {
                 is ChatRoomMenuOption.AudioCall, is ChatRoomMenuOption.VideoCall -> {
-                    val isInAnotherCall = state.callsInOtherChats.any { it.status?.isJoined == true }
-                    if (!isInAnotherCall) {
+                    val callInOtherChat = state.callsInOtherChats
+                        .find { it.status?.isJoined == true }
+                    if (callInOtherChat != null) {
+                        navigationHandler.navigate(
+                            ChatRoomParticipatingInACallDialogNavKey(
+                                callChatId = callInOtherChat.chatId
+                            )
+                        )
+                    } else {
                         requestCallPermissions(
                             if (option is ChatRoomMenuOption.VideoCall) {
                                 CallAfterPermission.VideoCall
@@ -285,8 +299,18 @@ fun ChatRoomEntry(
                     requestCallPermissions(CallAfterPermission.StartOrJoinMeeting)
 
                 ChatRoomCallAction.AnswerCall -> requestCallPermissions(CallAfterPermission.AnswerCall)
-                ChatRoomCallAction.JoinCallFromOtherCall ->
-                    requestCallPermissions(CallAfterPermission.HoldAndAnswerCall)
+                ChatRoomCallAction.JoinCallFromOtherCall -> {
+                    val state = uiState as? ChatRoomInfoUiState.Data
+                    if (state != null) {
+                        navigationHandler.navigate(
+                            ChatRoomJoinAnswerCallDialogNavKey(
+                                chatId = state.chatRoom.chatId,
+                                isGroup = state.chatRoom.isGroup,
+                                canHoldOtherCall = state.callsInOtherChats.size <= 1,
+                            )
+                        )
+                    }
+                }
 
                 is ChatRoomCallAction.ReturnToCall -> navigationHandler.navigate(
                     LegacyMeetingNavKey(
@@ -382,6 +406,7 @@ private enum class CallAfterPermission {
     StartOrJoinMeeting,
     AnswerCall,
     HoldAndAnswerCall,
+    EndAndAnswerCall,
 }
 
 private fun CallToOpen.toNavKey() = LegacyMeetingNavKey(
