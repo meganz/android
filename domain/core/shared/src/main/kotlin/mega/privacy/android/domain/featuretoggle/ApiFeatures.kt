@@ -622,6 +622,16 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Derives the call audio session, the ringback and the incoming call alert stop from the call
+     * state in one owner, so that screens do not start or stop the call audio.
+     */
+    CallAudioOwner(
+        experimentName = "cadio",
+        description = "Derive the call audio from the call state in one owner",
+        defaultValue = false,
+    ),
+
+    /**
      * Opens the Compose media discovery screen from folder links instead of the legacy media discovery Activity.
      */
     FolderLinkMediaDiscovery(

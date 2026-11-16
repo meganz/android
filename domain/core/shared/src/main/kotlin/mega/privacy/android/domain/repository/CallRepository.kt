@@ -670,6 +670,20 @@ interface CallRepository {
     suspend fun isFakeIncomingCall(chatId: Long): Boolean
 
     /**
+     * Monitors whether a pre-call meeting screen is visible and needs a call audio session.
+     *
+     * @return A flow that emits the current value first. The value is false when the app starts.
+     */
+    fun monitorMeetingOnboardingAudio(): Flow<Boolean>
+
+    /**
+     * Sets whether a pre-call meeting screen is visible and needs a call audio session.
+     *
+     * @param isNeeded True while the screen is visible, false when it closes.
+     */
+    fun setMeetingOnboardingAudio(isNeeded: Boolean)
+
+    /**
      * Check if call is pending to hang up
      *
      * @param chatId    Chat id

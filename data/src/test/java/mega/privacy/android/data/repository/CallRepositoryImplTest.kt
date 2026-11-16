@@ -606,4 +606,33 @@ class CallRepositoryImplTest {
             underTest.monitorCallScreenOpened()
             verify(appEventGateway).monitorCallScreenOpened()
         }
+
+    @Test
+    fun `test that monitorMeetingOnboardingAudio emits false when nothing is set`() = runTest {
+        underTest.monitorMeetingOnboardingAudio().test {
+            assertThat(awaitItem()).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that monitorMeetingOnboardingAudio emits each value when setMeetingOnboardingAudio is called`() =
+        runTest {
+            underTest.monitorMeetingOnboardingAudio().test {
+                assertThat(awaitItem()).isFalse()
+                underTest.setMeetingOnboardingAudio(true)
+                assertThat(awaitItem()).isTrue()
+                underTest.setMeetingOnboardingAudio(false)
+                assertThat(awaitItem()).isFalse()
+            }
+        }
+
+    @Test
+    fun `test that monitorMeetingOnboardingAudio emits the current value when collected after setMeetingOnboardingAudio`() =
+        runTest {
+            underTest.setMeetingOnboardingAudio(true)
+
+            underTest.monitorMeetingOnboardingAudio().test {
+                assertThat(awaitItem()).isTrue()
+            }
+        }
 }

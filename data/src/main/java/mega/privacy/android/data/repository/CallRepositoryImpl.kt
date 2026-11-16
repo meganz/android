@@ -96,6 +96,7 @@ internal class CallRepositoryImpl @Inject constructor(
 
     private val fakeIncomingCalls = ConcurrentHashMap<Long, FakeIncomingCallState>()
     private val fakeIncomingCallsFlow = MutableSharedFlow<Map<Long, FakeIncomingCallState>>()
+    private val meetingOnboardingAudio = MutableStateFlow(false)
     private val hangingCallIds = ConcurrentHashMap.newKeySet<Long>()
     private val answerChatCallMutex = Mutex()
     private val answerChatCallRequests = mutableMapOf<Long, Deferred<ChatRequest>>()
@@ -874,6 +875,13 @@ internal class CallRepositoryImpl @Inject constructor(
 
     override suspend fun isFakeIncomingCall(chatId: Long): Boolean =
         fakeIncomingCalls.contains(chatId)
+
+    override fun monitorMeetingOnboardingAudio(): Flow<Boolean> =
+        meetingOnboardingAudio.asStateFlow()
+
+    override fun setMeetingOnboardingAudio(isNeeded: Boolean) {
+        meetingOnboardingAudio.value = isNeeded
+    }
 
     override suspend fun addCallPendingToHangUp(chatId: Long) {
         hangingCallIds.add(chatId)
