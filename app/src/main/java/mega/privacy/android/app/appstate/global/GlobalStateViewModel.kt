@@ -36,7 +36,6 @@ import mega.privacy.android.domain.usecase.login.BackgroundFastLoginUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
-import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.core.coroutine.logFlow
 import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
@@ -58,13 +57,19 @@ class GlobalStateViewModel @Inject constructor(
 ) : ViewModel() {
     private val refreshSessionFlow = MutableSharedFlow<RefreshEvent>()
 
+    /**
+     * Shared lazily rather than while subscribed: this is the navigation authority and must stay
+     * current while MegaActivity is stopped behind a legacy Activity, otherwise it resumes with a
+     * stale logged-in value after [rootNodeExistsFlow] has already reacted to the logout.
+     */
     val state: StateFlow<GlobalState> by lazy {
         getStateValues().catch {
             Timber.e(it, "Error while building auth state")
         }.distinctUntilChanged()
             .logFlow("AuthState") { it.logTypeName() }
-            .asUiStateFlow(
+            .stateIn(
                 scope = viewModelScope,
+                started = SharingStarted.Lazily,
                 initialValue = GlobalState.Loading(ThemeMode.System)
             )
     }

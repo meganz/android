@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -757,6 +758,47 @@ class GlobalStateViewModelTest {
         }
 
     @Test
+    fun `test that state value reflects cleared session when credentials become null while unsubscribed`() =
+        runTest {
+            val credentialsFlow = stubLoggedInState()
+            underTest.state.test {
+                assertThat(awaitItem()).isInstanceOf(GlobalState.LoggedIn::class.java)
+                cancelAndIgnoreRemainingEvents()
+            }
+            advanceTimeBy(6_000)
+            credentialsFlow.emit(null)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value).isInstanceOf(GlobalState.RequireLogin::class.java)
+        }
+
+    @Test
+    fun `test that state and rootNodeExistsFlow agree when session is cleared while unsubscribed`() =
+        runTest {
+            val credentialsFlow = stubLoggedInState()
+            rootNodeExistsUseCase.stub {
+                onBlocking { invoke() }.thenReturn(true)
+            }
+            monitorFetchNodesFinishUseCase.stub {
+                on { invoke() }.thenReturn(flow { awaitCancellation() })
+            }
+            underTest.state.test {
+                assertThat(awaitItem()).isInstanceOf(GlobalState.LoggedIn::class.java)
+                cancelAndIgnoreRemainingEvents()
+            }
+            underTest.rootNodeExistsFlow.test {
+                assertThat(awaitItem().exists).isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+            advanceTimeBy(6_000)
+            credentialsFlow.emit(null)
+            advanceUntilIdle()
+
+            assertThat(underTest.rootNodeExistsFlow.value.exists).isFalse()
+            assertThat(underTest.state.value).isInstanceOf(GlobalState.RequireLogin::class.java)
+        }
+
+    @Test
     fun `test that pre login initialisers are not called again if credentials are updated, but session is the same`() =
         runTest {
             val session = "test-session"
@@ -980,4 +1022,24 @@ class GlobalStateViewModelTest {
         }
     }
 
+    private fun stubLoggedInState(): MutableStateFlow<UserCredentials?> {
+        val credentialsFlow = MutableStateFlow<UserCredentials?>(
+            UserCredentials(
+                email = "test@example.com",
+                session = "test-session",
+                firstName = "John",
+                lastName = "Doe",
+                myHandle = "123456789"
+            )
+        )
+        monitorThemeModeUseCase.stub {
+            on { invoke() }.thenReturn(MutableStateFlow(ThemeMode.Light))
+        }
+        monitorUserCredentialsUseCase.stub {
+            on { invoke() }.thenReturn(credentialsFlow)
+        }
+        stubConnectivity()
+        stubNotBlockedState()
+        return credentialsFlow
+    }
 }
