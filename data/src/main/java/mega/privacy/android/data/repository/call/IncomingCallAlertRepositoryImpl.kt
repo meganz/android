@@ -3,6 +3,8 @@ package mega.privacy.android.data.repository.call
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -88,8 +90,14 @@ internal class IncomingCallAlertRepositoryImpl @Inject constructor(
                 incomingCallRingtoneGateway.play(requestAudioFocus = mode.requestAudioFocus)
             }
             if (mode.playCallWaitingTone) callSoundRepository.startTone(CallTone.CallWaiting)
-            if (mode.vibrate) incomingCallVibrationGateway.vibrate()
-            incomingCallSilenceTriggerGateway.monitorSilenceTriggers().first()
+            coroutineScope {
+                if (mode.vibrate) {
+                    incomingCallVibrationGateway.vibrate()
+                    launch { restartVibrationAfterInterruptions() }
+                }
+                incomingCallSilenceTriggerGateway.monitorSilenceTriggers().first()
+                coroutineContext.cancelChildren()
+            }
             alertState.update { state ->
                 if (state.alertingChatId == chatId) state.quiet(chatId) else state
             }
@@ -101,6 +109,21 @@ internal class IncomingCallAlertRepositoryImpl @Inject constructor(
             incomingCallRingtoneGateway.stop()
             callSoundRepository.stopTone(CallTone.CallWaiting)
             incomingCallVibrationGateway.cancel()
+        }
+    }
+
+    /**
+     * Restarts the vibration each time the platform interrupts it. A failure stops only the
+     * restarts, so that the ringtone continues.
+     */
+    private suspend fun restartVibrationAfterInterruptions() {
+        try {
+            incomingCallVibrationGateway.monitorInterruptions()
+                .collect { incomingCallVibrationGateway.vibrate() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            Timber.e(e, "Restarting the incoming call vibration failed")
         }
     }
 

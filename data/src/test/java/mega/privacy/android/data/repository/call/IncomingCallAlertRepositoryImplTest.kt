@@ -1,5 +1,6 @@
 package mega.privacy.android.data.repository.call
 
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,6 +40,7 @@ class IncomingCallAlertRepositoryImplTest {
 
     private lateinit var applicationScope: CoroutineScope
     private lateinit var silenceTriggers: MutableSharedFlow<Unit>
+    private lateinit var vibrationInterruptions: MutableSharedFlow<Unit>
 
     private val ringAndVibrate = IncomingCallAlertMode(
         playRingtone = true,
@@ -64,8 +66,10 @@ class IncomingCallAlertRepositoryImplTest {
             callSoundRepository,
         )
         silenceTriggers = MutableSharedFlow()
+        vibrationInterruptions = MutableSharedFlow()
         whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(ringAndVibrate)
         whenever(incomingCallSilenceTriggerGateway.monitorSilenceTriggers()).thenReturn(silenceTriggers)
+        whenever(incomingCallVibrationGateway.monitorInterruptions()).thenReturn(vibrationInterruptions)
         applicationScope = CoroutineScope(UnconfinedTestDispatcher())
         underTest = IncomingCallAlertRepositoryImpl(
             incomingCallAlertModeGateway = incomingCallAlertModeGateway,
@@ -260,6 +264,47 @@ class IncomingCallAlertRepositoryImplTest {
         verify(incomingCallRingtoneGateway).stop()
         verify(incomingCallVibrationGateway).cancel()
         verify(incomingCallRingtoneGateway, times(1)).play(any())
+    }
+
+    @Test
+    fun `test that startAlert vibrates again when the vibration is interrupted`() = runTest {
+        underTest.startAlert(CHAT_ID)
+
+        vibrationInterruptions.emit(Unit)
+
+        verify(incomingCallVibrationGateway, times(2)).vibrate()
+        verify(incomingCallVibrationGateway, never()).cancel()
+    }
+
+    @Test
+    fun `test that startAlert keeps the ringtone when the vibration restart fails`() = runTest {
+        whenever(incomingCallVibrationGateway.vibrate())
+            .then { }
+            .thenThrow(IllegalStateException())
+        underTest.startAlert(CHAT_ID)
+
+        vibrationInterruptions.emit(Unit)
+
+        verify(incomingCallRingtoneGateway, never()).stop()
+        assertThat(silenceTriggers.subscriptionCount.value).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that silenceAlert stops monitoring the vibration interruptions`() {
+        underTest.startAlert(CHAT_ID)
+
+        underTest.silenceAlert()
+
+        assertThat(vibrationInterruptions.subscriptionCount.value).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that startAlert does not monitor the vibration interruptions when the mode does not vibrate`() {
+        whenever(incomingCallAlertModeGateway.getAlertMode()).thenReturn(callWaiting)
+
+        underTest.startAlert(CHAT_ID)
+
+        verify(incomingCallVibrationGateway, never()).monitorInterruptions()
     }
 
     @Test
