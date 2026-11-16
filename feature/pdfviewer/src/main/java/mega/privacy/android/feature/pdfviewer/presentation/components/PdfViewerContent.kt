@@ -10,6 +10,7 @@ import android.net.Uri
 import android.view.ViewGroup
 import android.widget.RelativeLayout
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,6 +42,9 @@ import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelectio
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelectionCallbacks
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerSource
+import mega.privacy.android.feature.pdfviewer.presentation.model.SelectionDragAnchor
+import mega.privacy.android.feature.pdfviewer.presentation.model.SelectionHandle
+import mega.privacy.android.feature.pdfviewer.presentation.model.lineMiddleAt
 import timber.log.Timber
 import java.io.File
 
@@ -60,6 +64,7 @@ import java.io.File
  * @param isScrubPressed True while the thumb is pressed or dragged; used to stop an in-flight
  *                       fling on press (mirrors legacy DefaultScrollHandle ACTION_DOWN).
  * @param textSelection The selected text, highlighted on every displayed page it covers
+ * @param isTextSelectionMovePending Whether a handle move is still being applied to [textSelection]
  * @param textSelectionCallbacks Actions on the text selection
  * @param onPageChanged Callback when page changes (page: 1-indexed, totalPages)
  * @param onLoadComplete Callback when PDF finishes loading
@@ -68,6 +73,9 @@ import java.io.File
  * @param onChromeVisibilityChange Toggles the chrome based on scroll position (hidden away from
  *        the top); suppressed during scrub/zoom.
  * @param modifier Modifier for the composable
+ * @param contentPadding The parts of the view that the app bars cover
+ * @param toolbarPadding The parts of the view that the text toolbar must not cover: the app bars
+ *        and the search bars
  */
 @Composable
 internal fun PdfViewerContent(
@@ -81,6 +89,7 @@ internal fun PdfViewerContent(
     scrubProgress: Float?,
     isScrubPressed: Boolean,
     textSelection: PdfTextSelection?,
+    isTextSelectionMovePending: Boolean,
     textSelectionCallbacks: PdfTextSelectionCallbacks,
     onPageChanged: (Int, Int) -> Unit,
     onLoadComplete: (Int) -> Unit,
@@ -88,6 +97,8 @@ internal fun PdfViewerContent(
     onTap: () -> Unit,
     onChromeVisibilityChange: (visible: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    toolbarPadding: PaddingValues = contentPadding,
 ) {
     // Keep reference to prevent recreation
     val pdfViewRef: MutableState<PDFView?> = remember { mutableStateOf(null) }
@@ -109,6 +120,7 @@ internal fun PdfViewerContent(
 
     // Track source identity to detect document changes requiring full reload
     val lastSourceSignature = remember { mutableStateOf<String?>(null) }
+    val pageRequests = remember { PageRequestTracker(lastRequestedPage = currentPage - 1) }
 
     // Refs let the load-time onPageScroll closure read the latest callback / scrub state.
     val scrollToHideBehavior = rememberPdfScrollToHideBehavior()
@@ -140,6 +152,22 @@ internal fun PdfViewerContent(
     // Read through state, because the PDF view listeners are registered once at load time.
     val currentOnTap by rememberUpdatedState(onTap)
     val currentTextSelectionCallbacks by rememberUpdatedState(textSelectionCallbacks)
+    val pendingHandleMove = remember {
+        PendingHandleMove<HandleMoveRequest> { move ->
+            // A point between or beside pages moves to the nearest page, so the handle does not
+            // freeze; in the spacing the end takes the later page and the start the earlier one,
+            // so that each goes to the near end of a page.
+            val point = pdfViewRef.value?.mapViewToNearestPage(
+                move.position.x,
+                move.position.y,
+                move.handle == SelectionHandle.End,
+            ) ?: return@PendingHandleMove false
+            currentTextSelectionCallbacks.onSelectionHandleMoved(
+                move.handle, move.anchor, point.page, point.x, point.y
+            )
+            true
+        }
+    }
     val textSelectionRef = rememberUpdatedState(textSelection)
     val selectionPageBoundsRef = rememberUpdatedState(
         remember(textSelection) { textSelection?.pageRects?.let(::pdfPageBounds).orEmpty() }
@@ -167,6 +195,7 @@ internal fun PdfViewerContent(
         if (hasTextSelection && !hadTextSelection.value) {
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
         }
+        if (!hasTextSelection) pendingHandleMove.clear()
         hadTextSelection.value = hasTextSelection
     }
 
@@ -175,6 +204,24 @@ internal fun PdfViewerContent(
 
     // Divider drawn between pages
     val dividerColorArgb = surfaceColor(SurfaceColor.Surface2).toArgb()
+
+    val selectionAutoScroller = remember {
+        object : SelectionAutoScroller {
+            override fun onStart() {
+                pdfViewRef.value?.stopFling()
+            }
+
+            override fun scrollBy(dy: Float): Float =
+                // The strip offset decreases when the document moves towards its end.
+                pdfViewRef.value?.let { -it.scrollStripBy(0f, -dy) } ?: 0f
+
+            override fun onStop() {
+                // While it scrolls, the strip loads pages only after each quarter of the view
+                // height, so the current page must also be updated when the scroll stops.
+                pdfViewRef.value?.loadPageByOffset()
+            }
+        }
+    }
 
     Box(modifier = modifier) {
         AndroidView(
@@ -234,13 +281,17 @@ internal fun PdfViewerContent(
                         if (isScrubPressed) {
                             pdfView.stopFling()
                         }
+                        val pageToShow = pageRequests.pageToShow(
+                            requestedPage = currentPage - 1,
+                            viewPage = pdfView.currentPage,
+                        )
                         if (scrubProgress != null) {
                             // User is dragging the page indicator - scrub continuously.
                             pdfView.setPositionOffset(scrubProgress.coerceIn(0f, 1f), false)
-                        } else if (!isScrubPressed && pdfView.currentPage != currentPage - 1) {
+                        } else if (!isScrubPressed && pageToShow != null) {
                             // Page changed programmatically (e.g. prev/next button). Animate.
                             // !isScrubPressed prevents jumpTo from bouncing back to a stale page when Compose currentPage lags PDFView on press.
-                            pdfView.jumpTo(currentPage - 1, true)
+                            pdfView.jumpTo(pageToShow, true)
                         }
                         return@AndroidView
                     }
@@ -304,6 +355,8 @@ internal fun PdfViewerContent(
                         true // consume the tap
                     }
                     .onLongPress { event ->
+                        // A move of the old selection must not change the new one.
+                        pendingHandleMove.clear()
                         pdfView.mapViewToPage(event.x, event.y)?.let { point ->
                             currentTextSelectionCallbacks.onTextLongPress(point.page, point.x, point.y)
                         }
@@ -363,6 +416,9 @@ internal fun PdfViewerContent(
                         selectionGeometry.value = textSelectionRef.value?.let { selection ->
                             pdfView.selectionGeometry(selection, displayedPages)
                         }
+                        // The page of a kept handle move opens on the render thread, which draws
+                        // again when it renders, so the move is tried after each draw pass.
+                        pendingHandleMove.retry()
                     }
                     .enableAnnotationRendering(true)
                     .password(password)
@@ -390,20 +446,16 @@ internal fun PdfViewerContent(
                     )
                 },
                 scrollTicks = { scrollTicks.intValue },
-                onHandleMoved = { handle, position ->
-                    pdfViewRef.value?.mapViewToPage(position.x, position.y)?.let { point ->
-                        currentTextSelectionCallbacks.onSelectionHandleMoved(
-                            handle, point.page, point.x, point.y
-                        )
-                    }
+                onHandleMoved = { handle, anchor, position ->
+                    pendingHandleMove.offer(HandleMoveRequest(handle, anchor, position))
                 },
                 onCopyRequested = { currentTextSelectionCallbacks.onCopyRequested() },
-                onSelectAllRequested = {
-                    pdfViewRef.value?.let { pdfView ->
-                        currentTextSelectionCallbacks.onSelectAllRequested(pdfView.currentPage)
-                    }
-                },
+                onSelectAllRequested = { currentTextSelectionCallbacks.onSelectAllRequested() },
+                autoScroller = selectionAutoScroller,
                 modifier = Modifier.matchParentSize(),
+                isMovePending = isTextSelectionMovePending || pendingHandleMove.isPending,
+                contentPadding = contentPadding,
+                toolbarPadding = toolbarPadding,
             )
         }
     }
@@ -416,6 +468,13 @@ internal fun PdfViewerContent(
         }
     }
 }
+
+/** A handle move in view coordinates, before it is mapped to a page. */
+private data class HandleMoveRequest(
+    val handle: SelectionHandle,
+    val anchor: SelectionDragAnchor?,
+    val position: Offset,
+)
 
 /**
  * The view position of each selection anchor that is inside the view. Drawn pages include pages
@@ -433,9 +492,20 @@ private fun PDFView.selectionGeometry(
             ?.let { Offset(it.centerX(), it.centerY()) }
             ?.takeIf { viewBounds.contains(it) }
     }
+    // A drag hits the middle of the line that the handle hangs from, the same for both handles.
+    fun hitInView(pageIndex: Int, anchor: Offset?): Offset? {
+        anchor ?: return null
+        val lines = selection.pageRects[pageIndex].orEmpty()
+            .mapNotNull { mapPageRectToView(pageIndex, it) }
+        return lineMiddleAt(lines, anchor.x, anchor.y)?.let { (x, y) -> Offset(x, y) }
+    }
+    val start = anchorInView(selection.start.pageIndex, selection.startAnchor)
+    val end = anchorInView(selection.end.pageIndex, selection.endAnchor)
     return PdfSelectionGeometry(
-        start = anchorInView(selection.start.pageIndex, selection.startAnchor),
-        end = anchorInView(selection.end.pageIndex, selection.endAnchor),
+        start = start,
+        end = end,
+        startHit = hitInView(selection.start.pageIndex, start),
+        endHit = hitInView(selection.end.pageIndex, end),
     )
 }
 

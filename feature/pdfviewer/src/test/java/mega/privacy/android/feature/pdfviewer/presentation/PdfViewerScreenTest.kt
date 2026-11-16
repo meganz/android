@@ -10,6 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.NativeClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -23,6 +27,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
@@ -90,6 +95,8 @@ class PdfViewerScreenTest {
     private val onNavigateToPreviousMatch = mock<() -> Unit>()
     private val onSelectionCleared = mock<() -> Unit>()
     private val onCopyTextEventConsumed = mock<() -> Unit>()
+    private val onTextCopied = mock<() -> Unit>()
+    private val onCopyTextFailedEventConsumed = mock<() -> Unit>()
 
     private val textSelection = PdfTextSelection(
         start = PdfTextPosition(0, 2),
@@ -97,6 +104,8 @@ class PdfViewerScreenTest {
         pageRects = mapOf(0 to listOf(RectF(10f, 30f, 60f, 20f))),
         startAnchor = PointF(10f, 20f),
         endAnchor = PointF(60f, 20f),
+        pagesStart = PdfTextPosition(0, 0),
+        pagesEnd = PdfTextPosition(0, 9),
     )
 
     @Before
@@ -119,6 +128,8 @@ class PdfViewerScreenTest {
             onNavigateToPreviousMatch,
             onSelectionCleared,
             onCopyTextEventConsumed,
+            onTextCopied,
+            onCopyTextFailedEventConsumed,
         )
     }
 
@@ -134,9 +145,13 @@ class PdfViewerScreenTest {
         singleNodeActionHandler: SingleNodeActionHandler = SingleNodeActionHandler { _, _ -> },
         onShare: (() -> Unit)? = null,
         topBanner: (@Composable () -> Unit)? = null,
+        clipboard: Clipboard? = null,
     ) {
         composeTestRule.setContent {
-            CompositionLocalProvider(LocalMegaScaffoldTopBanner provides topBanner) {
+            CompositionLocalProvider(
+                LocalMegaScaffoldTopBanner provides topBanner,
+                LocalClipboard provides (clipboard ?: LocalClipboard.current),
+            ) {
                 PdfViewerScreen(
                     uiState = uiState,
                     onBack = onBack,
@@ -157,6 +172,8 @@ class PdfViewerScreenTest {
                     textSelectionCallbacks = PdfTextSelectionCallbacks(
                         onSelectionCleared = onSelectionCleared,
                         onCopyTextEventConsumed = onCopyTextEventConsumed,
+                        onTextCopied = onTextCopied,
+                        onCopyTextFailedEventConsumed = onCopyTextFailedEventConsumed,
                     ),
                     bottomBarActions = bottomBarActions,
                     singleNodeActionHandler = singleNodeActionHandler,
@@ -184,6 +201,7 @@ class PdfViewerScreenTest {
         pdfBytes: PdfBytes? = null,
         textSelection: PdfTextSelection? = null,
         copyTextEvent: StateEventWithContent<String> = consumed(),
+        copyTextFailedEvent: StateEvent = consumed,
     ) = PdfViewerState(
         isLoading = isLoading,
         pdfBytes = pdfBytes,
@@ -197,6 +215,7 @@ class PdfViewerScreenTest {
         currentNode = currentNode,
         textSelection = textSelection,
         copyTextEvent = copyTextEvent,
+        copyTextFailedEvent = copyTextFailedEvent,
     )
 
     @Test
@@ -875,6 +894,42 @@ class PdfViewerScreenTest {
         assertThat(clipboard.primaryClip?.getItemAt(0)?.text?.toString())
             .isEqualTo("Selected text")
         verify(onCopyTextEventConsumed).invoke()
+        verify(onTextCopied).invoke()
+    }
+
+    @Test
+    fun `test that a failed clipboard write shows the error and keeps the selection`() {
+        val failingClipboard = object : Clipboard {
+            override val nativeClipboard: NativeClipboard
+                get() = composeTestRule.activity
+                    .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+            override suspend fun getClipEntry(): ClipEntry? = null
+
+            override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+                throw RuntimeException("android.os.TransactionTooLargeException")
+            }
+        }
+        setContent(
+            defaultState(copyTextEvent = triggered("Selected text")),
+            clipboard = failingClipboard,
+        )
+        composeTestRule.waitForIdle()
+
+        val message = composeTestRule.activity.getString(sharedR.string.general_text_error)
+        composeTestRule.onNodeWithText(message).assertExists()
+        verify(onCopyTextEventConsumed).invoke()
+        verify(onTextCopied, never()).invoke()
+    }
+
+    @Test
+    fun `test that the copy failed event shows the error`() {
+        setContent(defaultState(copyTextFailedEvent = triggered))
+        composeTestRule.waitForIdle()
+
+        val message = composeTestRule.activity.getString(sharedR.string.general_text_error)
+        composeTestRule.onNodeWithText(message).assertExists()
+        verify(onCopyTextFailedEventConsumed).invoke()
     }
 
     @Test

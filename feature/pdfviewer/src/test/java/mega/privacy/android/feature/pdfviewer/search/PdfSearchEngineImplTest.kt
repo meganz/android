@@ -227,6 +227,24 @@ class PdfSearchEngineImplTest {
     }
 
     @Test
+    fun `test that nearestCharIndex returns the native index found across the whole page`() =
+        runTest {
+            openDocument()
+            whenever(pdfiumCore.getCharIndexAtPos(TEXT_PAGE_PTR, 10.0, 20.0, 20_000.0, 20_000.0))
+                .thenReturn(7)
+
+            assertThat(underTest.nearestCharIndex(PAGE, 10f, 20f)).isEqualTo(7)
+        }
+
+    @Test
+    fun `test that nearestCharIndex returns null when the page has no text`() = runTest {
+        openDocument()
+        whenever(pdfiumCore.getCharIndexAtPos(any(), any(), any(), any(), any())).thenReturn(-1)
+
+        assertThat(underTest.nearestCharIndex(PAGE, 10f, 20f)).isNull()
+    }
+
+    @Test
     fun `test that charIndexAt opens the page before the text page`() = runTest {
         openDocument()
 
@@ -291,22 +309,45 @@ class PdfSearchEngineImplTest {
     }
 
     @Test
-    fun `test that wordRangeAt returns the single character when the page text is shorter`() =
+    fun `test that wordRangeAt maps the word to characters when the page holds a character outside the BMP`() =
         runTest {
             openDocument()
-            whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(6)
-            whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 0, 6)).thenReturn("ab cd")
+            stubPageText(ASTRAL_TEXT, charCount = 13)
 
-            assertThat(underTest.wordRangeAt(PAGE, 5)).isEqualTo(PdfTextRange(PAGE, 5, 6))
+            assertThat(underTest.wordRangeAt(PAGE, 10)).isEqualTo(PdfTextRange(PAGE, 8, 13))
         }
 
     @Test
-    fun `test that wordRangeAt clamps the word to the character count`() = runTest {
-        openDocument()
-        whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(3)
-        whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 0, 3)).thenReturn("abcdef")
+    fun `test that wordRangeAt maps the word to characters when PDFium leaves characters out of the text`() =
+        runTest {
+            openDocument()
+            stubDroppedCharacters()
 
-        assertThat(underTest.wordRangeAt(PAGE, 1)).isEqualTo(PdfTextRange(PAGE, 0, 3))
+            assertThat(underTest.wordRangeAt(PAGE, 4)).isEqualTo(PdfTextRange(PAGE, 4, 6))
+        }
+
+    @Test
+    fun `test that wordRangeAt returns the single character when the page text cannot be read`() =
+        runTest {
+            openDocument()
+            whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(6)
+            whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 0, 6))
+                .thenThrow(ArrayIndexOutOfBoundsException())
+
+            assertThat(underTest.wordRangeAt(PAGE, 2)).isEqualTo(PdfTextRange(PAGE, 2, 3))
+        }
+
+    @Test
+    fun `test that wordRangeAt reads an unreadable page text only once`() = runTest {
+        openDocument()
+        whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(6)
+        whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 0, 6))
+            .thenThrow(ArrayIndexOutOfBoundsException())
+
+        underTest.wordRangeAt(PAGE, 2)
+        underTest.wordRangeAt(PAGE, 3)
+
+        verify(pdfiumCore, times(1)).getPageText(TEXT_PAGE_PTR, 0, 6)
     }
 
     @Test
@@ -392,21 +433,62 @@ class PdfSearchEngineImplTest {
     @Test
     fun `test that text normalises the extracted text`() = runTest {
         openDocument()
-        whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(10)
-        whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 2, 8)).thenReturn("a\r\nb\u0000xyz")
+        stubPageText("01a\r\nb\u0000xyz")
 
         assertThat(underTest.text(PdfTextRange(PAGE, 2, 7))).isEqualTo("a\nb")
     }
 
     @Test
-    fun `test that text requests the characters up to the page end`() = runTest {
+    fun `test that text cuts the range from the page text that it reads once`() = runTest {
         openDocument()
-        whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(10)
-        whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 2, 8)).thenReturn("cdefghij")
+        stubPageText("abcdefghij")
 
         assertThat(underTest.text(PdfTextRange(PAGE, 2, 4))).isEqualTo("cd")
+        assertThat(underTest.text(PdfTextRange(PAGE, 8, 20))).isEqualTo("ij")
+        verify(pdfiumCore, times(1)).getPageText(TEXT_PAGE_PTR, 0, 10)
         verify(pdfiumCore, never()).getPageText(TEXT_PAGE_PTR, 2, 2)
     }
+
+    @Test
+    fun `test that text reads the offsets from the text page that is open now`() = runTest {
+        openDocument()
+        stubDroppedCharacters()
+        underTest.wordRangeAt(PAGE, 1)
+        // A search closes the text page, so the next query opens a new one.
+        whenever(pdfiumCore.openTextPage(document, PAGE)).thenReturn(OTHER_TEXT_PAGE_PTR)
+        stubDroppedCharacters(OTHER_TEXT_PAGE_PTR)
+
+        assertThat(underTest.text(PdfTextRange(PAGE, 4, 7))).isEqualTo("cd")
+        verify(pdfiumCore, never()).getPageText(TEXT_PAGE_PTR, 0, 4)
+    }
+
+    @Test
+    fun `test that text keeps a character outside the BMP whole`() = runTest {
+        openDocument()
+        stubPageText(ASTRAL_TEXT, charCount = 13)
+
+        assertThat(underTest.text(PdfTextRange(PAGE, 6, 13))).isEqualTo("\uD83D\uDE00 world")
+    }
+
+    @Test
+    fun `test that text skips characters that PDFium leaves out of the text`() = runTest {
+        openDocument()
+        stubDroppedCharacters()
+
+        assertThat(underTest.text(PdfTextRange(PAGE, 4, 7))).isEqualTo("cd")
+    }
+
+    @Test
+    fun `test that text reads the range from PDFium when the page text cannot be read`() =
+        runTest {
+            openDocument()
+            whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(10)
+            whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 0, 10))
+                .thenThrow(ArrayIndexOutOfBoundsException())
+            whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 2, 3)).thenReturn("cde")
+
+            assertThat(underTest.text(PdfTextRange(PAGE, 2, 5))).isEqualTo("cde")
+        }
 
     @Test
     fun `test that text propagates cancellation`() = runTest {
@@ -468,13 +550,29 @@ class PdfSearchEngineImplTest {
         underTest.openFromBytes(byteArrayOf(1))
     }
 
-    private fun stubPageText(text: String) {
-        whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(text.length)
-        whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 0, text.length)).thenReturn(text)
+    private fun stubPageText(text: String, charCount: Int = text.length) {
+        whenever(pdfiumCore.countChars(TEXT_PAGE_PTR)).thenReturn(charCount)
+        whenever(pdfiumCore.getPageText(TEXT_PAGE_PTR, 0, charCount)).thenReturn(text)
+    }
+
+    /**
+     * a, b, a control character, a space, c, d and a control character: PDFium counts the control
+     * characters but leaves them out of the text, and maps a range of characters to its text.
+     */
+    private fun stubDroppedCharacters(textPagePtr: Long = TEXT_PAGE_PTR) {
+        val textBefore = listOf("", "a", "ab", "ab", "ab ", "ab c", "ab cd", "ab cd")
+        whenever(pdfiumCore.countChars(textPagePtr)).thenReturn(7)
+        textBefore.forEachIndexed { charIndex, text ->
+            whenever(pdfiumCore.getPageText(textPagePtr, 0, charIndex)).thenReturn(text)
+        }
     }
 
     companion object {
         private const val PAGE = 1
         private const val TEXT_PAGE_PTR = 99L
+        private const val OTHER_TEXT_PAGE_PTR = 98L
+
+        // 13 PDFium characters: the emoji is one character and two UTF-16 values.
+        private const val ASTRAL_TEXT = "hello \uD83D\uDE00 world"
     }
 }

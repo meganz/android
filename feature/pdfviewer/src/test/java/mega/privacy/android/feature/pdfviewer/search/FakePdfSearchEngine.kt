@@ -51,6 +51,20 @@ internal class FakePdfSearchEngine : PdfSearchEngine {
     /** Per-page result of [charIndexAt]. Default: [charIndexAtResult]. */
     var charIndexAtForPage: (Int) -> Int? = { charIndexAtResult }
 
+    /** Per-character result of [charBox]. Default: [charBoxResult]. */
+    var charBoxFor: (pageIndex: Int, charIndex: Int) -> RectF? = { _, _ -> charBoxResult }
+
+    /** Per-page result of [nearestCharIndex]. Default: null. */
+    var nearestCharIndexForPage: (Int) -> Int? = { null }
+
+    /** Per-point result of [nearestCharIndex]. Default: [nearestCharIndexForPage]. */
+    var nearestCharIndexAt: (pageIndex: Int, pdfX: Float, pdfY: Float) -> Int? =
+        { pageIndex, _, _ -> nearestCharIndexForPage(pageIndex) }
+
+    /** Per-point result of [charIndexAt]. Default: [charIndexAtForPage]. */
+    var charIndexAtPoint: (pageIndex: Int, pdfX: Float, pdfY: Float) -> Int? =
+        { pageIndex, _, _ -> charIndexAtForPage(pageIndex) }
+
     /** Per-page result of [pageRange]. Default: [pageRangeResult]. */
     var pageRangeForPage: (Int) -> PdfTextRange? = { pageRangeResult }
 
@@ -99,8 +113,11 @@ internal class FakePdfSearchEngine : PdfSearchEngine {
 
     override suspend fun charIndexAt(pageIndex: Int, pdfX: Float, pdfY: Float): Int? {
         delay(charIndexAtDelayMillis)
-        return charIndexAtForPage(pageIndex)
+        return charIndexAtPoint(pageIndex, pdfX, pdfY)
     }
+
+    override suspend fun nearestCharIndex(pageIndex: Int, pdfX: Float, pdfY: Float): Int? =
+        nearestCharIndexAt(pageIndex, pdfX, pdfY)
 
     override suspend fun wordRangeAt(pageIndex: Int, charIndex: Int): PdfTextRange? =
         wordRangeAtResult
@@ -109,7 +126,7 @@ internal class FakePdfSearchEngine : PdfSearchEngine {
 
     override suspend fun charBox(pageIndex: Int, charIndex: Int): RectF? {
         charBoxCalls += pageIndex to charIndex
-        return charBoxResult
+        return charBoxFor(pageIndex, charIndex)
     }
 
     override suspend fun rects(range: PdfTextRange): List<RectF> {

@@ -30,6 +30,8 @@ internal data class PdfTextPosition(
  * @property pageRects Highlight rectangles per page index; a page without text has no entry
  * @property startAnchor Bottom-left corner of the first character, on the page of [start]
  * @property endAnchor Bottom-right corner of the last character, on the page of [end]
+ * @property pagesStart First character of the text of the pages that the selection touches
+ * @property pagesEnd Last character of the text of the pages that the selection touches
  */
 internal data class PdfTextSelection(
     val start: PdfTextPosition,
@@ -37,7 +39,13 @@ internal data class PdfTextSelection(
     val pageRects: Map<Int, List<RectF>>,
     val startAnchor: PointF,
     val endAnchor: PointF,
-)
+    val pagesStart: PdfTextPosition,
+    val pagesEnd: PdfTextPosition,
+) {
+    /** True when Select all cannot add text, because all text of its pages is selected. */
+    val coversWholePages: Boolean
+        get() = start == pagesStart && end == pagesEnd
+}
 
 /**
  * Returns the start and end anchors of a selection. A missing character box falls back to the

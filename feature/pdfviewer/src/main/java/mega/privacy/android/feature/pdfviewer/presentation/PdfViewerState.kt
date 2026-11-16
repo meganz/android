@@ -117,6 +117,8 @@ internal data class PdfViewerState(
     val dismissEvent: StateEvent = consumed,
     val textSelection: PdfTextSelection? = null,
     val copyTextEvent: StateEventWithContent<String> = consumed(),
+    val isTextSelectionMovePending: Boolean = false,
+    val copyTextFailedEvent: StateEvent = consumed,
 ) {
     /**
      * Whether the PDF has been loaded successfully

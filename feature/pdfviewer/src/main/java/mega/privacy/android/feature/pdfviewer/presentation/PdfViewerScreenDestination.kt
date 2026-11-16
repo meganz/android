@@ -158,8 +158,10 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
                 onSelectionHandleMoved = viewModel::onSelectionHandleMoved,
                 onSelectionCleared = viewModel::clearTextSelection,
                 onCopyRequested = viewModel::copySelection,
-                onSelectAllRequested = viewModel::selectAllOnPage,
+                onSelectAllRequested = viewModel::selectAll,
                 onCopyTextEventConsumed = viewModel::onCopyTextEventConsumed,
+                onTextCopied = viewModel::onTextCopied,
+                onCopyTextFailedEventConsumed = viewModel::onCopyTextFailedEventConsumed,
             )
         }
 

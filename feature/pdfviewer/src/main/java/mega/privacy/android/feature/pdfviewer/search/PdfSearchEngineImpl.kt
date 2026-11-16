@@ -58,8 +58,9 @@ internal class PdfSearchEngineImpl(
     // Retained so pdfium can read the file during search
     private var pfd: ParcelFileDescriptor? = null
 
-    // Whole-page text by page index, because getPageText allocates the full page per call
-    private val pageTexts = mutableMapOf<Int, String>()
+    // Whole-page text by page index, because getPageText allocates the full page per call. A page
+    // whose text cannot be read is kept as null, so that the failing native call is not repeated.
+    private val pageTexts = mutableMapOf<Int, PdfPageText?>()
 
     /**
      * Open a PDF from a byte array.
@@ -247,20 +248,25 @@ internal class PdfSearchEngineImpl(
             ).takeIf { it >= 0 }
         }
 
+    override suspend fun nearestCharIndex(pageIndex: Int, pdfX: Float, pdfY: Float): Int? =
+        withTextPage(pageIndex) { textPagePtr ->
+            pdfiumCore.getCharIndexAtPos(
+                textPagePtr,
+                pdfX.toDouble(),
+                pdfY.toDouble(),
+                NEAREST_CHAR_TOLERANCE_POINTS,
+                NEAREST_CHAR_TOLERANCE_POINTS,
+            ).takeIf { it >= 0 }
+        }
+
     override suspend fun wordRangeAt(pageIndex: Int, charIndex: Int): PdfTextRange? =
         withTextPage(pageIndex) { textPagePtr ->
             val count = pdfiumCore.countChars(textPagePtr)
             if (charIndex !in 0 until count) return@withTextPage null
-            val text = pageText(pageIndex, textPagePtr, count)
-            // PDFium character indices and UTF-16 indices of the page text can differ, for
-            // example after a character outside the BMP, so the word is clamped to the
-            // native character count.
-            if (charIndex > text.lastIndex) {
-                PdfTextRange(pageIndex, charIndex, charIndex + 1)
-            } else {
-                val word = wordRangeIn(text, charIndex)
-                PdfTextRange(pageIndex, word.first, (word.last + 1).coerceIn(charIndex + 1, count))
-            }
+            val word = pageText(pageIndex, textPagePtr, count)
+                ?.wordRange(charIndex) { textLengthBefore(textPagePtr, it) }
+                ?: charIndex..charIndex
+            PdfTextRange(pageIndex, word.first, word.last + 1)
         }
 
     override suspend fun pageRange(pageIndex: Int): PdfTextRange? =
@@ -288,11 +294,11 @@ internal class PdfSearchEngineImpl(
     override suspend fun text(range: PdfTextRange): String =
         withTextPage(range.pageIndex) { textPagePtr ->
             val charCount = pdfiumCore.countChars(textPagePtr)
-            // PdfiumCore.getPageText gives PDFium a buffer one value too small, which overflows
-            // unless the request reaches the page end, where PDFium clips it.
             clamp(range, charCount)
                 ?.let { (start, count) ->
-                    pdfiumCore.getPageText(textPagePtr, start, charCount - start).take(count)
+                    pageText(range.pageIndex, textPagePtr, charCount)
+                        ?.substring(start, start + count) { textLengthBefore(textPagePtr, it) }
+                        ?: pdfiumCore.getPageText(textPagePtr, start, count)
                 }
                 ?.let(::normalisePdfText)
         } ?: ""
@@ -327,9 +333,22 @@ internal class PdfSearchEngineImpl(
                 ?.let(block)
         }
 
-    private fun pageText(pageIndex: Int, textPagePtr: Long, count: Int): String =
-        pageTexts[pageIndex] ?: pdfiumCore.getPageText(textPagePtr, 0, count)
-            .also { if (it.isNotEmpty()) pageTexts[pageIndex] = it }
+    /**
+     * The text of [pageIndex] with the offset of each character, or null when it is empty or cannot
+     * be read. [PdfiumCore.getPageText] has room for one UTF-16 value per character, so it fails
+     * for a text with more values than characters.
+     */
+    private fun pageText(pageIndex: Int, textPagePtr: Long, count: Int): PdfPageText? {
+        if (pageIndex in pageTexts) return pageTexts[pageIndex]
+        val text = runCatching { pdfiumCore.getPageText(textPagePtr, 0, count) }
+            .onFailure { Timber.w(it, "PdfSearchEngine: failed to read the text of page $pageIndex") }
+            .getOrNull()
+        if (text?.isEmpty() == true) return null
+        return text?.let { PdfPageText(it, count) }.also { pageTexts[pageIndex] = it }
+    }
+
+    private fun textLengthBefore(textPagePtr: Long, charIndex: Int): Int =
+        pdfiumCore.getPageText(textPagePtr, 0, charIndex).length
 
     private fun clamp(range: PdfTextRange, charCount: Int): Pair<Int, Int>? {
         val start = range.start.coerceIn(0, charCount)
@@ -373,6 +392,12 @@ internal class PdfSearchEngineImpl(
 
         /** Distance in PDF points on both axes within which a point hits a character. */
         private const val HIT_TOLERANCE_POINTS = 4.0
+
+        /**
+         * Tolerance in PDF points that covers every page, because PDFium returns the nearest
+         * character inside the tolerance.
+         */
+        private const val NEAREST_CHAR_TOLERANCE_POINTS = 20_000.0
 
         private const val INVALID_POINTER = -1L
 

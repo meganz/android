@@ -55,6 +55,7 @@ import mega.privacy.android.domain.usecase.pdf.SetOrUpdateLastPageViewedInPdfUse
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextPosition
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerSource
+import mega.privacy.android.feature.pdfviewer.presentation.model.SelectionDragAnchor
 import mega.privacy.android.feature.pdfviewer.presentation.model.SelectionHandle
 import mega.privacy.android.feature.pdfviewer.search.FakePdfSearchEngine
 import mega.privacy.android.feature.pdfviewer.search.PdfSearchEngineFactory
@@ -82,6 +83,7 @@ import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 import java.net.URL
+import kotlin.math.abs
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -1837,7 +1839,7 @@ class PdfViewerViewModelTest {
         engine.charIndexAtForPage = { page ->
             position.charIndex.takeIf { page == position.pageIndex }
         }
-        underTest.onSelectionHandleMoved(handle, position.pageIndex, 1f, 1f)
+        underTest.onSelectionHandleMoved(handle, null, position.pageIndex, 1f, 1f)
         advanceUntilIdle()
     }
 
@@ -1927,6 +1929,53 @@ class PdfViewerViewModelTest {
     }
 
     @Test
+    fun `test that onSelectionHandleMoved marks the move pending when it is sent`() = runTest {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+        engine.charIndexAtForPage = { 8 }
+        engine.charIndexAtDelayMillis = 100
+
+        underTest.onSelectionHandleMoved(SelectionHandle.End, null, 0, 1f, 1f)
+
+        assertThat(underTest.state.value.isTextSelectionMovePending).isTrue()
+    }
+
+    @Test
+    fun `test that onSelectionHandleMoved clears the pending move when the last move is applied`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            engine.charIndexAtForPage = { 8 }
+            engine.charIndexAtDelayMillis = 100
+
+            underTest.onSelectionHandleMoved(SelectionHandle.End, null, 0, 1f, 1f)
+            advanceTimeBy(50)
+            underTest.onSelectionHandleMoved(SelectionHandle.End, null, 0, 2f, 1f)
+            advanceTimeBy(80)
+            val afterFirstMove = underTest.state.value.isTextSelectionMovePending
+            advanceUntilIdle()
+
+            assertThat(afterFirstMove).isTrue()
+            val state = underTest.state.value
+            assertThat(state.isTextSelectionMovePending).isFalse()
+            assertThat(state.textSelection?.end).isEqualTo(PdfTextPosition(0, 8))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved clears the pending move when the move changes nothing`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+
+            moveHandle(engine, SelectionHandle.End, PdfTextPosition(0, 4))
+
+            assertThat(underTest.state.value.isTextSelectionMovePending).isFalse()
+        }
+
+    @Test
     fun `test that onSelectionHandleMoved moves the start of the selection`() = runTest {
         val engine = multiPageEngine()
         initViewModelWithEngine(engine)
@@ -1940,21 +1989,319 @@ class PdfViewerViewModelTest {
     }
 
     @Test
-    fun `test that onSelectionHandleMoved never lets the handles cross`() = runTest {
+    fun `test that onSelectionHandleMoved swaps the handles when the end passes the start on its line`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+
+            moveHandle(engine, SelectionHandle.End, PdfTextPosition(0, 0))
+
+            // The old start was after the caret that the drag keeps still, so it is not selected.
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 0))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(0, 1))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved swaps the handles when the start passes the end`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+
+            moveHandle(engine, SelectionHandle.Start, PdfTextPosition(0, 8))
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 5))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(0, 8))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved swaps the handles across pages and back`() = runTest {
         val engine = multiPageEngine()
         initViewModelWithEngine(engine)
         selectWord(engine, PdfTextRange(1, 2, 5))
 
+        moveHandle(engine, SelectionHandle.End, PdfTextPosition(0, 7))
+        val afterEndPassesStart = underTest.state.value.textSelection
+        // The finger now holds the start, and passes the other end again on the next page.
         moveHandle(engine, SelectionHandle.Start, PdfTextPosition(2, 1))
-        val afterStartMove = underTest.state.value.textSelection
-        moveHandle(engine, SelectionHandle.End, PdfTextPosition(0, 3))
-        val afterEndMove = underTest.state.value.textSelection
+        val afterStartPassesEnd = underTest.state.value.textSelection
 
-        assertThat(afterStartMove?.start).isEqualTo(PdfTextPosition(1, 4))
-        assertThat(afterStartMove?.end).isEqualTo(PdfTextPosition(1, 4))
-        assertThat(afterEndMove?.start).isEqualTo(PdfTextPosition(1, 4))
-        assertThat(afterEndMove?.end).isEqualTo(PdfTextPosition(1, 4))
+        assertThat(afterEndPassesStart?.start).isEqualTo(PdfTextPosition(0, 7))
+        assertThat(afterEndPassesStart?.end).isEqualTo(PdfTextPosition(1, 1))
+        assertThat(afterStartPassesEnd?.start).isEqualTo(PdfTextPosition(1, 2))
+        assertThat(afterStartPassesEnd?.end).isEqualTo(PdfTextPosition(2, 1))
     }
+
+    @Test
+    fun `test that onSelectionHandleMoved keeps the drag anchor when a move after a swap still names the old handle`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            val anchor = SelectionDragAnchor(PdfTextPosition(0, 2), isStart = true)
+
+            engine.charIndexAtForPage = { 0 }
+            underTest.onSelectionHandleMoved(SelectionHandle.End, anchor, 0, 1f, 1f)
+            advanceUntilIdle()
+            engine.charIndexAtForPage = { 0 }
+            underTest.onSelectionHandleMoved(SelectionHandle.End, anchor, 0, 1f, 1f)
+            advanceUntilIdle()
+            val afterSwap = underTest.state.value.textSelection
+            engine.charIndexAtForPage = { 3 }
+            underTest.onSelectionHandleMoved(SelectionHandle.End, anchor, 0, 1f, 1f)
+            advanceUntilIdle()
+
+            val afterSwapBack = underTest.state.value.textSelection
+            assertThat(afterSwap?.start).isEqualTo(PdfTextPosition(0, 0))
+            assertThat(afterSwap?.end).isEqualTo(PdfTextPosition(0, 1))
+            assertThat(afterSwapBack?.start).isEqualTo(PdfTextPosition(0, 2))
+            assertThat(afterSwapBack?.end).isEqualTo(PdfTextPosition(0, 3))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved follows the finger when the end goes above a first line that holds the start`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(1, 1, 3))
+            engine.layOutPageOne(rotation = 0)
+
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 35f, textY = 40f)
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(1, 1))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(1, 3))
+        }
+
+    /** Engine whose page 1 has no text, between pages 0 and 2 of ten characters each. */
+    private fun engineWithTextlessMiddlePage() = multiPageEngine().apply {
+        pageRangeForPage = { page -> PdfTextRange(page, 0, 10).takeIf { page == 0 || page == 2 } }
+    }
+
+    @Test
+    fun `test that onSelectionHandleMoved ends a swapped selection on the page before a page without text`() =
+        runTest {
+            val engine = engineWithTextlessMiddlePage()
+            initViewModelWithEngine(engine)
+            underTest.onPageChanged(3, 3)
+            selectWord(engine, PdfTextRange(2, 0, 3))
+            val anchor = SelectionDragAnchor(PdfTextPosition(2, 0), isStart = true)
+
+            engine.charIndexAtForPage = { 7 }
+            underTest.onSelectionHandleMoved(SelectionHandle.End, anchor, 0, 1f, 1f)
+            advanceUntilIdle()
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 7))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(0, 9))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved starts a swapped selection on the page after a page without text`() =
+        runTest {
+            val engine = engineWithTextlessMiddlePage()
+            initViewModelWithEngine(engine)
+            underTest.onPageChanged(1, 3)
+            selectWord(engine, PdfTextRange(0, 7, 10))
+            val anchor = SelectionDragAnchor(PdfTextPosition(0, 9), isStart = false)
+
+            engine.charIndexAtForPage = { 3 }
+            underTest.onSelectionHandleMoved(SelectionHandle.Start, anchor, 2, 1f, 1f)
+            advanceUntilIdle()
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(2, 0))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(2, 3))
+        }
+
+    /**
+     * Moves [handle] into a margin of page 1, beside the line at [textY] in the text of
+     * [layOutPageOne] and a little outside it across, with a selection that lies on [selectedPage].
+     */
+    private fun assertMarginMoveOnAnotherPage(
+        handle: SelectionHandle,
+        selectedPage: Int,
+        textX: Float,
+        textY: Float,
+        expectedStart: PdfTextPosition,
+        expectedEnd: PdfTextPosition,
+    ) = runTest {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(selectedPage, 2, 5))
+        engine.layOutPageOne(rotation = 0)
+
+        moveHandleInText(handle, rotation = 0, textX = textX, textY = textY)
+
+        val selection = underTest.state.value.textSelection
+        assertThat(selection?.start).isEqualTo(expectedStart)
+        assertThat(selection?.end).isEqualTo(expectedEnd)
+    }
+
+    @Test
+    fun `test that onSelectionHandleMoved starts the selection at the line start from the left margin just below the last line of the previous page`() =
+        assertMarginMoveOnAnotherPage(
+            handle = SelectionHandle.Start,
+            selectedPage = 2,
+            textX = -30f,
+            textY = -43f,
+            expectedStart = PdfTextPosition(1, 8),
+            expectedEnd = PdfTextPosition(2, 4),
+        )
+
+    @Test
+    fun `test that onSelectionHandleMoved swaps the end to the line start from the left margin just below the last line of the previous page`() =
+        assertMarginMoveOnAnotherPage(
+            handle = SelectionHandle.End,
+            selectedPage = 2,
+            textX = -30f,
+            textY = -43f,
+            expectedStart = PdfTextPosition(1, 8),
+            expectedEnd = PdfTextPosition(2, 1),
+        )
+
+    @Test
+    fun `test that onSelectionHandleMoved starts the selection after the line end from the right margin just above the first line of the previous page`() =
+        assertMarginMoveOnAnotherPage(
+            handle = SelectionHandle.Start,
+            selectedPage = 2,
+            textX = 60f,
+            textY = 13f,
+            expectedStart = PdfTextPosition(1, 4),
+            expectedEnd = PdfTextPosition(2, 4),
+        )
+
+    @Test
+    fun `test that onSelectionHandleMoved ends the selection before the line start from the left margin just below the last line of the next page`() =
+        assertMarginMoveOnAnotherPage(
+            handle = SelectionHandle.End,
+            selectedPage = 0,
+            textX = -30f,
+            textY = -43f,
+            expectedStart = PdfTextPosition(0, 2),
+            expectedEnd = PdfTextPosition(1, 7),
+        )
+
+    @Test
+    fun `test that onSelectionHandleMoved ends the selection at the line end from the right margin just above the first line of the next page`() =
+        assertMarginMoveOnAnotherPage(
+            handle = SelectionHandle.End,
+            selectedPage = 0,
+            textX = 60f,
+            textY = 13f,
+            expectedStart = PdfTextPosition(0, 2),
+            expectedEnd = PdfTextPosition(1, 3),
+        )
+
+    @Test
+    fun `test that onSelectionHandleMoved swaps the start to the line end from the right margin just above the first line of the next page`() =
+        assertMarginMoveOnAnotherPage(
+            handle = SelectionHandle.Start,
+            selectedPage = 0,
+            textX = 60f,
+            textY = 13f,
+            expectedStart = PdfTextPosition(0, 5),
+            expectedEnd = PdfTextPosition(1, 3),
+        )
+
+    @Test
+    fun `test that onSelectionHandleMoved swaps the end to after the line end from the right margin just above the first line of the previous page`() =
+        assertMarginMoveOnAnotherPage(
+            handle = SelectionHandle.End,
+            selectedPage = 2,
+            textX = 60f,
+            textY = 13f,
+            expectedStart = PdfTextPosition(1, 4),
+            expectedEnd = PdfTextPosition(2, 1),
+        )
+
+    @Test
+    fun `test that onSelectionHandleMoved swaps the start to before the line start from the left margin just below the last line of the next page`() =
+        assertMarginMoveOnAnotherPage(
+            handle = SelectionHandle.Start,
+            selectedPage = 0,
+            textX = -30f,
+            textY = -43f,
+            expectedStart = PdfTextPosition(0, 5),
+            expectedEnd = PdfTextPosition(1, 7),
+        )
+
+    @Test
+    fun `test that onSelectionHandleMoved gives a swapped end the start rule below the last line of the previous page`() =
+        runTest {
+            // The handles hang on opposite sides of their characters, so the same finger reaches
+            // the view at different points of the margin for the two handles.
+            val fromStart = marginMoveResult(SelectionHandle.Start, textX = -5f, textY = -70f)
+            val fromSwappedEnd = marginMoveResult(SelectionHandle.End, textX = -200f, textY = -70f)
+
+            assertThat(fromStart.first).isEqualTo(PdfTextPosition(2, 0))
+            assertThat(fromSwappedEnd.first).isEqualTo(PdfTextPosition(2, 0))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved gives a swapped start the end rule below the last line of the next page`() =
+        runTest {
+            val fromEnd = marginMoveResult(
+                SelectionHandle.End,
+                textX = -5f,
+                textY = -70f,
+                selectedPage = 0,
+            )
+            val fromSwappedStart = marginMoveResult(
+                SelectionHandle.Start,
+                textX = -200f,
+                textY = -70f,
+                selectedPage = 0,
+            )
+
+            assertThat(fromEnd.second).isEqualTo(PdfTextPosition(1, 8))
+            assertThat(fromSwappedStart.second).isEqualTo(PdfTextPosition(1, 8))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved gives the start and the swapped end the same caret for the same point`() =
+        runTest {
+            val fromStart = marginMoveResult(SelectionHandle.Start, textX = -30f, textY = -70f)
+            val fromSwappedEnd = marginMoveResult(SelectionHandle.End, textX = -30f, textY = -70f)
+
+            assertThat(fromSwappedEnd.first).isEqualTo(fromStart.first)
+        }
+
+    /**
+     * Selects a word on [selectedPage], moves [handle] to a point of page 1 laid out by
+     * [layOutPageOne], and returns the selection start and end.
+     */
+    private suspend fun TestScope.marginMoveResult(
+        handle: SelectionHandle,
+        textX: Float,
+        textY: Float,
+        selectedPage: Int = 2,
+    ): Pair<PdfTextPosition?, PdfTextPosition?> {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(selectedPage, 2, 5))
+        engine.layOutPageOne(rotation = 0)
+        moveHandleInText(handle, rotation = 0, textX = textX, textY = textY)
+        val selection = underTest.state.value.textSelection
+        return selection?.start to selection?.end
+    }
+
+    @Test
+    fun `test that onSelectionHandleMoved keeps one character when the point is at the other end`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+
+            moveHandle(engine, SelectionHandle.End, PdfTextPosition(0, 2))
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 2))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(0, 2))
+        }
 
     @Test
     fun `test that onSelectionHandleMoved extends the selection onto the next page`() = runTest {
@@ -1990,7 +2337,7 @@ class PdfViewerViewModelTest {
     }
 
     @Test
-    fun `test that onSelectionHandleMoved keeps the selection when no character is under the point`() =
+    fun `test that onSelectionHandleMoved keeps the selection when the page has no text`() =
         runTest {
             val engine = multiPageEngine()
             initViewModelWithEngine(engine)
@@ -1998,11 +2345,359 @@ class PdfViewerViewModelTest {
             val before = underTest.state.value.textSelection
 
             engine.charIndexAtForPage = { null }
-            underTest.onSelectionHandleMoved(SelectionHandle.End, 1, 1f, 1f)
+            engine.nearestCharIndexForPage = { null }
+            underTest.onSelectionHandleMoved(SelectionHandle.End, null, 5, 1f, 1f)
             advanceUntilIdle()
 
             assertThat(underTest.state.value.textSelection).isNotNull()
             assertThat(underTest.state.value.textSelection).isSameInstanceAs(before)
+        }
+
+    /**
+     * Lays out page 1 as three lines of four characters, with the text turned by [rotation]
+     * degrees counter-clockwise in PDF points. [lineOrder] lists the lines in content order,
+     * top line first in the text.
+     */
+    private fun FakePdfSearchEngine.layOutPageOne(
+        rotation: Int,
+        lineOrder: List<Int> = listOf(0, 1, 2),
+        isRightToLeft: Boolean = false,
+    ) {
+        val boxes = (0 until 3).flatMap { line -> (0 until 4).map { column -> line to column } }
+            .associate { (line, column) ->
+                val index = lineOrder.indexOf(line) * 4 + column
+                val x = if (isRightToLeft) (3 - column) * 10f else column * 10f
+                val (x1, y1) = turn(rotation, x, -line * 20f)
+                val (x2, y2) = turn(rotation, x + 8f, -line * 20f + 10f)
+                index to pdfBox(
+                    left = minOf(x1, x2),
+                    top = maxOf(y1, y2),
+                    right = maxOf(x1, x2),
+                    bottom = minOf(y1, y2),
+                )
+            }
+        layOutPage(boxes, lineOf = { it / 4 })
+    }
+
+    /**
+     * Lays out page 1 with the character boxes [boxes], in PDF points, keyed by index, and one
+     * text rect per line of [lineOf]. The nearest character is PDFium's: the smallest sum of the
+     * distances to the nearest box edges, which can prefer a long line above to the line beside.
+     */
+    private fun FakePdfSearchEngine.layOutPage(boxes: Map<Int, RectF>, lineOf: (Int) -> Int) {
+        pageRangeForPage = { page ->
+            when (page) {
+                1 -> PdfTextRange(1, 0, boxes.size)
+                0, 2 -> PdfTextRange(page, 0, 10)
+                else -> null
+            }
+        }
+        charIndexAtForPage = { null }
+        charBoxFor = { page, char -> boxes[char].takeIf { page == 1 } }
+        charIndexAtPoint = { page, x, y ->
+            boxes.entries.firstOrNull { (_, box) ->
+                x in box.left - 1f..box.right + 1f && y in box.bottom - 1f..box.top + 1f
+            }?.key?.takeIf { page == 1 }
+        }
+        nearestCharIndexAt = { page, x, y ->
+            boxes.minByOrNull { (_, box) ->
+                val isInside = x in box.left..box.right && y in box.bottom..box.top
+                if (isInside) {
+                    0f
+                } else {
+                    minOf(abs(x - box.left), abs(x - box.right)) +
+                        minOf(abs(y - box.bottom), abs(y - box.top))
+                }
+            }?.key?.takeIf { page == 1 }
+        }
+        rectsForRange = { range ->
+            if (range.pageIndex == 1) {
+                boxes.keys.sorted().groupBy(lineOf).values.map { line ->
+                    val lineBoxes = line.mapNotNull { boxes[it] }
+                    pdfBox(
+                        left = lineBoxes.minOf { it.left },
+                        top = lineBoxes.maxOf { it.top },
+                        right = lineBoxes.maxOf { it.right },
+                        bottom = lineBoxes.minOf { it.bottom },
+                    )
+                }
+            } else {
+                listOf(RectF())
+            }
+        }
+    }
+
+    private fun turn(rotation: Int, x: Float, y: Float): Pair<Float, Float> = when (rotation) {
+        90 -> -y to x
+        180 -> -x to -y
+        270 -> y to -x
+        else -> x to y
+    }
+
+    private fun pdfBox(left: Float, top: Float, right: Float, bottom: Float) = RectF().apply {
+        this.left = left
+        this.top = top
+        this.right = right
+        this.bottom = bottom
+    }
+
+    /** Moves [handle] to a point in the coordinates of the text laid out by [layOutPageOne]. */
+    private fun TestScope.moveHandleInText(
+        handle: SelectionHandle,
+        rotation: Int,
+        textX: Float,
+        textY: Float,
+    ) {
+        val (x, y) = turn(rotation, textX, textY)
+        underTest.onSelectionHandleMoved(handle, null, 1, x, y)
+        advanceUntilIdle()
+    }
+
+    private fun assertMarginSnapsAt(rotation: Int) = runTest {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+        engine.layOutPageOne(rotation)
+
+        moveHandleInText(SelectionHandle.End, rotation, textX = 15f, textY = -70f)
+        val belowLastLine = underTest.state.value.textSelection?.end
+        moveHandleInText(SelectionHandle.End, rotation, textX = -30f, textY = -15f)
+        val beforeMiddleLine = underTest.state.value.textSelection?.end
+        moveHandleInText(SelectionHandle.Start, rotation, textX = 15f, textY = 40f)
+        val aboveFirstLine = underTest.state.value.textSelection?.start
+
+        assertThat(belowLastLine).isEqualTo(PdfTextPosition(1, 9))
+        assertThat(beforeMiddleLine).isEqualTo(PdfTextPosition(1, 3))
+        assertThat(aboveFirstLine).isEqualTo(PdfTextPosition(1, 1))
+    }
+
+    @Test
+    fun `test that onSelectionHandleMoved snaps a margin point onto the line text when the text is upright`() =
+        assertMarginSnapsAt(rotation = 0)
+
+    @Test
+    fun `test that onSelectionHandleMoved snaps a margin point onto the line text when the text is turned by 90 degrees`() =
+        assertMarginSnapsAt(rotation = 90)
+
+    @Test
+    fun `test that onSelectionHandleMoved snaps a margin point onto the line text when the text is turned by 180 degrees`() =
+        assertMarginSnapsAt(rotation = 180)
+
+    @Test
+    fun `test that onSelectionHandleMoved snaps a margin point onto the line text when the text is turned by 270 degrees`() =
+        assertMarginSnapsAt(rotation = 270)
+
+    @Test
+    fun `test that onSelectionHandleMoved follows a short line beside the point and not a long line above it`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            // A long line of five wide characters above a short line of two.
+            val long = (0 until 5).associateWith { char ->
+                pdfBox(left = char * 100f, top = 30f, right = char * 100f + 80f, bottom = 20f)
+            }
+            val short = (5 until 7).associateWith { char ->
+                pdfBox(left = (char - 5) * 100f, top = 10f, right = (char - 5) * 100f + 80f, bottom = 0f)
+            }
+            engine.layOutPage(long + short, lineOf = { if (it < 5) 0 else 1 })
+
+            underTest.onSelectionHandleMoved(SelectionHandle.End, null, 1, 300f, 5f)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(1, 6))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved ends the selection before the first line in content order when the point is past it`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            // The bottom line comes first in content order, as PDFium orders the lines of a
+            // page whose lines it reads as one row, for example a page with /Rotate 90.
+            engine.layOutPageOne(rotation = 0, lineOrder = listOf(2, 1, 0))
+
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 15f, textY = -70f)
+
+            assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(0, 9))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved swaps the handles past the outer line of a page whose lines run in reverse`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            // A word on the middle line, which is content line 1 because the bottom line comes
+            // first in content order.
+            selectWord(engine, PdfTextRange(1, 5, 7))
+            engine.layOutPageOne(rotation = 0, lineOrder = listOf(2, 1, 0))
+
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 15f, textY = -70f)
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(1, 1))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(1, 4))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved ends a swapped selection before the old start from the margin of the previous page`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(2, 2, 5))
+            engine.layOutPageOne(rotation = 0)
+
+            // Left of the last line of page 1.
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = -30f, textY = -35f)
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(1, 8))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(2, 1))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved starts a swapped selection after the old end from the margin of the next page`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            engine.layOutPageOne(rotation = 0)
+
+            // Right of the first line of page 1.
+            moveHandleInText(SelectionHandle.Start, rotation = 0, textX = 80f, textY = 5f)
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 5))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(1, 3))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved follows the point on the last line of a column`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            // Two columns of three lines; the second column is longer and runs further down.
+            val boxes = (0 until 2).flatMap { column ->
+                (0 until 3 + column).flatMap { line ->
+                    (0 until 4).map { char ->
+                        val x = column * 100f + char * 10f
+                        column * 12 + line * 4 + char to
+                            pdfBox(left = x, top = -line * 20f + 10f, right = x + 8f, bottom = -line * 20f)
+                    }
+                }
+            }.toMap()
+            engine.layOutPage(boxes, lineOf = { it / 4 })
+
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 15f, textY = -55f)
+
+            assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(1, 9))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved ends the selection before a page of one line when the point is above it`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            engine.layOutPage(
+                (0 until 4).associateWith { char ->
+                    pdfBox(left = char * 10f, top = 10f, right = char * 10f + 8f, bottom = 0f)
+                },
+                lineOf = { 0 },
+            )
+
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 15f, textY = 40f)
+
+            assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(0, 9))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved snaps a margin point onto the line text of right-to-left lines`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            engine.layOutPageOne(rotation = 0, isRightToLeft = true)
+
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 15f, textY = -70f)
+            val belowLastLine = underTest.state.value.textSelection?.end
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 70f, textY = -15f)
+            val beforeMiddleLine = underTest.state.value.textSelection?.end
+
+            assertThat(belowLastLine).isEqualTo(PdfTextPosition(1, 10))
+            assertThat(beforeMiddleLine).isEqualTo(PdfTextPosition(1, 3))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved starts the selection on the next page when the point is past the last line`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(2, 2, 5))
+            engine.layOutPageOne(rotation = 0)
+
+            moveHandleInText(SelectionHandle.Start, rotation = 0, textX = 15f, textY = -70f)
+
+            assertThat(underTest.state.value.textSelection?.start).isEqualTo(PdfTextPosition(2, 0))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved ends the selection on the previous page when the point is above the first line`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            engine.layOutPageOne(rotation = 0)
+
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 15f, textY = 40f)
+
+            assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(0, 9))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved starts the selection after a line when the point is right of its end`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(2, 2, 5))
+            engine.layOutPageOne(rotation = 0)
+
+            moveHandleInText(SelectionHandle.Start, rotation = 0, textX = 80f, textY = -15f)
+
+            assertThat(underTest.state.value.textSelection?.start).isEqualTo(PdfTextPosition(1, 8))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved keeps a line of one character when the end handle is right of it`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            val line = (0 until 4).associateWith { char ->
+                pdfBox(left = char * 10f, top = 10f, right = char * 10f + 8f, bottom = 0f)
+            }
+            val pageNumber = mapOf(4 to pdfBox(left = 0f, top = -10f, right = 8f, bottom = -20f))
+            engine.layOutPage(line + pageNumber, lineOf = { if (it < 4) 0 else 1 })
+
+            underTest.onSelectionHandleMoved(SelectionHandle.End, null, 1, 50f, -15f)
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(1, 4))
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved keeps the last character of a line when the end handle is right of it`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            engine.layOutPageOne(rotation = 0)
+
+            moveHandleInText(SelectionHandle.End, rotation = 0, textX = 80f, textY = -15f)
+
+            assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(1, 7))
         }
 
     @Test
@@ -2025,48 +2720,226 @@ class PdfViewerViewModelTest {
         }
 
     @Test
-    fun `test that selectAllOnPage selects the whole page`() = runTest {
-        val engine = multiPageEngine(pageCount = 5, charsPerPage = 40)
-        initViewModelWithEngine(engine)
-
-        underTest.selectAllOnPage(3)
-        advanceUntilIdle()
-
-        val selection = underTest.state.value.textSelection
-        assertThat(selection?.start).isEqualTo(PdfTextPosition(3, 0))
-        assertThat(selection?.end).isEqualTo(PdfTextPosition(3, 39))
-        assertThat(selection?.pageRects?.keys).containsExactly(3)
-    }
-
-    @Test
-    fun `test that selectAllOnPage replaces a multi-page selection with the given page`() =
+    fun `test that selectAll expands the selection to both pages in full when it spans two pages`() =
         runTest {
             val engine = multiPageEngine()
             initViewModelWithEngine(engine)
             selectWord(engine, PdfTextRange(0, 2, 5))
+            moveHandle(engine, SelectionHandle.End, PdfTextPosition(1, 4))
+
+            underTest.selectAll()
+            advanceUntilIdle()
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 0))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(1, 9))
+            assertThat(selection?.pageRects?.keys).containsExactly(0, 1)
+            assertThat(selection?.coversWholePages).isTrue()
+        }
+
+    @Test
+    fun `test that selectAll keeps the selection on its page when it touches one page`() =
+        runTest {
+            val engine = multiPageEngine(pageCount = 5, charsPerPage = 40)
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(3, 5, 9))
+
+            underTest.selectAll()
+            advanceUntilIdle()
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(3, 0))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(3, 39))
+            assertThat(selection?.pageRects?.keys).containsExactly(3)
+        }
+
+    @Test
+    fun `test that selectAll includes a page without text when it lies between the selected pages`() =
+        runTest {
+            val engine = multiPageEngine().apply {
+                pageRangeForPage = { page ->
+                    PdfTextRange(page, 0, 10).takeIf { page == 0 || page == 2 }
+                }
+            }
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
             moveHandle(engine, SelectionHandle.End, PdfTextPosition(2, 4))
 
-            underTest.selectAllOnPage(1)
+            underTest.selectAll()
+            advanceUntilIdle()
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 0))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(2, 9))
+            assertThat(selection?.pageRects?.keys).containsExactly(0, 2)
+        }
+
+    @Test
+    fun `test that selectAll keeps the start of the selection when its page has no text range`() =
+        runTest {
+            val engine = multiPageEngine().apply {
+                pageRangeForPage = { page -> PdfTextRange(page, 0, 10).takeIf { page == 1 } }
+                charBoxResult = RectF()
+            }
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            moveHandle(engine, SelectionHandle.End, PdfTextPosition(1, 4))
+
+            underTest.selectAll()
+            advanceUntilIdle()
+
+            val selection = underTest.state.value.textSelection
+            assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 2))
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(1, 9))
+        }
+
+    @Test
+    fun `test that selectAll leaves the state unchanged when the selection covers its pages`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(1, 0, 10))
+            val before = underTest.state.value
+
+            underTest.selectAll()
+            advanceUntilIdle()
+
+            assertThat(before.textSelection?.coversWholePages).isTrue()
+            assertThat(underTest.state.value).isSameInstanceAs(before)
+        }
+
+    @Test
+    fun `test that selectAll does not cancel a handle move when the selection covers its pages`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(1, 0, 10))
+            engine.charIndexAtForPage = { 4 }
+            engine.charIndexAtDelayMillis = 100
+
+            underTest.onSelectionHandleMoved(SelectionHandle.End, null, 1, 1f, 1f)
+            underTest.selectAll()
             advanceUntilIdle()
 
             val selection = underTest.state.value.textSelection
             assertThat(selection?.start).isEqualTo(PdfTextPosition(1, 0))
-            assertThat(selection?.end).isEqualTo(PdfTextPosition(1, 9))
-            assertThat(selection?.pageRects?.keys).containsExactly(1)
+            assertThat(selection?.end).isEqualTo(PdfTextPosition(1, 4))
         }
 
     @Test
-    fun `test that copySelection emits the selected text and clears the selection`() = runTest {
+    fun `test that selectAll does nothing when there is no selection`() = runTest {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+        engine.charIndexAtForPage = { 2 }
+        engine.wordRangeAtResult = PdfTextRange(0, 2, 5)
+        engine.charIndexAtDelayMillis = 100
+
+        underTest.selectAll()
+        val afterSelectAll = underTest.state.value.textSelection
+        underTest.onTextLongPress(0, 1f, 1f)
+        underTest.selectAll()
+        advanceUntilIdle()
+
+        val selection = underTest.state.value.textSelection
+        assertThat(afterSelectAll).isNull()
+        assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 2))
+        assertThat(selection?.end).isEqualTo(PdfTextPosition(0, 4))
+    }
+
+    @Test
+    fun `test that copySelection emits the selected text and keeps the selection until it is copied`() =
+        runTest {
+            val engine = multiPageEngine().apply { textForRange = { "selected" } }
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+
+            underTest.copySelection()
+            advanceUntilIdle()
+
+            val state = underTest.state.value
+            assertThat(state.copyTextEvent).isEqualTo(triggered("selected"))
+            assertThat(state.textSelection).isNotNull()
+        }
+
+    @Test
+    fun `test that onTextCopied clears the selection when the copied selection is still shown`() =
+        runTest {
+            val engine = multiPageEngine().apply { textForRange = { "selected" } }
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            underTest.copySelection()
+            advanceUntilIdle()
+
+            underTest.onTextCopied()
+
+            assertThat(underTest.state.value.textSelection).isNull()
+        }
+
+    @Test
+    fun `test that onTextCopied keeps the selection when it changed after the copy`() = runTest {
         val engine = multiPageEngine().apply { textForRange = { "selected" } }
         initViewModelWithEngine(engine)
         selectWord(engine, PdfTextRange(0, 2, 5))
+        underTest.copySelection()
+        advanceUntilIdle()
+        moveHandle(engine, SelectionHandle.End, PdfTextPosition(0, 8))
+
+        underTest.onTextCopied()
+
+        assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(0, 8))
+    }
+
+    @Test
+    fun `test that copySelection emits the failure and keeps the selection when the text is too long`() =
+        runTest {
+            val engine = multiPageEngine().apply {
+                textForRange = { "x".repeat(PDF_MAX_COPY_TEXT_LENGTH / 2 + 1) }
+            }
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+            moveHandle(engine, SelectionHandle.End, PdfTextPosition(2, 4))
+
+            underTest.copySelection()
+            advanceUntilIdle()
+
+            val state = underTest.state.value
+            assertThat(state.copyTextFailedEvent).isEqualTo(triggered)
+            assertThat(state.copyTextEvent).isEqualTo(consumed())
+            assertThat(state.textSelection).isNotNull()
+        }
+
+    @Test
+    fun `test that copySelection stops reading pages when the text is too long`() = runTest {
+        val readPages = mutableListOf<Int>()
+        val engine = multiPageEngine().apply {
+            textForRange = { range ->
+                readPages += range.pageIndex
+                "x".repeat(PDF_MAX_COPY_TEXT_LENGTH / 2 + 1)
+            }
+        }
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+        moveHandle(engine, SelectionHandle.End, PdfTextPosition(2, 4))
 
         underTest.copySelection()
         advanceUntilIdle()
 
-        val state = underTest.state.value
-        assertThat(state.copyTextEvent).isEqualTo(triggered("selected"))
-        assertThat(state.textSelection).isNull()
+        assertThat(readPages).containsExactly(0, 1)
+    }
+
+    @Test
+    fun `test that onCopyTextFailedEventConsumed resets the event`() = runTest {
+        val engine = multiPageEngine().apply {
+            textForRange = { "x".repeat(PDF_MAX_COPY_TEXT_LENGTH + 1) }
+        }
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+        underTest.copySelection()
+        advanceUntilIdle()
+
+        underTest.onCopyTextFailedEventConsumed()
+
+        assertThat(underTest.state.value.copyTextFailedEvent).isEqualTo(consumed)
     }
 
     @Test
@@ -2176,7 +3049,7 @@ class PdfViewerViewModelTest {
         selectWord(engine, PdfTextRange(0, 2, 5))
         engine.charIndexAtForPage = { 7 }
 
-        underTest.onSelectionHandleMoved(SelectionHandle.End, 0, 1f, 1f)
+        underTest.onSelectionHandleMoved(SelectionHandle.End, null, 0, 1f, 1f)
         underTest.clearTextSelection()
         advanceUntilIdle()
 
@@ -2211,20 +3084,20 @@ class PdfViewerViewModelTest {
     }
 
     @Test
-    fun `test that a handle move sent before selectAllOnPage does not overwrite it`() = runTest {
+    fun `test that a handle move sent before selectAll does not overwrite it`() = runTest {
         val engine = multiPageEngine()
         initViewModelWithEngine(engine)
         selectWord(engine, PdfTextRange(0, 2, 5))
         engine.charIndexAtForPage = { 8 }
         engine.charIndexAtDelayMillis = 100
 
-        underTest.onSelectionHandleMoved(SelectionHandle.End, 0, 1f, 1f)
-        underTest.selectAllOnPage(1)
+        underTest.onSelectionHandleMoved(SelectionHandle.End, null, 0, 1f, 1f)
+        underTest.selectAll()
         advanceUntilIdle()
 
         val selection = underTest.state.value.textSelection
-        assertThat(selection?.start).isEqualTo(PdfTextPosition(1, 0))
-        assertThat(selection?.end).isEqualTo(PdfTextPosition(1, 9))
+        assertThat(selection?.start).isEqualTo(PdfTextPosition(0, 0))
+        assertThat(selection?.end).isEqualTo(PdfTextPosition(0, 9))
     }
 
     @Test
@@ -2237,7 +3110,7 @@ class PdfViewerViewModelTest {
         engine.wordRangeAtResult = PdfTextRange(2, 8, 9)
 
         underTest.onTextLongPress(2, 1f, 1f)
-        underTest.onSelectionHandleMoved(SelectionHandle.End, 0, 1f, 1f)
+        underTest.onSelectionHandleMoved(SelectionHandle.End, null, 0, 1f, 1f)
         advanceUntilIdle()
 
         val selection = underTest.state.value.textSelection
@@ -2252,12 +3125,12 @@ class PdfViewerViewModelTest {
         selectWord(engine, PdfTextRange(0, 2, 5))
 
         underTest.copySelection()
-        underTest.selectAllOnPage(1)
+        underTest.selectAll()
         advanceUntilIdle()
 
         val state = underTest.state.value
         assertThat(state.copyTextEvent).isEqualTo(triggered("selected"))
-        assertThat(state.textSelection?.start).isEqualTo(PdfTextPosition(1, 0))
+        assertThat(state.textSelection?.start).isEqualTo(PdfTextPosition(0, 0))
     }
 
     @ParameterizedTest(name = "flag enabled: {0}")

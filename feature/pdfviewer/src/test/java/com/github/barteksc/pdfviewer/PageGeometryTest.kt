@@ -17,6 +17,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -63,6 +64,65 @@ class PageGeometryTest {
             .isEqualTo(-1)
         assertThat(PDFView.pageAtViewPoint(horizontalFile(), 1010f, 300f, 0f, 0f, 1f, false))
             .isEqualTo(1)
+    }
+
+    @Test
+    fun `test that a view point in the spacing goes to the later or the earlier page as preferred`() {
+        val file = verticalFile()
+
+        assertThat(PDFView.nearestPageAtViewPoint(file, 300f, 1005f, 0f, 0f, 1f, true, true))
+            .isEqualTo(1)
+        assertThat(PDFView.nearestPageAtViewPoint(file, 300f, 1005f, 0f, 0f, 1f, true, false))
+            .isEqualTo(0)
+        assertThat(PDFView.nearestPageAtViewPoint(horizontalFile(), 1005f, 300f, 0f, 0f, 1f, false, true))
+            .isEqualTo(1)
+    }
+
+    @Test
+    fun `test that a view point beside a page or past the document ends goes to that page`() {
+        val file = verticalFile()
+
+        assertThat(PDFView.nearestPageAtViewPoint(file, 100f, 1100f, 0f, 0f, 1f, true, false))
+            .isEqualTo(1)
+        assertThat(PDFView.nearestPageAtViewPoint(file, 300f, -50f, 0f, 0f, 1f, true, false))
+            .isEqualTo(0)
+        assertThat(PDFView.nearestPageAtViewPoint(file, 300f, 3000f, 0f, 0f, 1f, true, true))
+            .isEqualTo(2)
+    }
+
+    @Test
+    fun `test that a view point outside every page maps to the nearest edge of its page`() {
+        val document = mock<PdfDocument>()
+        val core = pdfiumCore(document, listOf(Size(800, 1000), Size(400, 500)))
+        whenever(core.mapDeviceCoordsToPage(any(), any(), any(), any(), any(), any(), any(), any(), any()))
+            .thenReturn(mock())
+        val file = spy(PdfFile(core, document, FitPolicy.WIDTH, Size(800, 2000), null, true, 10))
+        doReturn(false).whenever(file).pageHasError(any())
+
+        val beside = PDFView.viewPointToNearestPage(file, 100f, 1100f, 0f, 0f, 1f, true, false)
+        val inSpacing = PDFView.viewPointToNearestPage(file, 300f, 1005f, 0f, 0f, 1f, true, true)
+
+        assertThat(beside?.page).isEqualTo(1)
+        assertThat(inSpacing?.page).isEqualTo(1)
+        verify(core).mapDeviceCoordsToPage(document, 1, 0, 0, 400, 500, 0, 1, 90)
+        verify(core).mapDeviceCoordsToPage(document, 1, 0, 0, 400, 500, 0, 100, 1)
+    }
+
+    @Test
+    fun `test that a view point outside every page maps to its page after scrolling and zooming`() {
+        val document = mock<PdfDocument>()
+        val core = pdfiumCore(document, listOf(Size(800, 1000), Size(400, 500)))
+        whenever(core.mapDeviceCoordsToPage(any(), any(), any(), any(), any(), any(), any(), any(), any()))
+            .thenReturn(mock())
+        val file = spy(PdfFile(core, document, FitPolicy.WIDTH, Size(800, 2000), null, true, 10))
+        doReturn(false).whenever(file).pageHasError(any())
+
+        // At zoom 2, page 1 starts at x 400 and y 2020 of the document; the view shows it from
+        // y 1000 and is moved 5 px to the right.
+        val beside = PDFView.viewPointToNearestPage(file, 100f, 1100f, 5f, -1000f, 2f, true, false)
+
+        assertThat(beside?.page).isEqualTo(1)
+        verify(core).mapDeviceCoordsToPage(document, 1, 0, 0, 800, 1000, 0, 1, 80)
     }
 
     @Test
@@ -209,6 +269,59 @@ class PageGeometryTest {
         underTest.onLongPress(mock())
 
         verify(listener, never()).onLongPress(any())
+    }
+
+    @Test
+    fun `test that scrollStripBy returns the distance moved and clamps at the end`() {
+        val pdfView = mock<PDFView>()
+        whenever(pdfView.scrollStripBy(any(), any())).thenCallRealMethod()
+        // The strip moves 50 px of the 80 px asked for, then stays at the document end.
+        whenever(pdfView.currentYOffset).thenReturn(-900f, -950f, -950f, -950f)
+
+        val moved = pdfView.scrollStripBy(0f, -80f)
+        val movedAtEnd = pdfView.scrollStripBy(0f, -80f)
+
+        assertThat(moved).isEqualTo(-50f)
+        assertThat(movedAtEnd).isEqualTo(0f)
+        verify(pdfView, times(2)).moveRelativeTo(0f, -80f)
+    }
+
+    @Test
+    fun `test that scrollStripBy loads the pages only after the strip moved a quarter of the view`() {
+        val pdfView = mock<PDFView>()
+        whenever(pdfView.scrollStripBy(any(), any())).thenCallRealMethod()
+        whenever(pdfView.height).thenReturn(800)
+        // Steps of 60 px from the offset of the last load: 60, 120, 180 and 240 px.
+        whenever(pdfView.currentYOffset)
+            .thenReturn(0f, -60f, -60f, -120f, -120f, -180f, -180f, -240f)
+
+        repeat(3) { pdfView.scrollStripBy(0f, -60f) }
+        verify(pdfView, never()).loadPageByOffset()
+        pdfView.scrollStripBy(0f, -60f)
+
+        verify(pdfView, times(1)).loadPageByOffset()
+    }
+
+    @Test
+    fun `test that isStripLoadDue is true when no pages loaded yet`() {
+        assertThat(PDFView.isStripLoadDue(Float.NaN, -10f, 800f)).isTrue()
+    }
+
+    @Test
+    fun `test that isStripLoadDue is true when the strip moved a quarter of the view in either direction`() {
+        assertThat(PDFView.isStripLoadDue(-1000f, -1199f, 800f)).isFalse()
+        assertThat(PDFView.isStripLoadDue(-1000f, -1200f, 800f)).isTrue()
+        assertThat(PDFView.isStripLoadDue(-1000f, -800f, 800f)).isTrue()
+    }
+
+    @Test
+    fun `test that pagesInView returns every page whose row is in the view`() {
+        val file = verticalFile()
+
+        assertThat(PDFView.pagesInView(file, 0f, 1f, 900f).toList()).isEqualTo(listOf(0, 0))
+        assertThat(PDFView.pagesInView(file, -500f, 1f, 900f).toList()).isEqualTo(listOf(0, 1))
+        assertThat(PDFView.pagesInView(file, -1100f, 1f, 900f).toList()).isEqualTo(listOf(1, 2))
+        assertThat(PDFView.pagesInView(file, -1500f, 2f, 900f).toList()).isEqualTo(listOf(0, 1))
     }
 
     private fun loadedPdfView(listener: OnLongPressListener): PDFView = mock<PDFView>().also {

@@ -72,9 +72,12 @@ import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextPosition
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfTextSelection
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerError
 import mega.privacy.android.feature.pdfviewer.presentation.model.PdfViewerSource
+import mega.privacy.android.feature.pdfviewer.presentation.model.SelectionDragAnchor
 import mega.privacy.android.feature.pdfviewer.presentation.model.SelectionHandle
 import mega.privacy.android.feature.pdfviewer.presentation.model.pageRangesOf
 import mega.privacy.android.feature.pdfviewer.presentation.model.selectionAnchors
+import mega.privacy.android.feature.pdfviewer.presentation.model.snapToLine
+import mega.privacy.android.feature.pdfviewer.presentation.model.textLinesOf
 import mega.privacy.android.feature.pdfviewer.search.PdfSearchEngine
 import mega.privacy.android.feature.pdfviewer.search.PdfSearchEngineFactory
 import mega.privacy.android.feature.pdfviewer.search.PdfTextRange
@@ -162,7 +165,13 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     // Conflated so that only the latest point waits while one hit-test runs.
     private val handleMoves = Channel<HandleMove>(Channel.CONFLATED)
 
+    // The number of handle moves sent, so that a move is pending until the latest one is applied.
+    private var sentHandleMoves = 0
+
     private var copyJob: Job? = null
+
+    // The selection whose text the screen writes to the clipboard.
+    private var copiedSelection: PdfTextSelection? = null
 
     init {
         loadFileExplorerFeatureFlag()
@@ -622,71 +631,97 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     }
 
     /**
-     * Moves one end of the selection to the character at a point in PDF coordinates, on any page.
-     * The handles never cross, so the selection keeps at least one character.
+     * Moves the end of the selection that [handle] holds to the character at a point in PDF
+     * coordinates, on any page; a point on no character snaps to the text of its page. The caret
+     * of [anchor] stays still, so that a move sent before a swap reached the screen keeps it. When
+     * the point passes it, the handles swap.
      */
     fun onSelectionHandleMoved(
         handle: SelectionHandle,
+        anchor: SelectionDragAnchor?,
         pageIndex: Int,
         pdfX: Float,
         pdfY: Float,
     ) {
         if (_state.value.textSelection == null) return
-        handleMoves.trySend(HandleMove(handle, pageIndex, pdfX, pdfY, selectionVersion))
+        val sequence = ++sentHandleMoves
+        handleMoves.trySend(
+            HandleMove(handle, anchor, pageIndex, pdfX, pdfY, selectionVersion, sequence)
+        )
+        if (!_state.value.isTextSelectionMovePending) {
+            _state.update { it.copy(isTextSelectionMovePending = true) }
+        }
     }
 
     /**
-     * Replaces the selection with all text of [pageIndex]. Does nothing when the page has no text.
+     * Extends the selection to all text of the pages that it touches. Does nothing when there is
+     * no selection or the selection already covers those pages.
      */
-    fun selectAllOnPage(pageIndex: Int) {
+    fun selectAll() {
+        val current = _state.value.textSelection?.takeUnless { it.coversWholePages } ?: return
         val version = ++selectionVersion
         viewModelScope.launch {
             val selection = withEngine { engine ->
-                if (!engine.canCopyText()) return@withEngine null
-                val page = engine.pageRange(pageIndex) ?: return@withEngine null
-                buildSelection(
-                    engine = engine,
-                    start = PdfTextPosition(pageIndex, page.start),
-                    end = PdfTextPosition(pageIndex, page.endExclusive - 1),
-                )
+                buildSelection(engine, current.pagesStart, current.pagesEnd)
             } ?: return@launch
             commitSelection(version, selection)
         }
     }
 
     /**
-     * Emits the selected text as [PdfViewerState.copyTextEvent] and clears the selection.
-     * The screen writes the clipboard, so that this ViewModel has no Android clipboard dependency.
+     * Emits the selected text as [PdfViewerState.copyTextEvent]. The screen writes the clipboard,
+     * so that this ViewModel has no Android clipboard dependency, and calls [onTextCopied] when the
+     * write succeeds. A text longer than [PDF_MAX_COPY_TEXT_LENGTH] emits
+     * [PdfViewerState.copyTextFailedEvent] instead, and the selection stays.
      */
     fun copySelection() {
         val selection = _state.value.textSelection ?: return
-        val version = selectionVersion
         copyJob?.cancel()
         copyJob = viewModelScope.launch {
+            var isTooLong = false
             val text = withEngine { engine ->
-                pageRangesOf(selection.start, selection.end) { cachedPageRange(engine, it) }
-                    .map { range ->
-                        currentCoroutineContext().ensureActive()
-                        engine.text(range)
+                val selectedText = StringBuilder()
+                val ranges = pageRangesOf(selection.start, selection.end) {
+                    cachedPageRange(engine, it)
+                }
+                for (range in ranges) {
+                    currentCoroutineContext().ensureActive()
+                    val pageText = engine.text(range).takeIf { it.isNotEmpty() } ?: continue
+                    if (selectedText.isNotEmpty()) selectedText.append('\n')
+                    selectedText.append(pageText)
+                    if (selectedText.length > PDF_MAX_COPY_TEXT_LENGTH) {
+                        isTooLong = true
+                        return@withEngine null
                     }
-                    .filter { it.isNotEmpty() }
-                    .joinToString("\n")
+                }
+                selectedText.toString()
+            }
+            if (isTooLong) {
+                _state.update { it.copy(copyTextFailedEvent = triggered) }
+                return@launch
             }
             if (text.isNullOrEmpty()) return@launch
-            // A selection that the user made while the text was read stays.
-            val isUnchanged = version == selectionVersion
-            if (isUnchanged) selectionVersion++
-            _state.update {
-                it.copy(
-                    copyTextEvent = triggered(text),
-                    textSelection = if (isUnchanged) null else it.textSelection,
-                )
-            }
+            copiedSelection = selection
+            _state.update { it.copy(copyTextEvent = triggered(text)) }
         }
     }
 
     fun onCopyTextEventConsumed() {
         _state.update { it.copy(copyTextEvent = consumed()) }
+    }
+
+    /**
+     * Clears the selection after its text is on the clipboard. A selection that the user changed
+     * while the text was read or written stays.
+     */
+    fun onTextCopied() {
+        val copied = copiedSelection ?: return
+        copiedSelection = null
+        if (_state.value.textSelection === copied) clearTextSelection()
+    }
+
+    fun onCopyTextFailedEventConsumed() {
+        _state.update { it.copy(copyTextFailedEvent = consumed) }
     }
 
     fun clearTextSelection() {
@@ -707,6 +742,9 @@ internal class PdfViewerViewModel @AssistedInject constructor(
                     if (it is CancellationException) throw it
                     Timber.e(it, "Failed to move the text selection handle")
                 }
+                if (move.sequence == sentHandleMoves) {
+                    _state.update { it.copy(isTextSelectionMovePending = false) }
+                }
             }
         }
     }
@@ -715,13 +753,15 @@ internal class PdfViewerViewModel @AssistedInject constructor(
         if (move.version != selectionVersion) return
         val current = _state.value.textSelection ?: return
         val selection = withEngine { engine ->
-            val charIndex = engine.charIndexAt(move.pageIndex, move.pdfX, move.pdfY)
+            val caret = engine.charIndexAt(move.pageIndex, move.pdfX, move.pdfY)
+                ?.let { HandleCaret(PdfTextPosition(move.pageIndex, it)) }
+                ?: snappedCaret(engine, move)
                 ?: return@withEngine null
-            val position = PdfTextPosition(move.pageIndex, charIndex)
-            val (start, end) = when (move.handle) {
-                SelectionHandle.Start -> minOf(position, current.end) to current.end
-                SelectionHandle.End -> current.start to maxOf(position, current.start)
-            }
+            val anchor = anchorCaret(engine, move.anchor, current)
+                ?: anchorCaret(engine, roleAnchor(move.handle, current), current)
+                ?: return@withEngine null
+            val isEndHeld = move.handle == SelectionHandle.End
+            val (start, end) = caret.selectionWith(anchor, isEndHeld)
             if (start == current.start && end == current.end) return@withEngine null
             buildSelection(engine, start, end)
         } ?: return
@@ -761,7 +801,200 @@ internal class PdfViewerViewModel @AssistedInject constructor(
             startPageRects = pageRects[start.pageIndex].orEmpty(),
             endPageRects = pageRects[end.pageIndex].orEmpty(),
         ) ?: return null
-        return PdfTextSelection(start, end, pageRects, startAnchor, endAnchor)
+        val (pagesStart, pagesEnd) = pagesBounds(engine, start, end)
+        return PdfTextSelection(start, end, pageRects, startAnchor, endAnchor, pagesStart, pagesEnd)
+    }
+
+    /**
+     * The first and last characters of the text of the pages from [start] to [end]. When a page at
+     * either end has no text, the nearest page with text between them is used. The bounds never
+     * fall inside the selection, so that Select all never makes it smaller.
+     */
+    private suspend fun pagesBounds(
+        engine: PdfSearchEngine,
+        start: PdfTextPosition,
+        end: PdfTextPosition,
+    ): Pair<PdfTextPosition, PdfTextPosition> {
+        val pages = start.pageIndex..end.pageIndex
+        val first = pages.firstNotNullOfOrNull { cachedPageRange(engine, it) }
+        val last = pages.reversed().firstNotNullOfOrNull { cachedPageRange(engine, it) }
+        val pagesStart = first?.let { minOf(start, it.position(it.start)) } ?: start
+        val pagesEnd = last?.let { maxOf(end, it.position(it.endExclusive - 1)) } ?: end
+        return pagesStart to pagesEnd
+    }
+
+    /**
+     * The caret for a handle point on no character, so that the finger still moves the handle in
+     * a margin. The point moves onto the text line beside it ([snapToLine]). Past the first line
+     * of the column the start follows the finger on it and the end goes before it; past the last
+     * line, the reverse. Beyond either end of a line, the caret is at that end.
+     */
+    private suspend fun snappedCaret(engine: PdfSearchEngine, move: HandleMove): HandleCaret? {
+        val page = cachedPageRange(engine, move.pageIndex) ?: return null
+        val lines = cachedTextLines(engine, page)
+        val snap = snapToLine(lines, move.pdfX, move.pdfY) ?: return null
+        val line = lines[snap.line]
+        // The characters at the two ends of the line; the lower index is its start.
+        suspend fun lineEnd(atLow: Boolean) =
+            charIndexNear(engine, page, snap.x, snap.y, line, snap.isHorizontal, atLow)
+
+        suspend fun beforeLine(start: Int) = HandleCaret(
+            asStart = page.position(start),
+            asEnd = before(engine, page, start),
+            atPoint = page.position(start),
+        )
+
+        suspend fun afterLine(end: Int) = HandleCaret(
+            asStart = after(engine, page, end),
+            asEnd = page.position(end),
+            atPoint = page.position(end),
+        )
+
+        suspend fun underPoint() = charIndexAtOrNear(engine, page, snap.x, snap.y)
+            ?.let { HandleCaret(page.position(it)) }
+        return when {
+            snap.isBeforeText -> {
+                val start = listOfNotNull(lineEnd(atLow = true), lineEnd(atLow = false)).minOrNull()
+                    ?: return null
+                // The start follows the finger on the first line, as the end does on the last.
+                val atPoint = underPoint()?.atPoint ?: return null
+                HandleCaret(
+                    asStart = atPoint,
+                    asEnd = before(engine, page, start),
+                    atPoint = atPoint,
+                )
+            }
+
+            snap.isPastText -> {
+                val end = listOfNotNull(lineEnd(atLow = true), lineEnd(atLow = false)).maxOrNull()
+                    ?: return null
+                val atPoint = underPoint()?.atPoint ?: return null
+                HandleCaret(asStart = after(engine, page, end), asEnd = atPoint, atPoint = atPoint)
+            }
+
+            snap.along != 0f -> {
+                val lowEnd = lineEnd(atLow = true)
+                val highEnd = lineEnd(atLow = false)
+                val end = (if (snap.along < 0f) lowEnd else highEnd) ?: return null
+                // A line of one character has no direction, so its low end is taken as its start.
+                val isLineStart = if (lowEnd != null && highEnd != null && lowEnd != highEnd) {
+                    end == minOf(lowEnd, highEnd)
+                } else {
+                    snap.along < 0f
+                }
+                if (isLineStart) beforeLine(end) else afterLine(end)
+            }
+
+            else -> underPoint()
+        }
+    }
+
+    private fun roleAnchor(handle: SelectionHandle, current: PdfTextSelection) =
+        if (handle == SelectionHandle.End) {
+            SelectionDragAnchor(current.start, isStart = true)
+        } else {
+            SelectionDragAnchor(current.end, isStart = false)
+        }
+
+    /**
+     * The caret of [anchor] between two characters, or null when it is no longer an end of the
+     * [current] selection, for example after the selection was replaced during the drag.
+     */
+    private suspend fun anchorCaret(
+        engine: PdfSearchEngine,
+        anchor: SelectionDragAnchor?,
+        current: PdfTextSelection,
+    ): AnchorCaret? {
+        anchor ?: return null
+        val caret = if (anchor.isStart) {
+            AnchorCaret(before = charBefore(engine, anchor.position), after = anchor.position)
+        } else {
+            AnchorCaret(before = anchor.position, after = charAfter(engine, anchor.position))
+        }
+        val isBoundary = current.start == caret.after || current.end == caret.before
+        return caret.takeIf { isBoundary }
+    }
+
+    /** The character before [position], past pages without text; null at the document start. */
+    private suspend fun charBefore(
+        engine: PdfSearchEngine,
+        position: PdfTextPosition,
+    ): PdfTextPosition? {
+        val page = cachedPageRange(engine, position.pageIndex) ?: return null
+        if (position.charIndex > page.start) return page.position(position.charIndex - 1)
+        for (pageIndex in position.pageIndex - 1 downTo 0) {
+            cachedPageRange(engine, pageIndex)?.let { return it.position(it.endExclusive - 1) }
+        }
+        return null
+    }
+
+    /** The character after [position], past pages without text; null at the document end. */
+    private suspend fun charAfter(
+        engine: PdfSearchEngine,
+        position: PdfTextPosition,
+    ): PdfTextPosition? {
+        val page = cachedPageRange(engine, position.pageIndex) ?: return null
+        if (position.charIndex < page.endExclusive - 1) return page.position(position.charIndex + 1)
+        for (pageIndex in position.pageIndex + 1 until _state.value.totalPages) {
+            cachedPageRange(engine, pageIndex)?.let { return it.position(it.start) }
+        }
+        return null
+    }
+
+    /** The character at the low or high end of [line] on its axis, at the band of ([x], [y]). */
+    private suspend fun charIndexNear(
+        engine: PdfSearchEngine,
+        page: PdfTextRange,
+        x: Float,
+        y: Float,
+        line: RectF,
+        isHorizontal: Boolean,
+        atLow: Boolean,
+    ): Int? {
+        val (endX, endY) = when {
+            isHorizontal && atLow -> minOf(line.left, line.right) + LINE_END_INSET to y
+            isHorizontal -> maxOf(line.left, line.right) - LINE_END_INSET to y
+            atLow -> x to minOf(line.top, line.bottom) + LINE_END_INSET
+            else -> x to maxOf(line.top, line.bottom) - LINE_END_INSET
+        }
+        return charIndexAtOrNear(engine, page, endX, endY)
+    }
+
+    private suspend fun charIndexAtOrNear(
+        engine: PdfSearchEngine,
+        page: PdfTextRange,
+        x: Float,
+        y: Float,
+    ): Int? = engine.charIndexAt(page.pageIndex, x, y)
+        ?: engine.nearestCharIndex(page.pageIndex, x, y)
+
+    private suspend fun cachedTextLines(engine: PdfSearchEngine, page: PdfTextRange): List<RectF> =
+        selectionCacheFor(engine).textLines.getOrPut(page.pageIndex) {
+            textLinesOf(engine.rects(page))
+        }
+
+    private fun PdfTextRange.position(charIndex: Int) = PdfTextPosition(pageIndex, charIndex)
+
+    /** The character before [charIndex], which is the last one of the page before at its start. */
+    private suspend fun before(
+        engine: PdfSearchEngine,
+        page: PdfTextRange,
+        charIndex: Int,
+    ): PdfTextPosition {
+        if (charIndex > page.start) return page.position(charIndex - 1)
+        val previous = page.pageIndex.takeIf { it > 0 }?.let { cachedPageRange(engine, it - 1) }
+        return previous?.position(previous.endExclusive - 1) ?: page.position(charIndex)
+    }
+
+    /** The character after [charIndex], which is the first one of the next page at its end. */
+    private suspend fun after(
+        engine: PdfSearchEngine,
+        page: PdfTextRange,
+        charIndex: Int,
+    ): PdfTextPosition {
+        if (charIndex < page.endExclusive - 1) return page.position(charIndex + 1)
+        val next = cachedPageRange(engine, page.pageIndex + 1)
+        return next?.position(next.start) ?: page.position(charIndex)
     }
 
     private suspend fun cachedPageRange(engine: PdfSearchEngine, pageIndex: Int): PdfTextRange? {
@@ -1123,18 +1356,59 @@ internal class PdfViewerViewModel @AssistedInject constructor(
         val publicLinkUrl: String? = null,
     )
 
+    /**
+     * Where a handle point selects to: [asStart] when the handle holds the start, [asEnd] when it
+     * holds the end. They differ for a caret between characters, for example before a line.
+     * [atPoint] is the character nearest to the finger.
+     */
+    private data class HandleCaret(
+        val asStart: PdfTextPosition,
+        val asEnd: PdfTextPosition,
+        val atPoint: PdfTextPosition,
+    ) {
+        constructor(position: PdfTextPosition) : this(position, position, position)
+
+        /**
+         * The ordered selection between [anchor] and this caret: after the anchor it ends here, and
+         * before it, where the handles have swapped, it starts here. A caret at the anchor takes
+         * the character under the finger, so the selection is never empty. [isEndHeld] decides
+         * for a caret that is on both sides, which only a page in reverse content order can give.
+         */
+        fun selectionWith(
+            anchor: AnchorCaret,
+            isEndHeld: Boolean,
+        ): Pair<PdfTextPosition, PdfTextPosition> {
+            val after = anchor.after
+            val before = anchor.before
+            val isBefore = before != null && asStart <= before
+            return when {
+                after != null && asEnd >= after && (!isBefore || isEndHeld) -> after to asEnd
+                before != null && asStart <= before -> asStart to before
+                after != null && atPoint >= after -> after to atPoint
+                before != null && atPoint <= before -> atPoint to before
+                else -> atPoint to atPoint
+            }
+        }
+    }
+
+    /** A caret between the characters [before] and [after]; null past a document end. */
+    private data class AnchorCaret(val before: PdfTextPosition?, val after: PdfTextPosition?)
+
     private data class HandleMove(
         val handle: SelectionHandle,
+        val anchor: SelectionDragAnchor?,
         val pageIndex: Int,
         val pdfX: Float,
         val pdfY: Float,
         val version: Int,
+        val sequence: Int,
     )
 
     // Values that depend only on the document of one engine. The rects of the last built
     // selection are kept so that a handle drag recomputes only the pages whose range changed.
     private class SelectionCache(val engine: PdfSearchEngine) {
         val pageRanges = mutableMapOf<Int, PdfTextRange?>()
+        val textLines = mutableMapOf<Int, List<RectF>>()
         var rectsByRange: Map<PdfTextRange, List<RectF>> = emptyMap()
     }
 
@@ -1144,6 +1418,8 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     }
 
     private companion object {
+        // PDF points inside a line end, so that the hit-test lands on its last character.
+        const val LINE_END_INSET = 0.5f
         // A remote PDF is kept as one contiguous byte array; the other half of the heap is left
         // for the rest of the app, so the limit itself can always be allocated.
         const val REMOTE_PDF_HEAP_FRACTION = 2
@@ -1158,3 +1434,9 @@ internal class PdfViewerViewModel @AssistedInject constructor(
         const val INVALID_NODE_HANDLE = -1L
     }
 }
+
+/**
+ * The longest text, in UTF-16 values, that a copy writes to the clipboard. At 2 bytes a value it
+ * stays below the 1 MB Binder transaction limit, above which the clipboard write fails.
+ */
+internal const val PDF_MAX_COPY_TEXT_LENGTH = 200_000

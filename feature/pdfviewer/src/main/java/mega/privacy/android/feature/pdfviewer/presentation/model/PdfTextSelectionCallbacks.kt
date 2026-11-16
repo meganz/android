@@ -8,12 +8,15 @@ internal data class PdfTextSelectionCallbacks(
     val onTextLongPress: (pageIndex: Int, pdfX: Float, pdfY: Float) -> Unit = { _, _, _ -> },
     val onSelectionHandleMoved: (
         handle: SelectionHandle,
+        anchor: SelectionDragAnchor?,
         pageIndex: Int,
         pdfX: Float,
         pdfY: Float,
-    ) -> Unit = { _, _, _, _ -> },
+    ) -> Unit = { _, _, _, _, _ -> },
     val onSelectionCleared: () -> Unit = {},
     val onCopyRequested: () -> Unit = {},
-    val onSelectAllRequested: (pageIndex: Int) -> Unit = {},
+    val onSelectAllRequested: () -> Unit = {},
     val onCopyTextEventConsumed: () -> Unit = {},
+    val onTextCopied: () -> Unit = {},
+    val onCopyTextFailedEventConsumed: () -> Unit = {},
 )

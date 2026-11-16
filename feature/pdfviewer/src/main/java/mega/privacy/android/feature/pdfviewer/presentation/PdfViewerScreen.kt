@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalView
@@ -45,6 +48,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import de.palm.composestateevents.EventEffect
+import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.StateEventWithContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -217,6 +221,11 @@ internal fun PdfViewerScreen(
 
     val isDocumentReady = !uiState.isLoading && uiState.error == null
 
+    val isSearchResultsBarShown = searchState.isSearchActive && searchState.hasResults
+    val density = LocalDensity.current
+    var measuredResultsBarHeight by remember { mutableStateOf(0.dp) }
+    val searchResultsBarHeight = if (isSearchResultsBarShown) measuredResultsBarHeight else 0.dp
+
     val showFloatingToolbar = isDocumentReady
             && !uiState.isExternalFile
             && !uiState.isFromZip
@@ -305,7 +314,10 @@ internal fun PdfViewerScreen(
                 // Inside the scaffold content, because the scaffold provides the snackbar host.
                 CopyTextEventEffect(
                     event = uiState.copyTextEvent,
+                    failedEvent = uiState.copyTextFailedEvent,
                     onConsumed = textSelectionCallbacks.onCopyTextEventConsumed,
+                    onFailedConsumed = textSelectionCallbacks.onCopyTextFailedEventConsumed,
+                    onCopied = textSelectionCallbacks.onTextCopied,
                 )
 
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -361,6 +373,7 @@ internal fun PdfViewerScreen(
                                 scrubProgress = scrubProgress,
                                 isScrubPressed = isScrubPressed,
                                 textSelection = uiState.textSelection,
+                                isTextSelectionMovePending = uiState.isTextSelectionMovePending,
                                 textSelectionCallbacks = textSelectionCallbacks,
                                 onPageChanged = onPageChanged,
                                 onLoadComplete = onLoadComplete,
@@ -380,6 +393,12 @@ internal fun PdfViewerScreen(
                                     }
                                 },
                                 modifier = Modifier.fillMaxSize(),
+                                contentPadding = innerPadding,
+                                toolbarPadding = PaddingValues(
+                                    top = innerPadding.calculateTopPadding(),
+                                    bottom = innerPadding.calculateBottomPadding() +
+                                            searchResultsBarHeight,
+                                ),
                             )
                         }
                     }
@@ -424,7 +443,7 @@ internal fun PdfViewerScreen(
                     }
 
                     // Floating search results bar (bottom-center)
-                    if (searchState.isSearchActive && searchState.hasResults) {
+                    if (isSearchResultsBarShown) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -434,7 +453,11 @@ internal fun PdfViewerScreen(
                                 label = uiState.searchState.label,
                                 onPrev = onNavigateToPreviousMatch,
                                 onNext = onNavigateToNextMatch,
-                                modifier = Modifier.align(Alignment.BottomCenter),
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .onSizeChanged {
+                                        measuredResultsBarHeight = with(density) { it.height.toDp() }
+                                    },
                             )
                         }
                     }
@@ -499,18 +522,27 @@ private fun PdfViewerScreenErrorPreview() {
 }
 
 /**
- * Writes the copied text to the clipboard. Android 13 and later confirm a copy with their own
- * clipboard preview, so the snackbar shows only on older versions.
+ * Writes the copied text to the clipboard and reports it with [onCopied]. Android 13 and later
+ * confirm a copy with their own clipboard preview, so the snackbar shows only on older versions.
+ * A failed write, or [failedEvent], shows an error, and the selection stays.
  */
 @Composable
 private fun CopyTextEventEffect(
     event: StateEventWithContent<String>,
+    failedEvent: StateEvent,
     onConsumed: () -> Unit,
+    onFailedConsumed: () -> Unit,
+    onCopied: () -> Unit,
 ) {
     val clipboard = LocalClipboard.current
     val snackbarHostState = LocalSnackBarHostState.current
     val coroutineScope = rememberCoroutineScope()
     val copiedMessage = stringResource(sharedR.string.pdf_viewer_text_copied_snackbar)
+    val errorMessage = stringResource(sharedR.string.general_text_error)
+    // Its own scope, so that consuming the event does not cancel the snackbar.
+    val showSnackbar = { message: String ->
+        coroutineScope.launch { snackbarHostState?.showSnackbar(message) }
+    }
     EventEffect(event = event, onConsumed = onConsumed) { text ->
         // A very large selection can exceed the Binder transaction limit of the clipboard.
         val isCopied = runCatching {
@@ -519,10 +551,14 @@ private fun CopyTextEventEffect(
             if (it is CancellationException) throw it
             Timber.e(it, "Failed to copy the selected PDF text")
         }.isSuccess
-        if (isCopied && Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-            // Its own scope, so that consuming the event does not cancel the snackbar.
-            coroutineScope.launch { snackbarHostState?.showSnackbar(copiedMessage) }
+        when {
+            !isCopied -> showSnackbar(errorMessage)
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2 -> showSnackbar(copiedMessage)
         }
+        if (isCopied) onCopied()
+    }
+    EventEffect(event = failedEvent, onConsumed = onFailedConsumed) {
+        showSnackbar(errorMessage)
     }
 }
 

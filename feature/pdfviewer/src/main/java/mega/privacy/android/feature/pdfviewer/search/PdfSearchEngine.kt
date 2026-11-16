@@ -74,6 +74,12 @@ internal interface PdfSearchEngine : AutoCloseable {
     suspend fun charIndexAt(pageIndex: Int, pdfX: Float, pdfY: Float): Int?
 
     /**
+     * Returns the index of the character nearest to a point in PDF coordinates, at any distance
+     * on the page, or null when the page has no text.
+     */
+    suspend fun nearestCharIndex(pageIndex: Int, pdfX: Float, pdfY: Float): Int?
+
+    /**
      * Returns the word that contains [charIndex]. Returns only that character when it is
      * whitespace or punctuation, and null when the page has no such character.
      */

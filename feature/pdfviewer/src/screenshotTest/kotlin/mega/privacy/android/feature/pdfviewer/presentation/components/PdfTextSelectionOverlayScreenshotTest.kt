@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -114,15 +115,24 @@ class PdfTextSelectionOverlayScreenshotTest {
                     pageRects = mapOf(0 to listOf(RectF())),
                     startAnchor = PointF(),
                     endAnchor = PointF(),
+                    pagesStart = PdfTextPosition(0, 0),
+                    pagesEnd = PdfTextPosition(0, 55),
                 ),
                 geometry = {
                     PdfSelectionGeometry(start = start.takeIf { showStartHandle }, end = end)
                 },
                 toolbarBounds = { null },
                 scrollTicks = { 0 },
-                onHandleMoved = { _, _ -> },
+                onHandleMoved = { _, _, _ -> },
                 onCopyRequested = {},
                 onSelectAllRequested = {},
+                autoScroller = remember {
+                    object : SelectionAutoScroller {
+                        override fun onStart() = Unit
+                        override fun scrollBy(dy: Float) = 0f
+                        override fun onStop() = Unit
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }

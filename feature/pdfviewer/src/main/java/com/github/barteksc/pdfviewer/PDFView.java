@@ -103,6 +103,9 @@ public class PDFView extends RelativeLayout {
     public static final float DEFAULT_MID_SCALE = 1.75f;
     public static final float DEFAULT_MIN_SCALE = 1.0f;
 
+    /** Part of the view length that a scroll by {@link #scrollStripBy} moves before it loads pages. */
+    static final float STRIP_LOAD_VIEW_FRACTION = 0.25f;
+
     private float minZoom = DEFAULT_MIN_SCALE;
     private float midZoom = DEFAULT_MID_SCALE;
     private float maxZoom = DEFAULT_MAX_SCALE;
@@ -239,6 +242,9 @@ public class PDFView extends RelativeLayout {
 
     /** pages numbers used when calling onDrawAllListener */
     private List<Integer> onDrawPagesNums = new ArrayList<>(10);
+
+    /** Strip offset along the scroll axis at the last {@link #loadPages()}. */
+    private float loadedStripOffset = Float.NaN;
     private Handler handler = new Handler(Looper.getMainLooper());
 
     /** Construct the initial view */
@@ -630,6 +636,18 @@ public class PDFView extends RelativeLayout {
             }
         }
 
+        // A page that is open shows the listener drawing before its parts render, for example
+        // a highlight on a page that only has a thumbnail during a fast scroll.
+        if (callbacks.getOnDrawAll() != null) {
+            int[] pages = pagesInView(pdfFile, swipeVertical ? currentYOffset : currentXOffset, zoom,
+                    swipeVertical ? getHeight() : getWidth());
+            for (int page = pages[0]; page <= pages[1]; page++) {
+                if (!pdfFile.pageHasError(page) && !onDrawPagesNums.contains(page)) {
+                    onDrawPagesNums.add(page);
+                }
+            }
+        }
+
         // Dividers go after page parts (so they sit on top of the background gap)
         // but before per-page onDrawAll listeners, which draw in page-local coords.
         drawDividers(canvas);
@@ -786,6 +804,7 @@ public class PDFView extends RelativeLayout {
         // Cancel all current tasks
         renderingHandler.removeMessages(RenderingHandler.MSG_RENDER_TASK);
         cacheManager.makeANewSet();
+        loadedStripOffset = swipeVertical ? currentYOffset : currentXOffset;
 
         pagesLoader.loadPages();
         redraw();
@@ -951,7 +970,7 @@ public class PDFView extends RelativeLayout {
         redraw();
     }
 
-    void loadPageByOffset() {
+    public void loadPageByOffset() {
         // Ensure that pdfFile is not null before continuing any operation
         if (pdfFile == null || pdfFile.getPagesCount() == 0) {
             return;
@@ -984,6 +1003,44 @@ public class PDFView extends RelativeLayout {
      */
     public void moveRelativeTo(float dx, float dy) {
         moveTo(currentXOffset + dx, currentYOffset + dy);
+    }
+
+    /**
+     * Move relatively to the current position like a drag, and load the pages that come into view.
+     * The pages load again only after the strip moved a part of the view, because every load
+     * cancels the render tasks in the queue, and a load on every frame renders nothing.
+     *
+     * @return The Y distance moved after clamping at the document ends, 0 when nothing moved
+     */
+    public float scrollStripBy(float dx, float dy) {
+        float before = getCurrentYOffset();
+        moveRelativeTo(dx, dy);
+        float after = getCurrentYOffset();
+        if (isStripLoadDue(loadedStripOffset, after, getHeight())) {
+            loadedStripOffset = after;
+            loadPageByOffset();
+        }
+        return after - before;
+    }
+
+    /**
+     * Whether the strip moved far enough from {@code loadedOffset} to load the pages again: by
+     * {@link #STRIP_LOAD_VIEW_FRACTION} of {@code viewLength}, or always when nothing loaded yet.
+     */
+    static boolean isStripLoadDue(float loadedOffset, float offset, float viewLength) {
+        return Float.isNaN(loadedOffset)
+                || Math.abs(offset - loadedOffset) >= viewLength * STRIP_LOAD_VIEW_FRACTION;
+    }
+
+    /**
+     * Returns the first and the last page whose row is in a view of {@code viewLength} at the
+     * strip {@code offset} along the scroll axis. A page that only touches an edge can be included.
+     */
+    static int[] pagesInView(PdfFile file, float offset, float zoom, float viewLength) {
+        return new int[]{
+                file.getPageAtOffset(-offset, zoom),
+                file.getPageAtOffset(-offset + viewLength, zoom),
+        };
     }
 
     /**
@@ -1087,6 +1144,22 @@ public class PDFView extends RelativeLayout {
     }
 
     /**
+     * Maps a point in view coordinates to the nearest page, in PDF coordinates: a point outside
+     * every page moves to the nearest edge of the page beside it. In the spacing between two pages
+     * it goes to the later page when {@code preferLaterPage} is true, else to the earlier one.
+     *
+     * @return null when there is no document or the page is not open yet
+     */
+    @Nullable
+    public PagePoint mapViewToNearestPage(float viewX, float viewY, boolean preferLaterPage) {
+        if (recycled || pdfFile == null) {
+            return null;
+        }
+        return viewPointToNearestPage(pdfFile, viewX, viewY, currentXOffset, currentYOffset, zoom,
+                swipeVertical, preferLaterPage);
+    }
+
+    /**
      * Maps a rectangle in PDF coordinates of {@code page} to view coordinates at the current
      * scroll and zoom.
      *
@@ -1114,6 +1187,47 @@ public class PDFView extends RelativeLayout {
                 (int) (size.getWidth() * zoom), (int) (size.getHeight() * zoom),
                 Math.round(localX), Math.round(localY));
         return point == null ? null : new PagePoint(page, point.x, point.y);
+    }
+
+    @Nullable
+    static PagePoint viewPointToNearestPage(PdfFile file, float viewX, float viewY, float xOffset,
+                                            float yOffset, float zoom, boolean swipeVertical,
+                                            boolean preferLaterPage) {
+        if (file.getPagesCount() == 0) {
+            return null;
+        }
+        int page = nearestPageAtViewPoint(file, viewX, viewY, xOffset, yOffset, zoom, swipeVertical,
+                preferLaterPage);
+        SizeF size = file.getPageSize(page);
+        float left = xOffset + pageOriginX(file, page, zoom, swipeVertical);
+        float top = yOffset + pageOriginY(file, page, zoom, swipeVertical);
+        // Inside the edges, because the page bounds exclude the far edges and a point on a near
+        // edge can round to just outside the page.
+        float x = Math.max(left + 0.5f, Math.min(viewX, left + size.getWidth() * zoom - 1));
+        float y = Math.max(top + 0.5f, Math.min(viewY, top + size.getHeight() * zoom - 1));
+        return viewPointToPage(file, x, y, xOffset, yOffset, zoom, swipeVertical);
+    }
+
+    /**
+     * Returns the page whose row contains a view point along the scroll axis, or the page before or
+     * after the spacing that contains it, as {@code preferLaterPage} says.
+     */
+    static int nearestPageAtViewPoint(PdfFile file, float viewX, float viewY, float xOffset,
+                                      float yOffset, float zoom, boolean swipeVertical,
+                                      boolean preferLaterPage) {
+        float offset = swipeVertical ? viewY - yOffset : viewX - xOffset;
+        int count = file.getPagesCount();
+        int page = Math.max(0, Math.min(file.getPageAtOffset(offset, zoom), count - 1));
+        while (page > 0 && offset < file.getPageOffset(page, zoom)) {
+            page--;
+        }
+        while (page + 1 < count && offset >= file.getPageOffset(page + 1, zoom)) {
+            page++;
+        }
+        SizeF size = file.getPageSize(page);
+        float length = (swipeVertical ? size.getHeight() : size.getWidth()) * zoom;
+        boolean isInSpacingAfter = offset >= file.getPageOffset(page, zoom) + length;
+        return isInSpacingAfter && preferLaterPage && page + 1 < count ? page + 1 : page;
     }
 
     /** Uses the same device size as mapRectToCanvas, so both directions round-trip. */
