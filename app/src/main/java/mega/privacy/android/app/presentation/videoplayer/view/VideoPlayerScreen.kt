@@ -397,6 +397,8 @@ internal fun VideoPlayerScreen(
 
     LaunchedEffect(uiState.items) {
         videoPlayerController?.updatePlayQueueOverflowMenuItems(uiState.items.size)
+        viewModel.unshuffleTooSmallQueue(uiState.items)
+        videoPlayerController?.updateShuffleAllowed(uiState.items.size, uiState.isShuffleEnabled)
     }
 
     LaunchedEffect(uiState.isFullscreen) {

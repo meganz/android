@@ -165,6 +165,10 @@ class VideoPlayerController(
     private var isShuffleFeatureEnabled = uiState.isShuffleFeatureEnabled
     private var playQueueInOverflowMenu = mutableStateOf(uiState.items.size > SINGLE_PLAYLIST_SIZE)
 
+    // Same size rule as the play queue: without a queue the user can open, shuffle has nothing
+    // to reorder, so the button is shown but not usable.
+    private var isShuffleAllowed = uiState.items.size > SINGLE_PLAYLIST_SIZE
+
     private enum class ScrollGestureType { None, Pan, Brightness, Volume }
 
     private var scrollGestureType = ScrollGestureType.None
@@ -379,13 +383,27 @@ class VideoPlayerController(
      * @param shuffleEnabled whether shuffle is currently on
      */
     internal fun updateShuffleToggleButtonUI(context: Context, shuffleEnabled: Boolean) {
+        shuffleToggleButton.isEnabled = isShuffleAllowed
+        // setColorFilter blends with SRC_ATOP, so a translucent white leaves the white icon
+        // unchanged. The disabled look must come from the view's alpha.
+        shuffleToggleButton.alpha = if (isShuffleAllowed) ENABLED_ALPHA else DISABLED_ALPHA
         shuffleToggleButton.setColorFilter(
-            if (shuffleEnabled) {
-                context.getColor(R.color.color_button_brand)
-            } else {
-                context.getColor(R.color.white)
-            }
+            if (isShuffleAllowed && shuffleEnabled) context.getColor(R.color.color_button_brand)
+            else context.getColor(R.color.white)
         )
+    }
+
+    /**
+     * Updates whether the queue is large enough for shuffle to do anything.
+     *
+     * @param itemSize the queue's current size
+     * @param shuffleEnabled whether shuffle is on, which decides the button's tint once allowed
+     */
+    internal fun updateShuffleAllowed(itemSize: Int, shuffleEnabled: Boolean) {
+        val allowed = itemSize > SINGLE_PLAYLIST_SIZE
+        if (allowed == isShuffleAllowed) return
+        isShuffleAllowed = allowed
+        if (isShuffleFeatureEnabled) updateShuffleToggleButtonUI(context, shuffleEnabled)
     }
 
     /**
@@ -1127,5 +1145,10 @@ class VideoPlayerController(
         // otherwise claim as soon as an axis overflows by a single pixel. 48dp is Android's
         // minimum touch target, used here as the lower bound of a meaningful displacement.
         private const val MIN_PAN_OVERFLOW_DP = 48f
+
+        private const val ENABLED_ALPHA = 1f
+
+        // Material's disabled-content opacity.
+        private const val DISABLED_ALPHA = 0.38f
     }
 }

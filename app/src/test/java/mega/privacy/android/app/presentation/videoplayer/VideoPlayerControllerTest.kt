@@ -22,6 +22,7 @@ import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.app.R
 import mega.privacy.android.app.mediaplayer.model.SpeedPlaybackItem
 import mega.privacy.android.app.mediaplayer.model.VideoSpeedPlaybackItem
+import mega.privacy.android.app.presentation.videoplayer.model.VideoPlayerItem
 import mega.privacy.android.app.presentation.videoplayer.model.VideoPlayerUiState
 import mega.privacy.android.feature.mediaplayer.components.VideoPlayerOverlayChipState
 import mega.privacy.mobile.analytics.event.VideoPlayerBrightnessSwipeEvent
@@ -135,6 +136,8 @@ class VideoPlayerControllerTest {
         currentSpeedPlayback: SpeedPlaybackItem = VideoSpeedPlaybackItem.PlaybackSpeed_1X,
         isGesturesEnabled: Boolean = true,
         isShuffleFeatureEnabled: Boolean = false,
+        isShuffleEnabled: Boolean = false,
+        items: List<VideoPlayerItem> = emptyList(),
         isFullscreen: Boolean = false,
         isLocked: Boolean = false,
         updateShuffleEnabled: () -> Unit = {},
@@ -145,6 +148,8 @@ class VideoPlayerControllerTest {
             currentSpeedPlayback = currentSpeedPlayback,
             isGesturesEnabled = isGesturesEnabled,
             isShuffleFeatureEnabled = isShuffleFeatureEnabled,
+            isShuffleEnabled = isShuffleEnabled,
+            items = items,
             isFullscreen = isFullscreen,
             isLocked = isLocked,
         ),
@@ -902,6 +907,61 @@ class VideoPlayerControllerTest {
 
         // Setting up twice would stack a second listener on the same button.
         verify(mockShuffleToggle, times(1)).setOnClickListener(any())
+    }
+
+    @Test
+    fun `test that the shuffle button is not usable when the queue holds two items`() {
+        createController(
+            isShuffleFeatureEnabled = true,
+            isShuffleEnabled = true,
+            items = List(2) { mock<VideoPlayerItem>() },
+        )
+
+        verify(mockShuffleToggle).isEnabled = false
+        verify(mockShuffleToggle).alpha = 0.38f
+        // setColorFilter blends with SRC_ATOP, so the greyed look comes from alpha only and the
+        // tint must stay white even though shuffle is on.
+        verify(mockShuffleToggle).setColorFilter(activity.getColor(R.color.white))
+    }
+
+    @Test
+    fun `test that the shuffle button is usable when the queue holds three items`() {
+        createController(
+            isShuffleFeatureEnabled = true,
+            isShuffleEnabled = true,
+            items = List(3) { mock<VideoPlayerItem>() },
+        )
+
+        verify(mockShuffleToggle).isEnabled = true
+        verify(mockShuffleToggle).alpha = 1f
+        verify(mockShuffleToggle).setColorFilter(activity.getColor(R.color.color_button_brand))
+    }
+
+    @Test
+    fun `test that updateShuffleAllowed makes the button unusable when the queue shrinks`() {
+        val controller = createController(
+            isShuffleFeatureEnabled = true,
+            isShuffleEnabled = true,
+            items = List(3) { mock<VideoPlayerItem>() },
+        )
+
+        controller.updateShuffleAllowed(itemSize = 2, shuffleEnabled = true)
+
+        verify(mockShuffleToggle).isEnabled = false
+        verify(mockShuffleToggle).alpha = 0.38f
+    }
+
+    @Test
+    fun `test that updateShuffleAllowed makes the button usable when the queue grows`() {
+        val controller = createController(
+            isShuffleFeatureEnabled = true,
+            items = List(2) { mock<VideoPlayerItem>() },
+        )
+
+        controller.updateShuffleAllowed(itemSize = 3, shuffleEnabled = false)
+
+        verify(mockShuffleToggle).isEnabled = true
+        verify(mockShuffleToggle).alpha = 1f
     }
 
     @Test

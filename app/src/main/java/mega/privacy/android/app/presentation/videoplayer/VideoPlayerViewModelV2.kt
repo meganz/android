@@ -586,10 +586,10 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     ) {
         addTimelineListener()
         val playerItemCount = mediaPlayerGateway.playerItemCount()
-        if (enabled && (items.isEmpty() || items.size != playerItemCount)) {
+        if (enabled && (items.size < MINIMUM_SHUFFLE_QUEUE_SIZE || items.size != playerItemCount)) {
             // Shuffling a queue the player does not hold item for item would leave the two in
             // orders that cannot be matched up again.
-            Timber.d("Shuffle not applied: $playerItemCount player items for ${items.size} rows")
+            Timber.d("Shuffle not applied: ${items.size} rows, $playerItemCount player items")
             return
         }
         mediaPlayerGateway.setShuffleEnabled(enabled)
@@ -605,6 +605,20 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
                 items.sortedBy { it.playerIndex },
             )
         }
+    }
+
+    /**
+     * Puts the play order back when the queue falls below the size shuffle needs, so the
+     * disabled button and the player agree. The saved setting is kept, so a queue large enough
+     * to shuffle is shuffled again.
+     */
+    internal fun unshuffleTooSmallQueue(items: List<VideoPlayerItem> = uiState.value.items) {
+        if (!uiState.value.isShuffleEnabled || !mediaPlayerGateway.isShuffleEnabled()) return
+        if (items.isEmpty() || items.size >= MINIMUM_SHUFFLE_QUEUE_SIZE) return
+        // A rebuild in progress shows a queue the player does not hold item for item; sorting
+        // that one would put rows in an order the player never plays.
+        if (items.size != mediaPlayerGateway.playerItemCount()) return
+        applyShuffleToPlayer(enabled = false, items = items)
     }
 
     /** Added on every call; the player ignores a listener it already holds. */
@@ -2750,6 +2764,10 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     companion object {
         private const val MEDIA_PLAYER_STATE_ENDED = 4
         private const val MEDIA_PLAYER_STATE_READY = 3
+
+        // Matches the size the play queue itself needs, so shuffle is never applied to a queue
+        // the user cannot open.
+        private const val MINIMUM_SHUFFLE_QUEUE_SIZE = 3
 
         // Concurrency cap for resolving playback URIs while building the play queue —
         // high enough to collapse minutes into seconds on 1000+ item queues, low enough

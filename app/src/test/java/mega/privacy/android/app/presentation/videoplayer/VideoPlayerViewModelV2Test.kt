@@ -769,6 +769,79 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
+    fun `test that unshuffleTooSmallQueue puts the queue back in order when it shrinks below the shuffle size`() =
+        runTest {
+            // Shown shuffled, and two rows are left after a deletion.
+            val testItems = listOf(
+                initVideoPlayerItem(1L, "1", playerIndex = 1),
+                initVideoPlayerItem(0L, "0", playerIndex = 0),
+            )
+            whenever(mediaPlayerGateway.isShuffleEnabled()).thenReturn(true)
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(2)
+            initViewModel()
+            underTest.toggleShuffleEnabled()
+
+            underTest.unshuffleTooSmallQueue(testItems)
+
+            verify(mediaPlayerGateway).setShuffleEnabled(false)
+            underTest.uiState.test {
+                val actual = awaitItem()
+                assertThat(actual.isShuffleEnabled).isTrue()
+                assertThat(actual.items.map { it.nodeHandle }).containsExactly(0L, 1L).inOrder()
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that unshuffleTooSmallQueue leaves the queue shuffled when it is large enough`() = runTest {
+        val testItems = (0..2).map {
+            initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+        }
+        whenever(mediaPlayerGateway.isShuffleEnabled()).thenReturn(true)
+        whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+        initViewModel()
+        underTest.toggleShuffleEnabled()
+
+        underTest.unshuffleTooSmallQueue(testItems)
+
+        verify(mediaPlayerGateway, never()).setShuffleEnabled(false)
+    }
+
+    @Test
+    fun `test that unshuffleTooSmallQueue leaves the queue alone when the player does not hold item for item`() = runTest {
+        val testItems = listOf(
+            initVideoPlayerItem(1L, "1", playerIndex = 1),
+            initVideoPlayerItem(0L, "0", playerIndex = 0),
+        )
+        whenever(mediaPlayerGateway.isShuffleEnabled()).thenReturn(true)
+        // A rebuild in progress: the player still holds the queue the deletion came from.
+        whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+        initViewModel()
+        underTest.toggleShuffleEnabled()
+
+        underTest.unshuffleTooSmallQueue(testItems)
+
+        verify(mediaPlayerGateway, never()).setShuffleEnabled(false)
+    }
+
+    @Test
+    fun `test that unshuffleTooSmallQueue leaves the queue alone when the player does not have shuffle on`() =
+        runTest {
+            val testItems = listOf(
+                initVideoPlayerItem(1L, "1", playerIndex = 1),
+                initVideoPlayerItem(0L, "0", playerIndex = 0),
+            )
+            whenever(mediaPlayerGateway.isShuffleEnabled()).thenReturn(false)
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(2)
+            initViewModel()
+            underTest.toggleShuffleEnabled()
+
+            underTest.unshuffleTooSmallQueue(testItems)
+
+            verify(mediaPlayerGateway, never()).setShuffleEnabled(false)
+        }
+
+    @Test
     fun `test that the queue is left alone when the timeline changes without a new playlist`() =
         runTest {
             val testItems = (0..2).map {
@@ -911,6 +984,38 @@ class VideoPlayerViewModelV2Test {
                 assertThat(awaitItem().items).isEmpty()
                 cancelAndConsumeRemainingEvents()
             }
+        }
+
+    @Test
+    fun `test that applyShuffleToPlayer refuses shuffle when the queue holds two items`() =
+        runTest {
+            // Two rows is below the size the play queue itself needs, so there is nothing to
+            // reorder. Literal on purpose, not derived from the threshold.
+            val testItems = (0..1).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(2)
+            initViewModel()
+
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+
+            verify(mediaPlayerGateway, never()).setShuffleEnabled(any())
+        }
+
+    @Test
+    fun `test that applyShuffleToPlayer applies shuffle when the queue holds three items`() =
+        runTest {
+            // Literal on purpose, not derived from the threshold.
+            val testItems = (0..2).map {
+                initVideoPlayerItem(it.toLong(), it.toString(), playerIndex = it)
+            }
+            whenever(mediaPlayerGateway.playbackOrderIndices()).thenReturn(listOf(2, 0, 1))
+            whenever(mediaPlayerGateway.playerItemCount()).thenReturn(3)
+            initViewModel()
+
+            underTest.applyShuffleToPlayer(enabled = true, items = testItems)
+
+            verify(mediaPlayerGateway).setShuffleEnabled(true)
         }
 
     @Test
