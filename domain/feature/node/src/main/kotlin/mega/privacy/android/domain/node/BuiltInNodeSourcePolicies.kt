@@ -51,6 +51,7 @@ object BuiltInNodeSourcePolicies {
             isShared = true,
             excludesHiddenNodes = false,
             showsContactVerification = true,
+            accessCanChange = true,
         ),
         policy(NodeSourceType.FAVOURITES, listCategory = SearchCategory.FAVOURITES),
         policy(NodeSourceType.DOCUMENTS),
@@ -103,6 +104,7 @@ object BuiltInNodeSourcePolicies {
         excludesHiddenNodes: Boolean = true,
         showsContactVerification: Boolean = false,
         searchesPublicNodes: Boolean = false,
+        accessCanChange: Boolean = false,
         listCategory: SearchCategory? = null,
     ) = NodeSourcePolicy(
         type = type,
@@ -116,6 +118,7 @@ object BuiltInNodeSourcePolicies {
         excludesHiddenNodes = excludesHiddenNodes,
         showsContactVerification = showsContactVerification,
         searchesPublicNodes = searchesPublicNodes,
+        accessCanChange = accessCanChange,
         listCategory = listCategory,
     )
 }

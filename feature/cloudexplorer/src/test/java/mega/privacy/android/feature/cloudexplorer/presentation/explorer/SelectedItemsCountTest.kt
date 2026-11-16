@@ -393,7 +393,10 @@ internal class SelectedItemsCountTest {
         incoming: IncomingSharesExplorerViewModel = stubIncomingSharesExplorerViewModel(),
         maxSelectableCount: Int? = null,
     ) {
-        val nodes = mock<NodesExplorerViewModel> { on { uiState } doReturn nodesUiState }
+        val nodes = mock<NodesExplorerViewModel> {
+            on { uiState } doReturn nodesUiState
+            on { isShareAccessLost } doReturn MutableStateFlow(false)
+        }
         val owner = explorerViewModelStoreOwner(
             nodes = nodes,
             incoming = incoming,

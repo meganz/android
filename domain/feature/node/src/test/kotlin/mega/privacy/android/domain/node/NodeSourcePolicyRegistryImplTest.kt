@@ -76,5 +76,6 @@ class NodeSourcePolicyRegistryImplTest {
         excludesHiddenNodes = true,
         showsContactVerification = false,
         searchesPublicNodes = false,
+        accessCanChange = false,
     )
 }

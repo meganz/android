@@ -37,6 +37,7 @@ object ZipBrowserNodeSourcePolicyModule {
         excludesHiddenNodes = true,
         showsContactVerification = false,
         searchesPublicNodes = false,
+        accessCanChange = false,
         listCategory = null,
     )
 }

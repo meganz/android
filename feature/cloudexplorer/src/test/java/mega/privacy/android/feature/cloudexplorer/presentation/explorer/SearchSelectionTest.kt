@@ -73,6 +73,7 @@ internal class SearchSelectionTest {
     private fun setContent() {
         val file = previewFileNodeUiItem(id = FILE_ID, name = FILE_NAME)
         val nodes = mock<NodesExplorerViewModel> {
+            on { isShareAccessLost } doReturn MutableStateFlow(false)
             on { uiState } doReturn MutableStateFlow<NodeExplorerUiState>(
                 nodeExplorerDataState(
                     items = listOf(file),
