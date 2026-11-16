@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -234,21 +237,38 @@ internal fun PdfViewerScreen(
             && bottomBarActions.isNotEmpty()
             && uiState.currentNode != null
 
-    // Toggled by tapping the document while reading. Starts visible.
-    var chromeVisible by rememberSaveable { mutableStateOf(true) }
+    // Changed by tapping the document and by scrolling while reading. Starts visible.
+    var chrome by rememberSaveable(stateSaver = PdfChromeVisibilitySaver) {
+        mutableStateOf(PdfChromeVisibility.Shown)
+    }
+    val chromeVisible = chrome.areAppBarsVisible
 
     // Hide system bars with the chrome; swipe restores them transiently.
     val view = LocalView.current
     val activity = LocalActivity.current
-    LaunchedEffect(chromeVisible, activity, view) {
+    val initialLightStatusBars = remember(activity, view) {
+        activity?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars }
+    }
+    LaunchedEffect(chrome) {
+        if (chrome.isSystemBarsHidePending) {
+            delay(SYSTEM_BARS_HIDE_DELAY_MS)
+            chrome = chrome.afterSystemBarsDelay()
+        }
+    }
+    LaunchedEffect(chrome, activity, view) {
         val window = activity?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
             systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (chromeVisible) {
+            if (chrome.areSystemBarsVisible) {
                 show(WindowInsetsCompat.Type.systemBars())
             } else {
                 hide(WindowInsetsCompat.Type.systemBars())
+            }
+            // Without the top bar, the status bar is over the black document background until it
+            // hides.
+            if (initialLightStatusBars != null) {
+                isAppearanceLightStatusBars = initialLightStatusBars && chrome.areAppBarsVisible
             }
         }
     }
@@ -256,8 +276,10 @@ internal fun PdfViewerScreen(
     DisposableEffect(activity, view) {
         onDispose {
             activity?.window?.let { window ->
-                WindowCompat.getInsetsController(window, view)
-                    .show(WindowInsetsCompat.Type.systemBars())
+                WindowCompat.getInsetsController(window, view).apply {
+                    show(WindowInsetsCompat.Type.systemBars())
+                    initialLightStatusBars?.let { isAppearanceLightStatusBars = it }
+                }
             }
         }
     }
@@ -321,8 +343,28 @@ internal fun PdfViewerScreen(
                 )
 
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // Reserve the toolbar-occupied insets for the scrubber and the document as a
+                    // CONSTANT band:
+                    //  • using the live innerPadding makes the thumb and the pages jump when the
+                    //    toolbars toggle (the track height changes), and
+                    //  • spanning the full height lets the toolbars cover the thumb at the extremes.
+                    // So we keep the largest top/bottom inset seen — captured while the toolbars are
+                    // visible (they are on open) — so the track stays constant AND in the gap
+                    // between the bars. maxOf never shrinks, so toggling the toolbars is a no-op.
+                    var reservedTopInset by remember { mutableStateOf(0.dp) }
+                    var reservedBottomInset by remember { mutableStateOf(0.dp) }
+                    reservedTopInset = maxOf(reservedTopInset, innerPadding.calculateTopPadding())
+                    // The navigation bar is included, because without the bottom bar it is not in
+                    // innerPadding, and the end of the last page must not be under it.
+                    reservedBottomInset = maxOf(
+                        reservedBottomInset,
+                        innerPadding.calculateBottomPadding(),
+                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    )
 
-                    // PDF deliberately ignores innerPadding so the page doesn't resize/jump when chrome toggles.
+                    // The PDF view fills the screen, so the pages scroll under the bars, and it takes
+                    // the reserved insets as document insets, so the first page starts below the
+                    // top bar and the last page ends above the bottom bar.
                     when {
                         showLoading -> {
                             Column(
@@ -383,13 +425,13 @@ internal fun PdfViewerScreen(
                                         hasTextSelection = uiState.textSelection != null,
                                         isSearchActive = searchState.isSearchActive,
                                         onSelectionCleared = textSelectionCallbacks.onSelectionCleared,
-                                        onToggleChrome = { chromeVisible = !chromeVisible },
+                                        onToggleChrome = { chrome = chrome.afterTap() },
                                     )
                                 },
                                 // Suppressed during search so the search bar stays put.
                                 onChromeVisibilityChange = { visible ->
                                     if (!searchState.isSearchActive) {
-                                        chromeVisible = visible
+                                        chrome = chrome.afterScroll(visible)
                                     }
                                 },
                                 modifier = Modifier.fillMaxSize(),
@@ -399,22 +441,13 @@ internal fun PdfViewerScreen(
                                     bottom = innerPadding.calculateBottomPadding() +
                                             searchResultsBarHeight,
                                 ),
+                                documentInsets = PaddingValues(
+                                    top = reservedTopInset,
+                                    bottom = reservedBottomInset,
+                                ),
                             )
                         }
                     }
-
-                    // Reserve the toolbar-occupied insets for the scrubber as a CONSTANT band:
-                    //  • using the live innerPadding makes the thumb jump when the toolbars toggle
-                    //    (the track height changes), and
-                    //  • spanning the full height lets the toolbars cover the thumb at the extremes.
-                    // So we keep the largest top/bottom inset seen — captured while the toolbars are
-                    // visible (they are on open) — so the track stays constant AND in the gap
-                    // between the bars. maxOf never shrinks, so toggling the toolbars is a no-op.
-                    var reservedTopInset by remember { mutableStateOf(0.dp) }
-                    var reservedBottomInset by remember { mutableStateOf(0.dp) }
-                    reservedTopInset = maxOf(reservedTopInset, innerPadding.calculateTopPadding())
-                    reservedBottomInset =
-                        maxOf(reservedBottomInset, innerPadding.calculateBottomPadding())
 
                     // Fast-scroll page indicator — draggable thumb on the right edge that also
                     // reflects the current scroll position.
@@ -579,4 +612,5 @@ internal fun onDocumentTap(
 }
 
 private const val PASSWORD_DIALOG_DELAY_MS = 500L
+private const val SYSTEM_BARS_HIDE_DELAY_MS = 1500L
 private const val PAGE_INDICATOR_AUTO_HIDE_MS = 2000L

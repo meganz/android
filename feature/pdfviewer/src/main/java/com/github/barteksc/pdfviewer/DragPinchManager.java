@@ -204,17 +204,20 @@ class DragPinchManager implements GestureDetector.OnGestureListener, GestureDete
         int yOffset = (int) pdfView.getCurrentYOffset();
 
         float minX, minY;
+        float maxY = 0;
         PdfFile pdfFile = pdfView.pdfFile;
         if (pdfView.isSwipeVertical()) {
             minX = -(pdfView.toCurrentScale(pdfFile.getMaxPageWidth()) - pdfView.getWidth());
-            minY = -(pdfFile.getDocLen(pdfView.getZoom()) - pdfView.getHeight());
+            maxY = pdfView.getStripInsetTop();
+            minY = Math.min(maxY, pdfView.getHeight() - pdfView.getStripInsetBottom()
+                    - pdfFile.getDocLen(pdfView.getZoom()));
         } else {
             minX = -(pdfFile.getDocLen(pdfView.getZoom()) - pdfView.getWidth());
             minY = -(pdfView.toCurrentScale(pdfFile.getMaxPageHeight()) - pdfView.getHeight());
         }
 
         animationManager.startFlingAnimation(xOffset, yOffset, (int) (velocityX), (int) (velocityY),
-                (int) minX, 0, (int) minY, 0);
+                (int) minX, 0, (int) minY, (int) maxY);
 
         return true;
     }

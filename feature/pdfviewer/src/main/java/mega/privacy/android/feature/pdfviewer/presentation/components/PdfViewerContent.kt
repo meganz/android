@@ -1,6 +1,6 @@
 package mega.privacy.android.feature.pdfviewer.presentation.components
 
-import android.content.Context
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.PorterDuff
@@ -26,15 +26,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.github.barteksc.pdfviewer.PDFView
-import mega.android.core.ui.components.surface.SurfaceColor
 import mega.android.core.ui.theme.notificationsColor
 import mega.android.core.ui.theme.supportColor
-import mega.android.core.ui.theme.surfaceColor
 import mega.android.core.ui.theme.values.NotificationsColor
 import mega.android.core.ui.theme.values.SupportColor
 import mega.privacy.android.feature.pdfviewer.components.PdfPageTextSelectionColors
@@ -70,12 +67,15 @@ import java.io.File
  * @param onLoadComplete Callback when PDF finishes loading
  * @param onError Callback when an error occurs
  * @param onTap Callback when the PDF is tapped (for toggling toolbar)
- * @param onChromeVisibilityChange Toggles the chrome based on scroll position (hidden away from
- *        the top); suppressed during scrub/zoom.
+ * @param onChromeVisibilityChange Toggles the chrome based on scroll position (shown at the top,
+ *        hidden by a fling away from it, see [PdfScrollToHideBehavior]); suppressed during
+ *        scrub/zoom.
  * @param modifier Modifier for the composable
  * @param contentPadding The parts of the view that the app bars cover
  * @param toolbarPadding The parts of the view that the text toolbar must not cover: the app bars
  *        and the search bars
+ * @param documentInsets The parts of the view that the bars cover. The document starts below the
+ *        top inset and ends above the bottom inset, and scrolls under the bars between.
  */
 @Composable
 internal fun PdfViewerContent(
@@ -99,7 +99,9 @@ internal fun PdfViewerContent(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     toolbarPadding: PaddingValues = contentPadding,
+    documentInsets: PaddingValues = PaddingValues(),
 ) {
+    val density = LocalDensity.current
     // Keep reference to prevent recreation
     val pdfViewRef: MutableState<PDFView?> = remember { mutableStateOf(null) }
 
@@ -202,9 +204,6 @@ internal fun PdfViewerContent(
     // Padding to add around small highlight rects (in pixels)
     val highlightPadding = 4f
 
-    // Divider drawn between pages
-    val dividerColorArgb = surfaceColor(SurfaceColor.Surface2).toArgb()
-
     val selectionAutoScroller = remember {
         object : SelectionAutoScroller {
             override fun onStart() {
@@ -233,6 +232,9 @@ internal fun PdfViewerContent(
                         RelativeLayout.LayoutParams.MATCH_PARENT,
                         RelativeLayout.LayoutParams.MATCH_PARENT
                     )
+                    // Black in both themes, as in other document and media viewers, so that the
+                    // white pages stand out from the margins and the gaps between them.
+                    setBackgroundColor(Color.BLACK)
                     pdfViewRef.value = this
                 }
             },
@@ -241,6 +243,13 @@ internal fun PdfViewerContent(
                 highlightPageIndexRef.intValue = highlightPageIndex ?: -1
                 highlightRectsRef.value = highlightPdfRects
                 allMatchRectsByPageRef.value = allMatchRectsByPage
+
+                with(density) {
+                    pdfView.setDocumentInsets(
+                        documentInsets.calculateTopPadding().roundToPx(),
+                        documentInsets.calculateBottomPadding().roundToPx(),
+                    )
+                }
 
                 onChromeVisibilityRef.value = onChromeVisibilityChange
                 val scrubbingNow = isScrubPressed || scrubProgress != null
@@ -329,7 +338,11 @@ internal fun PdfViewerContent(
                         }
                         val atTop = !pdfView.canScrollVertically(-1)
                         val suppressed = scrubbingRef.value || pdfView.isZooming
-                        scrollToHideBehavior.onScroll(atTop, suppressed)
+                        scrollToHideBehavior.onScroll(
+                            atTop = atTop,
+                            flingSpeed = pdfView.flingSpeed,
+                            suppressed = suppressed,
+                        )
                             ?.let { visible -> onChromeVisibilityRef.value(visible) }
                     }
                     .onLoad { pageCount ->
@@ -424,9 +437,8 @@ internal fun PdfViewerContent(
                     .password(password)
                     // Compose owns the page indicator; do not attach the legacy Java DefaultScrollHandle.
                     .scrollHandle(null)
-                    .spacing(10.dp.toPx(pdfView.context).toInt())
-                    .dividerColor(dividerColorArgb)
-                    .dividerThicknessPx(8.dp.toPx(pdfView.context))
+                    // In dp: the library converts it to px.
+                    .spacing(10)
                     .load()
             },
             onReset = { pdfView ->
@@ -551,13 +563,6 @@ private fun pdfPageBounds(pageRects: Map<Int, List<RectF>>): Map<Int, RectF> =
             rects.minOf { minOf(it.top, it.bottom) },
         )
     }
-
-/**
- * Extension to convert Dp to pixels
- */
-private fun Dp.toPx(context: Context): Float {
-    return value * context.resources.displayMetrics.density
-}
 
 /**
  * Resolves a display [Uri] from [PdfViewerSource] for [PdfViewerContent].

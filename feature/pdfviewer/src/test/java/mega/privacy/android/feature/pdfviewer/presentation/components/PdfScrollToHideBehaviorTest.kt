@@ -8,25 +8,40 @@ import org.junit.jupiter.api.Test
  */
 class PdfScrollToHideBehaviorTest {
 
-    private val underTest = PdfScrollToHideBehavior()
+    private val underTest = PdfScrollToHideBehavior(minHideFlingSpeed = 2000f)
 
     @Test
     fun `test that the chrome shows at the top`() {
-        assertThat(underTest.onScroll(atTop = true, suppressed = false)).isTrue()
+        assertThat(underTest.onScroll(atTop = true, flingSpeed = 0f, suppressed = false)).isTrue()
     }
 
     @Test
-    fun `test that the chrome hides away from the top`() {
-        assertThat(underTest.onScroll(atTop = false, suppressed = false)).isFalse()
+    fun `test that the chrome shows at the top after a fling`() {
+        assertThat(underTest.onScroll(atTop = true, flingSpeed = 5000f, suppressed = false)).isTrue()
+    }
+
+    @Test
+    fun `test that the chrome hides on a fast fling away from the top`() {
+        assertThat(underTest.onScroll(atTop = false, flingSpeed = 2000f, suppressed = false)).isFalse()
+    }
+
+    @Test
+    fun `test that the chrome does not change on a slow fling away from the top`() {
+        assertThat(underTest.onScroll(atTop = false, flingSpeed = 1999f, suppressed = false)).isNull()
+    }
+
+    @Test
+    fun `test that the chrome does not change on a drag away from the top`() {
+        assertThat(underTest.onScroll(atTop = false, flingSpeed = 0f, suppressed = false)).isNull()
     }
 
     @Test
     fun `test that a suppressed sample at the top is ignored`() {
-        assertThat(underTest.onScroll(atTop = true, suppressed = true)).isNull()
+        assertThat(underTest.onScroll(atTop = true, flingSpeed = 0f, suppressed = true)).isNull()
     }
 
     @Test
-    fun `test that a suppressed sample away from the top is ignored`() {
-        assertThat(underTest.onScroll(atTop = false, suppressed = true)).isNull()
+    fun `test that a suppressed fling away from the top is ignored`() {
+        assertThat(underTest.onScroll(atTop = false, flingSpeed = 5000f, suppressed = true)).isNull()
     }
 }

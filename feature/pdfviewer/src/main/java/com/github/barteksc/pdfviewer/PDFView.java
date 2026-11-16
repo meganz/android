@@ -225,6 +225,10 @@ public class PDFView extends RelativeLayout {
     /** Spacing between pages, in px */
     private int spacingPx = 0;
 
+    /** The parts of the view that bars cover at the top and the bottom in vertical mode, in px */
+    private int stripInsetTop = 0;
+    private int stripInsetBottom = 0;
+
     /**
      * Paint for the page divider drawn in the gap between consecutive pages
      */
@@ -335,7 +339,7 @@ public class PDFView extends RelativeLayout {
         }
 
         page = pdfFile.determineValidPageNumberFrom(page);
-        float offset = -pdfFile.getPageOffset(page, zoom);
+        float offset = stripOffsetOfPage(pdfFile.getPageOffset(page, zoom), getStripInsetTop());
         if (swipeVertical) {
             if (withAnimation) {
                 animationManager.startYAnimation(currentYOffset, offset);
@@ -387,7 +391,8 @@ public class PDFView extends RelativeLayout {
         }
         float offset;
         if (swipeVertical) {
-            offset = -currentYOffset / (pdfFile.getDocLen(zoom) - getHeight());
+            return stripPositionOffset(currentYOffset, pdfFile.getDocLen(zoom), getHeight(),
+                    getStripInsetTop(), getStripInsetBottom());
         } else {
             offset = -currentXOffset / (pdfFile.getDocLen(zoom) - getWidth());
         }
@@ -404,7 +409,8 @@ public class PDFView extends RelativeLayout {
             return;
         }
         if (swipeVertical) {
-            moveTo(currentXOffset, (-pdfFile.getDocLen(zoom) + getHeight()) * progress, moveHandle);
+            moveTo(currentXOffset, stripOffsetAtPosition(progress, pdfFile.getDocLen(zoom), getHeight(),
+                    getStripInsetTop(), getStripInsetBottom()), moveHandle);
         } else {
             moveTo((-pdfFile.getDocLen(zoom) + getWidth()) * progress, currentYOffset, moveHandle);
         }
@@ -509,7 +515,8 @@ public class PDFView extends RelativeLayout {
         animationManager.stopAll();
         pdfFile.recalculatePageSizes(new Size(w, h));
         if (swipeVertical) {
-            moveTo(currentXOffset, -pdfFile.getPageOffset(currentPage, zoom));
+            moveTo(currentXOffset,
+                    stripOffsetOfPage(pdfFile.getPageOffset(currentPage, zoom), getStripInsetTop()));
         } else {
             moveTo(-pdfFile.getPageOffset(currentPage, zoom), currentYOffset);
         }
@@ -543,11 +550,8 @@ public class PDFView extends RelativeLayout {
             return false;
         }
         if (swipeVertical) {
-            if (direction < 0 && currentYOffset < 0) {
-                return true;
-            } else if (direction > 0 && currentYOffset + pdfFile.getDocLen(zoom) > getHeight()) {
-                return true;
-            }
+            return canScrollStrip(direction, currentYOffset, pdfFile.getDocLen(zoom), getHeight(),
+                    getStripInsetTop(), getStripInsetBottom());
         } else {
             if (direction < 0 && currentYOffset < 0) {
                 return true;
@@ -905,16 +909,8 @@ public class PDFView extends RelativeLayout {
             }
 
             // Check Y offset
-            float contentHeight = pdfFile.getDocLen(zoom);
-            if (contentHeight < getHeight()) { // whole document height visible on screen
-                offsetY = (getHeight() - contentHeight) / 2;
-            } else {
-                if (offsetY > 0) { // top visible
-                    offsetY = 0;
-                } else if (offsetY + contentHeight < getHeight()) { // bottom visible
-                    offsetY = -contentHeight + getHeight();
-                }
-            }
+            offsetY = clampStripOffset(offsetY, pdfFile.getDocLen(zoom), getHeight(),
+                    getStripInsetTop(), getStripInsetBottom());
 
             if (offsetY < currentYOffset) {
                 scrollDir = ScrollDir.END;
@@ -1338,6 +1334,14 @@ public class PDFView extends RelativeLayout {
         return zoom != minZoom;
     }
 
+    /**
+     * The release speed in px/s of the fling that moves the document on, or 0 when the document
+     * moves under the finger or by an animation
+     */
+    public float getFlingSpeed() {
+        return animationManager.getFlingSpeed(swipeVertical);
+    }
+
     private void setDefaultPage(int defaultPage) {
         this.defaultPage = defaultPage;
     }
@@ -1424,6 +1428,78 @@ public class PDFView extends RelativeLayout {
 
     public void enableAntialiasing(boolean enableAntialiasing) {
         this.enableAntialiasing = enableAntialiasing;
+    }
+
+    /**
+     * Sets the parts of the view, in px, that bars cover at the top and the bottom in vertical
+     * mode. The document can scroll so that it starts below the top inset and ends above the
+     * bottom inset, and it starts below the top inset when it opens. A document at its start stays
+     * at its start when the insets change.
+     */
+    public void setDocumentInsets(int top, int bottom) {
+        if (top == stripInsetTop && bottom == stripInsetBottom) {
+            return;
+        }
+        boolean isAtStart = pdfFile != null && swipeVertical && !canScrollVertically(-1);
+        stripInsetTop = top;
+        stripInsetBottom = bottom;
+        if (pdfFile == null || !swipeVertical) {
+            return;
+        }
+        moveTo(currentXOffset, isAtStart ? top : currentYOffset);
+        loadPageByOffset();
+    }
+
+    float getStripInsetTop() {
+        return swipeVertical ? stripInsetTop : 0;
+    }
+
+    float getStripInsetBottom() {
+        return swipeVertical ? stripInsetBottom : 0;
+    }
+
+    /**
+     * The strip offset limited so that the document starts at or below {@code insetStart} and
+     * ends at or above {@code viewLen} minus {@code insetEnd}. A document shorter than the space
+     * between the insets is centred in that space.
+     */
+    static float clampStripOffset(float offset, float docLen, float viewLen, float insetStart, float insetEnd) {
+        float space = viewLen - insetStart - insetEnd;
+        if (docLen < space) {
+            return insetStart + (space - docLen) / 2;
+        }
+        return Math.max(Math.min(offset, insetStart), viewLen - insetEnd - docLen);
+    }
+
+    /** The scroll position of {@code offset} from 0 at the document start to 1 at its end. */
+    static float stripPositionOffset(float offset, float docLen, float viewLen, float insetStart, float insetEnd) {
+        float range = stripScrollRange(docLen, viewLen, insetStart, insetEnd);
+        if (range <= 0) {
+            return 0f;
+        }
+        return MathUtils.limit((insetStart - offset) / range, 0, 1);
+    }
+
+    /** The strip offset at the scroll position {@code progress}, see {@code stripPositionOffset}. */
+    static float stripOffsetAtPosition(float progress, float docLen, float viewLen, float insetStart, float insetEnd) {
+        return insetStart - progress * Math.max(stripScrollRange(docLen, viewLen, insetStart, insetEnd), 0);
+    }
+
+    /** The strip offset that shows the page at {@code pageOffset} directly below {@code insetStart}. */
+    static float stripOffsetOfPage(float pageOffset, float insetStart) {
+        return insetStart - pageOffset;
+    }
+
+    /** Whether the strip at {@code offset} can scroll towards the start (direction < 0) or the end. */
+    static boolean canScrollStrip(int direction, float offset, float docLen, float viewLen, float insetStart, float insetEnd) {
+        if (direction < 0) {
+            return offset < insetStart;
+        }
+        return offset + docLen + insetEnd > viewLen;
+    }
+
+    private static float stripScrollRange(float docLen, float viewLen, float insetStart, float insetEnd) {
+        return docLen + insetStart + insetEnd - viewLen;
     }
 
     int getSpacingPx() {

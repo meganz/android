@@ -42,6 +42,9 @@ class AnimationManager {
 
     private boolean flinging = false;
 
+    private float flingVelocityX = 0f;
+    private float flingVelocityY = 0f;
+
     public AnimationManager(PDFView pdfView) {
         Timber.d("AnimationManager");
         this.pdfView = pdfView;
@@ -86,6 +89,8 @@ class AnimationManager {
         Timber.d("startFlingAnimation");
         stopAll();
         flinging = true;
+        flingVelocityX = velocityX;
+        flingVelocityY = velocityY;
         scroller.fling(startX, startY, velocityX, velocityY, minX, maxX, minY, maxY);
     }
 
@@ -118,6 +123,14 @@ class AnimationManager {
 
     public boolean isFlinging() {
         return flinging;
+    }
+
+    /** The release speed of the running fling along the scroll axis in px/s, or 0. */
+    float getFlingSpeed(boolean isVertical) {
+        if (!flinging) {
+            return 0f;
+        }
+        return Math.abs(isVertical ? flingVelocityY : flingVelocityX);
     }
 
     class XAnimation implements AnimatorUpdateListener {
