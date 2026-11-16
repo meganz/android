@@ -1,7 +1,6 @@
 package mega.privacy.android.app.presentation.settings.exportrecoverykey.view
 
 import android.annotation.SuppressLint
-import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.print.PrintHelper
 import de.palm.composestateevents.EventEffect
 import mega.privacy.android.app.R
@@ -87,9 +85,10 @@ fun ExportRecoveryKeyView(
         event = uiState.printRecoveryKey,
         onConsumed = onPrintRecoveryKeyConsumed
     ) { file ->
-        file?.let {
-            printRecoveryKey(context, it, onPrintRecoveryKeyCompleted)
-        } ?: run {
+        val isPrinting = file?.let {
+            printRecoveryKeyFile(PrintHelper(context), it, onPrintRecoveryKeyCompleted)
+        } ?: false
+        if (!isPrinting) {
             errorAlertMessage = context.getString(sharedResR.string.general_text_error)
         }
     }
@@ -311,17 +310,4 @@ fun ActionButtonText(
             }
         }
     )
-}
-
-private fun printRecoveryKey(
-    context: Context,
-    file: File,
-    onPrintRecoveryKeyCompleted: (File) -> Unit
-) {
-    PrintHelper(context).apply {
-        scaleMode = PrintHelper.SCALE_MODE_FIT
-        printBitmap("rKPrint", file.toUri()) {
-            onPrintRecoveryKeyCompleted(file)
-        }
-    }
 }

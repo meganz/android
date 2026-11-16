@@ -1,6 +1,5 @@
 package mega.privacy.android.app.presentation.testpassword.view
 
-import android.content.Context
 import android.content.res.Configuration
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.BackHandler
@@ -82,7 +81,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.core.net.toUri
 import androidx.print.PrintHelper
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.CoroutineScope
@@ -91,6 +89,7 @@ import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.changepassword.model.TestPasswordAttribute
+import mega.privacy.android.app.presentation.settings.exportrecoverykey.view.printRecoveryKeyFile
 import mega.privacy.android.app.presentation.testpassword.model.PasswordState
 import mega.privacy.android.app.presentation.testpassword.model.TestPasswordUIState
 import mega.privacy.android.app.presentation.testpassword.view.Constants.BACKUP_BUTTON_TAG
@@ -190,9 +189,10 @@ internal fun TestPasswordComposeView(
         event = uiState.printRecoveryKey,
         onConsumed = onPrintRecoveryKeyConsumed
     ) { file ->
-        file?.let {
-            printRecoveryKey(context, it, onPrintRecoveryKeyCompleted)
-        } ?: run {
+        val isPrinting = file?.let {
+            printRecoveryKeyFile(PrintHelper(context), it, onPrintRecoveryKeyCompleted)
+        } ?: false
+        if (!isPrinting) {
             errorAlertMessage = context.getString(sharedResR.string.general_text_error)
         }
     }
@@ -861,19 +861,6 @@ private fun PasswordState.toAttribute(): TestPasswordAttribute {
             footerMessage = stringResource(id = R.string.test_pwd_wrong),
             footerIcon = R.drawable.ic_input_warning
         )
-    }
-}
-
-private fun printRecoveryKey(
-    context: Context,
-    file: File,
-    onPrintRecoveryKeyCompleted: (File) -> Unit,
-) {
-    PrintHelper(context).apply {
-        scaleMode = PrintHelper.SCALE_MODE_FIT
-        printBitmap("rKPrint", file.toUri()) {
-            onPrintRecoveryKeyCompleted(file)
-        }
     }
 }
 
