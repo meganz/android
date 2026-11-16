@@ -30,6 +30,7 @@ import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
 import mega.privacy.android.feature.chat.room.actions.rememberChatMessageSelectionState
+import mega.privacy.android.feature.chat.room.composer.ChatComposerViewModel
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
 import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
@@ -42,6 +43,8 @@ import mega.privacy.android.feature.chat.room.view.list.ChatMessageRowActions
 import mega.privacy.android.feature.chat.room.view.row.ChatMessageRowCallbacks
 import mega.privacy.android.feature.chat.room.voiceclip.ChatVoiceClipViewModel
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBar
+import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
@@ -79,8 +82,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param link Chat link the chat room was opened from, if any.
  * @param openFromList Whether the chat room was opened from the chat list.
  * @param appBarTexts Texts of the app bar that the app module supplies.
- * @param callTexts Texts of the call buttons, the banner and the join button that the app
- * module supplies.
+ * @param bottomBarTexts Texts of the bottom bar that the app module supplies.
+ * @param callTexts Texts of the call buttons and the banner that the app module supplies.
  * @param onOpenWaitingRoom Opens the waiting room of the meeting of the chat room, because only a
  * host can start or join the meeting directly. It receives the id of the chat room.
  * @param messageListTexts Texts of the message list that the app module supplies.
@@ -95,6 +98,7 @@ fun ChatRoomEntry(
     link: String?,
     openFromList: Boolean,
     appBarTexts: ChatRoomAppBarTexts,
+    bottomBarTexts: ChatRoomBottomBarTexts,
     callTexts: ChatRoomCallTexts,
     onOpenWaitingRoom: (chatId: Long) -> Unit,
     messageListTexts: ChatMessageListTexts,
@@ -106,6 +110,11 @@ fun ChatRoomEntry(
         )
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val composerViewModel =
+        hiltViewModel<ChatComposerViewModel, ChatComposerViewModel.Factory> { factory ->
+            factory.create(chatId)
+        }
+    val composerUiState by composerViewModel.uiState.collectAsStateWithLifecycle()
     val messageListViewModel =
         hiltViewModel<ChatMessageListViewModel, ChatMessageListViewModel.Factory> { factory ->
             factory.create(chatId)
@@ -318,11 +327,30 @@ fun ChatRoomEntry(
                         meetingInfo = MeetingNavKeyInfo.ReturnToInProgressCall(isGuest = false),
                     )
                 )
-
-                ChatRoomCallAction.JoinChat -> viewModel.onJoinChat()
             }
         },
         modifier = Modifier.testTag(CHAT_ROOM_ENTRY_TAG),
+        bottomBar = {
+            ChatRoomBottomBar(
+                infoUiState = uiState,
+                composerUiState = composerUiState,
+                texts = bottomBarTexts,
+                onSendText = composerViewModel::onSendText,
+                onUserTyping = composerViewModel::onUserTyping,
+                onCloseEditing = composerViewModel::onCloseEditing,
+                onSaveDraft = composerViewModel::onSaveDraft,
+                onTextToApplyEventConsumed = composerViewModel::onTextToApplyEventConsumed,
+                onVoiceClipEvent = composerViewModel::onVoiceClipRecordEvent,
+                // The attachment sheet is not a destination of the chat room yet.
+                onAttachmentClick = {},
+                onJoin = onJoin@{
+                    val state = uiState as? ChatRoomInfoUiState.Data ?: return@onJoin
+                    // A user without a session must log in before joining, and the chat room
+                    // does not support that yet.
+                    if (!state.isAnonymousMode) viewModel.onJoinChat()
+                },
+            )
+        },
     ) { contentPadding ->
         val infoState = uiState as? ChatRoomInfoUiState.Data
         ChatMessageList(

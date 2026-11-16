@@ -83,17 +83,15 @@ data class ChatRoomAppBarTexts(
  * user cannot select them, because they need the server. Back stays available.
  *
  * The return-to-call banner shows below the app bar, the scheduled meeting button at the top of
- * [content], the call button of a call on hold or a call to join at the bottom of [content], and
- * the join button of a previewed chat room below [bottomBar].
+ * [content], and the call button of a call on hold or a call to join at the bottom of [content].
  *
  * @param uiState State of the chat room.
  * @param appBarTexts Texts of the app bar that the caller supplies.
- * @param callTexts Texts of the call buttons, the banner and the join button that the caller
- * supplies.
+ * @param callTexts Texts of the call buttons and the banner that the caller supplies.
  * @param onBack Leaves the chat room.
  * @param onMenuOptionClick Called when the user selects a menu option. A tap on the title also
  * calls it with [ChatRoomMenuOption.Info] when the chat room info can open.
- * @param onCallAction Called when the user selects a call button, the banner or the join button.
+ * @param onCallAction Called when the user selects a call button or the banner.
  * @param modifier [Modifier]
  * @param bottomBar Content below the message list, for example the composer.
  * @param content The message list.
@@ -135,18 +133,7 @@ fun ChatRoomScreen(
                 )
             }
         },
-        bottomBar = {
-            Column {
-                bottomBar()
-                if (uiState is ChatRoomInfoUiState.Data) {
-                    ChatRoomJoinChatButton(
-                        uiState = uiState,
-                        texts = callTexts,
-                        onCallAction = onCallAction,
-                    )
-                }
-            }
-        },
+        bottomBar = bottomBar,
     ) { paddingValues ->
         val density = LocalDensity.current
         val layoutDirection = LocalLayoutDirection.current

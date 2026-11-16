@@ -1,7 +1,5 @@
 package mega.privacy.android.feature.chat.room.view
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -26,8 +24,8 @@ import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
- * The texts of the call buttons, the return-to-call banner and the join button of the
- * [ChatRoomScreen] that the caller supplies.
+ * The texts of the call buttons and the return-to-call banner of the [ChatRoomScreen] that the
+ * caller supplies.
  *
  * @property returnToCall Banner text when the user is in a call.
  * @property joinMeeting Banner text when the meeting of the chat room has a call that the user
@@ -39,7 +37,6 @@ import mega.privacy.android.shared.resources.R as sharedR
  * in another call.
  * @property answerCallAction Label of the button that answers the call of a 1:1 chat room while
  * the user is in another call.
- * @property joinChatAction Label of the button that joins a chat room previewed from a chat link.
  */
 @Immutable
 data class ChatRoomCallTexts(
@@ -50,7 +47,6 @@ data class ChatRoomCallTexts(
     val callOnHold: String,
     val joinCallAction: String,
     val answerCallAction: String,
-    val joinChatAction: String,
 )
 
 /**
@@ -79,11 +75,6 @@ sealed interface ChatRoomCallAction {
      * @property chatId Id of the chat room of the call.
      */
     data class ReturnToCall(val chatId: Long) : ChatRoomCallAction
-
-    /**
-     * Join the chat room that is previewed from a chat link.
-     */
-    data object JoinChat : ChatRoomCallAction
 }
 
 /**
@@ -247,44 +238,15 @@ private fun BottomCallButton(
     onClick = onClick,
 )
 
-/**
- * The button that joins a chat room previewed from a chat link. It shows a progress indicator
- * while the user joins.
- */
-@Composable
-internal fun ChatRoomJoinChatButton(
-    uiState: ChatRoomInfoUiState.Data,
-    texts: ChatRoomCallTexts,
-    onCallAction: (ChatRoomCallAction) -> Unit,
-) {
-    if (!uiState.chatRoom.isPreview) return
-    PrimaryFilledButton(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-            .testTag(CHAT_ROOM_JOIN_CHAT_BUTTON_TAG),
-        text = texts.joinChatAction,
-        isLoading = uiState.isJoining,
-        onClick = { onCallAction(ChatRoomCallAction.JoinChat) },
-    )
-}
-
 @CombinedThemePreviews
 @Composable
 private fun ChatRoomCallViewsPreview() {
     val state = previewChatRoomInfoUiState()
     AndroidThemeForPreviews {
-        Column {
-            ChatRoomTopCallButton(
-                uiState = state.copy(isScheduledMeetingPending = true),
-                onCallAction = {},
-            )
-            ChatRoomJoinChatButton(
-                uiState = state.copy(chatRoom = state.chatRoom.copy(isPreview = true)),
-                texts = previewChatRoomCallTexts(),
-                onCallAction = {},
-            )
-        }
+        ChatRoomTopCallButton(
+            uiState = state.copy(isScheduledMeetingPending = true),
+            onCallAction = {},
+        )
     }
 }
 
@@ -296,7 +258,6 @@ internal fun previewChatRoomCallTexts() = ChatRoomCallTexts(
     callOnHold = "Call on hold",
     joinCallAction = "Join call",
     answerCallAction = "Answer call",
-    joinChatAction = "Join",
 )
 
 internal const val CHAT_ROOM_RETURN_TO_CALL_BANNER_TAG = "chat_room_screen:return_to_call_banner"
@@ -304,4 +265,3 @@ internal const val CHAT_ROOM_TOP_CALL_BUTTON_TAG = "chat_room_screen:top_call_bu
 internal const val CHAT_ROOM_BOTTOM_CALL_ON_HOLD_BUTTON_TAG = "chat_room_screen:bottom_call_on_hold_button"
 internal const val CHAT_ROOM_BOTTOM_JOIN_CALL_BUTTON_TAG = "chat_room_screen:bottom_join_call_button"
 internal const val CHAT_ROOM_BOTTOM_ANSWER_CALL_BUTTON_TAG = "chat_room_screen:bottom_answer_call_button"
-internal const val CHAT_ROOM_JOIN_CHAT_BUTTON_TAG = "chat_room_screen:join_chat_button"

@@ -34,6 +34,7 @@ dependencies {
     implementation(project(":core:coroutine"))
     implementation(project(":core:analytics:analytics-tracker"))
     implementation(project(":core:formatter"))
+    implementation(project(":core:ui-components:shared-components"))
     implementation(project(":shared:chats"))
     implementation(project(":shared:nodes"))
     implementation(project(":shared:contact"))

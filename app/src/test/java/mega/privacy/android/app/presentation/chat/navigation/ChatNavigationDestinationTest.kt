@@ -32,6 +32,8 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.CHAT_ROOM_ENTRY_TAG
 import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
+import mega.privacy.android.feature.chat.room.composer.ChatComposerViewModel
+import mega.privacy.android.feature.chat.room.composer.model.ChatComposerUiState
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 import mega.privacy.android.feature.chat.room.messages.ChatMessageListViewModel
@@ -69,6 +71,9 @@ class ChatNavigationDestinationTest {
     }
     private val chatRoomInfoViewModel = mock<ChatRoomInfoViewModel> {
         on { uiState } doReturn MutableStateFlow(ChatRoomInfoUiState.Loading)
+    }
+    private val chatComposerViewModel = mock<ChatComposerViewModel> {
+        on { uiState } doReturn MutableStateFlow(ChatComposerUiState.Loading)
     }
     private val chatMessageListViewModel = mock<ChatMessageListViewModel> {
         on { uiState } doReturn MutableStateFlow(ChatMessageListUiState.Loading)
@@ -181,6 +186,7 @@ class ChatNavigationDestinationTest {
                 chatMessageListViewModel,
                 chatVoiceClipViewModel,
                 chatRoomActionsViewModel,
+                chatComposerViewModel,
             )
             val provider = ViewModelProvider.create(
                 store = store,
@@ -196,6 +202,7 @@ class ChatNavigationDestinationTest {
             provider[ChatMessageListViewModel::class]
             provider[ChatVoiceClipViewModel::class]
             provider[ChatRoomActionsViewModel::class]
+            provider[ChatComposerViewModel::class]
         }
     }
 

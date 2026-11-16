@@ -243,7 +243,6 @@ class ChatRoomScreenTest {
         composeRule.onNodeWithTag(CHAT_ROOM_BOTTOM_CALL_ON_HOLD_BUTTON_TAG).assertDoesNotExist()
         composeRule.onNodeWithTag(CHAT_ROOM_BOTTOM_JOIN_CALL_BUTTON_TAG).assertDoesNotExist()
         composeRule.onNodeWithTag(CHAT_ROOM_BOTTOM_ANSWER_CALL_BUTTON_TAG).assertDoesNotExist()
-        composeRule.onNodeWithTag(CHAT_ROOM_JOIN_CHAT_BUTTON_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -492,25 +491,6 @@ class ChatRoomScreenTest {
         )
 
         composeRule.onNodeWithTag(CHAT_ROOM_BOTTOM_ANSWER_CALL_BUTTON_TAG).assertDoesNotExist()
-    }
-
-    @Test
-    fun `test that the join chat button joins the chat room when the chat room is previewed`() {
-        val state = previewChatRoomInfoUiState()
-        setScreen(state.copy(chatRoom = state.chatRoom.copy(isPreview = true)))
-
-        composeRule.onNodeWithText(callTexts.joinChatAction).assertIsDisplayed().performClick()
-
-        verify(onCallAction).invoke(ChatRoomCallAction.JoinChat)
-    }
-
-    @Test
-    fun `test that the join chat button does not show the label when the user is joining`() {
-        val state = previewChatRoomInfoUiState()
-        setScreen(state.copy(chatRoom = state.chatRoom.copy(isPreview = true), isJoining = true))
-
-        composeRule.onNodeWithTag(CHAT_ROOM_JOIN_CHAT_BUTTON_TAG).assertIsDisplayed()
-        composeRule.onNodeWithText(callTexts.joinChatAction).assertDoesNotExist()
     }
 
     private fun call(chatId: Long, status: ChatCallStatus) = ChatCall(

@@ -18,6 +18,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
 import mega.privacy.android.feature.chat.navigation.chatRoomDialogDestinations
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomDialogTexts
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageListTexts
@@ -55,6 +56,7 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(navigationHandler: Navigati
                     link = key.link,
                     openFromList = false,
                     appBarTexts = rememberChatRoomAppBarTexts(),
+                    bottomBarTexts = rememberChatRoomBottomBarTexts(),
                     callTexts = rememberChatRoomCallTexts(),
                     // No destination opens the waiting room from a chat id.
                     onOpenWaitingRoom = {},
@@ -95,6 +97,7 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(navigationHandler: Na
                     link = null,
                     openFromList = key.openFromList,
                     appBarTexts = rememberChatRoomAppBarTexts(),
+                    bottomBarTexts = rememberChatRoomBottomBarTexts(),
                     callTexts = rememberChatRoomCallTexts(),
                     // No destination opens the waiting room from a chat id.
                     onOpenWaitingRoom = {},
@@ -146,6 +149,29 @@ private fun rememberChatRoomAppBarTexts(): ChatRoomAppBarTexts {
 }
 
 /**
+ * The chat room bottom bar texts that only exist in the app module.
+ */
+@Composable
+private fun rememberChatRoomBottomBarTexts(): ChatRoomBottomBarTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatRoomBottomBarTexts(
+            joinAction = resources.getString(R.string.action_join),
+            placeholder = { title ->
+                resources.getString(R.string.type_message_hint_with_customized_title, title)
+            },
+            usersTyping = { names, count ->
+                resources.getQuantityString(R.plurals.user_typing, count, names)
+            },
+            moreUsersTyping = { names -> resources.getString(R.string.more_users_typing, names) },
+            voiceClipPermissionDenied = resources.getString(
+                R.string.chat_microphone_permissions_denied_for_voice_clip
+            ),
+        )
+    }
+}
+
+/**
  * The chat room call texts that only exist in the app module.
  */
 @Composable
@@ -160,7 +186,6 @@ private fun rememberChatRoomCallTexts(): ChatRoomCallTexts {
             callOnHold = resources.getString(R.string.call_on_hold),
             joinCallAction = resources.getString(R.string.title_join_call),
             answerCallAction = resources.getString(R.string.title_join_one_to_one_call),
-            joinChatAction = resources.getString(R.string.action_join),
         )
     }
 }

@@ -12,8 +12,8 @@ import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 
 /**
  * Screenshot tests for [ChatRoomScreen]: the app bar of a 1:1 chat room with the presence, the
- * private and muted icons, and the call actions, and the call buttons, the return-to-call banner
- * and the join button.
+ * private and muted icons, and the call actions, and the call buttons and the return-to-call
+ * banner.
  */
 class ChatRoomScreenScreenshotTest {
 
