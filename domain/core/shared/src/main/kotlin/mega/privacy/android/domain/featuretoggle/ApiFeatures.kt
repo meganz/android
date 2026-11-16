@@ -541,6 +541,16 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Batch rename. When enabled, the Rename action of the selection mode also shows when more
+     * than one node is selected, and opens the batch rename dialog.
+     */
+    BatchRenameNodes(
+        experimentName = "btren",
+        description = "Rename more than one file or folder at the same time",
+        defaultValue = false,
+    ),
+
+    /**
      * Zero-tap sign-in with the Android Restore Credentials API: the app stores a restore key
      * after login and uses it to sign the user in again silently after a device restore.
      */
