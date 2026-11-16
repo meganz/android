@@ -47,8 +47,7 @@ import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCas
 import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
-import mega.privacy.android.domain.usecase.imagepreview.GetImageUseCase
-import mega.privacy.android.domain.usecase.node.AddImageTypeUseCase
+import mega.privacy.android.domain.usecase.imagepreview.MonitorImageResultUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.slideshow.MonitorSecureSlideshowTutorialShownUseCase
@@ -61,8 +60,7 @@ import javax.inject.Inject
 class SlideshowViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val imageNodeFetchers: Map<@JvmSuppressWildcards ImagePreviewFetcherSource, @JvmSuppressWildcards ImageNodeFetcher>,
-    private val addImageTypeUseCase: AddImageTypeUseCase,
-    private val getImageUseCase: GetImageUseCase,
+    private val monitorImageResultUseCase: MonitorImageResultUseCase,
     private val getImageFromFileUseCase: GetImageFromFileUseCase,
     private val monitorSlideshowOrderSettingUseCase: MonitorSlideshowOrderSettingUseCase,
     private val monitorSlideshowSpeedSettingUseCase: MonitorSlideshowSpeedSettingUseCase,
@@ -302,19 +300,13 @@ class SlideshowViewModel @Inject constructor(
     }
 
     suspend fun monitorImageResult(imageNode: ImageNode): Flow<ImageResult> {
-        return if (imageNode.serializedData?.contains("local") == true) {
-            flow {
+        return when {
+            imageNode.serializedData?.contains("local") == true -> flow {
                 val file = File(imageNode.previewPath ?: return@flow)
                 emit(getImageFromFileUseCase(file))
             }
-        } else {
-            val typedNode = addImageTypeUseCase(imageNode)
-            getImageUseCase(
-                node = typedNode,
-                fullSize = true,
-                highPriority = true,
-                resetDownloads = {},
-            )
+
+            else -> monitorImageResultUseCase(imageNode)
         }.catch { Timber.e("Failed to load image: $it") }
     }
 

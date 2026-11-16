@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -20,6 +21,7 @@ import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetc
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.entity.imageviewer.ImageResult
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.slideshow.SlideshowOrder
@@ -32,8 +34,7 @@ import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCas
 import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
-import mega.privacy.android.domain.usecase.imagepreview.GetImageUseCase
-import mega.privacy.android.domain.usecase.node.AddImageTypeUseCase
+import mega.privacy.android.domain.usecase.imagepreview.MonitorImageResultUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.slideshow.MonitorSecureSlideshowTutorialShownUseCase
@@ -59,8 +60,7 @@ class SlideshowViewModelTest {
     private val savedStateHandle = mock<SavedStateHandle>()
     private val imageNodeFetchers =
         mutableMapOf<ImagePreviewFetcherSource, ImageNodeFetcher>()
-    private val addImageTypeUseCase: AddImageTypeUseCase = mock()
-    private val getImageUseCase: GetImageUseCase = mock()
+    private val monitorImageResultUseCase: MonitorImageResultUseCase = mock()
     private val getImageFromFileUseCase: GetImageFromFileUseCase = mock()
     private val monitorSlideshowOrderSettingUseCase: MonitorSlideshowOrderSettingUseCase = mock()
     private val monitorSlideshowSpeedSettingUseCase: MonitorSlideshowSpeedSettingUseCase = mock()
@@ -93,8 +93,7 @@ class SlideshowViewModelTest {
     private fun initViewModel() = SlideshowViewModel(
         savedStateHandle = savedStateHandle,
         imageNodeFetchers = imageNodeFetchers,
-        addImageTypeUseCase = addImageTypeUseCase,
-        getImageUseCase = getImageUseCase,
+        monitorImageResultUseCase = monitorImageResultUseCase,
         getImageFromFileUseCase = getImageFromFileUseCase,
         monitorSlideshowOrderSettingUseCase = monitorSlideshowOrderSettingUseCase,
         monitorSlideshowSpeedSettingUseCase = monitorSlideshowSpeedSettingUseCase,
@@ -418,6 +417,24 @@ class SlideshowViewModelTest {
             on { this.isMarkedSensitive } doReturn isMarkedSensitive
         }
     }
+
+    @Test
+    fun `test that monitorImageResult loads a cloud node through monitorImageResultUseCase`() =
+        runTest {
+            val node = mock<ImageNode> {
+                on { id } doReturn NodeId(123L)
+                on { serializedData } doReturn "someSerializedData"
+            }
+            val expected = ImageResult(isFullyLoaded = true)
+            stubHiddenNodeSlideshow(emptyList())
+            reset(monitorImageResultUseCase)
+            whenever(monitorImageResultUseCase(any(), any())).thenReturn(flowOf(expected))
+
+            val result = initViewModel().monitorImageResult(node).toList()
+
+            assertThat(result).containsExactly(expected)
+            verify(monitorImageResultUseCase).invoke(node, false)
+        }
 
     private fun stubHiddenNodeSlideshow(imageNodes: List<ImageNode>) =
         stubHiddenNodeSlideshow(flowOf(imageNodes))

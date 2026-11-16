@@ -55,7 +55,6 @@ import mega.privacy.android.domain.entity.node.MoveRequestResult
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeNameCollisionType
 import mega.privacy.android.domain.entity.node.NodeNameCollisionWithActionResult
-import mega.privacy.android.domain.entity.node.TypedImageNode
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
@@ -74,9 +73,9 @@ import mega.privacy.android.domain.usecase.filelink.GetPublicNodeFromSerializedD
 import mega.privacy.android.domain.usecase.folderlink.GetPublicChildNodeFromIdUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
-import mega.privacy.android.domain.usecase.imagepreview.GetImageUseCase
 import mega.privacy.android.domain.usecase.imagepreview.IsEditableImageUseCase
 import mega.privacy.android.domain.usecase.imagepreview.IsEditableVideoUseCase
+import mega.privacy.android.domain.usecase.imagepreview.MonitorImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.mapper.OfflineFileInformationToImageNodeMapper
 import mega.privacy.android.domain.usecase.login.IsUserLoggedInUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
@@ -130,7 +129,7 @@ class ImagePreviewViewModelTest {
     private val imageNodeFetchers = mutableMapOf<ImagePreviewFetcherSource, ImageNodeFetcher>()
     private val imagePreviewMenuMap = mapOf<ImagePreviewMenuSource, ImagePreviewMenu>()
     private val addImageTypeUseCase: AddImageTypeUseCase = mock()
-    private val getImageUseCase: GetImageUseCase = mock()
+    private val monitorImageResultUseCase: MonitorImageResultUseCase = mock()
     private val getImageFromFileUseCase: GetImageFromFileUseCase = mock()
     private val checkChatNodesNameCollisionAndCopyUseCase: CheckChatNodesNameCollisionAndCopyUseCase =
         mock()
@@ -198,7 +197,7 @@ class ImagePreviewViewModelTest {
     fun resetMocks() = reset(
         savedStateHandle,
         addImageTypeUseCase,
-        getImageUseCase,
+        monitorImageResultUseCase,
         getImageFromFileUseCase,
         checkNodesNameCollisionWithActionUseCase,
         checkChatNodesNameCollisionAndCopyUseCase,
@@ -242,7 +241,7 @@ class ImagePreviewViewModelTest {
             imageNodeFetchers = imageNodeFetchers,
             imagePreviewMenuMap = imagePreviewMenuMap,
             addImageTypeUseCase = addImageTypeUseCase,
-            getImageUseCase = getImageUseCase,
+            monitorImageResultUseCase = monitorImageResultUseCase,
             getImageFromFileUseCase = getImageFromFileUseCase,
             checkChatNodesNameCollisionAndCopyUseCase = checkChatNodesNameCollisionAndCopyUseCase,
             checkNodesNameCollisionWithActionUseCase = checkNodesNameCollisionWithActionUseCase,
@@ -1020,7 +1019,7 @@ class ImagePreviewViewModelTest {
 
             assertThat(result).containsExactly(expected)
             verify(getImageFromFileUseCase).invoke(File(fullSizePath))
-            verifyNoInteractions(addImageTypeUseCase, getImageUseCase)
+            verifyNoInteractions(monitorImageResultUseCase)
         }
 
     @Test
@@ -1036,34 +1035,23 @@ class ImagePreviewViewModelTest {
             assertThat(result).isEmpty()
             verifyNoInteractions(
                 getImageFromFileUseCase,
-                addImageTypeUseCase,
-                getImageUseCase,
+                monitorImageResultUseCase,
             )
         }
 
     @Test
-    internal fun `test that monitorImageResult routes a non-offline node through addImageTypeUseCase and getImageUseCase`() =
+    internal fun `test that monitorImageResult loads a cloud node through monitorImageResultUseCase`() =
         runTest {
             val imageNode = mock<ImageNode> {
                 on { serializedData } doReturn "someSerializedData"
             }
-            val typedNode = mock<TypedImageNode>()
             val expected = ImageResult(isFullyLoaded = true)
-            whenever(addImageTypeUseCase(imageNode)).thenReturn(typedNode)
-            whenever(
-                getImageUseCase(
-                    any(),
-                    any(),
-                    any(),
-                    any(),
-                    any()
-                )
-            ).thenReturn(flowOf(expected))
+            whenever(monitorImageResultUseCase(any(), any())).thenReturn(flowOf(expected))
 
             val result = underTest.monitorImageResult(imageNode).toList()
 
             assertThat(result).containsExactly(expected)
-            verify(addImageTypeUseCase).invoke(imageNode)
+            verify(monitorImageResultUseCase).invoke(eq(imageNode), any())
             verifyNoInteractions(getImageFromFileUseCase)
         }
 

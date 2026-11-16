@@ -81,9 +81,9 @@ import mega.privacy.android.domain.usecase.filelink.GetPublicNodeFromSerializedD
 import mega.privacy.android.domain.usecase.folderlink.GetPublicChildNodeFromIdUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
-import mega.privacy.android.domain.usecase.imagepreview.GetImageUseCase
 import mega.privacy.android.domain.usecase.imagepreview.IsEditableImageUseCase
 import mega.privacy.android.domain.usecase.imagepreview.IsEditableVideoUseCase
+import mega.privacy.android.domain.usecase.imagepreview.MonitorImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.mapper.OfflineFileInformationToImageNodeMapper
 import mega.privacy.android.domain.usecase.login.IsUserLoggedInUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
@@ -117,7 +117,7 @@ class ImagePreviewViewModel @Inject constructor(
     private val imageNodeFetchers: Map<@JvmSuppressWildcards ImagePreviewFetcherSource, @JvmSuppressWildcards ImageNodeFetcher>,
     private val imagePreviewMenuMap: Map<@JvmSuppressWildcards ImagePreviewMenuSource, @JvmSuppressWildcards ImagePreviewMenu>,
     private val addImageTypeUseCase: AddImageTypeUseCase,
-    private val getImageUseCase: GetImageUseCase,
+    private val monitorImageResultUseCase: MonitorImageResultUseCase,
     private val getImageFromFileUseCase: GetImageFromFileUseCase,
     private val checkChatNodesNameCollisionAndCopyUseCase: CheckChatNodesNameCollisionAndCopyUseCase,
     private val checkNodesNameCollisionWithActionUseCase: CheckNodesNameCollisionWithActionUseCase,
@@ -717,16 +717,10 @@ class ImagePreviewViewModel @Inject constructor(
                 emit(getImageFromFileUseCase(file))
             }
 
-            else -> {
-                val typedNode = addImageTypeUseCase(imageNode)
-                getImageUseCase(
-                    node = typedNode,
-                    fullSize = true,
-                    highPriority = true,
-                    skipThumbnail = imagePreviewFetcherSource == ImagePreviewFetcherSource.TIMELINE,
-                    resetDownloads = {},
-                )
-            }
+            else -> monitorImageResultUseCase(
+                imageNode = imageNode,
+                skipThumbnail = imagePreviewFetcherSource == ImagePreviewFetcherSource.TIMELINE,
+            )
         }.catch { Timber.e("Failed to load image: $it") }
     }
 
