@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.domain.entity.search.DateFilterOption
+import mega.privacy.android.domain.entity.search.TypeFilterOption
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveEntry
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
@@ -41,12 +43,18 @@ import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
 import mega.privacy.android.feature.zipbrowser.model.ZipEntryOpenState
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
 import mega.privacy.android.feature.zipbrowser.presentation.preview.ZipEntryPreviewSiblings
+import mega.privacy.android.feature.zipbrowser.presentation.search.mapper.ZipDateFilterRangeMapper
+import mega.privacy.android.feature.zipbrowser.presentation.search.mapper.ZipEntryTypeFilterMapper
+import mega.privacy.android.feature.zipbrowser.presentation.search.model.ZipSearchFilterType
 import mega.privacy.android.feature.zipbrowser.presentation.search.model.ZipSearchUiState
+import mega.privacy.android.feature.zipbrowser.presentation.search.model.filterOptionsFor
 import mega.privacy.android.navigation.destination.ZipEntryPreviewNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.mapper.ZipEntryNodeMapper
+import mega.privacy.android.shared.nodes.model.NodeSubtitleText
 import mega.privacy.android.shared.nodes.model.TypedNodeItem
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
+import mega.privacy.android.shared.search.presentation.model.SearchFilterOptions
 import timber.log.Timber
 import java.io.File
 
@@ -63,6 +71,8 @@ internal class ZipSearchViewModel @AssistedInject constructor(
     private val zipEntryNodeMapper: ZipEntryNodeMapper,
     private val nodeViewItemMapper: NodeViewItemMapper,
     private val extractZipEntryToFileUseCase: ExtractZipEntryToFileUseCase,
+    private val zipEntryTypeFilterMapper: ZipEntryTypeFilterMapper,
+    private val zipDateFilterRangeMapper: ZipDateFilterRangeMapper,
     private val zipArchivePasswords: ZipArchivePasswords,
     private val zipEntryPreviewSiblings: ZipEntryPreviewSiblings,
     private val validateZipPasswordUseCase: ValidateZipPasswordUseCase,
@@ -93,6 +103,8 @@ internal class ZipSearchViewModel @AssistedInject constructor(
 
     private val query = MutableStateFlow("")
 
+    private val filters = MutableStateFlow(SearchFilters())
+
     private val extractingEntry = MutableStateFlow<ZipEntryOpenState.Extracting?>(null)
 
     private val entryOpenEventChannel =
@@ -107,7 +119,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
     val uiState: StateFlow<ZipSearchUiState> by lazy(LazyThreadSafetyMode.NONE) {
         val initialState = ZipSearchUiState(scopeName = scopeName, archiveName = archiveName)
         combine(
-            query,
+            combine(query, filters, ::Pair),
             searchState(),
             extractingEntry,
             entryOpenEventChannel.receiveAsFlow().onStart { emit(consumed()) },
@@ -116,7 +128,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
                 entryOptionsEventChannel.receiveAsFlow().onStart { emit(consumed()) },
                 ::Pair,
             ),
-        ) { currentQuery, search, extracting, entryOpenEvent,
+        ) { (currentQuery, currentFilters), search, extracting, entryOpenEvent,
             (passwordPromptEvent, entryOptionsEvent) ->
             ZipSearchUiState(
                 scopeName = scopeName,
@@ -124,6 +136,9 @@ internal class ZipSearchViewModel @AssistedInject constructor(
                 query = currentQuery,
                 isPreSearch = search.isPreSearch,
                 results = search.results,
+                resultPaths = search.resultPaths,
+                typeFilter = currentFilters.type,
+                dateModifiedFilter = currentFilters.dateModified,
                 loadError = search.loadError,
                 extractingEntry = extracting,
                 entryOpenEvent = entryOpenEvent,
@@ -173,6 +188,40 @@ internal class ZipSearchViewModel @AssistedInject constructor(
 
     fun onQueryChanged(query: String) {
         this.query.value = query
+    }
+
+    /**
+     * Returns the options that the filter sheet lists for [filterId], or null if this search
+     * does not know [filterId].
+     */
+    fun filterOptions(filterId: String): SearchFilterOptions? = ZipSearchUiState(
+        typeFilter = filters.value.type,
+        dateModifiedFilter = filters.value.dateModified,
+    ).filterOptionsFor(filterId)
+
+    /**
+     * Applies an option picked in the filter sheet; a null option clears that filter.
+     */
+    fun onFilterOptionSelected(filterId: String, optionId: String?) {
+        when (ZipSearchFilterType.entries.firstOrNull { it.name == filterId }) {
+            ZipSearchFilterType.Type -> filters.update { current ->
+                current.copy(
+                    type = optionId?.let { id ->
+                        TypeFilterOption.entries.firstOrNull { it.name == id }
+                    }
+                )
+            }
+
+            ZipSearchFilterType.LastModified -> filters.update { current ->
+                current.copy(
+                    dateModified = optionId?.let { id ->
+                        DateFilterOption.entries.firstOrNull { it.name == id }
+                    }
+                )
+            }
+
+            null -> Unit
+        }
     }
 
     /**
@@ -343,8 +392,8 @@ internal class ZipSearchViewModel @AssistedInject constructor(
      * on every keystroke, so it runs off the main thread.
      */
     private fun searchState(): Flow<SearchState> =
-        combine(archiveIndex(), query, ::Pair)
-            .mapLatest { (indexResult, currentQuery) ->
+        combine(archiveIndex(), query, filters, ::Triple)
+            .mapLatest { (indexResult, currentQuery, currentFilters) ->
                 when {
                     indexResult == null -> SearchState()
 
@@ -356,12 +405,11 @@ internal class ZipSearchViewModel @AssistedInject constructor(
                         )
                     }
 
-                    currentQuery.isBlank() -> SearchState()
+                    // As in Cloud Drive, an active filter without a query also starts a search,
+                    // which lists every entry that matches the filter.
+                    currentQuery.isBlank() && !currentFilters.isActive -> SearchState()
 
-                    else -> SearchState(
-                        isPreSearch = false,
-                        results = search(indexResult.getOrThrow(), currentQuery),
-                    )
+                    else -> search(indexResult.getOrThrow(), currentQuery, currentFilters)
                 }
             }
             .flowOn(defaultDispatcher)
@@ -383,19 +431,40 @@ internal class ZipSearchViewModel @AssistedInject constructor(
     private suspend fun search(
         current: ZipArchiveIndex,
         query: String,
-    ): List<TypedNodeItem<TypedNode>> {
+        filters: SearchFilters,
+    ): SearchState {
+        val dateRange = filters.dateModified?.let { zipDateFilterRangeMapper(it) }
         val matches = current.entriesUnder(args.entryPath)
-            .filter { entry -> entry.name.contains(query, ignoreCase = true) }
+            .filter { entry ->
+                (query.isBlank() || entry.name.contains(query, ignoreCase = true)) &&
+                        (dateRange == null || (entry.hasModificationTime && entry.modificationTime in dateRange))
+            }
             .sortedBy { it.path }
-            .map { zipEntryNodeMapper(it, current) }
-        return nodeViewItemMapper(
-            nodeList = matches,
+            .map { it to zipEntryNodeMapper(it, current) }
+            .filter { (_, node) ->
+                filters.type == null || zipEntryTypeFilterMapper(node) == filters.type
+            }
+
+        // A result can be anywhere below the folder, so each row says where it came from.
+        val resultPaths = matches.associate { (entry, _) ->
+            entry.path to (entry.parentPath ?: archiveName)
+        }
+        val locationById = matches.associate { (entry, node) ->
+            node.id to resultPaths.getValue(entry.path)
+        }
+        val items = nodeViewItemMapper(
+            nodeList = matches.map { (_, node) -> node },
             nodeSourceType = NodeSourceType.ZIP_BROWSER,
             highlightedNodeId = null,
             isHiddenNodesEnabled = false,
             highlightedNames = null,
             isContactVerificationOn = false,
-        )
+        ).map { item ->
+            locationById[item.node.id]?.let { location ->
+                item.copy(subtitle = NodeSubtitleText.WithLocation(location, item.subtitle))
+            } ?: item
+        }
+        return SearchState(isPreSearch = false, results = items, resultPaths = resultPaths)
     }
 
     /**
@@ -420,6 +489,20 @@ internal class ZipSearchViewModel @AssistedInject constructor(
     private data class SearchState(
         val isPreSearch: Boolean = true,
         val results: List<TypedNodeItem<TypedNode>> = emptyList(),
+        val resultPaths: Map<String, String> = emptyMap(),
         val loadError: ZipArchiveException? = null,
     )
+
+    private data class SearchFilters(
+        val type: TypeFilterOption? = null,
+        val dateModified: DateFilterOption? = null,
+    ) {
+        val isActive: Boolean get() = type != null || dateModified != null
+    }
 }
+
+/**
+ * A folder that the archive does not declare has no header, so its modification time is 0. Such
+ * an entry must not match a date filter, because 0 means "no date", not 1 January 1970.
+ */
+private val ZipArchiveEntry.hasModificationTime: Boolean get() = modificationTime > 0L

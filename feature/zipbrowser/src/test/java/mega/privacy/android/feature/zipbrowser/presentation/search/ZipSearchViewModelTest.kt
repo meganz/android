@@ -15,6 +15,8 @@ import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import mega.privacy.android.domain.entity.UnMappedFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.domain.entity.search.DateFilterOption
+import mega.privacy.android.domain.entity.search.TypeFilterOption
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveEntry
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
@@ -25,10 +27,14 @@ import mega.privacy.android.domain.usecase.zipbrowser.ValidateZipPasswordUseCase
 import mega.privacy.android.feature.zipbrowser.model.ZipEntryOpenState
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
 import mega.privacy.android.feature.zipbrowser.presentation.preview.ZipEntryPreviewSiblings
+import mega.privacy.android.feature.zipbrowser.presentation.search.mapper.ZipDateFilterRangeMapper
+import mega.privacy.android.feature.zipbrowser.presentation.search.mapper.ZipEntryTypeFilterMapper
+import mega.privacy.android.feature.zipbrowser.presentation.search.model.ZipSearchFilterType
 import mega.privacy.android.feature.zipbrowser.presentation.search.model.ZipSearchUiState
 import mega.privacy.android.navigation.destination.ZipEntryPreviewNavKey
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.mapper.ZipEntryNodeMapper
+import mega.privacy.android.shared.nodes.model.NodeSubtitleText
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
 import org.junit.jupiter.api.AfterEach
@@ -766,6 +772,219 @@ class ZipSearchViewModelTest {
     }
 
     @Test
+    fun `test that onFilterOptionSelected keeps only the selected type`() = runTest {
+        stubIndex(
+            entry(0, "photos", isDirectory = true),
+            entry(1, "photos/a.jpg"),
+            entry(2, "a.pdf"),
+            entry(3, "a.txt"),
+        )
+        stubImage("a.jpg")
+
+        underTest.uiState.test {
+            underTest.onQueryChanged("a")
+            underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, "Images")
+
+            val state = awaitUntil { it.resultNames() == listOf("a.jpg") }
+            assertThat(state.typeFilter).isEqualTo(TypeFilterOption.Images)
+        }
+    }
+
+    @Test
+    fun `test that onFilterOptionSelected keeps only folders when the folder type is selected`() =
+        runTest {
+            stubIndex(entry(0, "photos", isDirectory = true), entry(1, "photos/a.jpg"))
+
+            underTest.uiState.test {
+                underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, "Folder")
+
+                assertThat(awaitResults().resultNames()).containsExactly("photos")
+            }
+        }
+
+    @Test
+    fun `test that onFilterOptionSelected keeps only entries modified in the selected range`() =
+        runTest {
+            stubIndex(
+                entry(0, "recent.txt", modificationTime = System.currentTimeMillis()),
+                entry(1, "ancient.txt", modificationTime = EARLIEST_ZIP_TIME),
+            )
+
+            underTest.uiState.test {
+                underTest.onQueryChanged("txt")
+                underTest.onFilterOptionSelected(ZipSearchFilterType.LastModified.name, "Today")
+
+                val today = awaitUntil { it.resultNames() == listOf("recent.txt") }
+                assertThat(today.dateModifiedFilter).isEqualTo(DateFilterOption.Today)
+
+                underTest.onFilterOptionSelected(ZipSearchFilterType.LastModified.name, "Older")
+
+                assertThat(
+                    awaitUntil { it.resultNames() == listOf("ancient.txt") }.dateModifiedFilter
+                ).isEqualTo(DateFilterOption.Older)
+            }
+        }
+
+    @Test
+    fun `test that onFilterOptionSelected leaves out a folder without a modification time`() =
+        runTest {
+            stubIndex(
+                entry(0, "docs", isDirectory = true, modificationTime = 0L),
+                entry(1, "docs/a.txt", modificationTime = System.currentTimeMillis()),
+            )
+
+            underTest.uiState.test {
+                underTest.onFilterOptionSelected(ZipSearchFilterType.LastModified.name, "Today")
+
+                awaitUntil { it.resultNames() == listOf("a.txt") }
+
+                underTest.onFilterOptionSelected(ZipSearchFilterType.LastModified.name, "Older")
+
+                val older = awaitUntil {
+                    it.dateModifiedFilter == DateFilterOption.Older && it.results.isEmpty()
+                }
+                assertThat(older.isPreSearch).isFalse()
+            }
+        }
+
+    @Test
+    fun `test that onFilterOptionSelected combines the type and date filters with the query`() =
+        runTest {
+            val now = System.currentTimeMillis()
+            stubIndex(
+                entry(0, "trip.jpg", modificationTime = now),
+                entry(1, "trip_old.jpg", modificationTime = 0L),
+                entry(2, "home.jpg", modificationTime = now),
+                entry(3, "trip.txt", modificationTime = now),
+            )
+            stubImage("trip.jpg", "trip_old.jpg", "home.jpg")
+
+            underTest.uiState.test {
+                underTest.onQueryChanged("trip")
+                underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, "Images")
+                underTest.onFilterOptionSelected(ZipSearchFilterType.LastModified.name, "Last7Days")
+
+                val state = awaitUntil { it.resultNames() == listOf("trip.jpg") }
+                assertThat(state.typeFilter).isEqualTo(TypeFilterOption.Images)
+                assertThat(state.dateModifiedFilter).isEqualTo(DateFilterOption.Last7Days)
+            }
+        }
+
+    @Test
+    fun `test that onFilterOptionSelected lists every match when the query is empty`() = runTest {
+        stubIndex(entry(0, "a.jpg"), entry(1, "docs", isDirectory = true), entry(2, "docs/b.jpg"))
+        stubImage("a.jpg", "b.jpg")
+
+        underTest.uiState.test {
+            underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, "Images")
+
+            assertThat(awaitResults().resultNames()).containsExactly("a.jpg", "b.jpg")
+        }
+    }
+
+    @Test
+    fun `test that onFilterOptionSelected returns to the landing state when the last filter is cleared without a query`() =
+        runTest {
+            stubIndex(entry(0, "a.jpg"))
+            stubImage("a.jpg")
+
+            underTest.uiState.test {
+                underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, "Images")
+                awaitResults()
+
+                underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, null)
+
+                val state = awaitUntil { it.isPreSearch && it.typeFilter == null }
+                assertThat(state.results).isEmpty()
+            }
+        }
+
+    @Test
+    fun `test that onFilterOptionSelected widens the results again when a filter is cleared`() =
+        runTest {
+            stubIndex(entry(0, "a.jpg"), entry(1, "a.txt"))
+            stubImage("a.jpg")
+
+            underTest.uiState.test {
+                underTest.onQueryChanged("a")
+                underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, "Images")
+                awaitUntil { it.resultNames() == listOf("a.jpg") }
+
+                underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, null)
+
+                val state = awaitUntil { it.resultNames().size == 2 }
+                assertThat(state.resultNames()).containsExactly("a.jpg", "a.txt")
+                assertThat(state.typeFilter).isNull()
+            }
+        }
+
+    @Test
+    fun `test that onFilterOptionSelected shows results when the filter came before the archive was read`() =
+        runTest {
+            val indexRead = CompletableDeferred<ZipArchiveIndex>()
+            getZipArchiveIndexUseCase.stub {
+                on { invoke(ARCHIVE) } doSuspendableAnswer { indexRead.await() }
+            }
+
+            underTest.uiState.test {
+                underTest.onFilterOptionSelected(ZipSearchFilterType.Type.name, "Folder")
+                assertThat(awaitUntil { it.typeFilter != null }.isPreSearch).isTrue()
+
+                indexRead.complete(
+                    index(entry(0, "photos", isDirectory = true), entry(1, "photos/a.txt"))
+                )
+
+                assertThat(awaitResults().resultNames()).containsExactly("photos")
+            }
+        }
+
+    @Test
+    fun `test that filterOptions marks the selected option`() = runTest {
+        underTest.onFilterOptionSelected(ZipSearchFilterType.LastModified.name, "ThisYear")
+
+        val options = underTest.filterOptions(ZipSearchFilterType.LastModified.name)
+
+        assertThat(options?.selectedOptionId).isEqualTo("ThisYear")
+        assertThat(options?.options?.map { it.id })
+            .containsExactlyElementsIn(DateFilterOption.entries.map { it.name })
+            .inOrder()
+        assertThat(underTest.filterOptions("DateAdded")).isNull()
+    }
+
+    @Test
+    fun `test that uiState starts each result subtitle with the folder it came from`() = runTest {
+        stubIndex(
+            entry(0, "Photos", isDirectory = true),
+            entry(1, "Photos/a.jpg"),
+            entry(2, "b.jpg"),
+        )
+
+        underTest.uiState.test {
+            underTest.onQueryChanged("jpg")
+
+            val locations = awaitResults().results.associate {
+                it.node.name to (it.subtitle as NodeSubtitleText.WithLocation).location
+            }
+            assertThat(locations).containsExactly("a.jpg", "Photos", "b.jpg", "a.zip")
+        }
+    }
+
+    @Test
+    fun `test that uiState records the folder each result came from`() = runTest {
+        stubIndex(
+            entry(0, "docs", isDirectory = true),
+            entry(1, "docs/deep", isDirectory = true),
+            entry(2, "docs/deep/a.txt"),
+        )
+
+        underTest.uiState.test {
+            underTest.onQueryChanged("a.txt")
+
+            assertThat(awaitResults().resultPaths["docs/deep/a.txt"]).isEqualTo("docs/deep")
+        }
+    }
+
+    @Test
     fun `test that onCleared keeps the password that another screen of the archive holds`() =
         runTest {
             val heldByBrowser = PASSWORD.copyOf()
@@ -784,6 +1003,8 @@ class ZipSearchViewModelTest {
         zipEntryNodeMapper = zipEntryNodeMapper,
         nodeViewItemMapper = nodeViewItemMapper,
         extractZipEntryToFileUseCase = extractZipEntryToFileUseCase,
+        zipEntryTypeFilterMapper = ZipEntryTypeFilterMapper(),
+        zipDateFilterRangeMapper = ZipDateFilterRangeMapper(),
         zipArchivePasswords = zipArchivePasswords,
         zipEntryPreviewSiblings = zipEntryPreviewSiblings,
         validateZipPasswordUseCase = validateZipPasswordUseCase,
@@ -871,13 +1092,14 @@ class ZipSearchViewModelTest {
         isDirectory: Boolean = false,
         isNameDecodable: Boolean = true,
         isEncrypted: Boolean = false,
+        modificationTime: Long = 0L,
     ) = ZipArchiveEntry(
         index = index,
         path = path,
         name = path.substringAfterLast('/'),
         parentPath = path.substringBeforeLast('/', "").takeIf { it.isNotEmpty() },
         size = 1L,
-        modificationTime = 0L,
+        modificationTime = modificationTime,
         isDirectory = isDirectory,
         isEncrypted = isEncrypted,
         isNameDecodable = isNameDecodable,
@@ -886,6 +1108,12 @@ class ZipSearchViewModelTest {
     private companion object {
         const val ARCHIVE = "/storage/a.zip"
         const val ENTRY = "docs/plan.pdf"
+
+        /**
+         * 1 January 1980 00:00 UTC in epoch milliseconds, the earliest time that a zip header can
+         * store.
+         */
+        const val EARLIEST_ZIP_TIME = 315_532_800_000L
         const val EXTRACTED = "/cache/zip_browser/plan.pdf"
         val PASSWORD = "123456".toCharArray()
         val WRONG_PASSWORD = "nope".toCharArray()

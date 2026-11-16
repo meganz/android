@@ -31,6 +31,9 @@ import mega.android.core.ui.components.indicators.LargeHUD
 import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.android.core.ui.modifiers.calculateSafeBottomPadding
 import mega.android.core.ui.model.LocalizedText
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.domain.entity.search.DateFilterOption
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFolderNode
@@ -45,6 +48,8 @@ import mega.privacy.android.feature.zipbrowser.presentation.browser.view.ZipBrow
 import mega.privacy.android.feature.zipbrowser.presentation.browser.view.ZipEntryOpenEffect
 import mega.privacy.android.feature.zipbrowser.presentation.browser.view.ZipNotEnoughSpaceDialog
 import mega.privacy.android.feature.zipbrowser.presentation.preview.view.ZipPasswordDialog
+import mega.privacy.android.feature.zipbrowser.presentation.search.model.ZipSearchUiState
+import mega.privacy.android.feature.zipbrowser.presentation.search.model.toFilterChips
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
@@ -59,6 +64,7 @@ import mega.privacy.android.shared.nodes.selection.rememberNodeSelectionState
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.search.presentation.SearchShellScaffold
 import mega.privacy.android.shared.search.presentation.model.SearchEmptyContent
+import mega.privacy.android.shared.search.presentation.model.SearchFilterOptions
 import mega.privacy.android.shared.search.presentation.model.SearchShellState
 
 /**
@@ -91,9 +97,21 @@ fun EntryProviderScope<NavKey>.zipSearchScreen(
             onTransfer = transferHandler::setTransferEvent,
         )
 
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
         ZipSearchScreen(
-            viewModel = viewModel,
+            uiState = uiState,
+            onQueryChanged = viewModel::onQueryChanged,
             onBack = navigationHandler::back,
+            filterOptionsProvider = viewModel::filterOptions,
+            onFilterOptionSelected = viewModel::onFilterOptionSelected,
+            onRetry = viewModel::onRetry,
+            onOpenEntry = viewModel::openEntry,
+            onEntryOpenEventConsumed = viewModel::onEntryOpenEventConsumed,
+            onPasswordEntered = viewModel::onPasswordEntered,
+            onPasswordPromptDismissed = viewModel::onPasswordPromptDismissed,
+            onEntryMenuClicked = viewModel::onEntryMenuClicked,
+            onEntryOptionsEventConsumed = viewModel::onEntryOptionsEventConsumed,
             onOpenFolder = { folder ->
                 navigationHandler.navigate(
                     ZipBrowserNavKey(
@@ -145,15 +163,24 @@ fun EntryProviderScope<NavKey>.zipSearchScreen(
 @SuppressLint("ComposeModifierMissing")
 @Composable
 private fun ZipSearchScreen(
-    viewModel: ZipSearchViewModel,
+    uiState: ZipSearchUiState,
+    onQueryChanged: (String) -> Unit,
     onBack: () -> Unit,
+    filterOptionsProvider: (filterId: String) -> SearchFilterOptions?,
+    onFilterOptionSelected: (filterId: String, optionId: String?) -> Unit,
+    onRetry: () -> Unit,
+    onOpenEntry: (ZipEntryTypedFileNode) -> Unit,
+    onEntryOpenEventConsumed: () -> Unit,
+    onPasswordEntered: (CharArray) -> Unit,
+    onPasswordPromptDismissed: () -> Unit,
+    onEntryMenuClicked: (ZipEntryTypedFileNode) -> Unit,
+    onEntryOptionsEventConsumed: () -> Unit,
     onOpenFolder: (ZipEntryTypedFolderNode) -> Unit,
     onOpenImage: (ZipEntryTypedFileNode) -> Unit,
     onOpenNestedArchive: (archivePath: String, name: String) -> Unit,
     onOpenPdf: (contentUri: String, title: String) -> Unit,
     onOpenEntryOptions: (ZipEntryTypedFileNode) -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = LocalSnackBarHostState.current
     val showMessage: suspend (String) -> Unit = { message ->
         snackbarHostState?.showAutoDurationSnackbar(message)
@@ -162,7 +189,7 @@ private fun ZipSearchScreen(
 
     ZipEntryOpenEffect(
         event = uiState.entryOpenEvent,
-        onConsumed = viewModel::onEntryOpenEventConsumed,
+        onConsumed = onEntryOpenEventConsumed,
         onOpen = rememberZipEntryOpener(
             onOpenArchive = onOpenNestedArchive,
             onOpenPdf = onOpenPdf,
@@ -183,19 +210,52 @@ private fun ZipSearchScreen(
 
     EventEffect(
         event = uiState.entryOptionsEvent,
-        onConsumed = viewModel::onEntryOptionsEventConsumed,
+        onConsumed = onEntryOptionsEventConsumed,
         action = onOpenEntryOptions,
     )
 
     (uiState.passwordPromptEvent as? StateEventWithContentTriggered<Boolean>)?.let { prompt ->
         ZipPasswordDialog(
-            onPasswordEntered = viewModel::onPasswordEntered,
-            onDismiss = viewModel::onPasswordPromptDismissed,
+            onPasswordEntered = onPasswordEntered,
+            onDismiss = onPasswordPromptDismissed,
             isPasswordIncorrect = prompt.content,
         )
     }
 
+    ZipSearchContent(
+        uiState = uiState,
+        onQueryChanged = onQueryChanged,
+        onBack = onBack,
+        filterOptionsProvider = filterOptionsProvider,
+        onFilterOptionSelected = onFilterOptionSelected,
+        onRetry = onRetry,
+        onOpenFolder = onOpenFolder,
+        onOpenImage = onOpenImage,
+        onOpenEntry = onOpenEntry,
+        onEntryMenuClicked = onEntryMenuClicked,
+    )
+}
+
+/**
+ * The search bar, the filter chips and the results, without the viewers and dialogs that the
+ * results open.
+ */
+@Composable
+internal fun ZipSearchContent(
+    uiState: ZipSearchUiState,
+    onQueryChanged: (String) -> Unit,
+    onBack: () -> Unit,
+    filterOptionsProvider: (filterId: String) -> SearchFilterOptions?,
+    onFilterOptionSelected: (filterId: String, optionId: String?) -> Unit,
+    onRetry: () -> Unit,
+    onOpenFolder: (ZipEntryTypedFolderNode) -> Unit,
+    onOpenImage: (ZipEntryTypedFileNode) -> Unit,
+    onOpenEntry: (ZipEntryTypedFileNode) -> Unit,
+    onEntryMenuClicked: (ZipEntryTypedFileNode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     SearchShellScaffold(
+        modifier = modifier,
         state = SearchShellState(
             searchText = uiState.query,
             searchedQuery = uiState.query,
@@ -208,6 +268,7 @@ private fun ZipSearchScreen(
             isPreSearch = uiState.isPreSearch && uiState.loadError == null,
             isEmpty = uiState.isEmpty && uiState.loadError == null,
             isRecentSearchesLoading = false,
+            filters = uiState.toFilterChips(),
         ),
         landingContent = SearchEmptyContent(
             title = LocalizedText.StringRes(sharedR.string.search_landing_title),
@@ -221,10 +282,12 @@ private fun ZipSearchScreen(
             ),
             image = iconPackR.drawable.ic_search_02,
         ),
-        onSearchTextChange = viewModel::onQueryChanged,
+        onSearchTextChange = onQueryChanged,
         onBack = onBack,
-        onRecentSearchSelected = viewModel::onQueryChanged,
+        onRecentSearchSelected = onQueryChanged,
         onClearRecentSearches = {},
+        filterOptionsProvider = filterOptionsProvider,
+        onFilterOptionSelected = onFilterOptionSelected,
         // The shell has already placed the results below the search bar, so only the bottom inset
         // is left for the list; applying the whole padding again leaves a top-bar-high gap.
         resultsContent = { contentPadding ->
@@ -236,7 +299,7 @@ private fun ZipSearchScreen(
                         .testTag(ZIP_SEARCH_ERROR_TAG),
                     cause = loadError,
                     archiveName = uiState.archiveName,
-                    onRetry = viewModel::onRetry,
+                    onRetry = onRetry,
                 )
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -255,7 +318,7 @@ private fun ZipSearchScreen(
                         // a folder result offers no options here.
                         hasMenu = { node -> node is ZipEntryTypedFileNode },
                         onMenuClicked = { node ->
-                            (node as? ZipEntryTypedFileNode)?.let(viewModel::onEntryMenuClicked)
+                            (node as? ZipEntryTypedFileNode)?.let(onEntryMenuClicked)
                         },
                         onItemClicked = { node ->
                             when (node) {
@@ -267,7 +330,7 @@ private fun ZipSearchScreen(
                                     if (node.type is ImageFileTypeInfo && !node.isNestedArchive) {
                                         onOpenImage(node)
                                     } else {
-                                        viewModel.openEntry(node)
+                                        onOpenEntry(node)
                                     }
                             }
                         },
@@ -298,6 +361,30 @@ private fun ZipSearchScreen(
             }
         },
     )
+}
+
+@CombinedThemePreviews
+@Composable
+private fun ZipSearchContentPreview() {
+    AndroidThemeForPreviews {
+        ZipSearchContent(
+            uiState = ZipSearchUiState(
+                scopeName = "archive.zip",
+                archiveName = "archive.zip",
+                isPreSearch = false,
+                dateModifiedFilter = DateFilterOption.Last7Days,
+            ),
+            onQueryChanged = {},
+            onBack = {},
+            filterOptionsProvider = { null },
+            onFilterOptionSelected = { _, _ -> },
+            onRetry = {},
+            onOpenFolder = {},
+            onOpenImage = {},
+            onOpenEntry = {},
+            onEntryMenuClicked = {},
+        )
+    }
 }
 
 internal const val ZIP_SEARCH_RESULTS_TAG = "zip_search:results"

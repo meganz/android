@@ -53,6 +53,16 @@ sealed class NodeSubtitleText {
     ) : NodeSubtitleText()
 
     /**
+     * Another subtitle preceded by where the node is, for results gathered from many folders
+     * @param location The folder the node is in, as shown to the user
+     * @param subtitle The subtitle the node would have on its own
+     */
+    data class WithLocation(
+        val location: String,
+        val subtitle: NodeSubtitleText,
+    ) : NodeSubtitleText()
+
+    /**
      * Empty string
      */
     object Empty : NodeSubtitleText()
@@ -127,6 +137,15 @@ fun NodeSubtitleText.text(): String {
                     shareCount
                 )
             } ?: ""
+        }
+
+        is NodeSubtitleText.WithLocation -> {
+            val rest = subtitle.text()
+            if (rest.isEmpty()) {
+                location
+            } else {
+                stringResource(SharedR.string.file_info_subtitle_format, location, rest)
+            }
         }
 
         is NodeSubtitleText.Empty -> ""
