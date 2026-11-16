@@ -63,6 +63,7 @@ internal abstract class IncomingCallAlertModule {
         fun provideIncomingCallVibrationGateway(
             @ApplicationContext context: Context,
         ): IncomingCallVibrationGateway = IncomingCallVibrationFacade(
+            context = context,
             vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 context.getSystemService(VibratorManager::class.java).defaultVibrator
             } else {
