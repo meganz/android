@@ -82,8 +82,11 @@ import mega.privacy.android.feature.pdfviewer.search.PdfSearchEngine
 import mega.privacy.android.feature.pdfviewer.search.PdfSearchEngineFactory
 import mega.privacy.android.feature.pdfviewer.search.PdfTextRange
 import mega.privacy.android.feature_flags.AppFeatures
+import mega.privacy.mobile.analytics.event.PdfViewerAllTextSelectedEvent
 import mega.privacy.mobile.analytics.event.PdfViewerSearchMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.PdfViewerSearchPerformedEvent
+import mega.privacy.mobile.analytics.event.PdfViewerTextCopiedEvent
+import mega.privacy.mobile.analytics.event.PdfViewerTextSelectedEvent
 import timber.log.Timber
 import java.io.File
 import java.net.URL
@@ -626,7 +629,9 @@ internal class PdfViewerViewModel @AssistedInject constructor(
                     end = PdfTextPosition(pageIndex, word.endExclusive - 1),
                 )
             } ?: return@launch
-            commitSelection(version, selection)
+            if (commitSelection(version, selection)) {
+                Analytics.tracker.trackEvent(PdfViewerTextSelectedEvent)
+            }
         }
     }
 
@@ -664,7 +669,9 @@ internal class PdfViewerViewModel @AssistedInject constructor(
             val selection = withEngine { engine ->
                 buildSelection(engine, current.pagesStart, current.pagesEnd)
             } ?: return@launch
-            commitSelection(version, selection)
+            if (commitSelection(version, selection)) {
+                Analytics.tracker.trackEvent(PdfViewerAllTextSelectedEvent)
+            }
         }
     }
 
@@ -703,6 +710,7 @@ internal class PdfViewerViewModel @AssistedInject constructor(
             if (text.isNullOrEmpty()) return@launch
             copiedSelection = selection
             _state.update { it.copy(copyTextEvent = triggered(text)) }
+            Analytics.tracker.trackEvent(PdfViewerTextCopiedEvent(characterCount = text.length))
         }
     }
 
@@ -771,15 +779,17 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     /**
      * Writes [selection] only when no action replaced or cleared the selection since [version],
      * and, for a handle move, only when the selection is still the [base] that it was built from.
+     * Returns true when it wrote [selection].
      */
     private fun commitSelection(
         version: Int,
         selection: PdfTextSelection,
         base: PdfTextSelection? = null,
-    ) {
-        if (version != selectionVersion) return
-        if (base != null && _state.value.textSelection !== base) return
+    ): Boolean {
+        if (version != selectionVersion) return false
+        if (base != null && _state.value.textSelection !== base) return false
         _state.update { it.copy(textSelection = selection) }
+        return true
     }
 
     private suspend fun buildSelection(

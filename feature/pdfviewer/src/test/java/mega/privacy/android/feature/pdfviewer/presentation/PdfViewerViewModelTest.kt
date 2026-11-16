@@ -21,7 +21,9 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.analytics.test.AnalyticsTestExtension
+import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.core.nodecomponents.mapper.OfflineTypedNodeMapper
 import mega.privacy.android.core.nodecomponents.model.OfflineTypedFileNode
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
@@ -61,8 +63,12 @@ import mega.privacy.android.feature.pdfviewer.search.FakePdfSearchEngine
 import mega.privacy.android.feature.pdfviewer.search.PdfSearchEngineFactory
 import mega.privacy.android.feature.pdfviewer.search.PdfTextRange
 import mega.privacy.android.feature_flags.AppFeatures
+import mega.privacy.mobile.analytics.core.event.identifier.EventIdentifier
+import mega.privacy.mobile.analytics.event.PdfViewerAllTextSelectedEvent
 import mega.privacy.mobile.analytics.event.PdfViewerSearchMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.PdfViewerSearchPerformedEvent
+import mega.privacy.mobile.analytics.event.PdfViewerTextCopiedEvent
+import mega.privacy.mobile.analytics.event.PdfViewerTextSelectedEvent
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -2970,6 +2976,183 @@ class PdfViewerViewModelTest {
         advanceUntilIdle()
 
         assertThat(underTest.state.value.copyTextEvent).isEqualTo(consumed())
+    }
+
+    /**
+     * Returns every event that [action] tracks, in order. [analyticsExtension] keeps a set, which
+     * cannot show an event that is tracked twice.
+     */
+    private fun TestScope.eventsTrackedBy(action: TestScope.() -> Unit): List<EventIdentifier> {
+        val tracked = mutableListOf<EventIdentifier>()
+        val previous = Analytics.tracker
+        Analytics.initialise(object : AnalyticsTracker {
+            override fun trackEvent(eventIdentifier: EventIdentifier) {
+                tracked += eventIdentifier
+            }
+        })
+        try {
+            action()
+            advanceUntilIdle()
+        } finally {
+            Analytics.initialise(previous)
+        }
+        return tracked
+    }
+
+    @Test
+    fun `test that onTextLongPress tracks text selected when a word is selected`() = runTest {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+
+        val events = eventsTrackedBy { selectWord(engine, PdfTextRange(0, 2, 5)) }
+
+        assertThat(events).containsExactly(PdfViewerTextSelectedEvent)
+    }
+
+    @Test
+    fun `test that onTextLongPress tracks nothing when no character is under the point`() =
+        runTest {
+            val engine = multiPageEngine().apply {
+                charIndexAtResult = null
+                wordRangeAtResult = PdfTextRange(0, 0, 3)
+            }
+            initViewModelWithEngine(engine)
+
+            val events = eventsTrackedBy { underTest.onTextLongPress(0, 1f, 1f) }
+
+            assertThat(events).isEmpty()
+        }
+
+    @Test
+    fun `test that onTextLongPress tracks nothing when the selection is cleared before it is computed`() =
+        runTest {
+            val engine = multiPageEngine().apply {
+                charIndexAtResult = 2
+                wordRangeAtResult = PdfTextRange(0, 2, 5)
+            }
+            initViewModelWithEngine(engine)
+
+            val events = eventsTrackedBy {
+                underTest.onTextLongPress(0, 1f, 1f)
+                underTest.clearTextSelection()
+            }
+
+            assertThat(underTest.state.value.textSelection).isNull()
+            assertThat(events).isEmpty()
+        }
+
+    @Test
+    fun `test that onTextLongPress tracks once when a second long press replaces the first`() =
+        runTest {
+            val engine = multiPageEngine().apply {
+                charIndexAtResult = 2
+                wordRangeAtResult = PdfTextRange(0, 2, 5)
+            }
+            initViewModelWithEngine(engine)
+
+            val events = eventsTrackedBy {
+                underTest.onTextLongPress(0, 1f, 1f)
+                underTest.onTextLongPress(0, 1f, 1f)
+            }
+
+            assertThat(underTest.state.value.textSelection).isNotNull()
+            assertThat(events).containsExactly(PdfViewerTextSelectedEvent)
+        }
+
+    @Test
+    fun `test that onSelectionHandleMoved tracks nothing`() = runTest {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+
+        val events = eventsTrackedBy {
+            moveHandle(engine, SelectionHandle.End, PdfTextPosition(1, 4))
+            moveHandle(engine, SelectionHandle.Start, PdfTextPosition(0, 1))
+        }
+
+        assertThat(underTest.state.value.textSelection?.end).isEqualTo(PdfTextPosition(1, 4))
+        assertThat(events).isEmpty()
+    }
+
+    @Test
+    fun `test that selectAll tracks all text selected`() = runTest {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+
+        val events = eventsTrackedBy { underTest.selectAll() }
+
+        assertThat(underTest.state.value.textSelection?.coversWholePages).isTrue()
+        assertThat(events).containsExactly(PdfViewerAllTextSelectedEvent)
+    }
+
+    @Test
+    fun `test that selectAll tracks nothing when the selection covers its pages`() = runTest {
+        val engine = multiPageEngine()
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+        underTest.selectAll()
+        advanceUntilIdle()
+
+        val events = eventsTrackedBy { underTest.selectAll() }
+
+        assertThat(events).isEmpty()
+    }
+
+    @Test
+    fun `test that selectAll tracks nothing when the selection is cleared before it is computed`() =
+        runTest {
+            val engine = multiPageEngine()
+            initViewModelWithEngine(engine)
+            selectWord(engine, PdfTextRange(0, 2, 5))
+
+            val events = eventsTrackedBy {
+                underTest.selectAll()
+                underTest.clearTextSelection()
+            }
+
+            assertThat(underTest.state.value.textSelection).isNull()
+            assertThat(events).isEmpty()
+        }
+
+    @Test
+    fun `test that copySelection tracks text copied with the character count`() = runTest {
+        val engine = multiPageEngine().apply { textForRange = { "selected" } }
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+        moveHandle(engine, SelectionHandle.End, PdfTextPosition(1, 4))
+
+        val events = eventsTrackedBy { underTest.copySelection() }
+
+        assertThat(events).hasSize(1)
+        assertThat((events.single() as PdfViewerTextCopiedEvent).info["characterCount"])
+            .isEqualTo("selected\nselected".length)
+    }
+
+    @Test
+    fun `test that copySelection tracks nothing for empty text`() = runTest {
+        val engine = multiPageEngine().apply { textForRange = { "" } }
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+
+        val events = eventsTrackedBy { underTest.copySelection() }
+
+        assertThat(events).isEmpty()
+    }
+
+    @Test
+    fun `test that copySelection tracks nothing when the text is too long`() = runTest {
+        val engine = multiPageEngine().apply {
+            textForRange = { "x".repeat(PDF_MAX_COPY_TEXT_LENGTH / 2 + 1) }
+        }
+        initViewModelWithEngine(engine)
+        selectWord(engine, PdfTextRange(0, 2, 5))
+        moveHandle(engine, SelectionHandle.End, PdfTextPosition(2, 4))
+
+        val events = eventsTrackedBy { underTest.copySelection() }
+
+        assertThat(underTest.state.value.copyTextFailedEvent).isEqualTo(triggered)
+        assertThat(events).isEmpty()
     }
 
     @Test
