@@ -81,6 +81,7 @@ internal fun NodesExplorerScreen(
     onTextFileConsumed: () -> Unit = {},
     onSelectFolder: (NodeId) -> Unit = {},
     onFilesPicked: (List<NodeId>) -> Unit = {},
+    onNavigateToRoot: () -> Unit = {},
     disabledTargetId: NodeId? = null,
     disabledNodeIds: Set<NodeId> = emptySet(),
     maxSelectableCount: Int? = null,
@@ -189,6 +190,7 @@ internal fun NodesExplorerScreen(
             onCloseExplorerScreen()
         },
         onNavigateBack = onNavigateBack,
+        onNavigateToRoot = onNavigateToRoot,
         onNavigate = onNavigate,
         monitorResult = monitorResult,
         clearResult = clearResult,

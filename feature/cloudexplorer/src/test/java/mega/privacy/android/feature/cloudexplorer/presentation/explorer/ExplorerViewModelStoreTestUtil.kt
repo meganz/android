@@ -39,8 +39,11 @@ internal fun explorerViewModelStoreOwner(
 
 private fun String.keyOf(type: Class<*>) = contains(type.canonicalName.orEmpty())
 
-internal fun stubNodesExplorerViewModel(): NodesExplorerViewModel = mock {
+internal fun stubNodesExplorerViewModel(
+    isShareAccessLost: Boolean = false,
+): NodesExplorerViewModel = mock {
     on { uiState } doReturn MutableStateFlow<NodeExplorerUiState>(nodeExplorerDataState())
+    on { this.isShareAccessLost } doReturn MutableStateFlow(isShareAccessLost)
 }
 
 internal fun stubIncomingSharesExplorerViewModel(): IncomingSharesExplorerViewModel = mock {

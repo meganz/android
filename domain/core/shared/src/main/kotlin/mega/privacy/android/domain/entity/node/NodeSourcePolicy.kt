@@ -27,6 +27,8 @@ import mega.privacy.android.domain.entity.search.SearchTarget
  * their share, so the verification setting is read for them
  * @property searchesPublicNodes True if the nodes are the public nodes of a folder link, so a search
  * from this source must run over the folder link and not over the nodes of the account
+ * @property accessCanChange True if another account grants the access to the nodes, so the access
+ * can be lowered or removed while the nodes are shown
  */
 data class NodeSourcePolicy(
     val type: NodeSourceType,
@@ -40,5 +42,6 @@ data class NodeSourcePolicy(
     val excludesHiddenNodes: Boolean,
     val showsContactVerification: Boolean,
     val searchesPublicNodes: Boolean,
+    val accessCanChange: Boolean,
     val listCategory: SearchCategory? = null,
 )

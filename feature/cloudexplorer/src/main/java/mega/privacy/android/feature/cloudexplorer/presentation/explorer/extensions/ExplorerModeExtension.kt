@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import mega.privacy.android.domain.entity.cloudexplorer.ExplorerMode
 import mega.privacy.android.domain.entity.home.PinnedHomeItem
+import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -77,3 +78,15 @@ fun ExplorerMode.selectionLimitReachedMessage(): String? = when (this) {
 
     else -> null
 }
+
+/**
+ * The access that a folder of an incoming share must have to stay open in the explorer. A folder
+ * picker writes into the open folder, so it needs the same access as the Incoming shares list
+ * requires to open a share. Other modes only read the folder.
+ */
+internal val ExplorerMode.requiredShareAccess: AccessPermission
+    get() = when {
+        !isFolderPicker -> AccessPermission.READ
+        requiresFullAccessShares -> AccessPermission.FULL
+        else -> AccessPermission.READWRITE
+    }

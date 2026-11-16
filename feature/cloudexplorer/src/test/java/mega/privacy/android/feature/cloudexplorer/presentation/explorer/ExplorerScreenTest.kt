@@ -158,6 +158,26 @@ internal class ExplorerScreenTest {
         composeTestRule.onNodeWithText(actionLabel(sharedR.string.general_copy)).assertIsEnabled()
     }
 
+    @Test
+    fun `test that the explorer navigates to the root when the share access of the folder is lost`() {
+        var navigatedToRoot = false
+        setContent(isShareAccessLost = true, onNavigateToRoot = { navigatedToRoot = true })
+
+        composeTestRule.waitForIdle()
+
+        assertThat(navigatedToRoot).isTrue()
+    }
+
+    @Test
+    fun `test that the explorer does not navigate to the root when the folder keeps its share access`() {
+        var navigatedToRoot = false
+        setContent(isShareAccessLost = false, onNavigateToRoot = { navigatedToRoot = true })
+
+        composeTestRule.waitForIdle()
+
+        assertThat(navigatedToRoot).isFalse()
+    }
+
     private fun setContent(
         uiState: NodeExplorerUiState = dataState(),
         nodeExplorerId: NodeId = NodeId(-1),
@@ -167,8 +187,11 @@ internal class ExplorerScreenTest {
         isConnected: Boolean = true,
         onFolderPicked: (NodeId) -> Unit = {},
         onCloseExplorerScreen: () -> Unit = {},
+        isShareAccessLost: Boolean = false,
+        onNavigateToRoot: () -> Unit = {},
     ) {
         whenever(viewModel.uiState).thenReturn(MutableStateFlow(uiState))
+        whenever(viewModel.isShareAccessLost).thenReturn(MutableStateFlow(isShareAccessLost))
         val owner = viewModelStoreOwner(stubExplorerViewModel(isConnected = isConnected))
 
         composeTestRule.setContent {
@@ -193,6 +216,7 @@ internal class ExplorerScreenTest {
                         disabledTargetId = disabledTargetId,
                         pickerRestrictions = pickerRestrictions,
                         onFolderPicked = onFolderPicked,
+                        onNavigateToRoot = onNavigateToRoot,
                     )
                 }
             }

@@ -17,6 +17,7 @@ import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.CLOUD_TAB_INDEX
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.CLOUD_TAB_TAG
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.ExplorerViewModel
+import mega.privacy.android.feature.cloudexplorer.presentation.explorer.extensions.requiredShareAccess
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.navigateToFolder
 import mega.privacy.android.feature.cloudexplorer.presentation.explorer.navigateToFolder
 import mega.privacy.android.feature.cloudexplorer.presentation.search.NodesExplorerSearchContent
@@ -41,6 +42,7 @@ internal fun TabsScope.CloudExplorerTab(
     protectedUserTap: (() -> Unit) -> Unit,
     onNavigate: (NavKey) -> Unit,
     onNavigateBack: () -> Unit,
+    onNavigateToRoot: () -> Unit,
     selectionState: NodeSelectionState,
     isFileSelectionEnabled: Boolean,
     disabledNodeIds: Set<NodeId>,
@@ -52,9 +54,16 @@ internal fun TabsScope.CloudExplorerTab(
 ) {
     val viewModel =
         hiltViewModel<NodesExplorerViewModel, NodesExplorerViewModel.Factory> { factory ->
-            factory.create(NodeExplorerSharedViewModel.Args(nodeExplorerId, nodeSourceType))
+            factory.create(
+                NodeExplorerSharedViewModel.Args(
+                    nodeId = nodeExplorerId,
+                    nodeSourceType = nodeSourceType,
+                    requiredShareAccess = explorerMode.requiredShareAccess,
+                )
+            )
         }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isShareAccessLost by viewModel.isShareAccessLost.collectAsStateWithLifecycle()
     val signal = remember(
         uiState, isFileSelectionEnabled, disabledNodeIds, videosOnly, allowsFolderSelection,
     ) {
@@ -68,6 +77,7 @@ internal fun TabsScope.CloudExplorerTab(
     val explorerViewModel = hiltViewModel<ExplorerViewModel>()
 
     LaunchedEffect(signal) { explorerViewModel.onTabSignal(CLOUD_TAB_INDEX, signal) }
+    LaunchedEffect(isShareAccessLost) { if (isShareAccessLost) onNavigateToRoot() }
 
     addTextTabWithScrollableContent(
         tabItem = TabItems(

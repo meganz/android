@@ -194,6 +194,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
             nodeExplorerDestination(
                 onCloseExplorerScreen = { navigationHandler.backTo(it, true) },
                 onNavigateBack = navigationHandler::remove,
+                onNavigateToRoot = { navigationHandler.removeAll(NodesExplorerNavKey::class) },
                 onNavigate = navigationHandler::navigate,
                 onStartUpload = transferHandler::setTransferEvent,
                 onSelectCUFolder = onSelectCUFolder,
@@ -391,6 +392,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
     fun EntryProviderScope<NavKey>.nodeExplorerDestination(
         onCloseExplorerScreen: (NavKey) -> Unit,
         onNavigateBack: (NavKey) -> Unit,
+        onNavigateToRoot: () -> Unit,
         onNavigate: (NavKey) -> Unit,
         onStartUpload: (TransferTriggerEvent) -> Unit,
         onSelectCUFolder: (NodeId) -> Unit,
@@ -472,6 +474,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onTextFileConsumed = shareTextFile?.onConsumed ?: {},
                 onSelectFolder = onFolderSelected,
                 onFilesPicked = onFilesPickedForKey,
+                onNavigateToRoot = onNavigateToRoot,
                 disabledTargetId = disabledTargetId,
                 disabledNodeIds = key.disabledNodeIds.toSet(),
                 maxSelectableCount = key.maxSelectableCount,

@@ -4,16 +4,25 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeInfo
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.search.SearchTarget
+import mega.privacy.android.domain.entity.shares.AccessPermission
+import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
+import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
@@ -21,9 +30,11 @@ import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarning
 import mega.privacy.android.domain.usecase.filebrowser.GetFileBrowserNodeChildrenUseCase
 import mega.privacy.android.domain.usecase.node.GetNodesByIdInChunkUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
+import mega.privacy.android.domain.usecase.node.NodeAccessPermissionCheckUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.search.SearchUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.sortorder.MonitorSortOrderByNodeSourceTypeUseCase
 import mega.privacy.android.shared.nodes.mapper.NodeSourceTypeToSearchTargetMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeViewItem
@@ -38,9 +49,11 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @ExperimentalCoroutinesApi
@@ -59,8 +72,11 @@ class NodesExplorerViewModelTest {
     private val getNodesByIdInChunkUseCase = mock<GetNodesByIdInChunkUseCase>()
     private val getNodeInfoByIdUseCase = mock<GetNodeInfoByIdUseCase>()
     private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
+    private val nodeAccessPermissionCheckUseCase = mock<NodeAccessPermissionCheckUseCase>()
     private val searchUseCase = mock<SearchUseCase>()
     private val nodeSourceTypeToSearchTargetMapper = mock<NodeSourceTypeToSearchTargetMapper>()
+    private val monitorSortOrderByNodeSourceTypeUseCase =
+        mock<MonitorSortOrderByNodeSourceTypeUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -84,7 +100,10 @@ class NodesExplorerViewModelTest {
             getNodesByIdInChunkUseCase,
             getNodeInfoByIdUseCase,
             getRootNodeIdUseCase,
+            nodeAccessPermissionCheckUseCase,
+            monitorSortOrderByNodeSourceTypeUseCase,
         )
+        whenever(monitorSortOrderByNodeSourceTypeUseCase(any())) doReturn emptyFlow()
         whenever(monitorStorageStateUseCase()) doReturn emptyFlow()
         whenever(monitorHiddenNodesEnabledUseCase()) doReturn emptyFlow()
         whenever(monitorShowHiddenItemsUseCase()) doReturn emptyFlow()
@@ -108,10 +127,13 @@ class NodesExplorerViewModelTest {
             getNodesByIdInChunkUseCase = getNodesByIdInChunkUseCase,
             getNodeInfoByIdUseCase = getNodeInfoByIdUseCase,
             getRootNodeIdUseCase = getRootNodeIdUseCase,
+            nodeAccessPermissionCheckUseCase = nodeAccessPermissionCheckUseCase,
             searchUseCase = searchUseCase,
             nodeSourceTypeToSearchTargetMapper = nodeSourceTypeToSearchTargetMapper,
             getContactVerificationWarningUseCase = mock<GetContactVerificationWarningUseCase>(),
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+            nodeSourcePolicyRegistry = NodeSourcePolicyRegistryImpl(BuiltInNodeSourcePolicies.policies),
+            monitorSortOrderByNodeSourceTypeUseCase = monitorSortOrderByNodeSourceTypeUseCase,
             args = args,
         )
     }
@@ -188,6 +210,56 @@ class NodesExplorerViewModelTest {
     }
 
     @Test
+    fun `test that nodes are loaded again when the cloud drive sort order changes`() = runTest {
+        val incomingArgs = NodeExplorerSharedViewModel.Args(nodeId, NodeSourceType.INCOMING_SHARES)
+        val initialNodes = listOf<TypedNode>(mock())
+        val initialNodeUiItems = listOf<NodeViewItem<TypedNode>>(mock())
+        val nodes = listOf<TypedNode>(mock())
+        val nodeUiItems = listOf<NodeViewItem<TypedNode>>(mock())
+        val sortOrderFlow = MutableStateFlow(SortOrder.ORDER_DEFAULT_ASC)
+        whenever(
+            monitorNodeUpdatesByIdUseCase(nodeId, NodeSourceType.INCOMING_SHARES)
+        ) doReturn emptyFlow()
+        whenever(
+            monitorSortOrderByNodeSourceTypeUseCase(NodeSourceType.CLOUD_DRIVE)
+        ) doReturn sortOrderFlow
+        whenever { getNodesByIdInChunkUseCase(nodeId) } doReturn flowOf(initialNodes to false)
+        whenever(getFileBrowserNodeChildrenUseCase(nodeId.longValue)) doReturn nodes
+        whenever(
+            nodeViewItemMapper(
+                nodeList = initialNodes,
+                nodeSourceType = NodeSourceType.INCOMING_SHARES,
+                highlightedNodeId = null,
+                isHiddenNodesEnabled = false,
+                highlightedNames = null,
+                isContactVerificationOn = false,
+            )
+        ) doReturn initialNodeUiItems
+        whenever(
+            nodeViewItemMapper(
+                nodeList = nodes,
+                nodeSourceType = NodeSourceType.INCOMING_SHARES,
+                highlightedNodeId = null,
+                isHiddenNodesEnabled = false,
+                highlightedNames = null,
+                isContactVerificationOn = false,
+            )
+        ) doReturn nodeUiItems
+
+        initViewModel(incomingArgs)
+
+        viewModel.uiState.test {
+            awaitDataUntil { it.items == initialNodeUiItems }
+            sortOrderFlow.value = SortOrder.ORDER_SIZE_DESC
+            val actual = awaitDataUntil { it.items != initialNodeUiItems }
+            assertThat(actual.items).isEqualTo(nodeUiItems)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(getNodesByIdInChunkUseCase).invoke(nodeId)
+        verify(getFileBrowserNodeChildrenUseCase).invoke(nodeId.longValue)
+    }
+
+    @Test
     fun `test that folder name is updated`() = runTest {
         val nodeInfo = mock<NodeInfo> {
             on { name } doReturn "folderName"
@@ -254,6 +326,88 @@ class NodesExplorerViewModelTest {
             item = awaitItem()
         }
         return item
+    }
+
+    @Test
+    fun `test that isShareAccessLost is true when an incoming share folder opens without the required access`() =
+        runTest {
+            stubShareUpdates(emptyFlow())
+            whenever(
+                nodeAccessPermissionCheckUseCase(nodeId, AccessPermission.READWRITE)
+            ) doReturn false
+
+            initViewModel(shareArgs)
+
+            viewModel.isShareAccessLost.test {
+                assertThat(awaitUntil { it }).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that isShareAccessLost becomes true when a node update removes the required access`() =
+        runTest {
+            val updates = MutableSharedFlow<NodeChanges>()
+            stubShareUpdates(updates)
+            whenever(
+                nodeAccessPermissionCheckUseCase(nodeId, AccessPermission.READWRITE)
+            ) doReturn true
+
+            initViewModel(shareArgs)
+
+            viewModel.isShareAccessLost.test {
+                assertThat(awaitItem()).isFalse()
+                updates.subscriptionCount.first { it > 0 }
+                whenever(
+                    nodeAccessPermissionCheckUseCase(nodeId, AccessPermission.READWRITE)
+                ) doReturn false
+                updates.emit(NodeChanges.Attributes)
+                assertThat(awaitItem()).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that isShareAccessLost stays false when the access check fails`() = runTest {
+        stubShareUpdates(emptyFlow())
+        whenever(
+            nodeAccessPermissionCheckUseCase(nodeId, AccessPermission.READWRITE)
+        ) doThrow RuntimeException()
+
+        initViewModel(shareArgs)
+
+        viewModel.isShareAccessLost.test {
+            assertThat(awaitItem()).isFalse()
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `test that isShareAccessLost does not check the access of a cloud drive folder`() = runTest {
+        initViewModel(args.copy(requiredShareAccess = AccessPermission.READWRITE))
+
+        viewModel.isShareAccessLost.test {
+            assertThat(awaitItem()).isFalse()
+            expectNoEvents()
+        }
+        verifyNoInteractions(nodeAccessPermissionCheckUseCase)
+    }
+
+    private val shareArgs = NodeExplorerSharedViewModel.Args(
+        nodeId = nodeId,
+        nodeSourceType = NodeSourceType.INCOMING_SHARES,
+        requiredShareAccess = AccessPermission.READWRITE,
+    )
+
+    private fun stubShareUpdates(updates: Flow<NodeChanges>) {
+        whenever(
+            monitorNodeUpdatesByIdUseCase(nodeId, NodeSourceType.INCOMING_SHARES, true)
+        ) doReturn updates
+    }
+
+    private suspend fun <T> ReceiveTurbine<T>.awaitUntil(predicate: (T) -> Boolean): T {
+        while (true) {
+            val item = awaitItem()
+            if (predicate(item)) return item
+        }
     }
 
     private suspend fun ReceiveTurbine<NodeExplorerUiState>.awaitDataUntil(

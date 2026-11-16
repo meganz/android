@@ -33,6 +33,7 @@ import mega.privacy.android.domain.entity.node.NodesLoadingState
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
+import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
@@ -263,8 +264,13 @@ abstract class NodeExplorerSharedViewModel(
         navigateBackChannel.trySend(consumed)
     }
 
+    /**
+     * @property requiredShareAccess The access that the folder with [nodeId] must keep while it
+     * is open. The default only requires the folder to exist.
+     */
     data class Args(
         val nodeId: NodeId,
         val nodeSourceType: NodeSourceType,
+        val requiredShareAccess: AccessPermission = AccessPermission.READ,
     )
 }
