@@ -43,6 +43,8 @@ import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidTheme
+import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_ARTWORK_TAG
 import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_CURRENT_ARTWORK_TAG
@@ -54,6 +56,8 @@ import mega.privacy.android.feature.mediaplayer.components.AUDIO_PLAYER_DOUBLE_T
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
 import mega.privacy.android.feature.mediaplayer.presentation.model.DoubleTapSeekFeedback
 import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,6 +73,17 @@ class AudioPlayerScreenTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+    // Analytics.tracker throws when uninitialised, and the gesture callbacks track events.
+    @Before
+    fun setUp() {
+        Analytics.initialise(mock<AnalyticsTracker>())
+    }
+
+    @After
+    fun tearDown() {
+        Analytics.initialise(null as AnalyticsTracker?)
+    }
 
     private fun defaultData(
         isPlaying: Boolean = false,

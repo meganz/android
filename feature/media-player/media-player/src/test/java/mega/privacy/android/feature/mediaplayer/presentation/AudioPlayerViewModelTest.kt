@@ -66,9 +66,13 @@ import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerSta
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.AUDIO_BROWSE_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FILE_BROWSER_ADAPTER
 import mega.privacy.mobile.analytics.event.AudioPlayerBack15SecondsEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerDoubleTapSeekBackwardEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerDoubleTapSeekForwardEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerForward15SecondsEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerMusicModeEnabledEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerNextButtonPressedEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerPodcastModeEnabledEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerPreviousButtonPressedEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerQueueButtonPressedEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerRestartFromBeginningEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerSleepTimer30MinutesEvent
@@ -76,6 +80,8 @@ import mega.privacy.mobile.analytics.event.AudioPlayerSleepTimerEndOfTrackEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerSleepTimerTurnOffEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerSpeedChangeBySliderEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerSpeedChangeTo_1_25XEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerSwipeToNextEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerSwipeToPreviousEvent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -305,15 +311,24 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that skipToNext calls skipToNext on gateway`() = runTest {
-        underTest.skipToNext()
+    fun `test that onNextClicked calls skipToNext on gateway`() = runTest {
+        underTest.onNextClicked()
         verify(gateway).skipToNext()
+        verify(analyticsTracker).trackEvent(AudioPlayerNextButtonPressedEvent)
     }
 
     @Test
-    fun `test that skipToPrevious calls skipToPrevious on gateway`() = runTest {
-        underTest.skipToPrevious()
+    fun `test that onSwipedToNext calls skipToNext on gateway`() = runTest {
+        underTest.onSwipedToNext()
+        verify(gateway).skipToNext()
+        verify(analyticsTracker).trackEvent(AudioPlayerSwipeToNextEvent)
+    }
+
+    @Test
+    fun `test that onPreviousClicked calls skipToPrevious on gateway`() = runTest {
+        underTest.onPreviousClicked()
         verify(gateway).skipToPrevious()
+        verify(analyticsTracker).trackEvent(AudioPlayerPreviousButtonPressedEvent)
     }
 
     @Test
@@ -578,9 +593,10 @@ class AudioPlayerViewModelTest {
         }
 
     @Test
-    fun `test that skipToPreviousMediaItem calls skipToPreviousMediaItem on gateway`() = runTest {
-        underTest.skipToPreviousMediaItem()
+    fun `test that onSwipedToPrevious calls skipToPreviousMediaItem on gateway`() = runTest {
+        underTest.onSwipedToPrevious()
         verify(gateway).skipToPreviousMediaItem()
+        verify(analyticsTracker).trackEvent(AudioPlayerSwipeToPreviousEvent)
     }
 
     @Test
@@ -639,6 +655,7 @@ class AudioPlayerViewModelTest {
             underTest.doubleTapSeekForward()
 
             verify(gateway).seekTo(40_000L)
+            verify(analyticsTracker).trackEvent(AudioPlayerDoubleTapSeekForwardEvent)
         }
     }
 
@@ -668,6 +685,7 @@ class AudioPlayerViewModelTest {
             underTest.doubleTapSeekBackward()
 
             verify(gateway).seekTo(0L)
+            verify(analyticsTracker).trackEvent(AudioPlayerDoubleTapSeekBackwardEvent)
         }
     }
 
@@ -731,13 +749,13 @@ class AudioPlayerViewModelTest {
         }
 
     @Test
-    fun `test that skipToNext ends the chain`() = runTest {
+    fun `test that onNextClicked ends the chain`() = runTest {
         underTest.uiState.test {
             awaitItem() // Loading
             gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
             awaitItem() // Data
             underTest.doubleTapSeekForward()
-            underTest.skipToNext()
+            underTest.onNextClicked()
             gatewayPlayerState.emit(audioControllerState(currentPositionMs = 0L))
             awaitItem() // Data
             underTest.doubleTapSeekForward()
@@ -785,7 +803,7 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that skipToNext drops the seek a double tap has not issued yet`() = runTest {
+    fun `test that onNextClicked drops the seek a double tap has not issued yet`() = runTest {
         val callCheckGate = CompletableDeferred<Unit>()
         whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer {
             callCheckGate.await()
@@ -797,7 +815,7 @@ class AudioPlayerViewModelTest {
             gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
             awaitItem() // Data
             underTest.doubleTapSeekForward()
-            underTest.skipToNext()
+            underTest.onNextClicked()
             callCheckGate.complete(Unit)
             advanceUntilIdle()
 
@@ -867,7 +885,7 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that skipToPrevious drops the seek a double tap has not issued yet`() = runTest {
+    fun `test that onPreviousClicked drops the seek a double tap has not issued yet`() = runTest {
         val callCheckGate = CompletableDeferred<Unit>()
         whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer {
             callCheckGate.await()
@@ -879,7 +897,7 @@ class AudioPlayerViewModelTest {
             gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
             awaitItem() // Data
             underTest.doubleTapSeekForward()
-            underTest.skipToPrevious()
+            underTest.onPreviousClicked()
             callCheckGate.complete(Unit)
             advanceUntilIdle()
 
@@ -889,7 +907,7 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that skipToPreviousMediaItem drops the seek a double tap has not issued yet`() =
+    fun `test that onSwipedToPrevious drops the seek a double tap has not issued yet`() =
         runTest {
             val callCheckGate = CompletableDeferred<Unit>()
             whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer {
@@ -902,7 +920,7 @@ class AudioPlayerViewModelTest {
                 gatewayPlayerState.emit(audioControllerState(currentPositionMs = 30_000L))
                 awaitItem() // Data
                 underTest.doubleTapSeekForward()
-                underTest.skipToPreviousMediaItem()
+                underTest.onSwipedToPrevious()
                 callCheckGate.complete(Unit)
                 advanceUntilIdle()
 
@@ -3001,22 +3019,24 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `test that skipToNext is refused when a call is ongoing`() = runTest {
+    fun `test that onNextClicked is refused when a call is ongoing`() = runTest {
         whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
 
-        underTest.skipToNext()
+        underTest.onNextClicked()
 
         verify(gateway, never()).skipToNext()
+        verify(analyticsTracker, never()).trackEvent(AudioPlayerNextButtonPressedEvent)
         assertThat(underTest.controlBlockedByCall.value).isEqualTo(triggered)
     }
 
     @Test
-    fun `test that skipToPreviousMediaItem is refused when a call is ongoing`() = runTest {
+    fun `test that onSwipedToPrevious is refused when a call is ongoing`() = runTest {
         whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
 
-        underTest.skipToPreviousMediaItem()
+        underTest.onSwipedToPrevious()
 
         verify(gateway, never()).skipToPreviousMediaItem()
+        verify(analyticsTracker, never()).trackEvent(AudioPlayerSwipeToPreviousEvent)
         assertThat(underTest.controlBlockedByCall.value).isEqualTo(triggered)
     }
 

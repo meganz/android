@@ -120,6 +120,7 @@ import mega.privacy.android.feature.mediaplayer.data.MediaHandleStore
 import mega.privacy.android.feature.mediaplayer.data.mapper.ExoPlayerRepeatModeMapper
 import mega.privacy.android.feature.mediaplayer.navigation.AudioPlayerScreenNavKey
 import mega.privacy.mobile.analytics.event.AudioPlayerIsActivatedEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerStoredSpeedAppliedEvent
 import timber.log.Timber
 
 /**
@@ -1565,13 +1566,18 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                 getStoredSpeed = { getMediaPlaybackSpeedUseCase(it) },
             ) ?: return@launch
             val currentPlayer = player ?: return@launch
-            applyPlaybackSpeedIfStillCurrent(
+            val applied = applyPlaybackSpeedIfStillCurrent(
                 player = currentPlayer,
                 targetHandle = handle,
                 currentHandle = currentPlayer.currentMediaItem?.mediaId
                     ?.let { mediaHandleStore.getHandle(it) },
                 speed = speed,
             )
+            // A file with no stored speed resolves to the default one, so only a speed the user
+            // chose earlier is reported.
+            if (applied && speed != MediaPlaybackSpeed.DEFAULT_SPEED) {
+                Analytics.tracker.trackEvent(AudioPlayerStoredSpeedAppliedEvent)
+            }
         }
     }
 
@@ -2009,16 +2015,17 @@ internal suspend fun resolvePlaybackSpeedForTransition(
 
 /**
  * Sets [speed] on [player], unless [currentHandle] shows the track moved on while the speed for
- * [targetHandle] was being resolved.
+ * [targetHandle] was being resolved. Returns whether the speed was set.
  */
 internal fun applyPlaybackSpeedIfStillCurrent(
     player: Player,
     targetHandle: Long,
     currentHandle: Long?,
     speed: Float,
-) {
-    if (currentHandle != targetHandle) return
+): Boolean {
+    if (currentHandle != targetHandle) return false
     player.setPlaybackSpeed(speed.coerceIn(MINIMUM_PLAYBACK_SPEED, MAXIMUM_PLAYBACK_SPEED))
+    return true
 }
 
 /** The range a stored speed is clamped to before it is applied. */

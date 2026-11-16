@@ -198,8 +198,8 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
             isPodcastMode = isPodcastMode,
             onPlayPauseClicked = viewModel::togglePlayPause,
             onSeekTo = viewModel::seekTo,
-            onNextClicked = viewModel::skipToNext,
-            onPreviousClicked = viewModel::skipToPrevious,
+            onNextClicked = viewModel::onNextClicked,
+            onPreviousClicked = viewModel::onPreviousClicked,
             onShuffleClicked = viewModel::toggleShuffle,
             onRepeatClicked = viewModel::cycleRepeatMode,
             onBackPressed = navigationHandler::back,
@@ -225,8 +225,8 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
                 )
             },
             onQueueButtonPressed = viewModel::onQueueButtonPressed,
-            onSwipeToNext = viewModel::skipToNext,
-            onSwipeToPrevious = viewModel::skipToPreviousMediaItem,
+            onSwipeToNext = viewModel::onSwipedToNext,
+            onSwipeToPrevious = viewModel::onSwipedToPrevious,
         )
 
         if (showSleepTimerSheet) {

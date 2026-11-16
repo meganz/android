@@ -46,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.media3.common.Player
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.theme.AndroidTheme
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
 import mega.privacy.android.feature.mediaplayer.components.AudioPlayerGradientBackground
@@ -57,6 +58,7 @@ import mega.privacy.android.feature.mediaplayer.presentation.model.DoubleTapSeek
 import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerState
 import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.AudioPlayerDragDownToCollapseEvent
 
 internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
 
@@ -200,6 +202,15 @@ fun AudioPlayerScreen(
             overlayTransition.targetState = showQueueOverlay
             val overlayOnScreen =
                 overlayTransition.currentState || overlayTransition.targetState
+
+            // Remembered so the drag modifier keeps comparing equal while the playback position
+            // ticks, which otherwise re-creates it on every recomposition.
+            val onDragDownToCollapse = remember(onBackPressed) {
+                {
+                    Analytics.tracker.trackEvent(AudioPlayerDragDownToCollapseEvent)
+                    onBackPressed()
+                }
+            }
 
             val topBarTitle: String
             val topBarSubtitle: String?
@@ -377,7 +388,7 @@ fun AudioPlayerScreen(
                     .dragDownToCollapse(
                         enabled = !isLandscape && !overlayOnScreen,
                         containerHeight = maxHeight,
-                        onCollapse = onBackPressed,
+                        onCollapse = onDragDownToCollapse,
                     )
             ) {
                 playerScaffold(

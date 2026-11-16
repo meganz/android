@@ -19,6 +19,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.mediaplayer.service.AudioPlayerService
 import mega.privacy.android.app.presentation.search.view.MiniAudioPlayerView
@@ -27,6 +28,8 @@ import mega.privacy.android.feature.mediaplayer.navigation.AudioPlayerScreenNavK
 import mega.privacy.android.feature.mediaplayer.presentation.miniplayer.AudioMiniPlayerRoute
 import mega.privacy.android.navigation.contract.state.LocalNavigationRailVisible
 import mega.privacy.android.shared.original.core.ui.theme.extensions.conditional
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerClosePressedEvent
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerOpenedFullPlayerEvent
 import java.util.UUID
 
 /**
@@ -135,6 +138,7 @@ private fun ComposeMiniAudioPlayer(
         AudioMiniPlayerRoute(
             onPlayerClicked = {
                 if (!CallUtil.participatingInACall()) {
+                    Analytics.tracker.trackEvent(AudioMiniPlayerOpenedFullPlayerEvent)
                     context.startActivity(
                         MegaActivity.getIntentWithExtraDestinations(
                             context,
@@ -148,7 +152,10 @@ private fun ComposeMiniAudioPlayer(
                     )
                 }
             },
-            onCloseClicked = { AudioPlayerService.stopAudioPlayer(context) },
+            onCloseClicked = {
+                Analytics.tracker.trackEvent(AudioMiniPlayerClosePressedEvent)
+                AudioPlayerService.stopAudioPlayer(context)
+            },
             onVisibilityChanged = onVisibilityChanged,
             modifier = modifier.conditional(
                 isNavigationRailVisible || applyNavigationBarsPadding

@@ -69,12 +69,18 @@ import mega.privacy.android.feature.mediaplayer.presentation.model.SleepTimerSta
 import mega.privacy.android.feature.mediaplayer.presentation.model.TrackArtwork
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FILE_LINK_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.RUBBISH_BIN_ADAPTER
+import mega.privacy.mobile.analytics.core.event.identifier.EventIdentifier
 import mega.privacy.mobile.analytics.event.AudioPlayerBack15SecondsEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerDoubleTapSeekBackwardEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerDoubleTapSeekForwardEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerForward15SecondsEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerLoopPlayingItemEnabledEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerLoopQueueEnabledEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerMusicModeEnabledEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerNextButtonPressedEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerPlaybackErrorShownEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerPodcastModeEnabledEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerPreviousButtonPressedEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerQueueButtonPressedEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerRestartFromBeginningEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerShuffleEnabledEvent
@@ -90,6 +96,8 @@ import mega.privacy.mobile.analytics.event.AudioPlayerSpeedChangeBySliderEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerSpeedChangeOneAndHalfXEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerSpeedChangeTo_1_25XEvent
 import mega.privacy.mobile.analytics.event.AudioPlayerSpeedChangeTo_1_75XEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerSwipeToNextEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerSwipeToPreviousEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import timber.log.Timber
 import kotlin.math.abs
@@ -388,6 +396,7 @@ class AudioPlayerViewModel @Inject constructor(
                     // atomically so a concurrent clear() cannot lead to a double delivery.
                     audioPlayerErrorEventQueue.consume()?.let { error ->
                         _playbackError.value = error
+                        Analytics.tracker.trackEvent(AudioPlayerPlaybackErrorShownEvent)
                     }
                 }
         }
@@ -910,15 +919,31 @@ class AudioPlayerViewModel @Inject constructor(
         runUnlessInCall { gateway.seekTo(positionMs) }
     }
 
-    fun skipToNext() {
+    /**
+     * [event] is reported only once the call check has passed, so a control pressed during a
+     * call is not counted as a track change that never happened.
+     */
+    private fun skipToNext(event: EventIdentifier) {
         cancelDoubleTapSeek()
-        runUnlessInCall { gateway.skipToNext() }
+        runUnlessInCall {
+            Analytics.tracker.trackEvent(event)
+            gateway.skipToNext()
+        }
     }
 
-    fun skipToPrevious() {
+    fun onNextClicked() = skipToNext(AudioPlayerNextButtonPressedEvent)
+
+    fun onSwipedToNext() = skipToNext(AudioPlayerSwipeToNextEvent)
+
+    private fun skipToPrevious(event: EventIdentifier) {
         cancelDoubleTapSeek()
-        runUnlessInCall { gateway.skipToPrevious() }
+        runUnlessInCall {
+            Analytics.tracker.trackEvent(event)
+            gateway.skipToPrevious()
+        }
     }
+
+    fun onPreviousClicked() = skipToPrevious(AudioPlayerPreviousButtonPressedEvent)
 
     /**
      * Goes straight to the previous track, for a swipe across the artwork.
@@ -927,10 +952,15 @@ class AudioPlayerViewModel @Inject constructor(
      * button would make the same gesture mean two different things depending on how far the
      * current track had played.
      */
-    fun skipToPreviousMediaItem() {
+    private fun skipToPreviousMediaItem(event: EventIdentifier) {
         cancelDoubleTapSeek()
-        runUnlessInCall { gateway.skipToPreviousMediaItem() }
+        runUnlessInCall {
+            Analytics.tracker.trackEvent(event)
+            gateway.skipToPreviousMediaItem()
+        }
     }
+
+    fun onSwipedToPrevious() = skipToPreviousMediaItem(AudioPlayerSwipeToPreviousEvent)
 
     fun toggleShuffle() {
         val state = currentControllerState ?: return
@@ -977,6 +1007,11 @@ class AudioPlayerViewModel @Inject constructor(
      */
     private fun doubleTapSeek(direction: SeekDirection) {
         val state = currentControllerState ?: return
+        val event = if (direction == SeekDirection.Forward) {
+            AudioPlayerDoubleTapSeekForwardEvent
+        } else {
+            AudioPlayerDoubleTapSeekBackwardEvent
+        }
         // A tap that follows another measures from the position that one asked for: the
         // reported position lags a seek, and the second tap would undo the first.
         val baseMs = lastDoubleTapTargetMs ?: state.currentPositionMs
@@ -1004,6 +1039,7 @@ class AudioPlayerViewModel @Inject constructor(
         doubleTapSeekJob?.cancel()
         doubleTapSeekJob = runUnlessInCall(
             action = {
+                Analytics.tracker.trackEvent(event)
                 // Read at the moment of publishing, not when the tap was handled: the in-call
                 // check can outlast the window, and a snapshot taken before it would put a run
                 // back on screen that nothing is left to clear.

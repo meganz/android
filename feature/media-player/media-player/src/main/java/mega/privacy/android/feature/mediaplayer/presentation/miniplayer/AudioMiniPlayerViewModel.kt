@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
@@ -19,6 +20,11 @@ import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerPausePressedEvent
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerPlayPressedEvent
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerSwipeToNextEvent
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerSwipeToPreviousEvent
+import mega.privacy.mobile.analytics.event.AudioPlayerPlaybackErrorShownEvent
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -110,6 +116,7 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
                     // atomically so the player screen cannot also take it.
                     audioPlayerErrorEventQueue.consume()?.let { error ->
                         _playbackError.value = error
+                        Analytics.tracker.trackEvent(AudioPlayerPlaybackErrorShownEvent)
                     }
                 }
         }
@@ -146,6 +153,7 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
 
     /** Moves to the next track, for a swipe across the bar. */
     fun onSwipedToNext() {
+        Analytics.tracker.trackEvent(AudioMiniPlayerSwipeToNextEvent)
         gateway.skipToNext()
     }
 
@@ -156,13 +164,20 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
      * the same gesture mean two different things depending on how far the track had played.
      */
     fun onSwipedToPrevious() {
+        Analytics.tracker.trackEvent(AudioMiniPlayerSwipeToPreviousEvent)
         gateway.skipToPreviousMediaItem()
     }
 
     /** Toggles playback, mirroring the play/pause button of the full-screen player. */
     fun onPlayPauseClicked() {
         val state = uiState.value
-        if (state is AudioMiniPlayerUiState.Data && state.isPlaying) gateway.pause() else gateway.play()
+        if (state is AudioMiniPlayerUiState.Data && state.isPlaying) {
+            Analytics.tracker.trackEvent(AudioMiniPlayerPausePressedEvent)
+            gateway.pause()
+        } else {
+            Analytics.tracker.trackEvent(AudioMiniPlayerPlayPressedEvent)
+            gateway.play()
+        }
     }
 
     private fun progressOf(positionMs: Long, durationMs: Long): Float =

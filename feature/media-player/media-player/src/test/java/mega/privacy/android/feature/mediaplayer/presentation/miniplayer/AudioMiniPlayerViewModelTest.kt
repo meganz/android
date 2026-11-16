@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
@@ -14,6 +16,9 @@ import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerPausePressedEvent
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerPlayPressedEvent
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -35,10 +40,14 @@ class AudioMiniPlayerViewModelTest {
     private lateinit var audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue
 
     private val gateway = mock<AudioMediaControllerGateway>()
+    private val analyticsTracker = mock<AnalyticsTracker>()
 
     @BeforeEach
     fun setUp() {
-        reset(gateway)
+        reset(gateway, analyticsTracker)
+        // Analytics.tracker throws when uninitialised, and that would propagate out of the
+        // collect lambda that claims playback errors.
+        Analytics.initialise(analyticsTracker)
         playerStateFlow = MutableSharedFlow(replay = 1)
         sessionSignals = AudioPlayerSessionSignals()
         audioPlaybackRetryState = AudioPlaybackRetryState()
@@ -50,6 +59,11 @@ class AudioMiniPlayerViewModelTest {
             audioPlaybackRetryState,
             audioPlayerErrorEventQueue,
         )
+    }
+
+    @AfterEach
+    fun tearDown() {
+        Analytics.initialise(null as AnalyticsTracker?)
     }
 
     @Test
@@ -237,6 +251,7 @@ class AudioMiniPlayerViewModelTest {
         }
         verify(gateway).pause()
         verify(gateway, never()).play()
+        verify(analyticsTracker).trackEvent(AudioMiniPlayerPausePressedEvent)
     }
 
     @Test
@@ -249,6 +264,7 @@ class AudioMiniPlayerViewModelTest {
         }
         verify(gateway).play()
         verify(gateway, never()).pause()
+        verify(analyticsTracker).trackEvent(AudioMiniPlayerPlayPressedEvent)
     }
 
     @Test
