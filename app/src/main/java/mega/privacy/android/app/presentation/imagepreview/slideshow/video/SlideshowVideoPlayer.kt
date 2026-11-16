@@ -6,6 +6,7 @@ import androidx.annotation.MainThread
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +68,7 @@ class SlideshowVideoPlayer @Inject constructor(
                 it.copy(
                     currentNodeId = mediaItem?.nodeId,
                     isFirstFrameRendered = false,
+                    aspectRatio = null,
                     endedNodeId = null,
                 )
             }
@@ -89,6 +91,13 @@ class SlideshowVideoPlayer @Inject constructor(
                 Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY,
                     -> if (!playWhenReady) _state.update { it.copy(isPausedBySystem = true) }
             }
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            if (videoSize.width <= 0 || videoSize.height <= 0) return
+            val aspectRatio =
+                videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+            _state.update { it.copy(aspectRatio = aspectRatio) }
         }
 
         override fun onRenderedFirstFrame() {
@@ -197,6 +206,7 @@ class SlideshowVideoPlayer @Inject constructor(
     }
 
     fun attachSurface(textureView: TextureView) {
+        if (isReleased) return
         attachedSurface = textureView
         // A new surface starts black until the player draws to it, even in the middle of a video.
         _state.update { it.copy(isFirstFrameRendered = false) }

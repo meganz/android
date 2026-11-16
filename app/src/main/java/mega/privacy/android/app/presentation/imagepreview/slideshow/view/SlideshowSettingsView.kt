@@ -78,7 +78,6 @@ fun SlideshowSettingsView(
         onOrderSelected = slideshowSettingViewModel::saveOrderSetting,
         onRepeatChanged = slideshowSettingViewModel::saveRepeatSetting,
         onVideosChanged = slideshowSettingViewModel::saveVideosSetting,
-        onVideoSoundChanged = slideshowSettingViewModel::saveVideoSoundSetting,
         topPadding = topPadding,
     )
 }
@@ -90,7 +89,6 @@ internal fun SlideshowSettingsContent(
     onOrderSelected: (SlideshowOrder) -> Unit,
     onRepeatChanged: (Boolean) -> Unit,
     onVideosChanged: (Boolean) -> Unit,
-    onVideoSoundChanged: (Boolean) -> Unit,
     topPadding: Dp = 100.dp,
 ) {
     val isLight = MaterialTheme.colors.isLight
@@ -191,27 +189,6 @@ internal fun SlideshowSettingsContent(
             }
 
             Divider(color = settingsDividerColour, thickness = 1.dp)
-
-            if (state.videos) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .testTag(SLIDESHOW_SETTINGS_VIDEO_SOUND_TAG),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LabelledSwitch(
-                        label = VIDEO_SOUND_LABEL,
-                        checked = state.videoSound,
-                        onCheckChanged = { onVideoSoundChanged(!state.videoSound) },
-                        modifier = Modifier
-                            .fillMaxWidth(),
-                    )
-                }
-
-                Divider(color = settingsDividerColour, thickness = 1.dp)
-            }
         }
 
         if (openSpeedDialog) {
@@ -395,7 +372,6 @@ fun PreviewSlideshowSettingsView() {
                 onOrderSelected = {},
                 onRepeatChanged = {},
                 onVideosChanged = {},
-                onVideoSoundChanged = {},
             )
         }
     }
@@ -439,7 +415,3 @@ private fun slideshowRepeatAnalytics(repeat: Boolean) {
 }
 
 internal const val SLIDESHOW_SETTINGS_VIDEOS_TAG = "slideshow_settings:videos"
-internal const val SLIDESHOW_SETTINGS_VIDEO_SOUND_TAG = "slideshow_settings:video_sound"
-
-// TODO Replace with a string resource once the product team confirms the label
-internal const val VIDEO_SOUND_LABEL = "Video sound"

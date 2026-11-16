@@ -38,6 +38,7 @@ import mega.privacy.android.domain.usecase.MonitorSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowSpeedSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
+import mega.privacy.android.domain.usecase.SaveSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
@@ -90,6 +91,8 @@ class SlideshowViewModelTest {
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val monitorSlideshowVideoSoundSettingUseCase: MonitorSlideshowVideoSoundSettingUseCase =
         mock()
+    private val saveSlideshowVideoSoundSettingUseCase: SaveSlideshowVideoSoundSettingUseCase =
+        mock()
     private val videoPlayer: SlideshowVideoPlayer = mock()
     private val videoState = MutableStateFlow(SlideshowVideoPlaybackState())
 
@@ -106,6 +109,7 @@ class SlideshowViewModelTest {
             monitorSlideshowVideosSettingUseCase,
             getFeatureFlagValueUseCase,
             monitorSlideshowVideoSoundSettingUseCase,
+            saveSlideshowVideoSoundSettingUseCase,
             videoPlayer,
         )
         stubVideos(isFeatureEnabled = false, videosSetting = flowOf(null))
@@ -132,6 +136,7 @@ class SlideshowViewModelTest {
         monitorSlideshowVideosSettingUseCase = monitorSlideshowVideosSettingUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         monitorSlideshowVideoSoundSettingUseCase = monitorSlideshowVideoSoundSettingUseCase,
+        saveSlideshowVideoSoundSettingUseCase = saveSlideshowVideoSoundSettingUseCase,
         videoPlayer = videoPlayer,
     )
 
@@ -305,7 +310,7 @@ class SlideshowViewModelTest {
     }
 
     @Test
-    fun `test that videos are excluded when the videos setting was never set`() = runTest {
+    fun `test that videos are included when the videos setting was never set`() = runTest {
         val image = imageNode(id = 1L, modificationTime = 100L)
         val video = videoNode(id = 2L, modificationTime = 200L)
         stubHiddenNodeSlideshow(listOf(image, video))
@@ -314,8 +319,8 @@ class SlideshowViewModelTest {
         val underTest = initViewModel()
         advanceUntilIdle()
 
-        assertThat(underTest.state.value.imageNodes).containsExactly(image)
-        assertThat(underTest.state.value.includeVideos).isFalse()
+        assertThat(underTest.state.value.imageNodes).containsExactly(image, video)
+        assertThat(underTest.state.value.includeVideos).isTrue()
     }
 
     @Test
@@ -645,20 +650,64 @@ class SlideshowViewModelTest {
         stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
         whenever(monitorSlideshowVideoSoundSettingUseCase()) doReturn flowOf(false)
 
-        initViewModel()
+        val underTest = initViewModel()
         advanceUntilIdle()
 
         verify(videoPlayer).setSoundEnabled(false)
+        assertThat(underTest.state.value.isVideoSoundEnabled).isFalse()
     }
 
     @Test
     fun `test that the player sound is on when the video sound setting was never set`() = runTest {
         stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
 
-        initViewModel()
+        val underTest = initViewModel()
         advanceUntilIdle()
 
         verify(videoPlayer).setSoundEnabled(true)
+        assertThat(underTest.state.value.isVideoSoundEnabled).isTrue()
+    }
+
+    @Test
+    fun `test that toggleVideoSound saves sound off when the sound is on`() = runTest {
+        stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
+        whenever(monitorSlideshowVideoSoundSettingUseCase()) doReturn flowOf(true)
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        underTest.toggleVideoSound()
+        advanceUntilIdle()
+
+        verify(saveSlideshowVideoSoundSettingUseCase).invoke(false)
+    }
+
+    @Test
+    fun `test that toggleVideoSound saves sound on when the sound is off`() = runTest {
+        stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
+        whenever(monitorSlideshowVideoSoundSettingUseCase()) doReturn flowOf(false)
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        underTest.toggleVideoSound()
+        advanceUntilIdle()
+
+        verify(saveSlideshowVideoSoundSettingUseCase).invoke(true)
+    }
+
+    @Test
+    fun `test that toggleVideoSound does not fail when saving throws`() = runTest {
+        stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
+        saveSlideshowVideoSoundSettingUseCase.stub {
+            onBlocking { invoke(false) } doThrow RuntimeException()
+        }
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        underTest.toggleVideoSound()
+        advanceUntilIdle()
+
+        verify(saveSlideshowVideoSoundSettingUseCase).invoke(false)
+        assertThat(underTest.state.value.isVideoSoundEnabled).isTrue()
     }
 
     @Test
@@ -826,6 +875,23 @@ class SlideshowViewModelTest {
         advanceUntilIdle()
 
         verify(videoPlayer, atLeastOnce()).rewindVideoNotOnScreen(NodeId(1L))
+    }
+
+    @Test
+    fun `test that state exposes the playback state of the video player`() = runTest {
+        stubVideoThenImageSlideshow()
+        val underTest = initViewModel()
+        advanceUntilIdle()
+        val playback = SlideshowVideoPlaybackState(
+            currentNodeId = NodeId(1L),
+            isFirstFrameRendered = true,
+            aspectRatio = 1.5f,
+        )
+
+        videoState.value = playback
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.video).isEqualTo(playback)
     }
 
     private fun stubVideoThenImageSlideshow(): ImageNode {

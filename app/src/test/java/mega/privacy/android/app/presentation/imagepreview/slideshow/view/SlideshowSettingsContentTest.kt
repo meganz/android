@@ -24,7 +24,6 @@ class SlideshowSettingsContentTest {
     val composeRule = createComposeRule()
 
     private val onVideosChanged = mock<(Boolean) -> Unit>()
-    private val onVideoSoundChanged = mock<(Boolean) -> Unit>()
 
     @Test
     fun `test that the videos switch is shown when the video playback feature is enabled`() {
@@ -64,63 +63,6 @@ class SlideshowSettingsContentTest {
         verify(onVideosChanged).invoke(false)
     }
 
-    @Test
-    fun `test that the video sound switch is shown when videos are on`() {
-        setContent(
-            SlideshowSettingViewState(isVideoPlaybackFeatureEnabled = true, videos = true)
-        )
-
-        composeRule.onNodeWithTag(SLIDESHOW_SETTINGS_VIDEO_SOUND_TAG).assertIsDisplayed()
-    }
-
-    @Test
-    fun `test that the video sound switch is not shown when videos are off`() {
-        setContent(
-            SlideshowSettingViewState(isVideoPlaybackFeatureEnabled = true, videos = false)
-        )
-
-        composeRule.onNodeWithTag(SLIDESHOW_SETTINGS_VIDEO_SOUND_TAG).assertDoesNotExist()
-    }
-
-    @Test
-    fun `test that the video sound switch is not shown when the video playback feature is disabled`() {
-        setContent(
-            SlideshowSettingViewState(isVideoPlaybackFeatureEnabled = false, videos = true)
-        )
-
-        composeRule.onNodeWithTag(SLIDESHOW_SETTINGS_VIDEO_SOUND_TAG).assertDoesNotExist()
-    }
-
-    @Test
-    fun `test that tapping the video sound switch turns sound off when it is on`() {
-        setContent(
-            SlideshowSettingViewState(
-                isVideoPlaybackFeatureEnabled = true,
-                videos = true,
-                videoSound = true,
-            )
-        )
-
-        composeRule.onNodeWithText(VIDEO_SOUND_LABEL).performClick()
-
-        verify(onVideoSoundChanged).invoke(false)
-    }
-
-    @Test
-    fun `test that tapping the video sound switch turns sound on when it is off`() {
-        setContent(
-            SlideshowSettingViewState(
-                isVideoPlaybackFeatureEnabled = true,
-                videos = true,
-                videoSound = false,
-            )
-        )
-
-        composeRule.onNodeWithText(VIDEO_SOUND_LABEL).performClick()
-
-        verify(onVideoSoundChanged).invoke(true)
-    }
-
     private fun setContent(state: SlideshowSettingViewState) {
         composeRule.setContent {
             OriginalTheme(isDark = true) {
@@ -130,7 +72,6 @@ class SlideshowSettingsContentTest {
                     onOrderSelected = {},
                     onRepeatChanged = {},
                     onVideosChanged = onVideosChanged,
-                    onVideoSoundChanged = onVideoSoundChanged,
                     topPadding = 0.dp,
                 )
             }

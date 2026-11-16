@@ -13,8 +13,8 @@ import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreview
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 
 /**
- * Screenshot baselines for the slideshow options, covering the rows that depend on the video
- * playback feature and on the videos setting.
+ * Screenshot baselines for the slideshow options, covering the row that depends on the video
+ * playback feature.
  */
 class SlideshowSettingsContentScreenshotTest {
 
@@ -48,28 +48,12 @@ class SlideshowSettingsContentScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
-    fun SlideshowSettingsVideosOnWithSound() {
+    fun SlideshowSettingsVideosOn() {
         SlideshowSettings(
             SlideshowSettingViewState(
                 order = SlideshowOrder.Shuffle,
                 speed = SlideshowSpeed.Normal,
                 videos = true,
-                videoSound = true,
-                isVideoPlaybackFeatureEnabled = true,
-            )
-        )
-    }
-
-    @PreviewTest
-    @CombinedThemePreviews
-    @Composable
-    fun SlideshowSettingsVideosOnWithoutSound() {
-        SlideshowSettings(
-            SlideshowSettingViewState(
-                order = SlideshowOrder.Shuffle,
-                speed = SlideshowSpeed.Normal,
-                videos = true,
-                videoSound = false,
                 isVideoPlaybackFeatureEnabled = true,
             )
         )
@@ -85,7 +69,6 @@ class SlideshowSettingsContentScreenshotTest {
                     onOrderSelected = {},
                     onRepeatChanged = {},
                     onVideosChanged = {},
-                    onVideoSoundChanged = {},
                     topPadding = 0.dp,
                 )
             }

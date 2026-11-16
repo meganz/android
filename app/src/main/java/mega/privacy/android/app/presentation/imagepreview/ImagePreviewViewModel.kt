@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -68,6 +69,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.IsHiddenNodesOnboardedUseCase
+import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorVideoEditorTooltipShownUseCase
 import mega.privacy.android.domain.usecase.SetVideoEditorTooltipShownUseCase
 import mega.privacy.android.domain.usecase.UpdateNodeSensitiveUseCase
@@ -147,6 +149,7 @@ class ImagePreviewViewModel @Inject constructor(
     private val isNodeInBackupsUseCase: IsNodeInBackupsUseCase,
     private val getNodeByHandle: GetNodeByHandle,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val monitorSlideshowVideosSettingUseCase: MonitorSlideshowVideosSettingUseCase,
     private val isEditableImageUseCase: IsEditableImageUseCase,
     private val isEditableVideoUseCase: IsEditableVideoUseCase,
     private val largeBundleHolder: LargeBundleHolder,
@@ -565,8 +568,25 @@ class ImagePreviewViewModel @Inject constructor(
     }
 
     suspend fun isSlideshowMenuVisible(imageNode: ImageNode): Boolean {
-        return menu?.isSlideshowMenuVisible(imageNode) ?: false && _state.value.pageCount > 1
+        val menu = menu ?: return false
+        if (_state.value.pageCount <= 1) return false
+        // The slideshow leaves out a video in a format that the player does not support, so the
+        // menu must not offer to start the slideshow on such a video.
+        val isSupportedVideo = (imageNode.type as? VideoFileTypeInfo)?.isSupported == true
+        return menu.isSlideshowMenuVisible(imageNode) ||
+                (isSupportedVideo && menu.isSlideshowSupported && isSlideshowVideoIncluded())
     }
+
+    /**
+     * Returns true when the slideshow includes videos: the slideshow videos setting is on and
+     * [ApiFeatures.SlideshowVideoPlayback] is enabled. A videos setting that the user never set
+     * counts as on. Returns false if reading either value fails. The slideshow can start on a
+     * video only when this function returns true.
+     */
+    private suspend fun isSlideshowVideoIncluded(): Boolean = runCatching {
+        monitorSlideshowVideosSettingUseCase().first() != false
+                && getFeatureFlagValueUseCase(ApiFeatures.SlideshowVideoPlayback)
+    }.onFailure { Timber.e(it) }.getOrDefault(false)
 
     suspend fun isFavouriteMenuVisible(imageNode: ImageNode): Boolean {
         return menu?.isFavouriteMenuVisible(imageNode) ?: false

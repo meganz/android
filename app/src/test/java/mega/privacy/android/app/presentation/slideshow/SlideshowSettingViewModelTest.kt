@@ -16,12 +16,10 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.MonitorSlideshowOrderSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowSpeedSettingUseCase
-import mega.privacy.android.domain.usecase.MonitorSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
 import mega.privacy.android.domain.usecase.SaveSlideshowOrderSettingUseCase
 import mega.privacy.android.domain.usecase.SaveSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.SaveSlideshowSpeedSettingUseCase
-import mega.privacy.android.domain.usecase.SaveSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.SaveSlideshowVideosSettingUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import org.junit.jupiter.api.BeforeEach
@@ -49,10 +47,6 @@ class SlideshowSettingViewModelTest {
     private val saveSlideshowRepeatSettingUseCase: SaveSlideshowRepeatSettingUseCase = mock()
     private val monitorSlideshowVideosSettingUseCase: MonitorSlideshowVideosSettingUseCase = mock()
     private val saveSlideshowVideosSettingUseCase: SaveSlideshowVideosSettingUseCase = mock()
-    private val monitorSlideshowVideoSoundSettingUseCase: MonitorSlideshowVideoSoundSettingUseCase =
-        mock()
-    private val saveSlideshowVideoSoundSettingUseCase: SaveSlideshowVideoSoundSettingUseCase =
-        mock()
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
 
     @BeforeEach
@@ -69,9 +63,6 @@ class SlideshowSettingViewModelTest {
         whenever(monitorSlideshowVideosSettingUseCase.invoke())
             .thenReturn(flowOf())
 
-        whenever(monitorSlideshowVideoSoundSettingUseCase.invoke())
-            .thenReturn(flowOf())
-
         getFeatureFlagValueUseCase.stub {
             onBlocking { invoke(ApiFeatures.SlideshowVideoPlayback) } doReturn false
         }
@@ -86,8 +77,6 @@ class SlideshowSettingViewModelTest {
         saveSlideshowRepeatSettingUseCase = saveSlideshowRepeatSettingUseCase,
         monitorSlideshowVideosSettingUseCase = monitorSlideshowVideosSettingUseCase,
         saveSlideshowVideosSettingUseCase = saveSlideshowVideosSettingUseCase,
-        monitorSlideshowVideoSoundSettingUseCase = monitorSlideshowVideoSoundSettingUseCase,
-        saveSlideshowVideoSoundSettingUseCase = saveSlideshowVideoSoundSettingUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
     )
 
@@ -194,18 +183,8 @@ class SlideshowSettingViewModelTest {
     }
 
     @Test
-    fun `test that videos is true when the videos setting is on`() = runTest {
-        whenever(monitorSlideshowVideosSettingUseCase.invoke()).thenReturn(flowOf(true))
-
-        underTest = createSUT()
-        advanceUntilIdle()
-
-        assertThat(underTest.state.value.videos).isTrue()
-    }
-
-    @Test
-    fun `test that videos is false when the videos setting was never set`() = runTest {
-        whenever(monitorSlideshowVideosSettingUseCase.invoke()).thenReturn(flowOf(true, null))
+    fun `test that videos is false when the videos setting is off`() = runTest {
+        whenever(monitorSlideshowVideosSettingUseCase.invoke()).thenReturn(flowOf(false))
 
         underTest = createSUT()
         advanceUntilIdle()
@@ -214,34 +193,13 @@ class SlideshowSettingViewModelTest {
     }
 
     @Test
-    fun `test that videoSound is false when the video sound setting is off`() = runTest {
-        whenever(monitorSlideshowVideoSoundSettingUseCase.invoke()).thenReturn(flowOf(false))
+    fun `test that videos is true when the videos setting was never set`() = runTest {
+        whenever(monitorSlideshowVideosSettingUseCase.invoke()).thenReturn(flowOf(false, null))
 
         underTest = createSUT()
         advanceUntilIdle()
 
-        assertThat(underTest.state.value.videoSound).isFalse()
-    }
-
-    @Test
-    fun `test that videoSound is true when the video sound setting was never set`() = runTest {
-        whenever(monitorSlideshowVideoSoundSettingUseCase.invoke())
-            .thenReturn(flowOf(false, null))
-
-        underTest = createSUT()
-        advanceUntilIdle()
-
-        assertThat(underTest.state.value.videoSound).isTrue()
-    }
-
-    @Test
-    fun `test that saveVideoSoundSetting saves the value`() = runTest {
-        underTest = createSUT()
-
-        underTest.saveVideoSoundSetting(isEnabled = false)
-        advanceUntilIdle()
-
-        verify(saveSlideshowVideoSoundSettingUseCase).invoke(false)
+        assertThat(underTest.state.value.videos).isTrue()
     }
 
     @Test

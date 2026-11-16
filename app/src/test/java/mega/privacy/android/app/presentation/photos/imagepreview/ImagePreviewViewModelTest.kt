@@ -15,6 +15,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentConsumed
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -119,6 +120,12 @@ import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 import java.io.File
 import kotlin.time.Duration
+import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.Arguments
+import java.util.stream.Stream
+import org.mockito.kotlin.doAnswer
+import mega.privacy.android.domain.entity.FileTypeInfo
+import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -127,7 +134,8 @@ class ImagePreviewViewModelTest {
 
     private val savedStateHandle = mock<SavedStateHandle>()
     private val imageNodeFetchers = mutableMapOf<ImagePreviewFetcherSource, ImageNodeFetcher>()
-    private val imagePreviewMenuMap = mapOf<ImagePreviewMenuSource, ImagePreviewMenu>()
+    private val imagePreviewMenuMap = mutableMapOf<ImagePreviewMenuSource, ImagePreviewMenu>()
+    private val monitorSlideshowVideosSettingUseCase = mock<MonitorSlideshowVideosSettingUseCase>()
     private val addImageTypeUseCase: AddImageTypeUseCase = mock()
     private val monitorImageResultUseCase: MonitorImageResultUseCase = mock()
     private val getImageFromFileUseCase: GetImageFromFileUseCase = mock()
@@ -232,8 +240,128 @@ class ImagePreviewViewModelTest {
         timelineImagePreviewManager,
     ).also {
         imageNodeFetchers.clear()
+        imagePreviewMenuMap.clear()
+        reset(monitorSlideshowVideosSettingUseCase)
         underTest.consumeTransferEvent()
     }
+
+    @ParameterizedTest(name = "flag {0}, videos setting {1}, source supports slideshow {2}")
+    @MethodSource("slideshowMenuOnVideoCases")
+    fun `test that isSlideshowMenuVisible on a video follows the flag the videos setting and the source`(
+        isFlagEnabled: Boolean,
+        videosSetting: Boolean?,
+        isSlideshowSupported: Boolean,
+        expected: Boolean,
+    ) = runTest {
+        val video = slideshowMenuNode(slideshowVideoType())
+        stubSlideshowMenu(
+            nodes = listOf(video, slideshowMenuNode(mock<StaticImageFileTypeInfo>(), id = 2L)),
+            isSlideshowSupported = isSlideshowSupported,
+        )
+        whenever(monitorSlideshowVideosSettingUseCase()) doReturn flowOf(videosSetting)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.SlideshowVideoPlayback)) doReturn isFlagEnabled
+        initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.isSlideshowMenuVisible(video)).isEqualTo(expected)
+    }
+
+    @Test
+    fun `test that isSlideshowMenuVisible on an image does not depend on the videos setting`() =
+        runTest {
+            val image = slideshowMenuNode(mock<StaticImageFileTypeInfo>())
+            stubSlideshowMenu(
+                nodes = listOf(image, slideshowMenuNode(mock<StaticImageFileTypeInfo>(), id = 2L)),
+                isSlideshowSupported = true,
+            )
+            initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.isSlideshowMenuVisible(image)).isTrue()
+            verify(monitorSlideshowVideosSettingUseCase, never()).invoke()
+        }
+
+    @Test
+    fun `test that isSlideshowMenuVisible on a video is false when there is only one page`() =
+        runTest {
+            val video = slideshowMenuNode(slideshowVideoType())
+            stubSlideshowMenu(nodes = listOf(video), isSlideshowSupported = true)
+            whenever(monitorSlideshowVideosSettingUseCase()) doReturn flowOf(true)
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SlideshowVideoPlayback)) doReturn true
+            initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.isSlideshowMenuVisible(video)).isFalse()
+        }
+
+    @Test
+    fun `test that isSlideshowMenuVisible on a video is false when reading the videos setting fails`() =
+        runTest {
+            val video = slideshowMenuNode(slideshowVideoType())
+            stubSlideshowMenu(
+                nodes = listOf(video, slideshowMenuNode(mock<StaticImageFileTypeInfo>(), id = 2L)),
+                isSlideshowSupported = true,
+            )
+            whenever(monitorSlideshowVideosSettingUseCase()) doReturn flow { throw RuntimeException() }
+            initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.isSlideshowMenuVisible(video)).isFalse()
+        }
+
+    @Test
+    fun `test that isSlideshowMenuVisible is false on a video in a format that the slideshow does not play`() =
+        runTest {
+            val video = slideshowMenuNode(slideshowVideoType(isSupported = false))
+            stubSlideshowMenu(
+                nodes = listOf(video, slideshowMenuNode(mock<StaticImageFileTypeInfo>(), id = 2L)),
+                isSlideshowSupported = true,
+            )
+            whenever(monitorSlideshowVideosSettingUseCase()) doReturn flowOf(true)
+            whenever(getFeatureFlagValueUseCase(ApiFeatures.SlideshowVideoPlayback)) doReturn true
+            initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.isSlideshowMenuVisible(video)).isFalse()
+        }
+
+    private fun slideshowVideoType(isSupported: Boolean = true) = mock<VideoFileTypeInfo> {
+        on { this.isSupported } doReturn isSupported
+    }
+
+    private fun slideshowMenuNode(fileType: FileTypeInfo, id: Long = 1L) = mock<ImageNode> {
+        on { this.id } doReturn NodeId(id)
+        on { type } doReturn fileType
+    }
+
+    /**
+     * Opens the viewer on [nodes] with a menu that shows the slideshow for every node that is
+     * not a video, like the menus of the app.
+     */
+    private fun stubSlideshowMenu(nodes: List<ImageNode>, isSlideshowSupported: Boolean) {
+        val fetcher = mock<ImageNodeFetcher>()
+        whenever(fetcher.monitorImageNodes(any())) doReturn flowOf(nodes)
+        imageNodeFetchers[ImagePreviewFetcherSource.CLOUD_DRIVE] = fetcher
+        whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
+            .thenReturn(ImagePreviewFetcherSource.CLOUD_DRIVE)
+        whenever(savedStateHandle.get<ImagePreviewMenuSource>(IMAGE_PREVIEW_MENU_OPTIONS))
+            .thenReturn(ImagePreviewMenuSource.CLOUD_DRIVE)
+        imagePreviewMenuMap[ImagePreviewMenuSource.CLOUD_DRIVE] = mock<ImagePreviewMenu> {
+            on { this.isSlideshowSupported } doReturn isSlideshowSupported
+            onBlocking { isSlideshowMenuVisible(any()) } doAnswer {
+                isSlideshowSupported &&
+                        it.getArgument<ImageNode>(0).type !is VideoFileTypeInfo
+            }
+        }
+    }
+
+    private fun slideshowMenuOnVideoCases() = Stream.of(
+        Arguments.of(true, true, true, true),
+        Arguments.of(false, true, true, false),
+        Arguments.of(true, false, true, false),
+        Arguments.of(true, null, true, true),
+        Arguments.of(true, true, false, false),
+    )
 
     private fun initViewModel() {
         underTest = ImagePreviewViewModel(
@@ -272,6 +400,7 @@ class ImagePreviewViewModelTest {
             isNodeInBackupsUseCase = isNodeInBackupsUseCase,
             getNodeByHandle = getNodeByHandle,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            monitorSlideshowVideosSettingUseCase = monitorSlideshowVideosSettingUseCase,
             isEditableImageUseCase = isEditableImageUseCase,
             isEditableVideoUseCase = isEditableVideoUseCase,
             largeBundleHolder = largeBundleHolder,

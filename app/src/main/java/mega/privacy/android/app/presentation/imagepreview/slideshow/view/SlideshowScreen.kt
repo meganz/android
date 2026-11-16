@@ -1,9 +1,11 @@
 package mega.privacy.android.app.presentation.imagepreview.slideshow.view
 
+import android.view.TextureView
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +22,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.BottomAppBar
 import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.ContentAlpha
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -74,6 +78,7 @@ import mega.privacy.android.app.presentation.imagepreview.slideshow.model.ImageR
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowMenuAction.SettingOptionsMenuAction
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowMenuAction.SettingTutorialMenuAction
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowState
+import mega.privacy.android.app.presentation.imagepreview.slideshow.video.SlideshowVideoPlaybackState
 import mega.privacy.android.app.presentation.imagepreview.slideshow.video.isVideo
 import mega.privacy.android.domain.entity.imageviewer.ImageResult
 import mega.privacy.android.domain.entity.node.ImageNode
@@ -187,6 +192,11 @@ fun SlideshowScreen(
                     if (!inFullScreenMode) {
                         SlideshowBottomBar(
                             isPlaying = viewState.isPlaying,
+                            isVideoSoundVisible = viewState.includeVideos,
+                            isVideoSoundEnabled = viewState.isVideoSoundEnabled,
+                            isCurrentItemVideo = imageNodes
+                                .getOrNull(pagerState.currentPage)?.isVideo == true,
+                            onToggleVideoSound = viewModel::toggleVideoSound,
                             onPlayOrPauseSlideshow = {
                                 if (viewState.isPlaying) {
                                     viewModel.updateIsPlaying(isPlaying = false)
@@ -221,6 +231,9 @@ fun SlideshowScreen(
                 onImageDownloadStatus = { node, isDownloaded ->
                     viewModel.setNodeReady(node.id, isDownloaded)
                 },
+                video = viewState.video,
+                onVideoSurfaceAvailable = viewModel::attachVideoSurface,
+                onVideoSurfaceReleased = viewModel::clearVideoSurface,
             )
         }
 
@@ -301,8 +314,12 @@ private suspend fun resetZoom(
 }
 
 @Composable
-private fun SlideshowBottomBar(
+internal fun SlideshowBottomBar(
     isPlaying: Boolean,
+    isVideoSoundVisible: Boolean,
+    isVideoSoundEnabled: Boolean,
+    isCurrentItemVideo: Boolean,
+    onToggleVideoSound: () -> Unit,
     onPlayOrPauseSlideshow: () -> Unit,
 ) {
     Box(
@@ -313,10 +330,39 @@ private fun SlideshowBottomBar(
             elevation = 0.dp,
             modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
         ) {
-            Column(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (isVideoSoundVisible) {
+                    IconButton(
+                        onClick = onToggleVideoSound,
+                        enabled = isCurrentItemVideo,
+                        modifier = Modifier.testTag(SLIDESHOW_VIDEO_SOUND_BUTTON_TAG),
+                    ) {
+                        Icon(
+                            painter = rememberVectorPainter(
+                                if (isVideoSoundEnabled) {
+                                    IconPack.Medium.Thin.Outline.VolumeMax
+                                } else {
+                                    IconPack.Medium.Thin.Outline.VolumeOff
+                                }
+                            ),
+                            contentDescription = stringResource(
+                                if (isVideoSoundEnabled) string.general_mute else string.general_unmute
+                            ),
+                            tint = MaterialTheme.colors.black_white.copy(
+                                alpha = if (isCurrentItemVideo) {
+                                    ContentAlpha.high
+                                } else {
+                                    ContentAlpha.disabled
+                                }
+                            ),
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
                 IconButton(onClick = onPlayOrPauseSlideshow) {
                     Icon(
                         painter = rememberVectorPainter(
@@ -379,6 +425,9 @@ private fun SlideShowContent(
     onImageZooming: (ZoomableState) -> Unit,
     onCacheImageState: (ImageNode, ZoomableState) -> Unit,
     onImageDownloadStatus: (ImageNode, Boolean) -> Unit,
+    video: SlideshowVideoPlaybackState,
+    onVideoSurfaceAvailable: (TextureView) -> Unit,
+    onVideoSurfaceReleased: (TextureView) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize()) {
@@ -423,21 +472,45 @@ private fun SlideShowContent(
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                ImageContent(
-                    imageState = imageState,
-                    pagerState = pagerState,
-                    index = index,
-                    onTapImage = onTapImage,
-                    fullSizePath = if (imageNode.serializedData == "localFile") imageNode.fullSizePath else fullSizePath,
-                    errorImagePath = if (imageNode.serializedData == "localFile") imageNode.fullSizePath else errorImagePath,
-                )
+                if (imageNode.isVideo) {
+                    val isInFront = video.currentNodeId == imageNode.id
+                    val isFirstFrameRendered = isInFront && video.isFirstFrameRendered
+                    SlideshowVideoContent(
+                        posterPath = errorImagePath ?: fullSizePath,
+                        isInFront = isInFront,
+                        isFirstFrameRendered = isFirstFrameRendered,
+                        aspectRatio = video.aspectRatio.takeIf { isInFront },
+                        onSurfaceAvailable = onVideoSurfaceAvailable,
+                        onSurfaceReleased = onVideoSurfaceReleased,
+                        onTap = onTapImage,
+                        modifier = Modifier.slideshowPageTransition(pagerState, index),
+                    )
 
-                if (isPlaying && progress < 100 && !isDownloaded) {
-                    val loadingModifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp)
-                        .width(32.dp)
+                } else {
+                    ImageContent(
+                        imageState = imageState,
+                        pagerState = pagerState,
+                        index = index,
+                        onTapImage = onTapImage,
+                        fullSizePath = if (imageNode.serializedData == "localFile") imageNode.fullSizePath else fullSizePath,
+                        errorImagePath = if (imageNode.serializedData == "localFile") imageNode.fullSizePath else errorImagePath,
+                    )
+                }
 
+                val loadingModifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp)
+                    .width(32.dp)
+                val isVideoBuffering = imageNode.isVideo && isPlaying &&
+                        video.currentNodeId == imageNode.id && video.isBuffering
+
+                if (isVideoBuffering) {
+                    CircularProgressIndicator(
+                        modifier = loadingModifier,
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                } else if (isPlaying && progress < 100 && !isDownloaded) {
                     if (progress <= 0) {
                         CircularProgressIndicator(
                             modifier = loadingModifier,
@@ -503,24 +576,33 @@ private fun ImageContent(
             contentDescription = "Image Preview",
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    val pageOffset =
-                        pagerState.currentPage - index + pagerState.currentPageOffsetFraction
-
-                    alpha = lerp(
-                        start = 0f,
-                        stop = 1f,
-                        fraction = 1f - pageOffset.absoluteValue.coerceIn(0f, 1f),
-                    )
-
-                    translationX = lerp(
-                        start = size.width,
-                        stop = 0f,
-                        fraction = 1f - pageOffset,
-                    )
-                },
+                .slideshowPageTransition(pagerState, index),
             onClick = { onTapImage() },
             onDoubleClick = DoubleClickToZoomListener.cycle(maxZoomFactor = 3f),
         )
     }
 }
+
+/**
+ * Cross-fades the pages. The translation cancels the scroll of the pager, so a page stays in
+ * place while its alpha follows the pager offset. Image slides and video slides both use this
+ * modifier, so that they have the same transition.
+ */
+private fun Modifier.slideshowPageTransition(pagerState: PagerState, index: Int): Modifier =
+    graphicsLayer {
+        val pageOffset = pagerState.currentPage - index + pagerState.currentPageOffsetFraction
+
+        alpha = lerp(
+            start = 0f,
+            stop = 1f,
+            fraction = 1f - pageOffset.absoluteValue.coerceIn(0f, 1f),
+        )
+
+        translationX = lerp(
+            start = size.width,
+            stop = 0f,
+            fraction = 1f - pageOffset,
+        )
+    }
+
+internal const val SLIDESHOW_VIDEO_SOUND_BUTTON_TAG = "slideshow:button_video_sound"

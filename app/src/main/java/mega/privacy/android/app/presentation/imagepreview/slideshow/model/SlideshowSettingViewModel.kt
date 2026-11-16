@@ -17,12 +17,10 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.MonitorSlideshowOrderSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowSpeedSettingUseCase
-import mega.privacy.android.domain.usecase.MonitorSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
 import mega.privacy.android.domain.usecase.SaveSlideshowOrderSettingUseCase
 import mega.privacy.android.domain.usecase.SaveSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.SaveSlideshowSpeedSettingUseCase
-import mega.privacy.android.domain.usecase.SaveSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.SaveSlideshowVideosSettingUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import timber.log.Timber
@@ -42,8 +40,6 @@ class SlideshowSettingViewModel @Inject constructor(
     private val saveSlideshowRepeatSettingUseCase: SaveSlideshowRepeatSettingUseCase,
     private val monitorSlideshowVideosSettingUseCase: MonitorSlideshowVideosSettingUseCase,
     private val saveSlideshowVideosSettingUseCase: SaveSlideshowVideosSettingUseCase,
-    private val monitorSlideshowVideoSoundSettingUseCase: MonitorSlideshowVideoSoundSettingUseCase,
-    private val saveSlideshowVideoSoundSettingUseCase: SaveSlideshowVideoSoundSettingUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SlideshowSettingViewState())
@@ -54,7 +50,6 @@ class SlideshowSettingViewModel @Inject constructor(
         monitorSpeedSetting()
         monitorRepeatSetting()
         monitorVideosSetting()
-        monitorVideoSoundSetting()
         checkVideoPlaybackFeature()
     }
 
@@ -86,16 +81,7 @@ class SlideshowSettingViewModel @Inject constructor(
         .catch { Timber.e(it, "Failed to monitor the slideshow videos setting") }
         .onEach { isEnabled ->
             _state.update {
-                it.copy(videos = isEnabled ?: false)
-            }
-        }.launchIn(viewModelScope)
-
-    private fun monitorVideoSoundSetting() = monitorSlideshowVideoSoundSettingUseCase()
-        .distinctUntilChanged()
-        .catch { Timber.e(it, "Failed to monitor the slideshow video sound setting") }
-        .onEach { isEnabled ->
-            _state.update {
-                it.copy(videoSound = isEnabled ?: true)
+                it.copy(videos = isEnabled ?: true)
             }
         }.launchIn(viewModelScope)
 
@@ -124,10 +110,5 @@ class SlideshowSettingViewModel @Inject constructor(
     fun saveVideosSetting(isEnabled: Boolean) = viewModelScope.launch {
         runCatching { saveSlideshowVideosSettingUseCase(isEnabled) }
             .onFailure { Timber.e(it, "Failed to save the slideshow videos setting") }
-    }
-
-    fun saveVideoSoundSetting(isEnabled: Boolean) = viewModelScope.launch {
-        runCatching { saveSlideshowVideoSoundSettingUseCase(isEnabled) }
-            .onFailure { Timber.e(it, "Failed to save the slideshow video sound setting") }
     }
 }

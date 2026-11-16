@@ -7,6 +7,12 @@ interface ImagePreviewMenu {
 
     suspend fun isSlideshowMenuVisible(imageNode: ImageNode): Boolean
 
+    /**
+     * Whether the source of this menu offers the slideshow. When false, the slideshow is not
+     * available for any node from this source.
+     */
+    val isSlideshowSupported: Boolean get() = true
+
     suspend fun isFavouriteMenuVisible(imageNode: ImageNode): Boolean
 
     suspend fun isLabelMenuVisible(imageNode: ImageNode): Boolean

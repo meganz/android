@@ -3,6 +3,7 @@
 package mega.privacy.android.app.presentation.imagepreview.slideshow
 
 import android.os.Bundle
+import android.view.TextureView
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -51,6 +52,7 @@ import mega.privacy.android.domain.usecase.MonitorSlideshowRepeatSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowSpeedSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.MonitorSlideshowVideosSettingUseCase
+import mega.privacy.android.domain.usecase.SaveSlideshowVideoSoundSettingUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
@@ -83,6 +85,7 @@ class SlideshowViewModel @Inject constructor(
     private val monitorSlideshowVideosSettingUseCase: MonitorSlideshowVideosSettingUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val monitorSlideshowVideoSoundSettingUseCase: MonitorSlideshowVideoSoundSettingUseCase,
+    private val saveSlideshowVideoSoundSettingUseCase: SaveSlideshowVideoSoundSettingUseCase,
     private val videoPlayer: SlideshowVideoPlayer,
 ) : ViewModel() {
     private val imagePreviewFetcherSource: ImagePreviewFetcherSource
@@ -131,6 +134,7 @@ class SlideshowViewModel @Inject constructor(
         monitorVideoSoundSetting()
         monitorVideoPlayback()
         monitorVideoPausedBySystem()
+        monitorVideoState()
         monitorAdvance()
     }
 
@@ -210,14 +214,13 @@ class SlideshowViewModel @Inject constructor(
 
     /**
      * Emits true only when the `ApiFeatures.SlideshowVideoPlayback` feature flag is on and the
-     * videos setting is on. A videos setting that the user never set counts as off, so the
-     * slideshow shows only images until the user turns the videos setting on.
+     * videos setting is on. A videos setting that the user never set counts as on.
      */
     private fun monitorIncludeVideos(): Flow<Boolean> = monitorSlideshowVideosSettingUseCase()
-        .map { it ?: false }
+        .map { it ?: true }
         .distinctUntilChanged()
-        // Read the videos setting first, so that a user who never turned the videos setting on
-        // does not wait for the feature flag before the first slide shows.
+        // Read the videos setting first, so that a user who turned the videos setting off does
+        // not wait for the feature flag before the first slide shows.
         .map { isSettingOn -> isSettingOn && isVideoPlaybackFeatureEnabled() }
         .catch {
             Timber.e(it)
@@ -378,8 +381,23 @@ class SlideshowViewModel @Inject constructor(
         .map { it ?: true }
         .distinctUntilChanged()
         .catch { Timber.e(it) }
-        .onEach { videoPlayer.setSoundEnabled(it) }
+        .onEach { isEnabled ->
+            videoPlayer.setSoundEnabled(isEnabled)
+            _state.update { it.copy(isVideoSoundEnabled = isEnabled) }
+        }
         .launchIn(viewModelScope)
+
+    /**
+     * Mutes the video slides when they play with sound, and unmutes them when they are muted.
+     * The choice is saved, so the next slideshow starts with it.
+     */
+    fun toggleVideoSound() {
+        val isEnabled = !_state.value.isVideoSoundEnabled
+        viewModelScope.launch {
+            runCatching { saveSlideshowVideoSoundSettingUseCase(isEnabled) }
+                .onFailure { Timber.e(it, "Failed to save the slideshow video sound setting") }
+        }
+    }
 
     /**
      * Updates the player so that it holds only the video on screen and the upcoming videos, and
@@ -500,6 +518,14 @@ class SlideshowViewModel @Inject constructor(
         }
         _state.update { it.copy(advanceToPage = triggered(input.nextIndex)) }
     }
+
+    private fun monitorVideoState() = videoPlayer.state
+        .onEach { video -> _state.update { it.copy(video = video) } }
+        .launchIn(viewModelScope)
+
+    fun attachVideoSurface(textureView: TextureView) = videoPlayer.attachSurface(textureView)
+
+    fun clearVideoSurface(textureView: TextureView) = videoPlayer.clearSurface(textureView)
 
     fun onAdvanceConsumed() {
         _state.update { it.copy(advanceToPage = consumed()) }

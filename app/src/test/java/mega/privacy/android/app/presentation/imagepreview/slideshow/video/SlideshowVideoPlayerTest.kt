@@ -5,6 +5,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -490,6 +491,29 @@ class SlideshowVideoPlayerTest {
         }
 
     @Test
+    fun `test that state reports the aspect ratio of the video and resets it when the video changes`() =
+        runTest {
+            val listener = prepareAndGetListener(video1)
+
+            listener.onVideoSizeChanged(VideoSize(1920, 1080))
+            assertThat(underTest.state.value.aspectRatio).isWithin(0.001f).of(16f / 9f)
+
+            listener.onMediaItemTransition(heldItems.first(), Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+            assertThat(underTest.state.value.aspectRatio).isNull()
+        }
+
+    @Test
+    fun `test that state keeps the aspect ratio when the player reports an empty video size`() =
+        runTest {
+            val listener = prepareAndGetListener(video1)
+            listener.onVideoSizeChanged(VideoSize(1920, 1080))
+
+            listener.onVideoSizeChanged(VideoSize(0, 0))
+
+            assertThat(underTest.state.value.aspectRatio).isWithin(0.001f).of(16f / 9f)
+        }
+
+    @Test
     fun `test that attachSurface resets the first frame and binds the surface`() = runTest {
         val listener = prepareAndGetListener(video1)
         listener.onRenderedFirstFrame()
@@ -511,6 +535,17 @@ class SlideshowVideoPlayerTest {
             underTest.setUpcoming(listOf(video1), source)
 
             verify(player).setVideoTextureView(surface)
+        }
+
+    @Test
+    fun `test that a surface attached after release is not bound to a player created later`() =
+        runTest {
+            underTest.release()
+
+            underTest.attachSurface(mock<TextureView>())
+
+            assertThat(underTest.state.value.isFirstFrameRendered).isFalse()
+            verifyNoInteractions(exoPlayerFactory)
         }
 
     @Test

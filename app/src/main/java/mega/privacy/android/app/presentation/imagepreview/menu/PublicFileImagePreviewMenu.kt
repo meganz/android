@@ -8,6 +8,8 @@ internal class PublicFileImagePreviewMenu @Inject constructor() : ImagePreviewMe
         return true
     }
 
+    override val isSlideshowSupported: Boolean = false
+
     override suspend fun isSlideshowMenuVisible(imageNode: ImageNode): Boolean {
         return false
     }
