@@ -242,6 +242,9 @@ internal fun PdfViewerScreen(
         mutableStateOf(PdfChromeVisibility.Shown)
     }
     val chromeVisible = chrome.areAppBarsVisible
+    // As in Google's PDF viewer, the page indicator stays while the bars are hidden, so that the
+    // user can still see the page number.
+    val isPageIndicatorPinned = !chromeVisible && !searchState.isSearchActive
 
     // Hide system bars with the chrome; swipe restores them transiently.
     val view = LocalView.current
@@ -463,7 +466,8 @@ internal fun PdfViewerScreen(
                                 // scrubProgress != null / isScrubPressed guard the race window where the
                                 // auto-hide timer fires (e.g. jump to next search result) before
                                 // LaunchedEffect re-runs when a press or drag begins.
-                                isVisible = indicatorVisible || scrubProgress != null || isScrubPressed,
+                                isVisible = indicatorVisible || scrubProgress != null ||
+                                        isScrubPressed || isPageIndicatorPinned,
                                 onScrub = { scrubProgress = it },
                                 onScrubPressed = { isPressed ->
                                     isScrubPressed = isPressed

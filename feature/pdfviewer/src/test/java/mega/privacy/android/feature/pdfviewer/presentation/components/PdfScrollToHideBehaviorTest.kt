@@ -16,8 +16,31 @@ class PdfScrollToHideBehaviorTest {
     }
 
     @Test
-    fun `test that the chrome shows at the top after a fling`() {
+    fun `test that the chrome shows at the top on a slow fling`() {
+        assertThat(underTest.onScroll(atTop = true, flingSpeed = 1999f, suppressed = false)).isTrue()
+    }
+
+    @Test
+    fun `test that the chrome hides on a fast fling that starts at the top`() {
+        underTest.onScroll(atTop = true, flingSpeed = 0f, suppressed = false)
+
+        assertThat(underTest.onScroll(atTop = true, flingSpeed = 5000f, suppressed = false)).isFalse()
+    }
+
+    @Test
+    fun `test that the chrome shows when a fast fling reaches the top`() {
+        underTest.onScroll(atTop = false, flingSpeed = 5000f, suppressed = false)
+
         assertThat(underTest.onScroll(atTop = true, flingSpeed = 5000f, suppressed = false)).isTrue()
+    }
+
+    @Test
+    fun `test that the chrome hides on a fast fling at the top after a fling reached the top`() {
+        underTest.onScroll(atTop = false, flingSpeed = 5000f, suppressed = false)
+        underTest.onScroll(atTop = true, flingSpeed = 5000f, suppressed = false)
+        underTest.onScroll(atTop = true, flingSpeed = 0f, suppressed = false)
+
+        assertThat(underTest.onScroll(atTop = true, flingSpeed = 5000f, suppressed = false)).isFalse()
     }
 
     @Test
