@@ -51,6 +51,7 @@ import mega.privacy.android.app.presentation.settings.compose.navigation.Setting
 import mega.privacy.android.app.presentation.videoplayer.Nav3VideoPlayerRouteLauncher
 import mega.privacy.android.app.presentation.videoplayer.VideoPlayerActivity
 import mega.privacy.android.app.presentation.zipbrowser.ZipBrowserComposeActivity
+import mega.privacy.android.app.presentation.zipbrowser.ZipBrowserHostActivity
 import mega.privacy.android.app.textEditor.TextEditorActivity
 import mega.privacy.android.app.uploadFolder.UploadFolderActivity
 import mega.privacy.android.app.uploadFolder.UploadFolderType
@@ -390,14 +391,22 @@ internal class MegaNavigatorImpl @Inject constructor(
                 // format check here, and an encrypted zip file opens and lists.
                 //
                 // Chat, folder links and the legacy Offline list call this from their own
-                // activities, so the single activity must come forward before the destination is
-                // queued, or the zip file opens behind the screen that is shown.
-                navigateForSingleActivity(
-                    context = context,
-                    singleActivityDestination = ZipBrowserNavKey(
-                        zipFilePath = zipFilePath,
-                        archiveName = File(zipFilePath).name,
-                    ),
+                // activities. Bringing `MegaActivity` forward would finish them, so Back would
+                // not return to them. The browser opens in `ZipBrowserHostActivity` on top of
+                // them instead.
+                val navKey = ZipBrowserNavKey(
+                    zipFilePath = zipFilePath,
+                    archiveName = File(zipFilePath).name,
+                )
+                navigateIfInSingleActivity(
+                    singleActivityDestination = navKey,
+                    legacyNavigation = {
+                        withContext(mainDispatcher) {
+                            context.startActivity(
+                                ZipBrowserHostActivity.createIntent(context, navKey)
+                            )
+                        }
+                    },
                 )
                 return@launch
             }
@@ -557,7 +566,14 @@ internal class MegaNavigatorImpl @Inject constructor(
     private suspend fun launchMediaPlayer(context: Context, intent: Intent) {
         val videoRouteKey = nav3VideoPlayerRouteLauncher.routeOrNull(intent)
         if (videoRouteKey != null) {
-            navigateForSingleActivity(context, videoRouteKey)
+            // `VideoPlayerActivity` shows the same route, so a caller outside `MegaActivity`
+            // keeps its screen under the player instead of being finished.
+            navigateIfInSingleActivity(
+                singleActivityDestination = videoRouteKey,
+                legacyNavigation = {
+                    withContext(mainDispatcher) { context.startActivity(intent) }
+                },
+            )
             return
         }
         // Asked before the route is built: tapping another audio file while the bar is on
@@ -945,14 +961,21 @@ internal class MegaNavigatorImpl @Inject constructor(
                 ),
             )
 
-            is OpenTextEditorParams.LocalFile -> navigateForSingleActivity(
-                context = context,
-                singleActivityDestination = LegacyTextEditorNavKey(
+            is OpenTextEditorParams.LocalFile -> {
+                val navKey = LegacyTextEditorNavKey(
                     localPath = params.localPath,
                     fileName = params.fileName,
                     nodeSourceType = params.nodeSourceType,
-                ),
-            )
+                )
+                navigateIfInSingleActivity(
+                    singleActivityDestination = navKey,
+                    legacyNavigation = {
+                        withContext(mainDispatcher) {
+                            context.startActivity(TextEditorActivity.createIntent(context, navKey))
+                        }
+                    },
+                )
+            }
 
             is OpenTextEditorParams.Chat -> {
                 val navKey = LegacyTextEditorNavKey(

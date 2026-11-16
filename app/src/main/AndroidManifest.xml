@@ -573,6 +573,9 @@
             android:configChanges="orientation|screenSize"
             android:label="@string/zip_browser_activity" />
         <activity
+            android:name=".presentation.zipbrowser.ZipBrowserHostActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".main.legacycontact.AddContactActivity"
             android:windowSoftInputMode="adjustNothing" />
         <activity

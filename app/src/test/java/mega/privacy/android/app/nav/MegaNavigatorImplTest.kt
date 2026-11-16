@@ -19,6 +19,7 @@ import mega.privacy.android.app.presentation.videoplayer.Nav3VideoPlayerRouteLau
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
@@ -163,7 +164,7 @@ class MegaNavigatorImplTest {
         }
 
     @Test
-    fun `test that openZipBrowserActivity brings the single activity forward when the caller is elsewhere`() =
+    fun `test that openZipBrowserActivity opens its own host on top when the caller is elsewhere`() =
         runTest {
             whenever(getFeatureFlagValueUseCase(ApiFeatures.ZipBrowserRevamp)).thenReturn(true)
             whenever(activityLifecycleHandler.getCurrentActivity()).thenReturn(null)
@@ -174,14 +175,8 @@ class MegaNavigatorImplTest {
                 nodeHandle = null,
             ) {}
 
-            verify(context, atLeastOnce()).startActivity(any())
-            verify(navigationQueue).emit(
-                argThat<List<NavKey>> { navKeys ->
-                    navKeys.size == 1 && navKeys[0] is ZipBrowserNavKey
-                },
-                eq(NavPriority.Default),
-                isNull(),
-            )
+            verify(context).startActivity(any())
+            verifyNoInteractions(navigationQueue)
         }
 
     @Test
@@ -197,10 +192,7 @@ class MegaNavigatorImplTest {
             ) {}
 
             verify(navigationQueue).emit(
-                argThat<List<NavKey>> { navKeys ->
-                    navKeys.size == 1 &&
-                            (navKeys[0] as? ZipBrowserNavKey)?.archiveName == "a.zip"
-                },
+                argThat<NavKey> { (this as? ZipBrowserNavKey)?.archiveName == "a.zip" },
                 eq(NavPriority.Default),
                 isNull(),
             )
@@ -286,18 +278,34 @@ class MegaNavigatorImplTest {
             )
 
             verify(navigationQueue).emit(
-                argThat<List<NavKey>> { navKeys ->
-                    navKeys.size == 1 &&
-                            navKeys[0] is LegacyTextEditorNavKey &&
-                            (navKeys[0] as LegacyTextEditorNavKey).let {
-                                it.localPath == "/data/offline/note.txt" &&
-                                        it.fileName == "note.txt" &&
-                                        it.nodeSourceType == Constants.OFFLINE_ADAPTER
-                            }
+                argThat<NavKey> { navKey ->
+                    (navKey as? LegacyTextEditorNavKey)?.let {
+                        it.localPath == "/data/offline/note.txt" &&
+                                it.fileName == "note.txt" &&
+                                it.nodeSourceType == Constants.OFFLINE_ADAPTER
+                    } == true
                 },
                 eq(NavPriority.Default),
                 isNull(),
             )
+        }
+
+    @Test
+    fun `test that openTextEditor LocalFile starts activity when not in single activity`() =
+        runTest {
+            whenever(activityLifecycleHandler.getCurrentActivity()).thenReturn(null)
+
+            underTest.openTextEditor(
+                context = context,
+                params = OpenTextEditorParams.LocalFile(
+                    localPath = "/data/zip/readme.txt",
+                    fileName = "readme.txt",
+                    nodeSourceType = Constants.ZIP_ADAPTER,
+                ),
+            )
+
+            verify(context).startActivity(any())
+            verifyNoInteractions(navigationQueue)
         }
 
     @Test
@@ -315,14 +323,12 @@ class MegaNavigatorImplTest {
             )
 
             verify(navigationQueue).emit(
-                argThat<List<NavKey>> { navKeys ->
-                    navKeys.size == 1 &&
-                            navKeys[0] is LegacyTextEditorNavKey &&
-                            (navKeys[0] as LegacyTextEditorNavKey).let {
-                                it.localPath == "/data/zip/readme.txt" &&
-                                        it.fileName == "readme.txt" &&
-                                        it.nodeSourceType == Constants.ZIP_ADAPTER
-                            }
+                argThat<NavKey> { navKey ->
+                    (navKey as? LegacyTextEditorNavKey)?.let {
+                        it.localPath == "/data/zip/readme.txt" &&
+                                it.fileName == "readme.txt" &&
+                                it.nodeSourceType == Constants.ZIP_ADAPTER
+                    } == true
                 },
                 eq(NavPriority.Default),
                 isNull(),
@@ -459,6 +465,51 @@ class MegaNavigatorImplTest {
 
             verify(context).startActivity(any())
         }
+
+    @Test
+    fun `test that launchMediaPlayer emits the video route when in single activity`() =
+        runTest {
+            val videoRouteKey = mock<NavKey>()
+            whenever(activityLifecycleHandler.getCurrentActivity()).thenReturn(mock<MegaActivity>())
+            whenever(getFileTypeInfoByNameUseCase(any(), any())).thenReturn(videoFileType)
+            whenever(nav3VideoPlayerRouteLauncher.routeOrNull(any())).thenReturn(videoRouteKey)
+
+            openVideoFromChat()
+
+            verify(navigationQueue).emit(eq(videoRouteKey), eq(NavPriority.Default), isNull())
+            verify(context, never()).startActivity(any())
+        }
+
+    @Test
+    fun `test that launchMediaPlayer starts activity for the video route when not in single activity`() =
+        runTest {
+            whenever(activityLifecycleHandler.getCurrentActivity()).thenReturn(null)
+            whenever(getFileTypeInfoByNameUseCase(any(), any())).thenReturn(videoFileType)
+            whenever(nav3VideoPlayerRouteLauncher.routeOrNull(any())).thenReturn(mock<NavKey>())
+
+            openVideoFromChat()
+
+            verify(context).startActivity(any())
+            verifyNoInteractions(navigationQueue)
+        }
+
+    private val videoFileType = VideoFileTypeInfo(
+        mimeType = "video/mp4",
+        extension = "mp4",
+        duration = Duration.ZERO,
+    )
+
+    private suspend fun openVideoFromChat() = underTest.openMediaPlayerActivityFromChat(
+        context = context,
+        contentUri = NodeContentUri.RemoteContentUri(
+            url = "https://mega.nz/file/test",
+            shouldStopHttpSever = false,
+        ),
+        handle = 1L,
+        messageId = 2L,
+        chatId = 3L,
+        name = "clip.mp4",
+    )
 
     @Test
     fun `test that openContactList emits the gated ContactsNavKey`() = runTest {
