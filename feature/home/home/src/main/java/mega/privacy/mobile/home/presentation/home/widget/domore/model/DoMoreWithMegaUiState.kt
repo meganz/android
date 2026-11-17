@@ -5,7 +5,6 @@ import mega.privacy.mobile.home.presentation.home.widget.domore.DoMoreWithMegaIt
 /**
  * UI state for the "Do more with MEGA" home widget.
  *
- * [mega.privacy.android.domain.featuretoggle.ApiFeatures.DoMoreWithMEGA] feature flag).
  * @property items the action items to display, already sorted by their order.
  * @property isCameraUploadsEnabled whether Camera uploads is currently enabled, used to decide
  * whether the Camera uploads shortcut opens its settings or the permissions screen.

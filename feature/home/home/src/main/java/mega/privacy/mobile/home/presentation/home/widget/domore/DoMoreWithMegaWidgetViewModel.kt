@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.camerauploads.HasCameraSyncEnabledUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsCameraUploadsEnabledUseCase
@@ -27,8 +26,7 @@ import javax.inject.Inject
  * ViewModel for [DoMoreWithMegaWidget].
  *
  * Collects every [DoMoreWithMegaItem] contributed via Dagger `@IntoSet`, sorts them by
- * their order, and gates the whole section behind the
- * [ApiFeatures.DoMoreWithMEGA] remote feature flag. It also tracks whether Camera uploads is
+ * their order. It also tracks whether Camera uploads is
  * enabled (and whether it was ever enabled) so the Camera uploads shortcut can route to either
  * its settings or the permissions onboarding screen, and whether the app is in offline mode so the
  * shortcuts can tell the user they need a connection instead of navigating.

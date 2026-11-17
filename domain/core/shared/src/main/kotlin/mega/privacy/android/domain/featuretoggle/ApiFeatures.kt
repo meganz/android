@@ -347,15 +347,6 @@ enum class ApiFeatures(
     ),
 
     /**
-     * Display MEGA core features in Home Screen
-     */
-    DoMoreWithMEGA(
-        experimentName = "dmwm",
-        description = "Promotes MEGA’s core features and encourages adoption through progressive onboarding",
-        defaultValue = false
-    ),
-
-    /**
      * Feature flag to control the migration of MyAccountUsageFragment to ComposeUI.
      */
     MyAccountUsageFragmentComposeUI(

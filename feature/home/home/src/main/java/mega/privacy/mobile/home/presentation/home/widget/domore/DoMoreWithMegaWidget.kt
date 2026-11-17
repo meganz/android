@@ -32,13 +32,9 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.sharedcomponents.button.DoMoreWithMegaItemButton
 import mega.privacy.android.core.sharedcomponents.extension.truncateMiddle
-import mega.privacy.android.domain.entity.Feature
-import mega.privacy.android.domain.entity.navigation.Flagged
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
-import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.contract.home.HomeWidget
 import mega.privacy.android.navigation.contract.home.HomeWidgetOrder
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
@@ -68,10 +64,9 @@ import javax.inject.Inject
  *
  * Renders a horizontally-scrollable row of circular shortcut buttons. Each button is a
  * [DoMoreWithMegaItem] contributed via Dagger `@IntoSet`, so the section is fully
- * extensible without modifying this widget. The whole section is gated behind the
- * [mega.privacy.android.domain.featuretoggle.ApiFeatures.DoMoreWithMEGA] feature flag.
+ * extensible without modifying this widget.
  */
-class DoMoreWithMegaWidget @Inject constructor() : HomeWidget, Flagged {
+class DoMoreWithMegaWidget @Inject constructor() : HomeWidget {
 
     override val identifier: String = "DoMoreWithMegaWidgetProvider"
     override val defaultOrder: HomeWidgetOrder = HomeWidgetOrder.DoMoreWithMega
@@ -87,58 +82,54 @@ class DoMoreWithMegaWidget @Inject constructor() : HomeWidget, Flagged {
         navigationHandler: NavigationHandler,
         transferHandler: TransferHandler,
     ) {
-        FeatureFlagGate(feature) {
-            val viewModel = hiltViewModel<DoMoreWithMegaWidgetViewModel>()
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            val showNoConnectionSnackbar = rememberNoConnectionSnackbar()
-            if (uiState.items.isNotEmpty()) {
-                DoMoreWithMegaSection(
-                    items = uiState.items,
-                    onItemClick = { item ->
-                        Analytics.tracker.trackEvent(item.identifier.buttonPressedEvent())
-                        if (uiState.isOfflineMode) {
-                            showNoConnectionSnackbar()
-                        } else {
-                            navigationHandler.navigateForItem(
-                                identifier = item.identifier,
-                                isCameraUploadsEnabled = uiState.isCameraUploadsEnabled,
-                                hasPreviouslyEnabledCameraUploads = uiState.hasPreviouslyEnabledCameraUploads,
-                            )
-                        }
-                    },
-                    modifier = modifier,
-                )
-            }
+        val viewModel = hiltViewModel<DoMoreWithMegaWidgetViewModel>()
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val showNoConnectionSnackbar = rememberNoConnectionSnackbar()
+        if (uiState.items.isNotEmpty()) {
+            DoMoreWithMegaSection(
+                items = uiState.items,
+                onItemClick = { item ->
+                    Analytics.tracker.trackEvent(item.identifier.buttonPressedEvent())
+                    if (uiState.isOfflineMode) {
+                        showNoConnectionSnackbar()
+                    } else {
+                        navigationHandler.navigateForItem(
+                            identifier = item.identifier,
+                            isCameraUploadsEnabled = uiState.isCameraUploadsEnabled,
+                            hasPreviouslyEnabledCameraUploads = uiState.hasPreviouslyEnabledCameraUploads,
+                        )
+                    }
+                },
+                modifier = modifier,
+            )
+        }
 
-            val snackBarEventQueue = rememberSnackBarQueue()
-            val resources = LocalResources.current
-            val createdAlbum by navigationHandler
-                .monitorResult<CreateAlbumDialogResult?>(CreateAlbumDialogNavKey.RESULT)
-                .collectAsStateWithLifecycle(null)
+        val snackBarEventQueue = rememberSnackBarQueue()
+        val resources = LocalResources.current
+        val createdAlbum by navigationHandler
+            .monitorResult<CreateAlbumDialogResult?>(CreateAlbumDialogNavKey.RESULT)
+            .collectAsStateWithLifecycle(null)
 
-            LaunchedEffect(createdAlbum) {
-                createdAlbum?.let { album ->
-                    snackBarEventQueue.queueMessage(
-                        SnackbarAttributes(
-                            message = resources.getString(
-                                sharedR.string.home_do_more_with_mega_album_created_message,
-                                album.albumName,
-                            ),
-                            action = resources.getString(
-                                sharedR.string.home_do_more_with_mega_see_album_action,
-                            ),
-                            actionClick = {
-                                viewModel.openCreatedAlbum(album.albumId)
-                            },
+        LaunchedEffect(createdAlbum) {
+            createdAlbum?.let { album ->
+                snackBarEventQueue.queueMessage(
+                    SnackbarAttributes(
+                        message = resources.getString(
+                            sharedR.string.home_do_more_with_mega_album_created_message,
+                            album.albumName,
                         ),
-                    )
-                    navigationHandler.clearResult(CreateAlbumDialogNavKey.RESULT)
-                }
+                        action = resources.getString(
+                            sharedR.string.home_do_more_with_mega_see_album_action,
+                        ),
+                        actionClick = {
+                            viewModel.openCreatedAlbum(album.albumId)
+                        },
+                    ),
+                )
+                navigationHandler.clearResult(CreateAlbumDialogNavKey.RESULT)
             }
         }
     }
-
-    override val feature: Feature = ApiFeatures.DoMoreWithMEGA
 }
 
 /**
