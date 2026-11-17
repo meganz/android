@@ -1027,6 +1027,51 @@ internal class VideoPlayerViewModelTest {
         }
     }
 
+    @Test
+    fun `test that the transport buttons follow what the player will accept`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(
+                hasNext = true,
+                hasPrevious = true,
+                canRewind = true,
+                canFastForward = true,
+            )
+            val enabled = awaitUntilData { it.hasNext }
+            assertThat(enabled.hasPrevious).isTrue()
+            assertThat(enabled.canRewind).isTrue()
+            assertThat(enabled.canFastForward).isTrue()
+
+            // The last item of a queue: everything but a move forward stays available.
+            playerState.value = VideoControllerState(
+                hasNext = false,
+                hasPrevious = true,
+                canRewind = true,
+                canFastForward = true,
+            )
+            val atEnd = awaitUntilData { !it.hasNext }
+            assertThat(atEnd.hasPrevious).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that the transport buttons start inert before the player answers`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            val first = awaitUntilData { true }
+            assertThat(first.hasNext).isFalse()
+            assertThat(first.hasPrevious).isFalse()
+            assertThat(first.canRewind).isFalse()
+            assertThat(first.canFastForward).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private companion object {
         const val LAUNCH_ID = "launch-id"
         const val TEST_HANDLE = 123456L

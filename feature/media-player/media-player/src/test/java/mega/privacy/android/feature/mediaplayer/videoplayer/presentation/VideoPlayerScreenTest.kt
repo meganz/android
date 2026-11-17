@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -45,6 +46,10 @@ class VideoPlayerScreenTest {
         currentPlayingItemTitle: String = "video.mp4",
         areControlsVisible: Boolean = true,
         isPlaylist: Boolean = true,
+        hasNext: Boolean = true,
+        hasPrevious: Boolean = true,
+        canRewind: Boolean = true,
+        canFastForward: Boolean = true,
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
         currentPlayingItemName = "video.mp4",
@@ -59,6 +64,10 @@ class VideoPlayerScreenTest {
         currentPlayingItemTitle = currentPlayingItemTitle,
         areControlsVisible = areControlsVisible,
         isPlaylist = isPlaylist,
+        hasNext = hasNext,
+        hasPrevious = hasPrevious,
+        canRewind = canRewind,
+        canFastForward = canFastForward,
     )
 
     /**
@@ -250,6 +259,34 @@ class VideoPlayerScreenTest {
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_REWIND_TEST_TAG).assertIsDisplayed()
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG).assertIsDisplayed()
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_FAST_FORWARD_TEST_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that a transport control the player would refuse is not usable`() {
+        setScreen(
+            data(hasNext = false, hasPrevious = false, canRewind = false, canFastForward = false),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        // Still drawn, as the live player draws them: dimmed and inert rather than removed, so
+        // the row keeps its layout and play/pause stays on centre.
+        TRANSPORT_TEST_TAGS.forEach {
+            composeTestRule.onNodeWithTag(it).assertIsDisplayed().assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun `test that a refused transport control reports no click`() {
+        val pressed = mutableListOf<String>()
+        setScreen(
+            data(hasNext = false),
+            onNextClick = { pressed += VIDEO_PLAYER_NEXT_TEST_TAG },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_NEXT_TEST_TAG).performClick()
+
+        assertThat(pressed).isEmpty()
     }
 
     @Test

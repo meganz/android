@@ -147,6 +147,36 @@ class VideoPlayerScreenshotTest {
             )
         }
     }
+
+    /**
+     * Every transport button dimmed, which is what the player draws before it has a queue and
+     * what the next button keeps on the last item of one.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerTransportControlsDisabled() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(
+                    isLoading = false,
+                    playWhenReady = true,
+                    transportEnabled = false,
+                ),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+            )
+        }
+    }
 }
 
 private fun videoState(
@@ -154,6 +184,7 @@ private fun videoState(
     playWhenReady: Boolean = false,
     title: String = "video.mp4",
     isPlaylist: Boolean = true,
+    transportEnabled: Boolean = true,
 ) = VideoPlayerUiState.Data(
     currentPlayingHandle = 1L,
     currentPlayingItemName = "video.mp4",
@@ -170,4 +201,8 @@ private fun videoState(
     currentPlayingItemTitle = title,
     areControlsVisible = true,
     isPlaylist = isPlaylist,
+    hasNext = transportEnabled,
+    hasPrevious = transportEnabled,
+    canRewind = transportEnabled,
+    canFastForward = transportEnabled,
 )

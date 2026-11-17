@@ -35,6 +35,11 @@ package mega.privacy.android.feature.mediaplayer.data.model
  * @property isPlayerUnavailable True when the player could not be reached at all, so no command
  * will ever take effect and nothing retries on its own. Distinct from a playback error, which
  * leaves a working player: this one means the screen will stay black until it is recreated.
+ * @property hasNext Whether the player will accept a skip to the next item.
+ * @property hasPrevious Whether the player will accept a skip to the previous item. True on the
+ * first item too, where that command restarts it.
+ * @property canRewind Whether the player will accept a rewind within the current item.
+ * @property canFastForward Whether the player will accept a fast-forward within the current item.
  */
 data class VideoControllerState(
     val playWhenReady: Boolean = false,
@@ -53,6 +58,10 @@ data class VideoControllerState(
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
     val isPlayerUnavailable: Boolean = false,
+    val hasNext: Boolean = false,
+    val hasPrevious: Boolean = false,
+    val canRewind: Boolean = false,
+    val canFastForward: Boolean = false,
 ) {
     /**
      * True when the player is actively rendering frames, i.e. ready and not paused.

@@ -161,6 +161,11 @@ internal class VideoMediaControllerFacade @Inject constructor(
             }
         }
 
+        override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+            val ctrl = controller ?: return
+            updateCommandsFrom(ctrl)
+        }
+
         override fun onPositionDiscontinuity(
             oldPosition: Player.PositionInfo,
             newPosition: Player.PositionInfo,
@@ -238,6 +243,10 @@ internal class VideoMediaControllerFacade @Inject constructor(
         }
         controller = result
         result.addListener(playerListener)
+        // Media3 replays no callbacks to a listener it has just been given, so a controller
+        // that connects to a player already holding a queue would otherwise never hear which
+        // commands it accepts.
+        updateCommandsFrom(result)
         applyPending(result)
     }
 
@@ -307,6 +316,26 @@ internal class VideoMediaControllerFacade @Inject constructor(
 
     private fun updateState(transform: VideoControllerState.() -> VideoControllerState) {
         _playerState.update { it.transform() }
+    }
+
+    /**
+     * The four transport buttons follow the player's own command availability, which is what
+     * Media3's `PlayerControlView` greys the live player's buttons on.
+     */
+    private fun updateCommandsFrom(ctrl: MediaController) {
+        val canSeekInItem = ctrl.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+        val hasNext = ctrl.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)
+        val hasPrevious = ctrl.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)
+        val canRewind = canSeekInItem && ctrl.isCommandAvailable(Player.COMMAND_SEEK_BACK)
+        val canFastForward = canSeekInItem && ctrl.isCommandAvailable(Player.COMMAND_SEEK_FORWARD)
+        updateState {
+            copy(
+                hasNext = hasNext,
+                hasPrevious = hasPrevious,
+                canRewind = canRewind,
+                canFastForward = canFastForward,
+            )
+        }
     }
 
     /**

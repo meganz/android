@@ -57,6 +57,11 @@ sealed interface VideoPlayerUiState {
      * @property isPlaylist Whether the launch is one of a set, so the player can move to another
      * item. `false` for a single file, such as one that another app sent, so the screen shows no
      * previous and next buttons, because they have no item to move to.
+     * @property hasNext Whether the player will accept a skip to the next item.
+     * @property hasPrevious Whether the player will accept a skip to the previous item. True on
+     * the first item too, where that command restarts it.
+     * @property canRewind Whether the player will accept a rewind within the current item.
+     * @property canFastForward Whether the player will accept a fast-forward within the item.
      */
     data class Data(
         val currentPlayingHandle: Long,
@@ -72,6 +77,10 @@ sealed interface VideoPlayerUiState {
         val currentPlayingItemTitle: String,
         val areControlsVisible: Boolean,
         val isPlaylist: Boolean,
+        val hasNext: Boolean,
+        val hasPrevious: Boolean,
+        val canRewind: Boolean,
+        val canFastForward: Boolean,
     ) : VideoPlayerUiState
 
     /**

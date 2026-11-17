@@ -9,6 +9,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -30,12 +31,21 @@ import mega.privacy.android.icon.pack.IconPack
  *
  * @param showsQueueButtons Whether to show previous and next. Without them, play/pause stays in
  * the centre because rewind and fast-forward are the same width.
+ * @param hasNext Whether the next button is usable. A button the player would refuse is drawn
+ * dimmed and ignores taps, as Media3's own control view draws the live player's.
+ * @param hasPrevious Whether the previous button is usable.
+ * @param canRewind Whether the rewind button is usable.
+ * @param canFastForward Whether the fast-forward button is usable.
  */
 @Composable
 internal fun VideoPlayerTransportControls(
     isPlaying: Boolean,
     isLoading: Boolean,
     showsQueueButtons: Boolean,
+    hasNext: Boolean,
+    hasPrevious: Boolean,
+    canRewind: Boolean,
+    canFastForward: Boolean,
     onPreviousClick: () -> Unit,
     onRewindClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
@@ -51,6 +61,7 @@ internal fun VideoPlayerTransportControls(
         TransportButton(
             icon = IconPack.Medium.Regular.Outline.FifteenBackward,
             contentDescription = "Rewind $SEEK_SECONDS seconds",
+            enabled = canRewind,
             onClick = onRewindClick,
             testTag = VIDEO_PLAYER_REWIND_TEST_TAG,
         )
@@ -58,6 +69,7 @@ internal fun VideoPlayerTransportControls(
             TransportButton(
                 icon = IconPack.Medium.Regular.Outline.SkipBack,
                 contentDescription = "Previous",
+                enabled = hasPrevious,
                 onClick = onPreviousClick,
                 testTag = VIDEO_PLAYER_PREVIOUS_TEST_TAG,
             )
@@ -72,6 +84,7 @@ internal fun VideoPlayerTransportControls(
             TransportButton(
                 icon = IconPack.Medium.Regular.Outline.SkipForward,
                 contentDescription = "Next",
+                enabled = hasNext,
                 onClick = onNextClick,
                 testTag = VIDEO_PLAYER_NEXT_TEST_TAG,
             )
@@ -79,6 +92,7 @@ internal fun VideoPlayerTransportControls(
         TransportButton(
             icon = IconPack.Medium.Regular.Outline.FifteenForward,
             contentDescription = "Fast forward $SEEK_SECONDS seconds",
+            enabled = canFastForward,
             onClick = onFastForwardClick,
             testTag = VIDEO_PLAYER_FAST_FORWARD_TEST_TAG,
         )
@@ -89,18 +103,22 @@ internal fun VideoPlayerTransportControls(
 private fun TransportButton(
     icon: ImageVector,
     contentDescription: String,
+    enabled: Boolean,
     onClick: () -> Unit,
     testTag: String,
 ) {
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.size(BUTTON_SIZE).testTag(testTag),
     ) {
         MegaIcon(
             imageVector = icon,
             tint = IconColor.OnColor,
             contentDescription = contentDescription,
-            modifier = Modifier.size(ICON_SIZE),
+            // Dimmed through alpha rather than a paler tint: these icons are drawn on the
+            // picture, so a tint that reads as grey over black vanishes over a bright frame.
+            modifier = Modifier.size(ICON_SIZE).alpha(if (enabled) 1f else DISABLED_ALPHA),
         )
     }
 }
@@ -124,6 +142,12 @@ private val BUTTON_SIZE = 52.dp
  * filling the button.
  */
 private val ICON_SIZE = 24.dp
+
+/**
+ * What Media3 draws a disabled control at — `exo_media_button_opacity_percentage_disabled`, which
+ * the live player does not override.
+ */
+private const val DISABLED_ALPHA = 0.33f
 
 /** Rewind fifteen seconds. */
 const val VIDEO_PLAYER_REWIND_TEST_TAG = "video_player:rewind"

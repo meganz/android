@@ -127,6 +127,10 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     isPlaying = player.isPlaying,
                     currentPositionMs = player.currentPositionMs,
                     durationMs = player.durationMs,
+                    hasNext = player.hasNext,
+                    hasPrevious = player.hasPrevious,
+                    canRewind = player.canRewind,
+                    canFastForward = player.canFastForward,
                 )
             }
         } else {
@@ -248,6 +252,12 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 currentPlayingItemTitle = source.fileName,
                 areControlsVisible = true,
                 isPlaylist = source.isPlaylist,
+                // The player has not been asked for anything yet, so every button starts inert
+                // and the first state it emits says which of them are usable.
+                hasNext = false,
+                hasPrevious = false,
+                canRewind = false,
+                canFastForward = false,
             )
         }
     }

@@ -657,6 +657,70 @@ internal class VideoMediaControllerFacadeTest {
         verify(controller, never()).clearVideoSurface()
     }
 
+    /**
+     * The real `Player.Commands` is backed by a `SparseBooleanArray`, which answers false to
+     * everything against the android.jar stubs this class runs on. The facade asks the controller
+     * instead, which is what these tests stub.
+     */
+    private fun allows(vararg commands: Int) {
+        commands.forEach { whenever(controller.isCommandAvailable(it)).thenReturn(true) }
+    }
+
+    @Test
+    fun `test that onAvailableCommandsChanged follows what the player will accept`() = runTest {
+        connected()
+        allows(
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_BACK,
+        )
+
+        underTest.playerListener.onAvailableCommandsChanged(Player.Commands.EMPTY)
+
+        underTest.playerState.test {
+            val state = awaitItem()
+            assertThat(state.hasNext).isTrue()
+            assertThat(state.hasPrevious).isFalse()
+            assertThat(state.canRewind).isTrue()
+            assertThat(state.canFastForward).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that a seek command without seeking in the item leaves the button unusable`() =
+        runTest {
+            connected()
+
+            // What the player answers on an item it cannot seek within: the commands are there,
+            // seeking in the item is not, and Media3's own control view greys the buttons on both
+            // together.
+            allows(Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD)
+
+            underTest.playerListener.onAvailableCommandsChanged(Player.Commands.EMPTY)
+
+            underTest.playerState.test {
+                val state = awaitItem()
+                assertThat(state.canRewind).isFalse()
+                assertThat(state.canFastForward).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that connecting reads the commands a player already in use accepts`() = runTest {
+        allows(Player.COMMAND_SEEK_TO_PREVIOUS)
+
+        connected()
+
+        underTest.playerState.test {
+            val state = awaitItem()
+            assertThat(state.hasPrevious).isTrue()
+            assertThat(state.hasNext).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun playbackStates(): Stream<Arguments> = Stream.of(
         Arguments.of(Player.STATE_BUFFERING, true, false, false),
         Arguments.of(Player.STATE_ENDED, false, true, false),
