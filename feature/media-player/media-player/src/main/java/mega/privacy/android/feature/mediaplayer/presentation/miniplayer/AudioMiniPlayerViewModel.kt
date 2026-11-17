@@ -3,7 +3,9 @@ package mega.privacy.android.feature.mediaplayer.presentation.miniplayer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
@@ -41,6 +44,7 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
     sessionSignals: AudioPlayerSessionSignals,
     audioPlaybackRetryState: AudioPlaybackRetryState,
     private val audioPlayerErrorEventQueue: AudioPlayerErrorEventQueue,
+    private val isParticipatingInChatCallUseCase: IsParticipatingInChatCallUseCase,
 ) : ViewModel() {
 
     private var currentControllerState: AudioControllerState? = null
@@ -153,8 +157,10 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
 
     /** Moves to the next track, for a swipe across the bar. */
     fun onSwipedToNext() {
-        Analytics.tracker.trackEvent(AudioMiniPlayerSwipeToNextEvent)
-        gateway.skipToNext()
+        runUnlessInCall {
+            Analytics.tracker.trackEvent(AudioMiniPlayerSwipeToNextEvent)
+            gateway.skipToNext()
+        }
     }
 
     /**
@@ -164,8 +170,10 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
      * the same gesture mean two different things depending on how far the track had played.
      */
     fun onSwipedToPrevious() {
-        Analytics.tracker.trackEvent(AudioMiniPlayerSwipeToPreviousEvent)
-        gateway.skipToPreviousMediaItem()
+        runUnlessInCall {
+            Analytics.tracker.trackEvent(AudioMiniPlayerSwipeToPreviousEvent)
+            gateway.skipToPreviousMediaItem()
+        }
     }
 
     /** Toggles playback, mirroring the play/pause button of the full-screen player. */
@@ -175,8 +183,29 @@ internal class AudioMiniPlayerViewModel @Inject constructor(
             Analytics.tracker.trackEvent(AudioMiniPlayerPausePressedEvent)
             gateway.pause()
         } else {
-            Analytics.tracker.trackEvent(AudioMiniPlayerPlayPressedEvent)
-            gateway.play()
+            runUnlessInCall {
+                Analytics.tracker.trackEvent(AudioMiniPlayerPlayPressedEvent)
+                gateway.play()
+            }
+        }
+    }
+
+    /**
+     * Runs [action] unless a call is ongoing. Pause is not routed through here, because
+     * silencing the player is always allowed.
+     */
+    private fun runUnlessInCall(action: () -> Unit) {
+        viewModelScope.launch {
+            val inCall = runCatching { isParticipatingInChatCallUseCase() }
+                .onFailure {
+                    if (it !is CancellationException) {
+                        Timber.e(it, "Failed to check ongoing call state")
+                    }
+                }
+                .getOrDefault(false)
+            // runCatching swallows cancellation, so without this a cleared ViewModel would act.
+            ensureActive()
+            if (!inCall) action()
         }
     }
 

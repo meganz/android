@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.feature.mediaplayer.data.AudioPlaybackRetryState
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerError
 import mega.privacy.android.feature.mediaplayer.data.AudioPlayerErrorEventQueue
@@ -18,6 +19,8 @@ import mega.privacy.android.feature.mediaplayer.data.AudioPlayerSessionSignals
 import mega.privacy.android.feature.mediaplayer.data.model.AudioControllerState
 import mega.privacy.mobile.analytics.event.AudioMiniPlayerPausePressedEvent
 import mega.privacy.mobile.analytics.event.AudioMiniPlayerPlayPressedEvent
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerSwipeToNextEvent
+import mega.privacy.mobile.analytics.event.AudioMiniPlayerSwipeToPreviousEvent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -41,10 +44,11 @@ class AudioMiniPlayerViewModelTest {
 
     private val gateway = mock<AudioMediaControllerGateway>()
     private val analyticsTracker = mock<AnalyticsTracker>()
+    private val isParticipatingInChatCallUseCase = mock<IsParticipatingInChatCallUseCase>()
 
     @BeforeEach
     fun setUp() {
-        reset(gateway, analyticsTracker)
+        reset(gateway, analyticsTracker, isParticipatingInChatCallUseCase)
         // Analytics.tracker throws when uninitialised, and that would propagate out of the
         // collect lambda that claims playback errors.
         Analytics.initialise(analyticsTracker)
@@ -58,6 +62,7 @@ class AudioMiniPlayerViewModelTest {
             sessionSignals,
             audioPlaybackRetryState,
             audioPlayerErrorEventQueue,
+            isParticipatingInChatCallUseCase,
         )
     }
 
@@ -166,6 +171,7 @@ class AudioMiniPlayerViewModelTest {
             sessionSignals,
             audioPlaybackRetryState,
             audioPlayerErrorEventQueue,
+            isParticipatingInChatCallUseCase,
         )
 
         underTest.uiState.test {
@@ -283,6 +289,70 @@ class AudioMiniPlayerViewModelTest {
     }
 
     @Test
+    fun `test that onSwipedToNext is refused when a call is ongoing`() = runTest {
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
+
+        underTest.onSwipedToNext()
+        advanceUntilIdle()
+
+        verify(isParticipatingInChatCallUseCase).invoke()
+        verify(gateway, never()).skipToNext()
+        verify(analyticsTracker, never()).trackEvent(AudioMiniPlayerSwipeToNextEvent)
+    }
+
+    @Test
+    fun `test that onSwipedToPrevious is refused when a call is ongoing`() = runTest {
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
+
+        underTest.onSwipedToPrevious()
+        advanceUntilIdle()
+
+        verify(isParticipatingInChatCallUseCase).invoke()
+        verify(gateway, never()).skipToPreviousMediaItem()
+        verify(analyticsTracker, never()).trackEvent(AudioMiniPlayerSwipeToPreviousEvent)
+    }
+
+    @Test
+    fun `test that onPlayPauseClicked is refused when a call is ongoing`() = runTest {
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
+        underTest.uiState.test {
+            awaitItem()
+            playerStateFlow.emit(AudioControllerState(mediaItemCount = 1, isPlaying = false))
+            awaitItem()
+            underTest.onPlayPauseClicked()
+        }
+        advanceUntilIdle()
+
+        verify(isParticipatingInChatCallUseCase).invoke()
+        verify(gateway, never()).play()
+        verify(analyticsTracker, never()).trackEvent(AudioMiniPlayerPlayPressedEvent)
+    }
+
+    @Test
+    fun `test that onSwipedToNext skips to the next item when the call check fails`() = runTest {
+        whenever(isParticipatingInChatCallUseCase()).thenThrow(RuntimeException("boom"))
+
+        underTest.onSwipedToNext()
+        advanceUntilIdle()
+
+        verify(gateway).skipToNext()
+    }
+
+    @Test
+    fun `test that onPlayPauseClicked still pauses when a call is ongoing`() = runTest {
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
+        underTest.uiState.test {
+            awaitItem()
+            playerStateFlow.emit(AudioControllerState(mediaItemCount = 1, isPlaying = true))
+            awaitItem()
+            underTest.onPlayPauseClicked()
+        }
+
+        verify(gateway).pause()
+        verify(analyticsTracker).trackEvent(AudioMiniPlayerPausePressedEvent)
+    }
+
+    @Test
     fun `test that the first session connects the controller when no session ran before`() =
         runTest {
             advanceUntilIdle()
@@ -307,6 +377,7 @@ class AudioMiniPlayerViewModelTest {
                 sessionSignals,
                 audioPlaybackRetryState,
                 audioPlayerErrorEventQueue,
+                isParticipatingInChatCallUseCase,
             )
             advanceUntilIdle()
 
