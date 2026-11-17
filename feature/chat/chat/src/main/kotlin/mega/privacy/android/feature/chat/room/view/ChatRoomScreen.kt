@@ -93,6 +93,10 @@ data class ChatRoomAppBarTexts(
  * calls it with [ChatRoomMenuOption.Info] when the chat room info can open.
  * @param onCallAction Called when the user selects a call button or the banner.
  * @param modifier [Modifier]
+ * @param onSelectClick Starts select mode from the menu, or null when the message list has no
+ * message that the user can select. Then the menu has no Select option.
+ * @param selectionTopBar The app bar of select mode, or null when the chat room is not in select
+ * mode. It replaces the app bar and the return-to-call banner.
  * @param bottomBar Content below the message list, for example the composer.
  * @param content The message list.
  */
@@ -105,19 +109,23 @@ fun ChatRoomScreen(
     onMenuOptionClick: (ChatRoomMenuOption) -> Unit,
     onCallAction: (ChatRoomCallAction) -> Unit,
     modifier: Modifier = Modifier,
+    onSelectClick: (() -> Unit)? = null,
+    selectionTopBar: (@Composable () -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit = {},
 ) {
     MegaScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            when (uiState) {
-                is ChatRoomInfoUiState.Data -> Column {
+            when {
+                selectionTopBar != null -> selectionTopBar()
+                uiState is ChatRoomInfoUiState.Data -> Column {
                     ChatRoomAppBar(
                         uiState = uiState,
                         texts = appBarTexts,
                         onBack = onBack,
                         onMenuOptionClick = onMenuOptionClick,
+                        onSelectClick = onSelectClick,
                     )
                     ChatRoomReturnToCallBanner(
                         uiState = uiState,
@@ -186,9 +194,11 @@ private fun ChatRoomAppBar(
     texts: ChatRoomAppBarTexts,
     onBack: () -> Unit,
     onMenuOptionClick: (ChatRoomMenuOption) -> Unit,
+    onSelectClick: (() -> Unit)?,
 ) {
     val chatRoom = uiState.chatRoom
-    val actions = uiState.menuOptions.map { it.toMenuAction(texts) }
+    val actions = uiState.menuOptions.map { it.toMenuAction(texts) } +
+            listOfNotNull(SelectMenuAction.takeIf { onSelectClick != null })
     val canOpenInfo = uiState.canOpenInfo()
     // A tap gesture instead of clickable, because clickable on the app bar merges the semantics
     // of the back button and the actions into one node. The Info option stays available in the
@@ -217,7 +227,10 @@ private fun ChatRoomAppBar(
         navigationType = AppBarNavigationType.Back(onBack),
         actions = actions,
         onActionPressed = { action ->
-            (action as? ChatRoomMenuOptionHolder)?.option?.let(onMenuOptionClick)
+            when (action) {
+                is ChatRoomMenuOptionHolder -> onMenuOptionClick(action.option)
+                SelectMenuAction -> onSelectClick?.invoke()
+            }
         },
         actionsEnabled = !uiState.isOfflineMode,
         maxActionsToShow = MAX_ACTIONS_TO_SHOW,
@@ -414,6 +427,18 @@ private fun ChatRoomMenuOption.toMenuAction(texts: ChatRoomAppBarTexts): MenuAct
     )
 }
 
+/**
+ * The menu option that starts select mode. It is not a [ChatRoomMenuOption], because it depends
+ * on the messages of the list and not on the chat room.
+ */
+private data object SelectMenuAction : MenuAction {
+    override val testTag: String = CHAT_ROOM_SELECT_ACTION_TAG
+    override val orderInCategory: Int = 110
+
+    @Composable
+    override fun getDescription(): String = stringResource(sharedR.string.general_select)
+}
+
 private interface ChatRoomMenuOptionHolder {
     val option: ChatRoomMenuOption
 }
@@ -576,3 +601,4 @@ internal const val CHAT_ROOM_UNARCHIVE_ACTION_TAG = "chat_room_screen:action_una
 internal const val CHAT_ROOM_END_CALL_FOR_ALL_ACTION_TAG = "chat_room_screen:action_end_call_for_all"
 internal const val CHAT_ROOM_MUTE_ACTION_TAG = "chat_room_screen:action_mute"
 internal const val CHAT_ROOM_UNMUTE_ACTION_TAG = "chat_room_screen:action_unmute"
+internal const val CHAT_ROOM_SELECT_ACTION_TAG = "chat_room_screen:action_select"

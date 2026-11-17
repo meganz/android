@@ -3,6 +3,7 @@ package mega.privacy.android.feature.chat.navigation
 import android.Manifest
 import android.annotation.SuppressLint
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -24,11 +25,13 @@ import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.domain.entity.ChatRoomPermission
 import mega.privacy.android.feature.chat.files.mapper.ChatPdfViewerNavKeyMapper
 import mega.privacy.android.feature.chat.meeting.call.isJoined
 import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
+import mega.privacy.android.feature.chat.room.actions.model.MessageAction
 import mega.privacy.android.feature.chat.room.actions.rememberChatMessageSelectionState
 import mega.privacy.android.feature.chat.room.composer.ChatComposerViewModel
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
@@ -37,6 +40,7 @@ import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomMenuOption
 import mega.privacy.android.feature.chat.room.link.ChatLinkContentViewModel
 import mega.privacy.android.feature.chat.room.messages.ChatMessageListViewModel
+import mega.privacy.android.feature.chat.room.model.ChatMessageItem
 import mega.privacy.android.feature.chat.room.participants.ChatRoomParticipantsViewModel
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageList
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageListChat
@@ -49,7 +53,9 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBar
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
+import mega.privacy.android.feature.chat.room.view.ChatMessageActionTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
+import mega.privacy.android.feature.chat.room.view.ChatRoomSelectionAppBar
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.destination.AddChatParticipantsNavKey
@@ -60,7 +66,20 @@ import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
 import mega.privacy.mobile.analytics.event.ChatConversationAddParticipantsMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationArchiveMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationCallMenuToolbarEvent
+import mega.privacy.mobile.analytics.event.ChatConversationAddToCloudDriveActionMenuEvent
 import mega.privacy.mobile.analytics.event.ChatConversationClearMenuToolbarEvent
+import mega.privacy.mobile.analytics.event.ChatConversationCopyActionMenuEvent
+import mega.privacy.mobile.analytics.event.ChatConversationDeleteActionMenuEvent
+import mega.privacy.mobile.analytics.event.ChatConversationDownloadActionMenuEvent
+import mega.privacy.mobile.analytics.event.ChatConversationEditActionMenuEvent
+import mega.privacy.mobile.analytics.event.ChatConversationEditActionMenuItemEvent
+import mega.privacy.mobile.analytics.event.ChatConversationForwardActionMenuEvent
+import mega.privacy.mobile.analytics.event.ChatConversationInviteActionMenuEvent
+import mega.privacy.mobile.analytics.event.ChatConversationResumeTransfersMenuItemEvent
+import mega.privacy.mobile.analytics.event.ChatConversationRetryMenuItemEvent
+import mega.privacy.mobile.analytics.event.ChatConversationSelectMenuToolbarEvent
+import mega.privacy.mobile.analytics.event.ChatConversationSendMessageActionMenuEvent
+import mega.privacy.mobile.analytics.event.ChatConversationShareActionMenuEvent
 import mega.privacy.mobile.analytics.event.ChatConversationEndCallForAllMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationInfoMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationMuteMenuToolbarEvent
@@ -91,6 +110,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param onOpenWaitingRoom Opens the waiting room of the meeting of the chat room, because only a
  * host can start or join the meeting directly. It receives the id of the chat room.
  * @param messageListTexts Texts of the message list that the app module supplies.
+ * @param messageActionTexts Texts of the message actions and of select mode that the app module
+ * supplies.
  * @param onBack Leaves the chat room.
  */
 @SuppressLint("ComposeViewModelInjection")
@@ -107,6 +128,7 @@ fun ChatRoomEntry(
     callTexts: ChatRoomCallTexts,
     onOpenWaitingRoom: (chatId: Long) -> Unit,
     messageListTexts: ChatMessageListTexts,
+    messageActionTexts: ChatMessageActionTexts,
     onBack: () -> Unit,
 ) {
     val viewModel = hiltViewModel<ChatRoomInfoViewModel, ChatRoomInfoViewModel.Factory> { factory ->
@@ -137,6 +159,7 @@ fun ChatRoomEntry(
         }
     val actionsUiState by actionsViewModel.uiState.collectAsStateWithLifecycle()
     val selectionState = rememberChatMessageSelectionState()
+    val loadedMessageItems = messages.itemSnapshotList.items.filterIsInstance<ChatMessageItem>()
     val linkContentViewModel = hiltViewModel<ChatLinkContentViewModel>()
     val linkContentUiState = linkContentViewModel.uiState.collectAsStateWithLifecycle()
     val participantsViewModel = hiltViewModel<
@@ -212,6 +235,8 @@ fun ChatRoomEntry(
                     ?.let(viewModel::onInviteContacts)
             }
     }
+
+    BackHandler(enabled = selectionState.isSelectMode) { selectionState.exitSelectMode() }
 
     LifecycleResumeEffect(chatId) {
         viewModel.onChatShown()
@@ -352,6 +377,38 @@ fun ChatRoomEntry(
             }
         },
         modifier = Modifier.testTag(CHAT_ROOM_ENTRY_TAG),
+        onSelectClick = if (loadedMessageItems.any { it.isSelectable }) {
+            {
+                Analytics.tracker.trackEvent(ChatConversationSelectMenuToolbarEvent)
+                selectionState.enableSelectMode()
+            }
+        } else {
+            null
+        },
+        selectionTopBar = if (selectionState.isSelectMode) {
+            {
+                val selectedMessages = loadedMessageItems
+                    .filter { it.id in selectionState.selectedIds }
+                    .map { it.message }
+                // The actions depend on the actions state, so they must update when it changes.
+                val actions = remember(selectedMessages, actionsUiState) {
+                    actionsViewModel.getApplicableActions(selectedMessages)
+                }
+                ChatRoomSelectionAppBar(
+                    selectedCount = selectedMessages.size,
+                    actions = actions,
+                    texts = messageActionTexts,
+                    onActionClick = { action ->
+                        action.toolbarAnalyticsEvent()?.let { Analytics.tracker.trackEvent(it) }
+                        actionsViewModel.onMessageAction(action, selectedMessages)
+                        selectionState.exitSelectMode()
+                    },
+                    onClose = selectionState::exitSelectMode,
+                )
+            }
+        } else {
+            null
+        },
         bottomBar = {
             ChatRoomBottomBar(
                 infoUiState = uiState,
@@ -374,6 +431,10 @@ fun ChatRoomEntry(
         },
     ) { contentPadding ->
         val infoState = uiState as? ChatRoomInfoUiState.Data
+        // A long press works offline, because select mode does not need the server.
+        val canActOnMessages = infoState?.chatRoom?.ownPrivilege.let {
+            it == ChatRoomPermission.Standard || it == ChatRoomPermission.Moderator
+        }
         ChatMessageList(
             items = messages,
             uiState = messageListUiState,
@@ -389,11 +450,15 @@ fun ChatRoomEntry(
             isSelectMode = selectionState.isSelectMode,
             selectedIds = selectionState.selectedIds,
             source = rowSource,
-            callbacks = remember(actionsViewModel, selectionState) {
+            callbacks = remember(actionsViewModel, selectionState, canActOnMessages) {
                 ChatMessageRowCallbacks(
-                    // The message actions need the message options sheet, which the chat room
-                    // does not have yet.
-                    onLongClick = null,
+                    // The message options sheet is not a destination of the chat room yet, so a
+                    // long press starts select mode with the message selected.
+                    onLongClick = if (canActOnMessages) {
+                        { item -> selectionState.enableSelectMode(item.id) }
+                    } else {
+                        null
+                    },
                     onSelectionChanged = { item, _ -> selectionState.toggleSelection(item.id) },
                     onForwardClick = {},
                     onNotSentClick = {},
@@ -488,6 +553,29 @@ private fun ChatRoomMenuOption.analyticsEvent() = when (this) {
     ChatRoomMenuOption.EndCallForAll -> ChatConversationEndCallForAllMenuToolbarEvent
     ChatRoomMenuOption.Mute -> ChatConversationMuteMenuToolbarEvent
     ChatRoomMenuOption.Unmute -> null
+}
+
+/**
+ * The analytics event of a message action that the user selected in the app bar in select mode.
+ */
+private fun MessageAction.toolbarAnalyticsEvent() = when (this) {
+    MessageAction.SendMessage -> ChatConversationSendMessageActionMenuEvent
+    MessageAction.Invite -> ChatConversationInviteActionMenuEvent
+    MessageAction.Edit -> ChatConversationEditActionMenuEvent
+    MessageAction.EditLocation -> ChatConversationEditActionMenuItemEvent
+    MessageAction.Copy -> ChatConversationCopyActionMenuEvent
+    MessageAction.Forward -> ChatConversationForwardActionMenuEvent
+    MessageAction.Share -> ChatConversationShareActionMenuEvent
+    MessageAction.Import -> ChatConversationAddToCloudDriveActionMenuEvent
+    MessageAction.SaveToDevice -> ChatConversationDownloadActionMenuEvent
+    MessageAction.Retry -> ChatConversationRetryMenuItemEvent
+    MessageAction.ResumeTransfers -> ChatConversationResumeTransfersMenuItemEvent
+    MessageAction.Delete -> ChatConversationDeleteActionMenuEvent
+    MessageAction.OpenWith,
+    MessageAction.ContactInfo,
+    MessageAction.Select,
+    MessageAction.AvailableOffline,
+        -> null
 }
 
 /**

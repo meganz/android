@@ -567,9 +567,45 @@ class ChatRoomScreenTest {
         )
     }
 
+    @Test
+    fun `test that onSelectClick is called when the Select option is clicked`() {
+        val onSelectClick = mock<() -> Unit>()
+        setScreen(previewChatRoomInfoUiState(), onSelectClick = onSelectClick)
+
+        composeRule.onNodeWithTag(TAG_TOP_APP_BAR_ACTIONS_SHOW_MORE).performClick()
+        composeRule.onNodeWithTag(CHAT_ROOM_SELECT_ACTION_TAG).performClick()
+
+        verify(onSelectClick).invoke()
+        verifyNoInteractions(onMenuOptionClick)
+    }
+
+    @Test
+    fun `test that the menu has no Select option when onSelectClick is null`() {
+        setScreen(previewChatRoomInfoUiState())
+
+        composeRule.onNodeWithTag(TAG_TOP_APP_BAR_ACTIONS_SHOW_MORE).performClick()
+
+        composeRule.onNodeWithTag(CHAT_ROOM_SELECT_ACTION_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the selection app bar replaces the app bar when selectionTopBar is set`() {
+        setScreen(
+            previewChatRoomInfoUiState(),
+            selectionTopBar = {
+                Box(modifier = Modifier.testTag(SELECTION_TOP_BAR_TAG))
+            },
+        )
+
+        composeRule.onNodeWithTag(SELECTION_TOP_BAR_TAG).assertExists()
+        composeRule.onNodeWithTag(CHAT_ROOM_APP_BAR_TAG).assertDoesNotExist()
+    }
+
     private fun setScreen(
         uiState: ChatRoomInfoUiState,
         content: @Composable (PaddingValues) -> Unit = {},
+        onSelectClick: (() -> Unit)? = null,
+        selectionTopBar: (@Composable () -> Unit)? = null,
     ) {
         composeRule.setContent {
             AndroidThemeForPreviews {
@@ -580,6 +616,8 @@ class ChatRoomScreenTest {
                     onBack = onBack,
                     onMenuOptionClick = onMenuOptionClick,
                     onCallAction = onCallAction,
+                    onSelectClick = onSelectClick,
+                    selectionTopBar = selectionTopBar,
                     content = content,
                 )
             }
@@ -592,6 +630,7 @@ class ChatRoomScreenTest {
         const val THIS_CHAT_ID = 1L
         const val OTHER_CHAT_ID = 2L
         const val CONTENT_TAG = "chat_room_screen_test:content"
+        const val SELECTION_TOP_BAR_TAG = "chat_room_screen_test:selection_top_bar"
         val InProgress = ChatCallStatus.InProgress
         val UserNoPresent = ChatCallStatus.UserNoPresent
     }

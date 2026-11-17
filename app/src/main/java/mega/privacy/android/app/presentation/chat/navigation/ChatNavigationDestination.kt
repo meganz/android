@@ -17,6 +17,7 @@ import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
 import mega.privacy.android.feature.chat.navigation.chatRoomDialogDestinations
+import mega.privacy.android.feature.chat.room.view.ChatMessageActionTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
@@ -67,6 +68,7 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(
                     // No destination opens the waiting room from a chat id.
                     onOpenWaitingRoom = {},
                     messageListTexts = rememberChatMessageListTexts(),
+                    messageActionTexts = rememberChatMessageActionTexts(),
                     onBack = navigationHandler::back,
                 )
             },
@@ -113,6 +115,7 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(
                     // No destination opens the waiting room from a chat id.
                     onOpenWaitingRoom = {},
                     messageListTexts = rememberChatMessageListTexts(),
+                    messageActionTexts = rememberChatMessageActionTexts(),
                     onBack = navigationHandler::back,
                 )
             },
@@ -247,6 +250,22 @@ private fun rememberChatMessageListTexts(): ChatMessageListTexts {
     return remember(resources) {
         ChatMessageListTexts(
             voiceClipUnavailable = resources.getString(R.string.error_message_voice_clip),
+        )
+    }
+}
+
+/**
+ * The texts of the chat room message actions and select mode that only exist in the app module.
+ */
+@Composable
+private fun rememberChatMessageActionTexts(): ChatMessageActionTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatMessageActionTexts(
+            selectMessagesTitle = resources.getString(R.string.select_message_title),
+            sendMessage = resources.getString(R.string.context_send_message),
+            retry = resources.getString(R.string.message_option_retry),
+            resumeTransfers = resources.getString(R.string.option_resume_transfers),
         )
     }
 }
