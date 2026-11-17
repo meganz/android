@@ -7,13 +7,19 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.MutableStateFlow
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.app.R
+import mega.privacy.android.core.ui.test.fromId
+import mega.privacy.android.domain.entity.contacts.InviteContactRequest
 import mega.privacy.android.shared.account.presentation.model.TextAvatarContent
+import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.app.presentation.qrcode.model.QRCodeUIState
 import mega.privacy.android.app.presentation.qrcode.mycode.model.MyCodeUIState
 import mega.privacy.android.app.presentation.transfers.starttransfer.StartTransfersComponentViewModel
@@ -124,5 +130,24 @@ class QRCodeViewTest {
     fun `test that create button is shown when myQRCodeState is Idle`() {
         setComposeContent(QRCodeUIState(myQRCodeState = MyCodeUIState.Idle))
         composeTestRule.onNodeWithTag(CREATE_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that invite result dialog shows the already received message when the scanned user already invited us`() {
+        setComposeContent(
+            QRCodeUIState(inviteContactResult = triggered(InviteContactRequest.AlreadyReceived))
+        )
+        composeTestRule.onNodeWithText(fromId(R.string.invite_not_sent)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(fromId(sharedR.string.contacts_invite_already_received))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that invite result dialog shows the generic error message when the invite fails`() {
+        setComposeContent(
+            QRCodeUIState(inviteContactResult = triggered(InviteContactRequest.InvalidStatus))
+        )
+        composeTestRule.onNodeWithText(fromId(R.string.invite_not_sent_text_error))
+            .assertIsDisplayed()
     }
 }

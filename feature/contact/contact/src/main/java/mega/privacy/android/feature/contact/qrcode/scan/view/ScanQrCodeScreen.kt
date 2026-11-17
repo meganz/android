@@ -207,6 +207,9 @@ private fun InviteContactRequest.dialogBody(email: String?): String = when (this
     InviteContactRequest.AlreadySent ->
         stringResource(sharedR.string.contacts_qr_already_sent_dialog_body, email.orEmpty())
 
+    InviteContactRequest.AlreadyReceived ->
+        stringResource(sharedR.string.contacts_invite_already_received)
+
     InviteContactRequest.InvalidEmail ->
         stringResource(sharedR.string.contacts_qr_own_email_dialog_body)
 
