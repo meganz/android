@@ -74,7 +74,6 @@ import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
  *   current playing node, used to drive confirmation dialogs and snack bars from the activity.
  * @property isPipEnabled whether the Picture in Picture feature is enabled via feature flag
  * @property isInPipMode whether the video player is currently displayed in PIP mode
- * @property isGesturesEnabled whether gesture seek controls are enabled via feature flag
  * @property isShuffleFeatureEnabled whether the shuffle feature is enabled via feature flag. It
  *   gates the shuffle button and everything behind it; while it is false the player behaves as it
  *   did before shuffle was added.
@@ -151,7 +150,6 @@ data class VideoPlayerUiState(
     val moveOrRemoveNodeEvent: StateEventWithContent<MoveOrRemoveNodeResult> = consumed(),
     val isPipEnabled: Boolean = false,
     val isInPipMode: Boolean = false,
-    val isGesturesEnabled: Boolean = false,
     val isShuffleFeatureEnabled: Boolean = false,
     val isShuffleEnabled: Boolean = false,
     val isFromLink: Boolean = false,

@@ -157,18 +157,6 @@ enum class ApiFeatures(
     ),
 
     /**
-     * Video Player gesture controls.
-     * When enabled, activates the revamped gesture set in the Video Player: double-tap
-     * seek with a seek-seconds overlay, vertical swipe for brightness/volume, long-press
-     * for 2x playback speed, and pinch-to-zoom with fit/fill snapping.
-     */
-    VideoPlayerGestures(
-        experimentName = "vpges",
-        description = "Enable gesture controls in Video Player",
-        defaultValue = false,
-    ),
-
-    /**
      * Shuffle in the Video Player.
      * When enabled, a shuffle button appears in the playback controls and randomises the play
      * queue. Turning shuffle off restores the order the queue had before it was shuffled, and the

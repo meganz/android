@@ -14,7 +14,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.MutableState
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
 import androidx.media3.ui.PlayerView
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.analytics.Analytics
@@ -134,7 +133,6 @@ class VideoPlayerControllerTest {
 
     private fun createController(
         currentSpeedPlayback: SpeedPlaybackItem = VideoSpeedPlaybackItem.PlaybackSpeed_1X,
-        isGesturesEnabled: Boolean = true,
         isShuffleFeatureEnabled: Boolean = false,
         isShuffleEnabled: Boolean = false,
         items: List<VideoPlayerItem> = emptyList(),
@@ -146,7 +144,6 @@ class VideoPlayerControllerTest {
         context = activity,
         uiState = VideoPlayerUiState(
             currentSpeedPlayback = currentSpeedPlayback,
-            isGesturesEnabled = isGesturesEnabled,
             isShuffleFeatureEnabled = isShuffleFeatureEnabled,
             isShuffleEnabled = isShuffleEnabled,
             items = items,
@@ -195,27 +192,6 @@ class VideoPlayerControllerTest {
     }
 
     private fun VideoPlayerController.getZoomLevel(): Float = zoomState().zoomLevel
-
-    private fun VideoPlayerController.getLegacyFloatField(name: String): Float {
-        val field = VideoPlayerController::class.java.getDeclaredField(name)
-        field.isAccessible = true
-        return field.getFloat(this)
-    }
-
-    private fun VideoPlayerController.setLegacyZoomLevel(level: Float) {
-        val field = VideoPlayerController::class.java.getDeclaredField("legacyZoomLevel")
-        field.isAccessible = true
-        field.setFloat(this, level)
-    }
-
-    private fun VideoPlayerController.getLegacyZoomLevel(): Float =
-        getLegacyFloatField("legacyZoomLevel")
-
-    private fun VideoPlayerController.getLegacyTranslationX(): Float =
-        getLegacyFloatField("legacyTranslationX")
-
-    private fun VideoPlayerController.getLegacyTranslationY(): Float =
-        getLegacyFloatField("legacyTranslationY")
 
     private fun VideoPlayerController.getTranslationX(): Float = zoomState().translationX
 
@@ -508,21 +484,6 @@ class VideoPlayerControllerTest {
     }
 
     @Test
-    fun `test that onScale does not trigger fullscreen callback when gestures are disabled`() {
-        val controller = createController(isGesturesEnabled = false)
-        controller.callOnScale(scaleFactor = 1.1f)
-        verify(fullscreenClickedCallback, never()).invoke(any())
-    }
-
-    @Test
-    fun `test that onScale applies the legacy zoom when gestures are disabled`() {
-        val controller = createController(isGesturesEnabled = false, isFullscreen = true)
-        controller.callOnScale(scaleFactor = 1.5f)
-        assertThat(controller.getLegacyZoomLevel()).isGreaterThan(1.0f)
-        assertThat(controller.getZoomLevel()).isEqualTo(1.0f)
-    }
-
-    @Test
     fun `test that onScale does not trigger fullscreen callback when locked`() {
         val controller = createController(isLocked = true)
         controller.callOnScale(scaleFactor = 1.1f)
@@ -544,32 +505,24 @@ class VideoPlayerControllerTest {
     }
 
     @Test
-    fun `test that onScroll triggers brightness change when gestures enabled and swipe on left half`() {
-        val controller = createController(isGesturesEnabled = true)
+    fun `test that onScroll triggers brightness change when the swipe is on the left half`() {
+        val controller = createController()
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 400f)
         verify(onBrightnessChange).invoke(any())
         verify(onVolumeChange, never()).invoke(any())
     }
 
     @Test
-    fun `test that onScroll triggers volume change when gestures enabled and swipe on right half`() {
-        val controller = createController(isGesturesEnabled = true)
+    fun `test that onScroll triggers volume change when the swipe is on the right half`() {
+        val controller = createController()
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 600f)
         verify(onVolumeChange).invoke(any())
         verify(onBrightnessChange, never()).invoke(any())
     }
 
     @Test
-    fun `test that onScroll does not trigger brightness or volume change when gestures disabled`() {
-        val controller = createController(isGesturesEnabled = false)
-        controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 400f)
-        verify(onBrightnessChange, never()).invoke(any())
-        verify(onVolumeChange, never()).invoke(any())
-    }
-
-    @Test
     fun `test that onScroll does not trigger brightness or volume change when locked`() {
-        val controller = createController(isGesturesEnabled = true, isLocked = true)
+        val controller = createController(isLocked = true)
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 400f)
         verify(onBrightnessChange, never()).invoke(any())
         verify(onVolumeChange, never()).invoke(any())
@@ -577,7 +530,7 @@ class VideoPlayerControllerTest {
 
     @Test
     fun `test that onScroll does not trigger brightness or volume change when zoomed in`() {
-        val controller = createController(isGesturesEnabled = true)
+        val controller = createController()
         controller.setZoomLevel(2.0f)
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 400f)
         verify(onBrightnessChange, never()).invoke(any())
@@ -586,7 +539,7 @@ class VideoPlayerControllerTest {
 
     @Test
     fun `test that onScroll does not trigger brightness or volume change when e1 is null`() {
-        val controller = createController(isGesturesEnabled = true)
+        val controller = createController()
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = null)
         verify(onBrightnessChange, never()).invoke(any())
         verify(onVolumeChange, never()).invoke(any())
@@ -594,7 +547,7 @@ class VideoPlayerControllerTest {
 
     @Test
     fun `test that onScroll does not trigger brightness or volume change when swipe is horizontal`() {
-        val controller = createController(isGesturesEnabled = true)
+        val controller = createController()
         controller.callOnScroll(distanceX = 50f, distanceY = 10f, startX = 400f)
         verify(onBrightnessChange, never()).invoke(any())
         verify(onVolumeChange, never()).invoke(any())
@@ -602,7 +555,7 @@ class VideoPlayerControllerTest {
 
     @Test
     fun `test that onScroll does not trigger brightness or volume change when suppressScrollGesture is true`() {
-        val controller = createController(isGesturesEnabled = true)
+        val controller = createController()
         controller.setSuppressScrollGesture(true)
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 400f)
         verify(onBrightnessChange, never()).invoke(any())
@@ -611,7 +564,7 @@ class VideoPlayerControllerTest {
 
     @Test
     fun `test that onScroll does not trigger brightness or volume change when pointer count is greater than 1`() {
-        val controller = createController(isGesturesEnabled = true)
+        val controller = createController()
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 400f, pointerCount = 2)
         verify(onBrightnessChange, never()).invoke(any())
         verify(onVolumeChange, never()).invoke(any())
@@ -619,7 +572,7 @@ class VideoPlayerControllerTest {
 
     @Test
     fun `test that onScroll triggers brightness change on consecutive scroll events in same gesture`() {
-        val controller = createController(isGesturesEnabled = true)
+        val controller = createController()
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 400f)
         controller.callOnScroll(distanceX = 0f, distanceY = 50f, startX = 400f)
         verify(onBrightnessChange, times(2)).invoke(any())
@@ -785,22 +738,6 @@ class VideoPlayerControllerTest {
     }
 
     @Test
-    fun `test that onScale does not show the zoom chip when gestures are disabled`() {
-        stubVideoSurfaceView(videoWidth = 500, videoHeight = 1000)
-        val controller = createController(isGesturesEnabled = false)
-        controller.callOnScale(scaleFactor = 1.5f)
-        assertThat(controller.getZoomChipState()).isNull()
-    }
-
-    @Test
-    fun `test that onScale does not perform haptic feedback when gestures are disabled`() {
-        stubVideoSurfaceView(videoWidth = 500, videoHeight = 1000)
-        val controller = createController(isGesturesEnabled = false)
-        controller.callOnScale(scaleFactor = 1.95f)
-        verify(mockPlayerView, never()).performHapticFeedback(any<Int>())
-    }
-
-    @Test
     fun `test that onScale does not show the zoom chip when long press is active`() {
         stubVideoSurfaceView(videoWidth = 500, videoHeight = 1000)
         val controller = createController()
@@ -826,36 +763,6 @@ class VideoPlayerControllerTest {
         controller.runStartLongPressRunnable()
         verify(onLongPressActivated, never()).invoke()
         verify(onLongPressSpeedChange, never()).invoke(any())
-    }
-
-    @Test
-    fun `test that fullscreen button click applies the zoom resize mode without zooming when gestures are disabled`() {
-        stubVideoSurfaceView(videoWidth = 500, videoHeight = 1000)
-        val controller = createController(isGesturesEnabled = false)
-        clickFullscreenButton()
-        verify(fullscreenClickedCallback).invoke(true)
-        verify(mockPlayerView).resizeMode = RESIZE_MODE_ZOOM
-        assertThat(controller.getZoomLevel()).isEqualTo(1f)
-        assertThat(controller.getZoomChipState()).isNull()
-    }
-
-    @Test
-    fun `test that onScroll pans with the legacy zoom when gestures are disabled`() {
-        val controller = createController(isGesturesEnabled = false)
-        controller.setLegacyZoomLevel(2f)
-        controller.callOnScroll(distanceX = 50f, distanceY = 30f)
-        assertThat(controller.getLegacyTranslationX()).isEqualTo(-50f)
-        assertThat(controller.getLegacyTranslationY()).isEqualTo(-30f)
-        verify(onBrightnessChange, never()).invoke(any())
-        verify(onVolumeChange, never()).invoke(any())
-    }
-
-    @Test
-    fun `test that resetZoom does not zoom to fill when gestures are disabled`() {
-        stubVideoSurfaceView(videoWidth = 500, videoHeight = 1000)
-        val controller = createController(isGesturesEnabled = false, isFullscreen = true)
-        controller.resetZoom()
-        assertThat(controller.getZoomLevel()).isEqualTo(1f)
     }
 
     @Test
@@ -965,32 +872,9 @@ class VideoPlayerControllerTest {
     }
 
     @Test
-    fun `test that updateGesturesEnabled resets the legacy zoom when the flag turns on`() {
-        val controller = createController(isGesturesEnabled = false)
-        controller.setLegacyZoomLevel(2f)
-        controller.updateGesturesEnabled(true)
-        assertThat(controller.getLegacyZoomLevel()).isEqualTo(1f)
-        assertThat(controller.getLegacyTranslationX()).isEqualTo(0f)
-        assertThat(controller.getLegacyTranslationY()).isEqualTo(0f)
-    }
-
-    @Test
-    fun `test that video overflow rendering is applied when gestures are enabled`() {
-        createController(isGesturesEnabled = true)
+    fun `test that video overflow rendering is applied`() {
+        createController()
         verify(mockPlayerView).clipChildren = false
-    }
-
-    @Test
-    fun `test that video overflow rendering is not applied when gestures are disabled`() {
-        createController(isGesturesEnabled = false)
-        verify(mockPlayerView, never()).clipChildren = false
-    }
-
-    @Test
-    fun `test that updateGesturesEnabled restores video clipping when the flag turns off`() {
-        val controller = createController(isGesturesEnabled = true)
-        controller.updateGesturesEnabled(false)
-        verify(mockPlayerView).clipChildren = true
     }
 
     @Test
@@ -1008,13 +892,6 @@ class VideoPlayerControllerTest {
         clickFullscreenButton()
         clickFullscreenButton()
         verify(mockAnalyticsTracker).trackEvent(VideoPlayerOriginalPressedEvent)
-    }
-
-    @Test
-    fun `test that fullscreen button click tracks the fullscreen pressed event when gestures are disabled`() {
-        createController(isGesturesEnabled = false)
-        clickFullscreenButton()
-        verify(mockAnalyticsTracker).trackEvent(VideoPlayerFullScreenPressedEvent)
     }
 
     @Test
@@ -1104,16 +981,6 @@ class VideoPlayerControllerTest {
         controller.callOnScale(scaleFactor = 1.000001f)
         controller.callOnScaleEnd()
         verify(mockAnalyticsTracker, times(1)).trackEvent(VideoPlayerPinchToZoomEvent)
-    }
-
-    @Test
-    fun `test that onScaleEnd does not track any zoom event when gestures are disabled`() {
-        stubVideoSurfaceView(videoWidth = 500, videoHeight = 1000)
-        val controller = createController(isGesturesEnabled = false)
-        controller.callOnScaleBegin()
-        controller.callOnScale(scaleFactor = 1.5f)
-        controller.callOnScaleEnd()
-        verify(mockAnalyticsTracker, never()).trackEvent(any())
     }
 
     @Test

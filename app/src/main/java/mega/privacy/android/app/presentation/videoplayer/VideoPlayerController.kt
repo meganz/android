@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Matrix
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
@@ -17,7 +16,6 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
-import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -33,8 +31,6 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-import androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
 import androidx.media3.ui.PlayerView
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import mega.privacy.android.analytics.Analytics
@@ -151,17 +147,8 @@ class VideoPlayerController(
     private val zoomState = VideoPlayerZoomState()
     private var pinchStartZoomLevel = VideoPlayerZoomState.MIN_ZOOM
 
-    // Pinch state for the pre-gestures behaviour, kept while the VideoPlayerGestures feature
-    // flag is off: a plain 1x-5x TextureView-matrix zoom inside the FIT frame, with fullscreen
-    // driven by the resize mode instead of zooming. Everything the flag adds (snapping,
-    // haptics, the zoom chip, fill-screen zooming) must stay invisible until it is on.
-    private var legacyZoomLevel = 1f
-    private var legacyTranslationX = 0f
-    private var legacyTranslationY = 0f
-
     private var isFullscreen = mutableStateOf(uiState.isFullscreen)
     private var isLocked = mutableStateOf(uiState.isLocked)
-    private var isGesturesEnabled = uiState.isGesturesEnabled
     private var isShuffleFeatureEnabled = uiState.isShuffleFeatureEnabled
     private var playQueueInOverflowMenu = mutableStateOf(uiState.items.size > SINGLE_PLAYLIST_SIZE)
 
@@ -193,7 +180,7 @@ class VideoPlayerController(
         View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             val sizeChanged =
                 right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
-            if (sizeChanged && isFullscreen.value && isGesturesEnabled) {
+            if (sizeChanged && isFullscreen.value) {
                 zoomState.zoomToFill(currentViewport())
                 updateTransformations()
             }
@@ -212,25 +199,18 @@ class VideoPlayerController(
         setupSeekButtons()
         setupGestures()
         setupDeviceRotateButton()
-        if (isGesturesEnabled) setupVideoOverflowRendering()
+        setupVideoOverflowRendering()
         playerComposeView.videoSurfaceView?.addOnLayoutChangeListener(videoLayoutChangeListener)
-        if (!isGesturesEnabled) applyLegacyResizeMode(isFullscreen.value)
     }
 
     /**
      * Allows the zoomed video to draw beyond the FIT (letterboxed) content frame so it can
      * gradually fill, and then overflow, the screen. The video is still cropped at the
-     * [PlayerView] bounds, i.e. the screen edges. Gestures-flag-on only: the parent clipping
-     * is what keeps the legacy matrix zoom inside the letterboxed frame.
+     * [PlayerView] bounds, i.e. the screen edges.
      */
     private fun setupVideoOverflowRendering() {
         (playerComposeView.videoSurfaceView?.parent as? ViewGroup)?.clipChildren = false
         playerComposeView.clipChildren = false
-    }
-
-    private fun restoreVideoClipping() {
-        (playerComposeView.videoSurfaceView?.parent as? ViewGroup)?.clipChildren = true
-        playerComposeView.clipChildren = true
     }
 
     private fun initChipOverlays() {
@@ -461,24 +441,16 @@ class VideoPlayerController(
     internal fun setupFullscreen(isFullScreen: Boolean) {
         updateFullscreenButtonIcon(isFullScreen)
         fullscreenButton.setOnClickListener {
-            val enteringFullscreen: Boolean
-            if (isGesturesEnabled) {
-                val viewport = currentViewport()
-                enteringFullscreen = !zoomState.isZoomedToFill(viewport)
-                if (enteringFullscreen) {
-                    zoomState.zoomToFill(viewport)
-                } else {
-                    zoomState.reset()
-                }
-                updateTransformations()
-                showZoomChipWithAutoHide(viewport)
-                syncFullscreenState()
+            val viewport = currentViewport()
+            val enteringFullscreen = !zoomState.isZoomedToFill(viewport)
+            if (enteringFullscreen) {
+                zoomState.zoomToFill(viewport)
             } else {
-                isFullscreen.value = !isFullscreen.value
-                enteringFullscreen = isFullscreen.value
-                applyLegacyResizeMode(enteringFullscreen)
-                fullscreenClickedCallback(enteringFullscreen)
+                zoomState.reset()
             }
+            updateTransformations()
+            showZoomChipWithAutoHide(viewport)
+            syncFullscreenState()
             // Tracked here, at the button, so gesture-driven fullscreen transitions (pinch
             // across the fill level, double tap) never report a button press.
             Analytics.tracker.trackEvent(
@@ -490,12 +462,6 @@ class VideoPlayerController(
             )
             resetAutoHideTimer()
         }
-    }
-
-    // With the gestures flag off, fullscreen is still the resize-mode crop it was before
-    // the flag existed.
-    private fun applyLegacyResizeMode(isFullScreen: Boolean) {
-        playerComposeView.resizeMode = if (isFullScreen) RESIZE_MODE_ZOOM else RESIZE_MODE_FIT
     }
 
     // Fullscreen now means "zoomed to fill": any change that moves the zoom across the
@@ -572,27 +538,6 @@ class VideoPlayerController(
         }
     }
 
-    internal fun updateGesturesEnabled(enabled: Boolean) {
-        if (isGesturesEnabled == enabled) return
-        isGesturesEnabled = enabled
-        // The flag arrives async after construction; clear the other path's zoom so a
-        // pinch made before the switch cannot leave a stale transform behind.
-        if (enabled) {
-            legacyZoomLevel = 1f
-            legacyTranslationX = 0f
-            legacyTranslationY = 0f
-            (playerComposeView.videoSurfaceView as? TextureView)?.setTransform(Matrix())
-            playerComposeView.resizeMode = RESIZE_MODE_FIT
-            setupVideoOverflowRendering()
-            resetZoom()
-        } else {
-            zoomState.reset()
-            updateTransformations()
-            restoreVideoClipping()
-            applyLegacyResizeMode(isFullscreen.value)
-        }
-    }
-
     internal fun updateCurrentSpeedPlayback(item: SpeedPlaybackItem) {
         currentSpeedPlayback = item
     }
@@ -616,8 +561,6 @@ class VideoPlayerController(
         val player = playerComposeView.player ?: return
         val newPosition = (player.currentPosition + deltaMs).coerceAtLeast(0L)
         player.seekTo(newPosition)
-
-        if (!isGesturesEnabled) return
 
         if (accumulatedSeekMs != 0L && (accumulatedSeekMs > 0) != (deltaMs > 0)) {
             accumulatedSeekMs = deltaMs
@@ -646,12 +589,6 @@ class VideoPlayerController(
             object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 override fun onScale(detector: ScaleGestureDetector): Boolean {
                     if (isLocked.value) return true
-                    if (!isGesturesEnabled) {
-                        legacyZoomLevel = (legacyZoomLevel * detector.scaleFactor)
-                            .coerceIn(VideoPlayerZoomState.MIN_ZOOM, VideoPlayerZoomState.MAX_ZOOM)
-                        updateLegacyTransformations()
-                        return true
-                    }
                     val viewport = currentViewport()
                     val reachedBoundary = zoomState.onPinchScale(detector.scaleFactor, viewport)
                     // Overlay feedback is suppressed while the 2x chip is held — only one
@@ -677,9 +614,7 @@ class VideoPlayerController(
                     // interaction and reports nothing: ZOOM_TRACKING_EPSILON absorbs the
                     // float noise a barely-moving two-finger touch produces at mid-range
                     // levels, where boundary snapping cannot fold it away.
-                    if (!isGesturesEnabled ||
-                        abs(zoomState.zoomLevel - pinchStartZoomLevel) < ZOOM_TRACKING_EPSILON
-                    ) return
+                    if (abs(zoomState.zoomLevel - pinchStartZoomLevel) < ZOOM_TRACKING_EPSILON) return
                     Analytics.tracker.trackEvent(
                         when (zoomState.currentBoundary(currentViewport())) {
                             ZoomBoundary.Fill -> VideoPlayerZoomToFillEvent
@@ -699,15 +634,6 @@ class VideoPlayerController(
                     distanceY: Float,
                 ): Boolean {
                     if (isLongPressActive) return true
-                    if (!isGesturesEnabled) {
-                        if (legacyZoomLevel > 1f && !isLocked.value) {
-                            legacyTranslationX -= distanceX
-                            legacyTranslationY -= distanceY
-                            enforceLegacyBoundaries()
-                            updateLegacyTransformations()
-                        }
-                        return true
-                    }
                     val viewport = currentViewport()
                     if (scrollGestureType == ScrollGestureType.None && !isLocked.value &&
                         canStartPan(viewport, distanceX, distanceY)
@@ -762,7 +688,7 @@ class VideoPlayerController(
                 }
 
                 override fun onDoubleTap(e: MotionEvent): Boolean {
-                    if (isLocked.value || !isGesturesEnabled) return false
+                    if (isLocked.value) return false
                     val viewport = currentViewport()
                     // A zoom sitting between the fit and fill levels, or beyond fill, is not a
                     // display mode the user committed to: the double tap cancels it instead of
@@ -805,9 +731,7 @@ class VideoPlayerController(
                 MotionEvent.ACTION_DOWN -> {
                     suppressScrollGesture = false
                     // The 2x speed gesture is only available while the video is playing.
-                    if (isGesturesEnabled && !isLocked.value &&
-                        playerComposeView.player?.isPlaying == true
-                    ) {
+                    if (!isLocked.value && playerComposeView.player?.isPlaying == true) {
                         longPressHandler.postDelayed(
                             startLongPressRunnable,
                             LONG_PRESS_TIMEOUT.inWholeMilliseconds,
@@ -932,11 +856,9 @@ class VideoPlayerController(
 
     /**
      * Clears any gesture zoom/pan and restores the current display mode — fit, or the
-     * fill-screen level when fullscreen is enabled. No-op while the gestures flag is off,
-     * where fullscreen is a resize mode and the pinch zoom is never reset (pre-flag behaviour).
+     * fill-screen level when fullscreen is enabled.
      */
     internal fun resetZoom() {
-        if (!isGesturesEnabled) return
         if (isFullscreen.value) {
             zoomState.zoomToFill(currentViewport())
         } else {
@@ -1002,35 +924,6 @@ class VideoPlayerController(
             videoView.scaleY = zoomState.zoomLevel
             videoView.translationX = zoomState.translationX
             videoView.translationY = zoomState.translationY
-        }
-    }
-
-    private fun updateLegacyTransformations() {
-        (playerComposeView.videoSurfaceView as? TextureView)?.let { textureView ->
-            val matrix = Matrix()
-            matrix.postScale(
-                legacyZoomLevel,
-                legacyZoomLevel,
-                textureView.width / 2f,
-                textureView.height / 2f,
-            )
-            matrix.postTranslate(legacyTranslationX, legacyTranslationY)
-            textureView.setTransform(matrix)
-            // A non-playing TextureView does not redraw on its own after a transform change.
-            if (playerComposeView.player?.isPlaying != true) {
-                textureView.invalidate()
-                textureView.requestLayout()
-            }
-        }
-    }
-
-    private fun enforceLegacyBoundaries() {
-        playerComposeView.videoSurfaceView?.let { videoView ->
-            val maxTranslationX = (legacyZoomLevel - 1) * videoView.width / 2
-            val maxTranslationY = (legacyZoomLevel - 1) * videoView.height / 2
-
-            legacyTranslationX = legacyTranslationX.coerceIn(-maxTranslationX, maxTranslationX)
-            legacyTranslationY = legacyTranslationY.coerceIn(-maxTranslationY, maxTranslationY)
         }
     }
 
