@@ -58,13 +58,11 @@ import mega.privacy.android.feature.photos.presentation.playlists.videoselect.Se
 import mega.privacy.android.feature.photos.presentation.playlists.videoselect.view.SelectVideosSearchRoute
 import mega.privacy.android.feature.photos.presentation.search.MediaSearchScreenM3
 import mega.privacy.android.feature.photos.presentation.search.PhotosSearchViewModel
-import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabViewModel
 import mega.privacy.android.feature.photos.presentation.videos.VideoRecentlyWatchedRoute
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
-import mega.privacy.android.navigation.contract.shared.sharedViewModel
 import mega.privacy.android.navigation.destination.AddVideoToPlaylistNavKey
 import mega.privacy.android.navigation.destination.AlbumContentNavKey
 import mega.privacy.android.navigation.destination.AlbumCoverSelectionNavKey
@@ -126,9 +124,7 @@ fun EntryProviderScope<NavKey>.mediaMainRoute(
             }
         }
 
-        val timelineViewModel: TimelineTabViewModel = sharedViewModel()
         MediaMainRoute(
-            timelineViewModel = timelineViewModel,
             navigationHandler = navigationHandler,
             setNavigationItemVisibility = setNavigationItemVisibility,
             onNavigateToTimelinePhotoPreview = navigationHandler::navigate,

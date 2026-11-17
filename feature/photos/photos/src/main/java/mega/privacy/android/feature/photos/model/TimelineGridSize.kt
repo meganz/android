@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
- * A model representing the timeline grid size settings. See the usage in [mega.privacy.android.feature.photos.presentation.timeline.TimelineTabScreen].
+ * A model representing the timeline grid size settings.
  *
  * @property nameResId The string resource ID of the name of the grid size.
  * @property portrait The number of photos to show each row in portrait mode.

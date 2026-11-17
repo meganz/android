@@ -22,7 +22,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,17 +86,12 @@ import mega.privacy.android.feature.photos.presentation.playlists.VideoPlaylists
 import mega.privacy.android.feature.photos.presentation.playlists.view.VideoPlaylistsTrashMenuAction
 import mega.privacy.android.feature.photos.presentation.timeline.TimelineFilterUiState
 import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabActionUiState
-import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabRoute
-import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabSortOptions
-import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabSortOptions.Companion.toLegacySort
-import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabUiState
-import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabViewModel
 import mega.privacy.android.feature.photos.presentation.timeline.component.TimelineFilterView
 import mega.privacy.android.feature.photos.presentation.timeline.model.MediaTimePeriod
 import mega.privacy.android.feature.photos.presentation.timeline.model.TimelineFilterRequest
 import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineRevampScreen
 import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineRevampSortConfiguration
-import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineRevampSortConfiguration.Companion.toLegacySort as toLegacyRevampSort
+import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineRevampSortConfiguration.Companion.toLegacySort
 import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineRevampUiState
 import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineSelection
 import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineRevampViewModel
@@ -131,7 +125,6 @@ fun MediaMainRoute(
     onNavigateToUpgradeAccount: (key: UpgradeAccountNavKey) -> Unit,
     onNavigateToCameraUploadsProgressScreen: () -> Unit,
     albumsTabViewModel: AlbumsTabViewModel = hiltViewModel(),
-    timelineViewModel: TimelineTabViewModel = hiltViewModel(),
     timelineRevampViewModel: TimelineRevampViewModel = hiltViewModel(),
     mediaCameraUploadViewModel: MediaCameraUploadViewModel = hiltViewModel(),
     nodeOptionsActionViewModel: NodeOptionsActionViewModel =
@@ -143,50 +136,30 @@ fun MediaMainRoute(
     mediaMainViewModel: MediaMainViewModel = hiltViewModel(),
 ) {
     val albumsTabUiState by albumsTabViewModel.uiState.collectAsStateWithLifecycle()
-    val timelineTabUiState by timelineViewModel.uiState.collectAsStateWithLifecycle()
     val timelineRevampUiState by timelineRevampViewModel.uiState.collectAsStateWithLifecycle()
     val mediaMainUiState by mediaMainViewModel.uiState.collectAsStateWithLifecycle()
-    val isTimelineRevampEnabled = mediaMainUiState.isTimelineRevampEnabled == true
-    val selectedPhotosInTypedNodes by timelineViewModel.selectedPhotosInTypedNodesFlow.collectAsStateWithLifecycle()
     val timelineRevampSelectedPhotosInTypedNodes by timelineRevampViewModel.selectedPhotosInTypedNodesFlow.collectAsStateWithLifecycle()
-    val timelineTabActionUiState by timelineViewModel.actionUiState.collectAsStateWithLifecycle()
     val timelineRevampActionUiState by timelineRevampViewModel.actionUiState.collectAsStateWithLifecycle()
-    val timelineFilterUiState by timelineViewModel.filterUiState.collectAsStateWithLifecycle()
     val timelineRevampFilterUiState by timelineRevampViewModel.filterUiState.collectAsStateWithLifecycle()
     val timelineRevampSelectedTimePeriod by timelineRevampViewModel.selectedTimePeriod.collectAsStateWithLifecycle()
     val mediaCameraUploadUiState by mediaCameraUploadViewModel.uiState.collectAsStateWithLifecycle()
     val videosSelectionUiState by videosTabViewModel.selectionUiState.collectAsStateWithLifecycle()
     val playlistsSelectionUiState by videoPlaylistsTabViewModel.selectionUiState.collectAsStateWithLifecycle()
     val nodeActionUiState by nodeOptionsActionViewModel.uiState.collectAsStateWithLifecycle()
-    // The legacy tab's selection. The revamp ViewModel owns its own (see TimelineSelection), so a
-    // selection of thousands is neither parceled nor re-resolved on a configuration change.
-    val timelineSelectedPhotoIds = rememberSaveable { mutableStateSetOf<Long>() }
-    val clearTimelineSelection: () -> Unit = {
-        if (isTimelineRevampEnabled) {
-            timelineRevampViewModel.clearSelection()
-        } else {
-            timelineSelectedPhotoIds.clear()
-        }
-    }
+    val clearTimelineSelection: () -> Unit = timelineRevampViewModel::clearSelection
 
     val selectionModeActionHandler = rememberMultiNodeActionHandler(
         viewModel = nodeOptionsActionViewModel,
         navigationHandler = navigationHandler
     )
     val selectionModeType by remember(
-        isTimelineRevampEnabled,
-        timelineSelectedPhotoIds,
         albumsTabUiState.selectedUserAlbums,
         videosSelectionUiState,
         playlistsSelectionUiState
     ) {
         derivedStateOf {
             getSelectionModeType(
-                timelineSelectedPhotoCount = if (isTimelineRevampEnabled) {
-                    timelineRevampUiState.selection().count
-                } else {
-                    timelineSelectedPhotoIds.size
-                },
+                timelineSelectedPhotoCount = timelineRevampUiState.selection().count,
                 albumsSelectedUserAlbumsCount = albumsTabUiState.selectedUserAlbums.size,
                 videosSelectionUiState = videosSelectionUiState,
                 playlistsSelectionUiState = playlistsSelectionUiState
@@ -244,45 +217,25 @@ fun MediaMainRoute(
         }
     }
 
-    if (isTimelineRevampEnabled) {
-        // The revamp ViewModel resolves its selection itself and keeps the result across a
-        // configuration change, so only refresh the actions when the resolved nodes actually differ
-        // from what the action ViewModel already holds — not on every recreation.
-        LaunchedEffect(timelineRevampSelectedPhotosInTypedNodes) {
-            if (timelineRevampSelectedPhotosInTypedNodes.isNotEmpty() &&
-                nodeActionUiState.selectedNodes != timelineRevampSelectedPhotosInTypedNodes
-            ) {
-                nodeOptionsActionViewModel.updateSelectionModeAvailableActions(
-                    selectedNodes = timelineRevampSelectedPhotosInTypedNodes.toSet(),
-                    nodeSourceType = NodeSourceType.TIMELINE,
-                )
-            }
-        }
-    } else {
-        LaunchedEffect(timelineSelectedPhotoIds.size) {
-            if (timelineSelectedPhotoIds.isNotEmpty()) {
-                val selectedNodes =
-                    timelineViewModel.retrieveTypedNodeFromSelection(timelineSelectedPhotoIds)
-                nodeOptionsActionViewModel.updateSelectionModeAvailableActions(
-                    selectedNodes = selectedNodes.toSet(),
-                    nodeSourceType = NodeSourceType.TIMELINE,
-                )
-            }
+    // The revamp ViewModel resolves its selection itself and keeps the result across a
+    // configuration change, so only refresh the actions when the resolved nodes actually differ
+    // from what the action ViewModel already holds — not on every recreation.
+    LaunchedEffect(timelineRevampSelectedPhotosInTypedNodes) {
+        if (timelineRevampSelectedPhotosInTypedNodes.isNotEmpty() &&
+            nodeActionUiState.selectedNodes != timelineRevampSelectedPhotosInTypedNodes
+        ) {
+            nodeOptionsActionViewModel.updateSelectionModeAvailableActions(
+                selectedNodes = timelineRevampSelectedPhotosInTypedNodes.toSet(),
+                nodeSourceType = NodeSourceType.TIMELINE,
+            )
         }
     }
 
     MediaMainEffects(
-        timelineTabUiState = timelineTabUiState,
-        timelineFilterUiState = timelineFilterUiState,
-        mediaCameraUploadUiState = mediaCameraUploadUiState,
         checkCameraUploadsPermissions = mediaCameraUploadViewModel::checkCameraUploadsPermissions,
         checkNotificationPermission = mediaCameraUploadViewModel::updateNotificationPermission,
-        updateCUPageEnablementBasedOnDisplayedPhotos = mediaCameraUploadViewModel::updateCUPageEnablementBasedOnDisplayedPhotos,
-        updateSortActionEnablement = timelineViewModel::updateSortActionEnablement
     )
 
-    // The tab's MediaMainEffects above is keyed on the tab ui state, which stays loading while the
-    // revamp drives the timeline. Mirror the same sort-enablement effect off the revamp's own state.
     LaunchedEffect(
         timelineRevampUiState,
         mediaCameraUploadUiState.enableCameraUploadPageShowing,
@@ -364,7 +317,6 @@ fun MediaMainRoute(
 
     MediaMainScreen(
         albumsTabUiState = albumsTabUiState,
-        timelineTabUiState = timelineTabUiState,
         timelineRevampUiState = timelineRevampUiState,
         onTimelineRevampVisibleRangeChanged = timelineRevampViewModel::onVisibleRangeChanged,
         onTimelineRevampCellSelectionChange = timelineRevampViewModel::setCellSelected,
@@ -376,58 +328,19 @@ fun MediaMainRoute(
         onTimelineRevampZoomOut = timelineRevampViewModel::onZoomOut,
         onTimelineRevampNodeClicked = timelineRevampViewModel::onNodeClicked,
         onTimelineRevampTakenDownDialogConsumed = timelineRevampViewModel::onTakenDownDialogEventConsumed,
-        timelineTabActionUiState = timelineTabActionUiState,
         timelineRevampActionUiState = timelineRevampActionUiState,
         mediaCameraUploadUiState = mediaCameraUploadUiState,
-        timelineFilterUiState = timelineFilterUiState,
         videosSelectionUiState = videosSelectionUiState,
         playlistsSelectionUiState = playlistsSelectionUiState,
         nodeActionUiState = nodeActionUiState,
-        selectedPhotoIds = timelineSelectedPhotoIds,
         selectionModeType = selectionModeType,
-        selectedTimePeriod = timelineViewModel.selectedTimePeriod,
         showTimelineFilter = showTimelineFilter,
-        selectedPhotosInTypedNode = {
-            if (isTimelineRevampEnabled) timelineRevampSelectedPhotosInTypedNodes
-            else selectedPhotosInTypedNodes
-        },
-        setEnableCUPage = { shouldShow ->
-            mediaCameraUploadViewModel.shouldEnableCUPage(
-                mediaSource = timelineFilterUiState.mediaSource,
-                show = shouldShow
-            )
-            timelineViewModel.updateSortActionBasedOnCUPageEnablement(
-                isEnableCameraUploadPageShowing = mediaCameraUploadUiState.enableCameraUploadPageShowing,
-                mediaSource = timelineFilterUiState.mediaSource,
-                isCUPageEnabled = shouldShow
-            )
-            // Drive the revamp VM's sort action too; only the active VM's actionUiState is consumed.
-            timelineRevampViewModel.updateSortActionBasedOnCUPageEnablement(
-                isEnableCameraUploadPageShowing = mediaCameraUploadUiState.enableCameraUploadPageShowing,
-                mediaSource = timelineRevampFilterUiState.mediaSource,
-                isCUPageEnabled = shouldShow
-            )
-        },
-        onTimelineGridSizeChange = { size ->
-            timelineViewModel.onGridSizeChange(
-                size = size,
-                isEnableCameraUploadPageShowing = mediaCameraUploadUiState.enableCameraUploadPageShowing,
-                mediaSource = timelineFilterUiState.mediaSource
-            )
-        },
-        onTimelineSortOptionChange = timelineViewModel::onSortOptionsChange,
+        selectedPhotosInTypedNode = { timelineRevampSelectedPhotosInTypedNodes },
         onTimelineRevampSortOptionChange = timelineRevampViewModel::onSortOptionsChange,
-        onTimelineApplyFilterClick = timelineViewModel::onFilterChange,
         timelineRevampFilterUiState = timelineRevampFilterUiState,
         onTimelineRevampApplyFilterClick = timelineRevampViewModel::onFilterChange,
         timelineRevampSelectedTimePeriod = timelineRevampSelectedTimePeriod,
-        onTimelinePhotoSelected = {
-            when {
-                isTimelineRevampEnabled -> timelineRevampViewModel.toggleSelection(it)
-                it in timelineSelectedPhotoIds -> timelineSelectedPhotoIds.remove(it)
-                else -> timelineSelectedPhotoIds.add(it)
-            }
-        },
+        onTimelinePhotoSelected = timelineRevampViewModel::toggleSelection,
         onClearTimelinePhotosSelection = clearTimelineSelection,
         onNavigateToTimelinePhotoPreview = onNavigateToTimelinePhotoPreview,
         onPrefetchThumbnail = mediaMainViewModel::prefetchThumbnail,
@@ -441,7 +354,6 @@ fun MediaMainRoute(
         onCUBannerDismissRequest = mediaCameraUploadViewModel::dismissCUBanner,
         onCameraUploadsWarningClick = mediaCameraUploadViewModel::onWarningStatusClicked,
         onNavigateToUpgradeAccount = onNavigateToUpgradeAccount,
-        onMediaTimePeriodSelected = timelineViewModel::onMediaTimePeriodSelected,
         onTimelineRevampMediaTimePeriodSelected = timelineRevampViewModel::onMediaTimePeriodSelected,
         onNavigateToCameraUploadsProgressScreen = onNavigateToCameraUploadsProgressScreen,
         onUpdateVideosSearchQuery = videosTabViewModel::searchQuery,
@@ -460,7 +372,6 @@ fun MediaMainRoute(
 @Composable
 fun MediaMainScreen(
     albumsTabUiState: AlbumsTabUiState,
-    timelineTabUiState: TimelineTabUiState,
     timelineRevampUiState: TimelineRevampUiState,
     onTimelineRevampVisibleRangeChanged: (firstIndex: Int, lastIndex: Int) -> Unit,
     onTimelineRevampCellSelectionChange: (index: Int, selected: Boolean) -> Unit,
@@ -472,25 +383,17 @@ fun MediaMainScreen(
     onTimelineRevampZoomOut: () -> Unit,
     onTimelineRevampNodeClicked: (PhotosNodeContentItemV2?) -> Unit,
     onTimelineRevampTakenDownDialogConsumed: () -> Unit,
-    timelineTabActionUiState: TimelineTabActionUiState,
     timelineRevampActionUiState: TimelineTabActionUiState,
     mediaCameraUploadUiState: MediaCameraUploadUiState,
     videosSelectionUiState: VideosTabUiState.Selection,
     playlistsSelectionUiState: VideoPlaylistsTabUiState.Selection,
     nodeActionUiState: NodeActionState,
-    selectedPhotoIds: Set<Long>,
     selectionModeType: MediaSelectionModeType,
     selectedPhotosInTypedNode: () -> List<TypedNode>,
-    selectedTimePeriod: MediaTimePeriod,
     multiNodeActionHandler: MultiNodeActionHandler,
     navigationHandler: NavigationHandler,
-    timelineFilterUiState: TimelineFilterUiState,
     showTimelineFilter: Boolean,
-    setEnableCUPage: (Boolean) -> Unit,
-    onTimelineGridSizeChange: (value: TimelineGridSize) -> Unit,
-    onTimelineSortOptionChange: (value: TimelineTabSortOptions) -> Unit,
     onTimelineRevampSortOptionChange: (value: TimelineRevampSortConfiguration) -> Unit,
-    onTimelineApplyFilterClick: (request: TimelineFilterRequest) -> Unit,
     timelineRevampFilterUiState: TimelineFilterUiState,
     onTimelineRevampApplyFilterClick: (request: TimelineFilterRequest) -> Unit,
     timelineRevampSelectedTimePeriod: MediaTimePeriod,
@@ -505,7 +408,6 @@ fun MediaMainScreen(
     onCUBannerDismissRequest: (status: CUStatusUiState) -> Unit,
     onCameraUploadsWarningClick: () -> Unit,
     onNavigateToUpgradeAccount: (key: UpgradeAccountNavKey) -> Unit,
-    onMediaTimePeriodSelected: (MediaTimePeriod) -> Unit,
     onTimelineRevampMediaTimePeriodSelected: (MediaTimePeriod) -> Unit,
     onNavigateToCameraUploadsProgressScreen: () -> Unit,
     onUpdateVideosSearchQuery: (value: String?) -> Unit,
@@ -522,37 +424,11 @@ fun MediaMainScreen(
     videoPlaylistsTabViewModel: VideoPlaylistsTabViewModel = hiltViewModel(),
     onPrefetchThumbnail: (Long) -> Unit = {},
 ) {
-    val mediaMainUiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    // When the revamp is enabled the timeline is driven by TimelineRevampViewModel, so the shared
-    // top bar and filter sheet read their inputs from it rather than the (inert) tab ViewModel.
-    // Resolving them here keeps the revamp/tab branching in one place.
-    val isTimelineRevampEnabled = mediaMainUiState.isTimelineRevampEnabled == true
-    val effectiveTimelineFilterUiState =
-        if (isTimelineRevampEnabled) timelineRevampFilterUiState else timelineFilterUiState
-    val effectiveTimelineActionUiState =
-        if (isTimelineRevampEnabled) timelineRevampActionUiState else timelineTabActionUiState
-    val effectiveTimelineItemCount =
-        if (isTimelineRevampEnabled) {
-            timelineRevampUiState.mediaItemCount()
-        } else {
-            timelineTabUiState.displayedPhotos.size
-        }
-    val effectiveSelectedTimePeriod =
-        if (isTimelineRevampEnabled) timelineRevampSelectedTimePeriod else selectedTimePeriod
-    val onApplyTimelineFilter =
-        if (isTimelineRevampEnabled) onTimelineRevampApplyFilterClick else onTimelineApplyFilterClick
-    val effectiveOnMediaTimePeriodSelected =
-        if (isTimelineRevampEnabled) onTimelineRevampMediaTimePeriodSelected else onMediaTimePeriodSelected
     val revampCurrentSort = (timelineRevampUiState as? TimelineRevampUiState.Data)?.currentSort
         ?: TimelineRevampSortConfiguration.Default
-    val timelineSelectedCount = if (isTimelineRevampEnabled) {
-        timelineRevampUiState.selection().count
-    } else {
-        selectedPhotoIds.size
-    }
-    val showEnableCameraUploadsPageForRevamp = isTimelineRevampEnabled &&
-            mediaCameraUploadUiState.enableCameraUploadPageShowing &&
+    val timelineSelectedCount = timelineRevampUiState.selection().count
+    val showEnableCameraUploadsPageForRevamp =
+        mediaCameraUploadUiState.enableCameraUploadPageShowing &&
             timelineRevampFilterUiState.mediaSource != FilterMediaSource.CloudDrive
 
     var currentTabIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -587,8 +463,7 @@ fun MediaMainScreen(
     val isSelectionBottomBarRequested = selectionModeType.isAnActiveSelection()
     var isSelectionBottomBarVisible by remember { mutableStateOf(isSelectionBottomBarRequested) }
     LaunchedEffect(isSelectionBottomBarRequested) {
-        val waitsForSelector = isTimelineRevampEnabled &&
-                currentTabIndex == MediaScreen.Timeline.ordinal &&
+        val waitsForSelector = currentTabIndex == MediaScreen.Timeline.ordinal &&
                 isTimePeriodSelectorVisible &&
                 timelineRevampUiState is TimelineRevampUiState.Data
         if (isSelectionBottomBarRequested && waitsForSelector) {
@@ -655,14 +530,14 @@ fun MediaMainScreen(
                 currentTabIndex = currentTabIndex,
                 selectionModeType = selectionModeType,
                 albumsTabUiState = albumsTabUiState,
-                timelineTabActionUiState = effectiveTimelineActionUiState,
-                timelineFilterUiState = effectiveTimelineFilterUiState,
+                timelineTabActionUiState = timelineRevampActionUiState,
+                timelineFilterUiState = timelineRevampFilterUiState,
                 mediaCameraUploadUiState = mediaCameraUploadUiState,
                 videosSelectionUiState = videosSelectionUiState,
                 playlistsSelectionUiState = playlistsSelectionUiState,
-                timelineItemCount = effectiveTimelineItemCount,
+                timelineItemCount = timelineRevampUiState.mediaItemCount(),
                 timelineSelectedCount = timelineSelectedCount,
-                selectedTimePeriod = effectiveSelectedTimePeriod,
+                selectedTimePeriod = timelineRevampSelectedTimePeriod,
                 videosTabQuery = videosTabQuery,
                 playlistsTabQuery = playlistsTabQuery,
                 onClearTimelinePhotosSelection = onClearTimelinePhotosSelection,
@@ -785,7 +660,6 @@ fun MediaMainScreen(
                                     timelineContentPadding = paddingValues,
                                     mainViewModel = viewModel,
                                     albumsTabViewModel = albumsTabViewModel,
-                                    timelineTabUiState = timelineTabUiState,
                                     timelineRevampUiState = timelineRevampUiState,
                                     onTimelineRevampVisibleRangeChanged = onTimelineRevampVisibleRangeChanged,
                                     onTimelineRevampCellSelectionChange = onTimelineRevampCellSelectionChange,
@@ -801,19 +675,11 @@ fun MediaMainScreen(
                                     onTimelineRevampNodeClicked = onTimelineRevampNodeClicked,
                                     onTimelineRevampTakenDownDialogConsumed = onTimelineRevampTakenDownDialogConsumed,
                                     showEnableCameraUploadsPage = showEnableCameraUploadsPageForRevamp,
-                                    timelineFilterUiState = timelineFilterUiState,
                                     mediaCameraUploadUiState = mediaCameraUploadUiState,
                                     videosSelectionUiState = videosSelectionUiState,
-                                    selectedPhotoIds = selectedPhotoIds,
                                     showTimelineSortDialog = showTimelineSortDialog,
-                                    selectedTimePeriod = effectiveSelectedTimePeriod,
-                                    setEnableCUPage = setEnableCUPage,
-                                    onTimelineGridSizeChange = onTimelineGridSizeChange,
+                                    selectedTimePeriod = timelineRevampSelectedTimePeriod,
                                     onTimelineSortDialogDismissed = {
-                                        showTimelineSortDialog = false
-                                    },
-                                    onTimelineSortOptionChange = {
-                                        onTimelineSortOptionChange(it)
                                         showTimelineSortDialog = false
                                     },
                                     onTimelineRevampSortChange = {
@@ -828,18 +694,10 @@ fun MediaMainScreen(
                                             onNavigateToTimelinePhotoPreview(
                                                 MediaTimelinePhotoPreviewNavKey(
                                                     id = id,
-                                                    sortType = if (isTimelineRevampEnabled) {
-                                                        revampCurrentSort.toLegacyRevampSort().name
-                                                    } else {
-                                                        timelineTabUiState.currentSort.toLegacySort().name
-                                                    },
-                                                    sortOrder = if (isTimelineRevampEnabled) {
-                                                        revampCurrentSort.sortOrder.name
-                                                    } else {
-                                                        timelineTabUiState.currentSort.sortOrder.name
-                                                    },
-                                                    filterType = effectiveTimelineFilterUiState.mediaType.name,
-                                                    mediaSource = effectiveTimelineFilterUiState.mediaSource.toLegacyPhotosSource().name,
+                                                    sortType = revampCurrentSort.toLegacySort().name,
+                                                    sortOrder = revampCurrentSort.sortOrder.name,
+                                                    filterType = timelineRevampFilterUiState.mediaType.name,
+                                                    mediaSource = timelineRevampFilterUiState.mediaSource.toLegacyPhotosSource().name,
                                                     anchorIndex = anchorIndex,
                                                     totalCount = totalCount,
                                                     anchorThumbnailPath = thumbnailPath,
@@ -856,7 +714,7 @@ fun MediaMainScreen(
                                     onCUBannerDismissRequest = onCUBannerDismissRequest,
                                     onCameraUploadsWarningClick = onCameraUploadsWarningClick,
                                     onNavigateToUpgradeAccount = onNavigateToUpgradeAccount,
-                                    onMediaTimePeriodSelected = effectiveOnMediaTimePeriodSelected,
+                                    onMediaTimePeriodSelected = onTimelineRevampMediaTimePeriodSelected,
                                     showVideoPlaylistRemovedDialog = showVideoPlaylistRemovedDialog,
                                     dismissVideoPlaylistRemovedDialog = {
                                         showVideoPlaylistRemovedDialog = false
@@ -898,9 +756,9 @@ fun MediaMainScreen(
     ) {
         TimelineFilterView(
             modifier = Modifier.fillMaxSize(),
-            currentFilter = effectiveTimelineFilterUiState,
+            currentFilter = timelineRevampFilterUiState,
             onApplyFilterClick = { request ->
-                onApplyTimelineFilter(request)
+                onTimelineRevampApplyFilterClick(request)
                 onTimelineFilterVisibilityChange(false)
             },
             onClose = {
@@ -922,7 +780,6 @@ private fun MediaScreen.getTabItem() = when (this) {
 private fun MediaScreen.MediaContent(
     mainViewModel: MediaMainViewModel,
     albumsTabViewModel: AlbumsTabViewModel,
-    timelineTabUiState: TimelineTabUiState,
     timelineRevampUiState: TimelineRevampUiState,
     onTimelineRevampVisibleRangeChanged: (firstIndex: Int, lastIndex: Int) -> Unit,
     onTimelineRevampCellSelectionChange: (index: Int, selected: Boolean) -> Unit,
@@ -937,15 +794,10 @@ private fun MediaScreen.MediaContent(
     onTimelineRevampTakenDownDialogConsumed: () -> Unit,
     showEnableCameraUploadsPage: Boolean,
     mediaCameraUploadUiState: MediaCameraUploadUiState,
-    timelineFilterUiState: TimelineFilterUiState,
     videosSelectionUiState: VideosTabUiState.Selection,
-    selectedPhotoIds: Set<Long>,
     showTimelineSortDialog: Boolean,
     selectedTimePeriod: MediaTimePeriod,
-    setEnableCUPage: (Boolean) -> Unit,
-    onTimelineGridSizeChange: (value: TimelineGridSize) -> Unit,
     onTimelineSortDialogDismissed: () -> Unit,
-    onTimelineSortOptionChange: (value: TimelineTabSortOptions) -> Unit,
     onTimelinePhotoClick: (id: Long, anchorIndex: Int, totalCount: Int, thumbnailPath: String?) -> Unit,
     onTimelineRevampSortChange: (value: TimelineRevampSortConfiguration) -> Unit,
     onTimelinePhotoSelected: (id: Long) -> Unit,
@@ -973,128 +825,96 @@ private fun MediaScreen.MediaContent(
 
     when (this) {
         MediaScreen.Timeline -> {
-            when (uiState.isTimelineRevampEnabled) {
-                true -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        TimelineRevampScreen(
-                            modifier = Modifier.fillMaxSize(),
-                            uiState = timelineRevampUiState,
-                            mediaCameraUploadUiState = mediaCameraUploadUiState,
-                            showEnableCameraUploadsPage = showEnableCameraUploadsPage,
-                            onVisibleRangeChanged = onTimelineRevampVisibleRangeChanged,
-                            onScrollingChanged = onTimelineRevampScrollingChanged,
-                            onGridSizeChange = onTimelineRevampGridSizeChange,
-                            onZoomIn = onTimelineRevampZoomIn,
-                            onZoomOut = onTimelineRevampZoomOut,
-                            onPinchActiveChanged = onTimelineRevampPinchActiveChanged,
-                            isPinchToZoomEnabled = uiState.isTimelinePinchToZoomEnabled == true,
-                            onMediaTimePeriodSelected = onMediaTimePeriodSelected,
-                            onNodeClicked = { node, anchorIndex ->
-                                when {
-                                    node == null -> return@TimelineRevampScreen
-                                    node.isTakenDown -> onTimelineRevampNodeClicked(node)
-                                    else -> {
-                                        val totalCount =
-                                            (timelineRevampUiState as? TimelineRevampUiState.Data)
-                                                ?.sections?.sumOf { it.count.toInt() } ?: 0
-                                        onTimelinePhotoClick(
-                                            node.id,
-                                            anchorIndex,
-                                            totalCount,
-                                            node.thumbnailFilePath,
-                                        )
-                                    }
-                                }
-                            },
-                            onNodeSelected = { node -> onTimelinePhotoSelected(node.id) },
-                            onCellSelectionChange = onTimelineRevampCellSelectionChange,
-                            onRangeSelectionToggle = onTimelineRevampRangeSelectionToggle,
-                            onDragSelectionEnded = onTimelineRevampDragSelectionEnded,
-                            onTakenDownDialogEventConsumed = onTimelineRevampTakenDownDialogConsumed,
-                            clearCameraUploadsCompletedMessage = clearCameraUploadsCompletedMessage,
-                            onNavigateToCameraUploadsSettings = {
-                                onNavigateToCameraUploadsSettings(
-                                    LegacySettingsCameraUploadsActivityNavKey()
+            Box(modifier = Modifier.fillMaxSize()) {
+                TimelineRevampScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    uiState = timelineRevampUiState,
+                    mediaCameraUploadUiState = mediaCameraUploadUiState,
+                    showEnableCameraUploadsPage = showEnableCameraUploadsPage,
+                    onVisibleRangeChanged = onTimelineRevampVisibleRangeChanged,
+                    onScrollingChanged = onTimelineRevampScrollingChanged,
+                    onGridSizeChange = onTimelineRevampGridSizeChange,
+                    onZoomIn = onTimelineRevampZoomIn,
+                    onZoomOut = onTimelineRevampZoomOut,
+                    onPinchActiveChanged = onTimelineRevampPinchActiveChanged,
+                    isPinchToZoomEnabled = uiState.isTimelinePinchToZoomEnabled == true,
+                    onMediaTimePeriodSelected = onMediaTimePeriodSelected,
+                    onNodeClicked = { node, anchorIndex ->
+                        when {
+                            node == null -> return@TimelineRevampScreen
+                            node.isTakenDown -> onTimelineRevampNodeClicked(node)
+                            else -> {
+                                val totalCount =
+                                    (timelineRevampUiState as? TimelineRevampUiState.Data)
+                                        ?.sections?.sumOf { it.count.toInt() } ?: 0
+                                onTimelinePhotoClick(
+                                    node.id,
+                                    anchorIndex,
+                                    totalCount,
+                                    node.thumbnailFilePath,
                                 )
-                            },
-                            onNavigateToMobileDataSettings = {
-                                onNavigateToCameraUploadsSettings(
-                                    LegacySettingsCameraUploadsActivityNavKey(
-                                        isShowHowToUploadPrompt = true
-                                    )
-                                )
-                            },
-                            onNavigateToUpgradeAccount = {
-                                onNavigateToUpgradeAccount(UpgradeAccountNavKey())
-                            },
-                            onCameraUploadsBannerDismiss = onCUBannerDismissRequest,
-                            handleCameraUploadsPermissionsResult = handleCameraUploadsPermissionsResult,
-                            handleNotificationPermissionResult = handleNotificationPermissionResult,
-                            onSelectorVisibleChanged = onTimePeriodSelectorVisibleChanged,
-                            contentPadding = timelineContentPadding.excludeTopPadding(),
+                            }
+                        }
+                    },
+                    onNodeSelected = { node -> onTimelinePhotoSelected(node.id) },
+                    onCellSelectionChange = onTimelineRevampCellSelectionChange,
+                    onRangeSelectionToggle = onTimelineRevampRangeSelectionToggle,
+                    onDragSelectionEnded = onTimelineRevampDragSelectionEnded,
+                    onTakenDownDialogEventConsumed = onTimelineRevampTakenDownDialogConsumed,
+                    clearCameraUploadsCompletedMessage = clearCameraUploadsCompletedMessage,
+                    onNavigateToCameraUploadsSettings = {
+                        onNavigateToCameraUploadsSettings(
+                            LegacySettingsCameraUploadsActivityNavKey()
                         )
-
-                        MediaTimePeriodSelector(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .onSizeChanged {
-                                    onTimePeriodSelectorHeightChanged(
-                                        with(density) { it.height.toDp() }
-                                    )
-                                }
-                                .align(Alignment.BottomCenter),
-                            isVisible = timelineRevampUiState is TimelineRevampUiState.Data &&
-                                    isTimePeriodSelectorVisible &&
-                                    !timelineRevampUiState.selection.isActive,
-                            selectedTimePeriod = selectedTimePeriod,
-                            onMediaTimePeriodSelected = onMediaTimePeriodSelected,
-                            periods = listOf(
-                                MediaTimePeriod.Years,
-                                MediaTimePeriod.Months,
-                                MediaTimePeriod.All,
-                            ),
+                    },
+                    onNavigateToMobileDataSettings = {
+                        onNavigateToCameraUploadsSettings(
+                            LegacySettingsCameraUploadsActivityNavKey(
+                                isShowHowToUploadPrompt = true
+                            )
                         )
-                    }
+                    },
+                    onNavigateToUpgradeAccount = {
+                        onNavigateToUpgradeAccount(UpgradeAccountNavKey())
+                    },
+                    onCameraUploadsBannerDismiss = onCUBannerDismissRequest,
+                    handleCameraUploadsPermissionsResult = handleCameraUploadsPermissionsResult,
+                    handleNotificationPermissionResult = handleNotificationPermissionResult,
+                    onSelectorVisibleChanged = onTimePeriodSelectorVisibleChanged,
+                    contentPadding = timelineContentPadding.excludeTopPadding(),
+                )
 
-                    if (showTimelineSortDialog) {
-                        TimelineRevampSortBottomSheet(
-                            selected = (timelineRevampUiState as? TimelineRevampUiState.Data)
-                                ?.currentSort ?: TimelineRevampSortConfiguration.Default,
-                            onDismissRequest = onTimelineSortDialogDismissed,
-                            onSortChange = onTimelineRevampSortChange,
-                        )
-                    }
-                }
+                MediaTimePeriodSelector(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .onSizeChanged {
+                            onTimePeriodSelectorHeightChanged(
+                                with(density) { it.height.toDp() }
+                            )
+                        }
+                        .align(Alignment.BottomCenter)
+                        .testTag(MEDIA_TIME_PERIOD_SELECTOR_TAG),
+                    isVisible = timelineRevampUiState is TimelineRevampUiState.Data &&
+                            isTimePeriodSelectorVisible &&
+                            !timelineRevampUiState.selection.isActive,
+                    selectedTimePeriod = selectedTimePeriod,
+                    onMediaTimePeriodSelected = onMediaTimePeriodSelected,
+                    periods = listOf(
+                        MediaTimePeriod.Years,
+                        MediaTimePeriod.Months,
+                        MediaTimePeriod.All,
+                    ),
+                )
+            }
 
-                false -> {
-                    TimelineTabRoute(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = timelineContentPadding,
-                        uiState = timelineTabUiState,
-                        mediaCameraUploadUiState = mediaCameraUploadUiState,
-                        timelineFilterUiState = timelineFilterUiState,
-                        selectedPhotoIds = selectedPhotoIds,
-                        showTimelineSortDialog = showTimelineSortDialog,
-                        selectedTimePeriod = selectedTimePeriod,
-                        clearCameraUploadsCompletedMessage = clearCameraUploadsCompletedMessage,
-                        onNavigateToCameraUploadsSettings = onNavigateToCameraUploadsSettings,
-                        setEnableCUPage = setEnableCUPage,
-                        onGridSizeChange = onTimelineGridSizeChange,
-                        onSortDialogDismissed = onTimelineSortDialogDismissed,
-                        onSortOptionChange = onTimelineSortOptionChange,
-                        onPhotoClick = { onTimelinePhotoClick(it, 0, 0, null) },
-                        onPhotoSelected = onTimelinePhotoSelected,
-                        handleCameraUploadsPermissionsResult = handleCameraUploadsPermissionsResult,
-                        handleNotificationPermissionResult = handleNotificationPermissionResult,
-                        onCUBannerDismissRequest = onCUBannerDismissRequest,
-                        onNavigateToUpgradeAccount = onNavigateToUpgradeAccount,
-                        onMediaTimePeriodSelected = onMediaTimePeriodSelected,
-                        onTimePeriodSelectorHeightChanged = onTimePeriodSelectorHeightChanged,
-                    )
-                }
-
-                else -> {}
+            if (showTimelineSortDialog) {
+                TimelineRevampSortBottomSheet(
+                    selected = (timelineRevampUiState as? TimelineRevampUiState.Data)
+                        ?.currentSort ?: TimelineRevampSortConfiguration.Default,
+                    onDismissRequest = onTimelineSortDialogDismissed,
+                    onSortChange = onTimelineRevampSortChange,
+                )
             }
         }
 
@@ -1161,7 +981,6 @@ private fun getSelectionModeType(
 private fun PhotosMainScreenPreview() {
     AndroidThemeForPreviews {
         MediaMainScreen(
-            timelineTabUiState = TimelineTabUiState(),
             timelineRevampUiState = TimelineRevampUiState.Loading,
             onTimelineRevampVisibleRangeChanged = { _, _ -> },
             onTimelineRevampCellSelectionChange = { _, _ -> },
@@ -1173,19 +992,11 @@ private fun PhotosMainScreenPreview() {
             onTimelineRevampZoomOut = {},
             onTimelineRevampNodeClicked = {},
             onTimelineRevampTakenDownDialogConsumed = {},
-            timelineTabActionUiState = TimelineTabActionUiState(),
             timelineRevampActionUiState = TimelineTabActionUiState(),
-            timelineFilterUiState = TimelineFilterUiState(),
             mediaCameraUploadUiState = MediaCameraUploadUiState(),
-            selectedPhotoIds = setOf(),
-            selectedTimePeriod = MediaTimePeriod.All,
             showTimelineFilter = false,
             selectedPhotosInTypedNode = { emptyList() },
-            setEnableCUPage = {},
-            onTimelineGridSizeChange = {},
-            onTimelineSortOptionChange = {},
             onTimelineRevampSortOptionChange = {},
-            onTimelineApplyFilterClick = {},
             timelineRevampFilterUiState = TimelineFilterUiState(),
             onTimelineRevampApplyFilterClick = {},
             timelineRevampSelectedTimePeriod = MediaTimePeriod.All,
@@ -1236,7 +1047,6 @@ private fun PhotosMainScreenPreview() {
             onCUBannerDismissRequest = {},
             onCameraUploadsWarningClick = {},
             onNavigateToUpgradeAccount = {},
-            onMediaTimePeriodSelected = {},
             onTimelineRevampMediaTimePeriodSelected = {},
             onNavigateToCameraUploadsProgressScreen = {},
             albumsTabUiState = AlbumsTabUiState(),
@@ -1258,3 +1068,4 @@ private fun PhotosMainScreenPreview() {
 }
 
 internal const val MEDIA_ALBUMS_FAB_TAG = "media_screen_albums_tab:add_content_fab"
+internal const val MEDIA_TIME_PERIOD_SELECTOR_TAG = "media_screen_timeline_tab:time_period_selector"

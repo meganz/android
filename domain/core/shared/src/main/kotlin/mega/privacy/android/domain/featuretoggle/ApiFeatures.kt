@@ -393,15 +393,6 @@ enum class ApiFeatures(
     ),
 
     /**
-     * Flag to enable media timeline pagination with fast scroller support
-     */
-    MediaTimelinePagination(
-        experimentName = "amtp",
-        description = "Enable media timeline pagination with fast scroller",
-        defaultValue = false,
-    ),
-
-    /**
      * Customisable bottom navigation.
      * When enabled, users can choose which sections appear in the bottom navigation bar and in
      * what order via the Customise Navigation settings screen; the first item is the start screen.

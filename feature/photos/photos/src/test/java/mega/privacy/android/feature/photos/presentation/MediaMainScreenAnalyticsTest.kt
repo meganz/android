@@ -27,17 +27,14 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.TrashMenuAction
 import mega.privacy.android.core.nodecomponents.model.NodeActionState
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.feature.photos.model.MediaAppBarAction
-import mega.privacy.android.feature.photos.model.MediaType
-import mega.privacy.android.feature.photos.model.PhotosNodeContentItemV2
-import mega.privacy.android.feature.photos.model.PhotosNodeContentType
 import mega.privacy.android.feature.photos.presentation.albums.AlbumsTabUiState
 import mega.privacy.android.feature.photos.presentation.albums.AlbumsTabViewModel
 import mega.privacy.android.feature.photos.presentation.handler.MediaSelectionModeType
 import mega.privacy.android.feature.photos.presentation.playlists.VideoPlaylistsTabUiState
 import mega.privacy.android.feature.photos.presentation.timeline.TimelineFilterUiState
+import mega.privacy.android.domain.entity.media.MediaTimelineSection
 import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabActionUiState
 import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabNormalModeActionUiState
-import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabUiState
 import mega.privacy.android.feature.photos.presentation.timeline.model.MediaTimePeriod
 import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineRevampUiState
 import mega.privacy.android.feature.photos.presentation.videos.VideosTabUiState
@@ -63,7 +60,6 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
-import java.time.ZonedDateTime
 
 /** Test class for MediaMainScreen analytics tracking */
 @Config(sdk = [33])
@@ -129,7 +125,7 @@ class MediaMainScreenAnalyticsTest {
     private fun setComposeContent(
         selectionModeType: MediaSelectionModeType = MediaSelectionModeType.None,
         timelineTabActionUiState: TimelineTabActionUiState = TimelineTabActionUiState(),
-        timelineTabUiState: TimelineTabUiState = TimelineTabUiState(),
+        timelineRevampUiState: TimelineRevampUiState = TimelineRevampUiState.Loading,
         videosSelectionUiState: VideosTabUiState.Selection = VideosTabUiState.Selection(),
         selectedPhotosInTypedNode: () -> List<TypedNode> = { emptyList() },
         onTimelinePhotoSelected: (id: Long) -> Unit = {},
@@ -142,8 +138,7 @@ class MediaMainScreenAnalyticsTest {
             ) {
                 MediaMainScreen(
                     albumsTabUiState = AlbumsTabUiState(),
-                    timelineTabUiState = timelineTabUiState,
-                    timelineRevampUiState = TimelineRevampUiState.Loading,
+                    timelineRevampUiState = timelineRevampUiState,
                     onTimelineRevampVisibleRangeChanged = { _, _ -> },
                     onTimelineRevampCellSelectionChange = { _, _ -> },
                     onTimelineRevampRangeSelectionToggle = {},
@@ -154,24 +149,16 @@ class MediaMainScreenAnalyticsTest {
                     onTimelineRevampZoomOut = {},
                     onTimelineRevampNodeClicked = {},
                     onTimelineRevampTakenDownDialogConsumed = {},
-                    timelineTabActionUiState = timelineTabActionUiState,
                     timelineRevampActionUiState = timelineTabActionUiState,
                     mediaCameraUploadUiState = mediaCameraUploadUiState,
                     videosSelectionUiState = videosSelectionUiState,
                     playlistsSelectionUiState = VideoPlaylistsTabUiState.Selection(),
                     nodeActionUiState = nodeActionUiState,
                     selectionModeType = selectionModeType,
-                    selectedPhotoIds = setOf(),
                     selectedPhotosInTypedNode = selectedPhotosInTypedNode,
-                    selectedTimePeriod = MediaTimePeriod.All,
                     multiNodeActionHandler = mock<MultiNodeActionHandler>(),
                     navigationHandler = mock(),
-                    timelineFilterUiState = TimelineFilterUiState(),
-                    setEnableCUPage = {},
-                    onTimelineGridSizeChange = {},
-                    onTimelineSortOptionChange = {},
                     onTimelineRevampSortOptionChange = {},
-                    onTimelineApplyFilterClick = {},
                     timelineRevampFilterUiState = TimelineFilterUiState(),
                     onTimelineRevampApplyFilterClick = {},
                     timelineRevampSelectedTimePeriod = MediaTimePeriod.All,
@@ -184,7 +171,6 @@ class MediaMainScreenAnalyticsTest {
                     handleCameraUploadsPermissionsResult = {},
                     onCUBannerDismissRequest = {},
                     onNavigateToUpgradeAccount = {},
-                    onMediaTimePeriodSelected = {},
                     onTimelineRevampMediaTimePeriodSelected = {},
                     onNavigateToCameraUploadsProgressScreen = {},
                     onUpdateVideosSearchQuery = {},
@@ -305,31 +291,19 @@ class MediaMainScreenAnalyticsTest {
 
     @Test
     fun `test that filter button pressed event is tracked when filter action is clicked`() {
-        val timelineTabUiState = TimelineTabUiState(
-            displayedPhotos = listOf(
-                PhotosNodeContentItemV2(
-                    key = -1L,
-                    contentType = PhotosNodeContentType.Header,
-                    id = 1L,
-                    mediaType = MediaType.Image,
-                    day = 1,
-                    month = 1,
-                    year = 1,
-                    fullModificationTime = ZonedDateTime.now().toEpochSecond(),
-                    thumbnailFilePath = null,
-                    previewFilePath = null,
-                    extension = "",
-                    isFavourite = false,
-                    isSensitive = false
-                )
-            )
+        val timelineRevampUiState = TimelineRevampUiState.Data(
+            sections = listOf(
+                MediaTimelineSection(groupId = "May 2026", startDate = 0L, endDate = 0L, count = 1L)
+            ),
+            sectionStartOffsets = listOf(0),
+            loadedNodes = emptyMap(),
         )
         val timelineTabActionUiState = TimelineTabActionUiState(
             isReady = true,
             normalModeItem = TimelineTabNormalModeActionUiState(enableSort = false)
         )
         setComposeContent(
-            timelineTabUiState = timelineTabUiState,
+            timelineRevampUiState = timelineRevampUiState,
             timelineTabActionUiState = timelineTabActionUiState
         )
 

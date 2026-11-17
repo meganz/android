@@ -182,8 +182,9 @@ class VideoPlaylistsTabViewModel @Inject constructor(
         }.catch {
             Timber.e(it)
         }.onStart {
-            // See TimelineTabViewModel: the list never arrives without a connection, and the
-            // guard keeps a loaded one across the restarts asUiStateFlow makes.
+            // The list never arrives without a connection, which would leave the screen on
+            // the skeleton. The guard keeps a loaded list, because asUiStateFlow restarts this
+            // flow when the user returns to the screen.
             if (!hasLoadedPlaylists && isOfflineMode()) emit(emptyPlaylistsState())
         }.onEach {
             if (it is VideoPlaylistsTabUiState.Data) hasLoadedPlaylists = true

@@ -267,7 +267,9 @@ class ImagePreviewViewModel @Inject constructor(
     private suspend fun handleInitFlow() {
         val systemAlbum = getSystemAlbumToPage()
         when {
-            isTimelinePaginationEnabled() -> handlePaginatedTimelineFlow()
+            imagePreviewFetcherSource == ImagePreviewFetcherSource.TIMELINE ->
+                handlePaginatedTimelineFlow()
+
             systemAlbum != null -> handlePaginatedAlbumFlow(systemAlbum)
             else -> handleFullImageNodesFlow()
         }
@@ -286,11 +288,6 @@ class ImagePreviewViewModel @Inject constructor(
             else -> null
         }
     }
-
-    private suspend fun isTimelinePaginationEnabled(): Boolean =
-        imagePreviewFetcherSource == ImagePreviewFetcherSource.TIMELINE &&
-                runCatching { getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination) }
-                    .getOrDefault(false)
 
     private suspend fun handleFullImageNodesFlow() {
         val imageFetcher = imageNodeFetchers[imagePreviewFetcherSource] ?: return

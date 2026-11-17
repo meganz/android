@@ -706,28 +706,6 @@ internal class TimelineRevampViewModelTest {
         }
 
     @Test
-    fun `test that updateSortActionBasedOnCUPageEnablement disables sort when the CU page is enabled for a non Cloud Drive source`() =
-        runTest {
-            whenever(getMediaTimelineSectionsUseCase(any(), any()))
-                .thenReturn(listOf(section(groupId = "May 2026", count = 3)))
-            initUnderTest()
-
-            underTest.actionUiState.test {
-                awaitItem()
-                advanceUntilIdle()
-                underTest.updateSortActionBasedOnCUPageEnablement(
-                    isEnableCameraUploadPageShowing = false,
-                    mediaSource = FilterMediaSource.CameraUpload,
-                    isCUPageEnabled = true,
-                )
-                var state = awaitItem()
-                while (state.normalModeItem.enableSort) state = awaitItem()
-                assertThat(state.normalModeItem.enableSort).isFalse()
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
     fun `test that uiState Data defaults the sort option to Date added newest first`() = runTest {
         whenever(getMediaTimelineSectionsUseCase(any(), any()))
             .thenReturn(listOf(section(groupId = "May 2026", count = 3)))

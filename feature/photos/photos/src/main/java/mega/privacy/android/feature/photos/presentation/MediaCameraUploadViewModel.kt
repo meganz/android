@@ -35,7 +35,6 @@ import mega.privacy.android.domain.usecase.photos.SetEnableCameraUploadBannerDis
 import mega.privacy.android.domain.usecase.workers.StartCameraUploadUseCase
 import mega.privacy.android.domain.usecase.workers.StopCameraUploadsUseCase
 import mega.privacy.android.feature.photos.model.FilterMediaSource
-import mega.privacy.android.feature.photos.model.PhotosNodeContentItemV2
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import timber.log.Timber
 import javax.inject.Inject
@@ -293,13 +292,6 @@ class MediaCameraUploadViewModel @Inject constructor(
     internal fun shouldEnableCUPage(mediaSource: FilterMediaSource, show: Boolean) {
         val isShown = show && mediaSource != FilterMediaSource.CloudDrive
         _uiState.update { it.copy(enableCameraUploadPageShowing = isShown) }
-    }
-
-    internal suspend fun updateCUPageEnablementBasedOnDisplayedPhotos(photos: List<PhotosNodeContentItemV2>) {
-        runCatching { isCameraUploadsEnabledUseCase() }
-            .onSuccess { isCameraUploadsEnabled ->
-                _uiState.update { it.copy(enableCameraUploadPageShowing = photos.isEmpty() && !isCameraUploadsEnabled) }
-            }
     }
 
     internal fun checkCameraUploadsPermissions() {

@@ -172,9 +172,9 @@ class TimelineRevampViewModel @Inject constructor(
         sortOptionsFlow.filterNotNull().onStart { monitorTimelineSort() }
 
     /**
-     * Whether the sort toolbar action is enabled. Mirrors the tab: disabled when there is no content
-     * to sort, or when the Camera Uploads promo page is showing for a non-Cloud-Drive source. Driven
-     * imperatively by [updateSortActionEnablement] / [updateSortActionBasedOnCUPageEnablement].
+     * Whether the sort toolbar action is enabled. Disabled when there is no content to sort, or
+     * when the Camera Uploads promo page is showing for a non-Cloud-Drive source. Driven
+     * imperatively by [updateSortActionEnablement].
      */
     private val sortActionEnabledFlow = MutableStateFlow(true)
 
@@ -1274,28 +1274,8 @@ class TimelineRevampViewModel @Inject constructor(
     }
 
     /**
-     * Disables the sort action when the Camera Uploads promo page is showing for a non-Cloud-Drive
-     * source; otherwise defers to [updateSortActionEnablement]. Mirrors the tab.
-     */
-    internal fun updateSortActionBasedOnCUPageEnablement(
-        isEnableCameraUploadPageShowing: Boolean,
-        mediaSource: FilterMediaSource,
-        isCUPageEnabled: Boolean,
-    ) {
-        if (isCUPageEnabled && mediaSource != FilterMediaSource.CloudDrive) {
-            disableSortToolbarMenuAction()
-        } else {
-            updateSortActionEnablement(
-                isEnableCameraUploadPageShowing = isEnableCameraUploadPageShowing,
-                mediaSource = mediaSource,
-            )
-        }
-    }
-
-    /**
      * Enables the sort action when there is content to sort, unless the Camera Uploads promo page is
-     * showing for a non-Cloud-Drive source. Uses the revamp's loaded-state as the empty signal in
-     * place of the tab's `displayedPhotos.isEmpty()`.
+     * showing for a non-Cloud-Drive source.
      */
     internal fun updateSortActionEnablement(
         isEnableCameraUploadPageShowing: Boolean,

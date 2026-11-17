@@ -59,7 +59,6 @@ internal class MediaMainViewModelTest {
 
         underTest.uiState.test {
             val initialState = awaitItem()
-            assertThat(initialState.isTimelineRevampEnabled).isNull()
             assertThat(initialState.isTimelinePinchToZoomEnabled).isNull()
         }
     }

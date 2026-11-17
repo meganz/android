@@ -182,8 +182,9 @@ class VideosTabViewModel @Inject constructor(
                 selectedTypedNodes = videoNodes.filter { it.id.longValue in selectedItems }
             )
         }.onStart {
-            // See TimelineTabViewModel: the list never arrives without a connection, and the
-            // guard keeps a loaded one across the restarts asUiStateFlow makes.
+            // The list never arrives without a connection, which would leave the screen on
+            // the skeleton. The guard keeps a loaded list, because asUiStateFlow restarts this
+            // flow when the user returns to the screen.
             if (!hasLoadedVideos && isOfflineMode()) emit(emptyVideosState())
         }.onEach {
             if (it is VideosTabUiState.Data) hasLoadedVideos = true

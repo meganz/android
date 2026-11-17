@@ -25,7 +25,6 @@ class MediaMainViewModel @Inject constructor(
         field: MutableStateFlow<MediaMainUiState> = MutableStateFlow(MediaMainUiState())
 
     init {
-        getTimelineRevampFlag()
         getPinchToZoomFlag()
         resolveOfflineMode()
     }
@@ -49,19 +48,6 @@ class MediaMainViewModel @Inject constructor(
                 .logAndSwallowExceptions()
                 .getOrDefault(false)
             uiState.update { it.copy(isOfflineMode = isOfflineMode) }
-        }
-    }
-
-    private fun getTimelineRevampFlag() {
-        viewModelScope.launch {
-            runCatching {
-                val isEnabled = getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)
-                uiState.update {
-                    it.copy(isTimelineRevampEnabled = isEnabled)
-                }
-            }.onFailure {
-                Timber.e(it)
-            }
         }
     }
 

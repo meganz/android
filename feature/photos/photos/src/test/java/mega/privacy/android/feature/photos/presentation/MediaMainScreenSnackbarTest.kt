@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.core.nodecomponents.model.NodeActionState
+import mega.privacy.android.domain.entity.media.MediaTimelineSection
 import mega.privacy.android.feature.photos.model.MediaType
 import mega.privacy.android.feature.photos.model.PhotosNodeContentItemV2
 import mega.privacy.android.feature.photos.model.PhotosNodeContentType
@@ -26,10 +27,8 @@ import mega.privacy.android.feature.photos.presentation.albums.AlbumsTabUiState
 import mega.privacy.android.feature.photos.presentation.albums.AlbumsTabViewModel
 import mega.privacy.android.feature.photos.presentation.handler.MediaSelectionModeType
 import mega.privacy.android.feature.photos.presentation.playlists.VideoPlaylistsTabUiState
-import mega.privacy.android.feature.photos.presentation.timeline.TIMELINE_TAB_CONTENT_MEDIA_TIME_PERIOD_SELECTOR_TAG
 import mega.privacy.android.feature.photos.presentation.timeline.TimelineFilterUiState
 import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabActionUiState
-import mega.privacy.android.feature.photos.presentation.timeline.TimelineTabUiState
 import mega.privacy.android.feature.photos.presentation.timeline.model.MediaTimePeriod
 import mega.privacy.android.feature.photos.presentation.timeline.revamp.TimelineRevampUiState
 import mega.privacy.android.feature.photos.presentation.videos.VideosTabUiState
@@ -76,7 +75,7 @@ class MediaMainScreenSnackbarTest {
 
     init {
         whenever(mediaMainViewModel.uiState).thenReturn(
-            MutableStateFlow(MediaMainUiState(isTimelineRevampEnabled = false))
+            MutableStateFlow(MediaMainUiState())
         )
         whenever(albumsTabViewModel.uiState)
             .thenReturn(MutableStateFlow(AlbumsTabUiState()))
@@ -92,7 +91,7 @@ class MediaMainScreenSnackbarTest {
         composeTestRule.waitForIdle()
 
         val selectorBounds = composeTestRule
-            .onNodeWithTag(TIMELINE_TAB_CONTENT_MEDIA_TIME_PERIOD_SELECTOR_TAG)
+            .onNodeWithTag(MEDIA_TIME_PERIOD_SELECTOR_TAG)
             .getUnclippedBoundsInRoot()
         val snackbarTextBounds = composeTestRule
             .onNodeWithText(SNACKBAR_MESSAGE)
@@ -117,11 +116,18 @@ class MediaMainScreenSnackbarTest {
                 }
                 MediaMainScreen(
                     albumsTabUiState = AlbumsTabUiState(),
-                    timelineTabUiState = TimelineTabUiState(
-                        isLoading = false,
-                        displayedPhotos = listOf(photoNode()),
+                    timelineRevampUiState = TimelineRevampUiState.Data(
+                        sections = listOf(
+                            MediaTimelineSection(
+                                groupId = "May 2026",
+                                startDate = 0L,
+                                endDate = 0L,
+                                count = 1L,
+                            )
+                        ),
+                        sectionStartOffsets = listOf(0),
+                        loadedNodes = mapOf(0 to photoNode()),
                     ),
-                    timelineRevampUiState = TimelineRevampUiState.Loading,
                     onTimelineRevampVisibleRangeChanged = { _, _ -> },
                     onTimelineRevampCellSelectionChange = { _, _ -> },
                     onTimelineRevampRangeSelectionToggle = {},
@@ -132,24 +138,16 @@ class MediaMainScreenSnackbarTest {
                     onTimelineRevampZoomOut = {},
                     onTimelineRevampNodeClicked = {},
                     onTimelineRevampTakenDownDialogConsumed = {},
-                    timelineTabActionUiState = TimelineTabActionUiState(),
                     timelineRevampActionUiState = TimelineTabActionUiState(),
                     mediaCameraUploadUiState = MediaCameraUploadUiState(),
                     videosSelectionUiState = VideosTabUiState.Selection(),
                     playlistsSelectionUiState = VideoPlaylistsTabUiState.Selection(),
                     nodeActionUiState = NodeActionState(),
                     selectionModeType = MediaSelectionModeType.None,
-                    selectedPhotoIds = setOf(),
                     selectedPhotosInTypedNode = { emptyList() },
-                    selectedTimePeriod = MediaTimePeriod.All,
                     multiNodeActionHandler = mock(),
                     navigationHandler = mock(),
-                    timelineFilterUiState = TimelineFilterUiState(),
-                    setEnableCUPage = {},
-                    onTimelineGridSizeChange = {},
-                    onTimelineSortOptionChange = {},
                     onTimelineRevampSortOptionChange = {},
-                    onTimelineApplyFilterClick = {},
                     timelineRevampFilterUiState = TimelineFilterUiState(),
                     onTimelineRevampApplyFilterClick = {},
                     timelineRevampSelectedTimePeriod = MediaTimePeriod.All,
@@ -162,7 +160,6 @@ class MediaMainScreenSnackbarTest {
                     handleCameraUploadsPermissionsResult = {},
                     onCUBannerDismissRequest = {},
                     onNavigateToUpgradeAccount = {},
-                    onMediaTimePeriodSelected = {},
                     onTimelineRevampMediaTimePeriodSelected = {},
                     onNavigateToCameraUploadsProgressScreen = {},
                     onUpdateVideosSearchQuery = {},

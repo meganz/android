@@ -198,6 +198,10 @@ class ImagePreviewViewModelTest {
         wheneverBlocking { monitorAccountDetailUseCase() }.thenReturn(flowOf(accountDetail))
         wheneverBlocking { isHiddenNodesOnboardedUseCase() }.thenReturn(false)
         whenever(monitorVideoEditorTooltipShownUseCase()).thenReturn(flowOf(true))
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
+        wheneverBlocking {
+            timelineImagePreviewManager.initialize(any(), any(), any(), any(), any())
+        }.thenReturn(0)
         initViewModel()
     }
 
@@ -1489,9 +1493,6 @@ class ImagePreviewViewModelTest {
                 .thenReturn(ImagePreviewFetcherSource.TIMELINE)
             whenever(savedStateHandle.get<Int>(PARAMS_CURRENT_IMAGE_NODE_INDEX)).thenReturn(3)
             whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE)).thenReturn(3L)
-            whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(
-                true
-            )
             whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
             whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
             whenever(
@@ -1666,7 +1667,6 @@ class ImagePreviewViewModelTest {
             .thenReturn(ImagePreviewFetcherSource.TIMELINE)
         whenever(savedStateHandle.get<String>(FETCHER_PARAMS)).thenReturn("params")
         whenever(largeBundleHolder.get("params")).thenReturn(bundle)
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(true)
         whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
         whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
         whenever(timelineImagePreviewManager.initialize(any(), any(), any(), any(), any()))
@@ -1681,9 +1681,6 @@ class ImagePreviewViewModelTest {
                 .thenReturn(ImagePreviewFetcherSource.TIMELINE)
             whenever(savedStateHandle.get<Int>(PARAMS_CURRENT_IMAGE_NODE_INDEX)).thenReturn(3)
             whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE)).thenReturn(4L)
-            whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(
-                true
-            )
             whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
             whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
             whenever(
@@ -1783,7 +1780,6 @@ class ImagePreviewViewModelTest {
             .thenReturn(ImagePreviewFetcherSource.TIMELINE)
         whenever(savedStateHandle.get<Int>(PARAMS_CURRENT_IMAGE_NODE_INDEX)).thenReturn(index)
         whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE)).thenReturn(3L)
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(true)
         whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
         whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
         whenever(timelineImagePreviewManager.initialize(any(), any(), any(), any(), any()))
@@ -1802,20 +1798,6 @@ class ImagePreviewViewModelTest {
     }
 
     @Test
-    fun `test that timeline pagination is not used when the feature flag is off`() = runTest {
-        whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
-            .thenReturn(ImagePreviewFetcherSource.TIMELINE)
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(false)
-        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
-        initViewModel()
-
-        advanceUntilIdle()
-
-        assertThat(underTest.state.value.totalImageCount).isNull()
-        verifyNoInteractions(timelineImagePreviewManager)
-    }
-
-    @Test
     fun `test that timeline pagination shows the anchor immediately using the grid total`() =
         runTest {
             val anchorNode = mock<ImageNode>()
@@ -1824,9 +1806,6 @@ class ImagePreviewViewModelTest {
             whenever(savedStateHandle.get<Int>(PARAMS_CURRENT_IMAGE_NODE_INDEX)).thenReturn(3)
             whenever(savedStateHandle.get<Int>(PARAMS_CURRENT_IMAGE_NODE_TOTAL_COUNT)).thenReturn(10)
             whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE)).thenReturn(3L)
-            whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(
-                true
-            )
             whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
             whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
             whenever(
@@ -1860,7 +1839,6 @@ class ImagePreviewViewModelTest {
             .thenReturn(ImagePreviewFetcherSource.TIMELINE)
         whenever(savedStateHandle.get<Int>(PARAMS_CURRENT_IMAGE_NODE_INDEX)).thenReturn(0)
         whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE)).thenReturn(0L)
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(true)
         whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
         whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
         whenever(
@@ -1891,7 +1869,6 @@ class ImagePreviewViewModelTest {
             .thenReturn(ImagePreviewFetcherSource.TIMELINE)
         whenever(savedStateHandle.get<Int>(PARAMS_CURRENT_IMAGE_NODE_INDEX)).thenReturn(0)
         whenever(savedStateHandle.get<Long>(PARAMS_CURRENT_IMAGE_NODE_ID_VALUE)).thenReturn(0L)
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaTimelinePagination)).thenReturn(true)
         whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
         whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
         whenever(
