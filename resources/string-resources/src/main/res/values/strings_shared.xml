@@ -5234,4 +5234,38 @@
     <string name="zip_browser_extract_all_done_title">Extracted “%1$s”</string>
     <!-- Title of the notification shown when extracting a zip file stopped part way. %1$s is the zip file name. -->
     <string name="zip_browser_extract_all_stopped_title">Couldn’t extract “%1$s”</string>
+    <!-- Header of the section on the main Settings screen that lists the settings of the user account, for example Security -->
+    <string name="settings_section_header_account">Account</string>
+    <!-- Header of the section on the main Settings screen that lists the general settings of the app, for example Appearance and the settings of files -->
+    <string name="settings_section_header_general">General</string>
+    <!-- Header of the section on the main Settings screen that lists the help and the information about the app, for example Help and feedback, and About -->
+    <string name="settings_section_header_support">Support</string>
+    <!-- Header of the section on the Security settings screen that lists the settings of the sign-in to the account, for example Change password and Two-factor authentication -->
+    <string name="settings_section_header_sign_in">Sign-in</string>
+    <!-- Header of the section on the Security settings screen that lists the settings that help the user to recover the account, for example the recovery key -->
+    <string name="settings_section_header_recovery">Recovery</string>
+    <!-- Header of the section on the Security settings screen that lists the settings that lock the app, for example Passcode lock -->
+    <string name="settings_section_header_app_lock">App lock</string>
+    <!-- Header of the section on the Security settings screen that lists the cookie settings and the ads personalisation setting -->
+    <string name="settings_section_header_cookies_and_ads">Cookies and ads</string>
+    <!-- Header of the section on the File management settings screen that lists the settings of the earlier versions of a file that are kept in the cloud -->
+    <string name="settings_section_header_file_versions">File versions</string>
+    <!-- Header of the section on the File management settings screen that lists the settings of the lists of files and folders, for example the sorting and view mode -->
+    <string name="settings_section_header_folder_view">Folder view</string>
+    <!-- Header of the section on the File management settings screen that lists the settings of the files that the app cannot open -->
+    <string name="settings_section_header_unsupported_files">Unsupported files</string>
+    <!-- Header of the section on the Advanced settings screen that lists the settings of the storage that the app uses on the device, for example the cache and the offline files -->
+    <string name="settings_section_header_storage">Storage</string>
+    <!-- Header of the section on the Advanced settings screen that lists the settings of downloads, for example the download location on the device -->
+    <string name="settings_section_header_downloads">Downloads</string>
+    <!-- Header of the section on the Advanced settings screen that lists the settings of the use of the mobile network (cellular data) instead of Wi-Fi -->
+    <string name="settings_section_header_mobile_data">Mobile data</string>
+    <!-- Header of the section on the About settings screen that lists the legal documents, for example the privacy policy and the terms of service -->
+    <string name="settings_section_header_legal">Legal</string>
+    <!-- Header of the section on the About settings screen that shows the version of the app and of its libraries -->
+    <string name="settings_section_header_version">Version</string>
+    <!-- Header of the section on the Appearance settings screen that lists the colour theme setting, for example light or dark -->
+    <string name="settings_section_header_theme">Theme</string>
+    <!-- Header of the section on the Appearance settings screen that lists the settings of the Home screen (the screen opened by the Home icon in the bottom navigation bar) and the settings of the bottom navigation bar -->
+    <string name="settings_section_header_home_and_navigation">Home and navigation</string>
 </resources>
