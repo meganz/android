@@ -35,7 +35,9 @@ import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
 import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomMenuOption
+import mega.privacy.android.feature.chat.room.link.ChatLinkContentViewModel
 import mega.privacy.android.feature.chat.room.messages.ChatMessageListViewModel
+import mega.privacy.android.feature.chat.room.participants.ChatRoomParticipantsViewModel
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageList
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageListChat
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageListTexts
@@ -136,7 +138,28 @@ fun ChatRoomEntry(
         }
     val actionsUiState by actionsViewModel.uiState.collectAsStateWithLifecycle()
     val selectionState = rememberChatMessageSelectionState()
-    val rowSource = remember(voiceClipUiState) { ChatRoomMessageRowSource(voiceClipUiState) }
+    val linkContentViewModel = hiltViewModel<ChatLinkContentViewModel>()
+    val linkContentUiState = linkContentViewModel.uiState.collectAsStateWithLifecycle()
+    val participantsViewModel = hiltViewModel<
+            ChatRoomParticipantsViewModel,
+            ChatRoomParticipantsViewModel.Factory,
+            > { factory -> factory.create(chatId) }
+    val participantsUiState = participantsViewModel.uiState.collectAsStateWithLifecycle()
+    val rowSource = remember(
+        voiceClipUiState,
+        linkContentViewModel,
+        linkContentUiState,
+        participantsViewModel,
+        participantsUiState,
+    ) {
+        ChatRoomMessageRowSource(
+            voiceClips = voiceClipUiState,
+            linkContentViewModel = linkContentViewModel,
+            linkContent = linkContentUiState,
+            participantsViewModel = participantsViewModel,
+            participants = participantsUiState,
+        )
+    }
     val pdfViewerNavKeyMapper = remember { ChatPdfViewerNavKeyMapper() }
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
     var callAfterPermission by rememberSaveable { mutableStateOf(CallAfterPermission.AudioCall) }

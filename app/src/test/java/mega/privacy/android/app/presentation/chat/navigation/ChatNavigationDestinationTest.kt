@@ -36,7 +36,11 @@ import mega.privacy.android.feature.chat.room.composer.ChatComposerViewModel
 import mega.privacy.android.feature.chat.room.composer.model.ChatComposerUiState
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
+import mega.privacy.android.feature.chat.room.link.ChatLinkContentViewModel
+import mega.privacy.android.feature.chat.room.link.model.ChatLinkContentUiState
 import mega.privacy.android.feature.chat.room.messages.ChatMessageListViewModel
+import mega.privacy.android.feature.chat.room.participants.ChatRoomParticipantsViewModel
+import mega.privacy.android.feature.chat.room.participants.model.ChatRoomParticipantsUiState
 import mega.privacy.android.feature.chat.room.messages.model.ChatMessageListUiState
 import mega.privacy.android.feature.chat.room.voiceclip.ChatVoiceClipViewModel
 import mega.privacy.android.feature.chat.room.voiceclip.model.ChatVoiceClipUiState
@@ -86,6 +90,12 @@ class ChatNavigationDestinationTest {
     }
     private val chatRoomActionsViewModel = mock<ChatRoomActionsViewModel> {
         on { uiState } doReturn MutableStateFlow(ChatRoomActionsUiState.Loading)
+    }
+    private val chatLinkContentViewModel = mock<ChatLinkContentViewModel> {
+        on { uiState } doReturn MutableStateFlow(ChatLinkContentUiState(persistentMapOf()))
+    }
+    private val chatRoomParticipantsViewModel = mock<ChatRoomParticipantsViewModel> {
+        on { uiState } doReturn MutableStateFlow(ChatRoomParticipantsUiState(persistentMapOf()))
     }
 
     private val underTest: (NavKey) -> NavEntry<NavKey> = entryProvider {
@@ -195,6 +205,8 @@ class ChatNavigationDestinationTest {
                 chatVoiceClipViewModel,
                 chatRoomActionsViewModel,
                 chatComposerViewModel,
+                chatLinkContentViewModel,
+                chatRoomParticipantsViewModel,
             )
             val provider = ViewModelProvider.create(
                 store = store,
@@ -211,6 +223,8 @@ class ChatNavigationDestinationTest {
             provider[ChatVoiceClipViewModel::class]
             provider[ChatRoomActionsViewModel::class]
             provider[ChatComposerViewModel::class]
+            provider[ChatLinkContentViewModel::class]
+            provider[ChatRoomParticipantsViewModel::class]
         }
     }
 
