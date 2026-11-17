@@ -17,6 +17,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.launch
+import mega.privacy.android.core.sharedcomponents.snackbar.isClipboardCopyConfirmationRequired
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.sharelink.session.ShareLinkSession
 import mega.privacy.android.navigation.ExtraConstant.TYPE_TEXT_PLAIN
@@ -110,42 +111,50 @@ fun EntryProviderScope<NavKey>.shareLinkScreen(
                     )
                 },
                 onCopyLink = {
-                    coroutineScope.launch {
-                        snackbarQueue.queueMessage(
-                            resources.getQuantityString(
-                                sharedR.plurals.share_link_copied_snackbar,
-                                1,
+                    if (isClipboardCopyConfirmationRequired()) {
+                        coroutineScope.launch {
+                            snackbarQueue.queueMessage(
+                                resources.getQuantityString(
+                                    sharedR.plurals.share_link_copied_snackbar,
+                                    1,
+                                )
                             )
-                        )
+                        }
                     }
                 },
                 onLinksCopied = {
                     val data = uiState as? ShareLinkUiState.Data ?: return@ShareLinkScreen
-                    coroutineScope.launch {
-                        snackbarQueue.queueMessage(
-                            resources.getQuantityString(
-                                if (data.hasNewLinks) {
-                                    sharedR.plurals.share_link_created_and_copied_snackbar
-                                } else {
-                                    sharedR.plurals.share_link_copied_snackbar
-                                },
-                                data.handles.size,
+                    if (isClipboardCopyConfirmationRequired()) {
+                        coroutineScope.launch {
+                            snackbarQueue.queueMessage(
+                                resources.getQuantityString(
+                                    if (data.hasNewLinks) {
+                                        sharedR.plurals.share_link_created_and_copied_snackbar
+                                    } else {
+                                        sharedR.plurals.share_link_copied_snackbar
+                                    },
+                                    data.handles.size,
+                                )
                             )
-                        )
+                        }
                     }
                 },
                 onCopyKey = {
-                    coroutineScope.launch {
-                        snackbarQueue.queueMessage(
-                            resources.getString(sharedR.string.share_link_key_copied_snackbar)
-                        )
+                    if (isClipboardCopyConfirmationRequired()) {
+                        coroutineScope.launch {
+                            snackbarQueue.queueMessage(
+                                resources.getString(sharedR.string.share_link_key_copied_snackbar)
+                            )
+                        }
                     }
                 },
                 onCopyPassword = {
-                    coroutineScope.launch {
-                        snackbarQueue.queueMessage(
-                            resources.getString(sharedR.string.share_link_password_copied_snackbar)
-                        )
+                    if (isClipboardCopyConfirmationRequired()) {
+                        coroutineScope.launch {
+                            snackbarQueue.queueMessage(
+                                resources.getString(sharedR.string.share_link_password_copied_snackbar)
+                            )
+                        }
                     }
                 },
                 onCopyrightAgreed = viewModel::onCopyrightAgreed,
@@ -188,9 +197,11 @@ fun EntryProviderScope<NavKey>.linkSettingsScreen(
                 clipboard.setClipEntry(
                     ClipData.newPlainText(COPIED_LINK_LABEL, link).toClipEntry()
                 )
-                snackbarQueue.queueMessage(
-                    resources.getString(sharedR.string.share_link_updated_and_copied_snackbar)
-                )
+                if (isClipboardCopyConfirmationRequired()) {
+                    snackbarQueue.queueMessage(
+                        resources.getString(sharedR.string.share_link_updated_and_copied_snackbar)
+                    )
+                }
             }
             navigationHandler.back()
         }
