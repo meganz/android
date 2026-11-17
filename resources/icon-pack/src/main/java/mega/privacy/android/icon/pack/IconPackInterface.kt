@@ -168,6 +168,8 @@ interface IconPackInterface {
                 val Crop: ImageVector
                 val Database: ImageVector
                 val Devices: ImageVector
+                val DeviceRotateCcw: ImageVector
+                val DeviceRotateCw: ImageVector
                 val Download: ImageVector
                 val ArrowRight: ImageVector
                 val Edit: ImageVector
@@ -222,6 +224,7 @@ interface IconPackInterface {
                 val LoaderThrobber: ImageVector
                 val Lock: ImageVector
                 val LockKeyholeCircle: ImageVector
+                val LockOpen: ImageVector
                 val LogOut02: ImageVector
                 val MapPin: ImageVector
                 val Maximize02: ImageVector
@@ -235,6 +238,7 @@ interface IconPackInterface {
                 val Minimize02: ImageVector
                 val MinusCircle: ImageVector
                 val MoreVertical: ImageVector
+                val MoreHorizontalCircle: ImageVector
                 val Move: ImageVector
                 val Pause: ImageVector
                 val Pen1: ImageVector

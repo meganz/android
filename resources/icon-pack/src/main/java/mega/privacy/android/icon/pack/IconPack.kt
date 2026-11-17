@@ -65,6 +65,8 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineCopyrightIm
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineCornerUpRightImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineCropImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineDatabaseImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineDeviceRotateCcwImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineDeviceRotateCwImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineDevicesImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineDownloadImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineEditImageVector
@@ -120,6 +122,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineLoaderGradI
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineLoaderThrobberImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineLockImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineLockKeyholeCircleImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineLockOpenImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineLogOut02ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMapPinImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMaximize02ImageVector
@@ -132,6 +135,7 @@ import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMicImageVec
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMicOffImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMinimize02ImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMinusCircleImageVector
+import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMoreHorizontalCircleImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMoreVerticalImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlineMoveImageVector
 import mega.privacy.android.icon.pack.vectors.createMediumThinOutlinePauseImageVector
@@ -437,6 +441,12 @@ public object IconPack : IconPackInterface {
                 override val Database: ImageVector by
                         lazy { createMediumThinOutlineDatabaseImageVector() }
 
+                override val DeviceRotateCcw: ImageVector by
+                        lazy { createMediumThinOutlineDeviceRotateCcwImageVector() }
+
+                override val DeviceRotateCw: ImageVector by
+                        lazy { createMediumThinOutlineDeviceRotateCwImageVector() }
+
                 override val Devices: ImageVector by
                         lazy { createMediumThinOutlineDevicesImageVector() }
 
@@ -596,6 +606,9 @@ public object IconPack : IconPackInterface {
                 override val LockKeyholeCircle: ImageVector by
                         lazy { createMediumThinOutlineLockKeyholeCircleImageVector() }
 
+                override val LockOpen: ImageVector by
+                        lazy { createMediumThinOutlineLockOpenImageVector() }
+
                 override val LogOut02: ImageVector by
                         lazy { createMediumThinOutlineLogOut02ImageVector() }
 
@@ -629,6 +642,9 @@ public object IconPack : IconPackInterface {
 
                 override val MinusCircle: ImageVector by
                         lazy { createMediumThinOutlineMinusCircleImageVector() }
+
+                override val MoreHorizontalCircle: ImageVector by
+                        lazy { createMediumThinOutlineMoreHorizontalCircleImageVector() }
 
                 override val MoreVertical: ImageVector by
                         lazy { createMediumThinOutlineMoreVerticalImageVector() }
