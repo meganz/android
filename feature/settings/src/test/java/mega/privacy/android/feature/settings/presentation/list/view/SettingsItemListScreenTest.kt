@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.toImmutableList
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.SecuritySettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import org.junit.Rule
 import org.junit.Test
@@ -90,6 +91,7 @@ class SettingsItemListScreenTest {
 
     private class TaggedSettingsItem(override val key: String) : SettingsItem {
         override val preferredOrdinal = 0
+        override val section = SecuritySettingsSection.SignIn
 
         @Composable
         override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {

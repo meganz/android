@@ -8,8 +8,8 @@ import mega.privacy.android.navigation.contract.NavigationHandler
  * A row that a feature contributes to a settings screen.
  *
  * The item owns its row, its state, its analytics event and its navigation. A settings screen
- * only sorts the items by [preferredOrdinal] and renders them, so it does not know which feature
- * contributed an item.
+ * only groups the items by [section], sorts them by [preferredOrdinal] and renders them, so it does
+ * not know which feature contributed an item.
  *
  * A feature binds an item into the set of one settings screen with `@IntoSet` and the qualifier of
  * that screen, for example [SecuritySettings].
@@ -24,6 +24,15 @@ interface SettingsItem {
      * Position of the item on its screen. A screen shows items with a lower value first.
      */
     val preferredOrdinal: Int
+
+    /**
+     * Section of the screen that shows the item.
+     *
+     * The section must belong to the screen that the item is bound to, for example a
+     * [SecuritySettingsSection] for an item bound with [SecuritySettings]. A screen does not show an
+     * item of a section of another screen.
+     */
+    val section: SettingsSection
 
     /**
      * Shows the row of the item.

@@ -7,7 +7,9 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.SecuritySettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
+import mega.privacy.android.navigation.contract.settings.SettingsSection
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
@@ -42,6 +44,7 @@ class SettingsItemListViewModelTest {
     private class FakeSettingsItem(
         override val key: String,
         override val preferredOrdinal: Int,
+        override val section: SettingsSection = SecuritySettingsSection.SignIn,
     ) : SettingsItem {
         @Composable
         override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) = Unit

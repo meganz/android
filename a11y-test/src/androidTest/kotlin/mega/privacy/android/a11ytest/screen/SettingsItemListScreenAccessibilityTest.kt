@@ -10,6 +10,7 @@ import mega.android.core.ui.components.settings.SettingsNavigationItem
 import mega.privacy.android.a11ytest.ThemeReporters
 import mega.privacy.android.feature.settings.presentation.list.view.SettingsItemListScreen
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.SecuritySettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +47,7 @@ class SettingsItemListScreenAccessibilityTest {
 
     private class RowItem(override val key: String) : SettingsItem {
         override val preferredOrdinal = 0
+        override val section = SecuritySettingsSection.SignIn
 
         @Composable
         override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) =

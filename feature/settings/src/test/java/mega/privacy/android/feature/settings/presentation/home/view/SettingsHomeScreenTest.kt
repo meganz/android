@@ -24,6 +24,7 @@ import kotlinx.collections.immutable.toImmutableList
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
@@ -189,6 +190,7 @@ class SettingsHomeScreenTest {
 
     private class TaggedSettingsItem(override val key: String) : SettingsItem {
         override val preferredOrdinal = 0
+        override val section = RootSettingsSection.Features
 
         @Composable
         override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {

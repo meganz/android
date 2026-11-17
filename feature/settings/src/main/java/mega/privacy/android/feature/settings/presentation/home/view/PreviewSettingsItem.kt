@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import mega.android.core.ui.components.settings.SettingsNavigationItem
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.RootSettingsSection
+import mega.privacy.android.navigation.contract.settings.SecuritySettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
+import mega.privacy.android.navigation.contract.settings.SettingsSection
 
 /**
  * [SettingsItem] for previews and screenshot tests, so that the landing screen can be rendered
@@ -13,6 +16,7 @@ import mega.privacy.android.navigation.contract.settings.SettingsItem
 internal class PreviewSettingsItem(
     override val key: String,
     override val preferredOrdinal: Int,
+    override val section: SettingsSection,
 ) : SettingsItem {
 
     @Composable
@@ -47,16 +51,34 @@ internal val previewFeatureItems = listOf(
     "Chat and meetings",
     "Security",
     "Advanced",
-).mapIndexed { index, title -> PreviewSettingsItem(key = title, preferredOrdinal = index) }
+).mapIndexed { index, title ->
+    PreviewSettingsItem(
+        key = title,
+        preferredOrdinal = index,
+        section = RootSettingsSection.Features,
+    )
+}
 
 internal val previewMoreItems = listOf(
     "Help and feedback",
     "About",
-).mapIndexed { index, title -> PreviewSettingsItem(key = title, preferredOrdinal = index) }
+).mapIndexed { index, title ->
+    PreviewSettingsItem(
+        key = title,
+        preferredOrdinal = index,
+        section = RootSettingsSection.Support,
+    )
+}
 
 internal val previewSecurityItems = listOf(
     "Passcode lock",
     "Recovery key",
     "QR code",
     "Two-factor authentication",
-).mapIndexed { index, title -> PreviewSettingsItem(key = title, preferredOrdinal = index) }
+).mapIndexed { index, title ->
+    PreviewSettingsItem(
+        key = title,
+        preferredOrdinal = index,
+        section = SecuritySettingsSection.SignIn,
+    )
+}

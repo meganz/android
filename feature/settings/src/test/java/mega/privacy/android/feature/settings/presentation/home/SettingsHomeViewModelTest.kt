@@ -12,7 +12,9 @@ import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
 import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
+import mega.privacy.android.navigation.contract.settings.SettingsSection
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -161,6 +163,7 @@ class SettingsHomeViewModelTest {
     private class FakeSettingsItem(
         override val key: String,
         override val preferredOrdinal: Int,
+        override val section: SettingsSection = RootSettingsSection.Features,
     ) : SettingsItem {
         @Composable
         override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {

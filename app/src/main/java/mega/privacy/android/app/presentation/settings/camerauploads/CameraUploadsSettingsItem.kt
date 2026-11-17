@@ -9,6 +9,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.settings.RootSettingsOrdinal
+import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.navigation.destination.SettingsCameraUploadsNavKey
 import mega.privacy.android.shared.resources.R as sharedR
@@ -20,6 +21,7 @@ import mega.privacy.mobile.analytics.event.CameraUploadsSettingsItemSelectedEven
 internal object CameraUploadsSettingsItem : SettingsItem {
     override val key = CAMERA_UPLOADS_SETTINGS_ITEM_KEY
     override val preferredOrdinal = RootSettingsOrdinal.CAMERA_UPLOADS
+    override val section = RootSettingsSection.Features
 
     @Composable
     override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {

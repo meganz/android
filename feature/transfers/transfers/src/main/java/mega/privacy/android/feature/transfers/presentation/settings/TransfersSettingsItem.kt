@@ -8,6 +8,7 @@ import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.settings.AdvancedSettingsOrdinal
+import mega.privacy.android.navigation.contract.settings.AdvancedSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.navigation.destination.TransfersSettingsNavKey
 import mega.privacy.android.shared.resources.R as sharedR
@@ -18,6 +19,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 internal object TransfersSettingsItem : SettingsItem {
     override val key = TRANSFERS_SETTINGS_ITEM_KEY
     override val preferredOrdinal = AdvancedSettingsOrdinal.TRANSFERS
+    override val section = AdvancedSettingsSection.TransferConnections
 
     @Composable
     override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {

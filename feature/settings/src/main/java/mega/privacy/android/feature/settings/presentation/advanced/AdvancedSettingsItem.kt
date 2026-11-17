@@ -11,6 +11,7 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.settings.RootSettingsOrdinal
+import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.navigation.destination.AdvancedSettingsNavKey
 import mega.privacy.android.shared.resources.R as sharedR
@@ -22,6 +23,7 @@ import mega.privacy.mobile.analytics.event.AdvancedSettingsItemSelectedEvent
 internal object AdvancedSettingsItem : SettingsItem {
     override val key = ADVANCED_SETTINGS_ITEM_KEY
     override val preferredOrdinal = RootSettingsOrdinal.ADVANCED
+    override val section = RootSettingsSection.General
 
     @Composable
     override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {

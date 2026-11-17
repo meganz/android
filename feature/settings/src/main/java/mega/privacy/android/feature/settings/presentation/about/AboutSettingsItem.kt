@@ -10,6 +10,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.navigation.destination.AboutSettingsNavKey
 import mega.privacy.android.shared.resources.R as sharedR
@@ -24,6 +25,7 @@ import mega.privacy.mobile.analytics.event.AboutSettingsItemSelectedEvent
 internal object AboutSettingsItem : SettingsItem {
     override val key = ABOUT_SETTINGS_ITEM_KEY
     override val preferredOrdinal = 0
+    override val section = RootSettingsSection.Support
 
     @Composable
     override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {

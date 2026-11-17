@@ -8,6 +8,7 @@ import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.settings.AboutSettingsOrdinal
+import mega.privacy.android.navigation.contract.settings.AboutSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.navigation.destination.CookieSettingsNavKey
 import mega.privacy.android.shared.resources.R as sharedR
@@ -18,6 +19,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 internal object CookieSettingsItem : SettingsItem {
     override val key = COOKIE_SETTINGS_ITEM_KEY
     override val preferredOrdinal = AboutSettingsOrdinal.COOKIE_SETTINGS
+    override val section = AboutSettingsSection.Legal
 
     @Composable
     override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) {

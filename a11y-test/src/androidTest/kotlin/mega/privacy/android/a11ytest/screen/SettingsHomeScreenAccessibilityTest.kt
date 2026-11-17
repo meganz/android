@@ -12,6 +12,7 @@ import mega.privacy.android.a11ytest.ThemeReporters
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
 import mega.privacy.android.feature.settings.presentation.home.view.SettingsHomeScreen
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +55,7 @@ class SettingsHomeScreenAccessibilityTest {
 
     private class RowItem(override val key: String) : SettingsItem {
         override val preferredOrdinal = 0
+        override val section = RootSettingsSection.Features
 
         @Composable
         override fun Content(navigationHandler: NavigationHandler, modifier: Modifier) =
