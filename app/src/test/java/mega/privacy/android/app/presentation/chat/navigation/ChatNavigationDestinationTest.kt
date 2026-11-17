@@ -41,6 +41,7 @@ import mega.privacy.android.feature.chat.room.messages.model.ChatMessageListUiSt
 import mega.privacy.android.feature.chat.room.voiceclip.ChatVoiceClipViewModel
 import mega.privacy.android.feature.chat.room.voiceclip.model.ChatVoiceClipUiState
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
 import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
 import mega.privacy.android.navigation.contract.transparent.TransparentMetadata
@@ -69,6 +70,7 @@ class ChatNavigationDestinationTest {
     private val navigationHandler = mock<NavigationHandler> {
         on { monitorResult<Any>(any()) } doReturn emptyFlow()
     }
+    private val transferHandler = mock<TransferHandler>()
     private val chatRoomInfoViewModel = mock<ChatRoomInfoViewModel> {
         on { uiState } doReturn MutableStateFlow(ChatRoomInfoUiState.Loading)
     }
@@ -87,8 +89,14 @@ class ChatNavigationDestinationTest {
     }
 
     private val underTest: (NavKey) -> NavEntry<NavKey> = entryProvider {
-        chatLegacyDestination(navigationHandler = navigationHandler)
-        showChatMessagesDestination(navigationHandler = navigationHandler)
+        chatLegacyDestination(
+            navigationHandler = navigationHandler,
+            transferHandler = transferHandler,
+        )
+        showChatMessagesDestination(
+            navigationHandler = navigationHandler,
+            transferHandler = transferHandler,
+        )
     }
 
     private val chatId = 123L

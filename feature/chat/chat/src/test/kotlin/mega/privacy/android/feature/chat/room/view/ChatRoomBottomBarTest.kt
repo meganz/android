@@ -13,6 +13,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHasClickAction
@@ -37,19 +39,25 @@ import de.palm.composestateevents.triggered
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.analytics.test.AnalyticsTestRule
+import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.feature.chat.components.composer.CHAT_INPUT_TEXT_TOOLBAR_ATTACHMENT_TAG
 import mega.privacy.android.feature.chat.components.composer.CHAT_INPUT_TEXT_TOOLBAR_EXPAND_TAG
 import mega.privacy.android.feature.chat.components.composer.CHAT_INPUT_TEXT_TOOLBAR_SEND_TAG
 import mega.privacy.android.feature.chat.components.composer.CHAT_TEXT_FIELD_TAG
 import mega.privacy.android.feature.chat.components.composer.recorder.VOICE_CLIP_RECORDER_BUTTON_TAG
 import mega.privacy.android.feature.chat.room.composer.model.ChatComposerUiState
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
+import mega.privacy.mobile.analytics.event.ChatConversationAddAttachmentButtonPressedEvent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.robolectric.Shadows.shadowOf
+import java.io.File
 import mega.privacy.android.shared.resources.R as sharedR
 
 @RunWith(AndroidJUnit4::class)
@@ -58,11 +66,17 @@ class ChatRoomBottomBarTest {
     @get:Rule
     var composeRule = createAndroidComposeRule<ComponentActivity>()
 
+    @get:Rule
+    val analyticsRule = AnalyticsTestRule()
+
     private val onSendText = mock<(String) -> Unit>()
     private val onUserTyping = mock<() -> Unit>()
     private val onSaveDraft = mock<(String) -> Unit>()
     private val onTextToApplyEventConsumed = mock<() -> Unit>()
     private val onJoin = mock<() -> Unit>()
+    private val onTransferEvent = mock<(TransferTriggerEvent) -> Unit>()
+    private val onTransferEventConsumed = mock<() -> Unit>()
+    private val onMessageCannotBeEditedEventConsumed = mock<() -> Unit>()
 
     @Test
     fun `test that the composer shows the placeholder with the title when the user can write`() {
@@ -191,6 +205,91 @@ class ChatRoomBottomBarTest {
     }
 
     @Test
+    fun `test that the draft is saved when the composer leaves while the screen is resumed`() {
+        val composerUiState = mutableStateOf(
+            previewChatComposerUiState().copy(textToApplyEvent = triggered("Draft"))
+        )
+        setBottomBarWithLifecycle(composerUiState)
+
+        composeRule.runOnIdle { composerUiState.value = composerUiState.value.copy(canWrite = false) }
+
+        composeRule.onNodeWithTag(CHAT_ROOM_COMPOSER_TAG).assertDoesNotExist()
+        composeRule.runOnIdle { verify(onSaveDraft).invoke("Draft") }
+    }
+
+    @Test
+    fun `test that the draft is saved once when the composer leaves after the screen pauses`() {
+        val composerUiState = mutableStateOf(
+            previewChatComposerUiState().copy(textToApplyEvent = triggered("Draft"))
+        )
+        val lifecycle = setBottomBarWithLifecycle(composerUiState)
+
+        composeRule.runOnIdle { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+        composeRule.runOnIdle { composerUiState.value = composerUiState.value.copy(canWrite = false) }
+
+        composeRule.onNodeWithTag(CHAT_ROOM_COMPOSER_TAG).assertDoesNotExist()
+        composeRule.runOnIdle { verify(onSaveDraft, times(1)).invoke("Draft") }
+    }
+
+    @Test
+    fun `test that the transfer event starts the transfer and is consumed`() {
+        val event = TransferTriggerEvent.StartChatUpload.VoiceClip(CHAT_ID, File("voice.m4a"))
+
+        setBottomBar(composerUiState = previewChatComposerUiState().copy(transferEvent = triggered(event)))
+
+        composeRule.runOnIdle {
+            verify(onTransferEvent).invoke(event)
+            verify(onTransferEventConsumed).invoke()
+        }
+    }
+
+    @Test
+    fun `test that the transfer event starts the transfer when the user cannot write`() {
+        val event = TransferTriggerEvent.StartChatUpload.VoiceClip(CHAT_ID, File("voice.m4a"))
+
+        setBottomBar(
+            composerUiState = previewChatComposerUiState(canWrite = false)
+                .copy(transferEvent = triggered(event))
+        )
+
+        composeRule.runOnIdle {
+            verify(onTransferEvent).invoke(event)
+            verify(onTransferEventConsumed).invoke()
+        }
+    }
+
+    @Test
+    fun `test that a snackbar shows when the message cannot be edited`() {
+        setBottomBarWithSnackbarHost(
+            composerUiState = previewChatComposerUiState().copy(messageCannotBeEditedEvent = triggered)
+        )
+
+        composeRule.onNodeWithText(previewChatRoomBottomBarTexts().messageCannotBeEdited)
+            .assertIsDisplayed()
+        composeRule.runOnIdle { verify(onMessageCannotBeEditedEventConsumed, never()).invoke() }
+    }
+
+    @Test
+    fun `test that the message cannot be edited event is consumed when the snackbar closes`() {
+        setBottomBarWithSnackbarHost(
+            composerUiState = previewChatComposerUiState().copy(messageCannotBeEditedEvent = triggered)
+        )
+
+        composeRule.mainClock.advanceTimeBy(SNACKBAR_MAX_DURATION_MILLIS)
+
+        composeRule.runOnIdle { verify(onMessageCannotBeEditedEventConsumed).invoke() }
+    }
+
+    @Test
+    fun `test that attachment click tracks the attachment button event`() {
+        setBottomBar()
+
+        composeRule.onNodeWithTag(CHAT_INPUT_TEXT_TOOLBAR_ATTACHMENT_TAG).performClick()
+
+        assertThat(analyticsRule.events).contains(ChatConversationAddAttachmentButtonPressedEvent)
+    }
+
+    @Test
     fun `test that the Join button does not show when the user participates in the chat room`() {
         setBottomBar()
 
@@ -271,7 +370,28 @@ class ChatRoomBottomBarTest {
         assertThat(intent.data?.schemeSpecificPart).isEqualTo(composeRule.activity.packageName)
     }
 
-    private fun setBottomBarWithSnackbarHost() {
+    private fun setBottomBarWithLifecycle(
+        composerUiState: State<ChatComposerUiState.Data>,
+    ): LifecycleRegistry {
+        val lifecycleOwner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        composeRule.runOnUiThread { lifecycleOwner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                BottomBar(
+                    infoUiState = previewChatRoomInfoUiState(),
+                    composerUiState = composerUiState.value,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        return lifecycleOwner.lifecycle
+    }
+
+    private fun setBottomBarWithSnackbarHost(
+        composerUiState: ChatComposerUiState = previewChatComposerUiState(),
+    ) {
         shadowOf(composeRule.activity.application).denyPermissions(Manifest.permission.RECORD_AUDIO)
         val snackbarHostState = SnackbarHostState()
         composeRule.setContent {
@@ -279,7 +399,7 @@ class ChatRoomBottomBarTest {
                 Box(modifier = Modifier.fillMaxSize()) {
                     BottomBar(
                         infoUiState = previewChatRoomInfoUiState(),
-                        composerUiState = previewChatComposerUiState(),
+                        composerUiState = composerUiState,
                     )
                     SnackbarHost(
                         hostState = snackbarHostState,
@@ -365,11 +485,16 @@ class ChatRoomBottomBarTest {
                 onVoiceClipEvent = {},
                 onAttachmentClick = {},
                 onJoin = onJoin,
+                onTransferEvent = onTransferEvent,
+                onTransferEventConsumed = onTransferEventConsumed,
+                onMessageCannotBeEditedEventConsumed = onMessageCannotBeEditedEventConsumed,
             )
         }
     }
 
     private companion object {
         const val STATUS_BAR_HEIGHT_PX = 100
+        const val CHAT_ID = 1L
+        const val SNACKBAR_MAX_DURATION_MILLIS = 15_000L
     }
 }

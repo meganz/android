@@ -23,6 +23,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomDialogTexts
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageListTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.destination.ChatNavKey
 import mega.privacy.android.navigation.destination.ShowChatMessagesNavKey
@@ -37,8 +38,12 @@ import mega.privacy.android.navigation.destination.ShowChatMessagesNavKey
  * metadata has been fixed.
  *
  * @param navigationHandler
+ * @param transferHandler Starts the transfers of the chat room.
  */
-fun EntryProviderScope<NavKey>.chatLegacyDestination(navigationHandler: NavigationHandler) {
+fun EntryProviderScope<NavKey>.chatLegacyDestination(
+    navigationHandler: NavigationHandler,
+    transferHandler: TransferHandler,
+) {
     entry<ChatNavKey> { key ->
         FeatureFlagGate(
             feature = ApiFeatures.SingleActivityChatRoom,
@@ -51,6 +56,7 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(navigationHandler: Navigati
             enabled = {
                 ChatRoomEntry(
                     navigationHandler = navigationHandler,
+                    transferHandler = transferHandler,
                     chatId = key.chatId,
                     action = key.action,
                     link = key.link,
@@ -76,8 +82,12 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(navigationHandler: Navigati
  * The entry is not transparent for the same reason as [chatLegacyDestination].
  *
  * @param navigationHandler
+ * @param transferHandler Starts the transfers of the chat room.
  */
-fun EntryProviderScope<NavKey>.showChatMessagesDestination(navigationHandler: NavigationHandler) {
+fun EntryProviderScope<NavKey>.showChatMessagesDestination(
+    navigationHandler: NavigationHandler,
+    transferHandler: TransferHandler,
+) {
     entry<ShowChatMessagesNavKey> { key ->
         FeatureFlagGate(
             feature = ApiFeatures.SingleActivityChatRoom,
@@ -92,6 +102,7 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(navigationHandler: Na
             enabled = {
                 ChatRoomEntry(
                     navigationHandler = navigationHandler,
+                    transferHandler = transferHandler,
                     chatId = key.chatId,
                     action = Constants.ACTION_CHAT_SHOW_MESSAGES,
                     link = null,
@@ -167,6 +178,7 @@ private fun rememberChatRoomBottomBarTexts(): ChatRoomBottomBarTexts {
             voiceClipPermissionDenied = resources.getString(
                 R.string.chat_microphone_permissions_denied_for_voice_clip
             ),
+            messageCannotBeEdited = resources.getString(R.string.error_editing_message),
         )
     }
 }

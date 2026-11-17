@@ -64,6 +64,9 @@ class ChatRoomBottomBarScreenshotTest {
                     onVoiceClipEvent = {},
                     onAttachmentClick = {},
                     onJoin = {},
+                    onTransferEvent = {},
+                    onTransferEventConsumed = {},
+                    onMessageCannotBeEditedEventConsumed = {},
                 )
             }
         }

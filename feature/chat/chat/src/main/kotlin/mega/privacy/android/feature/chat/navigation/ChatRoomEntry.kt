@@ -49,6 +49,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.destination.AddChatParticipantsNavKey
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
@@ -77,6 +78,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * [chatRoomDialogDestinations] and runs the actions that they return.
  *
  * @param navigationHandler Opens the destinations of the chat room.
+ * @param transferHandler Starts the transfers of the chat room, for example the upload of a voice
+ * clip.
  * @param chatId Id of the chat room to open.
  * @param action Legacy intent action the chat room was opened with, if any.
  * @param link Chat link the chat room was opened from, if any.
@@ -93,6 +96,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 @Composable
 fun ChatRoomEntry(
     navigationHandler: NavigationHandler,
+    transferHandler: TransferHandler,
     chatId: Long,
     action: String?,
     link: String?,
@@ -343,12 +347,11 @@ fun ChatRoomEntry(
                 onVoiceClipEvent = composerViewModel::onVoiceClipRecordEvent,
                 // The attachment sheet is not a destination of the chat room yet.
                 onAttachmentClick = {},
-                onJoin = onJoin@{
-                    val state = uiState as? ChatRoomInfoUiState.Data ?: return@onJoin
-                    // A user without a session must log in before joining, and the chat room
-                    // does not support that yet.
-                    if (!state.isAnonymousMode) viewModel.onJoinChat()
-                },
+                onJoin = viewModel::onJoinChat,
+                onTransferEvent = transferHandler::setTransferEvent,
+                onTransferEventConsumed = composerViewModel::onTransferEventConsumed,
+                onMessageCannotBeEditedEventConsumed =
+                    composerViewModel::onMessageCannotBeEditedEventConsumed,
             )
         },
     ) { contentPadding ->

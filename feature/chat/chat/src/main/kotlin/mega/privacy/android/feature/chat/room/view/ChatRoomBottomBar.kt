@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,26 +37,32 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.palm.composestateevents.EventEffect
 import de.palm.composestateevents.consumed
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.SpannedText
 import mega.android.core.ui.components.button.PrimaryFilledButton
 import mega.android.core.ui.components.surface.BoxSurface
 import mega.android.core.ui.components.surface.SurfaceColor
+import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.android.core.ui.model.MegaSpanStyle
 import mega.android.core.ui.model.SpanIndicator
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.sharedcomponents.handler.rememberAppSettingsHandler
+import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.chat.components.composer.ChatInputTextToolbar
 import mega.privacy.android.feature.chat.components.composer.recorder.VoiceClipRecordEvent
 import mega.privacy.android.feature.chat.room.composer.model.ChatComposerUiState
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
+import mega.privacy.mobile.analytics.event.ChatConversationAddAttachmentButtonPressedEvent
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -71,6 +78,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * color.
  * @property voiceClipPermissionDenied Text of the snackbar that shows when the user denies the
  * record audio permission for a voice clip.
+ * @property messageCannotBeEdited Text of the snackbar that shows when a message cannot be edited.
  */
 @Immutable
 data class ChatRoomBottomBarTexts(
@@ -79,6 +87,7 @@ data class ChatRoomBottomBarTexts(
     val usersTyping: (names: String, count: Int) -> String,
     val moreUsersTyping: (names: String) -> String,
     val voiceClipPermissionDenied: String,
+    val messageCannotBeEdited: String,
 )
 
 /**
@@ -96,7 +105,12 @@ data class ChatRoomBottomBarTexts(
  *
  * When the user denies the record audio permission for a voice clip, the bottom bar shows a
  * snackbar in [mega.android.core.ui.components.LocalSnackBarHostState]. The action of the
- * snackbar opens the app settings, so that the user can allow the permission there.
+ * snackbar opens the app settings, so that the user can allow the permission there. The bottom
+ * bar also shows a snackbar there when a message cannot be edited.
+ *
+ * The bottom bar consumes the events of [ChatComposerUiState.Data] also while the composer is
+ * hidden, so that a voice clip that the user finished before the app went to Offline Mode is
+ * still uploaded.
  *
  * @param infoUiState State of the chat room.
  * @param composerUiState State of the message composer.
@@ -104,12 +118,17 @@ data class ChatRoomBottomBarTexts(
  * @param onSendText Sends the text of the text field.
  * @param onUserTyping Called when the user types in the text field.
  * @param onCloseEditing Stops the edit of a message.
- * @param onSaveDraft Saves the text of the text field as the draft, when the screen pauses.
+ * @param onSaveDraft Saves the text of the text field as the draft, when the screen pauses or
+ * when the composer leaves the screen while the screen is resumed.
  * @param onTextToApplyEventConsumed Called after the text of
  * [ChatComposerUiState.Data.textToApplyEvent] is in the text field.
  * @param onVoiceClipEvent Called with each event of the voice clip recorder.
  * @param onAttachmentClick Called when the user taps the attachment button.
  * @param onJoin Joins the chat room that the user previews.
+ * @param onTransferEvent Starts the transfer of [ChatComposerUiState.Data.transferEvent].
+ * @param onTransferEventConsumed Called after the transfer event is passed to [onTransferEvent].
+ * @param onMessageCannotBeEditedEventConsumed Called after the snackbar of
+ * [ChatComposerUiState.Data.messageCannotBeEditedEvent] closes.
  * @param modifier [Modifier]
  * @param textFieldState Text and selection of the text field.
  */
@@ -126,9 +145,25 @@ fun ChatRoomBottomBar(
     onVoiceClipEvent: (VoiceClipRecordEvent) -> Unit,
     onAttachmentClick: () -> Unit,
     onJoin: () -> Unit,
+    onTransferEvent: (TransferTriggerEvent) -> Unit,
+    onTransferEventConsumed: () -> Unit,
+    onMessageCannotBeEditedEventConsumed: () -> Unit,
     modifier: Modifier = Modifier,
     textFieldState: TextFieldState = rememberTextFieldState(),
 ) {
+    if (composerUiState is ChatComposerUiState.Data) {
+        val snackbarHostState = LocalSnackBarHostState.current
+        EventEffect(
+            event = composerUiState.transferEvent,
+            onConsumed = onTransferEventConsumed,
+        ) { event -> onTransferEvent(event) }
+        EventEffect(
+            event = composerUiState.messageCannotBeEditedEvent,
+            onConsumed = onMessageCannotBeEditedEventConsumed,
+        ) {
+            snackbarHostState?.showAutoDurationSnackbar(texts.messageCannotBeEdited)
+        }
+    }
     val statusBars = WindowInsets.statusBars
     Column(
         modifier = modifier
@@ -203,7 +238,7 @@ private fun ChatRoomComposer(
     val appSettingsHandler = rememberAppSettingsHandler(
         message = texts.voiceClipPermissionDenied,
         actionLabel = stringResource(sharedR.string.general_allow_button),
-        Manifest.permission.RECORD_AUDIO,
+        permissions = arrayOf(Manifest.permission.RECORD_AUDIO),
         onPermissionsGranted = {},
     )
     // An input transformation runs only for the input of the user, and not for the text that the
@@ -223,8 +258,23 @@ private fun ChatRoomComposer(
             keyboardController?.show()
         }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-        onSaveDraft(textFieldState.text.toString())
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnSaveDraft by rememberUpdatedState(onSaveDraft)
+    DisposableEffect(lifecycleOwner, textFieldState) {
+        val saveDraft = { currentOnSaveDraft(textFieldState.text.toString()) }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) saveDraft()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            // The composer also leaves while the screen is resumed, for example when canWrite
+            // becomes false in Offline Mode. When the screen is not resumed, ON_PAUSE has
+            // already saved the draft, so it is not saved again.
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                saveDraft()
+            }
+        }
     }
     LaunchedEffect(isTextFieldPressed) {
         if (isTextFieldPressed) showEmojiPicker = false
@@ -242,6 +292,7 @@ private fun ChatRoomComposer(
         },
         showEmojiPicker = showEmojiPicker,
         onAttachmentClick = {
+            Analytics.tracker.trackEvent(ChatConversationAddAttachmentButtonPressedEvent)
             showEmojiPicker = false
             focusManager.clearFocus()
             onAttachmentClick()
@@ -310,6 +361,9 @@ private fun ChatRoomBottomBarComposerPreview() {
                 onVoiceClipEvent = {},
                 onAttachmentClick = {},
                 onJoin = {},
+                onTransferEvent = {},
+                onTransferEventConsumed = {},
+                onMessageCannotBeEditedEventConsumed = {},
             )
         }
     }
@@ -323,6 +377,7 @@ internal fun previewChatRoomBottomBarTexts() = ChatRoomBottomBarTexts(
     },
     moreUsersTyping = { names -> "$names [A]and more are typing…[/A]" },
     voiceClipPermissionDenied = "You denied MEGA access to your microphone.",
+    messageCannotBeEdited = "This message cannot be edited",
 )
 
 internal fun previewChatComposerUiState(

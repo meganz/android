@@ -885,6 +885,26 @@ class ChatRoomInfoViewModelTest {
     }
 
     @Test
+    fun `test that onJoinChat does not join the chat room when the user has no session`() =
+        runTest {
+            whenever { isAnonymousModeUseCase() } doReturn true
+
+            createViewModel().onJoinChat()
+
+            verifyNoInteractions(joinPublicChatUseCase)
+        }
+
+    @Test
+    fun `test that onJoinChat joins the chat room when the anonymous mode check fails`() =
+        runTest {
+            whenever { isAnonymousModeUseCase() } doThrow RuntimeException()
+
+            createViewModel().onJoinChat()
+
+            verify(joinPublicChatUseCase).invoke(CHAT_ID)
+        }
+
+    @Test
     fun `test that onMute emits the mute result when the chat room is muted`() = runTest {
         stubChatRoom(chatRoom())
         val underTest = createViewModel()

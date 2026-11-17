@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -670,10 +671,12 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     }
 
     /**
-     * Joins the chat room that is previewed from a chat link.
+     * Joins the chat room that is previewed from a chat link. A user without a session does not
+     * join, because that user must log in first, and the chat room does not support the log in yet.
      */
     fun onJoinChat() {
         viewModelScope.launch {
+            if (isAnonymousMode().first()) return@launch
             runCatchingCancellable { joinPublicChatUseCase(chatId) }
                 .onFailure { Timber.e(it, "Failed to join the chat room") }
         }
