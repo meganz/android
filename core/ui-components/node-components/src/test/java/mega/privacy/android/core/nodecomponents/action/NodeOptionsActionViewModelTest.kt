@@ -22,6 +22,7 @@ import mega.android.core.ui.model.LocalizedText
 import mega.android.core.ui.model.menu.MenuActionWithIcon
 import mega.privacy.android.core.nodecomponents.action.clickhandler.MultiNodeAction
 import mega.privacy.android.core.nodecomponents.action.clickhandler.SingleNodeAction
+import mega.privacy.android.core.nodecomponents.action.eventhandler.NodeMenuActionSource
 import mega.privacy.android.core.nodecomponents.action.eventhandler.NodeOptionsActionEventSender
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
 import mega.privacy.android.core.nodecomponents.mapper.NodeDestinationMapper
@@ -1473,6 +1474,49 @@ class NodeOptionsActionViewModelTest {
             viewModel.handleMultipleNodesAction(mockAction) { }
         }
     }
+
+    @Test
+    fun `test that handleSingleNodeAction does not send an event when a handler is found`() =
+        runTest {
+            initViewModel(NodeSourceType.CLOUD_DRIVE)
+            val mockAction = mock<CopyMenuAction>()
+            whenever(mockSingleNodeActionHandler.canHandle(mockAction)).thenReturn(true)
+
+            viewModel.handleSingleNodeAction(mockAction) { }
+
+            verifyNoInteractions(nodeOptionsActionEventSender)
+        }
+
+    @Test
+    fun `test that handleMultipleNodesAction sends the event with SelectionToolbar when a handler is found`() =
+        runTest {
+            initViewModel(NodeSourceType.CLOUD_DRIVE)
+            val mockAction = mock<CopyMenuAction>()
+            whenever(mockMultiNodeActionHandler.canHandle(mockAction)).thenReturn(true)
+
+            viewModel.handleMultipleNodesAction(mockAction) { }
+
+            verify(nodeOptionsActionEventSender).invoke(
+                mockAction,
+                NodeSourceType.CLOUD_DRIVE,
+                NodeMenuActionSource.SelectionToolbar
+            )
+        }
+
+    @Test
+    fun `test that trackBottomSheetAction sends the event with BottomSheet when it is called`() =
+        runTest {
+            initViewModel(NodeSourceType.CLOUD_DRIVE)
+            val mockAction = mock<CopyMenuAction>()
+
+            viewModel.trackBottomSheetAction(mockAction)
+
+            verify(nodeOptionsActionEventSender).invoke(
+                mockAction,
+                NodeSourceType.CLOUD_DRIVE,
+                NodeMenuActionSource.BottomSheet
+            )
+        }
 
     @Test
     fun `test handleSingleNodeAction with multiple handlers finds correct handler`() = runTest {

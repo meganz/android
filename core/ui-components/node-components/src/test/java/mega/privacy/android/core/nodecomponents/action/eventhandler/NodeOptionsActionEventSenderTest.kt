@@ -6,13 +6,14 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.CopyMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.MoveMenuAction
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.mobile.analytics.event.CloudDriveCopyMenuItemEvent
-import mega.privacy.mobile.analytics.event.CloudDriveMoveMenuItemEvent
+import mega.privacy.mobile.analytics.event.CloudDriveSelectionMoveMenuToolbarEvent
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -32,69 +33,67 @@ class NodeOptionsActionEventSenderTest {
         underTest = NodeOptionsActionEventSender(nodeOptionsActionEventMapper)
     }
 
-    @Test
-    fun `test that invoke calls mapper and tracks event when event is returned`() {
-        val action = mock<CopyMenuAction>()
-        val nodeSourceType = NodeSourceType.CLOUD_DRIVE
-        val expectedEvent = CloudDriveCopyMenuItemEvent
-        whenever(nodeOptionsActionEventMapper(action, nodeSourceType)).thenReturn(expectedEvent)
-
-        underTest(action, nodeSourceType)
-
-        verify(nodeOptionsActionEventMapper).invoke(action, nodeSourceType)
-        assertThat(analyticsExtension.events).contains(expectedEvent)
+    @AfterEach
+    fun resetMocks() {
+        reset(nodeOptionsActionEventMapper)
     }
 
     @Test
-    fun `test that invoke calls mapper and tracks event for MoveMenuAction`() {
-        val action = mock<MoveMenuAction>()
-        val nodeSourceType = NodeSourceType.CLOUD_DRIVE
-        val expectedEvent = CloudDriveMoveMenuItemEvent
-        whenever(nodeOptionsActionEventMapper(action, nodeSourceType)).thenReturn(expectedEvent)
+    fun `test that invoke tracks the mapped event when the mapper returns an event`() {
+        val action = mock<CopyMenuAction>()
+        whenever(
+            nodeOptionsActionEventMapper(
+                action,
+                NodeSourceType.CLOUD_DRIVE,
+                NodeMenuActionSource.BottomSheet
+            )
+        ).thenReturn(CloudDriveCopyMenuItemEvent)
 
-        underTest(action, nodeSourceType)
+        underTest(action, NodeSourceType.CLOUD_DRIVE, NodeMenuActionSource.BottomSheet)
 
-        verify(nodeOptionsActionEventMapper).invoke(action, nodeSourceType)
-        assertThat(analyticsExtension.events).contains(expectedEvent)
+        assertThat(analyticsExtension.events).containsExactly(CloudDriveCopyMenuItemEvent)
     }
 
     @Test
-    fun `test that invoke does not track event when mapper returns null`() {
+    fun `test that invoke does not track an event when the mapper returns null`() {
         val action = mock<CopyMenuAction>()
-        val nodeSourceType = NodeSourceType.HOME
-        whenever(nodeOptionsActionEventMapper(action, nodeSourceType)).thenReturn(null)
+        whenever(
+            nodeOptionsActionEventMapper(
+                action,
+                NodeSourceType.HOME,
+                NodeMenuActionSource.BottomSheet
+            )
+        ).thenReturn(null)
 
-        underTest(action, nodeSourceType)
+        underTest(action, NodeSourceType.HOME, NodeMenuActionSource.BottomSheet)
 
-        verify(nodeOptionsActionEventMapper).invoke(action, nodeSourceType)
         assertThat(analyticsExtension.events).isEmpty()
     }
 
     @Test
-    fun `test that invoke does not track event when mapper returns null for null source type`() {
-        val action = mock<CopyMenuAction>()
-        whenever(nodeOptionsActionEventMapper(action, null)).thenReturn(null)
+    fun `test that invoke tracks each event in order when it is called more than once`() {
+        val copyAction = mock<CopyMenuAction>()
+        val moveAction = mock<MoveMenuAction>()
+        whenever(
+            nodeOptionsActionEventMapper(
+                copyAction,
+                NodeSourceType.CLOUD_DRIVE,
+                NodeMenuActionSource.BottomSheet
+            )
+        ).thenReturn(CloudDriveCopyMenuItemEvent)
+        whenever(
+            nodeOptionsActionEventMapper(
+                moveAction,
+                NodeSourceType.CLOUD_DRIVE,
+                NodeMenuActionSource.SelectionToolbar
+            )
+        ).thenReturn(CloudDriveSelectionMoveMenuToolbarEvent)
 
-        underTest(action, null)
+        underTest(copyAction, NodeSourceType.CLOUD_DRIVE, NodeMenuActionSource.BottomSheet)
+        underTest(moveAction, NodeSourceType.CLOUD_DRIVE, NodeMenuActionSource.SelectionToolbar)
 
-        verify(nodeOptionsActionEventMapper).invoke(action, null)
-        assertThat(analyticsExtension.events).isEmpty()
-    }
-
-    @Test
-    fun `test that multiple events are tracked correctly`() {
-        val action1 = mock<CopyMenuAction>()
-        val action2 = mock<MoveMenuAction>()
-        val nodeSourceType = NodeSourceType.CLOUD_DRIVE
-        val event1 = CloudDriveCopyMenuItemEvent
-        val event2 = CloudDriveMoveMenuItemEvent
-
-        whenever(nodeOptionsActionEventMapper(action1, nodeSourceType)).thenReturn(event1)
-        whenever(nodeOptionsActionEventMapper(action2, nodeSourceType)).thenReturn(event2)
-
-        underTest(action1, nodeSourceType)
-        underTest(action2, nodeSourceType)
-
-        assertThat(analyticsExtension.events).containsExactly(event1, event2)
+        assertThat(analyticsExtension.events)
+            .containsExactly(CloudDriveCopyMenuItemEvent, CloudDriveSelectionMoveMenuToolbarEvent)
+            .inOrder()
     }
 }

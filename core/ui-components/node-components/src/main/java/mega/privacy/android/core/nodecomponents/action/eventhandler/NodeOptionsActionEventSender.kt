@@ -8,8 +8,12 @@ import javax.inject.Inject
 class NodeOptionsActionEventSender @Inject constructor(
     private val nodeOptionsActionEventMapper: NodeOptionsActionEventMapper,
 ) {
-    operator fun invoke(menuAction: MenuAction, nodeSourceType: NodeSourceType?) {
-        val event = nodeOptionsActionEventMapper(menuAction, nodeSourceType) ?: return
+    operator fun invoke(
+        menuAction: MenuAction,
+        nodeSourceType: NodeSourceType?,
+        source: NodeMenuActionSource,
+    ) {
+        val event = nodeOptionsActionEventMapper(menuAction, nodeSourceType, source) ?: return
         Analytics.tracker.trackEvent(event)
     }
 }

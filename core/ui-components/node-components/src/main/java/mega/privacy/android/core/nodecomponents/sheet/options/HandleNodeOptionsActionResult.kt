@@ -202,6 +202,7 @@ fun HandleNodeOptionsActionResult(
                 val result = navigationHandler
                     .takeResult<NodeOptionsBottomSheetResult>(resultKey)
                     ?: return@collect
+                nodeOptionsActionViewModel.trackBottomSheetAction(result.action)
                 nodeActionHandler(result.action, result.node)
                 onNavResultConsumed?.invoke(result)
             }

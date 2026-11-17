@@ -27,6 +27,7 @@ import mega.android.core.ui.model.LocalizedText
 import mega.android.core.ui.model.menu.MenuAction
 import mega.privacy.android.core.nodecomponents.action.clickhandler.MultiNodeAction
 import mega.privacy.android.core.nodecomponents.action.clickhandler.SingleNodeAction
+import mega.privacy.android.core.nodecomponents.action.eventhandler.NodeMenuActionSource
 import mega.privacy.android.core.nodecomponents.action.eventhandler.NodeOptionsActionEventSender
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
 import mega.privacy.android.core.nodecomponents.mapper.NodeDestinationMapper
@@ -1149,7 +1150,6 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
     ) {
         val handler = singleNodeActionHandlers.find { it.canHandle(action) }
         if (handler != null) {
-            nodeOptionsActionEventSender(action, nodeSourceType)
             block(handler)
         } else {
             throw IllegalArgumentException("Action $action does not have a handler.")
@@ -1169,11 +1169,29 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
     ) {
         val handler = multipleNodesActionHandlers.find { it.canHandle(action) }
         if (handler != null) {
-            nodeOptionsActionEventSender(action, nodeSourceType)
+            nodeOptionsActionEventSender(
+                action,
+                nodeSourceType,
+                NodeMenuActionSource.SelectionToolbar
+            )
             block(handler)
         } else {
             throw IllegalArgumentException("Action $action does not have a handler.")
         }
+    }
+
+    /**
+     * Send the analytics event for an action that the user tapped in the node options bottom
+     * sheet.
+     *
+     * [handleSingleNodeAction] does not send events, because screen toolbars (for example the PDF
+     * viewer and the media players) also use it, and their taps must not be counted as bottom
+     * sheet taps.
+     *
+     * @param action The menu action that the user tapped
+     */
+    fun trackBottomSheetAction(action: MenuAction) {
+        nodeOptionsActionEventSender(action, nodeSourceType, NodeMenuActionSource.BottomSheet)
     }
 
     fun handleRenameNodeRequest(nodeId: NodeId) {

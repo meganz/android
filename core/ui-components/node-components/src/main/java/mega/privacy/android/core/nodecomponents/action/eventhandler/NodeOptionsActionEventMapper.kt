@@ -9,9 +9,13 @@ import javax.inject.Inject
 class NodeOptionsActionEventMapper @Inject constructor(
     private val cloudDriveActionEventMapper: CloudDriveActionEventMapper,
 ) {
-    operator fun invoke(menuAction: MenuAction, nodeSourceType: NodeSourceType?): EventIdentifier? {
+    operator fun invoke(
+        menuAction: MenuAction,
+        nodeSourceType: NodeSourceType?,
+        source: NodeMenuActionSource,
+    ): EventIdentifier? {
         return when (nodeSourceType) {
-            NodeSourceType.CLOUD_DRIVE -> cloudDriveActionEventMapper(menuAction)
+            NodeSourceType.CLOUD_DRIVE -> cloudDriveActionEventMapper(menuAction, source)
             else -> null
         }
     }
