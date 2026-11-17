@@ -400,14 +400,14 @@ class ZipArchiveRepositoryImplExtractionTest {
      * 128 does, so the search ends quickly.
      */
     private fun passwordPassingTheHeaderCheck(archive: File): CharArray {
-        val facade = ZipArchiveFacade()
-        val header = facade.getFileHeaders(archive.absolutePath).single()
+        val reader = ZipArchiveFacade().openArchive(archive.absolutePath)
+        val header = reader.fileHeaders.single()
         return generateSequence(0) { it + 1 }
             .take(10_000)
             .map { "wrong$it".toCharArray() }
             .first { candidate ->
                 runCatching {
-                    facade.getInputStream(archive.absolutePath, header, candidate)
+                    reader.getInputStream(header, candidate)
                         .use { it.read(ByteArray(32)) }
                 }.isSuccess
             }

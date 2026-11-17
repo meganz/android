@@ -28,11 +28,12 @@ internal class ZipDestinationWriter @Inject constructor(
     /**
      * @param path the folder's path relative to the destination, with the names the provider gave
      * the folders, because a provider renames a folder whose name a file already has
+     * @param takenNames the names in the folder in lower case, see [freeName]
      */
     private class DocumentFolder(
         val document: DocumentFile,
         val path: List<String>,
-        val names: MutableSet<String>,
+        val takenNames: MutableSet<String>,
     )
 
     /**
@@ -76,11 +77,12 @@ internal class ZipDestinationWriter @Inject constructor(
             val existing = if (destination.startsWith(CONTENT_SCHEME)) {
                 // A new batch starts here, and the tree may have changed since the last one.
                 mutex.withLock { documentFolders.clear() }
-                zipDestinationGateway.listChildNames(rootDocument(destination)).toSet()
+                zipDestinationGateway.listChildNames(rootDocument(destination))
             } else {
-                folderOf(destination).list()?.toSet().orEmpty()
+                folderOf(destination).list()?.toList().orEmpty()
             }
-            freeName(name, existing, keepExtension = false)
+            val takenNames = existing.mapTo(mutableSetOf()) { it.lowercase() }
+            freeName(name, keepExtension = false) { it.lowercase() in takenNames }
         }
 
     private fun copyToFolder(source: File, root: File, folders: List<String>, name: String): String {
@@ -88,7 +90,9 @@ internal class ZipDestinationWriter @Inject constructor(
         if (!folder.isDirectory && !folder.mkdirs()) {
             throw IOException("Could not create ${folder.name}")
         }
-        val freeName = freeName(name, folder.list()?.toSet().orEmpty(), keepExtension = true)
+        // Listing the folder for every file would take time in proportion to the files already
+        // written into it.
+        val freeName = freeName(name, keepExtension = true) { File(folder, it).exists() }
         source.copyTo(File(folder, freeName))
         return (folders + freeName).joinToString("/")
     }
@@ -104,7 +108,7 @@ internal class ZipDestinationWriter @Inject constructor(
             documentFoldersDestination = destination
         }
         val folder = documentFolder(destination, folders)
-        val freeName = freeName(name, folder.names, keepExtension = true)
+        val freeName = freeName(name, keepExtension = true) { it.lowercase() in folder.takenNames }
         val document = documentToCreate(freeName, zipDestinationGateway::getMimeTypeFromExtension)
         val target = zipDestinationGateway.createDocument(
             folder = folder.document,
@@ -116,7 +120,7 @@ internal class ZipDestinationWriter @Inject constructor(
         }
         zipDestinationGateway.write(source, target)
         val writtenName = target.name ?: freeName
-        folder.names += writtenName
+        folder.takenNames += writtenName.lowercase()
         return (folder.path + writtenName).joinToString("/")
     }
 
@@ -133,7 +137,7 @@ internal class ZipDestinationWriter @Inject constructor(
                     ?: zipDestinationGateway.createFolder(parent.document, segment)
                     ?: throw IOException("Could not create $segment")
                 val folderName = document.name ?: segment
-                parent.names += folderName
+                parent.takenNames += folderName.lowercase()
                 val path = parent.path + folderName
                 if (existing != null) {
                     document.asFolder(path)
@@ -150,7 +154,12 @@ internal class ZipDestinationWriter @Inject constructor(
             ?: throw FileNotFoundException("Destination doesn't exist")
 
     private fun DocumentFile.asFolder(path: List<String>) =
-        DocumentFolder(this, path, zipDestinationGateway.listChildNames(this).toMutableSet())
+        DocumentFolder(
+            document = this,
+            path = path,
+            takenNames = zipDestinationGateway.listChildNames(this)
+                .mapTo(mutableSetOf()) { it.lowercase() },
+        )
 
     private fun folderOf(destination: String): File =
         if (destination.startsWith(FILE_SCHEME)) {
@@ -161,17 +170,22 @@ internal class ZipDestinationWriter @Inject constructor(
 
     /**
      * Shared storage and most document providers ignore case, so "Cat.jpg" takes "cat.jpg" too.
+     * A document tree is checked against its names in lower case, and a plain folder with
+     * [File.exists], which follows the case rule of the storage.
      */
-    private fun freeName(name: String, taken: Set<String>, keepExtension: Boolean): String {
-        val takenNames = taken.mapTo(mutableSetOf()) { it.lowercase() }
-        if (name.lowercase() !in takenNames) return name
+    private fun freeName(
+        name: String,
+        keepExtension: Boolean,
+        isTaken: (String) -> Boolean,
+    ): String {
+        if (!isTaken(name)) return name
         val extension = if (keepExtension) name.substringAfterLast('.', "") else ""
         val base = if (extension.isEmpty()) name else name.substringBeforeLast('.')
         return generateSequence(1) { it + 1 }
             .map { number ->
                 if (extension.isEmpty()) "$base ($number)" else "$base ($number).$extension"
             }
-            .first { it.lowercase() !in takenNames }
+            .first { !isTaken(it) }
     }
 
     private companion object {

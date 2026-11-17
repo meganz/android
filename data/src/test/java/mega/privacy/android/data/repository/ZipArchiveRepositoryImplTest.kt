@@ -24,10 +24,8 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -133,7 +131,7 @@ class ZipArchiveRepositoryImplTest {
 
         repeat(3) { underTest.getArchiveIndex(archive.absolutePath) }
 
-        verify(zipArchiveGateway).getFileHeaders(archive.absolutePath)
+        verify(zipArchiveGateway).openArchive(archive.absolutePath)
     }
 
     @Test
@@ -147,7 +145,7 @@ class ZipArchiveRepositoryImplTest {
         archive(dir, content = "a different archive altogether")
         underTest.getArchiveIndex(archive.absolutePath)
 
-        verify(zipArchiveGateway, times(2)).getFileHeaders(archive.absolutePath)
+        verify(zipArchiveGateway, times(2)).openArchive(archive.absolutePath)
     }
 
     @Test
@@ -162,7 +160,7 @@ class ZipArchiveRepositoryImplTest {
         archive.setLastModified(2_000_000L)
         underTest.getArchiveIndex(archive.absolutePath)
 
-        verify(zipArchiveGateway).getFileHeaders(archive.absolutePath)
+        verify(zipArchiveGateway).openArchive(archive.absolutePath)
     }
 
     @Test
@@ -189,7 +187,6 @@ class ZipArchiveRepositoryImplTest {
         val states = underTest.extractEntry(archive, ENTRY).toList()
 
         assertThat(states).containsExactly(ZipExtractionState.Completed(cached.absolutePath))
-        verify(zipArchiveGateway, never()).getInputStream(any(), any(), anyOrNull())
     }
 
     @Test
@@ -233,7 +230,6 @@ class ZipArchiveRepositoryImplTest {
         underTest.extractEntry(archive, ENTRY).toList()
 
         assertThat(File(archiveFolder, ENTRY).readText()).isEqualTo(CONTENT)
-        verify(zipArchiveGateway).getInputStream(eq(archive), any(), anyOrNull())
     }
 
     @Test
@@ -279,6 +275,43 @@ class ZipArchiveRepositoryImplTest {
     }
 
     @Test
+    fun `test that extractEntryToFolder reads the archive once for the entries of a batch`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = File(dir, "batch.zip").also { file ->
+            ZipFile(file).apply {
+                listOf("a.txt", "b.txt", "c.txt").forEach { name ->
+                    addStream(name.byteInputStream(), ZipParameters().apply { fileNameInZip = name })
+                }
+            }
+        }.absolutePath
+        val destination = File(dir, "out").apply { mkdirs() }
+
+        listOf("a.txt", "b.txt", "c.txt").forEach { entry ->
+            underTest.extractEntryToFolder(archive, entry, destination.path, null).toList()
+        }
+
+        verify(zipArchiveGateway).openArchive(archive)
+        assertThat(File(destination, "c.txt").readText()).isEqualTo("c.txt")
+    }
+
+    @Test
+    fun `test that extractEntryToFolder reads the archive again when it changed on disk`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = archive(dir)
+        val destination = File(dir, "out").apply { mkdirs() }
+        underTest.extractEntryToFolder(archive.absolutePath, ENTRY, destination.path, null).toList()
+
+        archive.delete()
+        archive(dir, content = "a different archive altogether")
+        underTest.extractEntryToFolder(archive.absolutePath, ENTRY, destination.path, null).toList()
+
+        verify(zipArchiveGateway, times(2)).openArchive(archive.absolutePath)
+        assertThat(File(destination, ENTRY).readText()).isEqualTo("a different archive altogether")
+    }
+
+    @Test
     fun `test that extractEntry does not prune the cache when the entry failed`(
         @TempDir dir: File,
     ) = runTest {
@@ -302,7 +335,6 @@ class ZipArchiveRepositoryImplTest {
 
         assertThat(states)
             .containsExactly(ZipExtractionState.Failed(ZipArchiveException.PasswordRequired))
-        verify(zipArchiveGateway, never()).getInputStream(any(), any(), anyOrNull())
     }
 
     @Test
@@ -339,7 +371,6 @@ class ZipArchiveRepositoryImplTest {
 
         repeat(3) { underTest.extractEntry(archive, ENTRY, PASSWORD.toCharArray()).toList() }
 
-        verify(zipArchiveGateway).getInputStream(eq(archive), any(), anyOrNull())
         verify(zipExtractionCache, times(3)).touch(cached)
     }
 

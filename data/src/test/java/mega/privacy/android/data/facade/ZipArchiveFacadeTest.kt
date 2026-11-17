@@ -18,29 +18,29 @@ class ZipArchiveFacadeTest {
     private val underTest = ZipArchiveFacade()
 
     @Test
-    fun `test that getFileHeaders returns the entries in archive order`(@TempDir dir: File) {
+    fun `test that openArchive returns the entries in archive order`(@TempDir dir: File) {
         val archive = archiveOf(dir, "b.txt" to "BB", "one/a.txt" to "A")
 
-        val actual = underTest.getFileHeaders(archive.absolutePath)
+        val actual = underTest.openArchive(archive.absolutePath).fileHeaders
 
         assertThat(actual.map { it.fileName }).containsExactly("b.txt", "one/a.txt").inOrder()
         assertThat(actual.first().uncompressedSize).isEqualTo(2L)
     }
 
     @Test
-    fun `test that getFileHeaders throws ZipException when the file is not an archive`(
+    fun `test that openArchive throws ZipException when the file is not an archive`(
         @TempDir dir: File,
     ) {
         val notAnArchive = File(dir, "a.zip").apply { writeText("plain text") }
 
-        assertThrows<ZipException> { underTest.getFileHeaders(notAnArchive.absolutePath) }
+        assertThrows<ZipException> { underTest.openArchive(notAnArchive.absolutePath) }
     }
 
     @Test
-    fun `test that getFileHeaders throws ZipException when the archive does not exist`(
+    fun `test that openArchive throws ZipException when the archive does not exist`(
         @TempDir dir: File,
     ) {
-        assertThrows<ZipException> { underTest.getFileHeaders(File(dir, "gone.zip").absolutePath) }
+        assertThrows<ZipException> { underTest.openArchive(File(dir, "gone.zip").absolutePath) }
     }
 
     @Test
@@ -55,7 +55,7 @@ class ZipArchiveFacadeTest {
                 addStream("x".byteInputStream(), parametersFor("测试文件.txt"))
             }
         }
-        val header = underTest.getFileHeaders(archive.absolutePath).single()
+        val header = underTest.openArchive(archive.absolutePath).fileHeaders.single()
 
         val actual = underTest.getRawFileName(header)
 
@@ -68,7 +68,7 @@ class ZipArchiveFacadeTest {
         @TempDir dir: File,
     ) {
         val archive = archiveOf(dir, "中文/文件.txt" to "x")
-        val header = underTest.getFileHeaders(archive.absolutePath).single()
+        val header = underTest.openArchive(archive.absolutePath).fileHeaders.single()
 
         val actual = underTest.getRawFileName(header)
 
@@ -79,9 +79,9 @@ class ZipArchiveFacadeTest {
     @Test
     fun `test that getInputStream reads the content of one entry`(@TempDir dir: File) {
         val archive = archiveOf(dir, "a.txt" to "first", "b.txt" to "second")
-        val header = underTest.getFileHeaders(archive.absolutePath).last()
+        val reader = underTest.openArchive(archive.absolutePath)
 
-        val actual = underTest.getInputStream(archive.absolutePath, header, null)
+        val actual = reader.getInputStream(reader.fileHeaders.last(), null)
             .use { it.readBytes().decodeToString() }
 
         assertThat(actual).isEqualTo("second")
@@ -92,9 +92,10 @@ class ZipArchiveFacadeTest {
         @TempDir dir: File,
     ) {
         val archive = encryptedArchiveOf(dir, "secret")
-        val header = underTest.getFileHeaders(archive.absolutePath).single()
+        val reader = underTest.openArchive(archive.absolutePath)
+        val header = reader.fileHeaders.single()
 
-        val actual = underTest.getInputStream(archive.absolutePath, header, PASSWORD)
+        val actual = reader.getInputStream(header, PASSWORD)
             .use { it.readBytes().decodeToString() }
 
         assertThat(header.isEncrypted).isTrue()
@@ -106,12 +107,27 @@ class ZipArchiveFacadeTest {
         @TempDir dir: File,
     ) {
         val archive = encryptedArchiveOf(dir, "secret")
-        val header = underTest.getFileHeaders(archive.absolutePath).single()
+        val reader = underTest.openArchive(archive.absolutePath)
 
         assertThrows<ZipException> {
-            underTest.getInputStream(archive.absolutePath, header, "wrong".toCharArray())
+            reader.getInputStream(reader.fileHeaders.single(), "wrong".toCharArray())
                 .use { it.readBytes() }
         }
+    }
+
+    @Test
+    fun `test that getInputStream reads every entry of an archive with more entries than one ZipFile serves`(
+        @TempDir dir: File,
+    ) {
+        val entries = (0 until 600).map { "file$it.txt" to "content $it" }.toTypedArray()
+        val archive = archiveOf(dir, *entries)
+        val reader = underTest.openArchive(archive.absolutePath)
+
+        val actual = reader.fileHeaders.map { header ->
+            reader.getInputStream(header, null).use { it.readBytes().decodeToString() }
+        }
+
+        assertThat(actual).isEqualTo(entries.map { it.second })
     }
 
     private fun archiveOf(dir: File, vararg entries: Pair<String, String>) =

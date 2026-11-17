@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.data.gateway.ZipArchiveGateway
+import mega.privacy.android.data.gateway.ZipArchiveReader
 import mega.privacy.android.data.gateway.zipremote.DiskFullException
 import mega.privacy.android.data.gateway.zipremote.RemoteZipArchiveStore
 import mega.privacy.android.data.mapper.zipbrowser.ZipArchiveIndexMapper
@@ -68,6 +69,25 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
     private val unlockedWith = ConcurrentHashMap<String, String>()
 
     private val localHeaderOffsets = ConcurrentHashMap<String, LongArray>()
+
+    /**
+     * An archive whose central directory has been read and whose names have been decoded.
+     */
+    private class OpenedArchive(
+        val length: Long,
+        val lastModified: Long,
+        val reader: ZipArchiveReader,
+        val headersByName: Map<String, FileHeader>,
+    ) {
+        val headers: List<FileHeader> get() = reader.fileHeaders
+    }
+
+    /**
+     * A batch takes its entries out one at a time, so reading and decoding the central directory
+     * for every entry would make a batch take time in proportion to the square of its size. The
+     * archives read last are kept instead, for as long as they do not change.
+     */
+    private val openedArchives = ConcurrentHashMap<String, OpenedArchive>()
 
     override suspend fun getArchiveIndex(archivePath: String): ZipArchiveIndex =
         withContext(ioDispatcher) {
@@ -168,8 +188,9 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         withContext(ioDispatcher) {
             val remote = remoteZipArchiveStore.isRemote(archivePath)
             if (remote) remoteZipArchiveStore.ensureDirectory(archivePath)
-            val headers = runCatching { decodedHeaders(archivePath) }
+            val archive = runCatching { openedArchive(archivePath) }
                 .getOrElse { throw it.toHeaderReadFailure(archivePath) }
+            val headers = archive.headers
             // The ZipCrypto header check compares one byte, which a wrong password passes about
             // once in 128 tries. Only the CRC or the AES MAC at the end of an entry is a reliable
             // check, so the smallest encrypted entry is read to its end.
@@ -182,7 +203,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
             }
 
             runCatching {
-                zipArchiveGateway.getInputStream(archivePath, probe, password).use { input ->
+                archive.reader.getInputStream(probe, password).use { input ->
                     val buffer = ByteArray(BUFFER_BYTES)
                     while (input.read(buffer) != -1) currentCoroutineContext().ensureActive()
                 }
@@ -249,9 +270,9 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         if (remoteZipArchiveStore.isRemote(archivePath)) {
             remoteZipArchiveStore.ensureDirectory(archivePath)
         }
-        val headers = runCatching { decodedHeaders(archivePath, redetect = true) }
+        val archive = runCatching { openedArchive(archivePath, redetect = true) }
             .getOrElse { throw it.toHeaderReadFailure(archivePath) }
-        return zipArchiveIndexMapper(archivePath, headers)
+        return zipArchiveIndexMapper(archivePath, archive.headers)
     }
 
     private fun extract(
@@ -272,12 +293,13 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
                 return@flow
             }
         }
-        val headers = runCatching { decodedHeaders(archivePath) }
+        val archive = runCatching { openedArchive(archivePath) }
             .getOrElse {
                 emit(ZipExtractionState.Failed(it.toHeaderReadFailure(archivePath)))
                 return@flow
             }
-        val header = headers.headerFor(entryPath)
+        val headers = archive.headers
+        val header = archive.headerFor(entryPath)
         if (header == null || header.isDirectory) {
             emit(ZipExtractionState.Failed(ZipArchiveException.EntryExtractionFailed(entryPath)))
             return@flow
@@ -326,7 +348,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         target.parentFile?.mkdirs()
         var isOpened = false
         val failure = try {
-            val input = readingEntry { zipArchiveGateway.getInputStream(archivePath, header, password) }
+            val input = readingEntry { archive.reader.getInputStream(header, password) }
             isOpened = true
             try {
                 copyWithProgress(
@@ -377,18 +399,37 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         throw EntryIoFailure(throwable)
     }
 
-    private fun decodedHeaders(archivePath: String, redetect: Boolean = false): List<FileHeader> =
-        zipArchiveGateway.getFileHeaders(archivePath).also { headers ->
-            zipEntryNameDecoder.decode(archivePath, headers, redetect)
+    /**
+     * @param redetect reads the archive again and picks the charset of its names again, see
+     * [ZipEntryNameDecoder.decode]
+     */
+    private fun openedArchive(archivePath: String, redetect: Boolean = false): OpenedArchive {
+        val (length, lastModified) = identityOf(archivePath)
+        if (!redetect) {
+            openedArchives[archivePath]
+                ?.takeIf { it.length == length && it.lastModified == lastModified }
+                ?.let { return it }
         }
+        val reader = zipArchiveGateway.openArchive(archivePath)
+        zipEntryNameDecoder.decode(archivePath, reader.fileHeaders, redetect)
+        // The first header wins for a duplicated name, as in the lookup zip4j makes.
+        val headersByName = HashMap<String, FileHeader>(reader.fileHeaders.size * 2)
+        reader.fileHeaders.forEach { headersByName.putIfAbsent(it.fileName, it) }
+        val archive = OpenedArchive(length, lastModified, reader, headersByName)
+        if (openedArchives.size >= MAX_OPENED_ARCHIVES) {
+            openedArchives.keys.retainAll(setOf(archivePath))
+        }
+        openedArchives[archivePath] = archive
+        return archive
+    }
 
     /**
      * Matches the lookup zip4j makes, which also accepts the other path separator.
      */
-    private fun List<FileHeader>.headerFor(entryPath: String): FileHeader? =
-        firstOrNull { it.fileName == entryPath }
-            ?: entryPath.replace('\\', '/').let { path -> firstOrNull { it.fileName == path } }
-            ?: entryPath.replace('/', '\\').let { path -> firstOrNull { it.fileName == path } }
+    private fun OpenedArchive.headerFor(entryPath: String): FileHeader? =
+        headersByName[entryPath]
+            ?: headersByName[entryPath.replace('\\', '/')]
+            ?: headersByName[entryPath.replace('/', '\\')]
 
     /**
      * A stand-in outlives the store's registry when the process dies with the browser on screen:
@@ -446,10 +487,24 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
             headers.map { it.offsetLocalHeader }.sorted().toLongArray()
         }
         val start = header.offsetLocalHeader
-        val end = offsets.firstOrNull { it > start }
+        val end = offsets.firstAfter(start)
             ?: remoteZipArchiveStore.centralDirectoryOffset(archivePath)
             ?: File(archivePath).length()
         return start to end
+    }
+
+    /**
+     * The first value greater than [value] in this sorted array, found by binary search because
+     * the array has one value for every entry of the archive.
+     */
+    private fun LongArray.firstAfter(value: Long): Long? {
+        var low = 0
+        var high = size
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (this[middle] <= value) low = middle + 1 else high = middle
+        }
+        return getOrNull(low)
     }
 
     /**
@@ -526,6 +581,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
     private companion object {
         const val BUFFER_BYTES = 64 * 1024
         const val REMOTE_READ_SHARE = 0.9f
+        const val MAX_OPENED_ARCHIVES = 2
 
         /**
          * Failures that come from how the entry is stored, which no password changes.
