@@ -5,12 +5,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
-import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRestartMode
 import mega.privacy.android.domain.exception.login.RestoreCredentialException
 import mega.privacy.android.domain.repository.AccountRepository
 import mega.privacy.android.domain.repository.AlbumRepository
 import mega.privacy.android.domain.repository.BannerRepository
 import mega.privacy.android.domain.repository.BillingRepository
+import mega.privacy.android.domain.repository.CameraUploadsRepository
 import mega.privacy.android.domain.repository.PhotosRepository
 import mega.privacy.android.domain.repository.PushesRepository
 import mega.privacy.android.domain.repository.SettingsRepository
@@ -21,11 +21,11 @@ import mega.privacy.android.domain.usecase.StopAudioService
 import mega.privacy.android.domain.usecase.account.SetSecurityUpgradeInAppUseCase
 import mega.privacy.android.domain.usecase.camerauploads.ClearCameraUploadsRecordUseCase
 import mega.privacy.android.domain.usecase.psa.ClearPsaUseCase
-import mega.privacy.android.domain.usecase.workers.StopCameraUploadsUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -42,7 +42,7 @@ class LocalLogoutAppUseCaseTest {
     private val transferRepository = mock<TransferRepository>()
     private val pushesRepository = mock<PushesRepository>()
     private val billingRepository = mock<BillingRepository>()
-    private val stopCameraUploadsUseCase = mock<StopCameraUploadsUseCase>()
+    private val cameraUploadsRepository = mock<CameraUploadsRepository>()
     private val stopAudioService = mock<StopAudioService>()
     private val photosRepository = mock<PhotosRepository>()
     private val albumRepository = mock<AlbumRepository>()
@@ -64,7 +64,7 @@ class LocalLogoutAppUseCaseTest {
             billingRepository = billingRepository,
             photosRepository = photosRepository,
             albumRepository = albumRepository,
-            stopCameraUploadsUseCase = stopCameraUploadsUseCase,
+            cameraUploadsRepository = cameraUploadsRepository,
             stopAudioService = stopAudioService,
             clearPsaUseCase = clearPsaUseCase,
             settingsRepository = settingsRepository,
@@ -84,7 +84,7 @@ class LocalLogoutAppUseCaseTest {
             transferRepository,
             pushesRepository,
             billingRepository,
-            stopCameraUploadsUseCase,
+            cameraUploadsRepository,
             stopAudioService,
             clearPsaUseCase,
             clearCameraUploadsRecordUseCase,
@@ -111,7 +111,7 @@ class LocalLogoutAppUseCaseTest {
         verify(pushesRepository).clearPushToken()
         verify(billingRepository).clearCache()
         verify(loginRepository).broadcastLogout()
-        verify(stopCameraUploadsUseCase).invoke(CameraUploadsRestartMode.StopAndDisable)
+        verify(cameraUploadsRepository).stopCameraUploadsAndBackupHeartbeat()
         verify(stopAudioService).invoke()
         verify(clearPsaUseCase).invoke()
         verify(settingsRepository).resetSetting()
@@ -122,6 +122,18 @@ class LocalLogoutAppUseCaseTest {
         verify(pdfRepository).deleteAllLastPageViewedInPdf()
         verify(clearRestoreDataAndOptInUseCase).invoke()
     }
+
+    @Test
+    fun `test that invoke cancels the camera uploads work before it cancels the transfers and clears the preferences`() =
+        runTest {
+            underTest.invoke()
+
+            inOrder(cameraUploadsRepository, transferRepository, accountRepository) {
+                verify(cameraUploadsRepository).stopCameraUploadsAndBackupHeartbeat()
+                verify(transferRepository).cancelTransfers()
+                verify(accountRepository).clearAccountPreferences()
+            }
+        }
 
     @Test
     fun `test that invoke completes the logout when clearing the restore data and opt-in fails`() =

@@ -2,12 +2,12 @@ package mega.privacy.android.domain.usecase.login
 
 import kotlinx.coroutines.CancellationException
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
-import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRestartMode
 import mega.privacy.android.domain.logging.Log
 import mega.privacy.android.domain.repository.AccountRepository
 import mega.privacy.android.domain.repository.AlbumRepository
 import mega.privacy.android.domain.repository.BannerRepository
 import mega.privacy.android.domain.repository.BillingRepository
+import mega.privacy.android.domain.repository.CameraUploadsRepository
 import mega.privacy.android.domain.repository.PhotosRepository
 import mega.privacy.android.domain.repository.PushesRepository
 import mega.privacy.android.domain.repository.SettingsRepository
@@ -18,7 +18,6 @@ import mega.privacy.android.domain.usecase.StopAudioService
 import mega.privacy.android.domain.usecase.account.SetSecurityUpgradeInAppUseCase
 import mega.privacy.android.domain.usecase.camerauploads.ClearCameraUploadsRecordUseCase
 import mega.privacy.android.domain.usecase.psa.ClearPsaUseCase
-import mega.privacy.android.domain.usecase.workers.StopCameraUploadsUseCase
 import javax.inject.Inject
 
 /**
@@ -30,7 +29,7 @@ class LocalLogoutAppUseCase @Inject constructor(
     private val transferRepository: TransferRepository,
     private val pushesRepository: PushesRepository,
     private val billingRepository: BillingRepository,
-    private val stopCameraUploadsUseCase: StopCameraUploadsUseCase,
+    private val cameraUploadsRepository: CameraUploadsRepository,
     private val clearCameraUploadsRecordUseCase: ClearCameraUploadsRecordUseCase,
     private val stopAudioService: StopAudioService,
     private val photosRepository: PhotosRepository,
@@ -50,6 +49,10 @@ class LocalLogoutAppUseCase @Inject constructor(
         clearRestoreData()
         pdfRepository.deleteAllLastPageViewedInPdf()
         bannerRepository.clearCache()
+        // Do not use `StopCameraUploadsUseCase` here. With
+        // `CameraUploadsRestartMode.StopAndDisable`, it updates the remote backup state, and that
+        // update fails because the SDK is already logged out.
+        cameraUploadsRepository.stopCameraUploadsAndBackupHeartbeat()
         with(transferRepository) {
             cancelTransfers()
             deleteAllActiveTransfers()
@@ -69,7 +72,6 @@ class LocalLogoutAppUseCase @Inject constructor(
         photosRepository.clearCache()
         settingsRepository.resetSetting()
         loginRepository.broadcastLogout()
-        stopCameraUploadsUseCase(CameraUploadsRestartMode.StopAndDisable)
         clearCameraUploadsRecordUseCase(
             listOf(CameraUploadFolderType.Primary, CameraUploadFolderType.Secondary)
         )
