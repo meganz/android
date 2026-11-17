@@ -22,6 +22,7 @@ import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.feature.mediaplayer.components.VIDEO_PLAYER_SEEK_BAR_TEST_TAG
 import mega.privacy.android.feature.mediaplayer.components.VIDEO_PLAYER_TIME_TEST_TAG
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +51,7 @@ class VideoPlayerScreenTest {
         hasPrevious: Boolean = true,
         canRewind: Boolean = true,
         canFastForward: Boolean = true,
+        isMoreOptionsShown: Boolean = false,
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
         currentPlayingItemName = "video.mp4",
@@ -68,6 +70,7 @@ class VideoPlayerScreenTest {
         hasPrevious = hasPrevious,
         canRewind = canRewind,
         canFastForward = canFastForward,
+        isMoreOptionsShown = isMoreOptionsShown,
     )
 
     /**
@@ -85,11 +88,14 @@ class VideoPlayerScreenTest {
         onPlayerTap: () -> Unit = {},
         onBackClick: () -> Unit = {},
         onMoreActionsClick: () -> Unit = {},
+        onMoreOptionsClick: () -> Unit = {},
+        onMoreOptionsDismiss: () -> Unit = {},
         onSaveToMegaClick: (() -> Unit)? = null,
         containerWidth: Dp = CONTAINER_WIDTH,
+        containerHeight: Dp = CONTAINER_HEIGHT,
     ) {
         composeTestRule.setContent {
-            Box(modifier = Modifier.size(containerWidth, CONTAINER_HEIGHT)) {
+            Box(modifier = Modifier.size(containerWidth, containerHeight)) {
                 VideoPlayerScreen(
                     uiState = uiState,
                     onSurfaceReady = {},
@@ -103,6 +109,8 @@ class VideoPlayerScreenTest {
                     onPlayerTap = onPlayerTap,
                     onBackClick = onBackClick,
                     onMoreActionsClick = onMoreActionsClick,
+                    onMoreOptionsClick = onMoreOptionsClick,
+                    onMoreOptionsDismiss = onMoreOptionsDismiss,
                     onSaveToMegaClick = onSaveToMegaClick,
                 )
             }
@@ -243,7 +251,7 @@ class VideoPlayerScreenTest {
 
     @Test
     fun `test that the transport controls are shown once the launch resolves`() {
-        setScreen(data(), containerWidth = TRANSPORT_CONTAINER_WIDTH)
+        setScreen(data(), containerWidth = TRANSPORT_CONTAINER_WIDTH, containerHeight = TRANSPORT_CONTAINER_HEIGHT)
 
         TRANSPORT_TEST_TAGS.forEach {
             composeTestRule.onNodeWithTag(it).assertIsDisplayed()
@@ -252,7 +260,7 @@ class VideoPlayerScreenTest {
 
     @Test
     fun `test that previous and next are not shown when the launch is not a playlist`() {
-        setScreen(data(isPlaylist = false), containerWidth = TRANSPORT_CONTAINER_WIDTH)
+        setScreen(data(isPlaylist = false), containerWidth = TRANSPORT_CONTAINER_WIDTH, containerHeight = TRANSPORT_CONTAINER_HEIGHT)
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_PREVIOUS_TEST_TAG).assertDoesNotExist()
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_NEXT_TEST_TAG).assertDoesNotExist()
@@ -266,6 +274,7 @@ class VideoPlayerScreenTest {
         setScreen(
             data(hasNext = false, hasPrevious = false, canRewind = false, canFastForward = false),
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         // Still drawn, as the live player draws them: dimmed and inert rather than removed, so
@@ -282,6 +291,7 @@ class VideoPlayerScreenTest {
             data(hasNext = false),
             onNextClick = { pressed += VIDEO_PLAYER_NEXT_TEST_TAG },
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_NEXT_TEST_TAG).performClick()
@@ -299,6 +309,7 @@ class VideoPlayerScreenTest {
             onFastForwardClick = { pressed += VIDEO_PLAYER_FAST_FORWARD_TEST_TAG },
             onNextClick = { pressed += VIDEO_PLAYER_NEXT_TEST_TAG },
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         // Pressed in layout order, which is not the order the callbacks are declared in: the
@@ -310,7 +321,7 @@ class VideoPlayerScreenTest {
 
     @Test
     fun `test that no controls are shown when they are hidden`() {
-        setScreen(data(areControlsVisible = false), containerWidth = TRANSPORT_CONTAINER_WIDTH)
+        setScreen(data(areControlsVisible = false), containerWidth = TRANSPORT_CONTAINER_WIDTH, containerHeight = TRANSPORT_CONTAINER_HEIGHT)
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG).assertDoesNotExist()
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_SEEK_BAR_TEST_TAG).assertDoesNotExist()
@@ -340,7 +351,7 @@ class VideoPlayerScreenTest {
     @Test
     fun `test that tapping the scrim beside the controls reports the tap`() {
         var taps = 0
-        setScreen(data(), onPlayerTap = { taps++ }, containerWidth = TRANSPORT_CONTAINER_WIDTH)
+        setScreen(data(), onPlayerTap = { taps++ }, containerWidth = TRANSPORT_CONTAINER_WIDTH, containerHeight = TRANSPORT_CONTAINER_HEIGHT)
 
         // Putting the controls away by tapping past them is the common gesture, and the scrim
         // covers the whole picture while they are up. It takes no pointer input of its own, so
@@ -360,6 +371,7 @@ class VideoPlayerScreenTest {
             data(),
             onPlayerTap = { taps++ },
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         // The whole picture takes taps, and the controls sit on top of it. A control press that
@@ -375,6 +387,7 @@ class VideoPlayerScreenTest {
         setScreen(
             data(currentPlayingItemTitle = "holiday.mp4"),
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_TOP_BAR_TEST_TAG).assertIsDisplayed()
@@ -386,6 +399,7 @@ class VideoPlayerScreenTest {
         setScreen(
             data(areControlsVisible = false),
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_TOP_BAR_TEST_TAG).assertDoesNotExist()
@@ -398,6 +412,7 @@ class VideoPlayerScreenTest {
             data(),
             onBackClick = { clicks++ },
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         composeTestRule.onNodeWithContentDescription(BACK_DESCRIPTION).performClick()
@@ -412,6 +427,7 @@ class VideoPlayerScreenTest {
             data(),
             onMoreActionsClick = { clicks++ },
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_MORE_ACTIONS_BUTTON_TEST_TAG).performClick()
@@ -425,6 +441,7 @@ class VideoPlayerScreenTest {
             data(),
             onSaveToMegaClick = {},
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_SAVE_TO_MEGA_BUTTON_TEST_TAG).assertIsDisplayed()
@@ -433,7 +450,7 @@ class VideoPlayerScreenTest {
 
     @Test
     fun `test that save to mega is not shown when the screen gets no save callback`() {
-        setScreen(data(), containerWidth = TRANSPORT_CONTAINER_WIDTH)
+        setScreen(data(), containerWidth = TRANSPORT_CONTAINER_WIDTH, containerHeight = TRANSPORT_CONTAINER_HEIGHT)
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_SAVE_TO_MEGA_BUTTON_TEST_TAG).assertDoesNotExist()
     }
@@ -445,6 +462,7 @@ class VideoPlayerScreenTest {
             data(),
             onSaveToMegaClick = { clicks++ },
             containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
         )
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_SAVE_TO_MEGA_BUTTON_TEST_TAG).performClick()
@@ -482,6 +500,13 @@ class VideoPlayerScreenTest {
          */
         val TRANSPORT_CONTAINER_WIDTH = 320.dp
 
+        /**
+         * Tall enough that the strip along the bottom clears the transport row in the middle, as
+         * it does on any real screen. At the 180dp the picture tests use, the two overlap and a
+         * press on a transport button lands on the strip instead.
+         */
+        val TRANSPORT_CONTAINER_HEIGHT = 460.dp
+
         /** What `AppBarNavigationType.Back` labels its affordance with in the core-ui top bar. */
         const val BACK_DESCRIPTION = "Navigation Icon"
 
@@ -497,4 +522,88 @@ class VideoPlayerScreenTest {
             VIDEO_PLAYER_FAST_FORWARD_TEST_TAG,
         )
     }
+    @Test
+    fun `test that the control strip shows its row of buttons`() {
+        setScreen(data())
+
+        listOf(
+            VIDEO_PLAYER_SPEED_TEST_TAG,
+            VIDEO_PLAYER_REPEAT_TEST_TAG,
+            VIDEO_PLAYER_ROTATE_TEST_TAG,
+            VIDEO_PLAYER_FULL_SCREEN_TEST_TAG,
+            VIDEO_PLAYER_MORE_OPTIONS_BUTTON_TEST_TAG,
+        ).forEach { composeTestRule.onNodeWithTag(it).assertIsDisplayed() }
+    }
+
+    @Test
+    fun `test that a tap on an unwired button does not reach the picture`() {
+        var taps = 0
+        setScreen(
+            data(),
+            onPlayerTap = { taps++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        listOf(
+            VIDEO_PLAYER_SPEED_TEST_TAG,
+            VIDEO_PLAYER_REPEAT_TEST_TAG,
+            VIDEO_PLAYER_ROTATE_TEST_TAG,
+            VIDEO_PLAYER_FULL_SCREEN_TEST_TAG,
+        ).forEach { composeTestRule.onNodeWithTag(it).performClick() }
+
+        // The picture hides the controls on any tap that reaches it.
+        assertThat(taps).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that the more options button asks for the sheet`() {
+        var opened = 0
+        var nodeActions = 0
+        setScreen(
+            data(),
+            onMoreOptionsClick = { opened++ },
+            onMoreActionsClick = { nodeActions++ },
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_MORE_OPTIONS_BUTTON_TEST_TAG).performClick()
+
+        assertThat(opened).isEqualTo(1)
+        // The top bar's button is the node actions, which is a different menu.
+        assertThat(nodeActions).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that the more options sheet shows its four rows`() {
+        setScreen(data(isMoreOptionsShown = true))
+
+        VideoPlayerMoreOption.entries.forEach { option ->
+            composeTestRule.onNodeWithTag(option.testTag, useUnmergedTree = true).assertExists()
+        }
+    }
+
+    @Test
+    fun `test that the more options sheet is absent until it is opened`() {
+        setScreen(data(isMoreOptionsShown = false))
+
+        composeTestRule.onNodeWithTag(
+            VideoPlayerMoreOption.Playlist.testTag,
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that tapping a more options row closes the sheet`() {
+        var dismissed = 0
+        setScreen(data(isMoreOptionsShown = true), onMoreOptionsDismiss = { dismissed++ })
+
+        composeTestRule.onNodeWithTag(
+            VideoPlayerMoreOption.Lock.testTag,
+            useUnmergedTree = true,
+        ).performClick()
+        composeTestRule.waitForIdle()
+
+        assertThat(dismissed).isEqualTo(1)
+    }
+
 }

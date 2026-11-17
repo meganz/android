@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -39,6 +40,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.mediaplayer.components.MediaPlayerLoadingIndicator
 import mega.privacy.android.feature.mediaplayer.components.VideoPlayerSeekBar
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 
 /**
@@ -67,6 +69,8 @@ internal fun VideoPlayerScreen(
     onPlayerTap: () -> Unit,
     onBackClick: () -> Unit,
     onMoreActionsClick: () -> Unit,
+    onMoreOptionsClick: () -> Unit,
+    onMoreOptionsDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onSaveToMegaClick: (() -> Unit)? = null,
 ) {
@@ -89,6 +93,8 @@ internal fun VideoPlayerScreen(
             onPlayerTap = onPlayerTap,
             onBackClick = onBackClick,
             onMoreActionsClick = onMoreActionsClick,
+            onMoreOptionsClick = onMoreOptionsClick,
+            onMoreOptionsDismiss = onMoreOptionsDismiss,
             modifier = modifier,
             onSaveToMegaClick = onSaveToMegaClick,
         )
@@ -109,6 +115,8 @@ private fun VideoPlayerContent(
     onPlayerTap: () -> Unit,
     onBackClick: () -> Unit,
     onMoreActionsClick: () -> Unit,
+    onMoreOptionsClick: () -> Unit,
+    onMoreOptionsDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onSaveToMegaClick: (() -> Unit)? = null,
 ) {
@@ -187,14 +195,24 @@ private fun VideoPlayerContent(
                         onFastForwardClick = onFastForwardClick,
                         onNextClick = onNextClick,
                     )
-                    VideoPlayerSeekBar(
-                        currentPositionMs = uiState.currentPositionMs,
-                        durationMs = uiState.durationMs,
-                        onSeekTo = onSeekTo,
+                    Column(
+                        // The strip sits directly on the inset. The live layout declares a margin
+                        // and a padding under it, but `updateControllerViewPadding` replaces both
+                        // with the inset at runtime, so neither is ever on screen.
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = controlsBottomInset + CONTROLS_BOTTOM_MARGIN),
-                    )
+                            .padding(bottom = controlsBottomInset),
+                    ) {
+                        VideoPlayerSeekBar(
+                            currentPositionMs = uiState.currentPositionMs,
+                            durationMs = uiState.durationMs,
+                            onSeekTo = onSeekTo,
+                        )
+                        VideoPlayerToolbar(
+                            onMoreOptionsClick = onMoreOptionsClick,
+                            modifier = Modifier.padding(top = TOOLBAR_TOP_MARGIN),
+                        )
+                    }
                 }
             }
             // Declared after the controls so it paints over their scrim. The scrim fills the
@@ -219,6 +237,14 @@ private fun VideoPlayerContent(
                     modifier = Modifier.windowInsetsPadding(
                         WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
                     ),
+                )
+            }
+            if (uiState.isMoreOptionsShown) {
+                VideoPlayerMoreOptionsBottomSheet(
+                    options = VideoPlayerMoreOption.entries,
+                    // No row has behaviour yet, so a tap only closes the sheet.
+                    onOptionClick = { onMoreOptionsDismiss() },
+                    onDismiss = onMoreOptionsDismiss,
                 )
             }
         } else if (uiState.showsLoadingIndicator) {
@@ -256,6 +282,7 @@ private fun VideoPlayerScreenExternalFilePreview() {
                 hasPrevious = true,
                 canRewind = true,
                 canFastForward = true,
+                isMoreOptionsShown = false,
             ),
             onSurfaceReady = {},
             onSurfaceReleased = {},
@@ -268,6 +295,8 @@ private fun VideoPlayerScreenExternalFilePreview() {
             onPlayerTap = {},
             onBackClick = {},
             onMoreActionsClick = {},
+            onMoreOptionsClick = {},
+            onMoreOptionsDismiss = {},
             onSaveToMegaClick = {},
         )
     }
@@ -275,13 +304,8 @@ private fun VideoPlayerScreenExternalFilePreview() {
 
 private val LOADING_INDICATOR_SIZE = 48.dp
 
-/**
- * What the live player keeps between its control strip and the bottom of the screen
- * (`controls_view`, `layout_marginBottom` in `video_player_control_revamp.xml`). The row the live
- * player puts below the bar — playback speed, previous and next — is not built yet, so for now the
- * bar is the bottom of the strip.
- */
-private val CONTROLS_BOTTOM_MARGIN = 30.dp
+/** What the live layout leaves between the scrub bar and the row of buttons under it. */
+private val TOOLBAR_TOP_MARGIN = 4.dp
 
 /**
  * How long the controls take to fade, matching the live player's `CONTROLLER_FADE_DURATION_MS`.

@@ -62,6 +62,7 @@ sealed interface VideoPlayerUiState {
      * the first item too, where that command restarts it.
      * @property canRewind Whether the player will accept a rewind within the current item.
      * @property canFastForward Whether the player will accept a fast-forward within the item.
+     * @property isMoreOptionsShown Whether the more options sheet is open.
      */
     data class Data(
         val currentPlayingHandle: Long,
@@ -81,6 +82,7 @@ sealed interface VideoPlayerUiState {
         val hasPrevious: Boolean,
         val canRewind: Boolean,
         val canFastForward: Boolean,
+        val isMoreOptionsShown: Boolean,
     ) : VideoPlayerUiState
 
     /**

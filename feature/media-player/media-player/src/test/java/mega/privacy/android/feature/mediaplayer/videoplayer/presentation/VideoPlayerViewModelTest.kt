@@ -1072,6 +1072,60 @@ internal class VideoPlayerViewModelTest {
         }
     }
 
+    @Test
+    fun `test that the more options sheet opens and closes`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { true }
+            underTest.onMoreOptionsClick()
+            assertThat(awaitUntilData { it.isMoreOptionsShown }).isNotNull()
+
+            underTest.onMoreOptionsDismissed()
+            assertThat(awaitUntilData { !it.isMoreOptionsShown }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that the controls stay on screen while the more options sheet is open`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.isPlaying }
+
+            underTest.onMoreOptionsClick()
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+
+            val state = expectMostRecentItem() as VideoPlayerUiState.Data
+            assertThat(state.isMoreOptionsShown).isTrue()
+            assertThat(state.areControlsVisible).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that onMoreOptionsDismissed restarts the countdown when the video is playing`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+                awaitUntilData { it.isPlaying }
+
+                underTest.onMoreOptionsClick()
+                advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+                underTest.onMoreOptionsDismissed()
+                advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS + 1)
+
+                assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private companion object {
         const val LAUNCH_ID = "launch-id"
         const val TEST_HANDLE = 123456L

@@ -5,6 +5,7 @@ import com.android.tools.screenshot.PreviewTest
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 
 /**
@@ -40,6 +41,8 @@ class VideoPlayerScreenshotTest {
                 onPlayerTap = {},
                 onBackClick = {},
                 onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
             )
         }
     }
@@ -62,6 +65,8 @@ class VideoPlayerScreenshotTest {
                 onPlayerTap = {},
                 onBackClick = {},
                 onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
             )
         }
     }
@@ -84,6 +89,8 @@ class VideoPlayerScreenshotTest {
                 onPlayerTap = {},
                 onBackClick = {},
                 onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
             )
         }
     }
@@ -117,6 +124,8 @@ class VideoPlayerScreenshotTest {
                 onPlayerTap = {},
                 onBackClick = {},
                 onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
             )
         }
     }
@@ -143,6 +152,8 @@ class VideoPlayerScreenshotTest {
                 onPlayerTap = {},
                 onBackClick = {},
                 onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
                 onSaveToMegaClick = {},
             )
         }
@@ -174,6 +185,24 @@ class VideoPlayerScreenshotTest {
                 onPlayerTap = {},
                 onBackClick = {},
                 onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
+            )
+        }
+    }
+
+    /**
+     * The more options rows. Rendered without the sheet, which draws in a window of its own that
+     * the screenshot engine cannot reach.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerMoreOptions() {
+        AndroidThemeForPreviews {
+            VideoPlayerMoreOptionsContent(
+                options = VideoPlayerMoreOption.entries,
+                onOptionClick = {},
             )
         }
     }
@@ -205,4 +234,5 @@ private fun videoState(
     hasPrevious = transportEnabled,
     canRewind = transportEnabled,
     canFastForward = transportEnabled,
+    isMoreOptionsShown = false,
 )

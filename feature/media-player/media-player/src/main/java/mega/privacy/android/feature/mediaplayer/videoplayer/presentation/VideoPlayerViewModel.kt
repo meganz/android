@@ -98,6 +98,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
      */
     private var autoHideJob: Job? = null
 
+    /** Whether the more options sheet is open. */
+    private val moreOptionsShown = MutableStateFlow(false)
+
     /**
      * The launch is resolved once; everything after it tracks the player.
      *
@@ -107,7 +110,11 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     val uiState: StateFlow<VideoPlayerUiState> by lazy(LazyThreadSafetyMode.NONE) {
         val resolved = resolvedState
         val state = if (resolved is VideoPlayerUiState.Data) {
-            combine(gateway.playerState, controlsVisible) { player, areControlsVisible ->
+            combine(
+                gateway.playerState,
+                controlsVisible,
+                moreOptionsShown,
+            ) { player, areControlsVisible, isMoreOptionsShown ->
                 val name = player.currentMediaName ?: resolved.currentPlayingItemName
                 resolved.copy(
                     areControlsVisible = areControlsVisible,
@@ -131,6 +138,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     hasPrevious = player.hasPrevious,
                     canRewind = player.canRewind,
                     canFastForward = player.canFastForward,
+                    isMoreOptionsShown = isMoreOptionsShown,
                 )
             }
         } else {
@@ -187,6 +195,17 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         }
     }
 
+    /** Opens the more options sheet. The controls do not hide while it is open. */
+    fun onMoreOptionsClick() {
+        moreOptionsShown.value = true
+    }
+
+    /** Closes the more options sheet and lets the controls start counting down again. */
+    fun onMoreOptionsDismissed() {
+        moreOptionsShown.value = false
+        restartAutoHideIfRunning()
+    }
+
     /**
      * Gives the controls the full delay again after a press that leaves them on screen.
      *
@@ -210,7 +229,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         autoHideJob?.cancel()
         autoHideJob = viewModelScope.launch {
             delay(CONTROLS_AUTO_HIDE_DELAY)
-            controlsVisible.value = false
+            // Hidden under the open sheet, the controls would leave a bare picture when it closes.
+            if (!moreOptionsShown.value) controlsVisible.value = false
         }
     }
 
@@ -258,6 +278,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 hasPrevious = false,
                 canRewind = false,
                 canFastForward = false,
+                isMoreOptionsShown = false,
             )
         }
     }
