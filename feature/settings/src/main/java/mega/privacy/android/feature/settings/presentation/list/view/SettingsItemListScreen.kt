@@ -4,33 +4,37 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toImmutableList
 import mega.android.core.ui.components.MegaScaffold
+import mega.android.core.ui.components.list.PrimaryHeaderListItem
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.settings.presentation.home.view.previewItemContent
-import mega.privacy.android.feature.settings.presentation.home.view.previewSecurityItems
+import mega.privacy.android.feature.settings.presentation.home.view.previewSecuritySections
+import mega.privacy.android.feature.settings.presentation.section.model.SettingsSectionUiState
 import mega.privacy.android.navigation.contract.settings.SettingsItem
+import mega.privacy.android.navigation.contract.settings.SettingsSection
 
 /**
- * Settings screen that shows a title and a list of [SettingsItem] rows, for example the Security
- * settings screen.
+ * Settings screen that shows a title and the [SettingsItem] rows of each section, for example the
+ * Security settings screen.
  *
  * The screen does not render the rows itself, because each [SettingsItem] owns its row and its
- * navigation. The screen gives each item to [itemContent] in the order of [items]. See
+ * navigation. The screen gives each item to [itemContent] in the order of [sections]. See
  * [SettingsItem.Content] for the reason that an item receives a NavigationHandler.
  *
  * @param title Title of the top app bar
- * @param items Items of the screen, in the order to show them
+ * @param sections Sections of the screen, in the order to show them
  * @param onBack Closes the screen
  * @param itemContent Renders one [SettingsItem] with the given modifier
  * @param modifier Modifier of the screen
@@ -38,7 +42,7 @@ import mega.privacy.android.navigation.contract.settings.SettingsItem
 @Composable
 fun SettingsItemListScreen(
     title: String,
-    items: ImmutableList<SettingsItem>,
+    sections: ImmutableList<SettingsSectionUiState>,
     onBack: () -> Unit,
     itemContent: @Composable (item: SettingsItem, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
@@ -61,15 +65,47 @@ fun SettingsItemListScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            items(items = items, key = { it.key }) { item ->
-                itemContent(item, Modifier.fillMaxWidth())
-            }
+            settingsSections(sections = sections, itemContent = itemContent)
         }
     }
 }
 
+/**
+ * Adds each section to the list: the header of the section, if the section has one, and then the
+ * rows of the section.
+ *
+ * @param sections Sections to add, in the order to show them
+ * @param itemContent Renders one [SettingsItem] with the given modifier
+ */
+internal fun LazyListScope.settingsSections(
+    sections: ImmutableList<SettingsSectionUiState>,
+    itemContent: @Composable (item: SettingsItem, modifier: Modifier) -> Unit,
+) {
+    sections.forEach { section ->
+        section.titleId?.let { titleId ->
+            item(key = settingsSectionHeaderTag(section.section)) {
+                PrimaryHeaderListItem(
+                    modifier = Modifier.testTag(settingsSectionHeaderTag(section.section)),
+                    text = stringResource(titleId),
+                    enableClick = false,
+                )
+            }
+        }
+        items(items = section.items, key = { it.key }) { item ->
+            itemContent(item, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * Test tag of the header of [section].
+ */
+internal fun settingsSectionHeaderTag(section: SettingsSection) =
+    "$SETTINGS_SECTION_HEADER_TAG:$section"
+
 internal const val SETTINGS_ITEM_LIST_SCREEN_TAG = "settings_item_list_screen"
 internal const val SETTINGS_ITEM_LIST_TAG = "$SETTINGS_ITEM_LIST_SCREEN_TAG:list"
+internal const val SETTINGS_SECTION_HEADER_TAG = "settings_section_header"
 
 @CombinedThemePreviews
 @Composable
@@ -77,7 +113,7 @@ private fun SettingsItemListScreenPreview() {
     AndroidThemeForPreviews {
         SettingsItemListScreen(
             title = "Security",
-            items = previewSecurityItems.toImmutableList(),
+            sections = previewSecuritySections,
             onBack = {},
             itemContent = previewItemContent,
         )

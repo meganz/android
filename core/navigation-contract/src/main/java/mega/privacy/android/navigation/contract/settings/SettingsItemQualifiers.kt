@@ -3,7 +3,7 @@ package mega.privacy.android.navigation.contract.settings
 import javax.inject.Qualifier
 
 /**
- * Qualifies the [SettingsItem] set of the "Features" section of the settings landing screen.
+ * Qualifies the [SettingsItem] set of the settings landing screen.
  */
 @Retention(AnnotationRetention.RUNTIME)
 @Qualifier

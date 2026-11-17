@@ -9,10 +9,12 @@ import de.palm.composestateevents.StateEventWithContentTriggered
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
-import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
+import mega.privacy.android.feature.settings.presentation.section.mapper.SettingsSectionTitleMapper
+import mega.privacy.android.feature.settings.presentation.section.mapper.SettingsSectionUiStateMapper
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.settings.RootSettingsSection
+import mega.privacy.android.navigation.contract.settings.SecuritySettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.navigation.contract.settings.SettingsSection
 import org.junit.jupiter.api.AfterEach
@@ -37,6 +39,7 @@ class SettingsHomeViewModelTest {
     ) {
         underTest = SettingsHomeViewModel(
             rootItems = rootItems,
+            settingsSectionUiStateMapper = SettingsSectionUiStateMapper(SettingsSectionTitleMapper()),
             checkPasswordReminderUseCase = checkPasswordReminderUseCase,
         )
     }
@@ -47,34 +50,60 @@ class SettingsHomeViewModelTest {
     }
 
     @Test
-    fun `test that uiState sorts the feature items by preferredOrdinal`() = runTest {
-        val first = FakeSettingsItem(key = "first", preferredOrdinal = 1)
-        val second = FakeSettingsItem(key = "second", preferredOrdinal = 2)
-        val third = FakeSettingsItem(key = "third", preferredOrdinal = 3)
+    fun `test that uiState groups the root items into the landing sections in design order`() =
+        runTest {
+            val about = FakeSettingsItem("about", 0, RootSettingsSection.Support)
+            val security = FakeSettingsItem("security", 0, RootSettingsSection.Account)
+            val sync = FakeSettingsItem("sync", 0, RootSettingsSection.Features)
+            initUnderTest(rootItems = linkedSetOf(about, sync, security))
+
+            underTest.uiState.test {
+                val sections = awaitItem().sections
+                assertThat(sections.map { it.section }).containsExactly(
+                    RootSettingsSection.Account,
+                    RootSettingsSection.Features,
+                    RootSettingsSection.Support,
+                ).inOrder()
+                assertThat(sections.map { it.items })
+                    .containsExactly(listOf(security), listOf(sync), listOf(about))
+                    .inOrder()
+            }
+        }
+
+    @Test
+    fun `test that uiState sorts the items of a section by preferredOrdinal`() = runTest {
+        val first = FakeSettingsItem("first", 1)
+        val second = FakeSettingsItem("second", 2)
+        val third = FakeSettingsItem("third", 3)
         initUnderTest(rootItems = linkedSetOf(third, first, second))
 
         underTest.uiState.test {
-            assertThat(awaitItem().featureItems).containsExactly(first, second, third).inOrder()
+            assertThat(awaitItem().sections.single().items)
+                .containsExactly(first, second, third)
+                .inOrder()
         }
     }
 
     @Test
-    fun `test that uiState has no feature items when no feature contributes an item`() = runTest {
+    fun `test that uiState has no sections when no feature contributes an item`() = runTest {
         initUnderTest(rootItems = emptySet())
 
         underTest.uiState.test {
-            assertThat(awaitItem().featureItems).isEmpty()
+            assertThat(awaitItem().sections).isEmpty()
         }
     }
 
     @Test
-    fun `test that uiState contains the about item in the more items`() = runTest {
-        initUnderTest()
+    fun `test that uiState drops a root item when its section belongs to another screen`() =
+        runTest {
+            val security = FakeSettingsItem("security", 0, RootSettingsSection.Account)
+            val foreign = FakeSettingsItem("passcode", 0, SecuritySettingsSection.AppLock)
+            initUnderTest(rootItems = setOf(security, foreign))
 
-        underTest.uiState.test {
-            assertThat(awaitItem().moreItems).containsExactly(AboutSettingsItem)
+            underTest.uiState.test {
+                assertThat(awaitItem().sections.flatMap { it.items }).containsExactly(security)
+            }
         }
-    }
 
     @Test
     fun `test that uiState has a consumed logout event initially`() = runTest {

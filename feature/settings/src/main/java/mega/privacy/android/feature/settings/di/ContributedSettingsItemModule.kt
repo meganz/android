@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
 import mega.privacy.android.feature.settings.presentation.about.CookieSettingsItem
 import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
@@ -36,6 +37,11 @@ object ContributedSettingsItemModule {
     @IntoSet
     @RootSettings
     fun provideAdvancedSettingsItem(): SettingsItem = AdvancedSettingsItem
+
+    @Provides
+    @IntoSet
+    @RootSettings
+    fun provideAboutSettingsItem(): SettingsItem = AboutSettingsItem
 
     @Provides
     @IntoSet

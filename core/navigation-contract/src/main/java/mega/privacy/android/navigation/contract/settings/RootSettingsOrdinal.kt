@@ -1,8 +1,9 @@
 package mega.privacy.android.navigation.contract.settings
 
 /**
- * Values of [SettingsItem.preferredOrdinal] for the rows of the "Features" section of the settings
- * landing screen, which are bound with [RootSettings].
+ * Values of [SettingsItem.preferredOrdinal] for the rows of the settings landing screen, which are
+ * bound with [RootSettings]. The landing screen sorts the rows of each [RootSettingsSection] by
+ * these values.
  *
  * A module that contributes a landing row must use the value of its row, so that the rows show in
  * the order of the design even when the modules are in different Gradle modules. The values have
@@ -48,4 +49,14 @@ object RootSettingsOrdinal {
      * Position of the Advanced row.
      */
     const val ADVANCED = 80
+
+    /**
+     * Position of the Help and feedback row.
+     */
+    const val HELP_AND_FEEDBACK = 90
+
+    /**
+     * Position of the About row.
+     */
+    const val ABOUT = 100
 }

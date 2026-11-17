@@ -11,9 +11,11 @@ import mega.android.core.ui.components.settings.SettingsNavigationItem
 import mega.privacy.android.a11ytest.ThemeReporters
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
 import mega.privacy.android.feature.settings.presentation.home.view.SettingsHomeScreen
+import mega.privacy.android.feature.settings.presentation.section.model.SettingsSectionUiState
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +24,7 @@ import org.junit.runner.RunWith
  * Accessibility sweep of the settings landing screen from `:feature:settings`.
  *
  * The screen is mounted stateless with hand-built items, so the sweep exercises the scaffold, the
- * section header, the rows and the log out button without a ViewModel or a Hilt graph.
+ * section headers, the rows and the log out button without a ViewModel or a Hilt graph.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsHomeScreenAccessibilityTest {
@@ -37,8 +39,23 @@ class SettingsHomeScreenAccessibilityTest {
         val sweep = composeTestRule.setScreenContent(reporters) {
             SettingsHomeScreen(
                 uiState = SettingsHomeUiState(
-                    featureItems = persistentListOf(RowItem("Appearance"), RowItem("Security")),
-                    moreItems = persistentListOf(RowItem("About")),
+                    sections = persistentListOf(
+                        SettingsSectionUiState(
+                            section = RootSettingsSection.Account,
+                            titleId = sharedR.string.settings_section_header_account,
+                            items = persistentListOf(RowItem("Security")),
+                        ),
+                        SettingsSectionUiState(
+                            section = RootSettingsSection.General,
+                            titleId = sharedR.string.settings_section_header_general,
+                            items = persistentListOf(RowItem("Appearance")),
+                        ),
+                        SettingsSectionUiState(
+                            section = RootSettingsSection.Support,
+                            titleId = sharedR.string.settings_section_header_support,
+                            items = persistentListOf(RowItem("About")),
+                        ),
+                    ),
                     logoutEvent = consumed(),
                 ),
                 itemContent = { item, modifier -> (item as RowItem).Row(modifier) },

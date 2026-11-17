@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -14,16 +13,15 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import de.palm.composestateevents.EventEffect
 import de.palm.composestateevents.consumed
-import kotlinx.collections.immutable.toImmutableList
 import mega.android.core.ui.components.MegaScaffold
 import mega.android.core.ui.components.button.MegaOutlinedButton
-import mega.android.core.ui.components.list.PrimaryHeaderListItem
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
+import mega.privacy.android.feature.settings.presentation.list.view.settingsSections
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.shared.resources.R as sharedR
 
@@ -31,7 +29,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * Settings landing screen.
  *
  * The screen does not render the rows itself, because each [SettingsItem] owns its row and its
- * navigation. The screen gives each item to [itemContent] in the order of the UI state.
+ * navigation. The screen shows the header of each section and gives each item to [itemContent] in
+ * the order of the UI state.
  *
  * @param uiState UI state of the screen
  * @param itemContent Renders one [SettingsItem] with the given modifier
@@ -80,33 +79,7 @@ fun SettingsHomeScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            if (uiState.featureItems.isNotEmpty()) {
-                item(key = SETTINGS_HOME_FEATURES_HEADER_TAG) {
-                    PrimaryHeaderListItem(
-                        modifier = Modifier.testTag(SETTINGS_HOME_FEATURES_HEADER_TAG),
-                        text = stringResource(sharedR.string.settings_section_features),
-                        enableClick = false,
-                    )
-                }
-            }
-
-            items(items = uiState.featureItems, key = { it.key }) { item ->
-                itemContent(item, Modifier.fillMaxWidth())
-            }
-
-            if (uiState.moreItems.isNotEmpty()) {
-                item(key = SETTINGS_HOME_MORE_HEADER_TAG) {
-                    PrimaryHeaderListItem(
-                        modifier = Modifier.testTag(SETTINGS_HOME_MORE_HEADER_TAG),
-                        text = stringResource(sharedR.string.settings_section_more),
-                        enableClick = false,
-                    )
-                }
-            }
-
-            items(items = uiState.moreItems, key = { it.key }) { item ->
-                itemContent(item, Modifier.fillMaxWidth())
-            }
+            settingsSections(sections = uiState.sections, itemContent = itemContent)
 
             item(key = SETTINGS_HOME_LOGOUT_BUTTON_TAG) {
                 MegaOutlinedButton(
@@ -124,8 +97,6 @@ fun SettingsHomeScreen(
 
 internal const val SETTINGS_HOME_SCREEN_TAG = "settings_home_screen"
 internal const val SETTINGS_HOME_LIST_TAG = "$SETTINGS_HOME_SCREEN_TAG:list"
-internal const val SETTINGS_HOME_FEATURES_HEADER_TAG = "$SETTINGS_HOME_SCREEN_TAG:features_header"
-internal const val SETTINGS_HOME_MORE_HEADER_TAG = "$SETTINGS_HOME_SCREEN_TAG:more_header"
 internal const val SETTINGS_HOME_LOGOUT_BUTTON_TAG = "$SETTINGS_HOME_SCREEN_TAG:logout_button"
 
 @CombinedThemePreviews
@@ -134,8 +105,7 @@ private fun SettingsHomeScreenPreview() {
     AndroidThemeForPreviews {
         SettingsHomeScreen(
             uiState = SettingsHomeUiState(
-                featureItems = previewFeatureItems.toImmutableList(),
-                moreItems = previewMoreItems.toImmutableList(),
+                sections = previewRootSections,
                 logoutEvent = consumed(),
             ),
             itemContent = previewItemContent,

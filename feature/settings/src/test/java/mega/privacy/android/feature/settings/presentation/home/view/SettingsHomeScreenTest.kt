@@ -23,6 +23,8 @@ import de.palm.composestateevents.triggered
 import kotlinx.collections.immutable.toImmutableList
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
+import mega.privacy.android.feature.settings.presentation.list.view.settingsSectionHeaderTag
+import mega.privacy.android.feature.settings.presentation.section.model.SettingsSectionUiState
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
@@ -52,15 +54,13 @@ class SettingsHomeScreenTest {
     private fun getString(resId: Int): String = composeRule.activity.getString(resId)
 
     private fun initComposeRuleContent(
-        featureItems: List<SettingsItem> = emptyList(),
-        moreItems: List<SettingsItem> = emptyList(),
+        sections: List<SettingsSectionUiState> = emptyList(),
         logoutEvent: StateEventWithContent<LogoutStep> = consumed(),
     ) {
         composeRule.setContent {
             SettingsHomeScreen(
                 uiState = SettingsHomeUiState(
-                    featureItems = featureItems.toImmutableList(),
-                    moreItems = moreItems.toImmutableList(),
+                    sections = sections.toImmutableList(),
                     logoutEvent = logoutEvent,
                 ),
                 itemContent = { item, modifier -> item.Content(navigationHandler, modifier) },
@@ -98,7 +98,7 @@ class SettingsHomeScreenTest {
     @Test
     fun `test that every feature item is rendered in the given order`() {
         val items = listOf(TaggedSettingsItem("first"), TaggedSettingsItem("second"))
-        initComposeRuleContent(featureItems = items)
+        initComposeRuleContent(sections = listOf(featuresSection(items)))
 
         val firstTop = composeRule.onNodeWithTag(itemTag("first")).assertIsDisplayed()
             .fetchSemanticsNode().boundsInRoot.top
@@ -109,52 +109,36 @@ class SettingsHomeScreenTest {
     }
 
     @Test
-    fun `test that the features header is displayed above the feature items when feature items are present`() {
-        initComposeRuleContent(featureItems = listOf(TaggedSettingsItem("first")))
-
-        val headerTop = composeRule.onNodeWithTag(SETTINGS_HOME_FEATURES_HEADER_TAG)
-            .assertIsDisplayed()
-            .fetchSemanticsNode().boundsInRoot.top
-        composeRule.onNodeWithText(getString(sharedR.string.settings_section_features))
-            .assertIsDisplayed()
-        val itemTop = composeRule.onNodeWithTag(itemTag("first"))
-            .fetchSemanticsNode().boundsInRoot.top
-
-        assertThat(headerTop).isLessThan(itemTop)
-    }
-
-    @Test
-    fun `test that the features header is not displayed when feature items are absent`() {
-        initComposeRuleContent(featureItems = emptyList())
-
-        composeRule.onNodeWithTag(SETTINGS_HOME_FEATURES_HEADER_TAG).assertDoesNotExist()
-    }
-
-    @Test
-    fun `test that the more header is displayed below the feature items and above the more items when more items are present`() {
+    fun `test that each section header is displayed above the items of its section`() {
+        val security = TaggedSettingsItem("security")
+        val about = TaggedSettingsItem("about")
         initComposeRuleContent(
-            featureItems = listOf(TaggedSettingsItem("feature")),
-            moreItems = listOf(TaggedSettingsItem("about")),
+            sections = listOf(
+                SettingsSectionUiState(
+                    section = RootSettingsSection.Account,
+                    titleId = sharedR.string.settings_section_header_account,
+                    items = listOf<SettingsItem>(security).toImmutableList(),
+                ),
+                SettingsSectionUiState(
+                    section = RootSettingsSection.Support,
+                    titleId = sharedR.string.settings_section_header_support,
+                    items = listOf<SettingsItem>(about).toImmutableList(),
+                ),
+            ),
         )
 
-        val featureTop = composeRule.onNodeWithTag(itemTag("feature"))
-            .fetchSemanticsNode().boundsInRoot.top
-        val headerTop = composeRule.onNodeWithTag(SETTINGS_HOME_MORE_HEADER_TAG)
+        composeRule.onNodeWithText(getString(sharedR.string.settings_section_header_account))
             .assertIsDisplayed()
-            .fetchSemanticsNode().boundsInRoot.top
-        composeRule.onNodeWithText(getString(sharedR.string.settings_section_more))
+        composeRule.onNodeWithText(getString(sharedR.string.settings_section_header_support))
             .assertIsDisplayed()
-        val moreItemTop = composeRule.onNodeWithTag(itemTag("about")).assertIsDisplayed()
-            .fetchSemanticsNode().boundsInRoot.top
+        val tops = listOf(
+            settingsSectionHeaderTag(RootSettingsSection.Account),
+            itemTag(security.key),
+            settingsSectionHeaderTag(RootSettingsSection.Support),
+            itemTag(about.key),
+        ).map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
 
-        assertThat(listOf(featureTop, headerTop, moreItemTop)).isInStrictOrder()
-    }
-
-    @Test
-    fun `test that the more header is not displayed when more items are absent`() {
-        initComposeRuleContent(moreItems = emptyList())
-
-        composeRule.onNodeWithTag(SETTINGS_HOME_MORE_HEADER_TAG).assertDoesNotExist()
+        assertThat(tops).isInStrictOrder()
     }
 
     @Test
@@ -197,6 +181,12 @@ class SettingsHomeScreenTest {
             Box(modifier = modifier.height(56.dp).testTag(itemTag(key)))
         }
     }
+
+    private fun featuresSection(items: List<SettingsItem>) = SettingsSectionUiState(
+        section = RootSettingsSection.Features,
+        titleId = sharedR.string.settings_section_features,
+        items = items.toImmutableList(),
+    )
 
     companion object {
         private fun itemTag(key: String) = "fake_item:$key"

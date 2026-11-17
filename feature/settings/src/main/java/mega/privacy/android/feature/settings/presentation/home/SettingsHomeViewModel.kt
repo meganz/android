@@ -6,8 +6,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -16,10 +14,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
-import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
+import mega.privacy.android.feature.settings.presentation.section.mapper.SettingsSectionUiStateMapper
 import mega.privacy.android.navigation.contract.settings.RootSettings
+import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import timber.log.Timber
 import javax.inject.Inject
@@ -27,18 +26,20 @@ import javax.inject.Inject
 /**
  * ViewModel for the settings landing screen.
  *
- * @param rootItems Items that features contribute to the "Features" section
+ * @param rootItems Items that features contribute to the landing screen
+ * @param settingsSectionUiStateMapper Groups the items into the sections of the landing screen
  */
 @HiltViewModel
 class SettingsHomeViewModel @Inject constructor(
     @RootSettings rootItems: Set<@JvmSuppressWildcards SettingsItem>,
+    settingsSectionUiStateMapper: SettingsSectionUiStateMapper,
     private val checkPasswordReminderUseCase: CheckPasswordReminderUseCase,
 ) : ViewModel() {
 
-    private val featureItems = rootItems.sortedBy { it.preferredOrdinal }.toImmutableList()
-
-    // `:feature:settings` owns every row of the "More" section, so the rows are not a multibinding.
-    private val moreItems = persistentListOf<SettingsItem>(AboutSettingsItem)
+    private val sections = settingsSectionUiStateMapper(
+        items = rootItems,
+        sections = RootSettingsSection.entries,
+    )
 
     private val logoutEventChannel = Channel<StateEventWithContent<LogoutStep>>(Channel.BUFFERED)
 
@@ -54,8 +55,7 @@ class SettingsHomeViewModel @Inject constructor(
 
     private fun createUiState(logoutEvent: StateEventWithContent<LogoutStep>) =
         SettingsHomeUiState(
-            featureItems = featureItems,
-            moreItems = moreItems,
+            sections = sections,
             logoutEvent = logoutEvent,
         )
 

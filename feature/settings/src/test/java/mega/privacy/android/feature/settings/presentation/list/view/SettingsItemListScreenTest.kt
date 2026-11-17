@@ -16,9 +16,13 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.toImmutableList
+import mega.privacy.android.feature.settings.presentation.section.model.SettingsSectionUiState
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.HelpAndFeedbackSettingsSection
 import mega.privacy.android.navigation.contract.settings.SecuritySettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
+import mega.privacy.android.navigation.contract.settings.SettingsSection
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,14 +40,16 @@ class SettingsItemListScreenTest {
     private val onBack = mock<() -> Unit>()
     private val navigationHandler = mock<NavigationHandler>()
 
+    private fun getString(resId: Int): String = composeRule.activity.getString(resId)
+
     private fun initComposeRuleContent(
         title: String = "Title",
-        items: List<SettingsItem> = emptyList(),
+        sections: List<SettingsSectionUiState> = emptyList(),
     ) {
         composeRule.setContent {
             SettingsItemListScreen(
                 title = title,
-                items = items.toImmutableList(),
+                sections = sections.toImmutableList(),
                 onBack = onBack,
                 itemContent = { item, modifier -> item.Content(navigationHandler, modifier) },
             )
@@ -65,7 +71,9 @@ class SettingsItemListScreenTest {
             TaggedSettingsItem("second"),
             TaggedSettingsItem("third"),
         )
-        initComposeRuleContent(items = items)
+        initComposeRuleContent(
+            sections = listOf(section(SecuritySettingsSection.SignIn, null, items)),
+        )
 
         val tops = items.map {
             composeRule.onNodeWithTag(itemTag(it.key)).assertIsDisplayed()
@@ -73,6 +81,52 @@ class SettingsItemListScreenTest {
         }
 
         assertThat(tops).isInStrictOrder()
+    }
+
+    @Test
+    fun `test that each section header is displayed above the items of its section`() {
+        val password = TaggedSettingsItem("password")
+        val passcode = TaggedSettingsItem("passcode")
+        initComposeRuleContent(
+            sections = listOf(
+                section(
+                    SecuritySettingsSection.SignIn,
+                    sharedR.string.settings_section_header_sign_in,
+                    listOf(password),
+                ),
+                section(
+                    SecuritySettingsSection.AppLock,
+                    sharedR.string.settings_section_header_app_lock,
+                    listOf(passcode),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText(getString(sharedR.string.settings_section_header_sign_in))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(getString(sharedR.string.settings_section_header_app_lock))
+            .assertIsDisplayed()
+        val tops = listOf(
+            settingsSectionHeaderTag(SecuritySettingsSection.SignIn),
+            itemTag(password.key),
+            settingsSectionHeaderTag(SecuritySettingsSection.AppLock),
+            itemTag(passcode.key),
+        ).map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
+
+        assertThat(tops).isInStrictOrder()
+    }
+
+    @Test
+    fun `test that no header is displayed when the section has no title`() {
+        initComposeRuleContent(
+            sections = listOf(
+                section(HelpAndFeedbackSettingsSection.Main, null, listOf(TaggedSettingsItem("help"))),
+            ),
+        )
+
+        composeRule.onNodeWithTag(itemTag("help")).assertIsDisplayed()
+        composeRule.onNodeWithTag(settingsSectionHeaderTag(HelpAndFeedbackSettingsSection.Main))
+            .assertDoesNotExist()
     }
 
     @Test
@@ -88,6 +142,16 @@ class SettingsItemListScreenTest {
 
         verify(onBack).invoke()
     }
+
+    private fun section(
+        section: SettingsSection,
+        titleId: Int?,
+        items: List<SettingsItem>,
+    ) = SettingsSectionUiState(
+        section = section,
+        titleId = titleId,
+        items = items.toImmutableList(),
+    )
 
     private class TaggedSettingsItem(override val key: String) : SettingsItem {
         override val preferredOrdinal = 0

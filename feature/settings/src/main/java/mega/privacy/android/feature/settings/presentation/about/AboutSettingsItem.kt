@@ -10,6 +10,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.settings.RootSettingsOrdinal
 import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.navigation.destination.AboutSettingsNavKey
@@ -17,14 +18,11 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.AboutSettingsItemSelectedEvent
 
 /**
- * Row of the "More" section of the settings landing screen that opens the About settings screen.
- *
- * The item is not bound with `@RootSettings`, because the landing screen shows the rows of the
- * "More" section itself, below the "Features" section.
+ * Row of the settings landing screen that opens the About settings screen.
  */
 internal object AboutSettingsItem : SettingsItem {
     override val key = ABOUT_SETTINGS_ITEM_KEY
-    override val preferredOrdinal = 0
+    override val preferredOrdinal = RootSettingsOrdinal.ABOUT
     override val section = RootSettingsSection.Support
 
     @Composable

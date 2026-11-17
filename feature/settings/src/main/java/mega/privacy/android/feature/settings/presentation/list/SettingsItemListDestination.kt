@@ -27,7 +27,7 @@ internal inline fun <reified K : NavKey, reified VM : SettingsItemListViewModel>
 
         SettingsItemListScreen(
             title = stringResource(titleId),
-            items = uiState.items,
+            sections = uiState.sections,
             onBack = navigationHandler::back,
             itemContent = { item, modifier -> item.Content(navigationHandler, modifier) },
         )
