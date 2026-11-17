@@ -40,7 +40,6 @@ import mega.privacy.android.domain.usecase.chat.MonitorCallInChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorParticipatingInACallInOtherChatsUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.meeting.BroadcastUpgradeDialogClosedUseCase
 import mega.privacy.android.domain.usecase.meeting.GetScheduledMeetingByChatUseCase
 import mega.privacy.android.domain.usecase.meeting.IsScheduledMeetingPendingUseCase
 import mega.privacy.android.domain.usecase.meeting.SendStatisticsMeetingsUseCase
@@ -136,7 +135,6 @@ class ChatRoomInfoViewModelTest {
     private val isScheduledMeetingPendingUseCase = mock<IsScheduledMeetingPendingUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val setUsersCallLimitRemindersUseCase = mock<SetUsersCallLimitRemindersUseCase>()
-    private val broadcastUpgradeDialogClosedUseCase = mock<BroadcastUpgradeDialogClosedUseCase>()
     private val isEphemeralPlusPlusUseCase = mock<IsEphemeralPlusPlusUseCase>()
     private val startCallUseCase = mock<StartCallUseCase>()
     private val startChatCallNoRingingUseCase = mock<StartChatCallNoRingingUseCase>()
@@ -173,8 +171,6 @@ class ChatRoomInfoViewModelTest {
         }
         whenever { getMyUserHandleUseCase() } doReturn MY_HANDLE
         whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn null
-        whenever { getFeatureFlagValueUseCase(ApiFeatures.CallUnlimitedProPlan) } doReturn
-                true
         whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn false
         whenever { isEphemeralPlusPlusUseCase() } doReturn false
     }
@@ -215,7 +211,6 @@ class ChatRoomInfoViewModelTest {
             isScheduledMeetingPendingUseCase,
             getFeatureFlagValueUseCase,
             setUsersCallLimitRemindersUseCase,
-            broadcastUpgradeDialogClosedUseCase,
             isEphemeralPlusPlusUseCase,
             startCallUseCase,
             startChatCallNoRingingUseCase,
@@ -1502,106 +1497,6 @@ class ChatRoomInfoViewModelTest {
             }
         }
 
-    @Test
-    fun `test that the free plan participants limit is shown when the call ends at the users limit`() =
-        runTest {
-            stubChatRoom(chatRoom())
-
-            createViewModel().uiState.test {
-                awaitData()
-                callUpdates.emit(
-                    limitCall(
-                        termCode = ChatCallTermCodeType.CallUsersLimit,
-                        status = ChatCallStatus.TerminatingUserParticipation,
-                    )
-                )
-                assertThat(
-                    awaitData { it.freePlanParticipantsLimitEvent == triggered }
-                        .freePlanParticipantsLimitEvent
-                ).isEqualTo(triggered)
-                cancelAndIgnoreRemainingEvents()
-            }
-            verify(setUsersCallLimitRemindersUseCase).invoke(UsersCallLimitReminders.Enabled)
-        }
-
-    @Test
-    fun `test that the free plan participants limit is not shown when the feature flag is disabled`() =
-        runTest {
-            whenever { getFeatureFlagValueUseCase(ApiFeatures.CallUnlimitedProPlan) } doReturn
-                    false
-            stubChatRoom(chatRoom())
-
-            createViewModel().uiState.test {
-                awaitData()
-                callUpdates.emit(
-                    limitCall(
-                        termCode = ChatCallTermCodeType.CallUsersLimit,
-                        status = ChatCallStatus.TerminatingUserParticipation,
-                    )
-                )
-                assertThat(awaitData { it.callInThisChat != null }.freePlanParticipantsLimitEvent)
-                    .isNotEqualTo(triggered)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `test that the free plan participants limit is not shown when the generic notification is not an SFU error`() =
-        runTest {
-            stubChatRoom(chatRoom())
-
-            createViewModel().uiState.test {
-                awaitData()
-                callUpdates.emit(
-                    limitCall(
-                        termCode = ChatCallTermCodeType.CallUsersLimit,
-                        changes = listOf(ChatCallChanges.GenericNotification),
-                        notificationType = CallNotificationType.SFUDeny,
-                    )
-                )
-                assertThat(awaitData { it.callInThisChat != null }.freePlanParticipantsLimitEvent)
-                    .isNotEqualTo(triggered)
-                cancelAndIgnoreRemainingEvents()
-            }
-            verifyNoInteractions(setUsersCallLimitRemindersUseCase)
-        }
-
-    @Test
-    fun `test that the upgrade to the Pro plan is shown when the call of the user ends at the duration limit`() =
-        runTest {
-            stubChatRoom(chatRoom())
-
-            createViewModel().uiState.test {
-                awaitData()
-                callUpdates.emit(
-                    limitCall(
-                        termCode = ChatCallTermCodeType.CallDurationLimit,
-                        status = ChatCallStatus.TerminatingUserParticipation,
-                        isOwnClientCaller = true,
-                    )
-                )
-                assertThat(awaitData { it.upgradeToProPlanEvent == triggered }.upgradeToProPlanEvent)
-                    .isEqualTo(triggered)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `test that onFreePlanParticipantsLimitEventConsumed disables the users call limit reminder`() =
-        runTest {
-            createViewModel().onFreePlanParticipantsLimitEventConsumed()
-
-            verify(setUsersCallLimitRemindersUseCase).invoke(UsersCallLimitReminders.Disabled)
-        }
-
-    @Test
-    fun `test that onUpgradeToProPlanEventConsumed broadcasts that the upgrade dialog closed`() =
-        runTest {
-            createViewModel().onUpgradeToProPlanEventConsumed()
-
-            verify(broadcastUpgradeDialogClosedUseCase).invoke()
-        }
-
     private fun stubAnswer() {
         whenever { answerChatCallUseCase(chatId = CHAT_ID, video = false, audio = true) } doReturn
                 ChatCall(chatId = CHAT_ID, callId = CALL_ID)
@@ -1625,18 +1520,15 @@ class ChatRoomInfoViewModelTest {
 
     private fun limitCall(
         termCode: ChatCallTermCodeType,
-        status: ChatCallStatus = ChatCallStatus.InProgress,
         changes: List<ChatCallChanges>? = null,
         notificationType: CallNotificationType? = null,
-        isOwnClientCaller: Boolean = false,
     ) = ChatCall(
         chatId = CHAT_ID,
         callId = CALL_ID,
-        status = status,
+        status = ChatCallStatus.InProgress,
         changes = changes,
         notificationType = notificationType,
         termCode = termCode,
-        isOwnClientCaller = isOwnClientCaller,
     )
 
     private suspend fun ReceiveTurbine<ChatRoomInfoUiState>.awaitOpenCall(): CallToOpen {
@@ -1680,7 +1572,6 @@ class ChatRoomInfoViewModelTest {
         isScheduledMeetingPendingUseCase = isScheduledMeetingPendingUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         setUsersCallLimitRemindersUseCase = setUsersCallLimitRemindersUseCase,
-        broadcastUpgradeDialogClosedUseCase = broadcastUpgradeDialogClosedUseCase,
         isEphemeralPlusPlusUseCase = isEphemeralPlusPlusUseCase,
         startCallUseCase = startCallUseCase,
         startChatCallNoRingingUseCase = startChatCallNoRingingUseCase,

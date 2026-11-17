@@ -553,8 +553,6 @@ internal fun previewChatRoomInfoUiState(
     closeEvent = consumed,
     openCallEvent = consumed(),
     openWaitingRoomEvent = consumed,
-    freePlanParticipantsLimitEvent = consumed,
-    upgradeToProPlanEvent = consumed,
 )
 
 private const val MAX_ACTIONS_TO_SHOW = 2

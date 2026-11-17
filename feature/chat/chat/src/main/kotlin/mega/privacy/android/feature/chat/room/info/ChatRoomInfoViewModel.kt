@@ -66,7 +66,6 @@ import mega.privacy.android.domain.usecase.chat.MonitorCallInChatUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorParticipatingInACallInOtherChatsUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.meeting.BroadcastUpgradeDialogClosedUseCase
 import mega.privacy.android.domain.usecase.meeting.GetScheduledMeetingByChatUseCase
 import mega.privacy.android.domain.usecase.meeting.IsScheduledMeetingPendingUseCase
 import mega.privacy.android.domain.usecase.meeting.SendStatisticsMeetingsUseCase
@@ -150,7 +149,6 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private val isScheduledMeetingPendingUseCase: IsScheduledMeetingPendingUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val setUsersCallLimitRemindersUseCase: SetUsersCallLimitRemindersUseCase,
-    private val broadcastUpgradeDialogClosedUseCase: BroadcastUpgradeDialogClosedUseCase,
     private val isEphemeralPlusPlusUseCase: IsEphemeralPlusPlusUseCase,
     private val startCallUseCase: StartCallUseCase,
     private val startChatCallNoRingingUseCase: StartChatCallNoRingingUseCase,
@@ -202,8 +200,6 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private val closeEventChannel = Channel<StateEvent>(Channel.BUFFERED)
     private val openCallEventChannel = Channel<StateEventWithContent<CallToOpen>>(Channel.BUFFERED)
     private val openWaitingRoomEventChannel = Channel<StateEvent>(Channel.BUFFERED)
-    private val freePlanParticipantsLimitEventChannel = Channel<StateEvent>(Channel.BUFFERED)
-    private val upgradeToProPlanEventChannel = Channel<StateEvent>(Channel.BUFFERED)
 
     /*
      * Lazily started and never stopped, because opening a chat link must run only once for the
@@ -305,8 +301,6 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             closeEvent = events.closeEvent,
             openCallEvent = events.openCallEvent,
             openWaitingRoomEvent = events.openWaitingRoomEvent,
-            freePlanParticipantsLimitEvent = events.freePlanParticipantsLimitEvent,
-            upgradeToProPlanEvent = events.upgradeToProPlanEvent,
         )
     }
 
@@ -550,21 +544,8 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         closeEventChannel.receiveAsFlow().onStart { emit(consumed) },
         openCallEventChannel.receiveAsFlow().onStart { emit(consumed()) },
         openWaitingRoomEventChannel.receiveAsFlow().onStart { emit(consumed) },
-        combine(
-            freePlanParticipantsLimitEventChannel.receiveAsFlow().onStart { emit(consumed) },
-            upgradeToProPlanEventChannel.receiveAsFlow().onStart { emit(consumed) },
-            ::Pair,
-        ),
-    ) { messageEvent, closeEvent, openCallEvent, openWaitingRoomEvent, (freePlanEvent, upgradeEvent) ->
-        Events(
-            messageEvent = messageEvent,
-            closeEvent = closeEvent,
-            openCallEvent = openCallEvent,
-            openWaitingRoomEvent = openWaitingRoomEvent,
-            freePlanParticipantsLimitEvent = freePlanEvent,
-            upgradeToProPlanEvent = upgradeEvent,
-        )
-    }
+        ::Events,
+    )
 
     /**
      * A term code is meaningful only when the SFU ends the participation of the user in the
@@ -577,29 +558,10 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
                 && call.notificationType == CallNotificationType.SFUError)
         if (!reportsTermCode) return
 
-        when (call.termCode) {
-            ChatCallTermCodeType.TooManyParticipants ->
-                messageEventChannel.send(triggered(ChatRoomInfoMessage.TooManyParticipants))
-
-            ChatCallTermCodeType.CallDurationLimit ->
-                if (call.isOwnClientCaller && isCallUnlimitedProPlanEnabled()) {
-                    upgradeToProPlanEventChannel.send(triggered)
-                }
-
-            ChatCallTermCodeType.CallUsersLimit ->
-                if (isCallUnlimitedProPlanEnabled()) {
-                    setUsersCallLimitReminder(UsersCallLimitReminders.Enabled)
-                    freePlanParticipantsLimitEventChannel.send(triggered)
-                }
-
-            else -> Unit
+        if (call.termCode == ChatCallTermCodeType.TooManyParticipants) {
+            messageEventChannel.send(triggered(ChatRoomInfoMessage.TooManyParticipants))
         }
     }
-
-    private suspend fun isCallUnlimitedProPlanEnabled() =
-        runCatchingCancellable { getFeatureFlagValueUseCase(ApiFeatures.CallUnlimitedProPlan) }
-            .onFailure { Timber.e(it, "Failed to get the call unlimited Pro plan flag") }
-            .getOrDefault(false)
 
     private suspend fun setUsersCallLimitReminder(reminder: UsersCallLimitReminders) {
         runCatchingCancellable { setUsersCallLimitRemindersUseCase(reminder) }
@@ -937,26 +899,6 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     }
 
     /**
-     * Clears the free plan participants limit event once the screen has shown it, and stops
-     * the reminder so that the limit is not shown again for the same call.
-     */
-    fun onFreePlanParticipantsLimitEventConsumed() {
-        freePlanParticipantsLimitEventChannel.trySend(consumed)
-        viewModelScope.launch { setUsersCallLimitReminder(UsersCallLimitReminders.Disabled) }
-    }
-
-    /**
-     * Clears the upgrade to Pro plan event once the screen has shown it.
-     */
-    fun onUpgradeToProPlanEventConsumed() {
-        upgradeToProPlanEventChannel.trySend(consumed)
-        viewModelScope.launch {
-            runCatchingCancellable { broadcastUpgradeDialogClosedUseCase() }
-                .onFailure { Timber.e(it, "Failed to broadcast the closed upgrade dialog") }
-        }
-    }
-
-    /**
      * Clears the message event once the screen has shown it.
      */
     fun onMessageEventConsumed() {
@@ -1023,8 +965,6 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         val closeEvent: StateEvent,
         val openCallEvent: StateEventWithContent<CallToOpen>,
         val openWaitingRoomEvent: StateEvent,
-        val freePlanParticipantsLimitEvent: StateEvent,
-        val upgradeToProPlanEvent: StateEvent,
     )
 
     private companion object {

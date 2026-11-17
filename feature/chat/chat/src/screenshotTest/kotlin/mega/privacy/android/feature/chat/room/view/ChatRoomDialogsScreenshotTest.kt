@@ -13,6 +13,33 @@ class ChatRoomDialogsScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
+    fun EndCallForAll() {
+        AndroidThemeForPreviews {
+            EndCallForAllDialog(
+                texts = previewChatRoomDialogTexts(),
+                onConfirm = {},
+                onDismiss = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun NoContactsToAdd() {
+        AndroidThemeForPreviews {
+            InviteContactsDialog(
+                allContactsAdded = false,
+                texts = previewChatRoomDialogTexts(),
+                onInvite = {},
+                onDismiss = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
     fun JoinAnswerCallDialogWithHold() {
         AndroidThemeForPreviews {
             JoinAnswerCallDialog(

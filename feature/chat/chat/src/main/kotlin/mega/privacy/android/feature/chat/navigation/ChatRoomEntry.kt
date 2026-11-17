@@ -57,7 +57,6 @@ import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
-import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
 import mega.privacy.mobile.analytics.event.ChatConversationAddParticipantsMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationArchiveMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationCallMenuToolbarEvent
@@ -75,8 +74,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * flag (`ApiFeatures.SingleActivityChatRoom`).
  *
  * Hosted by the app module's gated `ChatNavKey` and `ShowChatMessagesNavKey` destinations. It
- * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the upgrade to the Pro plan,
- * the contact info and the chat room close from its events. It opens the dialogs of
+ * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the contact info and the
+ * chat room close from its events. It opens the dialogs of
  * [chatRoomDialogDestinations] and runs the actions that they return.
  *
  * @param navigationHandler Opens the destinations of the chat room.
@@ -240,10 +239,6 @@ fun ChatRoomEntry(
                 event = state.openWaitingRoomEvent,
                 onConsumed = viewModel::onOpenWaitingRoomEventConsumed,
             ) { onOpenWaitingRoom(state.chatRoom.chatId) }
-            EventEffect(
-                event = state.upgradeToProPlanEvent,
-                onConsumed = viewModel::onUpgradeToProPlanEventConsumed,
-            ) { navigationHandler.navigate(UpgradeAccountNavKey()) }
         }
 
         ChatRoomInfoUiState.Loading -> Unit

@@ -65,10 +65,6 @@ sealed interface ChatRoomInfoUiState {
      * answered.
      * @property openWaitingRoomEvent Opens the waiting room, because only a host can start or
      * join the meeting directly.
-     * @property freePlanParticipantsLimitEvent Shows that the call ended because it reached the
-     * participants limit of the free plan.
-     * @property upgradeToProPlanEvent Shows the upgrade to the Pro plan, because the call of the
-     * user ended at the duration limit of the free plan.
      */
     data class Data(
         val chatRoom: ChatRoom,
@@ -94,8 +90,6 @@ sealed interface ChatRoomInfoUiState {
         val closeEvent: StateEvent,
         val openCallEvent: StateEventWithContent<CallToOpen>,
         val openWaitingRoomEvent: StateEvent,
-        val freePlanParticipantsLimitEvent: StateEvent,
-        val upgradeToProPlanEvent: StateEvent,
     ) : ChatRoomInfoUiState
 }
 
