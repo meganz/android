@@ -6,14 +6,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.palm.composestateevents.EventEffect
@@ -71,6 +76,23 @@ import mega.privacy.android.shared.account.presentation.widget.view.Avatar
 import mega.privacy.android.shared.resources.R as sharedR
 
 private val QrCodeSize = 280.dp
+private val AvatarSize = 64.dp
+private val ContentPadding = 24.dp
+
+/**
+ * Smallest QR code edge in two panes. Below this size the pane scrolls, so that the code stays
+ * easy to scan.
+ */
+private val MinQrCodeSize = 160.dp
+
+/** Smallest pane width for two panes, so that the contact link row stays readable. */
+private val MinPaneWidth = 240.dp
+
+/**
+ * Largest width of the contact link row and the scan action, so that they do not stretch across
+ * a tablet pane.
+ */
+private val MaxActionWidth = 360.dp
 private val QrCodeTopPadding = 40.dp
 private val ContactLinkHeight = 56.dp
 private val ContactLinkTextHeight = 16.dp
@@ -170,92 +192,239 @@ internal fun MyQrCodeScreen(
             action = onShareQRCode,
         )
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+                .padding(padding),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(ContentAreaHeight),
-            ) {
-                when (uiState) {
-                    MyQrCodeUiState.CreatingQRCode -> {
-                        QrCodePlaceholder(modifier = Modifier.align(Alignment.TopCenter))
-                    }
-
-                    is MyQrCodeUiState.QRCodeAvailable -> {
-                        QrCodeContent(
-                            modifier = Modifier.align(Alignment.TopCenter),
-                            contactLink = uiState.qrCode.contactLink,
-                            avatarContent = uiState.qrCode.avatarContent,
-                            onCopyContactLink = { onCopyContactLink(uiState.qrCode.contactLink) },
-                        )
-                    }
-
-                    is MyQrCodeUiState.QRCodeUnavailable -> {
-                        PrimaryFilledButton(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .testTag(MY_QR_CODE_CREATE_TAG),
-                            text = stringResource(sharedR.string.contacts_qr_create_action),
-                            onClick = onCreateQRCode,
-                        )
-                    }
-                }
+            val paneWidth = (maxWidth - ContentPadding * 3) / 2
+            if (maxWidth > maxHeight && paneWidth >= MinPaneWidth) {
+                TwoPaneContent(
+                    uiState = uiState,
+                    qrCodeSize = minOf(maxHeight - ContentPadding * 2, paneWidth).coerceIn(
+                        MinQrCodeSize,
+                        QrCodeSize,
+                    ),
+                    onCreateQRCode = onCreateQRCode,
+                    onCopyContactLink = onCopyContactLink,
+                    onScanClick = onScanClick,
+                )
+            } else {
+                SinglePaneContent(
+                    uiState = uiState,
+                    onCreateQRCode = onCreateQRCode,
+                    onCopyContactLink = onCopyContactLink,
+                    onScanClick = onScanClick,
+                )
             }
-
-            SecondaryFilledButton(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp)
-                    .testTag(MY_QR_CODE_SCAN_TAG),
-                text = stringResource(sharedR.string.contacts_qr_scan_action),
-                onClick = onScanClick,
-            )
         }
     }
 }
 
 @Composable
-private fun QrCodeContent(
-    contactLink: String,
-    avatarContent: AvatarContent,
-    onCopyContactLink: () -> Unit,
+private fun SinglePaneContent(
+    uiState: MyQrCodeUiState,
+    onCreateQRCode: () -> Unit,
+    onCopyContactLink: (String) -> Unit,
+    onScanClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = ContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(QrContentSpacing),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Box(
             modifier = Modifier
-                .padding(top = QrCodeTopPadding)
-                .size(QrCodeSize)
-                .testTag(MY_QR_CODE_IMAGE_TAG),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .height(ContentAreaHeight),
         ) {
-            rememberQrCodeBitmap(text = contactLink, size = QrCodeSize)?.let { qrCode ->
-                MegaIcon(
-                    modifier = Modifier.fillMaxSize(),
-                    painter = BitmapPainter(qrCode),
-                    tint = IconColor.Accent,
-                )
+            val stackModifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+            when (uiState) {
+                MyQrCodeUiState.CreatingQRCode -> {
+                    Column(
+                        modifier = stackModifier,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(QrContentSpacing),
+                    ) {
+                        QrCodeImagePlaceholder(
+                            size = QrCodeSize,
+                            modifier = Modifier.padding(top = QrCodeTopPadding),
+                        )
+                        ContactLinkRowPlaceholder()
+                    }
+                }
+
+                is MyQrCodeUiState.QRCodeAvailable -> {
+                    Column(
+                        modifier = stackModifier,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(QrContentSpacing),
+                    ) {
+                        QrCodeImage(
+                            contactLink = uiState.qrCode.contactLink,
+                            avatarContent = uiState.qrCode.avatarContent,
+                            size = QrCodeSize,
+                            modifier = Modifier.padding(top = QrCodeTopPadding),
+                        )
+                        ContactLinkRow(
+                            contactLink = uiState.qrCode.contactLink,
+                            onCopyContactLink = { onCopyContactLink(uiState.qrCode.contactLink) },
+                        )
+                    }
+                }
+
+                is MyQrCodeUiState.QRCodeUnavailable -> {
+                    CreateQrCodeButton(
+                        onClick = onCreateQRCode,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
-            Avatar(
-                modifier = Modifier.size(64.dp),
-                content = avatarContent,
-            )
         }
 
-        ContactLinkRow(contactLink = contactLink, onCopyContactLink = onCopyContactLink)
+        ScanQrCodeButton(
+            onClick = onScanClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp),
+        )
     }
+}
+
+/**
+ * Layout for a content area that is wider than it is tall, such as a phone in landscape. The QR
+ * code is in the start pane and sized to fit the pane height and width, so that the code, the
+ * contact link and the scan action all stay on screen without scrolling. The link slot stays
+ * reserved in every state, so that the scan action does not move when the state changes.
+ */
+@Composable
+private fun TwoPaneContent(
+    uiState: MyQrCodeUiState,
+    qrCodeSize: Dp,
+    onCreateQRCode: () -> Unit,
+    onCopyContactLink: (String) -> Unit,
+    onScanClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = ContentPadding),
+        horizontalArrangement = Arrangement.spacedBy(ContentPadding),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = ContentPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            when (uiState) {
+                MyQrCodeUiState.CreatingQRCode -> QrCodeImagePlaceholder(size = qrCodeSize)
+
+                is MyQrCodeUiState.QRCodeAvailable -> QrCodeImage(
+                    contactLink = uiState.qrCode.contactLink,
+                    avatarContent = uiState.qrCode.avatarContent,
+                    size = qrCodeSize,
+                )
+
+                is MyQrCodeUiState.QRCodeUnavailable -> CreateQrCodeButton(onClick = onCreateQRCode)
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = ContentPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(
+                space = QrContentSpacing,
+                alignment = Alignment.CenterVertically,
+            ),
+        ) {
+            val actionModifier = Modifier
+                .widthIn(max = MaxActionWidth)
+                .fillMaxWidth()
+            when (uiState) {
+                MyQrCodeUiState.CreatingQRCode ->
+                    ContactLinkRowPlaceholder(modifier = actionModifier)
+
+                is MyQrCodeUiState.QRCodeAvailable -> ContactLinkRow(
+                    contactLink = uiState.qrCode.contactLink,
+                    onCopyContactLink = { onCopyContactLink(uiState.qrCode.contactLink) },
+                    modifier = actionModifier,
+                )
+
+                is MyQrCodeUiState.QRCodeUnavailable -> Spacer(
+                    modifier = actionModifier.height(ContactLinkHeight),
+                )
+            }
+            ScanQrCodeButton(onClick = onScanClick, modifier = actionModifier)
+        }
+    }
+}
+
+/**
+ * Shows the QR code with the avatar drawn over its centre. The avatar scales with [size], so that
+ * it covers the same proportion of the code at every size and the code stays readable.
+ */
+@Composable
+private fun QrCodeImage(
+    contactLink: String,
+    avatarContent: AvatarContent,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val scale = size / QrCodeSize
+    Box(
+        modifier = modifier
+            .size(size)
+            .testTag(MY_QR_CODE_IMAGE_TAG),
+        contentAlignment = Alignment.Center,
+    ) {
+        rememberQrCodeBitmap(text = contactLink, size = size)?.let { qrCode ->
+            MegaIcon(
+                modifier = Modifier.fillMaxSize(),
+                painter = BitmapPainter(qrCode),
+                tint = IconColor.Accent,
+            )
+        }
+        Avatar(
+            modifier = Modifier.size(AvatarSize * scale),
+            content = avatarContent.scaledBy(scale),
+        )
+    }
+}
+
+private fun AvatarContent.scaledBy(scale: Float): AvatarContent =
+    if (this is TextAvatarContent && scale != 1f) copy(textSize = textSize * scale) else this
+
+@Composable
+private fun CreateQrCodeButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    PrimaryFilledButton(
+        modifier = modifier.testTag(MY_QR_CODE_CREATE_TAG),
+        text = stringResource(sharedR.string.contacts_qr_create_action),
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun ScanQrCodeButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    SecondaryFilledButton(
+        modifier = modifier.testTag(MY_QR_CODE_SCAN_TAG),
+        text = stringResource(sharedR.string.contacts_qr_scan_action),
+        onClick = onClick,
+    )
 }
 
 /**
@@ -311,54 +480,52 @@ private fun ContactLinkRow(
 }
 
 /**
- * Loading placeholder shaped like the content it stands in for — the QR code square and the
- * contact link row — so the screen keeps its layout while the code is generated. The generating
- * message is carried as the placeholder's accessibility description, since a shimmer announces
- * nothing on its own.
+ * Loading placeholder shaped like the QR code square, so the screen keeps its layout while the
+ * code is generated. The generating message is the placeholder's accessibility description,
+ * because a shimmer announces nothing on its own.
  */
 @Composable
-private fun QrCodePlaceholder(modifier: Modifier = Modifier) {
+private fun QrCodeImagePlaceholder(size: Dp, modifier: Modifier = Modifier) {
     val generatingDescription = stringResource(sharedR.string.contacts_qr_generating)
-    Column(
+    Spacer(
+        modifier = modifier
+            .size(size)
+            .semantics { contentDescription = generatingDescription }
+            .testTag(MY_QR_CODE_LOADING_TAG)
+            .shimmerEffect(shape = ContactLinkCorner),
+    )
+}
+
+/**
+ * Loading placeholder shaped like [ContactLinkRow].
+ */
+@Composable
+private fun ContactLinkRowPlaceholder(modifier: Modifier = Modifier) {
+    BoxSurface(
+        surfaceColor = SurfaceColor.Surface1,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { contentDescription = generatingDescription }
-            .testTag(MY_QR_CODE_LOADING_TAG),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(QrContentSpacing),
+            .height(ContactLinkHeight)
+            .clip(ContactLinkCorner),
     ) {
-        Spacer(
+        Row(
             modifier = Modifier
-                .padding(top = QrCodeTopPadding)
-                .size(QrCodeSize)
-                .shimmerEffect(shape = ContactLinkCorner),
-        )
-        BoxSurface(
-            surfaceColor = SurfaceColor.Surface1,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ContactLinkHeight)
-                .clip(ContactLinkCorner),
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
+            Spacer(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Spacer(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(ContactLinkTextHeight)
-                        .shimmerEffect(),
-                )
-                Spacer(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .shimmerEffect(),
-                )
-            }
+                    .weight(1f)
+                    .height(ContactLinkTextHeight)
+                    .shimmerEffect(),
+            )
+            Spacer(
+                modifier = Modifier
+                    .size(24.dp)
+                    .shimmerEffect(),
+            )
         }
     }
 }
