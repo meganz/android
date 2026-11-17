@@ -3559,4 +3559,165 @@
     <string name="edit_profile_enter_email_error">Ihre E-Mail-Adresse</string>
     <string name="edit_profile_same_email_error">Dies ist Ihre aktuelle E-Mail-Adresse.</string>
     <string name="edit_profile_invalid_email_error">Ungültige E-Mail Adresse</string>
+    <string name="settings_section_security">Sicherheit</string>
+    <string name="settings_section_features">Features</string>
+    <string name="error_message_invalid_signature">Signatur ungültig</string>
+    <string name="error_message_invalid_format">Format ungültig</string>
+    <string name="error_meta_message_invalid">Diese Nachricht kann nicht angezeigt werden</string>
+    <string name="label_today">Heute</string>
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s ungelesene Nachricht</item>
+        <item quantity="other">%1$s ungelesene Nachrichten</item>
+    </plurals>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA schützt Ihre Kommunikation durch Zero-Knowledge-Verschlüsselung und gewährleistet damit Folgendes:</string>
+    <string name="title_mega_confidentiality_empty_screen">Datenschutz</string>
+    <string name="mega_confidentiality_empty_screen">Jede Nachricht kann nur vom Absender und den vorgesehenen Empfängern gelesen werden.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">Nachrichten stammen vom angezeigten Absender und wurden während der Übertragung nicht verändert.</string>
+    <string name="title_mega_authenticity_empty_screen">Authentizität</string>
+    <string name="context_empty_shared_files">[B]Keine [/B][A]Dateien[/A] empfangen</string>
+    <string name="title_chat_shared_files_info">Freigegebene Dateien</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="add_to_cloud">In Cloud Drive kopieren</string>
+    <string name="forward_menu_item">Weiterleiten</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Nachricht entfernen?</item>
+        <item quantity="other">%1$d Nachrichten entfernen?</item>
+    </plurals>
+    <string name="import_success_error">Dateien konnten nicht zum Cloud Drive hinzugefügt werden</string>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Nachricht konnte nicht weitergeleitet werden. Datei nicht mehr verfügbar</item>
+        <item quantity="other">Nachrichten konnten nicht weitergeleitet werden. Dateien nicht mehr verfügbar</item>
+    </plurals>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Nachricht weitergeleitet</item>
+        <item quantity="other">Nachrichten weitergeleitet</item>
+    </plurals>
+    <string name="file_already_exists">Datei bereits offline verfügbar</string>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">%1$d Nachricht konnte nicht weitergeleitet werden</item>
+        <item quantity="other">%1$d Nachrichten konnten nicht weitergeleitet werden</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">%1$d Element wird in „%2$s“ hochgeladen</item>
+        <item quantity="other">%1$d Elemente werden in „%2$s“ hochgeladen</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">%1$d Element wird zu MEGA hochgeladen</item>
+        <item quantity="other">%1$d Elemente werden zu MEGA hochgeladen</item>
+    </plurals>
+    <string name="join_meeting">Meeting beitreten</string>
+    <string name="zip_browser_preview_error_title">Für diese Datei kann keine Vorschau angezeigt werden</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d von %2$d</item>
+        <item quantity="other">%1$d von %2$d</item>
+    </plurals>
+    <string name="zip_browser_preparing_preview">Vorschau wird vorbereitet</string>
+    <string name="zip_browser_preview_damaged_dialog_title">Diese Datei ist beschädigt</string>
+    <string name="zip_browser_error_entry_failed_title">Diese Datei kann nicht geöffnet werden</string>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">%1$d Element konnte nicht entpackt werden</item>
+        <item quantity="other">%1$d Elemente konnten nicht entpackt werden</item>
+    </plurals>
+    <string name="zip_browser_extract_stopped_offline">Das Entpacken wurde gestoppt, weil Sie offline sind. Überprüfen Sie Ihre Internetverbindung und versuchen Sie es dann erneut.</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">%1$d Element nach „%2$s“ heruntergeladen</item>
+        <item quantity="other">%1$d Elemente nach „%2$s“ heruntergeladen</item>
+    </plurals>
+    <string name="zip_browser_error_unreadable_name">Diese Datei kann nicht geöffnet werden, da ihr Name nicht gelesen werden kann</string>
+    <string name="edit_profile_change_profile_picture_option">Profilbild ändern</string>
+    <string name="edit_profile_change_password_option">Passwort ändern</string>
+    <string name="edit_profile_add_phone_number_option">Telefonnummer hinzufügen</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d Stunde</item>
+        <item quantity="other">%1$d Stunden</item>
+    </plurals>
+    <string name="non_format_call_missed_messages">Verpasster Anruf</string>
+    <string name="subtitle_chat_message_enabled_ERK">Schlüsselrotation ist etwas sicherer. Allerdings ist durch ihre Aktivierung die Benutzung von Chatlinks nicht mehr möglich. Auch sehen neu hinzugekommene Teilnehmer nicht mehr den gesamten Chatverlauf.</string>
+    <string name="intent_not_available_location">Keine geeignete App installiert</string>
+    <string name="call_started_messages">Gespräch aktiv</string>
+    <string name="title_enable_rich_links">Vorschau für gesendete Links aktivieren</string>
+    <string name="text_enable_rich_links">Erzeugt Vorschauen für bestimmte im Chat gesendete Links, sofern verfügbar. Beachten Sie, dass der Abruf dieser Vorschauen nicht durch Zero-Knowledge-Verschlüsselung geschützt erfolgt.</string>
+    <string name="button_not_now_rich_links">Jetzt nicht</string>
+    <string name="button_never_rich_links">keine</string>
+    <string name="button_always_rich_links">Immer erlauben</string>
+    <string name="general_yes">Ja</string>
+    <string name="general_no">Nein</string>
+    <string name="settings_section_file_management">Dateiverwaltung</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Jetzt upgraden</string>
+    <string name="settings_section_advanced">Erweitert</string>
+    <string name="settings_section_more">Mehr</string>
+    <string name="settings_section_about">Version</string>
+    <string name="settings_item_cookie_settings">Cookie-Einstellungen</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Im Cloud Drive auswählen</string>
+    <string name="timeline_tab_enable_camera_uploads_description">Aktivieren Sie die Kamera-Uploads, um Ihre Fotos und Videos automatisch in Ihrem MEGA Cloud Drive zu sichern.</string>
+    <string name="sync_list_empty_state_title">Noch keine Synchronisierungen oder Backups</string>
+    <string name="sync_list_empty_state_message">Synchronisieren Sie Ordner zwischen Ihrem Gerät und MEGA oder erstellen Sie Backups in der Cloud</string>
+    <string name="settings_customise_navigation_too_many_items_title">Zu viele Elemente</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">Sie können maximal %1$d Element auswählen. Zum Speichern müssen Sie %2$d deaktivieren.</item>
+        <item quantity="other">Sie können maximal %1$d Elemente auswählen. Zum Speichern müssen Sie %2$d deaktivieren.</item>
+    </plurals>
+    <string name="zip_browser_preview_error_description">Beim Laden der Vorschau ist ein Fehler aufgetreten.</string>
+    <string name="zip_browser_preview_damaged_dialog_message">„%1$s“ ist beschädigt und kann nicht geöffnet werden. Wenn Ihnen jemand diese ZIP-Datei geschickt hat, bitten Sie um eine neue Kopie.</string>
+    <string name="zip_browser_opening_entry">%1$s wird geöffnet</string>
+    <string name="audio_player_double_tap_seek_label">%1$+d s</string>
+    <string name="switch_account_menu_button">Account wechseln</string>
+    <string name="system_call_display_name">Anruf über MEGA</string>
+    <string name="non_format_call_ended_message">Anruf beendet. Dauer: %1$s</string>
+    <string name="non_format_group_call_ended_message">Konferenz beendet. Dauer: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">Konferenz beendet</string>
+    <string name="non_format_call_rejected_messages">Anruf abgewiesen</string>
+    <string name="non_format_call_not_answered_messages">Anruf wurde nicht angenommen</string>
+    <string name="non_format_call_failed_messages">Anruf fehlgeschlagen</string>
+    <string name="non_format_call_cancelled_messages">Anruf abgebrochen</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s hat das Meeting aktualisiert</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d Sekunde</item>
+        <item quantity="other">%1$d Sekunden</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">Text in Zwischenablage kopiert</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s ist dem Gruppenchat beigetreten</string>
+    <string name="notifications_file_request_added_files_and_folders">%1$s und %2$s hinzugefügt</string>
+    <string name="notifications_file_request_section">Dateianfrage</string>
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <string name="notifications_link_activity_section">Linkaktivitäten</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">%d Datei hinzugefügt</item>
+        <item quantity="other">%d Dateien hinzugefügt</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">%d Ordner hinzugefügt</item>
+        <item quantity="other">%d Ordner hinzugefügt</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d Download</item>
+        <item quantity="other">%d Downloads</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d Aufruf</item>
+        <item quantity="other">%d Aufrufe</item>
+    </plurals>
+    <string name="remove_account_dialog_title">Account entfernen</string>
+    <string name="remove_account_dialog_description">Dadurch wird der Account nur von diesem Gerät entfernt. Sie können sich jederzeit wieder einloggen.</string>
+    <string name="switch_account_free_limit_dialog_title">Der Account-Wechsler unterstützt nur einen kostenlosen Account</string>
+    <string name="switch_account_free_limit_dialog_description">Bei Nutzung dieses Accounts wird Ihr anderer kostenloser Account aus dem Account-Wechsler entfernt. Wenn Sie beide behalten möchten, upgraden Sie diesen Account auf Pro.</string>
+    <string name="switch_account_free_limit_expired_dialog_title">Pro-Paket abgelaufen</string>
+    <string name="switch_account_free_limit_expired_dialog_description">Ihr Pro-Paket ist abgelaufen, sodass Sie jetzt zwei kostenlose Accounts haben. Der Account-Wechsler unterstützt jedoch nur einen. Um weiterhin zwischen Accounts wechseln zu können, verlängern Sie Ihr Paket oder entfernen Sie einen kostenlosen Account.</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Anderen kostenlosen Account entfernen</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">Aus diesem Account ausloggen</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">Aus %1$s ausloggen?</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">Sie wechseln zu %1$s und Ihr aktueller Account wird aus dem Account-Wechsler entfernt.</string>
+    <string name="switch_account_free_limit_remove_dialog_title">%1$s entfernen?</string>
+    <string name="switch_account_free_limit_remove_dialog_description">Dieser Account wird ausgeloggt und aus dem Account-Wechsler entfernt. Sie können ihn jederzeit wieder hinzufügen, indem Sie sich neu einloggen.</string>
+    <string name="settings_calls_system_call_integration_title">Anrufsteuerung des Systems nutzen</string>
+    <string name="settings_calls_system_call_integration_body">Steuern Sie MEGA-Anrufe über den Sperrbildschirm, Bluetooth-Geräte oder im Auto. Änderungen gelten ab Ihrem nächsten Anruf.</string>
+    <string name="zip_browser_extract_all_progress_title">„%1$s“ wird entpackt</string>
+    <string name="zip_browser_extract_all_done_title">„%1$s“ wurde entpackt</string>
+    <string name="zip_browser_extract_all_stopped_title">„%1$s“ konnte nicht entpackt werden</string>
+    <string name="settings_section_header_file_versions">Dateiversionen</string>
+    <string name="settings_section_header_storage">Speicher</string>
 </resources>

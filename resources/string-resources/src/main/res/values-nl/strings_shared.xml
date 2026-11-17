@@ -3573,4 +3573,159 @@
     <string name="edit_profile_choose_picture_from_cloud_drive_option">Kies uit Cloudschijf</string>
     <string name="switch_account_sheet_add_new_account_title">Nieuw account toevoegen</string>
     <string name="switch_account_sheet_add_new_account_subtitle">Slechts één gratis account tegelijk in de schakelaar</string>
+    <string name="settings_section_features">Kenmerken</string>
+    <string name="settings_section_security">Beveiliging</string>
+    <string name="error_message_invalid_signature">Ongeldig handtekening bericht</string>
+    <string name="error_message_invalid_format">Ongeldig bericht formaat</string>
+    <string name="label_today">Vandaag</string>
+    <string name="title_mega_confidentiality_empty_screen">Vertrouwelijk</string>
+    <string name="title_mega_authenticity_empty_screen">Echtheid</string>
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s ongelezen bericht</item>
+        <item quantity="other">%1$s ongelezen berichten</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">Gedeelde bestanden</string>
+    <string name="context_empty_shared_files">[B]Geen[/B] [A]gedeelde bestanden[/A]</string>
+    <string name="add_to_cloud">Toevoegen aan Cloud schijf</string>
+    <string name="forward_menu_item">Doorversturen</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Bericht doorgestuurd</item>
+        <item quantity="other">Berichten doorgestuurd</item>
+    </plurals>
+    <string name="join_meeting">Vergadering aansluiten</string>
+    <string name="timeline_tab_enable_camera_uploads_description">Schakel \’Camera-uploads\’ in om automatisch een back-up van uw foto\’s en video\’s te maken naaruw MEGA Cloud-schijf.</string>
+    <string name="sync_list_empty_state_title">Nog geen synchronisaties of back-ups</string>
+    <string name="sync_list_empty_state_message">Synchroniseer mappen tussen uw apparaat en MEGA, of maak er een back-up van om een kopie in de cloud te bewaren</string>
+    <string name="settings_customise_navigation_too_many_items_title">Te veel items</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">U kunt maximaal %1$d item hebben. Schakel er %2$d uit om ruimte te besparen.</item>
+        <item quantity="other">U kunt maximaal %1$d items hebben. Schakel er %2$d uit om ruimte te besparen.</item>
+    </plurals>
+    <string name="error_meta_message_invalid">Dit bericht kan niet worden weergegeven</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA beschermt uw communicatie met \’zero-knowledge\’-codering en biedt daarbij de volgende beveiligingsgaranties:</string>
+    <string name="mega_confidentiality_empty_screen">Alleen de afzender en de beoogde ontvangers kunnen elk bericht lezen.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">Berichten zijn afkomstig van de getoonde afzender en zijn tijdens het versturen niet gewijzigd.</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">Kon geen bestanden toevoegen aan Cloud-schijf</string>
+    <string name="file_already_exists">Bestand is al offline beschikbaar</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Bericht verwijderen?</item>
+        <item quantity="other">%1$d berichten verwijderen?</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">Kon %1$d bericht niet doorsturen</item>
+        <item quantity="other">Kon %1$d berichten niet doorsturen</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Kon bericht niet doorsturen. Bestand is niet langer beschikbaar.</item>
+        <item quantity="other">Kon berichten niet doorsturen. Bestanden zijn niet langer beschikbaar.</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">Het uploaden van item %1$d naar “%2$s”</item>
+        <item quantity="other">Items van %1$d uploaden naar “%2$s”</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">%1$d item uploaden naar MEGA</item>
+        <item quantity="other">%1$d items uploaden naar MEGA</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">Kan dit bestand niet weergeven</string>
+    <string name="zip_browser_preview_error_description">Er is iets misgegaan bij het laden van dit voorbeeld.</string>
+    <string name="zip_browser_preview_damaged_dialog_title">Dit bestand is beschadigd</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” is beschadigd en kan niet worden geopend. Als iemand anders u dit zip-bestand heeft gestuurd, vraag diegene dan om een nieuw exemplaar te sturen.</string>
+    <string name="zip_browser_preparing_preview">Voorbeeld voorbereiden</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d van %2$d</item>
+        <item quantity="other">%1$d van %2$d</item>
+    </plurals>
+    <string name="edit_profile_change_profile_picture_option">Profielafbeelding wijzigen</string>
+    <string name="edit_profile_change_password_option">Wijzig wachtwoord</string>
+    <string name="edit_profile_add_phone_number_option">Telefoonnummer toevoegen</string>
+    <string name="call_started_messages">Oproep Gestart</string>
+    <string name="non_format_call_missed_messages">Gemiste oproep</string>
+    <string name="subtitle_chat_message_enabled_ERK">Het omwisselen van de coderingssleutel is iets veiliger, maar u kunt geen chatlink maken en nieuwe deelnemers zullen geen eerdere berichten zien.</string>
+    <string name="intent_not_available_location">Er zijn geen applicaties beschikbaar op uw apparaat om deze locatie te openen</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d uur</item>
+        <item quantity="other">%1$d uren</item>
+    </plurals>
+    <string name="title_enable_rich_links">Voorvertoningen van verzonden links inschakelen</string>
+    <string name="text_enable_rich_links">Genereert weergaves voor bepaalde links die u in een gesprek verstuurt, indien beschikbaar. Hou er rekening mee dat het ophalen van deze weergave niet beveiligd is met zero-knowledge codering.</string>
+    <string name="button_always_rich_links">Altijd Toestaan</string>
+    <string name="button_not_now_rich_links">Niet nu</string>
+    <string name="button_never_rich_links">Nooit</string>
+    <string name="general_yes">Ja</string>
+    <string name="general_no">Nee</string>
+    <string name="settings_section_file_management">Bestandsbeheer</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Nu upgraden</string>
+    <string name="settings_section_more">Meer</string>
+    <string name="settings_section_about">Over</string>
+    <string name="settings_item_cookie_settings">Cookie Instellingen</string>
+    <string name="settings_section_advanced">Geavanceerd</string>
+    <string name="zip_browser_error_entry_failed_title">Kan dit bestand niet openen</string>
+    <string name="zip_browser_error_unreadable_name">Kan dit bestand niet openen omdat de naam ervan niet kan worden gelezen</string>
+    <string name="zip_browser_extract_stopped_offline">Het uitpakken is gestopt omdat u offline bent. Controleer uw internetverbinding en probeer het opnieuw.</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">%1$d item gedownload naar “%2$s”</item>
+        <item quantity="other">%1$d items gedownload naar “%2$s”</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">%1$d item kon niet worden uitgepakt</item>
+        <item quantity="other">%1$d items konden niet worden uitgepakt</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">%1$s openen</string>
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
+    <string name="switch_account_menu_button">Van account wisselen</string>
+    <string name="system_call_display_name">MEGA oproep</string>
+    <string name="non_format_call_ended_message">Oproep beëindigd. Duur: %1$s</string>
+    <string name="non_format_group_call_ended_message">Groep oproep beëindigd. Duur:%1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">Groep oproep beëindigd</string>
+    <string name="non_format_call_rejected_messages">Oproep werd geweigerd</string>
+    <string name="non_format_call_not_answered_messages">Oproep werd niet beantwoord</string>
+    <string name="non_format_call_failed_messages">Oproep mislukt</string>
+    <string name="non_format_call_cancelled_messages">Gesprek werd geannuleerd</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s heeft de vergadering bijgewerkt</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d minuut</item>
+        <item quantity="other">%1$d minuten</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d seconde</item>
+        <item quantity="other">%1$d seconden</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">Tekst naar het klembord gekopieerd</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$sheeft zich bij de groepschat aangesloten</string>
+    <string name="notifications_file_request_added_files_and_folders">%1$s en %2$s toegevoegd</string>
+    <string name="notifications_file_request_section">Bestandsverzoek</string>
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <string name="notifications_link_activity_section">Linkactiviteit</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">%d bestand toegevoegd</item>
+        <item quantity="other">%d bestanden toegevoegd</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">%d map toegevoegd</item>
+        <item quantity="other">%d mappen toegevoegd</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d downloaden</item>
+        <item quantity="other">%d downloads</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d weergave</item>
+        <item quantity="other">%d weergaven</item>
+    </plurals>
+    <string name="remove_account_dialog_title">Account verwijderen</string>
+    <string name="remove_account_dialog_description">Hiermee wordt het account alleen van dit apparaat verwijderd. U kunt op elk gewenst moment opnieuw inloggen.</string>
+    <string name="switch_account_free_limit_dialog_title">Er kan slechts één gratis account in de accountwisselaar staan</string>
+    <string name="switch_account_free_limit_dialog_description">Om dit account te kunnen gebruiken, wordt uw andere gratis account uit de keuzelijst verwijderd. Wilt u beide accounts behouden? Upgrade dit account dan naar Pro.</string>
+    <string name="switch_account_free_limit_expired_dialog_title">Pro-abonnement verlopen</string>
+    <string name="switch_account_free_limit_expired_dialog_description">Uw Pro-abonnement is verlopen, waardoor u nu over twee gratis accounts beschikt. De accountwisselaar ondersteunt er echter maar één. Verleng uw abonnement of verwijder een gratis account om te kunnen blijven wisselen tussen accounts.</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Ander gratis account verwijderen</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">Uitloggen van dit account</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">Uitloggen bij %1$s?</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">U keert terug naar %1$s en uw huidige account wordt uit de keuzelijst verwijderd.</string>
+    <string name="switch_account_free_limit_remove_dialog_title">Verwijder %1$s?</string>
+    <string name="switch_account_free_limit_remove_dialog_description">U wordt uit dit account uitgelogd en het wordt verwijderd uit de accountkiezer. U kunt het op elk gewenst moment weer toevoegen door opnieuw in te loggen.</string>
+    <string name="settings_section_header_file_versions">Bestandsversies</string>
+    <string name="settings_section_header_storage">Opslag</string>
 </resources>

@@ -613,11 +613,11 @@
     <!-- Title in the files permission screen -->
     <string name="files_permission_screen_do_not_show_again_button">Não mostrar novamente</string>
     <!-- Title of the dialog to confirm stop a sync -->
-    <string name="sync_stop_sync_confirm_dialog_title">Parar a sincronização?</string>
+    <string name="sync_stop_sync_confirm_dialog_title">Interromper a sincronização?</string>
     <!-- Message of the dialog to confirm stop a sync -->
     <string name="sync_stop_sync_confirm_dialog_message">O processo de sincronização entre as duas pastas será interrompido, mas as pastas não serão removidas.</string>
     <!-- Label for the button to stop a sync -->
-    <string name="sync_stop_sync_button">Parar a sincronização</string>
+    <string name="sync_stop_sync_button">Interromper a sincronização</string>
     <!-- Snackbar message to indicate that sync has been stopped -->
     <string name="sync_snackbar_message_confirm_sync_stopped">Sincronização interrompida</string>
     <!-- Title of the dialog to confirm stop a backup -->
@@ -3726,4 +3726,237 @@
     <string name="edit_profile_enter_email_error">Digite o seu email</string>
     <string name="edit_profile_same_email_error">Este é o seu e-mail atual.</string>
     <string name="edit_profile_invalid_email_error">Email inválido</string>
+    <string name="settings_section_features">Características</string>
+    <string name="settings_section_security">Segurança</string>
+    <string name="error_message_invalid_signature">Assinatura de mensagem inválida</string>
+    <string name="error_message_invalid_format">Formato de mensagem inválido</string>
+    <string name="label_today">Hoje</string>
+    <string name="title_mega_confidentiality_empty_screen">Confidencialidade</string>
+    <string name="title_mega_authenticity_empty_screen">Autenticidade</string>
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s mensagem não lida</item>
+        <item quantity="many">%1$s mensagens não lidas</item>
+        <item quantity="other">%1$s mensagens não lidas</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">Arquivos compartilhados</string>
+    <string name="context_empty_shared_files">[B]Não há [/B][A]arquivos compartilhados[/A]</string>
+    <string name="add_to_cloud">Adicionar à Nuvem de arquivos</string>
+    <string name="forward_menu_item">Encaminhar</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Mensagem encaminhada</item>
+        <item quantity="many">Mensagens encaminhadas</item>
+        <item quantity="other">Mensagens encaminhadas</item>
+    </plurals>
+    <string name="join_meeting">Entrar em uma reunião</string>
+    <string name="timeline_tab_enable_camera_uploads_description">Ative os uploads da câmera para fazer o backup automático de fotos e vídeos na Nuvem de arquivos do MEGA.</string>
+    <string name="sync_list_empty_state_title">Ainda não há sincronizações nem backups</string>
+    <string name="sync_list_empty_state_message">Sincronize pastas entre o seu dispositivo e o MEGA, ou faça o backup delas para manter uma cópia na nuvem</string>
+    <string name="settings_customise_navigation_too_many_items_title">Excesso de itens</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">Você escolher até %1$d itens. Elimine %2$d para poder salvar.</item>
+        <item quantity="many">Você escolher até %1$d de itens. Elimine %2$d para poder salvar.</item>
+        <item quantity="other">Você escolher até %1$d itens. Elimine %2$d para poder salvar.</item>
+    </plurals>
+    <string name="error_meta_message_invalid">Não é possível mostrar esta mensagem</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">O MEGA protege as suas comunicações com criptografia de conhecimento zero, oferecendo as seguintes garantias de segurança:</string>
+    <string name="mega_confidentiality_empty_screen">Apenas o remetente e os destinatários escolhidos podem ler cada mensagem.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">As mensagens vêm do remetente mostrado e não foram alteradas durante o envio.</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">Não foi possível adicionar arquivos à Nuvem</string>
+    <string name="file_already_exists">O arquivo já está disponível offline</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Eliminar esta mensagem?</item>
+        <item quantity="many">Eliminar %1$d de mensagens?</item>
+        <item quantity="other">Eliminar %1$d mensagens?</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">Não foi possível encaminhar %1$d mensagem</item>
+        <item quantity="many">Não foi possível encaminhar %1$d de mensagens</item>
+        <item quantity="other">Não foi possível encaminhar %1$d mensagens</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Não foi possível encaminhar a mensagem. O arquivo já não está disponível</item>
+        <item quantity="many">Não foi possível encaminhar as mensagens. Os arquivos já não estão disponíveis</item>
+        <item quantity="other">Não foi possível encaminhar as mensagens. Os arquivos já não estão disponíveis</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">Fazendo upload de %1$d item em “%2$s”</item>
+        <item quantity="many">Fazendo upload de %1$d de itens em “%2$s”</item>
+        <item quantity="other">Fazendo upload de %1$d itens em “%2$s”</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">Fazendo upload de %1$d item no MEGA</item>
+        <item quantity="many">Fazendo upload de %1$d de itens no MEGA</item>
+        <item quantity="other">Fazendo upload de %1$d itens no MEGA</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">Não foi possível visualizar este arquivo</string>
+    <string name="zip_browser_preview_error_description">Houve um problema ao carregar esta visualização.</string>
+    <string name="zip_browser_preview_damaged_dialog_title">Este arquivo está danificado</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” está danificado e não pode ser aberto. Se alguém o enviou a você, peça que envie uma nova cópia.</string>
+    <string name="zip_browser_preparing_preview">Preparando a visualização</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d de %2$d</item>
+        <item quantity="many">%1$d de %2$d</item>
+        <item quantity="other">%1$d de %2$d</item>
+    </plurals>
+    <string name="edit_profile_change_profile_picture_option">Alterar a imagem de perfil</string>
+    <string name="edit_profile_change_password_option">Alterar senha</string>
+    <string name="edit_profile_add_phone_number_option">Adicionar número de telefone</string>
+    <string name="zip_browser_error_entry_failed_title">Não foi possível abrir este arquivo</string>
+    <string name="zip_browser_error_unreadable_name">Não foi possível abrir este arquivo porque o nome do arquivo não pode ser lido</string>
+    <string name="zip_browser_extract_stopped_offline">A extração parou porque você está offline. Verifique a sua conexão com a Internet e tente novamente.</string>
+    <string name="switch_account_menu_button">Trocar de conta</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">Foi feito o download de %1$d item em “%2$s”</item>
+        <item quantity="many">Foi feito o download de %1$d de itens em “%2$s”</item>
+        <item quantity="other">Foi feito o download de %1$d itens em “%2$s”</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">Não foi possível extrair %1$d item</item>
+        <item quantity="many">Não foi possível extrair %1$d de itens</item>
+        <item quantity="other">Não foi possível extrair %1$d itens</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">Abrindo %1$s</string>
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
+    <string name="call_started_messages">Chamada iniciada</string>
+    <string name="non_format_call_missed_messages">Chamada perdida</string>
+    <string name="subtitle_chat_message_enabled_ERK">A rotação da chave de criptografia é um pouco mais segura, mas não permite que você crie um link do chat, e os novos participantes não verão as mensagens anteriores.</string>
+    <string name="intent_not_available_location">Não há no seu dispositivo nenhum aplicativo para acessar esta localização</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="many">%1$d horas</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <string name="system_call_display_name">Chamada no MEGA</string>
+    <string name="non_format_call_ended_message">Chamada finalizada. Duração: %1$s</string>
+    <string name="non_format_group_call_ended_message">Chamada em grupo finalizada. Duração: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">Chamada em grupo finalizada</string>
+    <string name="non_format_call_rejected_messages">Chamada recusada</string>
+    <string name="non_format_call_not_answered_messages">Chamada não atendida</string>
+    <string name="non_format_call_failed_messages">Falha na chamada</string>
+    <string name="non_format_call_cancelled_messages">Chamada cancelada</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s atualizou a reunião</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d de minutos</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d segundo</item>
+        <item quantity="many">%1$d de segundos</item>
+        <item quantity="other">%1$d segundos</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">Texto copiado para a área de transferência</string>
+    <string name="title_enable_rich_links">Ativar a visualização dos links enviados</string>
+    <string name="text_enable_rich_links">Permite visualizar alguns links que você envia nos chats. Tenha em mente que a obtenção destas visualizações não é protegida pela criptografia de conhecimento zero.</string>
+    <string name="button_always_rich_links">Permitir sempre</string>
+    <string name="button_not_now_rich_links">Agora não</string>
+    <string name="button_never_rich_links">Nunca</string>
+    <string name="general_yes">Sim</string>
+    <string name="general_no">Não</string>
+    <string name="settings_section_file_management">Gerenciamento de arquivos</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Upgrade</string>
+    <string name="settings_section_more">Mais</string>
+    <string name="settings_section_about">Sobre</string>
+    <string name="settings_item_cookie_settings">Configurações de cookies</string>
+    <string name="settings_section_advanced">Avançado</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s entrou no chat do grupo</string>
+    <string name="notifications_file_request_added_files_and_folders">Foi feito o upload de %1$s e %2$s</string>
+    <string name="notifications_file_request_section">Solicitação de arquivos</string>
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <string name="notifications_link_activity_section">Atividade do link</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">Foi feito o upload de %d arquivo</item>
+        <item quantity="many">Foi feito o upload de %d de arquivos</item>
+        <item quantity="other">Foi feito o upload de %d arquivos</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">Foi feito o upload de %d pasta</item>
+        <item quantity="many">Foi feito o upload de %d de pastas</item>
+        <item quantity="other">Foi feito o upload de %d pastas</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d download</item>
+        <item quantity="many">%d de downloads</item>
+        <item quantity="other">%d downloads</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d visualização</item>
+        <item quantity="many">%d de visualizações</item>
+        <item quantity="other">%d visualizações</item>
+    </plurals>
+    <string name="remove_account_dialog_title">Remover a conta</string>
+    <string name="remove_account_dialog_description">Fazer isso simplesmente remove a conta deste dispositivo; você pode fazer login novamente a qualquer momento.</string>
+    <string name="switch_account_free_limit_dialog_title">Somente pode haver uma conta gratuita no gerenciador de contas</string>
+    <string name="switch_account_free_limit_dialog_description">Para poder usar esta conta, a outra conta gratuita será removida do gerenciador. Para manter ambas, faça upgrade para um plano Pro.</string>
+    <string name="switch_account_free_limit_expired_dialog_title">Plano Pro expirado</string>
+    <string name="switch_account_free_limit_expired_dialog_description">O seu plano Pro expirou, e agora você tem duas contas gratuitas. O recurso de troca de contas permite apenas uma. Renove o plano ou remova uma conta gratuita para continuar.</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Remover a outra conta gratuita</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">Fazer logout desta conta</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">Fazer logout de %1$s?</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">Você vai voltar para %1$s, e sua conta atual será removida do gerenciador.</string>
+    <string name="switch_account_free_limit_remove_dialog_title">Remover %1$s?</string>
+    <string name="switch_account_free_limit_remove_dialog_description">Você vai fazer logout desta conta e ela será removida do gerenciador. Você poderá adicioná-la novamente a qualquer momento - basta fazer login.</string>
+    <string name="zip_browser_extract_all_failed_names_one">“%1$s”</string>
+    <string name="zip_browser_extract_all_failed_names_two">“%1$s” e “%2$s”</string>
+    <string name="zip_browser_extract_all_reason_damaged">%1$s pode estar danificado.</string>
+    <string name="zip_browser_extract_all_reason_not_saved">Não foi possível salvar %1$s.</string>
+    <string name="zip_browser_extract_all_reason_other">Não foi possível extrair %1$s.</string>
+    <string name="zip_browser_extract_all_stopped_no_space">Não há espaço suficiente no seu dispositivo para extrair este arquivo ZIP.</string>
+    <string name="zip_browser_extract_all_stopped_upload">Não foi possível fazer o upload dos arquivos na Nuvem. Tente novamente.</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">Não foi possível ler este arquivo ZIP.</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="one">%1$d de %2$d item &#8226; Salvando no dispositivo</item>
+        <item quantity="many">%1$d de %2$d de itens &#8226; Salvando no dispositivo</item>
+        <item quantity="other">%1$d de %2$d itens &#8226; Salvando no dispositivo</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="one">%1$d de %2$d item &#8226; Salvando na Nuvem de arquivos</item>
+        <item quantity="many">%1$d de %2$d de itens &#8226; Salvando na Nuvem de arquivos</item>
+        <item quantity="other">%1$d de %2$d itens &#8226; Salvando na Nuvem de arquivos</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="one">%1$d item salvo no seu dispositivo</item>
+        <item quantity="many">%1$d de itens salvos no seu dispositivo</item>
+        <item quantity="other">%1$d itens salvos no seu dispositivo</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="one">Fazendo o upload de %1$d item para a Nuvem de arquivos</item>
+        <item quantity="many">Fazendo o upload de %1$d de itens para a Nuvem de arquivos</item>
+        <item quantity="other">Fazendo o upload de %1$d itens para a Nuvem de arquivos</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="one">%1$d item não foi extraído</item>
+        <item quantity="many">%1$d de itens não foram extraídos</item>
+        <item quantity="other">%1$d itens não foram extraídos</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="one">%1$d de %2$d itens foi salvo no seu dispositivo.</item>
+        <item quantity="many">%1$d de %2$d de itens foram salvos no seu dispositivo.</item>
+        <item quantity="other">%1$d de %2$d itens foram salvos no seu dispositivo.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="one">Fazendo o upload de %1$d de %2$d itens na Nuvem de arquivos.</item>
+        <item quantity="many">Fazendo o upload de %1$d de %2$d de itens na Nuvem de arquivos.</item>
+        <item quantity="other">Fazendo o upload de %1$d de %2$d itens na Nuvem de arquivos.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="one">“%1$s”, “%2$s” e mais %3$d</item>
+        <item quantity="many">“%1$s”, “%2$s” e mais %3$d</item>
+        <item quantity="other">“%1$s”, “%2$s” e mais %3$d</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="one">%1$s está protegido por senha.</item>
+        <item quantity="many">%1$s estão protegidos por senha.</item>
+        <item quantity="other">%1$s estão protegidos por senha.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="one">%1$s foi ignorado para proteger o seu dispositivo.</item>
+        <item quantity="many">%1$s foram ignorados para proteger o seu dispositivo.</item>
+        <item quantity="other">%1$s foram ignorados para proteger o seu dispositivo.</item>
+    </plurals>
+    <string name="settings_calls_system_call_integration_title">Usar os controles de chamada do sistema</string>
+    <string name="settings_calls_system_call_integration_body">Gerencie as chamadas do MEGA na tela de bloqueio, em dispositivos Bluetooth ou no carro. As alterações entrarão em vigor na próxima chamada.</string>
+    <string name="settings_section_header_file_versions">Versões de arquivos</string>
+    <string name="settings_section_header_storage">Armazenamento</string>
 </resources>

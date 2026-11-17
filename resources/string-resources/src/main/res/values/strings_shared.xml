@@ -3717,13 +3717,6 @@
     <string name="settings_customise_navigation_max_items_snackbar">Max %1$d items reached. Remove an item to add another.</string>
     <!-- Customise navigation settings screen: snackbar shown when trying to remove a section while at the minimum. Placeholder is the minimum number of sections -->
     <string name="settings_customise_navigation_min_items_snackbar">Minimum of %1$d items required</string>
-    <!-- Customise navigation settings screen: title of the warning banner shown in place of the navigation bar preview when more sections are switched on than the navigation bar can show -->
-    <string name="settings_customise_navigation_too_many_items_title">Too many items</string>
-    <!-- Customise navigation settings screen: body of the warning banner shown in place of the navigation bar preview when more sections are switched on than the navigation bar can show. The selection cannot be saved until the user switches off sections. First placeholder is the maximum number of sections, which is always more than one. Second placeholder is the number of sections the user must switch off -->
-    <plurals name="settings_customise_navigation_too_many_items_body">
-        <item quantity="one">You can have up to %1$d items. Turn off %2$d to save.</item>
-        <item quantity="other">You can have up to %1$d items. Turn off %2$d to save.</item>
-    </plurals>
     <!-- Contact requests: label for the tab listing received (incoming) contact requests -->
     <string name="tab_received_requests">Received requests</string>
     <!-- Contact requests: label for the tab listing sent (outgoing) contact requests -->
@@ -4913,4 +4906,366 @@
     <string name="edit_profile_same_email_error">This is your existing email address.</string>
     <!-- Edit profile screen: error below the email address field of the change email address dialog when the new email address does not have a valid format -->
     <string name="edit_profile_invalid_email_error">Invalid email address</string>
+    <!-- Header of the section on the Settings screen that lists the settings of each app feature, for example Appearance, Camera uploads and Security -->
+    <string name="settings_section_features">Features</string>
+    <!-- Title of the Security settings screen, and of the row on the Settings screen that opens it. The screen has the security settings, for example the passcode lock and the recovery key -->
+    <string name="settings_section_security">Security</string>
+    <!-- Timeline tab screen: Description shown below the title when camera uploads is not enabled. The screen asks the user to enable camera uploads. -->
+    <string name="timeline_tab_enable_camera_uploads_description">Turn on Camera uploads to automatically back up your photos and videos to your MEGA Cloud drive.</string>
+    <!-- Syncs tab screen: Title of the empty state shown when the user has no syncs and no backups -->
+    <string name="sync_list_empty_state_title">No syncs or backups yet</string>
+    <!-- Syncs tab screen: Message below the empty state title, shown when the user has no syncs and no backups. Two buttons below it let the user add a sync or a backup. -->
+    <string name="sync_list_empty_state_message">Sync folders between your device and MEGA, or back them up to keep a copy in the cloud</string>
+    <!-- Customise navigation settings screen: title of the warning banner shown in place of the navigation bar preview when more sections are switched on than the navigation bar can show -->
+    <string name="settings_customise_navigation_too_many_items_title">Too many items</string>
+    <!-- Customise navigation settings screen: body of the warning banner shown in place of the navigation bar preview when more sections are switched on than the navigation bar can show. The selection cannot be saved until the user switches off sections. First placeholder is the maximum number of sections, which is always more than one. Second placeholder is the number of sections the user must switch off -->
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">You can have up to %1$d item. Turn off %2$d to save.</item>
+        <item quantity="other">You can have up to %1$d items. Turn off %2$d to save.</item>
+    </plurals>
+    <!-- Chat room: error text shown in place of a message whose signature the app cannot verify, so the app does not show its content -->
+    <string name="error_message_invalid_signature">Invalid message signature</string>
+    <!-- Chat room: error text shown in place of a message that the app cannot read because its format is not valid -->
+    <string name="error_message_invalid_format">Invalid message format</string>
+    <!-- Chat room: error text shown in place of a message that the app cannot show because its metadata, for example a rich link preview or a location, is not valid -->
+    <string name="error_meta_message_invalid">This message can’t be displayed</string>
+    <!-- Chat room: date separator above the messages sent today -->
+    <string name="label_today">Today</string>
+    <!-- Chat room: paragraph in the header at the start of the chat history, above the paragraphs about confidentiality and authenticity -->
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA protects your communications with zero-knowledge encryption, providing the following security assurances:</string>
+    <!-- Chat room: title of the paragraph about confidentiality in the header at the start of the chat history -->
+    <string name="title_mega_confidentiality_empty_screen">Confidentiality</string>
+    <!-- Chat room: paragraph about confidentiality in the header at the start of the chat history -->
+    <string name="mega_confidentiality_empty_screen">Only the sender and intended recipients can read each message.</string>
+    <!-- Chat room: title of the paragraph about authenticity in the header at the start of the chat history -->
+    <string name="title_mega_authenticity_empty_screen">Authenticity</string>
+    <!-- Chat room: paragraph about authenticity in the header at the start of the chat history -->
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">Messages come from the sender shown and haven’t been changed in transit.</string>
+    <!-- Chat room: header above the oldest unread message when the user opens a chat. %1$s is the number of unread messages, for example 5 -->
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s unread message</item>
+        <item quantity="other">%1$s unread messages</item>
+    </plurals>
+    <!-- Title of the option on chat info screen to list all the files sent to the chat, and title of the screen that this option opens -->
+    <string name="title_chat_shared_files_info">Shared files</string>
+    <!-- Text of the empty screen for the chat shared files. [A] and [/A] mark the part shown in the primary text colour. [B] and [/B] mark the part shown in the secondary text colour. -->
+    <string name="context_empty_shared_files">[B]No [/B][A]shared files[/A]</string>
+    <!-- Menu option to choose to add file or folders to Cloud Drive -->
+    <string name="add_to_cloud">Add to Cloud drive</string>
+    <!-- Item of a menu to forward a message chat to another chatroom -->
+    <string name="forward_menu_item">Forward</string>
+    <!-- Chat shared files: second line of a file row. %1$s is the name of the person who sent the file, %2$s is the date and time the file was sent, e.g. "John Smith · 12 Mar 2026 14:05". Keep the spaces around the middle dot. -->
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <!-- Snackbar shown when the files of chat messages could not be added to the user's Cloud drive -->
+    <string name="import_success_error">Couldn’t add files to Cloud drive</string>
+    <!-- Snackbar shown when the user makes a file available offline, but the file is already available offline -->
+    <string name="file_already_exists">File already available offline</string>
+    <!-- Chat shared files: message of the dialog that asks the user to confirm the removal of the selected file messages from the chat. %1$d is the number of selected messages. -->
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Remove message?</item>
+        <item quantity="other">Remove %1$d messages?</item>
+    </plurals>
+    <!-- Snackbar shown after the user forwards one or several chat messages to other chats -->
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Message forwarded</item>
+        <item quantity="other">Messages forwarded</item>
+    </plurals>
+    <!-- Snackbar shown when some forwarded chat messages were not forwarded. %1$d is the number of messages that were not forwarded. -->
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">Couldn’t forward %1$d message</item>
+        <item quantity="other">Couldn’t forward %1$d messages</item>
+    </plurals>
+    <!-- Snackbar shown when forwarded chat messages were not forwarded because their files no longer exist. The quantity is the number of messages. -->
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Couldn’t forward message. File no longer available</item>
+        <item quantity="other">Couldn’t forward messages. Files no longer available</item>
+    </plurals>
+    <!-- Snackbar shown once files start uploading to a MEGA folder, for example files taken out of a zip file. %1$d is how many items and drives the plural form, %2$s is the name of the destination folder. -->
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">Uploading %1$d item to “%2$s”</item>
+        <item quantity="other">Uploading %1$d items to “%2$s”</item>
+    </plurals>
+    <!-- Snackbar shown once files start uploading to MEGA, for example files taken out of a zip file, when the destination folder name is not known. %1$d is how many items and drives the plural form. -->
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">Uploading %1$d item to MEGA</item>
+        <item quantity="other">Uploading %1$d items to MEGA</item>
+    </plurals>
+    <!-- Button that joins a meeting from a meeting link and opens the call -->
+    <string name="join_meeting">Join meeting</string>
+    <!-- Title shown on a zip file preview page when the file could not be loaded for a reason that retrying may fix. -->
+    <string name="zip_browser_preview_error_title">Can’t preview this file</string>
+    <!-- Description shown on a zip file preview page when the file could not be loaded for a reason that retrying may fix. -->
+    <string name="zip_browser_preview_error_description">Something went wrong loading this preview.</string>
+    <!-- Title of the dialog shown when a file inside a zip file is damaged and can’t be opened. -->
+    <string name="zip_browser_preview_damaged_dialog_title">This file is damaged</string>
+    <!-- Message of the dialog shown when a file inside a zip file is damaged. %1$s is the file name. -->
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” is damaged and can’t be opened. If someone else sent you this zip file, ask them to send a new copy.</string>
+    <!-- Announced by a screen reader while an archive entry is being prepared for preview. -->
+    <string name="zip_browser_preparing_preview">Preparing preview</string>
+    <!-- Subtitle of the zip file preview showing which file is on screen among the files of the same type in the folder, for example “2 of 17”. %1$d is the position, %2$d is the total and drives the plural form. -->
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d of %2$d</item>
+        <item quantity="other">%1$d of %2$d</item>
+    </plurals>
+    <!-- Snackbar shown when the user taps a file inside a zip file and that one file could not be extracted to be opened, while the rest of the zip file is fine. -->
+    <string name="zip_browser_error_entry_failed_title">Can’t open this file</string>
+    <!-- Snackbar shown when the user taps a file inside a zip file whose name could not be decoded. -->
+    <string name="zip_browser_error_unreadable_name">Can’t open this file because its name can’t be read</string>
+    <!-- Snackbar shown when taking files out of a zip file stopped because the internet connection was lost. -->
+    <string name="zip_browser_extract_stopped_offline">Extraction stopped because you’re offline. Check your internet connection and try again.</string>
+    <!-- Snackbar shown after files from a zip file were saved into a folder on the device. %1$d is how many files or folders were saved, %2$s is the name of the folder they were saved into. -->
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">Downloaded %1$d item to “%2$s”</item>
+        <item quantity="other">Downloaded %1$d items to “%2$s”</item>
+    </plurals>
+    <!-- Snackbar shown after taking files out of a zip file when some of them could not be extracted. %1$d is how many files or folders failed. -->
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">%1$d item couldn’t be extracted</item>
+        <item quantity="other">%1$d items couldn’t be extracted</item>
+    </plurals>
+    <!-- Announced by a screen reader while a file is being taken out of an archive so it can be opened. %1$s is the file name. -->
+    <string name="zip_browser_opening_entry">Opening %1$s</string>
+    <!-- Audio player: label shown over the player while double taps move the playback position. %1$d is the number of seconds moved so far, negative when the taps move towards the start of the track, and the + flag makes the sign always show, for example "+10s" or "-10s". The "s" is the abbreviation for seconds and may be localised -->
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
+    <!-- Edit profile screen: option that opens the bottom sheet to take, choose or delete the profile picture of the account -->
+    <string name="edit_profile_change_profile_picture_option">Change profile image</string>
+    <!-- Edit profile screen: option that opens the screen to change the password of the account -->
+    <string name="edit_profile_change_password_option">Change password</string>
+    <!-- Edit profile screen: option that starts the verification of a phone number. It is shown when the account has no verified phone number -->
+    <string name="edit_profile_add_phone_number_option">Add phone number</string>
+    <!-- Button at the bottom of the Menu screen, above the log out button. A tap on it opens the list of the accounts registered on this device, so that the user can switch to another account without logging out. -->
+    <string name="switch_account_menu_button">Switch account</string>
+    <!-- Name of a MEGA call that the system shows in its call UI, for example on the lock screen, on a smartwatch or on a car display. "MEGA" is the brand name and must not be translated. -->
+    <string name="system_call_display_name">MEGA call</string>
+    <!-- Chat room: message in the chat history when a call starts in the chat -->
+    <string name="call_started_messages">Call started</string>
+    <!-- Chat room: message in the chat history of a one-to-one chat when a call ends. %1$s is the duration of the call, for example “1 hour, 5 minutes, 2 seconds” -->
+    <string name="non_format_call_ended_message">Call ended. Duration: %1$s</string>
+    <!-- Chat room: message in the chat history of a group chat or a meeting when a call ends. %1$s is the duration of the call, for example “1 hour, 5 minutes, 2 seconds” -->
+    <string name="non_format_group_call_ended_message">Group call ended. Duration: %1$s</string>
+    <!-- Chat room: message in the chat history of a group chat or a meeting when a call ends and the duration of the call is not known -->
+    <string name="non_format_group_call_ended_no_duration_message">Group call ended</string>
+    <!-- Chat room: message in the chat history when the other participant rejects a call -->
+    <string name="non_format_call_rejected_messages">Call was rejected</string>
+    <!-- Chat room: message in the chat history when nobody answers a call that the current user started -->
+    <string name="non_format_call_not_answered_messages">Call was not answered</string>
+    <!-- Chat room: message in the chat history when the current user does not answer a call from another participant -->
+    <string name="non_format_call_missed_messages">Missed call</string>
+    <!-- Chat room: message in the chat history when a call fails because of an error -->
+    <string name="non_format_call_failed_messages">Call failed</string>
+    <!-- Chat room: message in the chat history when the current user cancels a call before somebody answers it -->
+    <string name="non_format_call_cancelled_messages">Call was cancelled</string>
+    <!-- Chat room: text below the message in the chat history that tells that a participant turned on encryption key rotation. It tells what encryption key rotation changes. -->
+    <string name="subtitle_chat_message_enabled_ERK">Encryption key rotation is slightly more secure, but does not allow you to create a chat link and new participants will not see past messages.</string>
+    <!-- Chat room: message in the chat history when a participant updates the scheduled meeting of the chat. %1$s is the name of the participant who updated it -->
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s updated the meeting</string>
+    <!-- Chat room: snackbar text shown when the user taps a location message and no app on the device can open the location -->
+    <string name="intent_not_available_location">There are no apps available on your device to open this location</string>
+    <!-- Chat room: hours part of the duration of a call in the call ended message. %1$d is the number of hours. The app joins the parts with a comma, for example “1 hour, 5 minutes, 2 seconds” -->
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <!-- Chat room: minutes part of the duration of a call in the call ended message. %1$d is the number of minutes. The app joins the parts with a comma, for example “1 hour, 5 minutes, 2 seconds” -->
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- Chat room: seconds part of the duration of a call in the call ended message. %1$d is the number of seconds. The app joins the parts with a comma, for example “1 hour, 5 minutes, 2 seconds” -->
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <!-- Snackbar message shown after the user copies the text selected in a PDF document -->
+    <string name="pdf_viewer_text_copied_snackbar">Text copied to clipboard</string>
+    <!-- Chat room: message in the chat history when a participant joins a public group chat with the chat link, without an invitation. %1$s is the name of the participant -->
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s joined the group chat</string>
+    <!-- Chat room: title of the prompt below a message with a link that the user sent. The prompt asks the user to turn on previews of the links that the user sends. -->
+    <string name="title_enable_rich_links">Enable sent link previews</string>
+    <!-- Chat room: text of the prompt that asks the user to turn on previews of the links that the user sends. It tells what link previews do. -->
+    <string name="text_enable_rich_links">Generates previews for certain links you send in chat, when available. Note that retrieving these previews isn’t protected by zero-knowledge encryption.</string>
+    <!-- Chat room: button of the link preview prompt that turns on previews of the links that the user sends -->
+    <string name="button_always_rich_links">Always allow</string>
+    <!-- Chat room: button of the link preview prompt that closes the prompt. The app asks again later. -->
+    <string name="button_not_now_rich_links">Not now</string>
+    <!-- Chat room: button of the link preview prompt that keeps link previews off. The app asks the user to confirm it. -->
+    <string name="button_never_rich_links">Never</string>
+    <!-- General answer “Yes” of a confirmation, for example the button that confirms that link previews stay off in the chat room -->
+    <string name="general_yes">Yes</string>
+    <!-- General answer “No” of a confirmation, for example the button that cancels the choice to keep link previews off in the chat room -->
+    <string name="general_no">No</string>
+    <!-- Body of the file request notification when both files and folders were uploaded. %1$s is the number of files and %2$s is the number of folders, so that the full string reads "Added 2 files and 1 folder" -->
+    <string name="notifications_file_request_added_files_and_folders">Added %1$s and %2$s</string>
+    <!-- Section header for the notification that reports files uploaded to a file request folder, shown in the Notifications screen -->
+    <string name="notifications_file_request_section">File request</string>
+    <!-- Body of the link activity notification. %1$s is the number of views and %2$s is the number of downloads, so that the full string reads "3 views, 1 download" -->
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <!-- Section header for the notification that reports how a public link has been used, shown in the Notifications screen -->
+    <string name="notifications_link_activity_section">Link activity</string>
+    <!-- Body of the file request notification when only files were uploaded. %d is the number of files -->
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">Added %d file</item>
+        <item quantity="other">Added %d files</item>
+    </plurals>
+    <!-- Body of the file request notification when only folders were uploaded. %d is the number of folders -->
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">Added %d folder</item>
+        <item quantity="other">Added %d folders</item>
+    </plurals>
+    <!-- Number of times a public link was downloaded, used in the link activity notification. %d is the count -->
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d download</item>
+        <item quantity="other">%d downloads</item>
+    </plurals>
+    <!-- Number of times a public link was viewed, used in the link activity notification. %d is the count -->
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d view</item>
+        <item quantity="other">%d views</item>
+    </plurals>
+    <!-- Title of the File management settings screen, and of the row on the Settings screen that opens it. The screen has the settings for files, for example the sorting and view mode of file lists -->
+    <string name="settings_section_file_management">File management</string>
+    <!-- Title of the dialog that confirms the removal of an account from this device. It opens from the trash icon in the switch account sheet. -->
+    <string name="remove_account_dialog_title">Remove account</string>
+    <!-- Description of the remove account dialog. The account is not deleted, so the user can log in to it again. -->
+    <string name="remove_account_dialog_description">This only removes the account from this device. You can log in again anytime.</string>
+    <!-- Title of the dialog that blocks the app while two free accounts are in the account switcher. The user must select one of its buttons. -->
+    <string name="switch_account_free_limit_dialog_title">Only one free account can be in the account switcher</string>
+    <!-- Description of the free account limit dialog. "This account" is the account in use. "Pro" is the name of the paid plans. -->
+    <string name="switch_account_free_limit_dialog_description">To use this account, your other free account will be removed from the switcher. To keep both, upgrade this account to Pro.</string>
+    <!-- Title of the free account limit dialog when the Pro plan of the account in use expired, so that two free accounts are in the account switcher. "Pro" is the name of the paid plans. -->
+    <string name="switch_account_free_limit_expired_dialog_title">Pro plan expired</string>
+    <!-- Description of the free account limit dialog when the Pro plan of the account in use expired. "Renew" means to buy the Pro plan again. -->
+    <string name="switch_account_free_limit_expired_dialog_description">Your Pro plan has expired, so you now have two free accounts. The account switcher allows only one. Renew, or remove a free account to keep switching.</string>
+    <!-- Button of the free account limit dialog. It logs out the other free account and removes it from this device. -->
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Remove other free account</string>
+    <!-- Button of the free account limit dialog. It asks the user to confirm the logout of the account in use. -->
+    <string name="switch_account_free_limit_dialog_log_out_button">Log out of this account</string>
+    <!-- Button of the free account limit dialog. It opens the screen to upgrade the account in use. -->
+    <string name="switch_account_free_limit_dialog_upgrade_button">Upgrade now</string>
+    <!-- Title of the dialog that confirms the logout of the account in use. %1$s is its email. -->
+    <string name="switch_account_free_limit_log_out_dialog_title">Log out of %1$s?</string>
+    <!-- Description of the logout dialog. After the logout, the app switches to the previous account, and the account in use is removed from the switcher. %1$s is the email of the previous account. -->
+    <string name="switch_account_free_limit_log_out_dialog_description">You’ll go back to %1$s, and your current account will be removed from the switcher.</string>
+    <!-- Title of the dialog that confirms the removal of the other free account. %1$s is its email. -->
+    <string name="switch_account_free_limit_remove_dialog_title">Remove %1$s?</string>
+    <!-- Description of the remove dialog. "This account" is the account in the title. It is not deleted. -->
+    <string name="switch_account_free_limit_remove_dialog_description">You’ll be logged out of this account and it’ll be removed from the switcher. You can add it back any time by logging in again.</string>
+    <!-- Header of the section on the Settings screen that lists the other settings, for example Help and feedback, and About -->
+    <string name="settings_section_more">More</string>
+    <!-- Title of the About settings screen, and of the row on the Settings screen that opens it. The screen has information about the app, for example the app version and the privacy policy -->
+    <string name="settings_section_about">About</string>
+    <!-- Title of the row on the About settings screen that opens the cookie settings -->
+    <string name="settings_item_cookie_settings">Cookie settings</string>
+    <!-- Title of the Advanced settings screen, and of the row on the Settings screen that opens it. The screen has the advanced settings, for example the settings of transfers -->
+    <string name="settings_section_advanced">Advanced</string>
+    <!-- Names the one file of a zip file that could not be extracted. %1$s is the file name. -->
+    <string name="zip_browser_extract_all_failed_names_one">“%1$s”</string>
+    <!-- Names the two files of a zip file that could not be extracted. %1$s and %2$s are the file names. -->
+    <string name="zip_browser_extract_all_failed_names_two">“%1$s” and “%2$s”</string>
+    <!-- Explains why files of a zip file were not extracted: the files are damaged. %1$s names the files, for example “a.mov” and “b.mov”. -->
+    <string name="zip_browser_extract_all_reason_damaged">%1$s may be damaged.</string>
+    <!-- Explains why files of a zip file were not extracted: they came out but could not be written to the chosen folder. %1$s names the files. -->
+    <string name="zip_browser_extract_all_reason_not_saved">%1$s couldn’t be saved.</string>
+    <!-- Explains why files of a zip file were not extracted when the reasons differ. %1$s names the files. -->
+    <string name="zip_browser_extract_all_reason_other">%1$s couldn’t be extracted.</string>
+    <!-- Message shown when extracting a zip file could not start because the device is out of space. -->
+    <string name="zip_browser_extract_all_stopped_no_space">There isn’t enough space on your device to extract this ZIP file.</string>
+    <!-- Message shown when the files of a zip file were extracted but their upload to Cloud drive could not be started. -->
+    <string name="zip_browser_extract_all_stopped_upload">The files couldn’t be uploaded to your Cloud drive. Try again.</string>
+    <!-- Message shown when extracting a zip file failed because the zip file itself could not be read. -->
+    <string name="zip_browser_extract_all_stopped_unreadable">This ZIP file couldn’t be read.</string>
+    <!-- Text of the notification shown while a zip file is being extracted to the device. %1$d is how many items are done, %2$d is how many there are in total and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="one">%1$d of %2$d item &#8226; Saving to device</item>
+        <item quantity="other">%1$d of %2$d items &#8226; Saving to device</item>
+    </plurals>
+    <!-- Text of the notification shown while a zip file is being extracted to Cloud drive. %1$d is how many items are done, %2$d is how many there are in total and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="one">%1$d of %2$d item &#8226; Saving to Cloud drive</item>
+        <item quantity="other">%1$d of %2$d items &#8226; Saving to Cloud drive</item>
+    </plurals>
+    <!-- Snackbar or notification text shown when every file of a zip file was saved to the device. %1$d is how many and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="one">%1$d item saved to your device</item>
+        <item quantity="other">%1$d items saved to your device</item>
+    </plurals>
+    <!-- Snackbar or notification text shown when every file of a zip file was extracted and is uploading to Cloud drive. %1$d is how many and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="one">%1$d item is being uploaded to Cloud drive</item>
+        <item quantity="other">%1$d items are being uploaded to Cloud drive</item>
+    </plurals>
+    <!-- Title of the dialog or notification shown when some files of a zip file could not be extracted. %1$d is how many failed and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="one">%1$d item wasn’t extracted</item>
+        <item quantity="other">%1$d items weren’t extracted</item>
+    </plurals>
+    <!-- First sentence of the dialog shown when some files of a zip file could not be saved to the device. %1$d is how many were saved and drives the plural form, %2$d is how many there were in total. -->
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="one">%1$d of %2$d items was saved to your device.</item>
+        <item quantity="other">%1$d of %2$d items were saved to your device.</item>
+    </plurals>
+    <!-- First sentence of the dialog shown when some files of a zip file could not be extracted for Cloud drive. %1$d is how many are uploading and drives the plural form, %2$d is how many there were in total. -->
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="one">%1$d of %2$d items is being uploaded to Cloud drive.</item>
+        <item quantity="other">%1$d of %2$d items are being uploaded to Cloud drive.</item>
+    </plurals>
+    <!-- Names the first two of the files of a zip file that could not be extracted. %1$s and %2$s are file names, %3$d is how many more failed and drives the plural form. -->
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="one">“%1$s”, “%2$s”, and %3$d more</item>
+        <item quantity="other">“%1$s”, “%2$s”, and %3$d more</item>
+    </plurals>
+    <!-- Explains why files of a zip file were not extracted: they need a password. %1$s names the files, the plural form follows how many files failed. -->
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="one">%1$s is password-protected.</item>
+        <item quantity="other">%1$s are password-protected.</item>
+    </plurals>
+    <!-- Explains why files of a zip file were not extracted: their paths would have written outside the chosen folder, so they were skipped. %1$s names the files, the plural form follows how many files failed. -->
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="one">%1$s was skipped to keep your device safe.</item>
+        <item quantity="other">%1$s were skipped to keep your device safe.</item>
+    </plurals>
+    <!-- Label for the option on calls settings that shows MEGA calls in the Android system call controls -->
+    <string name="settings_calls_system_call_integration_title">Use system call controls</string>
+    <!-- Text for the system call integration option on calls settings. A change of the option applies from the next call, not to a call in progress -->
+    <string name="settings_calls_system_call_integration_body">Manage MEGA calls from your lock screen, Bluetooth devices, or car. Changes take effect on your next call.</string>
+    <!-- Title of the notification shown while every file of a zip file is being extracted. %1$s is the zip file name. -->
+    <string name="zip_browser_extract_all_progress_title">Extracting “%1$s”</string>
+    <!-- Title of the notification shown when every file of a zip file was extracted, while the user is not in the zip browser. %1$s is the zip file name. -->
+    <string name="zip_browser_extract_all_done_title">Extracted “%1$s”</string>
+    <!-- Title of the notification shown when extracting a zip file stopped part way. %1$s is the zip file name. -->
+    <string name="zip_browser_extract_all_stopped_title">Couldn’t extract “%1$s”</string>
+    <!-- Header of the section on the main Settings screen that lists the settings of the user account, for example Security -->
+    <string name="settings_section_header_account">Account</string>
+    <!-- Header of the section on the main Settings screen that lists the general settings of the app, for example Appearance and the settings of files -->
+    <string name="settings_section_header_general">General</string>
+    <!-- Header of the section on the main Settings screen that lists the help and the information about the app, for example Help and feedback, and About -->
+    <string name="settings_section_header_support">Support</string>
+    <!-- Header of the section on the Security settings screen that lists the settings of the sign-in to the account, for example Change password and Two-factor authentication -->
+    <string name="settings_section_header_sign_in">Sign-in</string>
+    <!-- Header of the section on the Security settings screen that lists the settings that help the user to recover the account, for example the recovery key -->
+    <string name="settings_section_header_recovery">Recovery</string>
+    <!-- Header of the section on the Security settings screen that lists the settings that lock the app, for example Passcode lock -->
+    <string name="settings_section_header_app_lock">App lock</string>
+    <!-- Header of the section on the Security settings screen that lists the cookie settings and the ads personalisation setting -->
+    <string name="settings_section_header_cookies_and_ads">Cookies and ads</string>
+    <!-- Header of the section on the File management settings screen that lists the settings of the earlier versions of a file that are kept in the cloud -->
+    <string name="settings_section_header_file_versions">File versions</string>
+    <!-- Header of the section on the File management settings screen that lists the settings of the lists of files and folders, for example the sorting and view mode -->
+    <string name="settings_section_header_folder_view">Folder view</string>
+    <!-- Header of the section on the File management settings screen that lists the settings of the files that the app cannot open -->
+    <string name="settings_section_header_unsupported_files">Unsupported files</string>
+    <!-- Header of the section on the Advanced settings screen that lists the settings of downloads, for example the download location on the device -->
+    <string name="settings_section_header_downloads">Downloads</string>
+    <!-- Header of the section on the Advanced settings screen that lists the settings of the storage that the app uses on the device, for example the cache and the offline files -->
+    <string name="settings_section_header_storage">Storage</string>
+    <!-- Header of the section on the Advanced settings screen that lists the settings of the use of the mobile network (cellular data) instead of Wi-Fi -->
+    <string name="settings_section_header_mobile_data">Mobile data</string>
+    <!-- Header of the section on the About settings screen that lists the legal documents, for example the privacy policy and the terms of service -->
+    <string name="settings_section_header_legal">Legal</string>
+    <!-- Header of the section on the About settings screen that shows the version of the app and of its libraries -->
+    <string name="settings_section_header_version">Version</string>
+    <!-- Header of the section on the Appearance settings screen that lists the colour theme setting, for example light or dark -->
+    <string name="settings_section_header_theme">Theme</string>
+    <!-- Header of the section on the Appearance settings screen that lists the settings of the Home screen (the screen opened by the Home icon in the bottom navigation bar) and the settings of the bottom navigation bar -->
+    <string name="settings_section_header_home_and_navigation">Home and navigation</string>
 </resources>

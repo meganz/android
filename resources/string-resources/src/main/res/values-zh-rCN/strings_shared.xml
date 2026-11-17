@@ -3406,4 +3406,61 @@
     <string name="home_pinned_edit_subtitle">拖动以重新排序</string>
     <string name="home_pinned_unpin_item_description">取消置顶 %s</string>
     <string name="home_pinned_reorder_item_description">重新排序 %s</string>
+    <string name="home_pinned_move_up_action">上移</string>
+    <string name="home_pinned_move_down_action">下移</string>
+    <plurals name="home_pinned_items_unpinned">
+        <item quantity="other">%d 取消置顶</item>
+    </plurals>
+    <string name="name_collision_folder_merge_blocked_message">\“%1$s\“ 不能合并，因为涉及一个共享文件夹。</string>
+    <string name="home_pinned_unavailable_dialog_title">该项目已不可用</string>
+    <string name="home_pinned_unavailable_dialog_message">已被删除或不再与您共享</string>
+    <string name="home_pinned_unpin_button">取消置顶</string>
+    <string name="home_pinned_unavailable_item_title">不可用的项目</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">从其他云导入</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">从云盘中选择</string>
+    <string name="switch_account_sheet_add_new_account_title">添加新账户</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">切换器一次只能有一个免费账户</string>
+    <string name="settings_section_features">功能</string>
+    <string name="settings_section_security">安全性</string>
+    <string name="error_message_invalid_signature">消息签名无效</string>
+    <string name="error_message_invalid_format">信息格式无效</string>
+    <string name="label_today">今天</string>
+    <string name="title_mega_confidentiality_empty_screen">保密性</string>
+    <string name="title_mega_authenticity_empty_screen">真实性</string>
+    <plurals name="number_unread_messages">
+        <item quantity="other">%1$s条未读消息</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">已分享文件</string>
+    <string name="context_empty_shared_files">[B]无 [/B][A]共享文件[/A]</string>
+    <string name="add_to_cloud">添加到云盘</string>
+    <string name="forward_menu_item">转发</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="other">消息已转发</item>
+    </plurals>
+    <string name="join_meeting">加入会议</string>
+    <string name="edit_profile_change_profile_picture_option">更改个人资料图片</string>
+    <string name="edit_profile_change_password_option">更改密码</string>
+    <string name="edit_profile_add_phone_number_option">添加手机号</string>
+    <string name="call_started_messages">通话已开始</string>
+    <string name="non_format_call_missed_messages">未接来电</string>
+    <string name="subtitle_chat_message_enabled_ERK">加密密钥轮换更为安全，但您将无法创建聊天链接，同时新参与者也不会看到历史消息。</string>
+    <string name="intent_not_available_location">您的设备上没有可用的应用程序打开此位置</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="other">%1$d小时</item>
+    </plurals>
+    <string name="title_enable_rich_links">启用链接发送预览</string>
+    <string name="text_enable_rich_links">为你在聊天中发送的某些链接生成预览，如果有的话。请注意，检索这些预览不受零知识加密的保护。</string>
+    <string name="button_always_rich_links">始终允许</string>
+    <string name="button_not_now_rich_links">现在不用</string>
+    <string name="button_never_rich_links">从不</string>
+    <string name="general_yes">是</string>
+    <string name="general_no">否</string>
+    <string name="settings_section_file_management">文件管理</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">立即升级</string>
+    <string name="settings_section_more">更多</string>
+    <string name="settings_section_about">关于</string>
+    <string name="settings_item_cookie_settings">Cookie设置</string>
+    <string name="settings_section_advanced">高级</string>
+    <string name="settings_section_header_file_versions">文件版本</string>
+    <string name="settings_section_header_storage">存储空间</string>
 </resources>

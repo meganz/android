@@ -162,29 +162,29 @@
     <plurals name="video_section_playlists_delete_playlists_message">
         <item quantity="one">Usunięto %1$d listę odtwarzania</item>
         <item quantity="few">Usunięto %1$d listy odtwarzania</item>
-        <item quantity="many">Usunięto %1$d listy odtwarzania</item>
-        <item quantity="other">Usunięto %1$d listy odtwarzania</item>
+        <item quantity="many">Usunięto %1$d list odtwarzania</item>
+        <item quantity="other">Usunięto %1$d list odtwarzania</item>
     </plurals>
     <!-- Message when adding the videos to the video section playlist -->
     <plurals name="video_section_playlist_detail_add_videos_message">
-        <item quantity="one">Dodano %1$d element do”%2$s”</item>
-        <item quantity="few">Dodano %1$d elementy do”%2$s”</item>
-        <item quantity="many">Dodano %1$d elementy do”%2$s”</item>
-        <item quantity="other">Dodano %1$d elementy do”%2$s”</item>
+        <item quantity="one">Dodano %1$d element do „%2$s”</item>
+        <item quantity="few">Dodano %1$d elementy do „%2$s”</item>
+        <item quantity="many">Dodano %1$d elementów do „%2$s”</item>
+        <item quantity="other">Dodano %1$d elementów do „%2$s”</item>
     </plurals>
     <!-- Message when removing the videos to the video section playlist -->
     <plurals name="video_section_playlist_detail_remove_videos_message">
-        <item quantity="one">Usunięto %1$d element od \“%2$s”</item>
-        <item quantity="few">Usunięto %1$d elementy z”%2$s”</item>
-        <item quantity="many">Usunięto %1$d elementy z”%2$s”</item>
-        <item quantity="other">Usunięto %1$d elementy z”%2$s”</item>
+        <item quantity="one">Usunięto %1$d element z „%2$s”</item>
+        <item quantity="few">Usunięto %1$d elementy z „%2$s”</item>
+        <item quantity="many">Usunięto %1$d elementów z „%2$s”</item>
+        <item quantity="other">Usunięto %1$d elementów z „%2$s”</item>
     </plurals>
     <!-- Text of the video section playlist detail video number -->
     <plurals name="video_section_playlist_detail_video_number">
         <item quantity="one">%1$d film</item>
         <item quantity="few">%1$d filmy</item>
-        <item quantity="many">%1$d filmy</item>
-        <item quantity="other">%1$d filmy</item>
+        <item quantity="many">%1$d filmów</item>
+        <item quantity="other">%1$d filmów</item>
     </plurals>
     <!-- Warning shown when the user clicks on a web link and there is no app available at the moment for opening it. -->
     <string name="chat_click_link_in_message_intent_not_available">Możesz nie mieć zainstalowanych aplikacji, które mogłyby otworzyć tę stronę</string>
@@ -207,23 +207,23 @@
     <!-- String which indicates the number of files contained into a device/folder -->
     <plurals name="info_num_files">
         <item quantity="one">%1$d plik</item>
-        <item quantity="few">%1$d plików</item>
+        <item quantity="few">%1$d pliki</item>
         <item quantity="many">%1$d plików</item>
         <item quantity="other">%1$d plików</item>
     </plurals>
     <!-- String which indicates the number of folders contained into a device/folder -->
     <plurals name="info_num_folders">
-        <item quantity="one">%1$d katalog</item>
-        <item quantity="few">%1$d katalogi</item>
-        <item quantity="many">%1$d katalogi</item>
-        <item quantity="other">%1$d katalogi</item>
+        <item quantity="one">%1$d folder</item>
+        <item quantity="few">%1$d foldery</item>
+        <item quantity="many">%1$d folderów</item>
+        <item quantity="other">%1$d folderów</item>
     </plurals>
     <!-- First part of string, which indicates the content of a device/folder is some folders and some files. The full string is '%1$d folders · %2$d files'. The string was split in 2 for pluralization. Middle height point is to separate two fragments of text and it was not to be considered a punctuation mark. Please keep the spaces around middle height point. -->
     <plurals name="info_num_folders_and_files">
-        <item quantity="one">%1$d katalog&#160;·&#160;</item>
-        <item quantity="few">%1$d katalogów&#160;·&#160;</item>
-        <item quantity="many">%1$d katalogów&#160;·&#160;</item>
-        <item quantity="other">%1$d katalogów&#160;·&#160;</item>
+        <item quantity="one">%1$d folder&#160;·&#160;</item>
+        <item quantity="few">%1$d foldery&#160;·&#160;</item>
+        <item quantity="many">%1$d folderów&#160;·&#160;</item>
+        <item quantity="other">%1$d folderów&#160;·&#160;</item>
     </plurals>
     <!-- Text of button label or title of the screen to share only one or several links -->
     <plurals name="label_share_links">
@@ -446,17 +446,17 @@
     <string name="transfers_scanning_folders_dialog_cancel_info_subtitle">Nie zamykaj aplikacji. Jeśli zamkniesz, przelewy, które jeszcze nie są w kolejce, zostaną utracone.</string>
     <!-- Transfers scanning folders dialog sub-title when the app is scanning multiple folders. This is the folders pluralization part to implement double pluralization in transfers_scanning_folders_dialog_scanning_files_and_folders_subtitle. Example: "134 folders". Example with double pluralization in transfers_scanning_folders_dialog_scanning_files_and_folders_subtitle: "Found 134 folders and 5689 files."-->
     <plurals name="transfers_scanning_folders_dialog_scanning_folders_subtitle">
-        <item quantity="one">%1$d katalog</item>
-        <item quantity="few">%1$d katalogów</item>
-        <item quantity="many">%1$d katalogów</item>
-        <item quantity="other">%1$d katalogów</item>
+        <item quantity="one">%1$d folder</item>
+        <item quantity="few">%1$d foldery</item>
+        <item quantity="many">%1$d folderów</item>
+        <item quantity="other">%1$d folderów</item>
     </plurals>
     <!-- Transfers scanning folders dialog sub-title when the app is creating the folders. This message will inform how many folders are already created together with the total amount of folders that will be created. Example: "1/134 folder" or "48/134 folders" -->
     <plurals name="transfers_scanning_folders_dialog_creating_folders_subtitle">
-        <item quantity="one">%1$d/%2$d katalogów</item>
-        <item quantity="few">%1$d/%2$d katalogów</item>
-        <item quantity="many">%1$d/%2$d katalogów</item>
-        <item quantity="other">%1$d/%2$d katalogów</item>
+        <item quantity="one">%1$d/%2$d folder</item>
+        <item quantity="few">%1$d/%2$d foldery</item>
+        <item quantity="many">%1$d/%2$d folderów</item>
+        <item quantity="other">%1$d/%2$d folderów</item>
     </plurals>
     <!-- Title of the clear debris item displayed in the sync settings menu -->
     <string name="settings_sync_clear_debris_item_title">Wyczyścić .debris (lokalna pamięć podręczna)</string>
@@ -472,8 +472,8 @@
     <plurals name="transfers_scanning_folders_dialog_scanning_files_and_folders_subtitle">
         <item quantity="one">Znaleziono %1$s i %2$d plik.</item>
         <item quantity="few">Znaleziono %1$s i %2$d pliki.</item>
-        <item quantity="many">Znaleziono %1$s i %2$d pliki.</item>
-        <item quantity="other">Znaleziono %1$s i %2$d pliki.</item>
+        <item quantity="many">Znaleziono %1$s i %2$d plików.</item>
+        <item quantity="other">Znaleziono %1$s i %2$d plików.</item>
     </plurals>
     <!-- Transfers scanning folders dialog title to inform that the transfers are being cancelled -->
     <string name="transfers_scanning_folders_dialog_cancel_cancelling_title">Anulowanie transferów&#8230;</string>
@@ -679,10 +679,10 @@
     <string name="album_add_to_media">Dodaj do</string>
     <!-- Add to album success message -->
     <plurals name="album_add_to_message">
-        <item quantity="one">Dodano do ”%1$s”</item>
-        <item quantity="few">Dodano %2$d element do ”%1$s”</item>
-        <item quantity="many">Dodano %2$d element do ”%1$s”</item>
-        <item quantity="other">Dodano %2$d element do ”%1$s”</item>
+        <item quantity="one">Dodano do „%1$s”</item>
+        <item quantity="few">Dodano %2$d elementy do „%1$s”</item>
+        <item quantity="many">Dodano %2$d elementów do „%1$s”</item>
+        <item quantity="other">Dodano %2$d elementów do „%1$s”</item>
     </plurals>
     <!-- Name for a general button which action is "Open" something -->
     <string name="general_open_button">Otwórz</string>
@@ -698,7 +698,7 @@
     <string name="video_to_playlist_add_button">Dodaj</string>
     <!-- The success Message when adding the video to the playlists from the video section. -->
     <plurals name="video_section_playlists_add_to_playlists_successfully_message">
-        <item quantity="one">Dodano 1 element do ”%1$s”</item>
+        <item quantity="one">Dodano 1 element do „%1$s”</item>
         <item quantity="few">Dodano 1 element do %1$d list odtwarzania</item>
         <item quantity="many">Dodano 1 element do %1$d list odtwarzania</item>
         <item quantity="other">Dodano 1 element do %1$d list odtwarzania</item>
@@ -799,10 +799,10 @@
     <string name="login_completing_operation">Zakończenie operacji: %1$d%%</string>
     <!-- Add to album files existed message -->
     <plurals name="album_add_to_files_existed">
-        <item quantity="one">Ten plik istnieje już w ”%1$s” i nie można go ponownie dodać</item>
-        <item quantity="few">Pliki te już istnieją w ”%1$s” i nie można go ponownie dodać</item>
-        <item quantity="many">Pliki te już istnieją w ”%1$s” i nie można go ponownie dodać</item>
-        <item quantity="other">Pliki te już istnieją w ”%1$s” i nie można go ponownie dodać</item>
+        <item quantity="one">Ten plik już istnieje w „%1$s” i nie można go ponownie dodać</item>
+        <item quantity="few">Te pliki już istnieją w „%1$s” i nie można ich ponownie dodać</item>
+        <item quantity="many">Te pliki już istnieją w „%1$s” i nie można ich ponownie dodać</item>
+        <item quantity="other">Te pliki już istnieją w „%1$s” i nie można ich ponownie dodać</item>
     </plurals>
     <!--Content on the Multi-Factor Authentication Login page -->
     <string name="multi_factor_auth_login_verification_content">Wprowadź sześciocyfrowy kod z aplikacji uwierzytelniającej.</string>
@@ -814,10 +814,10 @@
     <string name="transfers_notification_downloading_preview_paused">Przygotowanie %1$s do podglądu (wstrzymane)</string>
     <!-- Message when successfully deleting items from the audio queue. %1$s will be replaced with the item name %2$d will be replaced with the removal count. -->
     <plurals name="audio_queue_items_removal_success_message">
-        <item quantity="one">”%1$s” został usunięty z kolejki</item>
-        <item quantity="few">Usunięto %2$d element z kolejki</item>
-        <item quantity="many">Usunięto %2$d element z kolejki</item>
-        <item quantity="other">Usunięto %2$d element z kolejki</item>
+        <item quantity="one">Usunięto „%1$s” z kolejki</item>
+        <item quantity="few">Usunięto %2$d elementy z kolejki</item>
+        <item quantity="many">Usunięto %2$d elementów z kolejki</item>
+        <item quantity="other">Usunięto %2$d elementów z kolejki</item>
     </plurals>
     <!-- Title for the dialog to inform that a transfer is needed to preview a file and transfers are paused-->
     <string name="transfers_preview_paused_dialog_title">Przelewy są wstrzymane</string>
@@ -871,10 +871,10 @@
     <string name="chat_note_to_self_chat_first_message_header">Zachowaj to dla siebie</string>
     <!-- Add to album some files exist message -->
     <plurals name="album_add_to_files_exist_message">
-        <item quantity="one">1 plik dodany do ”%1$s”. Nie można ponownie dodać zduplikowanych plików.</item>
-        <item quantity="few">%2$d pliki dodane do ”%1$s”. Nie można ponownie dodać zduplikowanych plików.</item>
-        <item quantity="many">%2$d pliki dodane do ”%1$s”. Nie można ponownie dodać zduplikowanych plików.</item>
-        <item quantity="other">%2$d pliki dodane do ”%1$s”. Nie można ponownie dodać zduplikowanych plików.</item>
+        <item quantity="one">Dodano 1 plik do „%1$s”. Nie można ponownie dodać zduplikowanych plików.</item>
+        <item quantity="few">Dodano %2$d pliki do „%1$s”. Nie można ponownie dodać zduplikowanych plików.</item>
+        <item quantity="many">Dodano %2$d plików do „%1$s”. Nie można ponownie dodać zduplikowanych plików.</item>
+        <item quantity="other">Dodano %2$d plików do „%1$s”. Nie można ponownie dodać zduplikowanych plików.</item>
     </plurals>
     <!-- Snack bar message informing that profile's QR code is uploaded to the Cloud Drive-->
     <string name="transfers_start_upload_profile_qr_code_message">Zapisywanie %1$s na Dysku w chmurze&#8230;</string>
@@ -1166,10 +1166,10 @@
     <string name="choose_account_screen_billed_yearly">[B]%1$s[/B]\nPobierane rocznie</string>
     <!-- The snackbar message of unhidden nodes operation -->
     <plurals name="unhidden_nodes_result_message">
-        <item quantity="one">%1$d element odkryto</item>
-        <item quantity="few">%1$d elementów odkryto</item>
-        <item quantity="many">%1$d elementów odkryto</item>
-        <item quantity="other">%1$d elementów odkryto</item>
+        <item quantity="one">Odkryto %1$d element</item>
+        <item quantity="few">Odkryto %1$d elementy</item>
+        <item quantity="many">Odkryto %1$d elementów</item>
+        <item quantity="other">Odkryto %1$d elementów</item>
     </plurals>
     <!-- Title for secure slideshow mode tutorial -->
     <string name="slideshow_tutorial_title">Odtwarzaj pokazy slajdów bezpiecznie</string>
@@ -1425,8 +1425,8 @@
     <plurals name="video_section_playlists_video_count">
         <item quantity="one">%1$d film</item>
         <item quantity="few">%1$d filmy</item>
-        <item quantity="many">%1$d filmy</item>
-        <item quantity="other">%1$d filmy</item>
+        <item quantity="many">%1$d filmów</item>
+        <item quantity="other">%1$d filmów</item>
     </plurals>
     <!-- Stop Backup confirmation dialog Move explanation -->
     <string name="sync_stop_backup_confirm_dialog_move_explanation">Przenieś ten katalog na swój Dysk w chmurze, aby uzyskać pełny dostęp do swoich danych. Nie będzie już tworzonej kopii zapasowej.</string>
@@ -1468,10 +1468,10 @@
     <string name="contacts_invites_sent">Zaproszenie wysłane. Pojawią się w kontaktach po zaakceptowaniu.</string>
     <!-- The snackbar message for informing the user about some invitations correctly sent, but not others because they are already in the received contact requests because the users already invited them. -->
     <plurals name="contacts_invites_sent_but_others_already_received">
-        <item quantity="one">%1$d użytkowników zaproszonych, ale jeden lub więcej użytkowników już Cię zaprosiło</item>
-        <item quantity="few">%1$d użytkowników zaproszonych, ale jeden lub więcej użytkowników już Cię zaprosiło</item>
-        <item quantity="many">%1$d użytkowników zaproszonych, ale jeden lub więcej użytkowników już Cię zaprosiło</item>
-        <item quantity="other">%1$d użytkowników zaproszonych, ale jeden lub więcej użytkowników już Cię zaprosiło</item>
+        <item quantity="one">Zaproszono %1$d użytkownika, ale co najmniej jeden użytkownik już Cię zaprosił</item>
+        <item quantity="few">Zaproszono %1$d użytkowników, ale co najmniej jeden użytkownik już Cię zaprosił</item>
+        <item quantity="many">Zaproszono %1$d użytkowników, ale co najmniej jeden użytkownik już Cię zaprosił</item>
+        <item quantity="other">Zaproszono %1$d użytkowników, ale co najmniej jeden użytkownik już Cię zaprosił</item>
     </plurals>
     <!--  Error shown when the user tries to resend the sign up link multiple times at once. -->
     <string name="resend_signup_link_error">E-mail już wysłany. Poczekaj kilka minut, zanim spróbujesz ponownie.</string>
@@ -1508,10 +1508,10 @@
     </plurals>
     <!-- Confirmation before removing the outgoing shares of a folder -->
     <plurals name="confirmation_remove_outgoing_shares">
-        <item quantity="one">Ten katalog jest udostępniony %1$d kontaktom. Wstrzymać udostępnianie?</item>
-        <item quantity="few">Ten katalog jest udostępniony %1$d kontaktom. Wstrzymać udostępnianie?</item>
-        <item quantity="many">Ten katalog jest udostępniony %1$d kontaktom. Wstrzymać udostępnianie?</item>
-        <item quantity="other">Ten katalog jest udostępniony %1$d kontaktom. Wstrzymać udostępnianie?</item>
+        <item quantity="one">Ten folder jest udostępniony %1$d kontaktowi. Zatrzymać udostępnianie?</item>
+        <item quantity="few">Ten folder jest udostępniony %1$d kontaktom. Zatrzymać udostępnianie?</item>
+        <item quantity="many">Ten folder jest udostępniony %1$d kontaktom. Zatrzymać udostępnianie?</item>
+        <item quantity="other">Ten folder jest udostępniony %1$d kontaktom. Zatrzymać udostępnianie?</item>
     </plurals>
     <!-- sentence to detail the figures of storage and transfer quota related to referrals achievement with dynamic valid duration -->
     <string name="figures_storage_referrals_achievements_text">%1$s dodatkowej pojemności za każde zaproszenie, ważne przez %2$d dni</string>
@@ -1553,38 +1553,38 @@
     <string name="general_leave">Anuluj</string>
     <!-- Success message when left shared folders -->
     <plurals name="shared_items_incoming_shares_snackbar_leaving_shares_success">
-        <item quantity="one">Opuszczono %1$d udostępniony katalog</item>
-        <item quantity="few">Opuszczono %1$d udostępnione katalogi</item>
-        <item quantity="many">Opuszczono %1$d udostępnione katalogi</item>
-        <item quantity="other">Opuszczono %1$d udostępnione katalogi</item>
+        <item quantity="one">Opuszczono %1$d udostępniony folder</item>
+        <item quantity="few">Opuszczono %1$d udostępnione foldery</item>
+        <item quantity="many">Opuszczono %1$d udostępnionych folderów</item>
+        <item quantity="other">Opuszczono %1$d udostępnionych folderów</item>
     </plurals>
     <!-- Snackbar with error message, shown in Incoming Shares, when user tries to leave some shared folders and it fails. -->
     <plurals name="shared_items_incoming_shares_snackbar_leaving_shares_fail">
-        <item quantity="one">Nie udało się opuścić %1$d udostępnionego katalogu</item>
-        <item quantity="few">Nie udało się opuścić %1$d udostępnionych katalogów</item>
-        <item quantity="many">Nie udało się opuścić %1$d udostępnionych katalogów</item>
-        <item quantity="other">Nie udało się opuścić %1$d udostępnionych katalogów</item>
+        <item quantity="one">Nie udało się opuścić %1$d udostępnionego folderu</item>
+        <item quantity="few">Nie udało się opuścić %1$d udostępnionych folderów</item>
+        <item quantity="many">Nie udało się opuścić %1$d udostępnionych folderów</item>
+        <item quantity="other">Nie udało się opuścić %1$d udostępnionych folderów</item>
     </plurals>
     <!-- Sub message when left some shared folders with success, but there are others weren't, the full sentence is: Left x shared folder(s), couldn't leave x shared folder(s) -->
     <plurals name="shared_items_incoming_shares_snackbar_leaving_shares_success_concat">
-        <item quantity="one">Opuszczono %1$d udostępniony katalog,&#160;</item>
-        <item quantity="few">Opuszczono %1$d udostępnione katalogi,&#160;</item>
-        <item quantity="many">Opuszczono %1$d udostępnione katalogi,&#160;</item>
-        <item quantity="other">Opuszczono %1$d udostępnione katalogi,&#160;</item>
+        <item quantity="one">Opuszczono %1$d udostępniony folder,&#160;</item>
+        <item quantity="few">Opuszczono %1$d udostępnione foldery,&#160;</item>
+        <item quantity="many">Opuszczono %1$d udostępnionych folderów,&#160;</item>
+        <item quantity="other">Opuszczono %1$d udostępnionych folderów,&#160;</item>
     </plurals>
     <!-- Sub message when left some shared folders with success, but there are others weren't, this is the second part of the sentence, the full sentence is: Left x shared folder(s), couldn't leave x shared folder(s) -->
     <plurals name="shared_items_incoming_shares_snackbar_leaving_shares_fail_concat">
-        <item quantity="one">nie udało się opuścić %1$d udostępnionego katalogu</item>
-        <item quantity="few">nie udało się opuścić %1$d udostępnionych katalogów</item>
-        <item quantity="many">nie udało się opuścić %1$d udostępnionych katalogów</item>
-        <item quantity="other">nie udało się opuścić %1$d udostępnionych katalogów</item>
+        <item quantity="one">nie udało się opuścić %1$d udostępnionego folderu</item>
+        <item quantity="few">nie udało się opuścić %1$d udostępnionych folderów</item>
+        <item quantity="many">nie udało się opuścić %1$d udostępnionych folderów</item>
+        <item quantity="other">nie udało się opuścić %1$d udostępnionych folderów</item>
     </plurals>
     <!-- confirmation message before leaving some incoming shared folders -->
     <plurals name="confirmation_leave_share_folder">
-        <item quantity="one">Jeśli opuścisz katalog, nie będziesz go więcej widzieć.</item>
-        <item quantity="few">Jeśli opuścisz te katalogi, nie będziesz mógł ich ponownie zobaczyć.</item>
-        <item quantity="many">Jeśli opuścisz te katalogi, nie będziesz mógł ich ponownie zobaczyć.</item>
-        <item quantity="other">Jeśli opuścisz te katalogi, nie będziesz mógł ich ponownie zobaczyć.</item>
+        <item quantity="one">Jeśli opuścisz ten folder, nie będzie on już dla Ciebie widoczny.</item>
+        <item quantity="few">Jeśli opuścisz te foldery, nie będą one już dla Ciebie widoczne.</item>
+        <item quantity="many">Jeśli opuścisz te foldery, nie będą one już dla Ciebie widoczne.</item>
+        <item quantity="other">Jeśli opuścisz te foldery, nie będą one już dla Ciebie widoczne.</item>
     </plurals>
     <!-- Title of the dialog to choose permissions when sharing. -->
     <string name="dialog_select_permissions">Wybierz uprawnienia</string>
@@ -1602,7 +1602,7 @@
     <string name="transfers_retry_failed_snackbar_action">Ponów</string>
     <!-- Snackbar message when retry success on failed transfers tab. -->
     <plurals name="transfers_retry_feedback_snackbar_message">
-        <item quantity="one">Ponawianie transferów, postęp można sprawdzić na karcie Aktywne</item>
+        <item quantity="one">Ponawianie transferu, postęp można sprawdzić na karcie Aktywne</item>
         <item quantity="few">Ponawianie transferów, postęp można sprawdzić na karcie Aktywne</item>
         <item quantity="many">Ponawianie transferów, postęp można sprawdzić na karcie Aktywne</item>
         <item quantity="other">Ponawianie transferów, postęp można sprawdzić na karcie Aktywne</item>
@@ -1615,29 +1615,29 @@
     <string name="context_no_restored">Wystąpił błąd. Element nie został przywrócony.</string>
     <!-- Message displayed when nodes (files and folders) are being restored from the rubbish bin and all nodes have been successfully restored. Placeholder: number of nodes -->
     <plurals name="number_correctly_restored_from_rubbish">
-        <item quantity="one">%d element odzyskany</item>
-        <item quantity="few">%d elementów odzyskanych</item>
-        <item quantity="many">%d elementów odzyskanych</item>
-        <item quantity="other">%d elementów odzyskanych</item>
+        <item quantity="one">%d element przywrócony</item>
+        <item quantity="few">%d elementy przywrócone</item>
+        <item quantity="many">%d elementów przywróconych</item>
+        <item quantity="other">%d elementów przywróconych</item>
     </plurals>
     <!-- Message displayed when nodes (files and folders) are being restored from the rubbish bin and all nodes have not been successfully restored. Placeholder: number of nodes -->
     <plurals name="number_incorrectly_restored_from_rubbish">
-        <item quantity="one">%d element nie został odzyskany</item>
-        <item quantity="few">%d elementów nie zostało odzyskanych</item>
-        <item quantity="many">%d elementów nie zostało odzyskanych</item>
-        <item quantity="other">%d elementów nie zostało odzyskanych</item>
+        <item quantity="one">%d element nie został przywrócony</item>
+        <item quantity="few">%d elementy nie zostały przywrócone</item>
+        <item quantity="many">%d elementów nie zostało przywróconych</item>
+        <item quantity="other">%d elementów nie zostało przywróconych</item>
     </plurals>
     <!-- Message displayed when 1 node (file or folder) has been successfully restored from the rubbish bin and 1 or multiple nodes have not been restored successfully. Placeholder: number of nodes -->
     <plurals name="node_correctly_and_nodes_incorrectly_restored_from_rubbish">
-        <item quantity="one">Przywrócono 1 element, ale %d elementów nie zostało przywróconych. Spróbuj ponownie później.</item>
-        <item quantity="few">Przywrócono 1 element, ale %d elementów nie zostało przywróconych. Spróbuj ponownie później.</item>
+        <item quantity="one">Przywrócono 1 element, ale %d element nie został przywrócony. Spróbuj ponownie później.</item>
+        <item quantity="few">Przywrócono 1 element, ale %d elementy nie zostały przywrócone. Spróbuj ponownie później.</item>
         <item quantity="many">Przywrócono 1 element, ale %d elementów nie zostało przywróconych. Spróbuj ponownie później.</item>
         <item quantity="other">Przywrócono 1 element, ale %d elementów nie zostało przywróconych. Spróbuj ponownie później.</item>
     </plurals>
     <!-- Message displayed when 1 or multiple nodes (files and folders) have been successfully restored from the rubbish bin and 1 node has not been restored successfully. Placeholder: number of nodes -->
     <plurals name="nodes_correctly_and_node_incorrectly_restored_from_rubbish">
-        <item quantity="one">%d elementów przywróconych, ale 1 element nie został przywrócony. Spróbuj ponownie później.</item>
-        <item quantity="few">%d elementów przywróconych, ale 1 element nie został przywrócony. Spróbuj ponownie później.</item>
+        <item quantity="one">%d element przywrócony, ale 1 element nie został przywrócony. Spróbuj ponownie później.</item>
+        <item quantity="few">%d elementy przywrócone, ale 1 element nie został przywrócony. Spróbuj ponownie później.</item>
         <item quantity="many">%d elementów przywróconych, ale 1 element nie został przywrócony. Spróbuj ponownie później.</item>
         <item quantity="other">%d elementów przywróconych, ale 1 element nie został przywrócony. Spróbuj ponownie później.</item>
     </plurals>
@@ -1707,24 +1707,24 @@
     <string name="node_restore_error_message">Wystąpił błąd. Element nie został przywrócony.</string>
     <!-- Snackbar message to show when successfully left shared folder(s) along with one or more failures -->
     <plurals name="leave_shared_folder_partial_success_snackbar_message">
-        <item quantity="one">Opuścił %1$d udostępnionych katalogów, ale nie mógł opuścić jednego lub więcej katalogów</item>
-        <item quantity="few">Opuścił %1$d udostępnionych katalogów, ale nie mógł opuścić jednego lub więcej katalogów</item>
-        <item quantity="many">Opuścił %1$d udostępnionych katalogów, ale nie mógł opuścić jednego lub więcej katalogów</item>
-        <item quantity="other">Opuścił %1$d udostępnionych katalogów, ale nie mógł opuścić jednego lub więcej katalogów</item>
+        <item quantity="one">Opuszczono %1$d udostępniony folder, ale nie udało się opuścić co najmniej jednego folderu</item>
+        <item quantity="few">Opuszczono %1$d udostępnione foldery, ale nie udało się opuścić co najmniej jednego folderu</item>
+        <item quantity="many">Opuszczono %1$d udostępnionych folderów, ale nie udało się opuścić co najmniej jednego folderu</item>
+        <item quantity="other">Opuszczono %1$d udostępnionych folderów, ale nie udało się opuścić co najmniej jednego folderu</item>
     </plurals>
     <!-- Message displayed when nodes (files and folders) are being restored from the rubbish bin and all nodes have been successfully restored. Placeholder: number of nodes -->
     <plurals name="node_restored_from_rubbish_bin_success_message">
-        <item quantity="one">%d element odzyskany</item>
-        <item quantity="few">%d elementów odzyskanych</item>
-        <item quantity="many">%d elementów odzyskanych</item>
-        <item quantity="other">%d elementów odzyskanych</item>
+        <item quantity="one">%d element przywrócony</item>
+        <item quantity="few">%d elementy przywrócone</item>
+        <item quantity="many">%d elementów przywróconych</item>
+        <item quantity="other">%d elementów przywróconych</item>
     </plurals>
     <!-- Message displayed when nodes (files and folders) are being restored from the rubbish bin and all nodes have not been successfully restored. Placeholder: number of nodes -->
     <plurals name="node_restored_from_rubbish_bin_error_message">
-        <item quantity="one">%d element nie został odzyskany</item>
-        <item quantity="few">%d elementów nie zostało odzyskanych</item>
-        <item quantity="many">%d elementów nie zostało odzyskanych</item>
-        <item quantity="other">%d elementów nie zostało odzyskanych</item>
+        <item quantity="one">%d element nie został przywrócony</item>
+        <item quantity="few">%d elementy nie zostały przywrócone</item>
+        <item quantity="many">%d elementów nie zostało przywróconych</item>
+        <item quantity="other">%d elementów nie zostało przywróconych</item>
     </plurals>
     <!--header for the Camera Uploads transfer in progress items -->
     <string name="camera_uploads_tranfer_header_in_progress">W trakcie</string>
@@ -1738,10 +1738,10 @@
     <string name="camera_uploads_tranfer_top_bar_title">Postęp</string>
     <!--Subtitle for the Camera Uploads transfer top bar -->
     <plurals name="camera_uploads_tranfer_top_bar_subtitle">
-        <item quantity="one">Wgraj: pozostał %1$d element</item>
-        <item quantity="few">Wgraj: pozostało %1$d elementów</item>
-        <item quantity="many">Wgraj: pozostało %1$d elementów</item>
-        <item quantity="other">Wgraj: pozostało %1$d elementów</item>
+        <item quantity="one">Przesyłanie: pozostał %1$d element</item>
+        <item quantity="few">Przesyłanie: pozostały %1$d elementy</item>
+        <item quantity="many">Przesyłanie: pozostało %1$d elementów</item>
+        <item quantity="other">Przesyłanie: pozostało %1$d elementów</item>
     </plurals>
     <!-- Text of the button to start a video call -->
     <string name="start_video_call_button_text">Film</string>
@@ -1880,10 +1880,10 @@
     <string name="external_checkout_button_text">Kup na naszej stronie (oszczędź do %1$.0f%%)</string>
     <!-- Explanation text for the album remove link(s) confirmation dialog -->
     <plurals name="album_content_remove_links_dialog_description">
-        <item quantity="one">Osoby, którym udostępniłeś ten link, utracą dostęp do albumu.</item>
-        <item quantity="few">Osoby, którym udostępniłeś te linki, stracą dostęp do albumów.</item>
-        <item quantity="many">Osoby, którym udostępniłeś te linki, stracą dostęp do albumów.</item>
-        <item quantity="other">Osoby, którym udostępniłeś te linki, stracą dostęp do albumów.</item>
+        <item quantity="one">Osoby, którym udostępniono ten link, utracą dostęp do albumu.</item>
+        <item quantity="few">Osoby, którym udostępniono te linki, utracą dostęp do albumów.</item>
+        <item quantity="many">Osoby, którym udostępniono te linki, utracą dostęp do albumów.</item>
+        <item quantity="other">Osoby, którym udostępniono te linki, utracą dostęp do albumów.</item>
     </plurals>
     <!-- Remove button for the album remove link(s) confirmation dialog -->
     <plurals name="album_content_remove_links_dialog_positive_button">
@@ -1916,10 +1916,10 @@
     <string name="timeline_tab_enable_camera_uploads_banner_description">Przesyłanie z kamery wymaga [A]pełnego dostępu[/A] do biblioteki zdjęć na urządzeniu</string>
     <!-- Camera uploads completed info in TimelineTab screen. -->
     <plurals name="timeline_tab_camera_uploads_completed">
-        <item quantity="one">Przesyłanie kamery zakończone, przesłano %1$d plik</item>
-        <item quantity="few">Przesyłanie kamery zakończone, przesłano %1$d plików</item>
-        <item quantity="many">Przesyłanie kamery zakończone, przesłano %1$d plików</item>
-        <item quantity="other">Przesyłanie kamery zakończone, przesłano %1$d plików</item>
+        <item quantity="one">Przesyłanie z kamery zakończone, przesłano %1$d plik</item>
+        <item quantity="few">Przesyłanie z kamery zakończone, przesłano %1$d pliki</item>
+        <item quantity="many">Przesyłanie z kamery zakończone, przesłano %1$d plików</item>
+        <item quantity="other">Przesyłanie z kamery zakończone, przesłano %1$d plików</item>
     </plurals>
     <!-- Timeline tab screen grid size menu title -->
     <string name="timeline_tab_grid_size_menu_title">Rozmiar</string>
@@ -1990,10 +1990,10 @@
         <item quantity="other">Te linki nie będą już dostępne publicznie.</item>
     </plurals>
     <plurals name="alert_remove_several_shares">
-        <item quantity="one">Cofnij udostępnianie tego folderu?</item>
-        <item quantity="few">Cofnij udostępnianie tych %1$d folderów?</item>
-        <item quantity="many">Cofnij udostępnianie tych %1$d folderów?</item>
-        <item quantity="other">Cofnij udostępnianie tych %1$d folderów?</item>
+        <item quantity="one">Zatrzymać udostępnianie tego folderu?</item>
+        <item quantity="few">Zatrzymać udostępnianie tych %1$d folderów?</item>
+        <item quantity="many">Zatrzymać udostępnianie tych %1$d folderów?</item>
+        <item quantity="other">Zatrzymać udostępnianie tych %1$d folderów?</item>
     </plurals>
     <plurals name="delete_album_confirmation_dialog_title">
         <item quantity="one">Usunąć album?</item>
@@ -2027,10 +2027,10 @@
     <string name="album_photos_selection_empty_state_no_media_found">Nie znaleziono mediów</string>
     <string name="album_photos_selection_screen_title">Dodaj elementy do “%s”</string>
     <plurals name="album_photos_selection_success_message">
-        <item quantity="one">Dodano %1$d element do “%2$s”</item>
-        <item quantity="few">Dodano %1$d elementy do “%2$s”</item>
-        <item quantity="many">Dodano %1$d elementy do “%2$s”</item>
-        <item quantity="other">Dodano %1$d elementy do “%2$s”</item>
+        <item quantity="one">Dodano %1$d element do „%2$s”</item>
+        <item quantity="few">Dodano %1$d elementy do „%2$s”</item>
+        <item quantity="many">Dodano %1$d elementów do „%2$s”</item>
+        <item quantity="other">Dodano %1$d elementów do „%2$s”</item>
     </plurals>
     <string name="albums_multiple_delete_success_message">%d albumy usunięte</string>
     <string name="home_screen_no_network_desc">Jesteś offline.[BR]Jeśli udostępnisz pliki offline, nadal będziesz mieć do nich dostęp bez połączenia.</string>
@@ -2123,8 +2123,8 @@
     <plurals name="general_num_items_template">
         <item quantity="one">%1$d element</item>
         <item quantity="few">%1$d elementy</item>
-        <item quantity="many">%1$d elementy</item>
-        <item quantity="other">%1$d elementy</item>
+        <item quantity="many">%1$d elementów</item>
+        <item quantity="other">%1$d elementów</item>
     </plurals>
     <string name="section_saved_for_offline_new">Lokalne</string>
     <string name="title_bucket">%1$s i %2$d więcej</string>
@@ -2135,13 +2135,13 @@
     <string name="section_recents">Niedawne</string>
     <plurals name="title_media_bucket_only_images">
         <item quantity="one">%d zdjęcie</item>
-        <item quantity="few">%d zdjęć</item>
+        <item quantity="few">%d zdjęcia</item>
         <item quantity="many">%d zdjęć</item>
         <item quantity="other">%d zdjęć</item>
     </plurals>
     <plurals name="title_media_bucket_only_videos">
         <item quantity="one">%d film</item>
-        <item quantity="few">%d filmów</item>
+        <item quantity="few">%d filmy</item>
         <item quantity="many">%d filmów</item>
         <item quantity="other">%d filmów</item>
     </plurals>
@@ -2153,7 +2153,7 @@
     </plurals>
     <plurals name="title_media_bucket_images_and_videos_2">
         <item quantity="one">i %1$d film</item>
-        <item quantity="few">i %1$d filmów</item>
+        <item quantity="few">i %1$d filmy</item>
         <item quantity="many">i %1$d filmów</item>
         <item quantity="other">i %1$d filmów</item>
     </plurals>
@@ -2225,21 +2225,21 @@
     <string name="offline_item_deletion_confirmation_title">Usunąć z trybu lokalnego?</string>
     <plurals name="num_of_files_with_parameter">
         <item quantity="one">%d plik</item>
-        <item quantity="few">%d plików</item>
+        <item quantity="few">%d pliki</item>
         <item quantity="many">%d plików</item>
         <item quantity="other">%d plików</item>
     </plurals>
     <plurals name="num_of_folders_with_parameter">
-        <item quantity="one">%d katalog</item>
-        <item quantity="few">%d katalogów</item>
-        <item quantity="many">%d katalogów</item>
-        <item quantity="other">%d katalogów</item>
+        <item quantity="one">%d folder</item>
+        <item quantity="few">%d foldery</item>
+        <item quantity="many">%d folderów</item>
+        <item quantity="other">%d folderów</item>
     </plurals>
     <plurals name="num_of_folders_and_num_of_files">
-        <item quantity="one">%1$d katalog&#160;·&#160;</item>
-        <item quantity="few">%1$d katalogów&#160;·&#160;</item>
-        <item quantity="many">%1$d katalogów&#160;·&#160;</item>
-        <item quantity="other">%1$d katalogów&#160;·&#160;</item>
+        <item quantity="one">%1$d folder&#160;·&#160;</item>
+        <item quantity="few">%1$d foldery&#160;·&#160;</item>
+        <item quantity="many">%1$d folderów&#160;·&#160;</item>
+        <item quantity="other">%1$d folderów&#160;·&#160;</item>
     </plurals>
     <string name="general_install_label">Zainstaluj</string>
     <string name="general_app_update_download_success_message">Pobrano aktualizację aplikacji</string>
@@ -2347,7 +2347,7 @@
     <string name="label_file_size_terabytes">%s TB</string>
     <plurals name="num_of_folders_num_of_files_2">
         <item quantity="one">%d plik</item>
-        <item quantity="few">%d plików</item>
+        <item quantity="few">%d pliki</item>
         <item quantity="many">%d plików</item>
         <item quantity="other">%d plików</item>
     </plurals>
@@ -2357,8 +2357,8 @@
     <plurals name="num_of_folders_num_of_files">
         <item quantity="one">%d folder&#160;·&#160;</item>
         <item quantity="few">%d foldery&#160;·&#160;</item>
-        <item quantity="many">%d foldery&#160;·&#160;</item>
-        <item quantity="other">%d foldery&#160;·&#160;</item>
+        <item quantity="many">%d folderów&#160;·&#160;</item>
+        <item quantity="other">%d folderów&#160;·&#160;</item>
     </plurals>
     <plurals name="general_num_shared_with_count">
         <item quantity="one">Udostępniono %d osobie</item>
@@ -2369,130 +2369,130 @@
     <string name="link_password_dialog_message">Wprowadź hasło, aby otworzyć ten link.\nNie masz hasła? Skontaktuj się z właścicielem linku.</string>
     <string name="general_title_incoming_shares">Udostępnienia przychodzące</string>
     <plurals name="move_node_general_snackbar_fail">
-        <item quantity="one">%d nie udało się przenieść elementu</item>
-        <item quantity="few">%d nie udało się przenieść elementów</item>
-        <item quantity="many">%d nie udało się przenieść elementów</item>
-        <item quantity="other">%d nie udało się przenieść elementów</item>
+        <item quantity="one">Nie udało się przenieść %d elementu</item>
+        <item quantity="few">Nie udało się przenieść %d elementów</item>
+        <item quantity="many">Nie udało się przenieść %d elementów</item>
+        <item quantity="other">Nie udało się przenieść %d elementów</item>
     </plurals>
     <plurals name="move_node_general_snackbar_success">
-        <item quantity="one">%d element przeniesiony pomyślnie</item>
-        <item quantity="few">%d elementy przeniesione pomyślnie</item>
-        <item quantity="many">%d elementy przeniesione pomyślnie</item>
-        <item quantity="other">%d elementy przeniesione pomyślnie</item>
+        <item quantity="one">%d element przeniesiony</item>
+        <item quantity="few">%d elementy przeniesione</item>
+        <item quantity="many">%d elementów przeniesionych</item>
+        <item quantity="other">%d elementów przeniesionych</item>
     </plurals>
     <plurals name="move_node_snackbar_concat_success">
-        <item quantity="one">%d element przeniesiony pomyślnie</item>
-        <item quantity="few">%d elementy przeniesione pomyślnie</item>
-        <item quantity="many">%d elementy przeniesione pomyślnie</item>
-        <item quantity="other">%d elementy przeniesione pomyślnie</item>
+        <item quantity="one">%d element przeniesiony</item>
+        <item quantity="few">%d elementy przeniesione</item>
+        <item quantity="many">%d elementów przeniesionych</item>
+        <item quantity="other">%d elementów przeniesionych</item>
     </plurals>
     <plurals name="move_node_snackbar_concat_fail">
-        <item quantity="one">%d nie udało się przenieść elementu</item>
-        <item quantity="few">%d nie udało się przenieść elementów</item>
-        <item quantity="many">%d nie udało się przenieść elementów</item>
-        <item quantity="other">%d nie udało się przenieść elementów</item>
+        <item quantity="one">Nie udało się przenieść %d elementu</item>
+        <item quantity="few">Nie udało się przenieść %d elementów</item>
+        <item quantity="many">Nie udało się przenieść %d elementów</item>
+        <item quantity="other">Nie udało się przenieść %d elementów</item>
     </plurals>
     <plurals name="count_items_moved_to_rubbish">
-        <item quantity="one">%d Przeniesiono do kosza</item>
-        <item quantity="few">%d Przeniesiono do kosza</item>
-        <item quantity="many">%d Przeniesiono do kosza</item>
-        <item quantity="other">%d Przeniesiono do kosza</item>
+        <item quantity="one">%d element przeniesiony do Kosza</item>
+        <item quantity="few">%d elementy przeniesione do Kosza</item>
+        <item quantity="many">%d elementów przeniesionych do Kosza</item>
+        <item quantity="other">%d elementów przeniesionych do Kosza</item>
     </plurals>
     <plurals name="count_items_failed_move_to_rubbish">
-        <item quantity="one">Pozycja %d nie została przeniesiona do kosza</item>
-        <item quantity="few">Pozycje %d nie zostały przeniesione do kosza</item>
-        <item quantity="many">Pozycje %d nie zostały przeniesione do kosza</item>
-        <item quantity="other">Pozycje %d nie zostały przeniesione do kosza</item>
+        <item quantity="one">Nie udało się przenieść %d elementu do Kosza</item>
+        <item quantity="few">Nie udało się przenieść %d elementów do Kosza</item>
+        <item quantity="many">Nie udało się przenieść %d elementów do Kosza</item>
+        <item quantity="other">Nie udało się przenieść %d elementów do Kosza</item>
     </plurals>
     <plurals name="items_moved_and_one_failed_to_rubbish">
-        <item quantity="one">%d element przeniesiony do kosza, 1 element nie powiódł się</item>
-        <item quantity="few">%d elementy przeniesione do kosza, 1 element nie powiódł się</item>
-        <item quantity="many">%d elementy przeniesione do kosza, 1 element nie powiódł się</item>
-        <item quantity="other">%d elementy przeniesione do kosza, 1 element nie powiódł się</item>
+        <item quantity="one">%d element przeniesiony do Kosza, nie udało się przenieść 1 elementu</item>
+        <item quantity="few">%d elementy przeniesione do Kosza, nie udało się przenieść 1 elementu</item>
+        <item quantity="many">%d elementów przeniesionych do Kosza, nie udało się przenieść 1 elementu</item>
+        <item quantity="other">%d elementów przeniesionych do Kosza, nie udało się przenieść 1 elementu</item>
     </plurals>
     <plurals name="one_moved_and_items_failed_to_rubbish">
-        <item quantity="one">1 pozycja przeniesiona do kosza, %d pozycja nie powiodła się</item>
-        <item quantity="few">1 pozycja przeniesiona do kosza, %d pozycje nie powiodły się</item>
-        <item quantity="many">1 pozycja przeniesiona do kosza, %d pozycje nie powiodły się</item>
-        <item quantity="other">1 pozycja przeniesiona do kosza, %d pozycje nie powiodły się</item>
+        <item quantity="one">1 element przeniesiony do Kosza, nie udało się przenieść %d elementu</item>
+        <item quantity="few">1 element przeniesiony do Kosza, nie udało się przenieść %d elementów</item>
+        <item quantity="many">1 element przeniesiony do Kosza, nie udało się przenieść %d elementów</item>
+        <item quantity="other">1 element przeniesiony do Kosza, nie udało się przenieść %d elementów</item>
     </plurals>
     <plurals name="rubbish_remove_items_snackbar_success">
-        <item quantity="one">%d przedmiot usunięty z kosza na śmieci</item>
-        <item quantity="few">%d przedmioty usunięte z kosza na śmieci</item>
-        <item quantity="many">%d przedmioty usunięte z kosza na śmieci</item>
-        <item quantity="other">%d przedmioty usunięte z kosza na śmieci</item>
+        <item quantity="one">%d element usunięty z Kosza</item>
+        <item quantity="few">%d elementy usunięte z Kosza</item>
+        <item quantity="many">%d elementów usuniętych z Kosza</item>
+        <item quantity="other">%d elementów usuniętych z Kosza</item>
     </plurals>
     <plurals name="rubbish_remove_items_snackbar_fail">
-        <item quantity="one">%d nie udało się usunąć z kosza na śmieci</item>
-        <item quantity="few">%d nie udało się usunąć z kosza na śmieci</item>
-        <item quantity="many">%d nie udało się usunąć z kosza na śmieci</item>
-        <item quantity="other">%d nie udało się usunąć z kosza na śmieci</item>
+        <item quantity="one">Nie udało się usunąć %d elementu z Kosza</item>
+        <item quantity="few">Nie udało się usunąć %d elementów z Kosza</item>
+        <item quantity="many">Nie udało się usunąć %d elementów z Kosza</item>
+        <item quantity="other">Nie udało się usunąć %d elementów z Kosza</item>
     </plurals>
     <plurals name="rubbish_remove_items_snackbar_concat_success">
-        <item quantity="one">%d przedmiot usunięty z kosza na śmieci</item>
-        <item quantity="few">%d przedmioty usunięte z kosza na śmieci</item>
-        <item quantity="many">%d przedmioty usunięte z kosza na śmieci</item>
-        <item quantity="other">%d przedmioty usunięte z kosza na śmieci</item>
+        <item quantity="one">%d element usunięty z Kosza</item>
+        <item quantity="few">%d elementy usunięte z Kosza</item>
+        <item quantity="many">%d elementów usuniętych z Kosza</item>
+        <item quantity="other">%d elementów usuniętych z Kosza</item>
     </plurals>
     <plurals name="rubbish_remove_items_snackbar_concat_fail">
-        <item quantity="one">%d nie udało się usunąć z kosza na śmieci</item>
-        <item quantity="few">%d nie udało się usunąć z kosza na śmieci</item>
-        <item quantity="many">%d nie udało się usunąć z kosza na śmieci</item>
-        <item quantity="other">%d nie udało się usunąć z kosza na śmieci</item>
+        <item quantity="one">Nie udało się usunąć %d elementu z Kosza</item>
+        <item quantity="few">Nie udało się usunąć %d elementów z Kosza</item>
+        <item quantity="many">Nie udało się usunąć %d elementów z Kosza</item>
+        <item quantity="other">Nie udało się usunąć %d elementów z Kosza</item>
     </plurals>
     <plurals name="copy_node_general_snackbar_fail">
-        <item quantity="one">%d nie udało się skopiować elementu</item>
-        <item quantity="few">%d nie udało się skopiować elementów</item>
-        <item quantity="many">%d nie udało się skopiować elementów</item>
-        <item quantity="other">%d nie udało się skopiować elementów</item>
+        <item quantity="one">Nie udało się skopiować %d elementu</item>
+        <item quantity="few">Nie udało się skopiować %d elementów</item>
+        <item quantity="many">Nie udało się skopiować %d elementów</item>
+        <item quantity="other">Nie udało się skopiować %d elementów</item>
     </plurals>
     <plurals name="copy_node_general_snackbar_success">
-        <item quantity="one">%d element skopiowany pomyślnie</item>
-        <item quantity="few">%d elementy skopiowane pomyślnie</item>
-        <item quantity="many">%d elementy skopiowane pomyślnie</item>
-        <item quantity="other">%d elementy skopiowane pomyślnie</item>
+        <item quantity="one">%d element skopiowany</item>
+        <item quantity="few">%d elementy skopiowane</item>
+        <item quantity="many">%d elementów skopiowanych</item>
+        <item quantity="other">%d elementów skopiowanych</item>
     </plurals>
     <plurals name="copy_node_snackbar_concat_success">
-        <item quantity="one">%d element skopiowany pomyślnie</item>
-        <item quantity="few">%d elementy skopiowane pomyślnie</item>
-        <item quantity="many">%d elementy skopiowane pomyślnie</item>
-        <item quantity="other">%d elementy skopiowane pomyślnie</item>
+        <item quantity="one">%d element skopiowany</item>
+        <item quantity="few">%d elementy skopiowane</item>
+        <item quantity="many">%d elementów skopiowanych</item>
+        <item quantity="other">%d elementów skopiowanych</item>
     </plurals>
     <plurals name="copy_node_snackbar_concat_fail">
-        <item quantity="one">%d nie udało się skopiować elementu</item>
-        <item quantity="few">%d nie udało się skopiować elementów</item>
-        <item quantity="many">%d nie udało się skopiować elementów</item>
-        <item quantity="other">%d nie udało się skopiować elementów</item>
+        <item quantity="one">Nie udało się skopiować %d elementu</item>
+        <item quantity="few">Nie udało się skopiować %d elementów</item>
+        <item quantity="many">Nie udało się skopiować %d elementów</item>
+        <item quantity="other">Nie udało się skopiować %d elementów</item>
     </plurals>
     <plurals name="cloud_drive_sharing_folder_snackbar_failed">
-        <item quantity="one">Nie udało się udostępnić folderu %d</item>
-        <item quantity="few">Nie udało się udostępnić folderów %d</item>
-        <item quantity="many">Nie udało się udostępnić folderów %d</item>
-        <item quantity="other">Nie udało się udostępnić folderów %d</item>
+        <item quantity="one">Nie udało się udostępnić %d folderu</item>
+        <item quantity="few">Nie udało się udostępnić %d folderów</item>
+        <item quantity="many">Nie udało się udostępnić %d folderów</item>
+        <item quantity="other">Nie udało się udostępnić %d folderów</item>
     </plurals>
     <plurals name="cloud_drive_sharing_folder_snackbar_success">
-        <item quantity="one">%d folder został udostępniony pomyślnie</item>
-        <item quantity="few">%d foldery zostały udostępnione pomyślnie</item>
-        <item quantity="many">%d foldery zostały udostępnione pomyślnie</item>
-        <item quantity="other">%d foldery zostały udostępnione pomyślnie</item>
+        <item quantity="one">%d folder udostępniony</item>
+        <item quantity="few">%d foldery udostępnione</item>
+        <item quantity="many">%d folderów udostępnionych</item>
+        <item quantity="other">%d folderów udostępnionych</item>
     </plurals>
     <plurals name="cloud_drive_sharing_folder_snackbar_concat_failed">
-        <item quantity="one">Nie udało się udostępnić folderu %d</item>
-        <item quantity="few">Nie udało się udostępnić folderów %d</item>
-        <item quantity="many">Nie udało się udostępnić folderów %d</item>
-        <item quantity="other">Nie udało się udostępnić folderów %d</item>
+        <item quantity="one">Nie udało się udostępnić %d folderu</item>
+        <item quantity="few">Nie udało się udostępnić %d folderów</item>
+        <item quantity="many">Nie udało się udostępnić %d folderów</item>
+        <item quantity="other">Nie udało się udostępnić %d folderów</item>
     </plurals>
     <plurals name="count_items_failed_restore_from_rubbish">
-        <item quantity="one">%d elementu nie udało się przywrócić z kosza</item>
-        <item quantity="few">%d elementów nie udało się przywrócić z kosza</item>
-        <item quantity="many">%d elementów nie udało się przywrócić z kosza</item>
-        <item quantity="other">%d elementów nie udało się przywrócić z kosza</item>
+        <item quantity="one">Nie udało się przywrócić %d elementu z Kosza</item>
+        <item quantity="few">Nie udało się przywrócić %d elementów z Kosza</item>
+        <item quantity="many">Nie udało się przywrócić %d elementów z Kosza</item>
+        <item quantity="other">Nie udało się przywrócić %d elementów z Kosza</item>
     </plurals>
     <plurals name="count_items_restored_from_rubbish">
-        <item quantity="one">%d element przywrócony z kosza</item>
-        <item quantity="few">%d elementy przywrócone z kosza</item>
-        <item quantity="many">%d elementy przywrócone z kosza</item>
-        <item quantity="other">%d elementy przywrócone z kosza</item>
+        <item quantity="one">%d element przywrócony z Kosza</item>
+        <item quantity="few">%d elementy przywrócone z Kosza</item>
+        <item quantity="many">%d elementów przywróconych z Kosza</item>
+        <item quantity="other">%d elementów przywróconych z Kosza</item>
     </plurals>
     <string name="pdf_viewer_error_no_network">Brak połączenia z siecią. Proszę połączyć się ponownie, aby otworzyć plik.</string>
     <string name="open_link_dialog_title">Otwórz link</string>
@@ -2511,10 +2511,10 @@
     <string name="video_player_more_options_lock_option">Zablokuj odtwarzacz wideo</string>
     <string name="video_section_add_to_playlist_success">Dodano 1 pozycję do “%1$s”</string>
     <plurals name="video_section_add_to_playlists_success">
-        <item quantity="one">Dodano 1 element do listy odtwarzania %1$d</item>
-        <item quantity="few">Dodano 1 element do list odtwarzania %1$d</item>
-        <item quantity="many">Dodano 1 element do list odtwarzania %1$d</item>
-        <item quantity="other">Dodano 1 element do list odtwarzania %1$d</item>
+        <item quantity="one">Dodano 1 element do %1$d listy odtwarzania</item>
+        <item quantity="few">Dodano 1 element do %1$d list odtwarzania</item>
+        <item quantity="many">Dodano 1 element do %1$d list odtwarzania</item>
+        <item quantity="other">Dodano 1 element do %1$d list odtwarzania</item>
     </plurals>
     <string name="rewarded_ad_dialog_title">Kontynuuj po reklamie</string>
     <string name="rewarded_ad_dialog_watch_ad_button">Obejrzyj reklamę</string>
@@ -2551,8 +2551,8 @@
     <string name="action_logout">Wyloguj się</string>
     <string name="settings_passcode_forgot_passcode_button">Zapomniałeś hasła?</string>
     <plurals name="passcode_lock_alert_attempts">
-        <item quantity="one">%1$d nieudana próba podania hasła</item>
-        <item quantity="few">%1$d nieudanych prób wprowadzenia kodu</item>
+        <item quantity="one">%1$d nieudana próba wprowadzenia kodu</item>
+        <item quantity="few">%1$d nieudane próby wprowadzenia kodu</item>
         <item quantity="many">%1$d nieudanych prób wprowadzenia kodu</item>
         <item quantity="other">%1$d nieudanych prób wprowadzenia kodu</item>
     </plurals>
@@ -2622,9 +2622,9 @@
     <string name="contacts_empty_title">Nie znaleziono kontaktów</string>
     <plurals name="general_number_participants">
         <item quantity="one">%1$d uczestnik</item>
-        <item quantity="few">%1$d uczestnicy</item>
-        <item quantity="many">%1$d uczestnicy</item>
-        <item quantity="other">%1$d uczestnicy</item>
+        <item quantity="few">%1$d uczestników</item>
+        <item quantity="many">%1$d uczestników</item>
+        <item quantity="other">%1$d uczestników</item>
     </plurals>
     <string name="node_sort_option_last_accessed_label">Data</string>
     <string name="more_options">Więcej opcji</string>
@@ -2654,7 +2654,7 @@
     <string name="cloud_drive_inactivity_banner_title">Twoje konto było nieaktywne przez zbyt długi czas</string>
     <plurals name="cloud_drive_inactivity_banner_message">
         <item quantity="one">Ponieważ Twoje konto było nieaktywne przez ponad %1$d miesiąc, Twoje pliki zostały usunięte zgodnie z naszą polityką dotyczącą braku aktywności</item>
-        <item quantity="few">Ponieważ Twoje konto było nieaktywne przez ponad %1$d miesięcy, Twoje pliki zostały usunięte zgodnie z naszą polityką dotyczącą braku aktywności</item>
+        <item quantity="few">Ponieważ Twoje konto było nieaktywne przez ponad %1$d miesiące, Twoje pliki zostały usunięte zgodnie z naszą polityką dotyczącą braku aktywności</item>
         <item quantity="many">Ponieważ Twoje konto było nieaktywne przez ponad %1$d miesięcy, Twoje pliki zostały usunięte zgodnie z naszą polityką dotyczącą braku aktywności</item>
         <item quantity="other">Ponieważ Twoje konto było nieaktywne przez ponad %1$d miesięcy, Twoje pliki zostały usunięte zgodnie z naszą polityką dotyczącą braku aktywności</item>
     </plurals>
@@ -2674,19 +2674,19 @@
     <string name="contacts_groups_title">Grupy</string>
     <string name="contacts_groups_create_error">Wystąpił błąd podczas tworzenia czatu</string>
     <plurals name="general_selection_num_selected">
-        <item quantity="one">%1$d wybrany</item>
-        <item quantity="few">%1$d wybrane</item>
-        <item quantity="many">%1$d wybrane</item>
-        <item quantity="other">%1$d wybrane</item>
+        <item quantity="one">Wybrano %1$d</item>
+        <item quantity="few">Wybrano %1$d</item>
+        <item quantity="many">Wybrano %1$d</item>
+        <item quantity="other">Wybrano %1$d</item>
     </plurals>
     <string name="contacts_groups_search_hint">Wyszukaj grupy</string>
     <string name="contacts_groups_empty_title">Brak grup</string>
     <string name="public_link_auth_alert_description_external_file">Przechowuj ten plik w bezpieczny sposób i zachowaj do niego dostęp w dowolnym momencie</string>
     <plurals name="notifications_history_updated_items_subtitle">
-        <item quantity="one">[A]%1$s [/A][B]zaktualizowano %2$d pozycje.[/B]</item>
-        <item quantity="few">[A]%1$s [/A][B]zaktualizowano %2$d pozycje.[/B]</item>
-        <item quantity="many">[A]%1$s [/A][B]zaktualizowano %2$d pozycje.[/B]</item>
-        <item quantity="other">[A]%1$s [/A][B]zaktualizowano %2$d pozycje.[/B]</item>
+        <item quantity="one">[A]%1$s [/A][B]aktualizuje %2$d element.[/B]</item>
+        <item quantity="few">[A]%1$s [/A][B]aktualizuje %2$d elementy.[/B]</item>
+        <item quantity="many">[A]%1$s [/A][B]aktualizuje %2$d elementów.[/B]</item>
+        <item quantity="other">[A]%1$s [/A][B]aktualizuje %2$d elementów.[/B]</item>
     </plurals>
     <string name="home_cwlo_clear_history_dialog_title">Wyczyść historię</string>
     <string name="home_cwlo_clear_history_dialog_message">Czy na pewno chcesz wyczyścić swoją historię? Nie da się tego cofnąć.</string>
@@ -2763,7 +2763,7 @@
     <string name="create_group_chat_ekr_label">Rotacja klucza szyfrowania</string>
     <string name="create_group_chat_get_chat_link_label">Uzyskaj link do czatu</string>
     <string name="create_group_chat_allow_add_participants_label">Umożliwienie dodawania uczestników przez osoby niebędące gospodarzami</string>
-    <string name="subscription_revamp_current_plan_renews">Odnawia na w %1$s</string>
+    <string name="subscription_revamp_current_plan_renews">Odnawia się %1$s</string>
     <string name="subscription_revamp_current_plan_expires">Wygasa dnia %1$s</string>
     <string name="subscription_revamp_current_plan_cycle_monthly">Miesięcznie</string>
     <string name="add_contacts_phone_contacts_allow_access">Zezwól na dostęp do kontaktów</string>
@@ -2809,15 +2809,15 @@
     <string name="subscription_offer_countdown_valid_until">ważne do %1$s</string>
     <plurals name="subscription_offer_discount_period_month">
         <item quantity="one">Cena promocyjna na pierwszy miesiąc</item>
-        <item quantity="few">Cena promocyjna na pierwsze %1$d miesięce</item>
-        <item quantity="many">Cena promocyjna na pierwsze %1$d miesięcy</item>
-        <item quantity="other">Cena promocyjna na pierwsze %1$d miesięcy</item>
+        <item quantity="few">Cena promocyjna na pierwsze %1$d miesiące</item>
+        <item quantity="many">Cena promocyjna na pierwszych %1$d miesięcy</item>
+        <item quantity="other">Cena promocyjna na pierwszych %1$d miesięcy</item>
     </plurals>
     <plurals name="subscription_offer_discount_period_year">
         <item quantity="one">Cena promocyjna na pierwszy rok</item>
         <item quantity="few">Cena promocyjna na pierwsze %1$d lata</item>
-        <item quantity="many">Cena promocyjna na pierwsze %1$d lat</item>
-        <item quantity="other">Cena promocyjna na pierwsze %1$d lat</item>
+        <item quantity="many">Cena promocyjna na pierwszych %1$d lat</item>
+        <item quantity="other">Cena promocyjna na pierwszych %1$d lat</item>
     </plurals>
     <plurals name="subscription_offer_countdown_days">
         <item quantity="one">Dzień</item>
@@ -2850,42 +2850,42 @@
     <string name="campaign_name_with_discount_up_to">%1$s: Aż do %2$d%% zniżki</string>
     <string name="subscription_revamp_price_per_year">%1$s-roczny</string>
     <plurals name="subscription_offer_billed_yearly_months">
-        <item quantity="one">Pobrano %2$s za pierwsze %1$d miesiące, a %3$s będą pobierane rocznie po tym</item>
-        <item quantity="few">Pobrano %2$s za pierwsze %1$d miesiące, a %3$s będą pobierane rocznie po tym</item>
-        <item quantity="many">Pobrano %2$s za pierwsze %1$d miesiące, a %3$s będą pobierane rocznie po tym</item>
-        <item quantity="other">Pobrano %2$s za pierwsze %1$d miesiące, a %3$s będą pobierane rocznie po tym</item>
+        <item quantity="one">Opłata %2$s za pierwszy miesiąc, a następnie %3$s rocznie</item>
+        <item quantity="few">Opłata %2$s za pierwsze %1$d miesiące, a następnie %3$s rocznie</item>
+        <item quantity="many">Opłata %2$s za pierwszych %1$d miesięcy, a następnie %3$s rocznie</item>
+        <item quantity="other">Opłata %2$s za pierwszych %1$d miesięcy, a następnie %3$s rocznie</item>
     </plurals>
     <plurals name="subscription_offer_billed_yearly_years">
-        <item quantity="one">Opłata wynosi %2$s za pierwsze %1$d lata, a %3$s będzie pobierana co roku po tym.</item>
-        <item quantity="few">Opłata wynosi %2$s za pierwsze %1$d lata, a %3$s będzie pobierana co roku po tym.</item>
-        <item quantity="many">Opłata wynosi %2$s za pierwsze %1$d lata, a %3$s będzie pobierana co roku po tym.</item>
-        <item quantity="other">Opłata wynosi %2$s za pierwsze %1$d lata, a %3$s będzie pobierana co roku po tym.</item>
+        <item quantity="one">Opłata %2$s za pierwszy rok, a następnie %3$s rocznie</item>
+        <item quantity="few">Opłata %2$s za pierwsze %1$d lata, a następnie %3$s rocznie</item>
+        <item quantity="many">Opłata %2$s za pierwszych %1$d lat, a następnie %3$s rocznie</item>
+        <item quantity="other">Opłata %2$s za pierwszych %1$d lat, a następnie %3$s rocznie</item>
     </plurals>
     <plurals name="subscription_offer_billed_monthly_months">
-        <item quantity="one">Fakturowane na kwotę %2$s za pierwsze %1$d miesiące, %3$s po</item>
-        <item quantity="few">Fakturowane na kwotę %2$s za pierwsze %1$d miesiące, %3$s po</item>
-        <item quantity="many">Fakturowane na kwotę %2$s za pierwsze %1$d miesiące, %3$s po</item>
-        <item quantity="other">Fakturowane na kwotę %2$s za pierwsze %1$d miesiące, %3$s po</item>
+        <item quantity="one">Opłata %2$s za pierwszy miesiąc, a następnie %3$s</item>
+        <item quantity="few">Opłata %2$s za pierwsze %1$d miesiące, a następnie %3$s</item>
+        <item quantity="many">Opłata %2$s za pierwszych %1$d miesięcy, a następnie %3$s</item>
+        <item quantity="other">Opłata %2$s za pierwszych %1$d miesięcy, a następnie %3$s</item>
     </plurals>
     <plurals name="subscription_offer_billed_monthly_years">
-        <item quantity="one">Faktury wystawiane na kwotę %2$s przez pierwsze %1$d lata, %3$s po</item>
-        <item quantity="few">Faktury wystawiane na kwotę %2$s przez pierwsze %1$d lata, %3$s po</item>
-        <item quantity="many">Faktury wystawiane na kwotę %2$s przez pierwsze %1$d lata, %3$s po</item>
-        <item quantity="other">Faktury wystawiane na kwotę %2$s przez pierwsze %1$d lata, %3$s po</item>
+        <item quantity="one">Opłata %2$s za pierwszy rok, a następnie %3$s</item>
+        <item quantity="few">Opłata %2$s za pierwsze %1$d lata, a następnie %3$s</item>
+        <item quantity="many">Opłata %2$s za pierwszych %1$d lat, a następnie %3$s</item>
+        <item quantity="other">Opłata %2$s za pierwszych %1$d lat, a następnie %3$s</item>
     </plurals>
     <plurals name="general_share_link_count_title">
         <item quantity="one">%1$d link</item>
         <item quantity="few">%1$d linki</item>
-        <item quantity="many">%1$d linki</item>
-        <item quantity="other">%1$d linki</item>
+        <item quantity="many">%1$d linków</item>
+        <item quantity="other">%1$d linków</item>
     </plurals>
     <string name="contacts_qr_invitation_not_sent_dialog_title">Zaproszenie nie zostało wysłane</string>
     <string name="contacts_qr_invalid_code_dialog_body">Kod QR lub łącze kontaktowe są nieprawidłowe. Spróbuj zeskanować prawidłowy kod lub otworzyć prawidłowy link.</string>
     <plurals name="subscription_revamp_current_plan_period_months">
         <item quantity="one">%1$d miesiąc</item>
         <item quantity="few">%1$d miesiące</item>
-        <item quantity="many">%1$d miesiące</item>
-        <item quantity="other">%1$d miesiące</item>
+        <item quantity="many">%1$d miesięcy</item>
+        <item quantity="other">%1$d miesięcy</item>
     </plurals>
     <plurals name="subscription_revamp_current_plan_period_days">
         <item quantity="one">%1$d dzień</item>
@@ -2895,7 +2895,7 @@
     </plurals>
     <plurals name="subscription_revamp_current_plan_period_hours">
         <item quantity="one">%1$d godzina</item>
-        <item quantity="few">%1$d godzin</item>
+        <item quantity="few">%1$d godziny</item>
         <item quantity="many">%1$d godzin</item>
         <item quantity="other">%1$d godzin</item>
     </plurals>
@@ -2914,10 +2914,10 @@
     <string name="file_type_name_video">Film</string>
     <string name="file_type_name_audio">Dzwięk</string>
     <plurals name="share_link_access_banner_description_with_key">
-        <item quantity="one">Wszyscy, którzy mają ten link i klucz, mogą przeglądać i pobierać twoje dane</item>
-        <item quantity="few">Wszyscy, którzy mają te linki i klucze, mogą przeglądać i pobierać twoje dane</item>
-        <item quantity="many">Wszyscy, którzy mają te linki i klucze, mogą przeglądać i pobierać twoje dane</item>
-        <item quantity="other">Wszyscy, którzy mają te linki i klucze, mogą przeglądać i pobierać twoje dane</item>
+        <item quantity="one">Każdy, kto ma ten link i klucz, może wyświetlać i pobierać Twoje dane</item>
+        <item quantity="few">Każdy, kto ma te linki i klucze, może wyświetlać i pobierać Twoje dane</item>
+        <item quantity="many">Każdy, kto ma te linki i klucze, może wyświetlać i pobierać Twoje dane</item>
+        <item quantity="other">Każdy, kto ma te linki i klucze, może wyświetlać i pobierać Twoje dane</item>
     </plurals>
     <string name="subscription_revamp_current_plan_expiring_badge">Wygasający</string>
     <plurals name="subscription_revamp_current_plan_period_minutes">
@@ -2934,14 +2934,14 @@
     <plurals name="file_info_information_num_contacts">
         <item quantity="one">%d kontakt</item>
         <item quantity="few">%d kontakty</item>
-        <item quantity="many">%d kontakty</item>
-        <item quantity="other">%d kontakty</item>
+        <item quantity="many">%d kontaktów</item>
+        <item quantity="other">%d kontaktów</item>
     </plurals>
     <plurals name="file_info_information_num_versioned_files">
-        <item quantity="one">%d wersjonowany plik</item>
-        <item quantity="few">%d wersjonowane pliki</item>
-        <item quantity="many">%d wersjonowanych pliki</item>
-        <item quantity="other">%d wersjonowanych pliki</item>
+        <item quantity="one">%d plik z wersjami</item>
+        <item quantity="few">%d pliki z wersjami</item>
+        <item quantity="many">%d plików z wersjami</item>
+        <item quantity="other">%d plików z wersjami</item>
     </plurals>
     <plurals name="file_info_information_num_versions">
         <item quantity="one">%d wersja</item>
@@ -3006,12 +3006,12 @@
     <plurals name="contact_info_retention_time_months">
         <item quantity="one">%1$d miesiąc</item>
         <item quantity="few">%1$d miesiące</item>
-        <item quantity="many">%1$d miesiące</item>
-        <item quantity="other">%1$d miesiące</item>
+        <item quantity="many">%1$d miesięcy</item>
+        <item quantity="other">%1$d miesięcy</item>
     </plurals>
     <plurals name="contact_info_retention_time_weeks">
         <item quantity="one">%1$d tydzień</item>
-        <item quantity="few">%1$d tygodni</item>
+        <item quantity="few">%1$d tygodnie</item>
         <item quantity="many">%1$d tygodni</item>
         <item quantity="other">%1$d tygodni</item>
     </plurals>
@@ -3023,7 +3023,7 @@
     </plurals>
     <plurals name="contact_info_retention_time_hours">
         <item quantity="one">%1$d godzina</item>
-        <item quantity="few">%1$d godzin</item>
+        <item quantity="few">%1$d godziny</item>
         <item quantity="many">%1$d godzin</item>
         <item quantity="other">%1$d godzin</item>
     </plurals>
@@ -3082,7 +3082,7 @@
     <string name="contact_info_create_chat_error">Wystąpił błąd podczas tworzenia czatu</string>
     <plurals name="contact_info_mute_option_hours">
         <item quantity="one">%1$d godzina</item>
-        <item quantity="few">%1$d godzin</item>
+        <item quantity="few">%1$d godziny</item>
         <item quantity="many">%1$d godzin</item>
         <item quantity="other">%1$d godzin</item>
     </plurals>
@@ -3184,8 +3184,8 @@
     <plurals name="general_selection_num_contacts">
         <item quantity="one">%1$d kontakt</item>
         <item quantity="few">%1$d kontakty</item>
-        <item quantity="many">%1$d kontakty</item>
-        <item quantity="other">%1$d kontakty</item>
+        <item quantity="many">%1$d kontaktów</item>
+        <item quantity="other">%1$d kontaktów</item>
     </plurals>
     <string name="invite_contacts_share_link_action">Zaproś za pomocą linku</string>
     <string name="invite_contacts_manual_input_placeholder">Wprowadź adres e-mail lub numer telefonu</string>
@@ -3253,7 +3253,7 @@
         <item quantity="many">Ktokolwiek ma te linki, nie będzie już mógł uzyskać dostępu do plików ani folderów</item>
         <item quantity="other">Ktokolwiek ma te linki, nie będzie już mógł uzyskać dostępu do plików ani folderów</item>
     </plurals>
-    <string name="account_info_renews_on_date">Odnawia na w %1$s</string>
+    <string name="account_info_renews_on_date">Odnawia się %1$s</string>
     <string name="account_info_expires_on_date">Wygasa dnia %1$s</string>
     <string name="account_info_renews_today">Odnawia się dzisiaj</string>
     <string name="account_info_renews_tomorrow_date">Odnowi się jutro, %1$s</string>
@@ -3266,12 +3266,12 @@
     <plurals name="subtitle_properties_manage_chat_label_months">
         <item quantity="one">%1$d miesiąc</item>
         <item quantity="few">%1$d miesiące</item>
-        <item quantity="many">%1$d miesiące</item>
-        <item quantity="other">%1$d miesiące</item>
+        <item quantity="many">%1$d miesięcy</item>
+        <item quantity="other">%1$d miesięcy</item>
     </plurals>
     <plurals name="subtitle_properties_manage_chat_label_weeks">
         <item quantity="one">%1$d tydzień</item>
-        <item quantity="few">%1$d tygodni</item>
+        <item quantity="few">%1$d tygodnie</item>
         <item quantity="many">%1$d tygodni</item>
         <item quantity="other">%1$d tygodni</item>
     </plurals>
@@ -3283,7 +3283,7 @@
     </plurals>
     <plurals name="subtitle_properties_manage_chat_label_hours">
         <item quantity="one">%1$d godzina</item>
-        <item quantity="few">%1$d godzin</item>
+        <item quantity="few">%1$d godziny</item>
         <item quantity="many">%1$d godzin</item>
         <item quantity="other">%1$d godzin</item>
     </plurals>
@@ -3315,7 +3315,7 @@
     <string name="general_error_word">Błąd</string>
     <string name="ongoing_call_messages">Trwające połączenie</string>
     <string name="meetings_list_ongoing_call_message">Spotkanie w toku</string>
-    <string name="call_ended_message">[A]Rozmowa zakończona[/A][C]. Czas trwania: [/C]</string>
+    <string name="call_ended_message">[A]Połączenie zakończone[/A][C]. Czas trwania: [/C]</string>
     <string name="group_call_ended_message">[A]Połączenie grupowe zakończone[/A][C]. Czas trwania:[/C]</string>
     <string name="group_call_ended_no_duration_message">[A]Połączenie grupowe zakończone[/A]</string>
     <string name="call_rejected_messages">[A]Połączenie zostało odrzucone[/A]</string>
@@ -3323,24 +3323,24 @@
     <string name="call_missed_messages">[A]Nieodebrane połączenie[/A]</string>
     <string name="call_failed_messages">[A]Połączenie nie powiodło się[/A]</string>
     <string name="call_cancelled_messages">[A]Połączenie zostało anulowane[/A]</string>
-    <string name="chat_chat_room_message_updated_scheduled_meeting">[A]%1$s[/A][B] zaktualizował spotkanie[/B]</string>
+    <string name="chat_chat_room_message_updated_scheduled_meeting">[B]Spotkanie zostało zaktualizowane przez:[/B] [A]%1$s[/A]</string>
     <plurals name="plural_call_ended_messages_hours">
         <item quantity="one">[B]%1$s godzinę[/B]</item>
         <item quantity="few">[B]%1$s godziny[/B]</item>
-        <item quantity="many">[B]%1$s godziny[/B]</item>
-        <item quantity="other">[B]%1$s godziny[/B]</item>
+        <item quantity="many">[B]%1$s godzin[/B]</item>
+        <item quantity="other">[B]%1$s godzin[/B]</item>
     </plurals>
     <plurals name="plural_call_ended_messages_minutes">
         <item quantity="one">[B]%1$s minutę[/B]</item>
-        <item quantity="few">[B]%1$s minut[/B]</item>
+        <item quantity="few">[B]%1$s minuty[/B]</item>
         <item quantity="many">[B]%1$s minut[/B]</item>
         <item quantity="other">[B]%1$s minut[/B]</item>
     </plurals>
     <plurals name="plural_call_ended_messages_seconds">
-        <item quantity="one">[B]%1$d sekund[/B]</item>
+        <item quantity="one">[B]%1$d sekundę[/B]</item>
         <item quantity="few">[B]%1$d sekundy[/B]</item>
-        <item quantity="many">[B]%1$d sekundy[/B]</item>
-        <item quantity="other">[B]%1$d sekundy[/B]</item>
+        <item quantity="many">[B]%1$d sekund[/B]</item>
+        <item quantity="other">[B]%1$d sekund[/B]</item>
     </plurals>
     <string name="new_text_file_rich_text_formatting_label">Formatowanie tekstu</string>
     <string name="subscription_quota_transfer_limited_title">Ograniczony limit transferu</string>
@@ -3595,7 +3595,7 @@
     <string name="warning_move_and_merge">Połącz katalog w miejscu docelowym z katalogiem, który przenosisz.</string>
     <string name="move_and_merge">Przenieś i połącz</string>
     <plurals name="general_name_collision_file_apply_for_all">
-        <item quantity="one">Zastosuj do duplikatu</item>
+        <item quantity="one">Zastosuj do %1$d duplikatu</item>
         <item quantity="few">Zastosuj do wszystkich %1$d duplikatów</item>
         <item quantity="many">Zastosuj do wszystkich %1$d duplikatów</item>
         <item quantity="other">Zastosuj do wszystkich %1$d duplikatów</item>
@@ -3606,20 +3606,20 @@
     <string name="account_over_disk_quota_paywall_upgrade_now_button">Zmień teraz</string>
     <string name="account_over_disk_quota_paywall_title">Konto zablokowane</string>
     <plurals name="account_over_disk_quota_paywall_body_no_warning_dates">
-        <item quantity="one">Skontaktowaliśmy się z Tobą e-mailem w sprawie Twojej przestrzeni dyskowej. Masz %1$d plików zajmujących %2$s, a Twoje konto jest zablokowane. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
-        <item quantity="few">Skontaktowaliśmy się z Tobą e-mailem w sprawie Twojej przestrzeni dyskowej. Masz %1$d plik zajmujący %2$s, a Twoje konto jest zablokowane. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
+        <item quantity="one">Skontaktowaliśmy się z Tobą e-mailem w sprawie Twojej przestrzeni dyskowej. Masz %1$d plik zajmujący %2$s, a Twoje konto jest zablokowane. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
+        <item quantity="few">Skontaktowaliśmy się z Tobą e-mailem w sprawie Twojej przestrzeni dyskowej. Masz %1$d pliki zajmujące %2$s, a Twoje konto jest zablokowane. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
         <item quantity="many">Skontaktowaliśmy się z Tobą e-mailem w sprawie Twojej przestrzeni dyskowej. Masz %1$d plików zajmujących %2$s, a Twoje konto jest zablokowane. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
         <item quantity="other">Skontaktowaliśmy się z Tobą e-mailem w sprawie Twojej przestrzeni dyskowej. Masz %1$d plików zajmujących %2$s, a Twoje konto jest zablokowane. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
     </plurals>
     <plurals name="account_over_disk_quota_paywall_body_single_warning_date">
         <item quantity="one">Wysłaliśmy Ci e-mail %1$s w sprawie Twojej przestrzeni dyskowej, ale nadal jest ona pełna. Masz %2$d plik zajmujący %3$s, a Twoje konto jest zablokowane. Przejdź na plan %4$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
-        <item quantity="few">Wysłaliśmy Ci e-mail %1$s w sprawie Twojej przestrzeni dyskowej, ale nadal jest ona pełna. Masz %2$d plików zajmujących %3$s, a Twoje konto jest zablokowane. Przejdź na plan %4$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
+        <item quantity="few">Wysłaliśmy Ci e-mail %1$s w sprawie Twojej przestrzeni dyskowej, ale nadal jest ona pełna. Masz %2$d pliki zajmujące %3$s, a Twoje konto jest zablokowane. Przejdź na plan %4$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
         <item quantity="many">Wysłaliśmy Ci e-mail %1$s w sprawie Twojej przestrzeni dyskowej, ale nadal jest ona pełna. Masz %2$d plików zajmujących %3$s, a Twoje konto jest zablokowane. Przejdź na plan %4$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
         <item quantity="other">Wysłaliśmy Ci e-mail %1$s w sprawie Twojej przestrzeni dyskowej, ale nadal jest ona pełna. Masz %2$d plików zajmujących %3$s, a Twoje konto jest zablokowane. Przejdź na plan %4$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
     </plurals>
     <plurals name="account_over_disk_quota_paywall_body_multiple_warning_dates">
         <item quantity="one">Twoja przestrzeń dyskowa jest nadal pełna, a Twoje konto jest zablokowane. Wysłaliśmy Ci w tej sprawie więcej niż jednego e-maila. Masz %1$d plik zajmujący %2$s. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
-        <item quantity="few">Twoja przestrzeń dyskowa jest nadal pełna, a Twoje konto jest zablokowane. Wysłaliśmy Ci w tej sprawie więcej niż jednego e-maila. Masz %1$d plików zajmujących %2$s. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
+        <item quantity="few">Twoja przestrzeń dyskowa jest nadal pełna, a Twoje konto jest zablokowane. Wysłaliśmy Ci w tej sprawie więcej niż jednego e-maila. Masz %1$d pliki zajmujące %2$s. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
         <item quantity="many">Twoja przestrzeń dyskowa jest nadal pełna, a Twoje konto jest zablokowane. Wysłaliśmy Ci w tej sprawie więcej niż jednego e-maila. Masz %1$d plików zajmujących %2$s. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
         <item quantity="other">Twoja przestrzeń dyskowa jest nadal pełna, a Twoje konto jest zablokowane. Wysłaliśmy Ci w tej sprawie więcej niż jednego e-maila. Masz %1$d plików zajmujących %2$s. Przejdź na plan %3$s, aby zwiększyć przestrzeń dyskową i odblokować konto. Jeśli wkrótce nie podejmiesz żadnych działań, Twoje dane mogą zostać usunięte. [A]Dowiedz się więcej o limitach przestrzeni dyskowej[/A]</item>
     </plurals>
@@ -3642,7 +3642,7 @@
     <string name="name_collision_option_skip_folder_subtitle">Istniejący folder nie został zmieniony</string>
     <string name="name_collision_import_button">Importuj</string>
     <plurals name="name_collision_apply_to_all">
-        <item quantity="one">Zastosuj do każdego %1$d duplikatu</item>
+        <item quantity="one">Zastosuj do %1$d duplikatu</item>
         <item quantity="few">Zastosuj do wszystkich %1$d duplikatów</item>
         <item quantity="many">Zastosuj do wszystkich %1$d duplikatów</item>
         <item quantity="other">Zastosuj do wszystkich %1$d duplikatów</item>
@@ -3678,16 +3678,16 @@
         <item quantity="other">dni</item>
     </plurals>
     <plurals name="chat_manage_history_picker_weeks">
-        <item quantity="one">tygodniu</item>
-        <item quantity="few">tygodni</item>
+        <item quantity="one">tydzień</item>
+        <item quantity="few">tygodnie</item>
         <item quantity="many">tygodni</item>
         <item quantity="other">tygodni</item>
     </plurals>
     <plurals name="chat_manage_history_picker_months">
         <item quantity="one">miesiąc</item>
-        <item quantity="few">miesiący</item>
-        <item quantity="many">miesiący</item>
-        <item quantity="other">miesiący</item>
+        <item quantity="few">miesiące</item>
+        <item quantity="many">miesięcy</item>
+        <item quantity="other">miesięcy</item>
     </plurals>
     <string name="chat_manage_history_clearing_title">Automatyczne czyszczenie historii czatu</string>
     <string name="chat_manage_history_clearing_subtitle">Usuń wiadomości starsze niż ustalony okres czasu.</string>
@@ -3712,7 +3712,7 @@
     <string name="edit_chat_message">Edytuj wiadomość</string>
     <string name="slide_to_cancel">Przesuń, aby anulować</string>
     <string name="recording_less_than_second">Kliknij i przytrzymaj, aby nagrać</string>
-    <string name="chat_message_forward_content_description">Do przodu</string>
+    <string name="chat_message_forward_content_description">Przekaż</string>
     <string name="chat_scroll_to_bottom_content_description">Przewiń na dół</string>
     <string name="chat_add_more_reactions_content_description">Dodaj więcej reakcji</string>
     <string name="chat_file_message_preview_content_description">Podgląd pliku</string>
@@ -3751,16 +3751,16 @@
     <string name="sync_card_panel_upgrade">Zaktualizuj, aby kontynuować synchronizację</string>
     <string name="sync_card_panel_open_description">Otwórz postęp synchronizacji</string>
     <plurals name="sync_card_panel_items_left">
-        <item quantity="one">%1$s element pozostał</item>
-        <item quantity="few">%1$s elementów pozostało</item>
-        <item quantity="many">%1$s elementów pozostało</item>
-        <item quantity="other">%1$s elementów pozostało</item>
+        <item quantity="one">Pozostał %1$s element</item>
+        <item quantity="few">Pozostały %1$s elementy</item>
+        <item quantity="many">Pozostało %1$s elementów</item>
+        <item quantity="other">Pozostało %1$s elementów</item>
     </plurals>
     <plurals name="sync_card_panel_items_left_with_speed">
-        <item quantity="one">%1$s element pozostał · %2$s</item>
-        <item quantity="few">%1$s elementów pozostało · %2$s</item>
-        <item quantity="many">%1$s elementów pozostało · %2$s</item>
-        <item quantity="other">%1$s elementów pozostało · %2$s</item>
+        <item quantity="one">Pozostał %1$s element · %2$s</item>
+        <item quantity="few">Pozostały %1$s elementy · %2$s</item>
+        <item quantity="many">Pozostało %1$s elementów · %2$s</item>
+        <item quantity="other">Pozostało %1$s elementów · %2$s</item>
     </plurals>
     <string name="new_meeting">Nowe spotkanie</string>
     <string name="btn_start_meeting">Rozpocznij spotkanie</string>
@@ -3786,7 +3786,7 @@
     <string name="sync_card_status_paused_battery_saver">Wstrzymane · Oszczędzanie baterii włączone</string>
     <string name="sync_card_status_paused_storage_full">Wstrzymane · Brak miejsca na dysku</string>
     <plurals name="sync_card_status_cant_sync">
-        <item quantity="one">Nie można zsynchronizować elementu %1$d</item>
+        <item quantity="one">Nie można zsynchronizować %1$d elementu</item>
         <item quantity="few">Nie można zsynchronizować %1$d elementów</item>
         <item quantity="many">Nie można zsynchronizować %1$d elementów</item>
         <item quantity="other">Nie można zsynchronizować %1$d elementów</item>
@@ -3808,18 +3808,18 @@
     <string name="sync_progress_banner_storage_full">Twoja przestrzeń dyskowa jest pełna, więc przesyłanie jest wstrzymane</string>
     <string name="sync_progress_banner_not_charging">Synchronizacja została wstrzymana do momentu, aż urządzenie zacznie się ładować</string>
     <plurals name="sync_progress_preparing_title">
-        <item quantity="one">Przygotowywanie pliku %1$s</item>
-        <item quantity="few">Przygotowywanie plików %1$s</item>
-        <item quantity="many">Przygotowywanie plików %1$s</item>
-        <item quantity="other">Przygotowywanie plików %1$s</item>
+        <item quantity="one">Przygotowywanie %1$s pliku</item>
+        <item quantity="few">Przygotowywanie %1$s plików</item>
+        <item quantity="many">Przygotowywanie %1$s plików</item>
+        <item quantity="other">Przygotowywanie %1$s plików</item>
     </plurals>
     <string name="sync_progress_in_progress_header">W trakcie (%1$s)</string>
     <string name="sync_progress_queued_header">W kolejce (%1$s)</string>
     <plurals name="sync_progress_more_files_waiting">
         <item quantity="one">i %1$s kolejny plik czeka</item>
         <item quantity="few">i %1$s kolejne pliki czekają</item>
-        <item quantity="many">i %1$s kolejne pliki czekają</item>
-        <item quantity="other">i %1$s kolejne pliki czekają</item>
+        <item quantity="many">i %1$s kolejnych plików czeka</item>
+        <item quantity="other">i %1$s kolejnych plików czeka</item>
     </plurals>
     <string name="home_pinned_add_pin">Przypnij</string>
     <string name="sync_progress_issues_needs_attention_header">Wymaga twojej uwagi</string>
@@ -3833,10 +3833,10 @@
     <string name="home_pinned_pin_button">Przypnij</string>
     <string name="home_pinned_limit_reached">Możesz przypiąć maksymalnie %d elementów</string>
     <plurals name="home_pinned_items_pinned">
-        <item quantity="one">%d element przypięty</item>
-        <item quantity="few">%d elementy przypięte</item>
-        <item quantity="many">%d elementy przypięte</item>
-        <item quantity="other">%d elementy przypięte</item>
+        <item quantity="one">Przypięto %d element</item>
+        <item quantity="few">Przypięto %d elementy</item>
+        <item quantity="many">Przypięto %d elementów</item>
+        <item quantity="other">Przypięto %d elementów</item>
     </plurals>
     <string name="home_pinned_edit_title">Edytuj przypięte elementy</string>
     <string name="home_pinned_edit_subtitle">Przeciągnij, aby zmienić kolejność</string>
@@ -3845,10 +3845,10 @@
     <string name="home_pinned_move_up_action">Do góry</string>
     <string name="home_pinned_move_down_action">Do dołu</string>
     <plurals name="home_pinned_items_unpinned">
-        <item quantity="one">%d nieprzypięty element</item>
-        <item quantity="few">%d nieprzypięte elementy</item>
-        <item quantity="many">%d nieprzypięte elementy</item>
-        <item quantity="other">%d nieprzypięte elementy</item>
+        <item quantity="one">Odpięto %d element</item>
+        <item quantity="few">Odpięto %d elementy</item>
+        <item quantity="many">Odpięto %d elementów</item>
+        <item quantity="other">Odpięto %d elementów</item>
     </plurals>
     <string name="name_collision_folder_merge_blocked_message">““%1$s” nie można połączyć, ponieważ zaangażowany jest udostępniony folder.</string>
     <string name="home_pinned_unavailable_dialog_title">Element nie jest już dostępny</string>
@@ -3880,4 +3880,265 @@
     <string name="edit_profile_enter_email_error">Wprowadź swój adres e-mail</string>
     <string name="edit_profile_same_email_error">Jest to Twój dotychczasowy adres e-mail.</string>
     <string name="edit_profile_invalid_email_error">Niepoprawny adres e-mail</string>
+    <string name="settings_section_features">Możliwości</string>
+    <string name="settings_section_security">Bezpieczeństwo</string>
+    <string name="error_message_invalid_signature">Nieprawidłowy podpis wiadomości</string>
+    <string name="error_message_invalid_format">Nieprawidłowy format wiadomości</string>
+    <string name="label_today">Dzisiaj</string>
+    <string name="title_mega_confidentiality_empty_screen">Poufność</string>
+    <string name="title_mega_authenticity_empty_screen">Autentyczność</string>
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s nieprzeczytana wiadomość</item>
+        <item quantity="few">%1$s nieprzeczytane wiadomości</item>
+        <item quantity="many">%1$s nieprzeczytanych wiadomości</item>
+        <item quantity="other">%1$s nieprzeczytanych wiadomości</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">Współdzielone pliki</string>
+    <string name="context_empty_shared_files">[B]Brak [/B][A]udostępnionych plików[/A]</string>
+    <string name="add_to_cloud">Dodaj do dysku w chmurze</string>
+    <string name="forward_menu_item">Przekaż</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Wiadomość przekazana</item>
+        <item quantity="few">Wiadomości przekazane</item>
+        <item quantity="many">Wiadomości przekazane</item>
+        <item quantity="other">Wiadomości przekazane</item>
+    </plurals>
+    <string name="join_meeting">Dołącz do spotkania</string>
+    <string name="timeline_tab_enable_camera_uploads_description">Włącz Przesyłanie z kamery, aby automatycznie tworzyć kopie zapasowe zdjęć i filmów na dysku w chmurze MEGA.</string>
+    <string name="sync_list_empty_state_title">Nie masz jeszcze synchronizacji ani kopii zapasowych</string>
+    <string name="sync_list_empty_state_message">Synchronizuj foldery między urządzeniem a MEGA lub twórz ich kopie zapasowe, aby mieć kopię w chmurze</string>
+    <string name="settings_customise_navigation_too_many_items_title">Za dużo elementów</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">Maksymalna liczba elementów: %1$d. Wyłącz %2$d, aby zapisać.</item>
+        <item quantity="few">Maksymalna liczba elementów: %1$d. Wyłącz %2$d, aby zapisać.</item>
+        <item quantity="many">Maksymalna liczba elementów: %1$d. Wyłącz %2$d, aby zapisać.</item>
+        <item quantity="other">Maksymalna liczba elementów: %1$d. Wyłącz %2$d, aby zapisać.</item>
+    </plurals>
+    <string name="error_meta_message_invalid">Nie można wyświetlić tej wiadomości</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA chroni Twoją komunikację szyfrowaniem zero-knowledge, zapewniając następujące gwarancje bezpieczeństwa:</string>
+    <string name="mega_confidentiality_empty_screen">Każdą wiadomość mogą przeczytać tylko nadawca i jej odbiorcy.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">Wiadomości pochodzą od wyświetlanego nadawcy i nie zostały zmienione podczas przesyłania.</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">Nie udało się dodać plików do dysku w chmurze</string>
+    <string name="file_already_exists">Plik jest już dostępny offline</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Usunąć wiadomość?</item>
+        <item quantity="few">Usunąć %1$d wiadomości?</item>
+        <item quantity="many">Usunąć %1$d wiadomości?</item>
+        <item quantity="other">Usunąć %1$d wiadomości?</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">Nie udało się przekazać %1$d wiadomości</item>
+        <item quantity="few">Nie udało się przekazać %1$d wiadomości</item>
+        <item quantity="many">Nie udało się przekazać %1$d wiadomości</item>
+        <item quantity="other">Nie udało się przekazać %1$d wiadomości</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Nie udało się przekazać wiadomości. Plik nie jest już dostępny</item>
+        <item quantity="few">Nie udało się przekazać wiadomości. Pliki nie są już dostępne</item>
+        <item quantity="many">Nie udało się przekazać wiadomości. Pliki nie są już dostępne</item>
+        <item quantity="other">Nie udało się przekazać wiadomości. Pliki nie są już dostępne</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">Przesyłanie %1$d elementu do „%2$s”</item>
+        <item quantity="few">Przesyłanie %1$d elementów do „%2$s”</item>
+        <item quantity="many">Przesyłanie %1$d elementów do „%2$s”</item>
+        <item quantity="other">Przesyłanie %1$d elementów do „%2$s”</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">Przesyłanie %1$d elementu do MEGA</item>
+        <item quantity="few">Przesyłanie %1$d elementów do MEGA</item>
+        <item quantity="many">Przesyłanie %1$d elementów do MEGA</item>
+        <item quantity="other">Przesyłanie %1$d elementów do MEGA</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">Nie można wyświetlić podglądu tego pliku</string>
+    <string name="zip_browser_preview_error_description">Wystąpił błąd podczas ładowania tego podglądu.</string>
+    <string name="zip_browser_preview_damaged_dialog_title">Ten plik jest uszkodzony</string>
+    <string name="zip_browser_preview_damaged_dialog_message">„%1$s” jest uszkodzony i nie można go otworzyć. Jeśli ktoś inny wysłał Ci to archiwum ZIP, poproś tę osobę o przesłanie nowej kopii.</string>
+    <string name="zip_browser_preparing_preview">Przygotowywanie podglądu</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d z %2$d</item>
+        <item quantity="few">%1$d z %2$d</item>
+        <item quantity="many">%1$d z %2$d</item>
+        <item quantity="other">%1$d z %2$d</item>
+    </plurals>
+    <string name="edit_profile_change_profile_picture_option">Zmień zdjęcie profilu</string>
+    <string name="edit_profile_change_password_option">Zmień hasło</string>
+    <string name="edit_profile_add_phone_number_option">Dodaj numer telefonu</string>
+    <string name="zip_browser_error_entry_failed_title">Nie można otworzyć tego pliku</string>
+    <string name="zip_browser_error_unreadable_name">Nie można otworzyć tego pliku, ponieważ nie można odczytać jego nazwy</string>
+    <string name="zip_browser_extract_stopped_offline">Rozpakowywanie zostało zatrzymane, ponieważ jesteś offline. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">Pobrano %1$d element do „%2$s”</item>
+        <item quantity="few">Pobrano %1$d elementy do „%2$s”</item>
+        <item quantity="many">Pobrano %1$d elementów do „%2$s”</item>
+        <item quantity="other">Pobrano %1$d elementów do „%2$s”</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">Nie udało się rozpakować %1$d elementu</item>
+        <item quantity="few">Nie udało się rozpakować %1$d elementów</item>
+        <item quantity="many">Nie udało się rozpakować %1$d elementów</item>
+        <item quantity="other">Nie udało się rozpakować %1$d elementów</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">Otwieranie %1$s</string>
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
+    <string name="switch_account_menu_button">Przełącz konto</string>
+    <string name="call_started_messages">Połączenie rozpoczęte</string>
+    <string name="non_format_call_missed_messages">Opuszczone rozmowy</string>
+    <string name="subtitle_chat_message_enabled_ERK">Limit rozmiaru nie może być aObrót klucza szyfrowania jest nieco bezpieczniejszy, ale nie pozwala na utworzenie łącza do czatu, a nowi uczestnicy nie zobaczą poprzednich wiadomości.</string>
+    <string name="intent_not_available_location">W urządzeniu nie ma dostępnych aplikacji do otwierania tej lokalizacji</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d godzina</item>
+        <item quantity="few">%1$d godziny</item>
+        <item quantity="many">%1$d godzin</item>
+        <item quantity="other">%1$d godzin</item>
+    </plurals>
+    <string name="system_call_display_name">Połączenie MEGA</string>
+    <string name="non_format_call_ended_message">Połączenie zakończone. Czas trwania: %1$s</string>
+    <string name="non_format_group_call_ended_message">Połączenie grupowe zakończone. Czas trwania: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">Połączenie grupowe zakończone</string>
+    <string name="non_format_call_rejected_messages">Połączenie zostało odrzucone</string>
+    <string name="non_format_call_not_answered_messages">Połączenie nie zostało odebrane</string>
+    <string name="non_format_call_failed_messages">Połączenie nie powiodło się</string>
+    <string name="non_format_call_cancelled_messages">Połączenie zostało anulowane</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">Spotkanie zostało zaktualizowane przez: %1$s</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d minuta</item>
+        <item quantity="few">%1$d minuty</item>
+        <item quantity="many">%1$d minut</item>
+        <item quantity="other">%1$d minut</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d sekunda</item>
+        <item quantity="few">%1$d sekundy</item>
+        <item quantity="many">%1$d sekund</item>
+        <item quantity="other">%1$d sekund</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">Tekst skopiowany do schowka</string>
+    <string name="title_enable_rich_links">Włącz podgląd wysłanych linków</string>
+    <string name="text_enable_rich_links">Generuje podglądy dla niektórych linków wysyłanych na czacie, gdy są dostępne. Należy pamiętać, że pobieranie tych podglądów nie jest chronione szyfrowaniem z zerową wiedzą.</string>
+    <string name="button_always_rich_links">Pozwalaj zawsze</string>
+    <string name="button_not_now_rich_links">Nie teraz</string>
+    <string name="button_never_rich_links">Nigdy</string>
+    <string name="general_yes">Tak</string>
+    <string name="general_no">Nie</string>
+    <string name="settings_section_file_management">Zarządzanie plikami</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Zmień teraz</string>
+    <string name="settings_section_more">Więcej</string>
+    <string name="settings_section_about">O Nas</string>
+    <string name="settings_item_cookie_settings">Ustawienia ciasteczek</string>
+    <string name="settings_section_advanced">Zaawansowane</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s dołącza do czatu grupowego</string>
+    <string name="notifications_file_request_added_files_and_folders">Dodano %1$s i %2$s</string>
+    <string name="notifications_file_request_section">Żądanie pliku</string>
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <string name="notifications_link_activity_section">Aktywność linku</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">Dodano %d plik</item>
+        <item quantity="few">Dodano %d pliki</item>
+        <item quantity="many">Dodano %d plików</item>
+        <item quantity="other">Dodano %d plików</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">Dodano %d folder</item>
+        <item quantity="few">Dodano %d foldery</item>
+        <item quantity="many">Dodano %d folderów</item>
+        <item quantity="other">Dodano %d folderów</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d pobranie</item>
+        <item quantity="few">%d pobrania</item>
+        <item quantity="many">%d pobrań</item>
+        <item quantity="other">%d pobrań</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d wyświetlenie</item>
+        <item quantity="few">%d wyświetlenia</item>
+        <item quantity="many">%d wyświetleń</item>
+        <item quantity="other">%d wyświetleń</item>
+    </plurals>
+    <string name="remove_account_dialog_title">Usuń konto</string>
+    <string name="remove_account_dialog_description">Konto zostanie usunięte tylko z tego urządzenia. Możesz zalogować się ponownie w dowolnym momencie.</string>
+    <string name="switch_account_free_limit_dialog_title">W przełączniku kont może być tylko jedno darmowe konto</string>
+    <string name="switch_account_free_limit_dialog_description">Aby korzystać z tego konta, Twoje drugie darmowe konto zostanie usunięte z przełącznika. Aby zachować oba, przejdź na plan Pro na tym koncie.</string>
+    <string name="switch_account_free_limit_expired_dialog_title">Plan Pro wygasł</string>
+    <string name="switch_account_free_limit_expired_dialog_description">Twój plan Pro wygasł, więc masz teraz dwa darmowe konta. Przełącznik kont pozwala tylko na jedno. Odnów plan lub usuń jedno darmowe konto, aby nadal przełączać konta.</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Usuń drugie darmowe konto</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">Wyloguj się z tego konta</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">Wylogować się z %1$s?</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">Wrócisz do konta %1$s, a bieżące konto zostanie usunięte z przełącznika.</string>
+    <string name="switch_account_free_limit_remove_dialog_title">Usunąć %1$s?</string>
+    <string name="switch_account_free_limit_remove_dialog_description">Nastąpi wylogowanie z tego konta i zostanie ono usunięte z przełącznika. Możesz je dodać ponownie w dowolnym momencie, logując się.</string>
+    <string name="zip_browser_extract_all_failed_names_one">„%1$s”</string>
+    <string name="zip_browser_extract_all_failed_names_two">„%1$s” i „%2$s”</string>
+    <string name="zip_browser_extract_all_reason_damaged">Możliwe uszkodzenie: %1$s.</string>
+    <string name="zip_browser_extract_all_reason_not_saved">Nie udało się zapisać: %1$s.</string>
+    <string name="zip_browser_extract_all_reason_other">Nie udało się rozpakować: %1$s.</string>
+    <string name="zip_browser_extract_all_stopped_no_space">Na urządzeniu jest za mało miejsca, aby rozpakować ten plik ZIP.</string>
+    <string name="zip_browser_extract_all_stopped_upload">Nie udało się przesłać plików na dysk w chmurze. Spróbuj ponownie.</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">Nie można odczytać tego pliku ZIP.</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="one">%1$d z %2$d elementu &#8226; Zapisywanie na urządzeniu</item>
+        <item quantity="few">%1$d z %2$d elementów &#8226; Zapisywanie na urządzeniu</item>
+        <item quantity="many">%1$d z %2$d elementów &#8226; Zapisywanie na urządzeniu</item>
+        <item quantity="other">%1$d z %2$d elementów &#8226; Zapisywanie na urządzeniu</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="one">%1$d z %2$d elementu &#8226; Zapisywanie na dysku w chmurze</item>
+        <item quantity="few">%1$d z %2$d elementów &#8226; Zapisywanie na dysku w chmurze</item>
+        <item quantity="many">%1$d z %2$d elementów &#8226; Zapisywanie na dysku w chmurze</item>
+        <item quantity="other">%1$d z %2$d elementów &#8226; Zapisywanie na dysku w chmurze</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="one">%1$d element zapisany na urządzeniu</item>
+        <item quantity="few">%1$d elementy zapisane na urządzeniu</item>
+        <item quantity="many">%1$d elementów zapisanych na urządzeniu</item>
+        <item quantity="other">%1$d elementów zapisanych na urządzeniu</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="one">%1$d element jest przesyłany na dysk w chmurze</item>
+        <item quantity="few">%1$d elementy są przesyłane na dysk w chmurze</item>
+        <item quantity="many">%1$d elementów jest przesyłanych na dysk w chmurze</item>
+        <item quantity="other">%1$d elementów jest przesyłanych na dysk w chmurze</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="one">Nie rozpakowano %1$d elementu</item>
+        <item quantity="few">Nie rozpakowano %1$d elementów</item>
+        <item quantity="many">Nie rozpakowano %1$d elementów</item>
+        <item quantity="other">Nie rozpakowano %1$d elementów</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="one">Zapisano na urządzeniu %1$d z %2$d elementów.</item>
+        <item quantity="few">Zapisano na urządzeniu %1$d z %2$d elementów.</item>
+        <item quantity="many">Zapisano na urządzeniu %1$d z %2$d elementów.</item>
+        <item quantity="other">Zapisano na urządzeniu %1$d z %2$d elementów.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="one">Przesyłanie na dysk w chmurze: %1$d z %2$d elementów.</item>
+        <item quantity="few">Przesyłanie na dysk w chmurze: %1$d z %2$d elementów.</item>
+        <item quantity="many">Przesyłanie na dysk w chmurze: %1$d z %2$d elementów.</item>
+        <item quantity="other">Przesyłanie na dysk w chmurze: %1$d z %2$d elementów.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="one">„%1$s”, „%2$s” i %3$d inny</item>
+        <item quantity="few">„%1$s”, „%2$s” i %3$d inne</item>
+        <item quantity="many">„%1$s”, „%2$s” i %3$d innych</item>
+        <item quantity="other">„%1$s”, „%2$s” i %3$d innych</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="one">Plik %1$s jest chroniony hasłem.</item>
+        <item quantity="few">Pliki %1$s są chronione hasłem.</item>
+        <item quantity="many">Pliki %1$s są chronione hasłem.</item>
+        <item quantity="other">Pliki %1$s są chronione hasłem.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="one">Plik %1$s został pominięty, aby chronić Twoje urządzenie.</item>
+        <item quantity="few">Pliki %1$s zostały pominięte, aby chronić Twoje urządzenie.</item>
+        <item quantity="many">Pliki %1$s zostały pominięte, aby chronić Twoje urządzenie.</item>
+        <item quantity="other">Pliki %1$s zostały pominięte, aby chronić Twoje urządzenie.</item>
+    </plurals>
+    <string name="settings_calls_system_call_integration_title">Używaj systemowego sterowania połączeniami</string>
+    <string name="settings_calls_system_call_integration_body">Zarządzaj połączeniami MEGA z ekranu blokady, urządzeń Bluetooth lub samochodu. Zmiany zaczną obowiązywać od następnego połączenia.</string>
+    <string name="settings_section_header_file_versions">Wersje plików</string>
+    <string name="settings_section_header_storage">Powierzchnia</string>
 </resources>

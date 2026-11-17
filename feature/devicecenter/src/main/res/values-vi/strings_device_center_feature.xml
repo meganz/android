@@ -25,7 +25,7 @@
     <!-- The title of the Device Center feature -->
     <string name="device_center_top_app_bar_title">Trung tâm thiết bị</string>
     <!-- The name of one of the Device Center Bottom Sheet items which takes the User to the Camera uploads feature when clicked -->
-    <string name="device_center_bottom_sheet_item_camera_uploads">Đăng tải camêra</string>
+    <string name="device_center_bottom_sheet_item_camera_uploads">Đăng&#160;tải camêra</string>
     <!-- The enabled Camera uploads status that is shown alongside the "Camera uploads" Device Center Bottom Sheet item -->
     <string name="device_center_bottom_sheet_item_camera_uploads_enabled_status">Được kích hoạt</string>
     <!-- The disabled Camera uploads status that is shown alongside the "Camera uploads" Device Center Bottom Sheet item -->
@@ -49,7 +49,7 @@
     <!-- The Error Message shown in the Rename Device Dialog when the User submits a new Device Name whose length is greater than 32 characters -->
     <string name="device_center_rename_device_dialog_error_message_maximum_character_length_exceeded">Tối&#160;đa 32 ký&#160;tự</string>
     <!-- Label of the top app bar menu option of selected device in Device Center which takes the user to the Camera uploads feature settings -->
-    <string name="device_center_device_top_menu_option_camera_uploads">Đăng tải camêra</string>
+    <string name="device_center_device_top_menu_option_camera_uploads">Đăng&#160;tải camêra</string>
     <!-- Label of the top app bar menu option of selected device in Device Center which takes the user to the device info screen -->
     <string name="device_center_device_top_menu_option_info">Thông tin</string>
     <!-- Text to show in the Device Center for a No Network State when there is no network connectivity -->

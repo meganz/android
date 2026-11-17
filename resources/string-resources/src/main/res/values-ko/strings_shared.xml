@@ -1391,7 +1391,7 @@
     <!-- when Choose the file stored in MEGA action is selected , title of the apply to all dialog -->
     <string name="sync_stalled_issue_choose_remote_file_title">MEGA에 저장될 파일을 선택하세요?</string>
     <!-- when Choose the last modified file action is selected , title of the apply to all dialog -->
-    <string name="sync_stalled_issue_choose_latest_modified_time_title">마지막으로 수정된 파일을 선택하세요?</string>
+    <string name="sync_stalled_issue_choose_latest_modified_time_title">마지막으로 수정된 파일을 선택할까요?</string>
     <!-- Colored folders onboarding title -->
     <string name="colored_folders_onboarding_title">여러 색의 폴더, 더 깔끔한 정리</string>
     <!-- Colored folders onboarding description -->
@@ -2830,7 +2830,7 @@
     <string name="settings_sync_and_backup_title">동기화와 백업</string>
     <string name="transfers_over_quota_notification_message">전송을 재개하려면 업그레이드하거나, 전송 할당량이 재설정될 때까지 기다리세요.</string>
     <string name="sync_list_sync_state_paused_battery_saver">일시정지됨, 배터리 세이버 켜짐</string>
-    <string name="sync_list_sync_state_paused_low_battery">일시정지됨, 배터리 낮음</string>
+    <string name="sync_list_sync_state_paused_low_battery">일시정지됨, 배터리 부족</string>
     <string name="sync_list_sync_state_paused_no_wifi">일시정지됨, Wi-Fi 없음</string>
     <string name="chat_last_message_no_history">대화 기록 없음</string>
     <string name="chat_last_message_sender_me">나</string>
@@ -3206,7 +3206,7 @@
     <string name="name_collision_option_keep_both_folders">모든 폴더 유지</string>
     <string name="name_collision_option_keep_both_folders_subtitle">새 폴더의 이름이 “%1$s”(으)로 바뀝니다</string>
     <string name="name_collision_option_skip_folder_subtitle">기존 폴더는 변경되지 않습니다</string>
-    <string name="name_collision_import_button">들여오기</string>
+    <string name="name_collision_import_button">가져오기</string>
     <plurals name="name_collision_apply_to_all">
         <item quantity="other">모든 중복 %1$d개에 적용</item>
     </plurals>
@@ -3401,4 +3401,121 @@
     <string name="edit_profile_enter_email_error">이메일을 입력하세요</string>
     <string name="edit_profile_same_email_error">이것은 현재 당신의 이메일 주소입니다.</string>
     <string name="edit_profile_invalid_email_error">잘못된 이메일 주소</string>
+    <string name="settings_section_features">기능</string>
+    <string name="settings_section_security">보안</string>
+    <string name="error_message_invalid_signature">잘못된 메시지 서명</string>
+    <string name="error_message_invalid_format">잘못된 메시지 형식</string>
+    <string name="label_today">오늘</string>
+    <string name="title_mega_confidentiality_empty_screen">비밀 보장</string>
+    <string name="title_mega_authenticity_empty_screen">진정성</string>
+    <plurals name="number_unread_messages">
+        <item quantity="other">%1$s개의 읽지 않은 메시지</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">공유된 파일</string>
+    <string name="context_empty_shared_files">[A]공유된 파일[/A][B] 없음[/B]</string>
+    <string name="add_to_cloud">클라우드 드라이브에 추가</string>
+    <string name="forward_menu_item">전달</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="other">전달된 메시지</item>
+    </plurals>
+    <string name="join_meeting">회의 참여</string>
+    <string name="edit_profile_change_profile_picture_option">프로필 이미지 변경</string>
+    <string name="edit_profile_change_password_option">암호 변경</string>
+    <string name="edit_profile_add_phone_number_option">전화번호 추가</string>
+    <string name="call_started_messages">통화 시작</string>
+    <string name="non_format_call_missed_messages">부재중 전화</string>
+    <string name="subtitle_chat_message_enabled_ERK">암호화 키 순환은 약간 더 안전하지만, 대화 링크를 만들 수 없고 새 참여자들이 지난 메시지를 볼 수 없게 됩니다.</string>
+    <string name="intent_not_available_location">이 위치를 열 수 있는 앱이 기기에 없습니다</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="other">%1$d시간</item>
+    </plurals>
+    <string name="name_collision_folder_merge_blocked_message">“%1$s”은/는 공유된 폴더와 관련되어 있어서 합칠 수 없습니다.</string>
+    <string name="home_pinned_unavailable_dialog_title">항목을 더 이상 이용할 수 없습니다</string>
+    <string name="home_pinned_unavailable_dialog_message">삭제되었거나 당신과 더 이상 공유되지 않습니다</string>
+    <string name="home_pinned_unpin_button">고정 해제</string>
+    <string name="home_pinned_unavailable_item_title">이용 불가 항목</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">다른 클라우드에서 가져오기</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">클라우드 드라이브에서 선택</string>
+    <string name="switch_account_sheet_add_new_account_title">새 계정 추가</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">전환기에는 동시에 하나의 무료 계정만 가능합니다</string>
+    <string name="timeline_tab_enable_camera_uploads_description">당신의 사진과 동영상을 MEGA 클라우드 드라이브에 자동으로 백업하려면 카메라 업로드를 켜세요.</string>
+    <string name="sync_list_empty_state_title">아직 동기화 또는 백업이 없습니다</string>
+    <string name="sync_list_empty_state_message">당신의 기기와 MEGA 사이에 폴더를 동기화하거나, 클라우드에 사본을 유지하기 위해 백업하세요</string>
+    <string name="settings_customise_navigation_too_many_items_title">항목이 너무 많습니다</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="other">최대 항목 %1$d개까지 가능합니다. 저장하려면 %2$d개를 끄세요.</item>
+    </plurals>
+    <string name="error_meta_message_invalid">이 메시지는 표시할 수 없습니다</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA는 다음의 보안 보증과 함께, 당신의 통신을 영지식 암호화로 보호합니다:</string>
+    <string name="mega_confidentiality_empty_screen">발신자와 의도된 수신자만 메시지를 읽을 수 있습니다.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">메시지는 보이는 수신자로부터 오고 전송 중에 바뀌지 않습니다.</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">클라우드 드라이브에 파일을 추가할 수 없었습니다</string>
+    <string name="file_already_exists">파일이 이미 오프라인에서 이용 가능합니다</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="other">메시지 %1$d개를 지울까요?</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="other">메시지 %1$d개를 전달할 수 없었습니다</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="other">메시지를 전달할 수 없었습니다. 파일을 더 이상 이용할 수 없습니다</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="other">“%2$s”에 항목 %1$d개 업로드 중</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="other">MEGA에 항목 %1$d개 업로드 중</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">이 파일을 미리 볼 수 없습니다</string>
+    <string name="zip_browser_preview_error_description">이 미리보기를 불러오던 중 무언가 잘못 되었습니다.</string>
+    <string name="zip_browser_preview_damaged_dialog_title">이 파일은 손상되었습니다</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s”은/는 손상되어 열 수 없습니다. 다른 사람이 이 ZIP 파일을 보내줬다면, 새 사본을 보내달라고 요청하세요.</string>
+    <string name="zip_browser_preparing_preview">미리보기 준비 중</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="other">%2$d 중 %1$d</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">이 파일을 열 수 없습니다</string>
+    <string name="zip_browser_error_unreadable_name">이름을 읽을 수 없어서 파일을 열 수 없습니다</string>
+    <string name="zip_browser_extract_stopped_offline">오프라인 상태여서 추출을 중단했습니다. 인터넷 연결을 확인하고 다시 시도하세요.</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="other">“%2$s”에 항목 %1$d개를 다운로드했습니다</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="other">항목 %1$d개를 추출할 수 없었습니다</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">%1$s 여는 중</string>
+    <string name="audio_player_double_tap_seek_label">%1$+d초</string>
+    <string name="switch_account_menu_button">계정 전환</string>
+    <string name="system_call_display_name">MEGA 통화</string>
+    <string name="non_format_call_ended_message">통화가 종료되었습니다. 통화 시간: %1$s</string>
+    <string name="non_format_group_call_ended_message">단체 통화가 종료되었습니다. 통화 시간: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">단체 통화가 종료되었습니다</string>
+    <string name="non_format_call_rejected_messages">통화가 거절되었습니다</string>
+    <string name="non_format_call_not_answered_messages">통화에 응답하지 않았습니다</string>
+    <string name="non_format_call_failed_messages">통화를 실패했습니다</string>
+    <string name="non_format_call_cancelled_messages">통화가 취소되었습니다</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s님이 회의를 수정했습니다</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="other">%1$d분</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="other">%1$d초</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">텍스트가 클립보드에 복사됨</string>
+    <string name="title_enable_rich_links">보낸 링크 미리보기 활성화</string>
+    <string name="text_enable_rich_links">대화에 보낸 특정 링크에 대한 미리보기를 가능할 때 생성합니다. 이러한 미리보기를 수신하는 것은 영지식 암호화의 보호를 받지 않는다는 점을 참고하세요.</string>
+    <string name="button_always_rich_links">항상 허용</string>
+    <string name="button_not_now_rich_links">나중에</string>
+    <string name="button_never_rich_links">절대 안함</string>
+    <string name="general_yes">예</string>
+    <string name="general_no">아니오</string>
+    <string name="settings_section_file_management">파일 관리</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">지금 업그레이드</string>
+    <string name="settings_section_more">더 보기</string>
+    <string name="settings_section_about">대하여</string>
+    <string name="settings_item_cookie_settings">쿠키 설정</string>
+    <string name="settings_section_advanced">고급</string>
+    <string name="settings_section_header_file_versions">파일 버전</string>
+    <string name="settings_section_header_storage">저장소</string>
 </resources>
