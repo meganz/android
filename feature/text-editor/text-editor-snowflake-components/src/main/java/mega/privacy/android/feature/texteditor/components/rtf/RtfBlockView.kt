@@ -1,6 +1,5 @@
 package mega.privacy.android.feature.texteditor.components.rtf
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,7 +18,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -35,10 +33,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import mega.privacy.android.feature.texteditor.components.MAX_TEXT_MEASURE_CHARS
 import mega.privacy.android.feature.texteditor.components.MarkdownColors
 
-/** Draws one block of an [RtfDocument]. */
+/**
+ * Draws one block of an [RtfDocument].
+ *
+ * @param tableLayout the scroll position and the width of [block] when it is a part of a
+ *   split table; null otherwise
+ */
 @Composable
 internal fun RtfBlockView(
     block: RtfBlock,
@@ -46,10 +48,18 @@ internal fun RtfBlockView(
     imagePlaceholder: String,
     onLinkClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    tableLayout: RtfTableLayout? = null,
 ) {
     when (block) {
         is RtfBlock.Paragraph -> RtfParagraphView(block, colors, onLinkClick, modifier)
-        is RtfBlock.Table -> RtfTableView(block, colors, imagePlaceholder, onLinkClick, modifier)
+        is RtfBlock.Table -> RtfTableView(
+            table = block,
+            colors = colors,
+            imagePlaceholder = imagePlaceholder,
+            onLinkClick = onLinkClick,
+            modifier = modifier,
+            layout = tableLayout,
+        )
         is RtfBlock.Image -> RtfImageView(block, colors, imagePlaceholder, modifier)
         is RtfBlock.PageBreak -> HorizontalDivider(
             color = colors.divider,
@@ -104,7 +114,7 @@ private fun RtfParagraphView(
             bottom = twipsToDp(props.spaceAfterTwips).coerceIn(0.dp, MaxSpacing),
         )
     if (marker == null) {
-        RtfText(text, style, colors.text, frame)
+        Text(text = text, style = style, color = colors.text, modifier = frame)
     } else {
         Row(modifier = frame) {
             Text(
@@ -113,27 +123,7 @@ private fun RtfParagraphView(
                 color = colors.text,
                 modifier = Modifier.widthIn(min = maxOf(hanging, MinMarkerWidth)),
             )
-            RtfText(text, style, colors.text, Modifier.weight(1f))
-        }
-    }
-}
-
-/**
- * Splits [text] into several [Text]s when it is longer than [MAX_TEXT_MEASURE_CHARS], so that
- * no single text measurement blocks the main thread.
- */
-@Composable
-private fun RtfText(text: AnnotatedString, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
-    if (text.length <= MAX_TEXT_MEASURE_CHARS) {
-        Text(text = text, style = style, color = color, modifier = modifier)
-        return
-    }
-    Column(modifier = modifier) {
-        var start = 0
-        while (start < text.length) {
-            val end = (start + MAX_TEXT_MEASURE_CHARS).coerceAtMost(text.length)
-            Text(text = text.subSequence(start, end), style = style, color = color)
-            start = end
+            Text(text = text, style = style, color = colors.text, modifier = Modifier.weight(1f))
         }
     }
 }

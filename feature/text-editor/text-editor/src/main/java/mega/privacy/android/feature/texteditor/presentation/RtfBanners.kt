@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import mega.android.core.ui.components.banner.TopWarningBanner
+import mega.privacy.android.shared.resources.R as sharedR
 
 /** Tells the user that the file opens as plain text because its content is not RTF. */
 @Composable
@@ -13,7 +15,7 @@ internal fun RtfNotValidBanner(
     modifier: Modifier = Modifier,
 ) {
     TopWarningBanner(
-        body = RtfNotValidWarning,
+        body = stringResource(sharedR.string.text_editor_rtf_not_valid_warning),
         showCancelButton = true,
         onCancelButtonClick = onDismiss,
         modifier = modifier
@@ -23,7 +25,3 @@ internal fun RtfNotValidBanner(
 }
 
 internal const val TEXT_EDITOR_RTF_NOT_VALID_BANNER_TAG = "text_editor:rtf_not_valid_banner"
-
-// TODO Move the RTF strings to strings_shared.xml and Weblate once the product team confirms the wording.
-private const val RtfNotValidWarning = "This file is not a valid RTF document. It opens as plain text."
-internal const val RtfImageNotSupported = "Image not supported"

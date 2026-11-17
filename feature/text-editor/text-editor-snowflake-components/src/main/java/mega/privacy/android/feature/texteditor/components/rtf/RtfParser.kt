@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.texteditor.components.rtf
 
+import mega.privacy.android.feature.texteditor.components.MAX_TEXT_MEASURE_CHARS
 import java.nio.charset.Charset
 
 /**
@@ -17,6 +18,10 @@ import java.nio.charset.Charset
  * picture that is not PNG or JPEG gives a block without data. An embedded object gives the
  * content of its `\result`, or a picture block without data when it has none. A drawing shape
  * gives its picture and the text of its text box; a shape that has neither is left out.
+ *
+ * The preview lays out a block in one step, so the parser limits the size of a block. A
+ * paragraph longer than [MAX_PARAGRAPH_CHARS] continues in a new paragraph, and a table with
+ * more than [MAX_TABLE_ROWS] rows is split into consecutive blocks (see [RtfTablePart]).
  *
  * Not thread-safe: feed from one coroutine at a time.
  */
@@ -64,9 +69,14 @@ class RtfParser {
     /** Right edges of the columns of the row in progress, in twips, from `\cellxN`. */
     private val cellEdges = ArrayList<Int>()
     private val tableRows = ArrayList<RtfTableRow>()
+
+    /** The line where each row of [tableRows] starts. */
+    private val tableRowLines = ArrayList<Int>()
     private val rowCells = ArrayList<RtfTableCell>()
     private val cellBlocks = ArrayList<RtfBlock>()
-    private var tableLine = -1
+
+    /** The line where the row in progress starts; -1 when the row has no content yet. */
+    private var rowLine = -1
 
     /** True when a picture was added since the last paragraph ended. */
     private var pictureInParagraph = false
@@ -86,6 +96,7 @@ class RtfParser {
     private val runs = ArrayList<RtfRun>()
     private val runText = StringBuilder()
     private var runStyle: RtfCharProps? = null
+    private var paragraphChars = 0
     private var paragraphLine = -1
     private var listMarker: String? = null
     private val markerText = StringBuilder()
@@ -627,16 +638,28 @@ class RtfParser {
 
     private fun appendToParagraph(state: GroupState, source: CharSequence, start: Int, end: Int) {
         if (state.hidden || state.deleted) return
-        if (runStyle != state.chars) {
-            flushRun()
-            runStyle = state.chars
-        }
-        if (paragraphLine < 0) paragraphLine = line
         objectHasContent = true
-        if (state.caps) {
-            for (index in start until end) runText.append(source[index].uppercaseChar())
-        } else {
-            runText.append(source, start, end)
+        var from = start
+        while (from < end) {
+            // A surrogate pair must stay in one paragraph, or both halves show as unknown
+            // characters.
+            val insidePair = runText.isNotEmpty() && runText.last().isHighSurrogate() &&
+                    source[from].isLowSurrogate()
+            if (paragraphChars >= MAX_PARAGRAPH_CHARS && !insidePair) endParagraph(state)
+            if (runStyle != state.chars) {
+                flushRun()
+                runStyle = state.chars
+            }
+            if (paragraphLine < 0) paragraphLine = line
+            var to = minOf(end, from + maxOf(1, MAX_PARAGRAPH_CHARS - paragraphChars))
+            if (to < end && source[to - 1].isHighSurrogate() && source[to].isLowSurrogate()) to++
+            if (state.caps) {
+                for (index in from until to) runText.append(source[index].uppercaseChar())
+            } else {
+                runText.append(source, from, to)
+            }
+            paragraphChars += to - from
+            from = to
         }
     }
 
@@ -656,6 +679,7 @@ class RtfParser {
         )
         runs.clear()
         runStyle = null
+        paragraphChars = 0
         listMarker = null
         paragraphLine = -1
         pictureInParagraph = false
@@ -665,7 +689,7 @@ class RtfParser {
     /** Adds [block] to the cell in progress when [inTable] is true, otherwise to the document. */
     private fun addBlock(block: RtfBlock, inTable: Boolean) {
         if (inTable) {
-            if (tableLine < 0) tableLine = block.sourceLine
+            if (rowLine < 0) rowLine = block.sourceLine
             cellBlocks += block
         } else {
             endTable()
@@ -676,7 +700,7 @@ class RtfParser {
     private fun endCell(state: GroupState) {
         state.inTable = true
         if (hasParagraphContent) endParagraph(state)
-        if (tableLine < 0) tableLine = line
+        if (rowLine < 0) rowLine = line
         // The width is set at the end of the row, because `\cellxN` can follow the cells.
         rowCells += RtfTableCell(cellBlocks.toList(), widthTwips = 0)
         cellBlocks.clear()
@@ -691,25 +715,37 @@ class RtfParser {
             val left = if (index == 0) 0 else cellEdges[index - 1]
             cell.copy(widthTwips = maxOf(0, right - left))
         }
-        tableRows += RtfTableRow(cells)
-        rowCells.clear()
+        addRow(cells)
     }
 
-    /** Adds the rows read so far to the document as one table. */
+    private fun addRow(cells: List<RtfTableCell>) {
+        tableRows += RtfTableRow(cells)
+        tableRowLines += maxOf(0, rowLine)
+        rowCells.clear()
+        rowLine = -1
+    }
+
+    /** Adds the rows read so far to the document, in blocks of at most [MAX_TABLE_ROWS] rows. */
     private fun endTable() {
         if (cellBlocks.isNotEmpty()) {
             rowCells += RtfTableCell(cellBlocks.toList(), widthTwips = 0)
             cellBlocks.clear()
         }
-        if (rowCells.isNotEmpty()) {
-            tableRows += RtfTableRow(rowCells.toList())
-            rowCells.clear()
+        if (rowCells.isNotEmpty()) addRow(rowCells.toList())
+        val rowCount = tableRows.size
+        for (start in 0 until rowCount step MAX_TABLE_ROWS) {
+            val end = minOf(start + MAX_TABLE_ROWS, rowCount)
+            val part = when {
+                rowCount <= MAX_TABLE_ROWS -> RtfTablePart.Whole
+                start == 0 -> RtfTablePart.First
+                end == rowCount -> RtfTablePart.Last
+                else -> RtfTablePart.Middle
+            }
+            blocks += RtfBlock.Table(tableRows.subList(start, end).toList(), tableRowLines[start], part)
         }
-        if (tableRows.isNotEmpty()) {
-            blocks += RtfBlock.Table(tableRows.toList(), sourceLine = maxOf(0, tableLine))
-            tableRows.clear()
-        }
-        tableLine = -1
+        tableRows.clear()
+        tableRowLines.clear()
+        rowLine = -1
     }
 
     /** A control word inside `\pict`. Returns false when the word is not a picture property. */
@@ -880,6 +916,14 @@ class RtfParser {
         val SYMBOL_FONT_UNITS = 0xF000..0xF0FF
         const val SYMBOL_FONT_NAME = "Symbol"
         val DEFAULT_PARAGRAPH = RtfParagraphProps()
+
+        /**
+         * The maximum number of characters in one paragraph. It is equal to the chunk size of
+         * the plain text view, because the layout of a longer text in one step can block the
+         * main thread for seconds.
+         */
+        const val MAX_PARAGRAPH_CHARS = MAX_TEXT_MEASURE_CHARS
+        const val MAX_TABLE_ROWS = 50
 
         const val MAX_PICTURE_BYTES = 5 * 1024 * 1024
         const val INITIAL_PICTURE_BYTES = 4096

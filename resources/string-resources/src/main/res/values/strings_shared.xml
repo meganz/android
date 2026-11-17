@@ -5268,4 +5268,8 @@
     <string name="settings_section_header_theme">Theme</string>
     <!-- Header of the section on the Appearance settings screen that lists the settings of the Home screen (the screen opened by the Home icon in the bottom navigation bar) and the settings of the bottom navigation bar -->
     <string name="settings_section_header_home_and_navigation">Home and navigation</string>
+    <!-- Warning banner shown at the top of the text editor when the user opens a file that has the .rtf extension but whose content is not in the RTF (Rich Text Format) document format. The file opens as plain text instead of a formatted document. -->
+    <string name="text_editor_rtf_not_valid_warning">This file is not a valid RTF document. It opens as plain text.</string>
+    <!-- Placeholder text shown inside an RTF (Rich Text Format) document in the text editor, in the place of a picture whose image format the app cannot show -->
+    <string name="text_editor_rtf_image_not_supported">Image not supported</string>
 </resources>

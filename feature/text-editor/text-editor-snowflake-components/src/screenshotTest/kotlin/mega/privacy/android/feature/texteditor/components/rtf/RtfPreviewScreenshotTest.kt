@@ -268,6 +268,41 @@ class RtfPreviewScreenshotTest {
         }
     }
 
+    /**
+     * A table that the parser split into parts must show as one table: no outline, no rounded
+     * corner and no space where two parts join, and one width for all parts when the last row
+     * has fewer cells.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun PreviewSplitTable() {
+        AndroidThemeForPreviews {
+            val parts = remember {
+                val row = "\\trowd\\cellx2160\\cellx4320\\intbl Item\\cell Price\\cell\\row"
+                val lastRow = "\\trowd\\cellx2160\\intbl Total\\cell\\row"
+                val table = RtfParser().apply { feed(listOf("{\\rtf1\\ansi ${row.repeat(5)}$lastRow}")) }
+                    .finish().document.blocks.single() as RtfBlock.Table
+                listOf(RtfTablePart.First, RtfTablePart.Middle, RtfTablePart.Last).mapIndexed { index, part ->
+                    table.copy(rows = table.rows.subList(index * 2, index * 2 + 2), part = part)
+                }
+            }
+            val layouts = remember(parts) { parts.tableLayouts() }
+            val colors = rememberMarkdownColors()
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                parts.forEach {
+                    RtfBlockView(
+                        block = it,
+                        colors = colors,
+                        imagePlaceholder = "Image not supported",
+                        onLinkClick = {},
+                        tableLayout = layouts[it],
+                    )
+                }
+            }
+        }
+    }
+
     @PreviewTest
     @CombinedThemePreviews
     @Composable

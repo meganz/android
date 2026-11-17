@@ -679,4 +679,86 @@ class RtfParserTest {
 
         assertThat(document.texts()).containsExactly("deep after")
     }
+
+    @Test
+    fun `test that feed continues a paragraph longer than the limit in a new paragraph`() {
+        val text = "word ".repeat(24_000)
+        val paragraphs = document("\\qc\\b $text\\par After\\par").paragraphs()
+
+        assertThat(paragraphs.map { it.text().length }).containsExactly(50_000, 50_000, 20_000, 5).inOrder()
+        assertThat(paragraphs.take(3).joinToString("") { it.text() }).isEqualTo(text)
+        assertThat(paragraphs[2].props.alignment).isEqualTo(RtfAlignment.Center)
+        assertThat(paragraphs[2].runs.single().style.bold).isTrue()
+    }
+
+    @Test
+    fun `test that feed splits a table with more rows than the limit into parts`() {
+        val rows = (0 until 120).joinToString("\n") { "\\trowd\\cellx2000\\intbl Row $it\\cell\\row" }
+        val tables = document("\n$rows\n\\pard After\\par").blocks.filterIsInstance<RtfBlock.Table>()
+
+        assertThat(tables.map { it.part })
+            .containsExactly(RtfTablePart.First, RtfTablePart.Middle, RtfTablePart.Last).inOrder()
+        assertThat(tables.map { it.rows.size }).containsExactly(50, 50, 20).inOrder()
+        assertThat(tables.map { it.sourceLine }).containsExactly(1, 51, 101).inOrder()
+    }
+
+    @Test
+    fun `test that feed keeps a table with as many rows as the limit in one block`() {
+        val rows = "\\trowd\\cellx2000\\intbl Row\\cell\\row".repeat(50)
+        val table = document(rows).blocks.single() as RtfBlock.Table
+
+        assertThat(table.part).isEqualTo(RtfTablePart.Whole)
+        assertThat(table.rows).hasSize(50)
+    }
+
+    @Test
+    fun `test that feed skips no more than the rest of the group for a large fallback length`() {
+        val skip = "\\" + "uc2000000000 " + "\\" + "u8364 "
+        val document = document("{$skip${"x".repeat(100_000)}}after\\par")
+
+        assertThat(document.texts()).containsExactly("\u20ACafter")
+    }
+
+    @Test
+    fun `test that feed keeps a paragraph with as many characters as the limit in one paragraph`() {
+        val paragraphs = document("${"x".repeat(50_000)}\\par After\\par").paragraphs()
+
+        assertThat(paragraphs.map { it.text().length }).containsExactly(50_000, 5).inOrder()
+    }
+
+    @Test
+    fun `test that feed does not split a paragraph between the two halves of a surrogate pair`() {
+        val pair = "\\" + "u-10179 ?" + "\\" + "u-8704 ?"
+        val paragraphs = document("${"x".repeat(49_999)}${pair}tail\\par").paragraphs()
+
+        assertThat(paragraphs.map { it.text().length }).containsExactly(50_001, 4).inOrder()
+        assertThat(paragraphs[0].text().takeLast(2)).isEqualTo(String(Character.toChars(0x1F600)))
+    }
+
+    @Test
+    fun `test that feed puts the row after the limit in a last part`() {
+        val rows = "\\trowd\\cellx2000\\intbl Row\\cell\\row".repeat(51)
+        val tables = document(rows).blocks.filterIsInstance<RtfBlock.Table>()
+
+        assertThat(tables.map { it.part }).containsExactly(RtfTablePart.First, RtfTablePart.Last).inOrder()
+        assertThat(tables.map { it.rows.size }).containsExactly(50, 1).inOrder()
+    }
+
+    @Test
+    fun `test that tableLayouts gives the parts of one table the width of the widest row`() {
+        val wideRows = "\\trowd\\cellx2000\\cellx4000\\cellx6000\\intbl A\\cell B\\cell C\\cell\\row".repeat(50)
+        val narrowRow = "\\trowd\\cellx2000\\intbl Total\\cell\\row"
+        val whole = "\\pard Text\\par \\trowd\\cellx2000\\intbl Row\\cell\\row"
+        val blocks = document("$wideRows$narrowRow$whole").blocks
+        val tables = blocks.filterIsInstance<RtfBlock.Table>()
+
+        val layouts = blocks.tableLayouts()
+
+        assertThat(tables.map { it.part })
+            .containsExactly(RtfTablePart.First, RtfTablePart.Last, RtfTablePart.Whole).inOrder()
+        assertThat(layouts[tables[0]]).isSameInstanceAs(layouts[tables[1]])
+        val narrowWidth = document(narrowRow.repeat(51)).blocks.tableLayouts().values.first().width
+        assertThat(layouts.getValue(tables[0]).width).isGreaterThan(narrowWidth * 2)
+        assertThat(layouts[tables[2]]).isNull()
+    }
 }

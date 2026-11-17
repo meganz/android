@@ -36,6 +36,7 @@ fun RtfPreview(
 ) {
     val colors = rememberMarkdownColors()
     val charCount = remember(document) { document.charCount() }
+    val tableLayouts = remember(document) { document.blocks.tableLayouts() }
     DocumentPreviewScaffold(
         blocks = document.blocks,
         charCount = charCount,
@@ -53,6 +54,7 @@ fun RtfPreview(
             imagePlaceholder = imagePlaceholder,
             onLinkClick = onLinkClick,
             modifier = blockModifier,
+            tableLayout = tableLayouts[block],
         )
     }
 }
@@ -86,7 +88,11 @@ private fun RtfDocument.charCount(): Int = blocks.sumOf { it.charCount() }
 
 private fun RtfBlock.charCount(): Int = when (this) {
     is RtfBlock.Paragraph -> runs.sumOf { it.text.length }
-    is RtfBlock.Table -> rows.sumOf { row -> row.cells.sumOf { cell -> cell.blocks.sumOf { it.charCount() } } }
+    // A cell counts as at least CELL_MIN_CHAR_COUNT characters, so that a table with many
+    // short cells exceeds the limit of the full selection path too.
+    is RtfBlock.Table -> rows.sumOf { row ->
+        row.cells.sumOf { cell -> maxOf(CELL_MIN_CHAR_COUNT, cell.blocks.sumOf { it.charCount() }) }
+    }
     // A picture counts as PICTURE_CHAR_COUNT characters, so that a document with many pictures
     // exceeds the limit of the full selection path and shows in the virtualized list, which
     // decodes only the pictures on screen.
@@ -95,3 +101,4 @@ private fun RtfBlock.charCount(): Int = when (this) {
 }
 
 private const val PICTURE_CHAR_COUNT = 5_000
+private const val CELL_MIN_CHAR_COUNT = 100

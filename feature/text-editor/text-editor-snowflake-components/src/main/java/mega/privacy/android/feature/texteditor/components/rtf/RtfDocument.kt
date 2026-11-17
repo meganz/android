@@ -41,10 +41,15 @@ sealed interface RtfBlock {
 
     data class PageBreak(override val sourceLine: Int) : RtfBlock
 
-    /** A table. Consecutive rows of the file form one table. */
+    /**
+     * A table, or a part of one. Consecutive rows of the file form one table.
+     *
+     * @property part which rows of the table the block holds
+     */
     data class Table(
         val rows: List<RtfTableRow>,
         override val sourceLine: Int,
+        val part: RtfTablePart = RtfTablePart.Whole,
     ) : RtfBlock
 
     /**
@@ -64,6 +69,13 @@ sealed interface RtfBlock {
         override val sourceLine: Int,
     ) : RtfBlock
 }
+
+/**
+ * The rows of a table that one [RtfBlock.Table] holds. [RtfParser] splits a long table into
+ * consecutive blocks (one [First], any number of [Middle], then one [Last]), so that the
+ * preview lays out only the rows near the viewport. A table in one block is [Whole].
+ */
+enum class RtfTablePart { Whole, First, Middle, Last }
 
 @Immutable
 data class RtfTableRow(val cells: List<RtfTableCell>)

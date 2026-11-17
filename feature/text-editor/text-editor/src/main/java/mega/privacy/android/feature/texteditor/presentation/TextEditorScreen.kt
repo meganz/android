@@ -581,7 +581,7 @@ fun TextEditorScreen(
                                 document = rtfDocument,
                                 lazyListState = rtfListState,
                                 onLinkClick = { url -> openContentLink(context, megaNavigator, url) },
-                                imagePlaceholder = RtfImageNotSupported,
+                                imagePlaceholder = stringResource(sharedR.string.text_editor_rtf_image_not_supported),
                                 modifier = Modifier.fillMaxSize(),
                                 restoreLine = uiState.restorePreviewLine,
                                 onRestoreConsumed = viewModel::consumeRestorePreviewLine,
