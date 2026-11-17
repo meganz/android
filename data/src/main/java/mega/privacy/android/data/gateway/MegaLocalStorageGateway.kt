@@ -91,9 +91,12 @@ interface MegaLocalStorageGateway {
     suspend fun setUserHasLoggedIn()
 
     /**
-     * Get download location
+     * Get the download location, as stored in the legacy database.
      *
-     * @return downloadLocation path as [String]
+     * Only read to migrate the value to
+     * [mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway].
+     *
+     * @return the download location path, or null if it is not set
      */
     suspend fun getDownloadLocation(): String?
 
@@ -115,13 +118,6 @@ interface MegaLocalStorageGateway {
      * @return true if should ask, false otherwise
      */
     suspend fun isShouldPromptToSaveDestination(): Boolean
-
-    /**
-     * Set storage download location
-     *
-     * @param downloadLocation
-     */
-    suspend fun setDownloadLocation(downloadLocation: String?)
 
     /**
      * Only read to migrate the value to

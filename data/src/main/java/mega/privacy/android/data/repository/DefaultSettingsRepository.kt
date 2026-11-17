@@ -253,11 +253,19 @@ internal class DefaultSettingsRepository @Inject constructor(
     override suspend fun setDefaultDownloadLocation() {
         val defaultDownloadLocation = fileGateway.buildDefaultDownloadDir()
         defaultDownloadLocation.mkdirs()
-        megaLocalStorageGateway.setDownloadLocation(defaultDownloadLocation.absolutePath)
+        accountPreferencesGateway.setDownloadLocation(defaultDownloadLocation.absolutePath)
     }
 
-    override suspend fun getDownloadLocation(): String? {
-        return megaLocalStorageGateway.getDownloadLocation()
+    override suspend fun getDownloadLocation(): String? = withContext(ioDispatcher) {
+        val location = accountPreferencesGateway.getDownloadLocation()
+            ?: (megaLocalStorageGateway.getDownloadLocation() ?: NO_DOWNLOAD_LOCATION)
+                .also { legacy ->
+                    runCatching { accountPreferencesGateway.setDownloadLocation(legacy) }
+                        .onFailure {
+                            Timber.w(it, "Failed to migrate the download location to DataStore")
+                        }
+                }
+        location.takeUnless { it == NO_DOWNLOAD_LOCATION }
     }
 
     override suspend fun isAskForDownloadLocation(): Boolean = withContext(ioDispatcher) {
@@ -287,7 +295,7 @@ internal class DefaultSettingsRepository @Inject constructor(
         accountPreferencesGateway.setShouldPromptToSaveDestination(value)
 
     override suspend fun setDownloadLocation(downloadLocation: String?) =
-        megaLocalStorageGateway.setDownloadLocation(downloadLocation)
+        accountPreferencesGateway.setDownloadLocation(downloadLocation ?: NO_DOWNLOAD_LOCATION)
 
     override suspend fun isAskBeforeLargeDownloads(): Boolean = withContext(ioDispatcher) {
         accountPreferencesGateway.isAskBeforeLargeDownloads()
@@ -819,5 +827,12 @@ internal class DefaultSettingsRepository @Inject constructor(
         private const val VIDEO_EDITOR_TOOLTIP_SHOWN_KEY = "video_editor_tooltip_shown"
         private const val DAYS_USER_FREE = 30
         private const val DAYS_USER_PRO = 90
+
+        /**
+         * Value stored in DataStore when the download location is cleared. The repository must
+         * store a value instead of removing the key, because a missing key makes
+         * [getDownloadLocation] read the old location from the legacy database again.
+         */
+        private const val NO_DOWNLOAD_LOCATION = ""
     }
 }

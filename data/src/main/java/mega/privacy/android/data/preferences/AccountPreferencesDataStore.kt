@@ -44,6 +44,7 @@ private const val TRANSFERS_PAUSED = "TRANSFERS_PAUSED"
 private const val ASK_BEFORE_LARGE_DOWNLOADS = "ASK_BEFORE_LARGE_DOWNLOADS"
 private const val ASK_FOR_DOWNLOAD_LOCATION = "ASK_FOR_DOWNLOAD_LOCATION"
 private const val SHOULD_PROMPT_TO_SAVE_DESTINATION = "SHOULD_PROMPT_TO_SAVE_DESTINATION"
+private const val DOWNLOAD_LOCATION = "DOWNLOAD_LOCATION"
 private const val CAMERA_SORT_ORDER = "CAMERA_SORT_ORDER"
 private const val OTHERS_SORT_ORDER = "OTHERS_SORT_ORDER"
 private const val CLOUD_SORT_ORDER = "CLOUD_SORT_ORDER"
@@ -84,6 +85,7 @@ class AccountPreferencesDataStore @Inject constructor(
     private val askForDownloadLocationKey = booleanPreferencesKey(ASK_FOR_DOWNLOAD_LOCATION)
     private val shouldPromptToSaveDestinationKey =
         booleanPreferencesKey(SHOULD_PROMPT_TO_SAVE_DESTINATION)
+    private val downloadLocationKey = stringPreferencesKey(DOWNLOAD_LOCATION)
     private val cameraSortOrderKey = intPreferencesKey(CAMERA_SORT_ORDER)
     private val othersSortOrderKey = intPreferencesKey(OTHERS_SORT_ORDER)
     private val cloudSortOrderKey = intPreferencesKey(CLOUD_SORT_ORDER)
@@ -276,6 +278,19 @@ class AccountPreferencesDataStore @Inject constructor(
         withContext(ioDispatcher) {
             context.accountPreferencesDataStore.edit {
                 it[shouldPromptToSaveDestinationKey] = value
+            }
+        }
+    }
+
+    override suspend fun getDownloadLocation(): String? =
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.monitor(downloadLocationKey).firstOrNull()
+        }
+
+    override suspend fun setDownloadLocation(location: String) {
+        withContext(ioDispatcher) {
+            context.accountPreferencesDataStore.edit {
+                it[downloadLocationKey] = location
             }
         }
     }

@@ -51,6 +51,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -61,6 +62,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.io.File
 import java.io.IOException
 import kotlin.contracts.ExperimentalContracts
 
@@ -302,6 +304,87 @@ internal class DefaultSettingsRepositoryTest {
         runTest {
             underTest.setAskForDownloadLocation(expected)
             verify(accountPreferencesGateway).setAskForDownloadLocation(expected)
+        }
+
+    @Test
+    fun `test that getDownloadLocation returns the account preferences value when it is stored`() =
+        runTest {
+            whenever(accountPreferencesGateway.getDownloadLocation()).thenReturn(DOWNLOAD_PATH)
+
+            assertThat(underTest.getDownloadLocation()).isEqualTo(DOWNLOAD_PATH)
+            verify(megaLocalStorageGateway, never()).getDownloadLocation()
+            verify(accountPreferencesGateway, never()).setDownloadLocation(any())
+        }
+
+    @Test
+    fun `test that getDownloadLocation returns null and does not read the legacy value when an empty value is stored`() =
+        runTest {
+            whenever(accountPreferencesGateway.getDownloadLocation()).thenReturn("")
+
+            assertThat(underTest.getDownloadLocation()).isNull()
+            verify(megaLocalStorageGateway, never()).getDownloadLocation()
+            verify(accountPreferencesGateway, never()).setDownloadLocation(any())
+        }
+
+    @Test
+    fun `test that getDownloadLocation returns and saves the legacy value when account preferences has none`() =
+        runTest {
+            whenever(accountPreferencesGateway.getDownloadLocation()).thenReturn(null)
+            whenever(megaLocalStorageGateway.getDownloadLocation()).thenReturn(DOWNLOAD_PATH)
+            assertThat(underTest.getDownloadLocation()).isEqualTo(DOWNLOAD_PATH)
+            verify(accountPreferencesGateway).setDownloadLocation(DOWNLOAD_PATH)
+        }
+
+    @Test
+    fun `test that getDownloadLocation returns null and saves an empty value when account preferences and the legacy value are null`() =
+        runTest {
+            whenever(accountPreferencesGateway.getDownloadLocation()).thenReturn(null)
+            whenever(megaLocalStorageGateway.getDownloadLocation()).thenReturn(null)
+            assertThat(underTest.getDownloadLocation()).isNull()
+            verify(accountPreferencesGateway).setDownloadLocation("")
+        }
+
+    @Test
+    fun `test that getDownloadLocation returns the legacy value when saving it fails`() =
+        runTest {
+            whenever(accountPreferencesGateway.getDownloadLocation()).thenReturn(null)
+            whenever(megaLocalStorageGateway.getDownloadLocation()).thenReturn(DOWNLOAD_PATH)
+            whenever(accountPreferencesGateway.setDownloadLocation(DOWNLOAD_PATH))
+                .thenAnswer { throw IOException() }
+
+            assertThat(underTest.getDownloadLocation()).isEqualTo(DOWNLOAD_PATH)
+        }
+
+    @Test
+    fun `test that setDownloadLocation saves the path in account preferences only`() = runTest {
+        underTest.setDownloadLocation(DOWNLOAD_PATH)
+
+        verify(accountPreferencesGateway).setDownloadLocation(DOWNLOAD_PATH)
+        verifyNoInteractions(megaLocalStorageGateway)
+    }
+
+    @Test
+    fun `test that setDownloadLocation saves an empty value in account preferences when the location is null`() =
+        runTest {
+            underTest.setDownloadLocation(null)
+
+            verify(accountPreferencesGateway).setDownloadLocation("")
+            verifyNoInteractions(megaLocalStorageGateway)
+        }
+
+    @Test
+    fun `test that setDefaultDownloadLocation saves the default download directory in account preferences`() =
+        runTest {
+            val defaultDir = mock<File> {
+                on { absolutePath } doReturn DOWNLOAD_PATH
+            }
+            whenever(fileGateway.buildDefaultDownloadDir()).thenReturn(defaultDir)
+
+            underTest.setDefaultDownloadLocation()
+
+            verify(defaultDir).mkdirs()
+            verify(accountPreferencesGateway).setDownloadLocation(DOWNLOAD_PATH)
+            verifyNoInteractions(megaLocalStorageGateway)
         }
 
     @ParameterizedTest(name = "expected: {0}")
@@ -977,3 +1060,5 @@ internal class DefaultSettingsRepositoryTest {
         verify(accountPreferencesGateway).setShowCopyright(false)
     }
 }
+
+private const val DOWNLOAD_PATH = "/storage/emulated/0/Download/MEGA Downloads"

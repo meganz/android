@@ -74,11 +74,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
             dbHandler.get().askSetDownloadLocation
         }
 
-    override suspend fun setDownloadLocation(downloadLocation: String?) =
-        withContext(databaseDispatcher) {
-            dbHandler.get().setStorageDownloadLocation(downloadLocation)
-        }
-
     override suspend fun isAskBeforeLargeDownloads() = withContext(databaseDispatcher) {
         dbHandler.get().isAskBeforeLargeDownloads
     }

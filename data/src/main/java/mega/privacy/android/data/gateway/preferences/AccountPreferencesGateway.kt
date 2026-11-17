@@ -206,6 +206,20 @@ interface AccountPreferencesGateway {
     suspend fun setShouldPromptToSaveDestination(value: Boolean)
 
     /**
+     * Get the default download location
+     *
+     * @return the stored path, or null if it has not been stored yet
+     */
+    suspend fun getDownloadLocation(): String?
+
+    /**
+     * Set the default download location
+     *
+     * @param location the path of the download location
+     */
+    suspend fun setDownloadLocation(location: String)
+
+    /**
      * Get the sort order of the Camera Uploads timeline
      *
      * @return the stored order as a MegaApi ORDER_* value, or null if it has not been stored yet
