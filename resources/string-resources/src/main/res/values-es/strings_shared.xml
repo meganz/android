@@ -3310,7 +3310,7 @@
     <string name="success_unarchive_chat">%s ha sido restaurado</string>
     <string name="error_unarchive_chat">Error. %s no se ha podido restaurar, inténtalo de nuevo.</string>
     <string name="clear_history_success">Se ha limpiado el historial del chat</string>
-    <string name="success_archive_chat">%s ha sido archivado.</string>
+    <string name="success_archive_chat">%s ha sido archivado</string>
     <string name="error_archive_chat">Error. No se ha podido archivar %s, inténtalo de nuevo.</string>
     <string name="changing_status_error">Error. No se ha podido actualizar el estado</string>
     <string name="status_label">Estado</string>
@@ -3674,7 +3674,7 @@
     <string name="edit_profile_modify_phone_number_message">Se eliminará tu número de teléfono actual y empezará el proceso para vincular el nuevo número de teléfono a tu cuenta.</string>
     <string name="edit_profile_email_verification_title">Confirma el correo electrónico</string>
     <string name="edit_profile_email_verification_message">Es necesario validar tu nueva dirección de correo electrónico. Revisa la bandeja de entrada de la nueva dirección de correo electrónico para continuar.</string>
-    <string name="edit_profile_email_already_in_use_message">Este correo ya está asociado a MEGA. Usa otra dirección.</string>
+    <string name="edit_profile_email_already_in_use_message">Este correo ya está en uso. Introduce otra dirección.</string>
     <string name="edit_profile_email_change_already_requested_message">Ya has solicitado un enlace de confirmación para esa dirección de correo electrónico.</string>
     <string name="btn_join_meeting_as_guest">Únete como invitado</string>
     <string name="upload_bottom_sheet_action_import_from_another_cloud">Importar desde otra nube</string>
@@ -3689,4 +3689,124 @@
     <string name="edit_profile_enter_email_error">Introduce tu email</string>
     <string name="edit_profile_same_email_error">Esta es tu dirección de correo electrónico actual.</string>
     <string name="edit_profile_invalid_email_error">Correo electrónico no válido</string>
+    <string name="settings_section_security">Seguridad</string>
+    <string name="settings_section_features">Funcionalidades</string>
+    <string name="error_message_invalid_signature">La firma del mensaje no es válida</string>
+    <string name="error_message_invalid_format">Formato de mensaje no válido</string>
+    <string name="label_today">Hoy</string>
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s mensaje no leído</item>
+        <item quantity="many">%1$s de mensajes no leídos</item>
+        <item quantity="other">%1$s mensajes no leídos</item>
+    </plurals>
+    <string name="title_mega_confidentiality_empty_screen">Confidencialidad</string>
+    <string name="title_mega_authenticity_empty_screen">Autenticidad</string>
+    <string name="context_empty_shared_files">[B]No hay [/B][A]archivos compartidos[/A]</string>
+    <string name="title_chat_shared_files_info">Archivos compartidos</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="add_to_cloud">Añadir a la Nube</string>
+    <string name="forward_menu_item">Reenviar</string>
+    <string name="import_success_error">No se han podido añadir archivos a la Nube</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">¿Eliminar mensaje?</item>
+        <item quantity="many">¿Eliminar %1$d de mensajes?</item>
+        <item quantity="other">¿Eliminar %1$d mensajes?</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">No se ha podido reenviar el mensaje. El archivo ya no está disponible</item>
+        <item quantity="many">No se han podido reenviar los mensajes. Los archivos ya no están disponibles</item>
+        <item quantity="other">No se han podido reenviar los mensajes. Los archivos ya no están disponibles</item>
+    </plurals>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Mensaje reenviado</item>
+        <item quantity="many">Mensajes reenviados</item>
+        <item quantity="other">Mensajes reenviados</item>
+    </plurals>
+    <string name="file_already_exists">Archivo ya disponible sin conexión</string>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">No se ha podido reenviar %1$d mensaje</item>
+        <item quantity="many">No se han podido reenviar %1$d de mensajes</item>
+        <item quantity="other">No se han podido reenviar %1$d mensajes</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">Subiendo %1$d archivo a “%2$s”</item>
+        <item quantity="many">Subiendo %1$d de archivos a “%2$s”</item>
+        <item quantity="other">Subiendo %1$d archivos a “%2$s”</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">Subiendo %1$d elemento a MEGA</item>
+        <item quantity="many">Subiendo %1$d de elementos a MEGA</item>
+        <item quantity="other">Subiendo %1$d elementos a MEGA</item>
+    </plurals>
+    <string name="join_meeting">Unirse a la reunión</string>
+    <string name="zip_browser_preview_error_title">No se puede previsualizar este archivo</string>
+    <string name="edit_profile_change_profile_picture_option">Cambiar imagen del perfil</string>
+    <string name="edit_profile_change_password_option">Cambiar contraseña</string>
+    <string name="edit_profile_add_phone_number_option">Añadir número de teléfono</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Elegir de la Nube</string>
+    <string name="timeline_tab_enable_camera_uploads_description">Activa las Subidas de la cámara para hacer un backup automático de tus fotos y vídeos en tu Nube de MEGA.</string>
+    <string name="sync_list_empty_state_title">Aún no hay sincronizaciones ni backups</string>
+    <string name="sync_list_empty_state_message">Sincroniza carpetas entre tu dispositivo y MEGA, o haz un backup de ellas para conservar una copia en la nube</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">Puedes tener hasta %1$d elemento. Desactiva %2$d para guardar.</item>
+        <item quantity="many">Puedes tener hasta %1$d de elementos. Desactiva %2$d para guardar.</item>
+        <item quantity="other">Puedes tener hasta %1$d elementos. Desactiva %2$d para guardar.</item>
+    </plurals>
+    <string name="settings_customise_navigation_too_many_items_title">Demasiados elementos</string>
+    <string name="error_meta_message_invalid">Este mensaje no se puede mostrar</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA protege tus comunicaciones con cifrado de conocimiento cero, que ofrece las siguientes garantías de seguridad:</string>
+    <string name="mega_confidentiality_empty_screen">Solo el remitente y los destinatarios previstos pueden leer cada mensaje.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">Los mensajes proceden del remitente indicado y no se han modificado durante el envío.</string>
+    <string name="zip_browser_preview_error_description">Se ha producido un error al cargar esta vista previa.</string>
+    <string name="zip_browser_preview_damaged_dialog_title">Este archivo está dañado</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” está dañado y no se puede abrir. Si otra persona te ha enviado este archivo ZIP, pídele que te envíe una copia nueva.</string>
+    <string name="zip_browser_preparing_preview">Preparando vista previa</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d de %2$d</item>
+        <item quantity="many">%1$d de %2$d</item>
+        <item quantity="other">%1$d de %2$d</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">No se puede abrir este archivo</string>
+    <string name="zip_browser_error_unreadable_name">No se puede abrir este archivo porque su nombre no se puede leer</string>
+    <string name="zip_browser_extract_stopped_offline">La extracción se ha detenido porque no tienes conexión. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">Se ha descargado %1$d elemento en “%2$s”</item>
+        <item quantity="many">Se han descargado %1$d de elementos en “%2$s”</item>
+        <item quantity="other">Se han descargado %1$d elementos en “%2$s”</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">No se ha podido extraer %1$d elemento</item>
+        <item quantity="many">No se han podido extraer %1$d de elementos</item>
+        <item quantity="other">No se han podido extraer %1$d elementos</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">Abriendo %1$s</string>
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
+    <string name="switch_account_menu_button">Cambiar cuenta</string>
+    <string name="system_call_display_name">Llamada de MEGA</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="many">%1$d horas</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <string name="non_format_call_missed_messages">Llamada perdida</string>
+    <string name="subtitle_chat_message_enabled_ERK">La rotación de la clave de cifrado es un poco más segura, pero no te permite crear un enlace de chat y los nuevos participantes no verán los mensajes anteriores.</string>
+    <string name="intent_not_available_location">No hay aplicaciones disponibles en tu dispositivo para abrir esta ubicación</string>
+    <string name="call_started_messages">Llamada iniciada</string>
+    <string name="title_enable_rich_links">Activar vista previa de enlaces enviados</string>
+    <string name="text_enable_rich_links">Genera una vista previa de los enlaces que envías en el chat, cuando está disponible. Aviso: la recuperación de estas vistas previas no está protegida por el cifrado de conocimiento cero.</string>
+    <string name="button_not_now_rich_links">Ahora no</string>
+    <string name="button_never_rich_links">Nunca</string>
+    <string name="button_always_rich_links">Permitir siempre</string>
+    <string name="general_yes">Sí</string>
+    <string name="general_no">No</string>
+    <string name="settings_section_file_management">Gestión de archivos</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Ampliar cuenta</string>
+    <string name="settings_section_advanced">Avanzado</string>
+    <string name="settings_section_more">Más</string>
+    <string name="settings_section_about">Acerca de</string>
+    <string name="settings_item_cookie_settings">Ajustes de Cookies</string>
+    <string name="settings_calls_system_call_integration_title">Usar los controles de llamada del sistema</string>
+    <string name="settings_calls_system_call_integration_body">Gestiona las llamadas de MEGA desde la pantalla de bloqueo, tus dispositivos Bluetooth o tu vehículo. Los cambios se aplicarán a partir de tu próxima llamada.</string>
+    <string name="settings_section_header_file_versions">Versiones de archivos</string>
+    <string name="settings_section_header_storage">Almacenamiento</string>
 </resources>

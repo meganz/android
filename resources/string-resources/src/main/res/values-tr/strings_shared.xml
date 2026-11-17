@@ -1645,8 +1645,8 @@
     <string name="node_restore_error_message">Bir hata oluştu. Öğe geri yüklenemedi.</string>
     <!-- Snackbar message to show when successfully left shared folder(s) along with one or more failures -->
     <plurals name="leave_shared_folder_partial_success_snackbar_message">
-        <item quantity="one">%1$d adet paylaşılan klasörden çıkıldı, ancak bir veya daha fazla klasörden çıkılamadı</item>
-        <item quantity="other">%1$d adet paylaşılan klasörden çıkıldı, ancak bir veya daha fazla klasörden çıkılamadı</item>
+        <item quantity="one">%1$d tane paylaşılan klasörden çıkıldı, ancak bir veya daha fazla klasörden çıkılamadı</item>
+        <item quantity="other">%1$d tane paylaşılan klasörden çıkıldı, ancak bir veya daha fazla klasörden çıkılamadı</item>
     </plurals>
     <!-- Message displayed when nodes (files and folders) are being restored from the rubbish bin and all nodes have been successfully restored. Placeholder: number of nodes -->
     <plurals name="node_restored_from_rubbish_bin_success_message">
@@ -2019,7 +2019,7 @@
         <item quantity="other">%1$d öğe</item>
     </plurals>
     <string name="section_saved_for_offline_new">Çevrim dışı</string>
-    <string name="title_bucket">%1$s ve %2$d adet daha</string>
+    <string name="title_bucket">%1$s ve %2$d tane daha</string>
     <string name="create_action_bucket">%s [A]tarafından oluşturuldu[/A]</string>
     <string name="update_action_bucket">%s [A]tarafından güncellendi[/A]</string>
     <string name="label_yesterday">Dün</string>
@@ -3573,4 +3573,230 @@
     <string name="edit_profile_enter_email_error">E-posta adresinizi girin</string>
     <string name="edit_profile_same_email_error">Bu, mevcut e-posta adresinizdir.</string>
     <string name="edit_profile_invalid_email_error">Geçersiz e-posta adresi</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Bulut depolamadan seç</string>
+    <string name="switch_account_sheet_add_new_account_title">Yeni hesap ekle</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">Hesap değiştiricide yalnızca bir ücretsiz hesap bulunabilir</string>
+    <string name="settings_section_features">Özellikler</string>
+    <string name="settings_section_security">Güvenlik</string>
+    <string name="error_message_invalid_signature">Geçersiz mesaj imzası</string>
+    <string name="error_message_invalid_format">Geçersiz mesaj biçimi</string>
+    <string name="label_today">Bugün</string>
+    <string name="title_mega_confidentiality_empty_screen">Gizlilik</string>
+    <string name="title_mega_authenticity_empty_screen">Özgünlük</string>
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s okunmamış mesaj</item>
+        <item quantity="other">%1$s okunmamış mesaj</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">Paylaşılan dosyalar</string>
+    <string name="context_empty_shared_files">[B]Paylaşılan dosya [/B][A]yok[/A]</string>
+    <string name="add_to_cloud">Bulut depolamaya ekle</string>
+    <string name="forward_menu_item">İlet</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Mesaj iletildi</item>
+        <item quantity="other">Mesajlar iletildi</item>
+    </plurals>
+    <string name="join_meeting">Toplantıya katıl</string>
+    <string name="timeline_tab_enable_camera_uploads_description">Fotoğraf ve videolarınızı otomatik olarak MEGA Bulut depolama alanınıza yedeklemek için Kamera yüklemelerini açın.</string>
+    <string name="sync_list_empty_state_title">Henüz senkronizasyon veya yedekleme yok</string>
+    <string name="sync_list_empty_state_message">Cihazınız ile MEGA arasında klasörleri senkronize edin veya bulutta bir kopyasını tutmak için yedekleyin</string>
+    <string name="settings_customise_navigation_too_many_items_title">Çok fazla öğe</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">En fazla %1$d öğeye sahip olabilirsiniz. Kaydetmek için %2$d tanesini kapatın.</item>
+        <item quantity="other">En fazla %1$d öğeye sahip olabilirsiniz. Kaydetmek için %2$d tanesini kapatın.</item>
+    </plurals>
+    <string name="error_meta_message_invalid">Bu mesaj görüntülenemiyor</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA, iletişimlerinizi sıfır bilgi şifrelemesi ile korur ve aşağıdaki güvenlik güvencelerini sağlar:</string>
+    <string name="mega_confidentiality_empty_screen">Sadece gönderen ve hedeflenen alıcılar her mesajı okuyabilir.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">Mesajlar gösterilen gönderenden gelir ve aktarım sırasında değiştirilmez.</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">Dosyalar Bulut depolamaya eklenemedi</string>
+    <string name="file_already_exists">Dosya zaten çevrim dışı kullanılabilir</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Mesaj kaldırılsın mı?</item>
+        <item quantity="other">%1$d mesaj kaldırılsın mı?</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">%1$d mesaj iletilemedi</item>
+        <item quantity="other">%1$d mesaj iletilemedi</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Mesaj iletilemedi. Dosya artık mevcut değil</item>
+        <item quantity="other">Mesajlar iletilemedi. Dosyalar artık mevcut değil</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">%1$d öğe “%2$s” konumuna yükleniyor</item>
+        <item quantity="other">%1$d öğe “%2$s” konumuna yükleniyor</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">%1$d öğe MEGA’ya yükleniyor</item>
+        <item quantity="other">%1$d öğe MEGA’ya yükleniyor</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">Bu dosyanın ön izlemesi yapılamıyor</string>
+    <string name="zip_browser_preview_error_description">Bu ön izleme yüklenirken bir sorun oluştu.</string>
+    <string name="zip_browser_preview_damaged_dialog_title">Bu dosya hasarlı</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” hasarlı ve açılamıyor. Bu ZIP dosyasını size başka biri gönderdiyse, yeni bir kopya göndermesini isteyin.</string>
+    <string name="zip_browser_preparing_preview">Ön izleme hazırlanıyor</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d / %2$d</item>
+        <item quantity="other">%1$d / %2$d</item>
+    </plurals>
+    <string name="edit_profile_change_profile_picture_option">Profil fotoğrafını değiştir</string>
+    <string name="edit_profile_change_password_option">Şifreyi değiştir</string>
+    <string name="edit_profile_add_phone_number_option">Telefon numarası ekle</string>
+    <string name="zip_browser_error_entry_failed_title">Bu dosya açılamıyor</string>
+    <string name="zip_browser_error_unreadable_name">Adı okunamadığı için bu dosya açılamıyor</string>
+    <string name="zip_browser_extract_stopped_offline">Çevrim dışı olduğunuz için çıkarma işlemi durduruldu. İnternet bağlantınızı kontrol edin ve tekrar deneyin.</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">%1$d öğe “%2$s” konumuna indirildi</item>
+        <item quantity="other">%1$d öğe “%2$s” konumuna indirildi</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">%1$d öğe çıkarılamadı</item>
+        <item quantity="other">%1$d öğe çıkarılamadı</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">%1$s açılıyor</string>
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
+    <string name="switch_account_menu_button">Hesap değiştir</string>
+    <string name="call_started_messages">Arama başladı</string>
+    <string name="non_format_call_missed_messages">Cevapsız arama</string>
+    <string name="subtitle_chat_message_enabled_ERK">Şifreleme anahtarı rotasyonu biraz daha güvenlidir ancak bir sohbet bağlantısı oluşturmanıza izin vermez ve yeni katılımcılar geçmiş mesajları görmez.</string>
+    <string name="intent_not_available_location">Cihazınızda bu konumu açacak bir uygulama yok</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d saat</item>
+        <item quantity="other">%1$d saat</item>
+    </plurals>
+    <string name="system_call_display_name">MEGA araması</string>
+    <string name="non_format_call_ended_message">Arama sona erdi. Süre: %1$s</string>
+    <string name="non_format_group_call_ended_message">Grup araması sona erdi. Süre: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">Grup araması sona erdi</string>
+    <string name="non_format_call_rejected_messages">Arama reddedildi</string>
+    <string name="non_format_call_not_answered_messages">Aramaya cevap verilmedi</string>
+    <string name="non_format_call_failed_messages">Arama başarısız oldu</string>
+    <string name="non_format_call_cancelled_messages">Arama iptal edildi</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s toplantıyı güncelledi</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d dakika</item>
+        <item quantity="other">%1$d dakika</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d saniye</item>
+        <item quantity="other">%1$d saniye</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">Metin panoya kopyalandı</string>
+    <string name="title_enable_rich_links">Gönderilen bağlantı ön izlemelerini etkinleştir</string>
+    <string name="text_enable_rich_links">Sohbet içinde gönderdiğiniz belirli bağlantılar için, mevcut olduğunda ön izlemeler oluşturur. Bu ön izlemelerin alınmasının sıfır bilgi şifrelemesi ile korunmadığını unutmayın.</string>
+    <string name="button_always_rich_links">Her zaman izin ver</string>
+    <string name="button_not_now_rich_links">Şimdi değil</string>
+    <string name="button_never_rich_links">Asla</string>
+    <string name="general_yes">Evet</string>
+    <string name="general_no">Hayır</string>
+    <string name="settings_section_file_management">Dosya yönetimi</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Hemen yükselt</string>
+    <string name="settings_section_more">Daha fazla</string>
+    <string name="settings_section_about">Hakkında</string>
+    <string name="settings_item_cookie_settings">Çerez ayarları</string>
+    <string name="settings_section_advanced">Gelişmiş</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s grup sohbetine katıldı</string>
+    <string name="notifications_file_request_added_files_and_folders">%1$s ve %2$s eklendi</string>
+    <string name="notifications_file_request_section">Dosya isteği</string>
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <string name="notifications_link_activity_section">Bağlantı etkinliği</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">%d dosya eklendi</item>
+        <item quantity="other">%d dosya eklendi</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">%d klasör eklendi</item>
+        <item quantity="other">%d klasör eklendi</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d indirme</item>
+        <item quantity="other">%d indirme</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d görüntülenme</item>
+        <item quantity="other">%d görüntülenme</item>
+    </plurals>
+    <string name="remove_account_dialog_title">Hesabı kaldır</string>
+    <string name="remove_account_dialog_description">Bu yalnızca hesabı cihazdan kaldırır. İstediğiniz zaman tekrar giriş yapabilirsiniz.</string>
+    <string name="switch_account_free_limit_dialog_title">Hesap değiştiricide yalnızca bir ücretsiz hesap bulunabilir</string>
+    <string name="switch_account_free_limit_dialog_description">Bu hesabı kullanmak için diğer ücretsiz hesabınız hesap değiştiriciden kaldırılacak. İkisini de tutmak için bu hesabı Pro sürümüne yükseltin.</string>
+    <string name="switch_account_free_limit_expired_dialog_title">Pro planınızın süresi doldu</string>
+    <string name="switch_account_free_limit_expired_dialog_description">Pro planınızın süresi doldu; bu nedenle şu anda iki ücretsiz hesabınız var. Hesap değiştirici yalnızca birine izin verir. Değiştirmeye devam etmek için aboneliğinizi yenileyin veya bir ücretsiz hesabı kaldırın.</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Diğer ücretsiz hesabı kaldır</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">Bu hesaptan çıkış yap</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">%1$s hesabından çıkış yapılsın mı?</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">%1$s hesabına geri döneceksiniz ve mevcut hesabınız hesap değiştiriciden kaldırılacak.</string>
+    <string name="switch_account_free_limit_remove_dialog_title">%1$s kaldırılsın mı?</string>
+    <string name="switch_account_free_limit_remove_dialog_description">Bu hesaptan çıkış yapılacak ve hesap değiştiriciden kaldırılacak. İstediğiniz zaman tekrar giriş yaparak bu hesabı yeniden ekleyebilirsiniz.</string>
+    <string name="zip_browser_extract_all_failed_names_one">“%1$s”</string>
+    <string name="zip_browser_extract_all_failed_names_two">“%1$s” ve “%2$s”</string>
+    <string name="zip_browser_extract_all_reason_damaged">%1$s bozuk olabilir.</string>
+    <string name="zip_browser_extract_all_reason_not_saved">%1$s kaydedilemedi.</string>
+    <string name="zip_browser_extract_all_reason_other">%1$s çıkarılamadı.</string>
+    <string name="zip_browser_extract_all_stopped_no_space">Bu ZIP dosyasını çıkarmak için cihazınızda yeterli alan yok.</string>
+    <string name="zip_browser_extract_all_stopped_upload">Dosyalar&#160;Bulut depolamaya yüklenemedi. Tekrar deneyin.</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">Bu ZIP dosyası okunamadı.</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="one">%1$d / %2$d öğe &#8226; Cihaza kaydediliyor</item>
+        <item quantity="other">%1$d / %2$d öğe &#8226; Cihaza kaydediliyor</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="one">%1$d / %2$d öğe &#8226; Bulut depolamaya kaydediliyor</item>
+        <item quantity="other">%1$d / %2$d öğe &#8226; Bulut depolamaya kaydediliyor</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="one">%1$d öğe cihazınıza kaydedildi</item>
+        <item quantity="other">%1$d öğe cihazınıza kaydedildi</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="one">%1$d öğe Bulut depolamaya yükleniyor</item>
+        <item quantity="other">%1$d öğe Bulut depolamaya yükleniyor</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="one">%1$d öğe çıkarılamadı</item>
+        <item quantity="other">%1$d öğe çıkarılamadı</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="one">%2$d öğeden %1$d tanesi cihazınıza kaydedildi.</item>
+        <item quantity="other">%2$d öğeden %1$d tanesi cihazınıza kaydedildi.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="one">%2$d öğeden %1$d tanesi Bulut depolamaya yükleniyor.</item>
+        <item quantity="other">%2$d öğeden %1$d tanesi Bulut depolamaya yükleniyor.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="one">“%1$s”, “%2$s” ve %3$d tane daha</item>
+        <item quantity="other">“%1$s”, “%2$s” ve %3$d tane daha</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="one">%1$s şifre korumalı.</item>
+        <item quantity="other">%1$s şifre korumalı.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="one">Cihazınızın güvenliğini sağlamak için %1$s atlandı.</item>
+        <item quantity="other">Cihazınızın güvenliğini sağlamak için %1$s atlandı.</item>
+    </plurals>
+    <string name="settings_calls_system_call_integration_title">Sistem arama kontrollerini kullan</string>
+    <string name="settings_calls_system_call_integration_body">Kilit ekranınızdan, Bluetooth cihazlarınızdan veya aracınızdan MEGA aramalarını yönetin. Değişiklikler bir sonraki aramada geçerli olur.</string>
+    <string name="settings_section_header_file_versions">Dosya sürümleri</string>
+    <string name="settings_section_header_storage">Depolama alanı</string>
+    <string name="zip_browser_extract_all_progress_title">“%1$s” çıkarılıyor</string>
+    <string name="zip_browser_extract_all_done_title">“%1$s” çıkartıldı</string>
+    <string name="zip_browser_extract_all_stopped_title">“%1$s” çıkarılamadı</string>
+    <string name="settings_section_header_account">Hesap</string>
+    <string name="settings_section_header_general">Genel</string>
+    <string name="settings_section_header_support">Destek</string>
+    <string name="settings_section_header_sign_in">Giriş yapma</string>
+    <string name="settings_section_header_recovery">Kurtarma</string>
+    <string name="settings_section_header_app_lock">Uygulama kilidi</string>
+    <string name="settings_section_header_cookies_and_ads">Çerezler ve reklamlar</string>
+    <string name="settings_section_header_folder_view">Klasör görünümü</string>
+    <string name="settings_section_header_unsupported_files">Desteklenmeyen dosyalar</string>
+    <string name="settings_section_header_downloads">İndirmeler</string>
+    <string name="settings_section_header_mobile_data">Mobil veri</string>
+    <string name="settings_section_header_legal">Yasal</string>
+    <string name="settings_section_header_version">Sürüm</string>
+    <string name="settings_section_header_theme">Tema</string>
+    <string name="settings_section_header_home_and_navigation">Ana ekran ve gezinti</string>
 </resources>

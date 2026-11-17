@@ -3487,4 +3487,53 @@
     <string name="edit_profile_enter_email_error">Introduceți adresa dvs. de e-mail</string>
     <string name="edit_profile_same_email_error">Aceasta este adresa ta de e-mail existentă.</string>
     <string name="edit_profile_invalid_email_error">Adresă de e-mail nevalidă</string>
+    <string name="settings_section_features">Funcții</string>
+    <string name="settings_section_security">Securitate</string>
+    <string name="error_message_invalid_signature">Semnătură nevalidă a mesajului</string>
+    <string name="error_message_invalid_format">Format nevalid al mesajului</string>
+    <string name="label_today">Astăzi</string>
+    <string name="title_mega_confidentiality_empty_screen">Confidențialitate</string>
+    <string name="title_mega_authenticity_empty_screen">Autenticitate</string>
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s mesaj necitit</item>
+        <item quantity="few">%1$s mesaje necitite</item>
+        <item quantity="other">%1$s de mesaje necitite</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">Fișiere partajate</string>
+    <string name="context_empty_shared_files">[B]Niciun [/B][A]fișier partajat[/A]</string>
+    <string name="add_to_cloud">Adaugă în Unitatea cloud</string>
+    <string name="forward_menu_item">Redirecționează</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Mesaj redirecționat</item>
+        <item quantity="few">Mesaje redirecționate</item>
+        <item quantity="other">Mesaje redirecționate</item>
+    </plurals>
+    <string name="join_meeting">Alăturați-vă întâlnirii</string>
+    <string name="edit_profile_change_profile_picture_option">Schimbați imaginea profilului</string>
+    <string name="edit_profile_change_password_option">Schimbați parola</string>
+    <string name="edit_profile_add_phone_number_option">Adaugă un număr de telefon</string>
+    <string name="call_started_messages">Apel început</string>
+    <string name="non_format_call_missed_messages">Apel ratat</string>
+    <string name="subtitle_chat_message_enabled_ERK">Rotația cheii de criptare este puțin mai sigură, dar nu îți permite să creezi un link al chatului, iar noii participanți nu vor vedea mesajele anterioare.</string>
+    <string name="intent_not_available_location">Nu există aplicații disponibile pe dispozitiv pentru a deschide această locație</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d oră</item>
+        <item quantity="few">%1$d ore</item>
+        <item quantity="other">%1$d de ore</item>
+    </plurals>
+    <string name="title_enable_rich_links">Activați previzualizările linkurilor trimise</string>
+    <string name="text_enable_rich_links">Generează previzualizări pentru anumite link-uri pe care le trimiteți în chat, atunci când sunt disponibile. Rețineți că preluarea acestor previzualizări nu este protejată de criptare cu cunoștință zero.</string>
+    <string name="button_always_rich_links">Permite întotdeauna</string>
+    <string name="button_not_now_rich_links">Nu acum</string>
+    <string name="button_never_rich_links">Niciodată</string>
+    <string name="general_yes">Da</string>
+    <string name="general_no">Nu</string>
+    <string name="settings_section_file_management">Managementul fișierelor</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Upgradați acum</string>
+    <string name="settings_section_more">Mai multe</string>
+    <string name="settings_section_about">Despre</string>
+    <string name="settings_item_cookie_settings">Setări privind cookie-urile</string>
+    <string name="settings_section_advanced">Avansat</string>
+    <string name="settings_section_header_file_versions">Versiunile fișierelor</string>
+    <string name="settings_section_header_storage">Spațiu de stocare</string>
 </resources>

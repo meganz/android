@@ -1050,8 +1050,8 @@
     </plurals>
     <!-- Text of the notification shown when the download service has finished with any error, Plural -->
     <plurals name="download_service_final_notification_with_details">
-        <item quantity="one">%2$d dosyadan %1$d adet indirildi</item>
-        <item quantity="other">%2$d dosyadan %1$d adedi indirildi</item>
+        <item quantity="one">%2$d dosyadan %1$d tane indirildi</item>
+        <item quantity="other">%2$d dosyadan %1$d tane indirildi</item>
     </plurals>
     <!-- Text of the notification shown when the download service has finished with any transfer error, Plural -->
     <plurals name="download_service_failed">
@@ -2011,7 +2011,7 @@
         <item quantity="other">%d katılımcı</item>
     </plurals>
     <!--  -->
-    <string name="custom_subtitle_of_group_chat">%1$s ve %2$d adet daha</string>
+    <string name="custom_subtitle_of_group_chat">%1$s ve %2$d tane daha</string>
     <!-- Error when the user tries to get a public chat link for a chat with the default title -->
     <string name="message_error_set_title_get_link">Bu sohbet için bir bağlantı oluşturmadan önce bir açıklama ayarlamanız gerekir:</string>
     <!-- Message shown when a call starts. -->
@@ -2224,7 +2224,7 @@
     <!-- Text of the empty screen when there are not elements in Recents -->
     <string name="context_empty_recents">[B]Son etkinliklerin içerisinde [/B][A]dosya bulunamadı[/A]</string>
     <!-- Title of a recents bucket -->
-    <string name="title_bucket">%1$s ve %2$d adet daha</string>
+    <string name="title_bucket">%1$s ve %2$d tane daha</string>
     <!-- Title of a media recents bucket that only contains some images -->
     <plurals name="title_media_bucket_only_images">
         <item quantity="one">%d fotoğraf</item>

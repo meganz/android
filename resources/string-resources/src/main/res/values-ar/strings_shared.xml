@@ -55,7 +55,7 @@
     <!-- The name of the Device or Folder Sub State when its code is INSUFFICIENT_DISK_SPACE -->
     <string name="general_sync_insufficient_disk_space">مساحة تخزين غير كافية على جهازك</string>
     <!-- The name for specific Sub States to indicate that an unknown error occurred -->
-    <string name="general_sync_message_unknown_error">حدث خطأ غير معروف. تواصل مع support&#64;mega.io.</string>
+    <string name="general_sync_message_unknown_error">حدث خطأ غير معروف. تواصل مع الدعم https://mega.nz/support</string>
     <!-- The name for specific Sub States to indicate that the Node is in the Rubbish Bin -->
     <string name="general_sync_message_node_in_rubbish_bin">لا يمكن مزامنة المجلد أو نسخه احتياطيًا لأن مجلد ميغا MEGA موجود في سلة المحذوفات</string>
     <!-- The name for specific Sub States to indicate that the local drive cannot be located at this time -->
@@ -764,7 +764,7 @@
     <!-- The additional security label in the ads free introduction screen -->
     <string name="payment_ads_free_intro_additional_security_label">ميغا باس MEGA&#160;Pass و ميغا في بي إن MEGA&#160;VPN</string>
     <!-- The additional security description in the ads free introduction screen -->
-    <string name="payment_ads_free_intro_additional_security_description">قم بتعيين كلمات المرور وتواريخ انتهاء الصلاحية لروابط الملفات والمجلدات.</string>
+    <string name="payment_ads_free_intro_additional_security_description">اجعل حياتك على الإنترنت أكثر أماناً وأسرع وأكثر سهولة مع مدير كلمات المرور لدينا و في بي إن VPN عالي السرعة</string>
     <!-- The button text view pro plan in the ads free introduction screen -->
     <string name="payment_ads_free_intro_button_view_pro_plan">عرض باقات برو Pro</string>
     <!-- Label for call option on settings -->
@@ -4074,4 +4074,193 @@
     <string name="edit_profile_enter_email_error">أدخل بريدك الإلكتروني</string>
     <string name="edit_profile_same_email_error">هذا هو عنوان بريدك الإلكتروني الحالي.</string>
     <string name="edit_profile_invalid_email_error">عنوان البريد الإلكتروني غير صالح</string>
+    <string name="settings_section_security">أمن</string>
+    <string name="settings_section_features">مميزات</string>
+    <string name="timeline_tab_enable_camera_uploads_description">فعّل ترفيع الصور والفيديوهات من الكاميرا تلقائيًا لنسخها احتياطيًا إلى سواقة ميغا MEGA السحابية.</string>
+    <string name="sync_list_empty_state_title">لا توجد مزامنة ولا نسخ احتياطية حتى الآن</string>
+    <string name="error_message_invalid_signature">توقيع الرسالة غير صالح</string>
+    <string name="error_message_invalid_format">تنسيق الرسالة غير صالح</string>
+    <string name="label_today">اليوم</string>
+    <plurals name="number_unread_messages">
+        <item quantity="zero">%1$s رسالة غير مقروءة</item>
+        <item quantity="one">%1$s رسالة غير مقروءة</item>
+        <item quantity="two">%1$s رسالتان غير مقروءتان</item>
+        <item quantity="few">%1$s رسائل غير مقروءة</item>
+        <item quantity="many">%1$s رسالة غير مقروءة</item>
+        <item quantity="other">%1$s رسالة غير مقروءة</item>
+    </plurals>
+    <string name="title_mega_confidentiality_empty_screen">السرية</string>
+    <string name="title_mega_authenticity_empty_screen">الموثوقية</string>
+    <string name="context_empty_shared_files">[B]لا يوجد [/B][A]ملفات مشاركة[/A]</string>
+    <string name="title_chat_shared_files_info">الملفات المشاركة</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="add_to_cloud">أضف إلى السواقة السحابية</string>
+    <string name="forward_menu_item">إعادة توجيه</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="zero">حذف الرسائل؟</item>
+        <item quantity="one">حذف رسالة؟</item>
+        <item quantity="two">حذف %1$d رسالتين؟</item>
+        <item quantity="few">حذف %1$d رسائل؟</item>
+        <item quantity="many">حذف %1$d رسالة؟</item>
+        <item quantity="other">حذف %1$d رسالة؟</item>
+    </plurals>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="zero">تم إعادة توجيه الرسالة</item>
+        <item quantity="one">تم إعادة توجيه الرسالة</item>
+        <item quantity="two">تمت إعادة توجيه الرسالتين</item>
+        <item quantity="few">تمت إعادة توجيه الرسائل</item>
+        <item quantity="many">تمت إعادة توجيه الرسائل</item>
+        <item quantity="other">تمت إعادة توجيه الرسائل</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="zero">يتم ترفيع %1$d عنصر إلى”%2$s“</item>
+        <item quantity="one">يتم رفع %1$d عنصر إلى ”</item>
+        <item quantity="two">‌يتم ترفيع %1$d عنصرين إلى”%2$s“</item>
+        <item quantity="few">يتم ترفيع %1$d عناصر إلى”%2$s“</item>
+        <item quantity="many">يتم ترفيع %1$d عنصر إلى”%2$s“</item>
+        <item quantity="other">يتم ترفيع %1$d عنصر إلى”%2$s“</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="zero">لم يتم تحميل أي عنصر إلى ميغا MEGA</item>
+        <item quantity="one">يتم تحميل %1$d عنصر إلى ميغا MEGA</item>
+        <item quantity="two">يتم تحميل %1$d عنصرين إلى ميغا MEGA</item>
+        <item quantity="few">يتم تحميل %1$d عناصر إلى ميغا MEGA</item>
+        <item quantity="many">يتم تحميل %1$d عنصر إلى ميغا MEGA</item>
+        <item quantity="other">يتم تحميل %1$d عنصر إلى ميغا MEGA</item>
+    </plurals>
+    <string name="join_meeting">أنضم إلى الاجتماع</string>
+    <string name="zip_browser_preview_error_title">لا يمكن عرض هذا الملف</string>
+    <string name="edit_profile_change_profile_picture_option">تغيير صورة الملف الشخصي</string>
+    <string name="edit_profile_change_password_option">تغيير كلمة المرور</string>
+    <string name="edit_profile_add_phone_number_option">إضافة رقم هاتف</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="zero">%1$d ساعة</item>
+        <item quantity="one">%1$d ساعة</item>
+        <item quantity="two">%1$d ساعتان</item>
+        <item quantity="few">%1$d ساعات</item>
+        <item quantity="many">%1$d ساعة</item>
+        <item quantity="other">%1$d ساعة</item>
+    </plurals>
+    <string name="non_format_call_missed_messages">مكالمة فائتة</string>
+    <string name="subtitle_chat_message_enabled_ERK">يعد تدوير مفتاح التشفير أكثر أمانًا إلى حد ما، ولكنه لا يسمح لك بإنشاء رابط محادثة ولن يرى المشاركون الجدد الرسائل السابقة.</string>
+    <string name="intent_not_available_location">لا توجد تطبيقات متاحة على جهازك لفتح هذا الموقع</string>
+    <string name="call_started_messages">المكالمة بدأت</string>
+    <string name="title_enable_rich_links">تمكين عرض الرابط المرسل</string>
+    <string name="text_enable_rich_links">يقوم بإنشاء عرض لبعض الروابط التي ترسلها في المحادثة، عندما تكون متاحة. لاحظ أن استرداد هذه العروض غير محمي بتشفير المعرفة الصفرية.</string>
+    <string name="button_not_now_rich_links">ليس الآن</string>
+    <string name="button_never_rich_links">أبداً</string>
+    <string name="button_always_rich_links">السماح دائماً</string>
+    <string name="general_yes">نعم</string>
+    <string name="general_no">لا</string>
+    <string name="settings_section_file_management">إدارة الملف</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">رق حسابك الآن</string>
+    <string name="settings_section_advanced">متقدم</string>
+    <string name="settings_section_more">المزيد</string>
+    <string name="settings_section_about">حول</string>
+    <string name="settings_item_cookie_settings">إعدادات ملفات تعريف الارتباط Cookie</string>
+    <string name="zip_browser_password_dialog_message">هذا الملف المضغوط ZIP محمي بكلمة مرور. أدخل كلمة المرور لفتح ملفاته.</string>
+    <string name="zip_browser_error_unsupported_format_title">هذا التنسيق للأرشيف غير مدعوم</string>
+    <string name="zip_browser_error_unsupported_format_description">يمكن فقط فتح ملفات الأرشفة المضغوطة ZIP هنا. استخدم تطبيقًا آخر لفتح هذا الملف.</string>
+    <string name="zip_browser_error_insufficient_storage_title">لا توجد مساحة كافية</string>
+    <string name="zip_browser_error_insufficient_storage_description">أفرغ مساحة على جهازك ثم افتح الملف المضغوط مرة أخرى</string>
+    <string name="zip_browser_error_offline_title">تعذّر تحميل الملف المضغوط ZIP</string>
+    <string name="zip_browser_error_damaged_title">لا أستطيع فتح الملف المضغوط ZIP</string>
+    <string name="zip_browser_error_damaged_description">”%1$s“ تالف أو غير مكتمل”</string>
+    <string name="zip_browser_not_enough_space_title">لا توجد مساحة كافية</string>
+    <string name="zip_browser_not_enough_space_message">أفرغ مساحة لا تقل عن %1$s على جهازك لفتح ”%2$s“</string>
+    <string name="sync_card_status_updating_percent">جارٍ التحديث · %1$d%%</string>
+    <string name="sync_card_status_paused_percent">متوقف مؤقتاً · %1$d%%</string>
+    <string name="sync_card_status_paused_no_wifi">متوقف مؤقتاً · في انتظار الواي فاي Wi-Fi</string>
+    <string name="sync_card_status_paused_low_battery">موقوف مؤقتاً، بطارية منخفضة</string>
+    <string name="sync_card_status_paused_battery_saver">متوقف مؤقتاً · وضع توفير الطاقة قيد التشغيل</string>
+    <string name="sync_card_status_paused_storage_full">متوقف مؤقتاً· التخزين ممتلئ</string>
+    <plurals name="sync_card_status_cant_sync">
+        <item quantity="zero">لا يمكن مزامنة %1$d عنصر</item>
+        <item quantity="one">لا يمكن مزامنة %1$d عنصر</item>
+        <item quantity="two">لا يمكن مزامنة %1$d عنصرين</item>
+        <item quantity="few">لا يمكن مزامنة %1$d عناصر</item>
+        <item quantity="many">لا يمكن مزامنة %1$d عناصر</item>
+        <item quantity="other">لا يمكن مزامنة %1$d عناصر</item>
+    </plurals>
+    <string name="home_widget_pinned_section_header">العناصر المثبتة</string>
+    <string name="home_widget_pinned_empty_state">ثبّت الملفات والمجلدات التي تستخدمها أكثر</string>
+    <string name="sync_progress_menu_clear_completed">تم الانتهاء من المسح</string>
+    <string name="sync_progress_menu_sync_settings">إعدادات المزامنة</string>
+    <string name="node_sort_option_custom_order_label">طلب مخصص</string>
+    <string name="sync_progress_banner_paused_by_user">هذه المزامنة متوقفة مؤقتاً</string>
+    <string name="sync_progress_banner_paused_no_wifi">تم إيقاف المزامنة مؤقتاً. اتصل بشبكة الواي فاي أو اسمح باستخدام البيانات الخلوية.</string>
+    <string name="sync_progress_banner_storage_full">مساحتك التخزينية ممتلئة، لذا تم إيقاف ترفيع الملفات</string>
+    <string name="sync_progress_banner_not_charging">تم إيقاف المزامنة حتى يتم شحن جهازك</string>
+    <plurals name="sync_progress_preparing_title">
+        <item quantity="zero">جارٍ إعداد %1$s ملف</item>
+        <item quantity="one">جارٍ إعداد %1$s ملف</item>
+        <item quantity="two">جارٍ إعداد %1$s ملفين</item>
+        <item quantity="few">جارٍ إعداد %1$s ملفات</item>
+        <item quantity="many">جارٍ إعداد %1$s ملف</item>
+        <item quantity="other">جارٍ إعداد %1$s ملف</item>
+    </plurals>
+    <string name="sync_progress_in_progress_header">قيد التنفيذ (%1$s)</string>
+    <string name="sync_progress_queued_header">قيد الانتظار (%1$s)</string>
+    <plurals name="sync_progress_more_files_waiting">
+        <item quantity="zero">و لا يوجد ملف آخر قيد الانتظار</item>
+        <item quantity="one">و %1$s ملف آخر قيد الانتظار</item>
+        <item quantity="two">و %1$s ملفين آخر قيد الانتظار</item>
+        <item quantity="few">و %1$s ملفات أخرى قيد الانتظار</item>
+        <item quantity="many">و %1$s ملف آخر قيد الانتظار</item>
+        <item quantity="other">و %1$s ملف آخر قيد الانتظار</item>
+    </plurals>
+    <string name="home_pinned_add_pin">إضافة رقم التعريف الشخصي pin</string>
+    <string name="sync_progress_issues_needs_attention_header">يحتاج إلى انتباهك</string>
+    <string name="sync_progress_issues_resolved_header">تم الحل</string>
+    <string name="sync_card_details_show">إظهار التفاصيل</string>
+    <string name="sync_card_details_hide">إخفاء التفاصيل</string>
+    <string name="text_editor_markdown_too_large_warning">هذا الملف كبير جدًا لدرجة أنه لا يمكن تعديله بالتنسيق. لا يزال بإمكانك تعديله كنص عادي.</string>
+    <string name="home_pinned_empty_state_description">سيظهرون هنا وعلى الصفحة الرئيسية</string>
+    <string name="home_pinned_pin_button">رقم التعريف الشخصي Pin</string>
+    <string name="home_pinned_limit_reached">يمكنك تثبيت حتى %d عناصر</string>
+    <plurals name="home_pinned_items_pinned">
+        <item quantity="zero">لا يوجد عنصر مثبت</item>
+        <item quantity="one">%d عنصر مثبت</item>
+        <item quantity="two">%d عنصران مثبتان</item>
+        <item quantity="few">%d عناصر مثبت</item>
+        <item quantity="many">%d عنصر مثبت</item>
+        <item quantity="other">%d عنصر مثبت</item>
+    </plurals>
+    <string name="home_pinned_edit_title">تحرير العناصر المثبتة</string>
+    <string name="home_pinned_edit_subtitle">اسحب لإعادة الترتيب</string>
+    <string name="home_pinned_unpin_item_description">إلغاء تثبيت %s</string>
+    <string name="home_pinned_reorder_item_description">إعادة ترتيب %s</string>
+    <string name="home_pinned_move_up_action">التحريك لأعلى</string>
+    <string name="home_pinned_move_down_action">التحريك لأسفل</string>
+    <plurals name="home_pinned_items_unpinned">
+        <item quantity="zero">لا يوجد عنصر غير مثبت</item>
+        <item quantity="one">%d عنصر غير مثبت</item>
+        <item quantity="two">%d عنصران غير مثبتان</item>
+        <item quantity="few">%d عناصر غير مثبتين</item>
+        <item quantity="many">%d عنصر غير مثبت</item>
+        <item quantity="other">%d عنصر غير مثبت</item>
+    </plurals>
+    <string name="name_collision_folder_merge_blocked_message">لا يمكن دمج \“%1$s\“ نظرًا لوجود مجلد مشارك.</string>
+    <string name="home_pinned_unavailable_dialog_title">لم يعد العنصر متاحاً</string>
+    <string name="home_pinned_unavailable_dialog_message">تم حذفه أو لم يعد مُشارَكًا معك</string>
+    <string name="home_pinned_unpin_button">إلغاء التثبيت</string>
+    <string name="home_pinned_unavailable_item_title">عنصر غير متاح</string>
+    <string name="zip_browser_action_copy_to_mega">انسخ إلى ميغا MEGA</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">استيراد من سحابة أخرى</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">اختر من التخزين السحابي</string>
+    <string name="sync_list_empty_state_message">مزامنة المجلدات بين جهازك وميغا MEGA أو قم بنسخها احتياطيًا للحفاظ على نسخة في السحابة</string>
+    <string name="settings_customise_navigation_too_many_items_title">الكثير من العناصر</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="zero">يمكنك أن تحصل على ما يصل إلى %1$d عنصر. قم بإيقاف تشغيل %2$d لتوفير المساحة.</item>
+        <item quantity="one">يمكنك أن تحصل على ما يصل إلى %1$d عنصر. قم بإيقاف تشغيل %2$d لتوفير المساحة.</item>
+        <item quantity="two">يمكنك أن تحصل على ما يصل إلى %1$d عنصرين. قم بإيقاف تشغيل %2$d لتوفير المساحة.</item>
+        <item quantity="few">يمكنك أن تحصل على ما يصل إلى %1$d عناصر. قم بإيقاف تشغيل %2$d لتوفير المساحة.</item>
+        <item quantity="many">يمكنك أن تحصل على ما يصل إلى %1$d عنصر. قم بإيقاف تشغيل %2$d لتوفير المساحة.</item>
+        <item quantity="other">يمكنك أن تحصل على ما يصل إلى %1$d عنصر. قم بإيقاف تشغيل %2$d لتوفير المساحة.</item>
+    </plurals>
+    <string name="error_meta_message_invalid">لا يمكن عرض هذه الرسالة</string>
+    <string name="zip_browser_extract_all_done_title">تم استخراج ”%1$s“</string>
+    <string name="zip_browser_extract_all_stopped_title">تعذّر استخراج ”%1$s“</string>
+    <string name="settings_section_header_file_versions">النسخ المعدلة للملف</string>
+    <string name="settings_section_header_storage">مساحة التخزين</string>
 </resources>

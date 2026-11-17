@@ -3664,4 +3664,236 @@
     <string name="edit_profile_enter_email_error">Saisissez votre adresse courriel</string>
     <string name="edit_profile_same_email_error">Ceci est votre adresse courriel existante.</string>
     <string name="edit_profile_invalid_email_error">L’adresse courriel est invalide</string>
+    <string name="settings_section_security">Sécurité</string>
+    <string name="settings_section_features">Fonctions</string>
+    <string name="error_message_invalid_signature">La signature du message est invalide</string>
+    <string name="error_message_invalid_format">Le format du message est invalide</string>
+    <string name="label_today">Aujourd’hui</string>
+    <plurals name="number_unread_messages">
+        <item quantity="one">%1$s message non lu</item>
+        <item quantity="many">%1$s messages non lus</item>
+        <item quantity="other">%1$s messages non lus</item>
+    </plurals>
+    <string name="title_mega_confidentiality_empty_screen">Confidentialité</string>
+    <string name="title_mega_authenticity_empty_screen">Authenticité</string>
+    <string name="context_empty_shared_files">[B]Aucun [/B][A]fichier partagé[/A]</string>
+    <string name="title_chat_shared_files_info">Fichiers partagés</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="add_to_cloud">Ajouter au disque Cloud</string>
+    <string name="forward_menu_item">Transférer</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="one">Le message a été transféré</item>
+        <item quantity="many">Les messages ont été transférés</item>
+        <item quantity="other">Les messages ont été transférés</item>
+    </plurals>
+    <string name="join_meeting">Me joindre à une réunion</string>
+    <string name="zip_browser_preview_error_title">Impossible de prévisualiser ce fichier</string>
+    <string name="edit_profile_change_profile_picture_option">Changer votre image de profil</string>
+    <string name="edit_profile_change_password_option">Changer le mot de passe</string>
+    <string name="edit_profile_add_phone_number_option">Ajouter un numéro de téléphone</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="one">%1$d&#160;heure</item>
+        <item quantity="many">%1$d d’heures</item>
+        <item quantity="other">%1$d&#160;heures</item>
+    </plurals>
+    <string name="non_format_call_missed_messages">Un appel a été manqué</string>
+    <string name="subtitle_chat_message_enabled_ERK">La rotation de la clé de chiffrement est un peu plus sûre, mais elle ne vous permet pas de créer un lien de conversation, et les nouveaux participants ne verront pas les anciens messages.</string>
+    <string name="intent_not_available_location">Aucune appli n’est proposée sur votre appareil pour ouvrir cette position</string>
+    <string name="call_started_messages">Un appel a commencé</string>
+    <string name="title_enable_rich_links">Activer les aperçus des liens envoyés</string>
+    <string name="text_enable_rich_links">Génère des aperçus pour certains liens que vous envoyez dans le chat, lorsqu\’ils sont disponibles. Veuillez noter que la récupération de ces aperçus n\’est pas protégée par un chiffrement à divulgation nulle de connaissance.</string>
+    <string name="button_not_now_rich_links">Pas maintenant</string>
+    <string name="button_never_rich_links">Jamais</string>
+    <string name="button_always_rich_links">Toujours autoriser</string>
+    <string name="general_yes">Oui</string>
+    <string name="general_no">Non</string>
+    <string name="settings_section_file_management">Gestion des fichiers</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Surclasser le compte maintenant</string>
+    <string name="settings_section_advanced">Avancés</string>
+    <string name="settings_section_more">Plus</string>
+    <string name="settings_section_about">À propos</string>
+    <string name="settings_item_cookie_settings">Paramètres des Témoins</string>
+    <string name="home_widget_pinned_section_header">Éléments épinglés</string>
+    <string name="home_widget_pinned_empty_state">Épinglez les fichiers et dossiers que vous utilisez le plus</string>
+    <string name="node_sort_option_custom_order_label">Ordre personnalisé</string>
+    <string name="sync_progress_banner_paused_by_user">Cette synchronisation est en pause</string>
+    <string name="sync_progress_banner_paused_no_wifi">Synchronisation en pause. Connectez-vous à un réseau Wi‑Fi ou autorisez les données mobiles.</string>
+    <string name="sync_progress_banner_storage_full">Votre stockage est plein, les téléversements sont en pause</string>
+    <string name="sync_progress_banner_not_charging">La synchronisation est en pause jusqu\’à ce que votre appareil soit en charge</string>
+    <plurals name="sync_progress_preparing_title">
+        <item quantity="one">Préparation de %1$s fichier</item>
+        <item quantity="many">Préparation de %1$s fichiers</item>
+        <item quantity="other">Préparation de %1$s fichiers</item>
+    </plurals>
+    <string name="sync_progress_in_progress_header">En cours (%1$s)</string>
+    <string name="sync_progress_queued_header">En file d\’attente (%1$s)</string>
+    <plurals name="sync_progress_more_files_waiting">
+        <item quantity="one">et %1$s autre fichier en attente</item>
+        <item quantity="many">et %1$s autres fichiers en attente</item>
+        <item quantity="other">et %1$s autres fichiers en attente</item>
+    </plurals>
+    <string name="home_pinned_add_pin">Ajouter un élément épinglé</string>
+    <string name="sync_progress_issues_needs_attention_header">Nécessite votre attention</string>
+    <string name="sync_progress_issues_resolved_header">Résolu</string>
+    <string name="sync_card_details_show">Afficher les détails</string>
+    <string name="sync_card_details_hide">Masquer les détails</string>
+    <string name="text_editor_markdown_too_large_warning">Ce fichier est trop volumineux pour une édition formatée. Vous pouvez toutefois l\’éditer en texte brut.</string>
+    <string name="home_pinned_empty_state_description">Ils seront affichés ici et sur Accueil</string>
+    <string name="home_pinned_pin_button">Épingler</string>
+    <string name="home_pinned_limit_reached">Vous pouvez épingler jusqu\’à %d éléments</string>
+    <plurals name="home_pinned_items_pinned">
+        <item quantity="one">%d élément épinglé</item>
+        <item quantity="many">%d éléments épinglés</item>
+        <item quantity="other">%d éléments épinglés</item>
+    </plurals>
+    <string name="home_pinned_edit_title">Modifier les éléments épinglés</string>
+    <string name="home_pinned_edit_subtitle">Glissez pour réorganiser</string>
+    <string name="home_pinned_unpin_item_description">Désépingler %s</string>
+    <string name="home_pinned_reorder_item_description">Réordonner %s</string>
+    <string name="home_pinned_move_up_action">Vers le haut</string>
+    <string name="home_pinned_move_down_action">Vers le bas</string>
+    <plurals name="home_pinned_items_unpinned">
+        <item quantity="one">%d élément désépinglé</item>
+        <item quantity="many">%d éléments désépinglés</item>
+        <item quantity="other">%d éléments désépinglés</item>
+    </plurals>
+    <string name="name_collision_folder_merge_blocked_message">«&#160;%1$s&#160;» ne peut pas être fusionné parce qu\’un dossier partagé est impliqué.</string>
+    <string name="home_pinned_unavailable_dialog_title">L\’élément n\’est plus disponible</string>
+    <string name="home_pinned_unavailable_dialog_message">Il a été supprimé ou n\’est plus partagé avec vous</string>
+    <string name="home_pinned_unpin_button">Désépingler</string>
+    <string name="home_pinned_unavailable_item_title">Élément indisponible</string>
+    <string name="zip_browser_action_copy_to_mega">Copier vers MEGA</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">Importer depuis un autre cloud</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">Choisir depuis le Disque Cloud</string>
+    <string name="switch_account_sheet_add_new_account_title">Ajouter un nouveau compte</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">Un seul compte gratuit dans le sélecteur à la fois</string>
+    <string name="timeline_tab_enable_camera_uploads_description">Activez les téléversements de l\’appareil photo pour sauvegarder automatiquement vos photos et vidéos sur votre Disque Cloud MEGA.</string>
+    <string name="sync_list_empty_state_title">Aucune synchronisation ni sauvegarde pour le moment</string>
+    <string name="sync_list_empty_state_message">Synchronisez des dossiers entre votre appareil et MEGA, ou sauvegardez-les pour conserver une copie dans le cloud</string>
+    <string name="settings_customise_navigation_too_many_items_title">Trop d\’éléments</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">Vous pouvez avoir jusqu\’à %1$d élément. Désactivez-en %2$d pour enregistrer.</item>
+        <item quantity="many">Vous pouvez avoir jusqu\’à %1$d éléments. Désactivez-en %2$d pour enregistrer.</item>
+        <item quantity="other">Vous pouvez avoir jusqu\’à %1$d éléments. Désactivez-en %2$d pour enregistrer.</item>
+    </plurals>
+    <string name="error_meta_message_invalid">Ce message ne peut pas être affiché</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA protège vos communications avec un chiffrement à divulgation nulle de connaissance, offrant les garanties de sécurité suivantes&#160;:</string>
+    <string name="mega_confidentiality_empty_screen">Seuls l\’expéditeur et les destinataires prévus peuvent lire chaque message.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">Les messages proviennent de l\’expéditeur affiché et n\’ont pas été modifiés en transit.</string>
+    <string name="import_success_error">Impossible d\’ajouter des fichiers au Disque Cloud</string>
+    <string name="file_already_exists">Le fichier est déjà disponible hors ligne</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Supprimer le message ?</item>
+        <item quantity="many">Supprimer %1$d messages ?</item>
+        <item quantity="other">Supprimer %1$d messages ?</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">Impossible de transférer %1$d message</item>
+        <item quantity="many">Impossible de transférer %1$d messages</item>
+        <item quantity="other">Impossible de transférer %1$d messages</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Impossible de transférer le message. Le fichier n\’est plus disponible</item>
+        <item quantity="many">Impossible de transférer les messages. Les fichiers ne sont plus disponibles</item>
+        <item quantity="other">Impossible de transférer les messages. Les fichiers ne sont plus disponibles</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">Téléversement de %1$d élément vers «&#160;%2$s&#160;»</item>
+        <item quantity="many">Téléversement de %1$d éléments vers «&#160;%2$s&#160;»</item>
+        <item quantity="other">Téléversement de %1$d éléments vers «&#160;%2$s&#160;»</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">Téléversement de %1$d élément vers MEGA</item>
+        <item quantity="many">Téléversement de %1$d éléments vers MEGA</item>
+        <item quantity="other">Téléversement de %1$d éléments vers MEGA</item>
+    </plurals>
+    <string name="zip_browser_preview_error_description">Un problème est survenu lors du chargement de cet aperçu.</string>
+    <string name="zip_browser_preview_damaged_dialog_title">Ce fichier est endommagé</string>
+    <string name="zip_browser_preview_damaged_dialog_message">«&#160;%1$s&#160;» est endommagé et ne peut pas être ouvert. Si quelqu\’un d\’autre vous a envoyé ce fichier zip, demandez-lui d\’en envoyer une nouvelle copie.</string>
+    <string name="zip_browser_preparing_preview">Préparation de l’aperçu</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d sur %2$d</item>
+        <item quantity="many">%1$d sur %2$d</item>
+        <item quantity="other">%1$d sur %2$d</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">Impossible d\’ouvrir ce fichier</string>
+    <string name="zip_browser_error_unreadable_name">Impossible d\’ouvrir ce fichier car son nom ne peut pas être lu</string>
+    <string name="zip_browser_extract_stopped_offline">L’extraction est arrêtée car vous êtes hors ligne. Vérifiez votre connexion Internet et réessayez.</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">%1$d élément téléchargé dans «&#160;%2$s&#160;»</item>
+        <item quantity="many">%1$d éléments téléchargés dans «&#160;%2$s&#160;»</item>
+        <item quantity="other">%1$d éléments téléchargés dans «&#160;%2$s&#160;»</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">%1$d élément n\’a pas pu être extrait</item>
+        <item quantity="many">%1$d éléments n\’ont pas pu être extraits</item>
+        <item quantity="other">%1$d éléments n\’ont pas pu être extraits</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">Ouverture de %1$s</string>
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
+    <string name="switch_account_menu_button">Changer de compte</string>
+    <string name="system_call_display_name">Appel MEGA</string>
+    <string name="non_format_call_ended_message">Appel terminé. Durée&#160;: %1$s</string>
+    <string name="non_format_group_call_ended_message">L\’appel de groupe est terminé. Durée&#160;: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">Appel de groupe terminé</string>
+    <string name="non_format_call_rejected_messages">L\’appel a été rejeté</string>
+    <string name="non_format_call_not_answered_messages">L’appel n’a pas reçu de réponse</string>
+    <string name="non_format_call_failed_messages">Échec de l\’appel</string>
+    <string name="non_format_call_cancelled_messages">L’appel a été annulé</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s a mis à jour la réunion</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="many">%1$d minutes</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d seconde</item>
+        <item quantity="many">%1$d secondes</item>
+        <item quantity="other">%1$d secondes</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">Texte copié dans le presse-papiers</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s a rejoint la conversation de groupe</string>
+    <string name="notifications_file_request_added_files_and_folders">%1$s et %2$s ajoutés</string>
+    <string name="notifications_file_request_section">Demande de fichiers</string>
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <string name="notifications_link_activity_section">Activité du lien</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">%d fichier ajouté</item>
+        <item quantity="many">%d fichiers ajoutés</item>
+        <item quantity="other">%d fichiers ajoutés</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">%d dossier ajouté</item>
+        <item quantity="many">%d dossiers ajoutés</item>
+        <item quantity="other">%d dossiers ajoutés</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d téléchargement</item>
+        <item quantity="many">%d téléchargements</item>
+        <item quantity="other">%d téléchargements</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d vue</item>
+        <item quantity="many">%d vues</item>
+        <item quantity="other">%d vues</item>
+    </plurals>
+    <string name="remove_account_dialog_title">Retirer le compte</string>
+    <string name="remove_account_dialog_description">Cela retire uniquement le compte de cet appareil. Vous pouvez vous reconnecter à tout moment.</string>
+    <string name="switch_account_free_limit_dialog_title">Un seul compte gratuit peut figurer dans le sélecteur de comptes</string>
+    <string name="switch_account_free_limit_dialog_description">Pour utiliser ce compte, votre autre compte gratuit sera retiré du sélecteur. Pour conserver les deux, passez ce compte à un abonnement Pro.</string>
+    <string name="switch_account_free_limit_expired_dialog_title">L\’abonnement Pro a expiré</string>
+    <string name="switch_account_free_limit_expired_dialog_description">Votre abonnement Pro a expiré, vous disposez désormais de deux comptes gratuits. Le sélecteur de comptes n\’en autorise qu\’un seul. Renouvelez votre abonnement, ou retirez un compte gratuit pour continuer à basculer entre les deux.</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Retirer un autre compte gratuit</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">Se déconnecter de ce compte</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">Se déconnecter de %1$s ?</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">Vous retournerez sur %1$s, et votre compte actuel sera retiré du sélecteur.</string>
+    <string name="switch_account_free_limit_remove_dialog_title">Retirer %1$s ?</string>
+    <string name="switch_account_free_limit_remove_dialog_description">Vous serez déconnecté de ce compte et il sera retiré du sélecteur. Vous pourrez le réajouter à tout moment en vous reconnectant.</string>
+    <string name="settings_calls_system_call_integration_title">Utiliser les contrôles des appels système</string>
+    <string name="settings_calls_system_call_integration_body">Gérez les appels MEGA depuis l\’écran de verrouillage, des appareils Bluetooth ou depuis votre voiture. Les modifications prendront effet lors de votre prochain appel.</string>
+    <string name="zip_browser_extract_all_progress_title">Extraction de «&#160;%1$s&#160;»</string>
+    <string name="zip_browser_extract_all_done_title">Extrait «&#160;%1$s&#160;»</string>
+    <string name="zip_browser_extract_all_stopped_title">Impossible d\’extraire «&#160;%1$s&#160;»</string>
+    <string name="settings_section_header_file_versions">Versions de fichiers</string>
+    <string name="settings_section_header_storage">Espace de stockage</string>
 </resources>

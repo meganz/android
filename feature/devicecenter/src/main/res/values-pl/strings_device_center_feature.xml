@@ -59,7 +59,7 @@
     <!-- The hint text for the search bar in the Device Center feature when the User is searching for Devices -->
     <string name="device_center_top_app_bar_search_devices_hint">Wyszukiwanie urządzeń</string>
     <!-- The hint text for the search bar in the Device Center feature when the User is searching for Syncs -->
-    <string name="device_center_top_app_bar_search_syncs_hint">Synchronizacja wyszukiwania</string>
+    <string name="device_center_top_app_bar_search_syncs_hint">Szukaj synchronizacji</string>
     <!-- Text to show in the Device Center when no search results are found -->
     <string name="device_center_empty_screen_no_results">Brak wyników</string>
 </resources>

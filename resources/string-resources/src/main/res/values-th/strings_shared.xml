@@ -3403,4 +3403,47 @@
     <string name="edit_profile_enter_email_error">กรอกที่อยู่อีเมลของคุณ</string>
     <string name="edit_profile_same_email_error">นี่คืออีเมลที่คุณมีอยู่</string>
     <string name="edit_profile_invalid_email_error">ที่อยู่อีเมลไม่ถูกต้อง</string>
+    <string name="settings_section_features">ฟีเจอร์</string>
+    <string name="settings_section_security">ความปลอดภัย</string>
+    <string name="error_message_invalid_signature">ลายเซ็นข้อความไม่ถูกต้อง</string>
+    <string name="error_message_invalid_format">รูปแบบข้อความไม่ถูกต้อง</string>
+    <string name="label_today">วันนี้</string>
+    <string name="title_mega_confidentiality_empty_screen">เป็นความลับ</string>
+    <string name="title_mega_authenticity_empty_screen">มีความถูกต้อง</string>
+    <plurals name="number_unread_messages">
+        <item quantity="other">%1$s ข้อความที่ยังไม่ได้อ่าน</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">ไฟล์ที่ใช้ร่วมกัน</string>
+    <string name="context_empty_shared_files">[B]ไม่มี[/B][A]ไฟล์ที่แชร์[/A]</string>
+    <string name="add_to_cloud">เพิ่มไปยังคลาวด์ไดร์ฟ</string>
+    <string name="forward_menu_item">ส่งต่อ</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="other">ส่งข้อความแล้ว</item>
+    </plurals>
+    <string name="join_meeting">เข้าร่วมการประชุม</string>
+    <string name="edit_profile_change_profile_picture_option">เปลี่ยนรูปโปรไฟล์</string>
+    <string name="edit_profile_change_password_option">เปลี่ยนรหัสผ่าน</string>
+    <string name="edit_profile_add_phone_number_option">เพิ่มหมายเลขโทรศัพท์</string>
+    <string name="call_started_messages">เริ่มการโทร</string>
+    <string name="non_format_call_missed_messages">สายที่ไม่ได้รับ</string>
+    <string name="subtitle_chat_message_enabled_ERK">การสลับกุญแจเข้ารหัสมีความปลอดภัยในระดับหนึ่ง แต่จะไม่อนุญาตให้คุณสร้างลิงก์แชท และผู้เข้าร่วมใหม่จะไม่เห็นข้อความที่ผ่านมา</string>
+    <string name="intent_not_available_location">ไม่มีแอปบนอุปกรณ์ของคุณเพื่อเปิดตำแหน่งนี้</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="other">%1$d ชั่วโมง</item>
+    </plurals>
+    <string name="title_enable_rich_links">เปิดใช้งานการดูตัวอย่างลิงก์ที่ส่ง</string>
+    <string name="text_enable_rich_links">แอปจะสร้างตัวอย่างสำหรับลิงก์บางรายการที่คุณส่งในแชท หากมีให้บริการ โปรดทราบว่าการเรียกดูตัวอย่างเหล่านี้ไม่ได้รับการป้องกันด้วยการเข้ารหัสด้วยวิธีซีโร่-นอว์เลจ</string>
+    <string name="button_always_rich_links">อนุญาตเสมอ</string>
+    <string name="button_not_now_rich_links">ไม่ใช่ตอนนี้</string>
+    <string name="button_never_rich_links">ไม่เคยมี</string>
+    <string name="general_yes">ใช่</string>
+    <string name="general_no">ไม่ใช่</string>
+    <string name="settings_section_file_management">การจัดการไฟล์</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">อัปเกรดตอนนี้</string>
+    <string name="settings_section_more">เพิ่มเติม</string>
+    <string name="settings_section_about">เกี่ยวกับ</string>
+    <string name="settings_item_cookie_settings">การตั้งค่าคุกกี้</string>
+    <string name="settings_section_advanced">ขั้นสูง</string>
+    <string name="settings_section_header_file_versions">ไฟล์เวอร์ชัน</string>
+    <string name="settings_section_header_storage">ที่เก็บข้อมูล</string>
 </resources>

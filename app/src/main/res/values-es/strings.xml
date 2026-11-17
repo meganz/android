@@ -349,7 +349,7 @@
     <!-- success message when removing a node from MEGA -->
     <string name="context_correctly_removed">Elemento eliminado</string>
     <!-- error message -->
-    <string name="context_no_removed">Error. No se ha podido eliminar de MEGA</string>
+    <string name="context_no_removed">Error. No se ha podido eliminar</string>
     <!-- success message when sending multiple files -->
     <string name="number_correctly_copied">%d elementos copiados</string>
     <!-- error message when sending multiple files -->
@@ -367,7 +367,7 @@
     <!-- confirmation cancel subscriptions dialog -->
     <string name="confirmation_cancel_subscriptions">Gracias por tu mensaje. ¿Confirmas que quieres cancelar la suscripción?</string>
     <!-- provide a reason to cancel subscriptions dialog -->
-    <string name="reason_cancel_subscriptions">Tu suscripción no se ha cancelado. Indica una razón para cancelarla.</string>
+    <string name="reason_cancel_subscriptions">Tu suscripción no se ha cancelado. Indica una razón para cancelarla</string>
     <!-- Pop up message shows when user purchased a lower level of subscription -->
     <string name="message_user_purchased_subscription_down_grade">Tu nueva suscripción empezará en cuanto termine la actual, el nuevo precio se te cobrará en ese momento.</string>
     <!-- Pop up message shows when user purchased a subscription with a payment method that can not be processed in real time, e.g. voucher -->
@@ -605,7 +605,7 @@
     <!-- sort option, sort media files by photos first -->
     <string name="sortby_type_photo_first">Fotos</string>
     <!-- sort option, sort media files by videos first -->
-    <string name="sortby_type_video_first">Videos</string>
+    <string name="sortby_type_video_first">Vídeos</string>
     <!-- Passcode with 4 digits -->
     <string name="four_pin_lock">4 dígitos</string>
     <!-- Passcode with 6 digits -->
@@ -685,7 +685,7 @@
     <!-- Text of the alert after opening the recovery link to reset pass being logged. -->
     <string name="text_reset_pass_logged_in">Tu Clave de recuperación se utilizará para restablecer la contraseña. Escribe tu nueva contraseña.</string>
     <!-- Error shown when the user tries to change his mail to one that is already used -->
-    <string name="mail_already_used">Este correo ya está asociado a MEGA. Usa otra dirección.</string>
+    <string name="mail_already_used">Este correo ya está en uso. Introduce otra dirección.</string>
     <!-- Error shown when the user tries to change his mail while the user has already requested a confirmation link for that email address -->
     <string name="mail_changed_confirm_requested">Ya has solicitado un enlace de confirmación para esa dirección de correo electrónico.</string>
     <!-- Error shown when the user tries to change his mail while the email is the same as the old -->
@@ -1327,7 +1327,7 @@
     <!-- Text shown when it has been deleted the QR code successfully -->
     <string name="qrcode_delete_successfully">El código QR se ha eliminado</string>
     <!-- Text shown when it has not been reseted the QR code successfully -->
-    <string name="qrcode_reset_not_successfully">No se ha podido restablecer el código QR. Inténtalo de nuevo</string>
+    <string name="qrcode_reset_not_successfully">No se ha podido restablecer el código QR. Inténtalo de nuevo.</string>
     <!-- Text shown when it has not been delete the QR code successfully -->
     <string name="qrcode_delete_not_successfully">No se ha podido eliminar el código QR. Inténtalo de nuevo.</string>
     <!-- Title of dialog shown when a contact request has been sent with QR code -->
@@ -1633,7 +1633,7 @@
     <!-- Description of the screen shown when the user enabled correctly Two-Factor Authentication -->
     <string name="description_2fa_enabled">La próxima vez que inicies sesión en tu cuenta, tendrás que introducir un código de 6 dígitos proporcionado por tu aplicación de autenticación.</string>
     <!-- Recommendation displayed after enable Two-Factor Authentication -->
-    <string name="recommendation_2fa_enabled">Guarda tu <b>clave de recuperación</b>en un lugar seguro para evitar problemas en el caso de que pierdas el acceso a tu aplicación o quieras desactivar la autenticación de dos factores.</string>
+    <string name="recommendation_2fa_enabled">Guarda tu <b>clave de recuperación</b> en un lugar seguro para evitar problemas en caso de que pierdas el acceso a tu aplicación o quieras desactivar la autenticación de dos factores.</string>
     <!-- Error shown when a user tries to enable Two-Factor Authentication and introduce an invalid code -->
     <string name="pin_error_2fa">Código no valido</string>
     <!-- Title of screen Lost authenticator decive -->
@@ -1719,7 +1719,7 @@
     <!-- Confirmation button of the dialog to unarchive a chat -->
     <string name="general_unarchive">Restaurar</string>
     <!-- Message shown when a chat is successfully archived, it shows the name of the chat -->
-    <string name="success_archive_chat">%s ha sido archivado.</string>
+    <string name="success_archive_chat">%s ha sido archivado</string>
     <!-- Error message shown when a chat has not be archived, it shows the name of the chat -->
     <string name="error_archive_chat">Error. No se ha podido archivar %s, inténtalo de nuevo.</string>
     <!-- Message shown when a chat is successfully unarchived, it shows the name of the chat -->
@@ -3446,8 +3446,8 @@
     <string name="shared_items_bottom_sheet_menu_verify_user">Verificar %s</string>
     <!-- Note for each achievement, which shows how many days left before achievement will expire. -->
     <plurals name="account_achievements_bonus_expiration_date">
-        <item quantity="one">El bono caducará en %1$d día.</item>
-        <item quantity="many">El bono caducará en %1$d días.</item>
+        <item quantity="one">El bono caducará en %1$d día</item>
+        <item quantity="many">El bono caducará en %1$d días</item>
         <item quantity="other">El bono caducará en %1$d días</item>
     </plurals>
     <!-- Title of section to show scheduled meeting description in Scheduled meeting info screen -->
@@ -4101,7 +4101,7 @@
     <!-- Slideshow settings page title -->
     <string name="slideshow_settings_page_title">Opciones de la presentación</string>
     <!-- Slideshow speed preference -->
-    <string name="slideshow_setting_speed">Velocidad de la presentación:</string>
+    <string name="slideshow_setting_speed">Velocidad de la presentación</string>
     <!-- Slideshow speed slow -->
     <string name="slideshow_speed_slow">Lento (8s)</string>
     <!-- Slideshow speed normal -->

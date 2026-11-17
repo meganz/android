@@ -13,28 +13,28 @@
     <!-- Sync file counts to show ongoing syncing-->
     <plurals name="num_files_with_parameter">
         <item quantity="one">%d plik</item>
-        <item quantity="few">%d plików</item>
+        <item quantity="few">%d pliki</item>
         <item quantity="many">%d plików</item>
         <item quantity="other">%d plików</item>
     </plurals>
     <!-- Sync folder counts to show ongoing syncing-->
     <plurals name="num_folders_with_parameter">
-        <item quantity="one">%d katalog</item>
-        <item quantity="few">%d katalogów</item>
-        <item quantity="many">%d katalogów</item>
-        <item quantity="other">%d katalogów</item>
+        <item quantity="one">%d folder</item>
+        <item quantity="few">%d foldery</item>
+        <item quantity="many">%d folderów</item>
+        <item quantity="other">%d folderów</item>
     </plurals>
     <!-- Sync folder counts to show ongoing syncing-->
     <plurals name="num_folders_num_files">
-        <item quantity="one">%1$d katalog&#160;·&#160;</item>
-        <item quantity="few">%1$d katalogów&#160;·&#160;</item>
-        <item quantity="many">%1$d katalogów&#160;·&#160;</item>
-        <item quantity="other">%1$d katalogów&#160;·&#160;</item>
+        <item quantity="one">%1$d folder&#160;·&#160;</item>
+        <item quantity="few">%1$d foldery&#160;·&#160;</item>
+        <item quantity="many">%1$d folderów&#160;·&#160;</item>
+        <item quantity="other">%1$d folderów&#160;·&#160;</item>
     </plurals>
     <!-- Sync file counts to show ongoing syncing-->
     <plurals name="num_folders_num_files_2">
         <item quantity="one">%1$d plik</item>
-        <item quantity="few">%1$d plików</item>
+        <item quantity="few">%1$d pliki</item>
         <item quantity="many">%1$d plików</item>
         <item quantity="other">%1$d plików</item>
     </plurals>

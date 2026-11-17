@@ -3294,4 +3294,48 @@
     <string name="edit_profile_enter_email_error">Masukkan email anda</string>
     <string name="edit_profile_same_email_error">Ini adalah alamat e-mail anda yang sudah ada.</string>
     <string name="edit_profile_invalid_email_error">Alamat e-mail anda salah</string>
+    <string name="settings_section_features">Fitur</string>
+    <string name="settings_section_security">Keamanan</string>
+    <string name="error_message_invalid_signature">Tanda tangan pesan tidak valid</string>
+    <string name="label_today">Hari ini</string>
+    <plurals name="number_unread_messages">
+        <item quantity="other">%1$s pesan yang belum dibaca</item>
+    </plurals>
+    <string name="error_message_invalid_format">Format pesan tidak valid</string>
+    <string name="title_mega_confidentiality_empty_screen">Kerahasiaan</string>
+    <string name="title_mega_authenticity_empty_screen">Keaslian</string>
+    <string name="context_empty_shared_files">[B]Tidak ada [/B][A]file bersama[/A]</string>
+    <string name="title_chat_shared_files_info">File bersama</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="add_to_cloud">Tambah ke Cloud drive</string>
+    <string name="forward_menu_item">Teruskan</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="other">Pesan diteruskan</item>
+    </plurals>
+    <string name="join_meeting">Gabung rapat</string>
+    <string name="edit_profile_change_profile_picture_option">Ubah gambar profil</string>
+    <string name="edit_profile_change_password_option">Ganti password</string>
+    <string name="edit_profile_add_phone_number_option">Tambahkan nomor telepon</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="other">%1$d jam</item>
+    </plurals>
+    <string name="non_format_call_missed_messages">Panggilan tidak terjawab</string>
+    <string name="subtitle_chat_message_enabled_ERK">Rotasi kunci enkripsi sedikit lebih aman, tetapi tidak memungkinkan anda membuat tautan obrolan dan peserta baru tidak akan melihat pesan sebelumnya.</string>
+    <string name="intent_not_available_location">Tidak ada aplikasi yang tersedia di perangkat anda untuk membuka lokasi ini</string>
+    <string name="call_started_messages">Panggilan Dimulai</string>
+    <string name="title_enable_rich_links">Aktifkan pratinjau tautan terkirim</string>
+    <string name="text_enable_rich_links">Menghasilkan pratinjau untuk tautan tertentu yang anda kirim dalam obrolan, jika tersedia. Perhatikan bahwa mengambil pratinjau ini tidak dilindungi oleh enkripsi zero-knowledge.</string>
+    <string name="button_always_rich_links">Selalu Izinkan</string>
+    <string name="button_not_now_rich_links">Tidak sekarang</string>
+    <string name="button_never_rich_links">Tidak pernah</string>
+    <string name="general_yes">Ya</string>
+    <string name="general_no">Tidak</string>
+    <string name="settings_section_file_management">Pengelolaan file</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">Tingkatkan sekarang</string>
+    <string name="settings_section_more">Selebihnya</string>
+    <string name="settings_section_about">Tentang</string>
+    <string name="settings_item_cookie_settings">Pengaturan Cookie</string>
+    <string name="settings_section_advanced">Lanjutan</string>
+    <string name="settings_section_header_file_versions">Versi file</string>
+    <string name="settings_section_header_storage">Penyimpanan</string>
 </resources>

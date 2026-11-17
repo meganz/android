@@ -1189,7 +1189,7 @@
     <!-- Label for transfers -->
     <string name="general_section_transfers">傳輸</string>
     <!-- Label for offline files -->
-    <string name="general_section_offline_files">離線存取檔案</string>
+    <string name="general_section_offline_files">離線檔案</string>
     <!-- Label for rubbish bin -->
     <string name="general_section_rubbish_bin">垃圾筒</string>
     <!-- Subtitle for VPN -->
@@ -1251,7 +1251,7 @@
     <!-- Option text to move node(s), file(s) or folder(s) to the rubbish bin -->
     <string name="node_option_move_to_rubbish_bin">移至垃圾筒</string>
     <!-- The file are available “offline” (without a network Wi-Fi mobile data connection) -->
-    <string name="file_properties_available_offline">可離線存取</string>
+    <string name="file_properties_available_offline">可離線使用</string>
     <!-- Menu item to unselect all the elements of a list -->
     <string name="action_unselect_all">清除選取</string>
     <!-- Bottom menu option to delete permanently an item from Rubbish Bin -->
@@ -1900,7 +1900,7 @@
     </plurals>
     <string name="albums_multiple_delete_success_message">已刪除%d個相相簿</string>
     <string name="home_screen_no_network_desc">您已離線。\n如果您將檔案設定為離線可用，您仍然可以在沒有連線的情況下存取它們。</string>
-    <string name="home_screen_no_network_desc_with_offline_files">您已離線。\n您仍然可以使用已儲存為離線存取的項目。</string>
+    <string name="home_screen_no_network_desc_with_offline_files">您已離線。\n您仍然可以使用已儲存為離線使用的項目。</string>
     <string name="home_screen_no_network_view_offline_files_button">查看離線檔案</string>
     <string name="timeline_tab_cu_permission_warning_banner_action">更新權限</string>
     <string name="label_file_speed_mega_byte">%1$s&#160;MB/秒</string>
@@ -2021,10 +2021,10 @@
     <string name="annotated_empty_folder">[B]空[/B][A]資料夾[/A]</string>
     <string name="general_upload_label">上傳</string>
     <string name="empty_file_browser_folder">空資料夾</string>
-    <string name="logout_offline_content_deletion_warning">登出會刪除您的離線內容。</string>
+    <string name="logout_offline_content_deletion_warning">登出會刪除您的可離線使用內容。</string>
     <string name="offline_screen_title">離線</string>
-    <string name="offline_screen_remove_from_offline_selection_menu">從離線存取中移除</string>
-    <string name="offline_item_deletion_confirmation_title">要移除離線存取的內容嗎？</string>
+    <string name="offline_screen_remove_from_offline_selection_menu">從離線使用中移除</string>
+    <string name="offline_item_deletion_confirmation_title">要從離線使用中移除嗎？</string>
     <plurals name="num_of_files_with_parameter">
         <item quantity="other">%d個檔案</item>
     </plurals>
@@ -2070,7 +2070,7 @@
     <string name="transfers_upload_started_snackbar">上傳已開始。詳情請查看通知。</string>
     <string name="search_landing_title">想找什麼？</string>
     <string name="search_landing_subtitle">搜尋檔案和資料夾</string>
-    <string name="offline_screen_empty_state_description">無儲存可供離線存取的檔案</string>
+    <string name="offline_screen_empty_state_description">沒有可離線使用的檔案</string>
     <string name="general_install_label">安裝</string>
     <string name="general_app_update_download_success_message">已下載應用程式更新</string>
     <string name="error_folder_part_of_camera_uploads">此資料夾已包含在相機上傳中。選擇其它資料夾。</string>
@@ -2093,7 +2093,7 @@
     <string name="photos_save_to_cloud_drive_button_text">儲存到雲端硬碟</string>
     <string name="photos_create_album_duplicate_name_error">已存在相同名稱的相簿。請輸入不同的名稱。</string>
     <string name="photos_create_album_proscribed_name_error">不允許使用此相簿名稱。請輸入不同的名稱。</string>
-    <string name="remove_from_offline_success_message">檔案已從離線存取中移除</string>
+    <string name="remove_from_offline_success_message">檔案已從離線使用中移除</string>
     <string name="create_new_video_playlist_input_title_placeholder">新的播放列表</string>
     <string name="text_editor_show_line_numbers">顯示行數</string>
     <string name="text_editor_hide_line_numbers">隱藏行數</string>
@@ -2109,7 +2109,7 @@
     <string name="album_import_rename_album_dialog_description">您的相簿中已存在名為%1$s的相簿。請為要儲存的相簿輸入新的名稱。</string>
     <string name="album_import_snackbar_success_message">%1$s已儲存到雲端硬碟</string>
     <string name="album_import_snackbar_error_message">%1$s無法儲存到雲端硬碟。稍後再試。如果問題仍然存在，請聯繫與您共享連結的人。</string>
-    <string name="node_menu_action_make_available_offline">設為離線存取</string>
+    <string name="node_menu_action_make_available_offline">設為離線使用</string>
     <string name="device_center_bottom_sheet_item_remove_connection">移除連線</string>
     <string name="device_center_snackbar_message_connection_removed">連線已移除</string>
     <string name="sync_folder_connection_dialog_title">資料夾已連線到另一個裝置</string>
@@ -2125,7 +2125,7 @@
     <string name="media_discovery_filter_images">圖片</string>
     <string name="media_discovery_filter_videos">影片</string>
     <string name="saf_passcode_lock_enabled_message">若要瀏覽您的MEGA檔案，請在MEGA應用程式中停用密碼。進入設定，然後點選安全性。</string>
-    <string name="saf_no_internet_message">連線到網路即可瀏覽您的MEGA檔案。已儲存為離線存取的檔案可在MEGA應用程式中存取。</string>
+    <string name="saf_no_internet_message">連線到網路即可瀏覽您的MEGA檔案。已儲存為離線使用的檔案可在MEGA應用程式中存取。</string>
     <string name="starter_account">Starter</string>
     <string name="account_upgrade_account_buy_button_title_starter">購買Starter</string>
     <string name="upgrade_account_successful_starter_monthly">感謝您訂閱Starter月付方案</string>
@@ -2288,7 +2288,7 @@
     <string name="settings_passcode_enter_password_title">請輸入您的密碼</string>
     <string name="unlock_pin_title">輸入密碼</string>
     <string name="unlock_pin_title_2">重新輸入密碼</string>
-    <string name="pin_lock_alert">嘗試10次失敗後，您將被強制登出而且您的離線檔案將被刪除</string>
+    <string name="pin_lock_alert">嘗試10次失敗後，您將被強制登出而且您的可離線使用的檔案將被刪除</string>
     <string name="action_logout">登出</string>
     <string name="settings_passcode_forgot_passcode_button">忘記密碼？</string>
     <plurals name="passcode_lock_alert_attempts">
@@ -2443,7 +2443,7 @@
     <string name="add_participants_title">新增與會者</string>
     <string name="share_link_access_banner_title">連結存取</string>
     <plurals name="share_link_access_banner_description">
-        <item quantity="other">任何擁有這些連結的人都可以查看和下載您的資料</item>
+        <item quantity="other">任何擁有連結的人都可以查看和下載您的資料</item>
     </plurals>
     <plurals name="share_link_created_and_copied_snackbar">
         <item quantity="other">連結已建立並且複製到您的剪貼簿</item>
@@ -2626,7 +2626,7 @@
     <string name="share_link_separate_key_title">分開連結與金鑰</string>
     <string name="share_link_separate_key_subtitle">連結將不包含解密金鑰。請透過不同管道分享金鑰，以提升安全性。</string>
     <plurals name="share_link_access_banner_description_with_key">
-        <item quantity="other">任何擁有這些連結與金鑰的人，皆可查看並下載您的資料</item>
+        <item quantity="other">任何擁有連結與金鑰的人，皆可查看並下載您的資料</item>
     </plurals>
     <string name="subscription_revamp_current_plan_expiring_badge">即將到期</string>
     <plurals name="subscription_revamp_current_plan_period_minutes">
@@ -2636,7 +2636,7 @@
     <string name="file_info_information_map_label">地理位置</string>
     <string name="create_group_chat_image_content_description">群組圖示</string>
     <string name="create_group_chat_image_take_photo">挑選圖片</string>
-    <string name="create_group_chat_image_choose_from_gallery">從相簿選擇</string>
+    <string name="create_group_chat_image_choose_from_gallery">從圖庫中選擇</string>
     <string name="subscription_quota_storage_almost_full_title">您的空間已使用%1$d%%</string>
     <string name="subscription_quota_storage_almost_full_subtitle">請在空間用盡前升級您的方案</string>
     <string name="subscription_quota_storage_over_subtitle">升級您的方案即可獲得更多儲存空間並上傳更多檔案</string>
@@ -2916,7 +2916,7 @@
     <string name="subscription_quota_transfer_low_pro_subtitle">升級方案以取得更多傳輸配額。</string>
     <string name="subscription_quota_transfer_low_highest_plan_subtitle">在[A]mega.io[/A]管理您的方案以取得更多傳輸配額</string>
     <string name="audio_player_resumed_snackbar_message">從 %1$s 繼續播放</string>
-    <string name="new_text_file_rich_text_formatting_label">豐富文字格式</string>
+    <string name="new_text_file_rich_text_formatting_label">富文本格式</string>
     <string name="non_format_message_add_participant">%2$s已將%1$s加入這個群組聊天</string>
     <string name="non_format_message_remove_participant">%2$s已將%1$s移出群組聊天</string>
     <string name="chat_chats_list_last_message_permissions_changed_to_host">%2$s已將%1$s的角色變更為主持人</string>
@@ -2931,7 +2931,7 @@
     </plurals>
     <string name="password_too_weak_error_message">使用更強的密碼。</string>
     <plurals name="remove_link_dialog_description">
-        <item quantity="other">擁有此連結的任何人將無法再存取該檔案或資料夾</item>
+        <item quantity="other">任何擁有連結的人將無法再存取該檔案或資料夾</item>
     </plurals>
     <string name="account_info_renews_today">今天續訂</string>
     <string name="account_info_renews_tomorrow_date">明天續訂，%1$s</string>
@@ -3148,7 +3148,7 @@
     <string name="text_editor_menu_option_selected">已選取</string>
     <string name="text_editor_edit_mode_menu">文字編輯模式</string>
     <string name="text_editor_edit_mode_plain_text">純文字</string>
-    <string name="text_editor_edit_mode_rich_text">格式化文字</string>
+    <string name="text_editor_edit_mode_rich_text">富文本</string>
     <string name="text_editor_link_dialog_title">新增連結</string>
     <string name="text_editor_link_dialog_text_label">連結文字</string>
     <string name="sync_exclusions_setup_subtitle">選擇不要同步的項目</string>
@@ -3285,7 +3285,7 @@
     <string name="general_speaker_on">您的喇叭已開啟</string>
     <string name="general_speaker_off">您的喇叭已關閉</string>
     <string name="navigation_label_shared">共享</string>
-    <string name="navigation_label_offline">離線</string>
+    <string name="navigation_label_offline">離線使用</string>
     <string name="home_screen_shortcut_permission_dialog_open_settings">打開設定</string>
     <string name="home_screen_shortcut_permission_dialog_message">您的裝置不允許MEGA新增捷徑至主畫面。請在裝置的設定中開啟MEGA的此項權限，然後重試。</string>
     <string name="home_screen_shortcut_permission_dialog_title">允許在主畫面新增捷徑</string>
@@ -3294,7 +3294,7 @@
     <string name="add_to_home_screen_success">已新增至主畫面</string>
     <string name="add_to_home_screen_error">無法新增捷徑至主畫面</string>
     <string name="node_options_add_to_home_screen">新增至主畫面</string>
-    <string name="node_menu_action_copy_to_offline">複製到離線存取</string>
+    <string name="node_menu_action_copy_to_offline">複製到離線使用</string>
     <string name="file_not_available_offline_message">檔案無法離線使用</string>
     <string name="new_meeting">新的會議</string>
     <string name="btn_start_meeting">開始會議</string>
@@ -3304,9 +3304,9 @@
     <string name="edit_profile_recovery_key_title">還原金鑰</string>
     <string name="edit_profile_recovery_key_description">您記得您的密碼嗎？\n如果您忘記密碼，MEGA將無法為您重置。</string>
     <string name="edit_profile_back_up_recovery_key_button">備份還原金鑰</string>
-    <string name="edit_profile_logout_warning_offline">當您登出時，離線存取的檔案將從您的裝置中刪除。</string>
+    <string name="edit_profile_logout_warning_offline">當您登出時，離線使用的檔案將從您的裝置中刪除。</string>
     <string name="edit_profile_logout_warning_transfers">當您登出時，正在進行中的傳輸將取消。</string>
-    <string name="edit_profile_logout_warning_offline_and_transfers">當您登出時，您裝置上可離線存取的檔案將會被刪除，而且正在進行中的傳輸將被取消。</string>
+    <string name="edit_profile_logout_warning_offline_and_transfers">當您登出時，您裝置上可離線使用的檔案將會被刪除，而且正在進行中的傳輸將被取消。</string>
     <string name="transfers_section_tab_title_completed_transfers">完成</string>
     <string name="chat_scroll_to_bottom_content_description">捲動到底部</string>
     <string name="chat_add_more_reactions_content_description">新增更多表情符號回應</string>
@@ -3412,4 +3412,85 @@
     <string name="edit_profile_enter_email_error">請輸入您的電子信箱地址</string>
     <string name="edit_profile_same_email_error">這是您目前的電子郵件地址。</string>
     <string name="edit_profile_invalid_email_error">無效的電子郵件信箱</string>
+    <string name="settings_section_features">功能</string>
+    <string name="settings_section_security">安全性</string>
+    <string name="error_message_invalid_signature">訊息簽名無效</string>
+    <string name="error_message_invalid_format">訊息格式無效</string>
+    <string name="label_today">今天</string>
+    <string name="title_mega_confidentiality_empty_screen">機密性</string>
+    <string name="title_mega_authenticity_empty_screen">絕對真實</string>
+    <plurals name="number_unread_messages">
+        <item quantity="other">%1$s則未讀訊息</item>
+    </plurals>
+    <string name="title_chat_shared_files_info">共享的檔案</string>
+    <string name="context_empty_shared_files">[B]沒有[/B][A]共享的檔案[/A]</string>
+    <string name="add_to_cloud">新增到雲端硬碟</string>
+    <string name="forward_menu_item">轉寄</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="other">訊息已轉寄</item>
+    </plurals>
+    <string name="join_meeting">加入會議</string>
+    <string name="edit_profile_change_profile_picture_option">更改個人資料相片</string>
+    <string name="edit_profile_change_password_option">更改密碼</string>
+    <string name="edit_profile_add_phone_number_option">新增電話號碼</string>
+    <string name="home_pinned_unavailable_dialog_title">項目已無法使用</string>
+    <string name="home_pinned_unavailable_dialog_message">它已被刪除或不再與您共享</string>
+    <string name="home_pinned_unpin_button">取消釘選</string>
+    <string name="home_pinned_unavailable_item_title">無法使用的項目</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">從其它雲端匯入</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">從雲端硬碟選擇</string>
+    <string name="switch_account_sheet_add_new_account_title">新增帳戶</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">帳戶切換器中一次只能有一個免費帳戶</string>
+    <string name="timeline_tab_enable_camera_uploads_description">啟用相機上傳，自動備份您的照片與影片到您的MEGA雲端硬碟。</string>
+    <string name="sync_list_empty_state_title">尚未建立任何同步或備份</string>
+    <string name="sync_list_empty_state_message">在您的裝置與MEGA之間同步資料夾，或進行備份以在雲端保存一份副本</string>
+    <string name="settings_customise_navigation_too_many_items_title">顯示項目過多</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="other">最多只能有%1$d個項目。關閉%2$d個即可儲存。</item>
+    </plurals>
+    <string name="error_meta_message_invalid">無法顯示此訊息</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA以零知識加密保護您的通訊內容，提供以下安全保證：</string>
+    <string name="mega_confidentiality_empty_screen">只有發送人與預定的接收人能夠讀取每則訊息。</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">訊息來自顯示的發送人，且在傳輸途中未遭竄改。</string>
+    <string name="call_started_messages">通話開始</string>
+    <string name="non_format_call_missed_messages">未接來電</string>
+    <string name="subtitle_chat_message_enabled_ERK">加密金鑰輪替更安全一些，但是不允許您建立對話連結，而且新加入的與會者將看不到舊的訊息。</string>
+    <string name="intent_not_available_location">在您的裝罝上沒有可以開啟此位置資訊的應用程式</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="other">%1$d小時</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">正在開啟%1$s</string>
+    <string name="audio_player_double_tap_seek_label">%1$+d秒</string>
+    <string name="switch_account_menu_button">切換帳戶</string>
+    <string name="system_call_display_name">MEGA通話</string>
+    <string name="non_format_call_ended_message">通話結束。通話時間：%1$s</string>
+    <string name="non_format_group_call_ended_message">群組通話結束。通話時間：%1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">群組通話結束</string>
+    <string name="non_format_call_rejected_messages">通話已拒絕</string>
+    <string name="non_format_call_not_answered_messages">未接通</string>
+    <string name="non_format_call_failed_messages">通話失敗</string>
+    <string name="non_format_call_cancelled_messages">通話取消</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s更新了會議</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="other">%1$d秒</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">已複製文字到剪貼簿</string>
+    <string name="title_enable_rich_links">啟用傳送連結預覽</string>
+    <string name="text_enable_rich_links">為您在對話中傳送的部份連結生成預覽，如果有的話。請注意，檢索這些預覽時不受零知識加密的保護。</string>
+    <string name="button_always_rich_links">總是允許</string>
+    <string name="button_not_now_rich_links">稍後再說</string>
+    <string name="button_never_rich_links">尚未</string>
+    <string name="general_yes">是</string>
+    <string name="general_no">否</string>
+    <string name="settings_section_file_management">檔案管理</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">立即升級</string>
+    <string name="settings_section_more">更多</string>
+    <string name="settings_section_about">關於</string>
+    <string name="settings_item_cookie_settings">Cookie設定</string>
+    <string name="settings_section_advanced">進階</string>
+    <string name="settings_section_header_file_versions">檔案版本</string>
+    <string name="settings_section_header_storage">儲存空間</string>
 </resources>

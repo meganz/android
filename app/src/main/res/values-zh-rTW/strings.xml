@@ -205,7 +205,7 @@
     <!-- Title of the fragment Choose Account -->
     <string name="choose_account_fragment">選擇帳戶</string>
     <!-- The file are available “offline” (without a network Wi-Fi mobile data connection) -->
-    <string name="file_properties_available_offline">可離線存取</string>
+    <string name="file_properties_available_offline">可離線使用</string>
     <!-- category in sort by action -->
     <string name="file_properties_info_size_file">大小</string>
     <!-- When the file/folder was last modified -->
@@ -293,7 +293,7 @@
     <!-- Menu option to delete one or multiple selected items. -->
     <string name="context_remove">移除</string>
     <!-- Menu option to delete selected items of the offline state -->
-    <string name="context_delete_offline">從離線存取中移除</string>
+    <string name="context_delete_offline">從離線使用中移除</string>
     <!-- menu item -->
     <string name="context_share_folder">共享資料夾</string>
     <!-- menu item -->
@@ -443,7 +443,7 @@
     <!-- Settings preference title for cache -->
     <string name="settings_advanced_features_cache">清除快取</string>
     <!-- Settings preference title for offline files -->
-    <string name="settings_advanced_features_offline">清除離線存取的檔案</string>
+    <string name="settings_advanced_features_offline">清除離線檔案</string>
     <!-- Settings preference title for delete account -->
     <string name="settings_delete_account">刪除帳戶</string>
     <!-- Size of files in offline or cache folders -->
@@ -823,7 +823,7 @@
     <!-- Message about MEGA when there are no message in the chat screen -->
     <string name="title_mega_authenticity_empty_screen">絕對真實</string>
     <!-- Message about MEGA when there are no message in the chat screen -->
-    <string name="title_mega_confidentiality_empty_screen">絕對隱私</string>
+    <string name="title_mega_confidentiality_empty_screen">機密性</string>
     <!-- Error message shown when opening a cancel link with an account that not corresponds to the link -->
     <string name="error_not_logged_with_correct_account">您已登入其它MEGA帳戶。請登出然後重新開啟密碼重設連結。</string>
     <!-- Message when the user tries to open a cancel link and it has expired -->
@@ -947,7 +947,7 @@
     <!-- Title of the section about the storage space in the storage tab in My Account Section -->
     <string name="storage_space">儲存空間</string>
     <!-- Confirmation message before removing something from the Offline section. -->
-    <string name="confirmation_delete_from_save_for_offline">要移除離線存取嗎？</string>
+    <string name="confirmation_delete_from_save_for_offline">要從離線使用中移除嗎？</string>
     <!-- Label for the option of action menu to change the chat status -->
     <string name="set_status_option_label">設定狀態</string>
     <!-- Label for the option of setting to change the colour theme -->
@@ -1321,7 +1321,7 @@
     <!-- Text of the empty screen when there are not elements in Cloud Drive -->
     <string name="context_empty_cloud_drive">[B]沒有檔案在您的[/B][A]雲端硬碟[/A]</string>
     <!-- Text of the empty screen when there are not elements in Saved for Offline -->
-    <string name="context_empty_offline">[B]沒有檔案[/B]儲存在[A]離線存取[/A]區</string>
+    <string name="context_empty_offline">[B]沒有檔案[/B]儲存在[A]離線使用[/A]中</string>
     <!-- Text of the empty screen when there are not contacts. No dot at the end because is for an empty state. The format placeholders are to showing it in different colors. -->
     <string name="context_empty_contacts">[B]沒有[/B][A]聯絡人[/A]</string>
     <!-- Text of the empty screen when there are not elements in Incoming -->
@@ -2227,11 +2227,11 @@
     <!-- A dialog message which is shown to sub-users of expired business accounts. -->
     <string name="expired_user_business_text_2">請聯繫您的商業帳戶管理員來解決問題並啟用您的帳戶。</string>
     <!-- Warning message to alert user about logout in My Account section if has offline files. -->
-    <string name="logout_warning_offline">當您登出時，離線存取的檔案將從您的裝置中刪除。</string>
+    <string name="logout_warning_offline">當您登出時，離線使用的檔案將從您的裝置中刪除。</string>
     <!-- Warning message to alert user about logout in My Account section if has transfers in progress. -->
     <string name="logout_warning_transfers">當您登出時，正在進行中的傳輸將取消。</string>
     <!-- Warning message to alert user about logout in My Account section if has offline files and transfers in progress. -->
-    <string name="logout_warning_offline_and_transfers">當您登出時，您裝置上可離線存取的檔案將會被刪除，而且正在進行中的傳輸將被取消。</string>
+    <string name="logout_warning_offline_and_transfers">當您登出時，您裝置上可離線使用的檔案將會被刪除，而且正在進行中的傳輸將被取消。</string>
     <!-- Label to indicate that a name has not been possible to obtain for some reason -->
     <string name="unknown_name_label">未知的名稱</string>
     <!-- Error when renaming a chat title and it is too long -->
@@ -2675,7 +2675,7 @@
         <item quantity="other">連結已發送</item>
     </plurals>
     <!-- Ask for confirmation before clear offline files -->
-    <string name="clear_offline_confirmation">清除所有離線存取檔案？</string>
+    <string name="clear_offline_confirmation">清除所有離線使用檔案？</string>
     <!-- Item menu option upon right click on meeting. -->
     <string name="context_meeting">會議</string>
     <!-- Menu option that allows the user to start/join meeting. -->
@@ -2821,7 +2821,7 @@
     <!-- Warning shown informing the contact request has been sent and can be managed in sent requests section. -->
     <string name="contact_invited">邀請已發送。查看已發送的請求。</string>
     <!-- Message when file removed from offline. -->
-    <string name="file_removed_offline">檔案已從可離線使用中移除</string>
+    <string name="file_removed_offline">檔案已從離線使用區域中移除</string>
     <!-- Menu option to open a link. Also title of the dialog to open a link. -->
     <string name="action_open_link">開啟連結</string>
     <!-- error message shown when a chat link is not well formed. -->
@@ -3257,11 +3257,11 @@
     <!-- Label for scheduled weekly meetings -->
     <string name="meetings_list_scheduled_meeting_weekly_label">每週%s</string>
     <!-- In Settings view the title of setting, which allows to use media discovery view automatically. -->
-    <string name="settings_media_discovery_view_title">媒體檢視</string>
+    <string name="settings_media_discovery_view_title">圖庫檢視</string>
     <!-- In Settings view the explanation of a setting, which allows to use media discovery view automatically. -->
     <string name="settings_media_discovery_view_context">在視覺網格中開啟僅包含圖片或影片的資料夾。透過縮圖瀏覽媒體，並依日期進行篩選。</string>
     <!-- Context of banner for media discovery view. When user opens a folder, which can be viewed in Media discovery view, the banner will be shown with this text to let user know, where the setting can be changed. -->
-    <string name="cloud_drive_media_discovery_banner_context">由於此資料夾僅包含圖片和影片，我們已自動以媒體檢視開啟。您可以透過更具沉浸感的版面配置來欣賞您的影像內容。您可以在設定中停用此功能。</string>
+    <string name="cloud_drive_media_discovery_banner_context">由於此資料夾僅包含圖片和影片，我們已自動以圖庫檢視方式開啟。您可以透過更具沉浸感的版面配置來欣賞您的影像內容。您可以在設定中停用此功能。</string>
     <!-- Banner option for user to open settings, where he can disable the media discovery view setting. -->
     <string name="cloud_drive_media_discovery_banner_settings">設定</string>
     <!-- Banner option for user that he understood the explanation and agrees with media discovery view setting being enabled. -->
@@ -3998,7 +3998,7 @@
     <string name="album_import_enter_album_name">輸入相簿名稱</string>
     <!-- SubTitle of the link access section where information is displayed to the user about links access where all user can access link-->
     <plurals name="cloud_drive_subtitle_links_access_user">
-        <item quantity="other">任何擁有這些連結的人都可以查看和下載您的資料</item>
+        <item quantity="other">任何擁有連結的人都可以查看和下載您的資料</item>
     </plurals>
     <!-- General button text to save selected items to cloud drive -->
     <string name="general_save_to_cloud_drive">儲存到雲端硬碟</string>
@@ -4265,9 +4265,9 @@
     <!-- Title of video option of original-->
     <string name="media_player_video_option_original_title">原始檔</string>
     <!-- In Settings view the title of setting, which allows to show subfolder media discovery. -->
-    <string name="settings_media_discovery_sub_folder_title">子資料夾中的媒體檢視</string>
+    <string name="settings_media_discovery_sub_folder_title">子資料夾中的圖庫檢視</string>
     <!-- In Settings view the explanation of a setting, which allows to show subfolder media discovery. -->
-    <string name="settings_media_discovery_sub_folder_context">子資料夾中的圖片和影片也將包含在媒體檢視中。</string>
+    <string name="settings_media_discovery_sub_folder_context">子資料夾中的圖片和影片也將包含在圖庫檢視中</string>
     <!-- Description text in empty search screen when no search results found -->
     <string name="search_empty_screen_no_results">沒有搜尋結果</string>
     <!-- Description text in empty search screen when images filter selected -->
@@ -4327,7 +4327,7 @@
     <!-- Message of the snackbar displayed when call recording has stopped. The placeholder is for the name of who stopped the recording -->
     <string name="meetings_call_recording_stopped_snackbar_message">%1$s已停止錄製</string>
     <!-- Name of the Gallery item in the attachment panel, in chat, for attaching files from Gallery -->
-    <string name="chat_attach_panel_gallery">相簿</string>
+    <string name="chat_attach_panel_gallery">圖庫</string>
     <!-- Text when sharing a meeting link indicating the subject for the email -->
     <string name="meetings_sharing_meeting_link_meeting_invite_subject">MEGA會議邀請</string>
     <!-- Text when sharing a meeting link indicating that a participant is inviting you to the meeting. The placeholder is to include the full name of the invitation sender -->
@@ -4381,7 +4381,7 @@
     <!-- Message of the snackbar displayed when you have been muted. The placeholder is for the name of who muted you -->
     <string name="meetings_muted_by_a_participant_snackbar_message">%s已將您設為靜音</string>
     <!-- Text content for the chat bottom sheet when gallery permission is not granted -->
-    <string name="chat_toolbar_bottom_sheet_allow_gallery_access_title">允許存取您的相簿</string>
+    <string name="chat_toolbar_bottom_sheet_allow_gallery_access_title">允許存取您的圖庫</string>
     <!-- Button text to grant permission in the chat bottom sheet -->
     <string name="chat_toolbar_bottom_sheet_grant_gallery_access_button">允許存取</string>
     <!-- The title of the Dialog shown to Update the application from playstore -->
@@ -4557,11 +4557,11 @@
     <!-- Logout warning dialog positive button text -->
     <string name="logout_warning_dialog_positive_button">無論如何仍然登出</string>
     <!-- Logout warning dialog message if offline files exists -->
-    <string name="logout_warning_dialog_offline_message">如果您現在登出，您的離線檔案將被刪除</string>
+    <string name="logout_warning_dialog_offline_message">如果您現在登出，您的可離線使用的檔案將被刪除</string>
     <!-- Logout warning dialog message if user has transfers in progress. -->
     <string name="logout_warning_dialog_transfers_message">如果您現在登出，您的傳輸將無法完成，而且資料將被刪除</string>
     <!-- Warning warning dialog message if user has offline files or transfers in progress. -->
-    <string name="logout_warning_dialog_offline_and_transfers_message">如果您現在退出，所有待處理的傳輸和離線檔案都將被刪除</string>
+    <string name="logout_warning_dialog_offline_and_transfers_message">如果您現在登出，所有待處理的傳輸和可離線使用的檔案將被刪除</string>
     <!-- Toolbar action menu button in file storage screen to open 3rd-party File Manager -->
     <string name="filestorage_menu_option_open_in_file_manager">在檔案管理器中開啟</string>
     <!-- Snackbar message when file storage screen is unable to open 3rd-party File Manager -->

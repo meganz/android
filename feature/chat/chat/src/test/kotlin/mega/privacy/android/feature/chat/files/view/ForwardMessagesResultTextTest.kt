@@ -48,14 +48,18 @@ class ForwardMessagesResultTextTest {
     fun `test that forwardMessagesResultText reports every message when all fail`() {
         assertThat(
             forwardMessagesResultText(resources, ForwardMessagesResult.AllFailed(4))
-        ).isEqualTo("Error. 4 messages not forwarded")
+        ).isEqualTo(
+            resources.getQuantityString(sharedR.plurals.messages_forwarded_partial_error, 4, 4)
+        )
     }
 
     @Test
     fun `test that forwardMessagesResultText reports the failed messages when some fail`() {
         assertThat(
             forwardMessagesResultText(resources, ForwardMessagesResult.SomeFailed(1L, 1))
-        ).isEqualTo("Error. 1 message not forwarded")
+        ).isEqualTo(
+            resources.getQuantityString(sharedR.plurals.messages_forwarded_partial_error, 1, 1)
+        )
     }
 
     @Test

@@ -187,7 +187,7 @@
     <!-- Section name for the “My Account” section.Preferably one or two words. There is little space for this. -->
     <string name="section_account">Tài Khoản của Tôi</string>
     <!-- title of the screen where the camera images are uploaded, and name of the folder where camera images are uploaded -->
-    <string name="section_photo_sync">Đăng tải camêra</string>
+    <string name="section_photo_sync">Đăng&#160;tải camêra</string>
     <!-- Capital letters. Incoming shared folders. The title of a tab -->
     <string name="tab_incoming_shares">Mục nhận được</string>
     <!-- Capital letters. Outgoing shared folders. The title of a tab -->
@@ -323,7 +323,7 @@
     <!-- error message when creating a folder -->
     <string name="context_folder_no_created">Lỗi. Không tạo được thư mục</string>
     <!-- success message when renaming a node -->
-    <string name="context_correctly_renamed">Mục đã được đổi tên</string>
+    <string name="context_correctly_renamed">Mục đã đổi tên</string>
     <!-- error message -->
     <string name="context_no_renamed">Lỗi. Chưa đặt lại tên được</string>
     <!-- success message when copying a node -->
@@ -351,7 +351,7 @@
     <!-- success message when emptying the RB -->
     <string name="rubbish_bin_emptied">Thùng&#160;Rác đã được dọn</string>
     <!-- error message when emptying the RB -->
-    <string name="rubbish_bin_no_emptied">Lỗi phát sinh. Không dọn được Thùng Rác</string>
+    <string name="rubbish_bin_no_emptied">Lỗi phát sinh. Không dọn được Thùng&#160;Rác</string>
     <!-- dialog cancel subscriptions -->
     <string name="dialog_cancel_subscriptions">Quý khách đang chuẩn bị hủy bỏ gói dịch vụ MEGA. Xin vui lòng cho chúng tôi biết lý do để chúng tôi cải thiện và làm vừa lòng quý khách.</string>
     <!-- hint cancel subscriptions dialog -->
@@ -419,9 +419,9 @@
     <!-- title of the notification when camera upload is checking files -->
     <string name="settings_camera_notif_checking_title">Đang kiểm tra các tệp tin cần được tải lên</string>
     <!-- title of the notification when camera upload is initializing -->
-    <string name="settings_camera_notif_initializing_title">Đang khởi tạo Đăng Tải Camêra</string>
+    <string name="settings_camera_notif_initializing_title">Đang khởi&#160;tạo Đăng&#160;tải camêra</string>
     <!-- title of the notification when camera upload’s primary local folder is unavailable. -->
-    <string name="camera_notif_primary_local_unavailable">Đăng&#160;tải camêra bị dừng. Không tìm thấy thư&#160;mục cục&#160;bộ.</string>
+    <string name="camera_notif_primary_local_unavailable">Đăng&#160;tải camêra bị dừng. Không tìm thấy thư mục cục bộ.</string>
     <!-- title of the notification when camera upload’s secondary local folder is unavailable. -->
     <string name="camera_notif_secondary_local_unavailable">Các phiên tải lên phương tiện đã bị vô hiệu hóa. Thư&#160;mục cục&#160;bộ không có tồn&#160;tại.</string>
     <!-- settings of the Appearance section -->
@@ -497,7 +497,7 @@
     <!-- verify phone number successfully -->
     <string name="verify_account_successfully">Số điện&#160;thoại của bạn đã được xác&#160;thực</string>
     <!-- settings option -->
-    <string name="settings_camera_upload_on">Bật Đăng Tải Camêra</string>
+    <string name="settings_camera_upload_on">Bật Đăng&#160;tải camêra</string>
     <!-- settings option. How to upload the camera images: via Wi-Fi only or via Wi-Fi and data plan -->
     <string name="settings_camera_upload_how_to_upload">Tự tải lên khi</string>
     <!-- The Secondary Media uploads allows to create a second Camera Folder synchronization. Enabling it would imply to choose a new local folder and then, a new destination folder in MEGA. This is the text that appears in the settings option to enable the second synchronization. -->
@@ -517,7 +517,7 @@
     <!-- The location of where the user photos or videos are stored in the device. -->
     <string name="settings_local_camera_upload_folder">Thư&#160;mục camêra cục&#160;bộ</string>
     <!-- The location of where the user photos or videos are stored in MEGA. -->
-    <string name="settings_mega_camera_upload_folder">Thư mục Đăng Tải Camêra trên MEGA</string>
+    <string name="settings_mega_camera_upload_folder">Thư mục Đăng&#160;tải camêra trên MEGA</string>
     <!-- The location of where the user photos or videos of the secondary sync are stored in the device. -->
     <string name="settings_local_secondary_folder">Thư&#160;mục bổ&#160;sung cục&#160;bộ</string>
     <!-- The location of where the user photos or videos of the secondary sync are stored in MEGA. -->
@@ -609,19 +609,19 @@
     <!-- Label in My Account section to show user account type -->
     <string name="my_account_free">Tài khoản miễn phí</string>
     <!-- Label in My Account section to show user account type -->
-    <string name="my_account_pro1">Tài&#160;khoản hạng Pro&#160;I</string>
+    <string name="my_account_pro1">Tài khoản hạng Pro&#160;I</string>
     <!-- Label in My Account section to show user account type -->
-    <string name="my_account_pro2">Tài&#160;khoản hạng Pro&#160;II</string>
+    <string name="my_account_pro2">Tài khoản hạng Pro&#160;II</string>
     <!-- Label in My Account section to show user account type -->
-    <string name="my_account_pro3">Tài&#160;khoản Pro&#160;III</string>
+    <string name="my_account_pro3">Tài khoản Pro&#160;III</string>
     <!-- Type of account info added to the feedback email sent to support -->
-    <string name="my_account_prolite_feedback_email">Tài&#160;khoản Pro&#160;Lite</string>
+    <string name="my_account_prolite_feedback_email">Tài khoản Pro&#160;Lite</string>
     <!--  -->
     <string name="backup_title">Sao&#160;lưu Chìa&#160;Khóa Phục&#160;Hồi của bạn</string>
     <!-- Subtitle of the screen to backup the master key -->
     <string name="backup_subtitle">Mật&#160;khẩu là cần&#160;thiết để mở Chìa&#160;Khóa Phục&#160;Hồi</string>
     <!-- First paragraph of the screen to backup the master key -->
-    <string name="backup_first_paragraph">Dữ&#160;liệu của bạn chỉ có thể đọc được qua quá&#160;trình giải&#160;mã được dựa&#160;trên thuật&#160;toán mật&#160;mã được dịch từ mật&#160;khẩu bạn đặt cho tài&#160;khoản. Điều này đồng&#160;nghĩa với việc nếu quên&#160;mất mật&#160;khẩu, và không có lưu đề phòng Chìa&#160;Khóa Phục&#160;Hồi, bạn sẽ không tài nào truy&#160;cập vào dữ&#160;liệu của mình được.</string>
+    <string name="backup_first_paragraph">Dữ liệu của bạn chỉ có thể đọc được qua quá trình giải mã được dựa trên thuật&#160;toán mật&#160;mã được dịch từ mật&#160;khẩu bạn đặt cho tài&#160;khoản. Điều này đồng nghĩa với việc nếu quên mất mật&#160;khẩu, và không có lưu đề phòng chìa&#160;khóa phục&#160;hồi, bạn sẽ không tài nào truy cập vào dữ&#160;liệu của mình được.</string>
     <!-- Summary of the preference Recovery key on Settings section -->
     <string name="backup_second_paragraph">Xuất ra Chìa&#160;Khóa Phục&#160;Hồi và giữ chìa&#160;khóa này ở một nơi an&#160;toàn và dễ&#160;nhớ sẽ giúp bạn tránh&#160;việc mất dữ&#160;liệu khi quên mật&#160;khẩu.</string>
     <!-- Third paragraph of the screen to backup the master key -->
@@ -631,7 +631,7 @@
     <!-- Action of a button to save something -->
     <string name="save_action">Lưu</string>
     <!-- Alert message when the master key has been successfully copied to the ClipBoard -->
-    <string name="copy_MK_confirmation">Chìa khóa phục hồi đã được sao chép vào bảng nhớ tạm. Lưu chìa&#160;khóa lại vào nơi bạn có thể dễ dàng truy&#160;cập khi cần dùng sau này.</string>
+    <string name="copy_MK_confirmation">Chìa&#160;khóa phục&#160;hồi đã được sao chép vào bảng nhớ tạm. Lưu chìa&#160;khóa lại vào nơi bạn có thể dễ dàng truy&#160;cập khi cần dùng sau này.</string>
     <!-- Button to change the password -->
     <string name="change_pass">Thay đổi</string>
     <!-- Positive button to perform a general action -->
@@ -645,7 +645,7 @@
     <!-- Hint of the text where the user can write his password -->
     <string name="edit_text_insert_pass">điền mật khẩu ở đây</string>
     <!-- Text shown in the last alert dialog to confirm delete user account -->
-    <string name="delete_account_text_last_step">Đây là bước cuối cùng để hoàn tất việc xóa bỏ tài khoản. Bạn sẽ mất hoàn toàn tất cả dữ liệu bạn đã lưu trên ổ mây. Để tiến hành, xin nhập mật khẩu vào dưới đây.</string>
+    <string name="delete_account_text_last_step">Đây là bước cuối&#160;cùng để hoàn&#160;tất việc xóa bỏ tài&#160;khoản. Bạn sẽ mất hoàn&#160;toàn tất cả dữ&#160;liệu bạn đã lưu trên Ổ&#160;Mây. Để tiến hành, xin nhập mật&#160;khẩu vào dưới đây.</string>
     <!-- Title of the alert dialog to inform the user that have to check the email -->
     <string name="email_verification_title">Xác&#160;thực địa&#160;chỉ email</string>
     <!-- Text of the alert dialog to inform the user that have to check the email -->
@@ -663,7 +663,7 @@
     <!-- Title of the dialog to write the Recovery Key after opening the recovery link -->
     <string name="title_dialog_insert_MK">Đặt lại mật khẩu</string>
     <!-- Text of the dialog to write the Recovery Key after opening the recovery link -->
-    <string name="text_dialog_insert_MK">Xin nhập Chìa&#160;Khóa Phục&#160;Hồi ở dưới đây</string>
+    <string name="text_dialog_insert_MK">Xin nhập chìa&#160;khóa phục&#160;hồi ở dưới đây</string>
     <!-- Text of the alert when the pass has been correctly changed -->
     <string name="pass_changed_alert">Bạn vừa đổi mật khẩu.</string>
     <!-- Title of the screen to write the new password after opening the recovery link -->
@@ -875,7 +875,7 @@
     <!-- success message when inviting multiple contacts to a group chat -->
     <string name="number_correctly_add_participant">%d thành&#160;viên đã được mời</string>
     <!-- error message when inviting multiple contacts to a group chat -->
-    <string name="number_no_add_participant_request">Lời&#160;mời đã được gửi tới %1$d thành&#160;viên nhưng còn lại %2$d thành&#160;viên không mời được.</string>
+    <string name="number_no_add_participant_request">Lời mời đã được gửi tới %1$d thành viên nhưng còn lại %2$d thành viên không mời được.</string>
     <!-- chat message when a participant was added to a group chat -->
     <string name="message_add_participant">[A]%1$s[/A][B] vừa gia nhập nhóm chat từ lời mời của [/B][C]%2$s[/C]</string>
     <!-- chat message when a participant was removed from a group chat -->
@@ -891,7 +891,7 @@
     <!-- message shown when the status of the user coudn’t be changed -->
     <string name="changing_status_error">Lỗi. Trạng thái hoạt động chưa được thay đổi</string>
     <!-- message shown when a chat has not been created -->
-    <string name="create_chat_error">Có lỗi phát&#160;sinh ra trong lúc tạo cuộc chat</string>
+    <string name="create_chat_error">Có lỗi phát sinh trong lúc tạo cuộc chat</string>
     <!-- settings of the chat to choose the status -->
     <string name="settings_chat_vibration">Rung</string>
     <!-- Button text shown on SMS verification page, if the user wants to logout current suspended account and login with another account, user can press this button to logout -->
@@ -947,7 +947,7 @@
     <!-- Confirmation message before removing something from the Offline section. -->
     <string name="confirmation_delete_from_save_for_offline">Xóa khỏi Lưu Ngoại Tuyến?</string>
     <!-- Label for the option of action menu to change the chat status -->
-    <string name="set_status_option_label">Chọn trạng thái hoạt động online</string>
+    <string name="set_status_option_label">Chọn trạng thái</string>
     <!-- Label for the option of setting to change the colour theme -->
     <string name="set_color_theme_label">Màu giao diện</string>
     <!-- Answer for confirmation dialog. -->
@@ -1039,7 +1039,7 @@
     <!-- Text of the notification shown when the download service is paused -->
     <string name="download_service_notification_paused">Đang tải xuống tệp tin: %1$d trong tổng %2$d (tạm dừng)</string>
     <!-- Title of the alert when the transfer quota is exceeded. -->
-    <string name="title_depleted_transfer_overquota">Không đủ thông truyền tải</string>
+    <string name="title_depleted_transfer_overquota">Không đủ băng thông truyền tải</string>
     <!-- Text of the alert when the transfer quota is depleted. The placeholder indicates the time left for the transfer quota to be reset. For instance: 30m 45s -->
     <string name="current_text_depleted_transfer_overquota">Phiên tải xuống trong hàng chờ vượt quá hạn mức băng thông truyền tải hiện tại có cho địa chỉ IP này và do đó hiện đã bị gián đoạn. Xin nâng cấp tài khoản hoặc đợi %s để tiếp tục.</string>
     <!-- Text of the alert when the transfer quota is depleted. The placeholder indicates the time left for the transfer quota to be reset. For instance: 30m 45s -->
@@ -1093,7 +1093,7 @@
     <!-- Message when an error ocurred when deleting an user avatar -->
     <string name="error_deleting_user_avatar">Lỗi phát&#160;sinh khi xóa ảnh đại&#160;diện</string>
     <!-- Message when an error ocurred when changing an user attribute -->
-    <string name="error_changing_user_attributes">Thay đổi tên gặp lỗi</string>
+    <string name="error_changing_user_attributes">Có lỗi phát&#160;sinh trong lúc thay&#160;đổi tên</string>
     <!-- Message when an user attribute has been changed successfully -->
     <string name="success_changing_user_attributes">Tên của bạn đã được cập&#160;nhật</string>
     <!-- Message show when a participant has been successfully invited to a group chat -->
@@ -1159,7 +1159,7 @@
     <!-- confirmation message before removing a file -->
     <string name="confirmation_move_to_rubbish">Chuyển vào Thùng Rác?</string>
     <!-- confirmation message before removing CU folder -->
-    <string name="confirmation_move_cu_folder_to_rubbish">Bạn có muốn di&#160;chuyển thư&#160;mục này vào Thùng&#160;Rác không? Một thư&#160;mục mới sẽ được tự&#160;động tạo ra cho Đăng&#160;Tải Camêra.</string>
+    <string name="confirmation_move_cu_folder_to_rubbish">Bạn có muốn di chuyển thư mục này vào Thùng Rác không? Một thư mục mới sẽ được tự động tạo ra cho Đăng&#160;tải camêra.</string>
     <!-- Confirmation message before removing MU folder -->
     <string name="confirmation_move_mu_folder_to_rubbish">Bạn có muốn di&#160;chuyển thư&#160;mục này vào Thùng&#160;Rác không? Một thư&#160;mục mới sẽ được tự&#160;động tạo ra cho Đăng&#160;tải phương&#160;tiện.</string>
     <!-- confirmation message before removing a file -->
@@ -1299,7 +1299,7 @@
     <!-- Text of dialog shown when a contact request has not been sent with QR code because of is already a contact -->
     <string name="invite_not_sent_text_already_contact">Lời mời không gửi đi được. %s đã có tên trong liên lạc.</string>
     <!-- Text of dialog shown when a contact request has not been sent with QR code because of some error -->
-    <string name="invite_not_sent_text_error">Lỗi phát sinh và lời mời chưa được gửi đi.</string>
+    <string name="invite_not_sent_text_error">Đã có lỗi phát sinh và lời mời chưa được gửi đi.</string>
     <!-- Text of alert dialog informing that the qr is generating -->
     <string name="generatin_qr">Đang tạo ra mã QR&#8230;</string>
     <!-- Title of QR code scan menu item -->
@@ -1381,7 +1381,7 @@
     <!-- Speed in megabytes. The placeholder is for the speed value, please adjust the position based on linguistics -->
     <string name="label_file_speed_mega_byte">%s&#160;MB/giây</string>
     <!-- Speed in gigabytes. The placeholder is for the speed value, please adjust the position based on linguistics -->
-    <string name="label_file_speed_giga_byte">%s&#160;GB/s</string>
+    <string name="label_file_speed_giga_byte">%s&#160;GB/giây</string>
     <!-- Speed in terabytes. The placeholder is for the speed value, please adjust the position based on linguistics -->
     <string name="label_file_speed_tera_byte">%s&#160;TB/giây</string>
     <!-- Size in megabytes. -->
@@ -1485,7 +1485,7 @@
     <!-- Title of the preference Recovery key on Settings section -->
     <string name="recovery_key_bottom_sheet">Chìa&#160;khóa phục&#160;hồi</string>
     <!-- Option that permits user save on File System -->
-    <string name="option_save_on_filesystem">Lưu vào File System</string>
+    <string name="option_save_on_filesystem">Lưu vào hệ&#160;thống tệp</string>
     <!-- Subtitle to show the number of unread messages on a chat, unread messages -->
     <plurals name="number_unread_messages">
         <item quantity="other">Có %1$s tin nhắn chưa đọc</item>
@@ -1509,7 +1509,7 @@
     <!-- Menu option to print the recovery key from Offline section -->
     <string name="context_option_print">In</string>
     <!-- Message when the recovery key has been successfully saved on the filesystem -->
-    <string name="save_MK_confirmation">Chìa&#160;Khóa Phục&#160;Hồi đã không lưu&#160;lại được</string>
+    <string name="save_MK_confirmation">Chìa&#160;khóa phục&#160;hồi đã không lưu lại được</string>
     <!-- label to indicate that a share is still pending on outgoing shares of a node -->
     <string name="pending_outshare_indicator">(Đang chờ)</string>
     <!-- Title of the dialog to disable the rich links previews on chat -->
@@ -1525,7 +1525,7 @@
     <!-- Text of the dialog to enable the rich links previews on chat -->
     <string name="text_enable_rich_links">Tạo bản xem trước của các đường liên&#160;kết bạn gửi trong chat lúc khả&#160;thi. Lưu&#160;ý rằng việc truy&#160;xuất các bản xem trước này không có được bảo&#160;vệ bởi mã&#160;hóa vô kiến&#160;thức.</string>
     <!-- when the user tries to creates a MEGA account or tries to change his password and the password strength is very weak -->
-    <string name="error_password">Xin đặt một mật khẩu mạnh hơn</string>
+    <string name="error_password">Xin đặt một mật&#160;khẩu mạnh hơn</string>
     <!-- title of the notification for an acceptance of a contact request -->
     <string name="title_acceptance_contact_request_notification">Tên liên lạc mới</string>
     <!-- Notification title to show the number of incoming contact request, contact requests -->
@@ -1557,7 +1557,7 @@
     <!-- Text button -->
     <string name="general_next">Tiếp</string>
     <!-- Text of the alert dialog to inform the user when an error occurs when try to enable seed or QR of Two-Factor Authentication -->
-    <string name="qr_seed_text_error">Lỗi phát sinh khi khởi tạo đoạn chủng tử hay mã QR, xin thử lại.</string>
+    <string name="qr_seed_text_error">Đã có lỗi phát sinh khi tạo đoạn mã gieo mầm hay mã QR, xin thử lại.</string>
     <!-- Title of the screen shown when the user enabled correctly Two-Factor Authentication -->
     <string name="title_2fa_enabled">Xác&#160;thực 2&#160;yếu&#160;tố được bật</string>
     <!-- Description of the screen shown when the user enabled correctly Two-Factor Authentication -->
@@ -1579,9 +1579,9 @@
     <!-- Subtitle of screen verify Two-Factor Authentication for disabling Two-Factor Authentication -->
     <string name="verify_2fa_subtitle_diable_2fa">Tắt</string>
     <!-- When the user tries to disable Two-Factor Authentication and some error ocurr in the process -->
-    <string name="error_disable_2fa">Lỗi phát sinh khi thực hiện tắt đi xác&#160;thực 2&#160;yếu&#160;tố. Xin thử lại.</string>
+    <string name="error_disable_2fa">Đã có lỗi phát sinh khi cố gắng tắt đi xác&#160;thực 2 yếu&#160;tố. Xin thử lại.</string>
     <!-- When the user tries to enable Two-Factor Authentication and some error ocurr in the process -->
-    <string name="error_enable_2fa">Lỗi phát sinh khi cố gắng bật xác&#160;thực 2&#160;yếu&#160;tố. Xin thử lại.</string>
+    <string name="error_enable_2fa">Đã có lỗi phát sinh khi cố gắng bật xác thực 2 yếu&#160;tố. Xin thử lại.</string>
     <!-- Title of the dialog shown when a new account is created to suggest user enable Two-Factor Authentication -->
     <string name="title_enable_2fa">Bật xác&#160;thực 2&#160;yếu&#160;tố</string>
     <!-- Label shown when it disables the Two-Factor Authentication -->
@@ -1631,7 +1631,7 @@
     <!-- Content of a normal message that cannot be recognized -->
     <string name="error_message_invalid_signature">Chữ ký cho tin nhắn không hợp lệ</string>
     <!-- When the user tries to reproduce a file through streaming and ocurred an error creating it -->
-    <string name="error_streaming">Lỗi phát sinh khi thực hiện stream</string>
+    <string name="error_streaming">Đã có lỗi phát sinh khi khởi tạo đường truyền</string>
     <!-- Menu option to restore an item from the Rubbish bin -->
     <string name="context_restore">Khôi phục</string>
     <!-- menu item from contact section to send a message to a contact -->
@@ -1719,15 +1719,15 @@
     <!-- Error shown when a user tries to enable Two-Factor Authentication and introduce an invalid code -->
     <string name="invalid_code">Mã không phù hợp</string>
     <!-- Text of the dialog shown when the storage of a FREE account is almost full -->
-    <string name="text_almost_full_warning">Ổ Mây sắp hết chỗ trống. Nâng cấp tài khoản lên hạng Pro để nhận lên đến %1$s không gian lưu trữ và %2$s băng thông truyền&#160;tải.</string>
+    <string name="text_almost_full_warning">Ổ&#160;Mây sắp hết chỗ trống. Nâng&#160;cấp tài khoản lên Pro để nhận lên đến %1$s không&#160;gian lưu&#160;trữ và %2$s cho truyền&#160;tải.</string>
     <!-- Text of the dialog shown when the storage of a PRO I or II account is almost full -->
     <string name="text_almost_full_warning_pro_account">Ổ&#160;Mây sắp hết chỗ trống. Nâng cấp ngay và nhận lên đến %1$s không gian lưu trữ và %2$s băng thông truyền&#160;tải.</string>
     <!-- Text of the dialog shown when the storage of a PRO III account is almost full -->
-    <string name="text_almost_full_warning_pro3_account">Ổ Mây sắp bị đầy. Nếu bạn cần thêm không gian, xin vui lòng liên hệ với MEGA để mua gói theo&#160;nhu&#160;cầu.</string>
+    <string name="text_almost_full_warning_pro3_account">Ổ&#160;Mây sắp bị đầy. Nếu cần thêm không&#160;gian, xin vui lòng liên&#160;hệ với MEGA để mua gói theo&#160;nhu&#160;cầu.</string>
     <!-- Text of the dialog shown when the storage of a FREE account is full -->
     <string name="text_storage_full_warning">Ổ&#160;Mây bị đầy. Nâng cấp lên Pro và nhận lên đến %1$s không gian lưu trữ và %2$s băng thông truyền&#160;tải.</string>
     <!-- Text of the dialog shown when the storage of a PRO I or II account is full -->
-    <string name="text_storage_full_warning_pro_account">Ổ&#160;Mây bị đầy. Nâng cấp tài khoản và nhận lên đến %1$s không gian lưu trữ và %2$s băng thông truyền&#160;tải.</string>
+    <string name="text_storage_full_warning_pro_account">Ổ&#160;Mây bị đầy. Nâng cấp tài khoản và nhận lên đến %1$s không&#160;gian lưu&#160;trữ và %2$s băng&#160;thông truyền&#160;tải.</string>
     <!-- Text of the dialog shown when the storage of a PRO III account is full -->
     <string name="text_storage_full_warning_pro3_account">Ổ&#160;Mây bị đầy. Nếu bạn cần thêm không gian, xin vui lòng liên hệ với MEGA để mua gói theo nhu&#160;cầu.</string>
     <!-- Button of the dialog shown when the storage is almost full to see the available PRO plans -->
@@ -1833,7 +1833,7 @@
     <!-- Text of the dialog to change a public chat to private (enable encryption key rotation) -->
     <string name="subtitle_chat_message_enabled_ERK">Luân phiên chìa khóa mã có an toàn hơn một chút, nhưng không cho phép bạn tạo liên kết phòng chat và những người mới tham gia sẽ không đọc được các tin nhắn cũ.</string>
     <!-- Message shown when a contact request has not been sent because the invitation has been sent before -->
-    <string name="invite_not_sent_already_sent">Lời mời đã được gửi tới tên liên lạc %s trước đây rồi. Theo dõi tình trạng của lời mời trong tab Yêu Cầu Gửi Đi.</string>
+    <string name="invite_not_sent_already_sent">Lời mời đã được gửi tới tên liên lạc %s trước đây rồi. Theo dõi tình trạng của lời mời trong tab Yêu&#160;Cầu Gửi&#160;Đi.</string>
     <!-- General label for files -->
     <string name="general_files">Tệp&#160;tin</string>
     <!-- Item menu option upon right click on one or multiple files -->
@@ -1881,9 +1881,9 @@
     <!-- Error shown when download a file that has violated ToS/AUP. -->
     <string name="error_download_takendown_node">Không truy cập được do vi phạm Điều&#160;Khoản Dịch&#160;Vụ</string>
     <!-- Subtitle of a file takedown reinstated historic notification -->
-    <string name="subtitle_file_takedown_reinstated_notification">[A]Tệp tin chia sẻ công khai của bạn [/A][B]%s[/B] đã được khôi phục.</string>
+    <string name="subtitle_file_takedown_reinstated_notification">[A]Tệp tin chia sẻ công khai của bạn [/A][B]%s[/B] đã được khôi&#160;phục.</string>
     <!-- Subtitle of a folder takedown reinstated historic notification -->
-    <string name="subtitle_folder_takedown_reinstated_notification">[A]Thư mục chia sẻ công khai của bạn [/A][B]%s[/B] đã được khôi phục.</string>
+    <string name="subtitle_folder_takedown_reinstated_notification">[A]Thư mục chia sẻ công khai của bạn [/A][B]%s[/B] đã được khôi&#160;phục.</string>
     <!-- Title of the historic notification for outgoing contact requests -->
     <string name="title_outgoing_contact_request">Yêu cầu gửi đi</string>
     <!-- Title of the historic notification for incoming contact requests -->
@@ -1925,7 +1925,7 @@
     <!-- the content message of the notification that displays when compression larger than setting, placeholder: size in MB -->
     <string name="message_compression_size_over_limit">Kích thước của video này vượt quá mức %s cho việc nén dữ liệu, xin cắm sạc pin cho thiết bị trước khi bắt đầu.</string>
     <!-- Message displayed when the user changes the ‘Keep file names as in the device’ setting -->
-    <string name="message_keep_device_name">Các thiết đặt này sẽ có hiệu lực vào lần hoạt động Đăng Tải Camêra tiếp theo</string>
+    <string name="message_keep_device_name">Các thiết đặt này sẽ có hiệu lực vào lần hoạt động Đăng&#160;tải camêra tiếp theo</string>
     <!-- Notification message when compressing video to show the compressed percentage. Please, keep the placeholder because it is for adding the percentage value at runtime. -->
     <string name="message_compress_video">%s đã được nén xong</string>
     <!-- notification title when compressing video -->
@@ -1985,7 +1985,7 @@
     <!-- Title of the screen asking permissions for microphone and write in log calls -->
     <string name="allow_acces_calls_title">Thực hiện cuộc gọi</string>
     <!-- Subtitle of the screen asking permissions for microphone -->
-    <string name="allow_acces_calls_subtitle_microphone">Cho phép ứng dụng sử dụng micrô của điện&#160;thoại để thực hiện cuộc gọi khi bạn yêu&#160;cầu.</string>
+    <string name="allow_acces_calls_subtitle_microphone">Cho phép ứng dụng sử dụng micrô của điện thoại để thực hiện cuộc gọi khi bạn cần.</string>
     <!-- Title of the option on chat info screen to list all the files sent to the chat -->
     <string name="title_chat_shared_files_info">Chia sẻ tệp tin</string>
     <!-- Message shown when a group call ends. -->
@@ -2155,7 +2155,7 @@
     <!-- label shown when slide to cancel a voice messages -->
     <string name="slide_to_cancel">Trượt để hủy bỏ</string>
     <!-- Error message when trying to play a voice message that it is not available -->
-    <string name="error_message_voice_clip">Tin&#160;nhắn thoại này không còn nữa</string>
+    <string name="error_message_voice_clip">Tin nhắn thoại này không còn nữa</string>
     <!-- Title of popup when user click ‘Share’ button on invite contact page -->
     <string name="invite_contact_chooser_title">Mời bạn bè bằng</string>
     <!-- Action button label -->
@@ -2217,7 +2217,7 @@
     <!-- When logging in during the grace period, the administrator of the Business account will be notified that their payment is overdue, indicating that they need to access MEGA using a desktop browser for more information -->
     <string name="grace_period_admin_alert">Có vấn đề phát sinh với việc thanh toán gần đây. Xin truy cập MEGA bằng trình duyệt web trên máy tính để biết thêm thông tin.</string>
     <!-- Message shown when users with a business account (no administrators of a business account) try to enable the Camera Uploads, to advise them that the administrator do have the ability to view their data. -->
-    <string name="camera_uploads_business_alert">MEGA không thể truy cập vào dữ liệu của bạn. Tuy nhiên, chủ điều hành tài khoản doanh nghiệp sẽ có quyền truy cập vào nội dung Đăng Tải Camêra của bạn.</string>
+    <string name="camera_uploads_business_alert">MEGA không thể truy cập vào dữ liệu của bạn. Tuy nhiên, chủ điều hành tài khoản doanh nghiệp sẽ có quyền truy cập vào nội dung Đăng&#160;tải camêra của bạn.</string>
     <!-- General label to alert user that somehting went wrong -->
     <string name="general_something_went_wrong_error">Có vấn đề xảy ra</string>
     <!-- A dialog message which is shown to sub-users of expired business accounts. -->
@@ -2304,7 +2304,7 @@
     <string name="over_disk_quota_paywall_title">Dữ liệu của bạn có nguy cơ bị xóa!</string>
     <!-- Text of the Over Disk Quota Paywall warning with multiple email notification. Placeholders: 1 user email, 2 and 3 list of email notification dates, 4 number of files, 5 files size (including units) and 6 required PRO plan -->
     <plurals name="over_disk_quota_paywall_text">
-        <item quantity="other">Chúng tôi đã gửi thông báo vào địa chỉ e-mail %1$s của quý khách vào ngày %2$s và ngày %3$s, nhưng quý khách vẫn còn %4$s tệp tin chiếm tới %5$s trong tài khoản MEGA, quý khách cần phải nâng câp lên %6$s để đáp ứng dung lượng.</item>
+        <item quantity="other">Chúng&#160;tôi đã gửi thông&#160;báo vào địa&#160;chỉ email %1$s của quý&#160;khách vào ngày %2$s và ngày %3$s, nhưng quý&#160;khách vẫn còn %4$s tệp&#160;tin chiếm tới %5$s, quý&#160;khách cần phải nâng&#160;cấp lên %6$s để đáp&#160;ứng.</item>
     </plurals>
     <!-- Text of the Over Disk Quota Paywall warning with no email notification info. Placeholders: 1 user email, 2 number of files, 3 files size (including units) and 4 required PRO plan -->
     <string name="over_disk_quota_paywall_text_no_warning_dates_info">Chúng tôi đã gửi thông báo vào địa chỉ e-mail %1$s của quý khách, nhưng quý khách vẫn còn %2$s tệp tin chiếm tới %3$s trong tài khoản MEGA, quý khách cần phải nâng câp lên %4$s để đáp ứng dung lượng.</string>
@@ -2833,7 +2833,7 @@
     <!-- Error shown when it tries to open an invalid file or folder link and the text view is empty. -->
     <string name="invalid_file_folder_link_empty">Xin điền một đường liên kết thư mục / tệp tin hợp lệ</string>
     <!-- Error shown when it tries to open an invalid chat link and the text view is empty. -->
-    <string name="invalid_chat_link_empty">Xin nhập đường liên kết hợp lệ để vào phòng chat</string>
+    <string name="invalid_chat_link_empty">Xin nhập đường liên&#160;kết hợp&#160;lệ để vào phòng chat</string>
     <!-- Error shown when it tries to open a chat link from the Cloud Drive section. -->
     <string name="valid_chat_link">Cái vừa nhập là đường liên kết&#160;chat.</string>
     <!-- Error shown when it tries to open a contact link from the Cloud Drive section. -->
@@ -2871,11 +2871,11 @@
     <!-- Title for subscription dialog that shows before delete account -->
     <string name="title_platform_subscription">Gói đăng ký dịch vụ với %1s</string>
     <!-- Message for dialog that subscription is from android platform and shows before delete account -->
-    <string name="message_android_platform_subscription">Quý khách hiện đang có một gói đăng ký MEGA được mua với %1$s, cần phải hủy bỏ thông qua %2$s, vì MEGA không thể tự được. Xin vào Trung&#160;Tâm Hướng&#160;Dẫn để có thêm thông tin.</string>
+    <string name="message_android_platform_subscription">Quý&#160;khách hiện đang có một gói đăng&#160;ký MEGA mua với %1$s, cần phải tự hủy thông qua %2$s, vì MEGA không thể thực&#160;hiện được cho quý&#160;khách. Xin vào Trung&#160;Tâm Hướng&#160;Dẫn để có thêm thông&#160;tin.</string>
     <!-- Message for dialog that subscription is from other platform and shows before delete account  -->
     <string name="message_other_platform_subscription">Bạn hiện đang có một gói đăng ký dịch vụ với MEGA. Gói dịch vụ đó sẽ tự động huỷ sau khi tài khoản bị xóa. Truy cập Thư Viện Hướng Dẫn để có thêm thông tin.</string>
     <!-- Message for dialog that subscription is from iTunes platform and shows before delete account  -->
-    <string name="message_itunes_platform_subscription">Bạn hiện đang có một gói đăng&#160;ký dịch&#160;vụ MEGA được mua với Apple. Bạn cần phải tự tiến&#160;hành hủy&#160;bỏ trong tài&#160;khoản Apple của mình, vì MEGA không thể thực&#160;hiện thay cho bạn được. Than&#160;khảo Trung&#160;Tâm Hướng&#160;Dẫn để có thêm thông&#160;tin.</string>
+    <string name="message_itunes_platform_subscription">Quý&#160;khách hiện đang có một gói đăng&#160;ký MEGA mua với Apple, cần phải tự hủy thông qua tài khoản Apple của&#160;mình, vì MEGA không thể thực&#160;hiện được cho quý&#160;khách. Xin vào Trung&#160;Tâm Hướng&#160;Dẫn để có thêm thông&#160;tin.</string>
     <!-- Text for button of subscription dialog that shows before delete account -->
     <string name="button_visit_platform">Truy cập %1s</string>
     <!-- Text shown in the last alert dialog to confirm delete user account with a ECP/Stripe subscription-->
@@ -3081,7 +3081,7 @@
     <!-- Filter option on Photos/Timeline -->
     <string name="photos_action_filter">Lọc</string>
     <!-- Filter option to show only photos and videos from Camera Uploads folder -->
-    <string name="photos_filter_camera_uploads">Đăng tải camêra</string>
+    <string name="photos_filter_camera_uploads">Đăng&#160;tải camêra</string>
     <!-- Title of the dialog shown when the user tries to open a file not supported by app and it is not downloaded yet. -->
     <string name="dialog_cannot_open_file_title">Không thể mở được tệp</string>
     <!-- Text of the dialog shown when the user tries to open a file not supported by app and it is not downloaded yet. -->
@@ -3728,7 +3728,7 @@
     </plurals>
     <!-- second part of message to inform the x invite request(s) successfully sent but other request(s) were not sent, The string was split in 2 for pluralization.-->
     <plurals name="contact_snackbar_invite_contact_requests_not_sent">
-        <item quantity="other">Tuy&#160;nhiên, có %1$d yêu&#160;cầu không gửi đi được.</item>
+        <item quantity="other">Tuy nhiên, có %1$d yêu cầu không gửi đi được.</item>
     </plurals>
     <!-- Result message after copy action will be shown as a snackbar, this plurals template will be used when copy request is successful -->
     <plurals name="general_copy_snackbar_success">
@@ -3743,7 +3743,7 @@
     ** eg: Copied 1 item, couldn't copy 1 item || Copied 2 items, couldn't copy 1 item || Copied 2 items, couldn't copy 3 items
     -->
     <plurals name="general_copy_snackbar_concat_success">
-        <item quantity="other">Đã sao&#160;chép %1$d mục,&#160;</item>
+        <item quantity="other">Đã sao chép %1$d mục,&#160;</item>
     </plurals>
     <!-- Result message after copy action will be shown as a snackbar, this plurals template will be used when some copy request are successful and some failed, this is the failed part
     this will be concatenated with `general_copy_snackbar_concat_success` as the trailing text
@@ -3800,7 +3800,7 @@
     </plurals>
     <!-- Result message after move action will be shown as a snackbar, this plurals template will be used when some move request are successful and some failed, this is the success part Space after "," is required because it will be concatenated with `general_move_node_snackbar_concat_fail` ** eg: Moved 1 item, couldn't move 1 item || Moved 2 items, couldn't move 1 item || Moved 2 items, couldn't move 3 items -->
     <plurals name="general_move_node_snackbar_concat_success">
-        <item quantity="other">Đã di&#160;chuyển %1$d&#160;mục, &#160;</item>
+        <item quantity="other">Đã di chuyển %1$d mục, &#160;</item>
     </plurals>
     <!-- Result message after move action will be shown as a snackbar, this plurals template will be used when some move request are successful and some failed, this is the failed part this will be concatenated with `general_move_node_snackbar_concat_success` as the trailing text ** eg: Moved 1 item, couldn't move 1 item || Moved 2 items, couldn't move 1 item || Moved 2 items, couldn't move 3 items -->
     <plurals name="general_move_node_snackbar_concat_fail">
@@ -3817,9 +3817,9 @@
     <!-- Error message shown when a meeting name is empty in Schedule meeting screen -->
     <string name="meetings_schedule_meeting_empty_meeting_name_error">Tên cho cuộc&#160;họp là bắt&#160;buộc</string>
     <!-- Error message shown when a meeting name is longer than 30 characters in Schedule meeting screen -->
-    <string name="meetings_schedule_meeting_meeting_name_too_long_error">Nhập được tới 30&#160;ký&#160;tự</string>
+    <string name="meetings_schedule_meeting_meeting_name_too_long_error">Nhập được tới 30&#160;ký tự</string>
     <!-- Error message shown when a meeting description is longer than 4000 characters in Schedule meeting screen -->
-    <string name="meetings_schedule_meeting_meeting_description_too_long_error">Nhập được tới 3.000&#160;ký&#160;tự</string>
+    <string name="meetings_schedule_meeting_meeting_description_too_long_error">Nhập được tới 3.000&#160;ký tự</string>
     <!-- Success message when scheduled meeting was created in Scheduled meeting info screen -->
     <string name="meetings_scheduled_meeting_info_snackbar_creating_scheduled_meeting_success">Cuộc họp được lên lịch</string>
     <!-- Subtitle of option to set a recurrence in Schedule meeting screen when the recurrence occurs never -->
@@ -3850,11 +3850,11 @@
     </plurals>
     <!-- Message for the snackbar displayed after success removal the selected items from rubbish bin-->
     <plurals name="rubbish_bin_remove_items_snackbar_success">
-        <item quantity="other">Đã xóa vĩnh&#160;viễn %1$d mục</item>
+        <item quantity="other">Đã xóa vĩnh viễn %1$d mục</item>
     </plurals>
     <!-- Message for the snackbar displayed after fail to removal the selected items from rubbish bin -->
     <plurals name="rubbish_bin_remove_items_snackbar_fail">
-        <item quantity="other">Đã không thể xóa vĩnh&#160;viễn %1$d mục</item>
+        <item quantity="other">Đã không thể xóa vĩnh viễn %1$d mục</item>
     </plurals>
     <!-- Sub message when remove some items from rubbish bin with success, but there are others weren't. The full sentence is: Permanently removed x item(s), couldn't permanently remove x item(s) -->
     <plurals name="rubbish_bin_remove_items_snackbar_success_concat">
@@ -3896,7 +3896,7 @@
     </plurals>
     <!-- Remove button for the album remove link(s) confirmation dialog -->
     <plurals name="album_share_remove_links_dialog_button">
-        <item quantity="other">Loại bỏ đường liên kết</item>
+        <item quantity="other">Loại bỏ đường liên&#160;kết</item>
     </plurals>
     <!-- Input decryption key dialog title for album import -->
     <string name="album_import_input_decryption_key_title">Nhập chìa khóa giải mã</string>
@@ -3918,7 +3918,7 @@
     <string name="meetings_schedule_meeting_recurrence_monthly_label">Hàng tháng</string>
     <!-- Text of the description when the user establishes a monthly recurrence, informing that some months do not have 29 or 30 or 31 days -->
     <plurals name="meetings_schedule_meeting_recurrence_monthly_description">
-        <item quantity="other">Với những tháng không&#160;có %1$d ngày. Thời&#160;điểm tái&#160;diễn cuộc&#160;họp sẽ được lên lịch vào ngày cuối&#160;cùng của tháng đó.</item>
+        <item quantity="other">Với những tháng không có %1$d ngày. Thời điểm tái diễn cuộc họp sẽ được lên lịch vào ngày cuối cùng của tháng đó.</item>
     </plurals>
     <!-- Title of the dialog, shown for disputed or taken down folder. The dialog will be shown, when user will try to open folder, which was taken down  -->
     <string name="dialog_taken_down_folder_title">Không&#160;thể mở được thư&#160;mục</string>
@@ -4263,7 +4263,7 @@
     <!-- In Settings view the title of setting, which allows to show subfolder media discovery. -->
     <string name="settings_media_discovery_sub_folder_title">Xem kiểu triển&#160;lãm trong các thư&#160;mục con</string>
     <!-- In Settings view the explanation of a setting, which allows to show subfolder media discovery. -->
-    <string name="settings_media_discovery_sub_folder_context">Hình&#160;ảnh và video từ bên trong các thư&#160;mục con sẽ được bao gồm trong xem kiểu triển&#160;lãm</string>
+    <string name="settings_media_discovery_sub_folder_context">Hình ảnh và video từ bên trong các thư mục con sẽ được bao gồm trong xem kiểu triển&#160;lãm</string>
     <!-- Description text in empty search screen when no search results found -->
     <string name="search_empty_screen_no_results">Không có kết&#160;quả</string>
     <!-- Description text in empty search screen when images filter selected -->
@@ -4395,20 +4395,20 @@
     <!-- Option in bottom panel to leave the call, displayed on the group call and meeting screen -->
     <string name="meeting_call_screen_bottom_panel_leave_option">Vẫn cứ rời khỏi</string>
     <!-- Camera uploads updated info in Photos screen. -->
-    <string name="photos_camera_uploads_updated">Đăng tải camêra đã được cập&#160;nhật</string>
+    <string name="photos_camera_uploads_updated">Đăng&#160;tải camêra đã được cập&#160;nhật</string>
     <!-- Camera uploads no internet info in Photos screen. -->
     <string name="photos_camera_uploads_no_internet">Tải lên bị tạm dừng do không có kết&#160;nối internet</string>
     <!-- Camera uploads low battery info in Photos screen. -->
     <string name="photos_camera_uploads_low_battery">Tải lên bị tạm dừng vì pin ở dưới %1$d%%</string>
     <!-- Camera uploads general issue info in Photos screen. -->
-    <string name="photos_camera_uploads_general_issue">Đăng tải camêra đã dừng hoạt&#160;động. Hãy thử bật lại đăng tải camêra để giải&#160;quyết. Nếu vấn&#160;đề tiếp&#160;diễn, vui lòng liên&#160;hệ tại trang https://mega.nz/support</string>
+    <string name="photos_camera_uploads_general_issue">Đăng&#160;tải camêra đã dừng hoạt&#160;động. Hãy thử bật lại đăng&#160;tải camêra để giải&#160;quyết. Nếu vấn&#160;đề tiếp&#160;diễn, vui lòng liên&#160;hệ tại trang https://mega.nz/support</string>
     <!-- Camera uploads pending info in Photos screen. -->
     <plurals name="photos_camera_uploads_pending">
         <item quantity="other">Việc đăng&#160;tải camêra đang được thực hiện, %1$d tệp đang chờ</item>
     </plurals>
     <!-- Camera uploads completed info in Photos screen. -->
     <plurals name="photos_camera_uploads_completed">
-        <item quantity="other">Đăng tải camêra hoàn tất, %1$d tệp tin đã được tải lên</item>
+        <item quantity="other">Đăng&#160;tải camêra hoàn tất, %1$d tệp tin đã được tải lên</item>
     </plurals>
     <!-- Free plan limitation text for scheduled meetings calls longer than 60 minutes. -->
     <string name="meetings_schedule_meeting_free_plan_60_minute_limit_warning">[A]Gói miễn&#160;phí của bạn có giới&#160;hạn cuộc họp là 60 phút. Người dùng Pro có thời&#160;lượng cuộc gọi không giới&#160;hạn và có tối&#160;đa 1000 người tham&#160;gia.[/A] [B]Nâng&#160;cấp ngay bây&#160;giờ.[/B]</string>
@@ -4433,7 +4433,7 @@
     <!-- The title of the Dialog shown to a suspended Business Account User, regardless if the User is a Sub-User or Administrator -->
     <string name="account_business_account_deactivated_dialog_title">Tài&#160;khoản Doanh&#160;Nghiệp bị vô&#160;hiệu hóa</string>
     <!-- The body of the Dialog shown to a suspended Business Account Sub-User -->
-    <string name="account_business_account_deactivated_dialog_sub_user_body">Tài&#160;khoản Doanh&#160;Nghiệp của bạn đã bị vô&#160;hiệu hóa do thanh&#160;toán không thành&#160;công. Bạn chỉ có thể duyệt xem dữ&#160;liệu của mình.\nHãy yêu&#160;cầu quản&#160;trị viên tài&#160;khoản Doanh&#160;Nghiệp của bạn giải&#160;quyết vấn&#160;đề này.</string>
+    <string name="account_business_account_deactivated_dialog_sub_user_body">Tài khoản Doanh&#160;Nghiệp của bạn đã bị vô&#160;hiệu hóa do thanh&#160;toán không thành&#160;công. Bạn chỉ có thể duyệt xem dữ&#160;liệu của mình.\nHãy yêu&#160;cầu quản&#160;trị viên tài&#160;khoản Doanh&#160;Nghiệp của bạn giải&#160;quyết vấn&#160;đề này.</string>
     <!-- The body of the Dialog shown to a suspended Business Account Administrator -->
     <string name="account_business_account_deactivated_dialog_admin_body">Tài&#160;khoản Doanh&#160;Nghiệp của quý&#160;khách đã bị vô&#160;hiệu hóa do thanh&#160;toán không thành&#160;công. Quý khách chỉ có thể duyệt xem dữ liệu của mình.\nĐể thanh&#160;toán và kích&#160;hoạt lại gói đăng&#160;ký, xin hãy đăng&#160;nhập vào MEGA thông qua trình&#160;duyệt web.</string>
     <!-- The button of the Dialog shown to a suspended Business Account User, regardless if the User is a Sub-User or Administrator -->
@@ -4443,7 +4443,7 @@
     <!-- The negative button text of the Dialog shown to upgrade meeting from the free version -->
     <string name="meetings_in_call_warning_dialog_negative_button">Không phải lúc này</string>
     <!-- The snackbar message of the time left for the current free call -->
-    <string name="meetings_in_call_warning_timer_message">Cuộc gọi miễn&#160;phí này sẽ kết&#160;thúc sau %s</string>
+    <string name="meetings_in_call_warning_timer_message">Cuộc gọi miễn phí này sẽ kết thúc sau %s</string>
     <!-- The title of the Dialog shown to upgrade meeting from the free version -->
     <plurals name="meetings_in_call_warning_dialog_title">
         <item quantity="other">Cuộc gọi miễn&#160;phí của bạn sẽ kết&#160;thúc sau %d phút</item>
@@ -4553,7 +4553,7 @@
     <!-- Logout warning dialog positive button text -->
     <string name="logout_warning_dialog_positive_button">Vẫn cứ đăng xuất</string>
     <!-- Logout warning dialog message if offline files exists -->
-    <string name="logout_warning_dialog_offline_message">Nếu bạn đăng&#160;xuất ngay bây giờ, các tệp&#160;tin ngoại&#160;tuyến của bạn sẽ bị xoá</string>
+    <string name="logout_warning_dialog_offline_message">Nếu bạn đăng&#160;xuất ngay bây&#160;giờ, các tệp tin ngoại&#160;tuyến của bạn sẽ bị xóa</string>
     <!-- Logout warning dialog message if user has transfers in progress. -->
     <string name="logout_warning_dialog_transfers_message">Nếu bạn đăng&#160;xuất ngay bây giờ, các phiên truyền tải của bạn sẽ không được hoàn tất và dữ&#160;liệu sẽ bị xóa</string>
     <!-- Warning warning dialog message if user has offline files or transfers in progress. -->
@@ -4563,7 +4563,7 @@
     <!-- Snackbar message when file storage screen is unable to open 3rd-party File Manager -->
     <string name="filestorage_snackbar_file_manager_is_not_available">Không có ứng&#160;dụng quản&#160;lý tệp&#160;tin nào phù&#160;hợp khả&#160;dụng trong thiết&#160;bị này</string>
     <!--Success message to show when user enables the camera upload feature from camera backup permission onboarding-->
-    <string name="onboarding_camera_upload_permission_enabled_success_message">Đăng tải camêra đang được bật</string>
+    <string name="onboarding_camera_upload_permission_enabled_success_message">Đăng&#160;tải camêra đang được bật</string>
     <!-- Warning informing the user the folder location is trying to open no longer exists. -->
     <string name="location_not_exist">Vị trí này không còn tồn tại.</string>
     <string name="invalid_input">Nhập liệu không hợp lệ</string>

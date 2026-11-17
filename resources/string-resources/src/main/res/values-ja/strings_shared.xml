@@ -3421,4 +3421,199 @@
     <string name="edit_profile_enter_email_error">メールアドレスを入力</string>
     <string name="edit_profile_same_email_error">これはあなたの既存のメールアドレスです。</string>
     <string name="edit_profile_invalid_email_error">メールアドレスが無効です</string>
+    <string name="settings_section_features">各種機能</string>
+    <string name="settings_section_security">セキュリティ</string>
+    <string name="timeline_tab_enable_camera_uploads_description">カメラのアップロードをオンにすると、写真や動画がMEGAクラウドドライブに自動でバックアップされます。</string>
+    <string name="sync_list_empty_state_title">同期やバックアップはまだありません</string>
+    <string name="sync_list_empty_state_message">デバイスとMEGAの間でフォルダを同期できます。また、フォルダをバックアップしてクラウドにコピーを保存することもできます。</string>
+    <string name="error_message_invalid_signature">メッセージの署名が無効です</string>
+    <string name="error_message_invalid_format">メッセージ形式が無効です</string>
+    <string name="label_today">今日</string>
+    <string name="title_mega_confidentiality_empty_screen">機密性</string>
+    <string name="title_mega_authenticity_empty_screen">真正性</string>
+    <plurals name="number_unread_messages">
+        <item quantity="other">%1$s件の未読メッセージ</item>
+    </plurals>
+    <string name="settings_customise_navigation_too_many_items_title">項目数が多すぎます</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="other">設定できる項目は最大%1$d件です。保存するには、%2$d件をオフにしてください。</item>
+    </plurals>
+    <string name="error_meta_message_invalid">このメッセージは表示できません</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGAはゼロ知識暗号化で通信を保護し、次のセキュリティを実現します。</string>
+    <string name="mega_confidentiality_empty_screen">各メッセージを読めるのは、送信者と宛先として指定された受信者だけです。</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">メッセージは表示されている送信者から届き、送信中に改ざんされていません。</string>
+    <string name="title_chat_shared_files_info">共有ファイル</string>
+    <string name="context_empty_shared_files">[A]共有ファイル[/A]は[B]ありません[/B]</string>
+    <string name="add_to_cloud">クラウドドライブに追加する</string>
+    <string name="forward_menu_item">転送</string>
+    <plurals name="messages_forwarded_success_plural">
+        <item quantity="other">メッセージが転送されました</item>
+    </plurals>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">クラウドドライブにファイルを追加できませんでした</string>
+    <string name="file_already_exists">ファイルはすでにオフラインで利用できます</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="other">%1$d件のメッセージを削除しますか？</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="other">%1$d件のメッセージを転送できませんでした</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="other">メッセージを転送できませんでした。ファイルは利用できなくなっています</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="other">「%2$s」に%1$d件の項目をアップロード中</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="other">MEGAに%1$d件の項目をアップロード中</item>
+    </plurals>
+    <string name="join_meeting">ミーティングに参加</string>
+    <string name="zip_browser_preview_error_title">このファイルをプレビューできません</string>
+    <string name="zip_browser_preview_error_description">プレビューの読み込み中にエラーが発生しました。</string>
+    <string name="zip_browser_preview_damaged_dialog_title">このファイルは破損しています</string>
+    <string name="zip_browser_preview_damaged_dialog_message">「%1$s」は破損しているため開けません。誰かからこのZIPファイルを受け取った場合は、送信者に新しいコピーを送ってもらってください。</string>
+    <string name="zip_browser_preparing_preview">プレビューを準備しています</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="other">%1$d / %2$d</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">このファイルは開けません</string>
+    <string name="zip_browser_error_unreadable_name">ファイル名を読み取れないため、このファイルは開けません</string>
+    <string name="zip_browser_extract_stopped_offline">オフラインのため、展開を中断しました。インターネット接続を確認して、もう一度お試しください。</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="other">%1$d個の項目を「%2$s」にダウンロードしました</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="other">%1$d個の項目を展開できませんでした</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">%1$sを開いています</string>
+    <string name="audio_player_double_tap_seek_label">%1$+d秒</string>
+    <string name="edit_profile_change_profile_picture_option">プロファイル画像を変更する</string>
+    <string name="edit_profile_change_password_option">パスワードの変更</string>
+    <string name="edit_profile_add_phone_number_option">電話番号を追加</string>
+    <string name="switch_account_menu_button">アカウントを切り替える</string>
+    <string name="call_started_messages">通話が開始しました</string>
+    <string name="non_format_call_missed_messages">不在着信</string>
+    <string name="subtitle_chat_message_enabled_ERK">暗号化キーローテーションでは安全性が少し高まりますが、チャットリンクを作成できず、新規参加者は過去のメッセージを見れません。</string>
+    <string name="intent_not_available_location">お使いの端末でこの場所を開くために利用できるアプリはありません</string>
+    <plurals name="non_format_plural_call_ended_messages_hours">
+        <item quantity="other">%1$d時間</item>
+    </plurals>
+    <string name="system_call_display_name">MEGA通話</string>
+    <string name="non_format_call_ended_message">通話が終了しました。通話時間：%1$s</string>
+    <string name="non_format_group_call_ended_message">グループ通話が終了しました。通話時間：%1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">グループ通話が終了しました</string>
+    <string name="non_format_call_rejected_messages">通話は拒否されました</string>
+    <string name="non_format_call_not_answered_messages">通話に応答がありませんでした</string>
+    <string name="non_format_call_failed_messages">通話に失敗しました</string>
+    <string name="non_format_call_cancelled_messages">通話はキャンセルされました</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$sさんがミーティングを更新しました</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="other">%1$d秒</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">テキストをクリップボードにコピーしました。</string>
+    <string name="title_enable_rich_links">送信済みリンクのプレビューを有効にする</string>
+    <string name="text_enable_rich_links">チャットで送信した特定のリンクのプレビューを生成します（利用可能な場合）。これらのプレビューの取得は、ゼロ知識暗号化によって保護されていないことに注意してください。</string>
+    <string name="button_always_rich_links">常に許可</string>
+    <string name="button_not_now_rich_links">今はやめます</string>
+    <string name="button_never_rich_links">絶対不可</string>
+    <string name="general_yes">はい</string>
+    <string name="general_no">いいえ</string>
+    <string name="settings_section_file_management">ファイル管理</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$sさんがグループチャットに参加しました</string>
+    <string name="notifications_file_request_added_files_and_folders">%1$sと%2$sを追加しました</string>
+    <string name="notifications_file_request_section">ファイルリクエスト</string>
+    <string name="notifications_link_activity_message">%1$s、%2$s</string>
+    <string name="notifications_link_activity_section">リンクの利用状況</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="other">ファイルを%d件追加しました</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="other">フォルダを%d件追加しました</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="other">ダウンロード%d件</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="other">閲覧%d回</item>
+    </plurals>
+    <string name="remove_account_dialog_title">アカウントを端末から削除</string>
+    <string name="remove_account_dialog_description">アカウントがこの端末から削除されるだけです。いつでも再度ログインできます。</string>
+    <string name="switch_account_free_limit_dialog_upgrade_button">今すぐアップグレード</string>
+    <string name="settings_section_more">詳細</string>
+    <string name="settings_section_about">会社概要</string>
+    <string name="settings_item_cookie_settings">クッキーの設定</string>
+    <string name="settings_section_advanced">高度設定</string>
+    <string name="switch_account_free_limit_dialog_title">アカウント切り替えリストに登録できる無料アカウントは1つだけです</string>
+    <string name="switch_account_free_limit_dialog_description">このアカウントを使用すると、他の無料アカウントは切り替えリストから削除されます。両方のアカウントを保持するには、このアカウントをProにアップグレードしてください。</string>
+    <string name="switch_account_free_limit_expired_dialog_title">Proプランの有効期限が切れています</string>
+    <string name="switch_account_free_limit_expired_dialog_description">Proプランの有効期限が切れました。現在、無料アカウントが2つあります。アカウント切り替えリストに登録できる無料アカウントは1つだけです。引き続きアカウントを切り替えるには、Proプランに更新していただくか、無料アカウントを1つリストから外してください。</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">ほかの無料アカウントをリストから外す</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">このアカウントからログアウト</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">%1$sからログアウトしますか？</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">ログアウトすると%1$sに戻り、現在のアカウントはアカウント切り替えリストから外されます。</string>
+    <string name="switch_account_free_limit_remove_dialog_title">%1$sをアカウント切り替えリストから外しますか？</string>
+    <string name="switch_account_free_limit_remove_dialog_description">このアカウントからログアウトし、アカウント切り替えリストから外します。再度ログインすれば、いつでもリストに追加できます。</string>
+    <string name="zip_browser_extract_all_failed_names_one">「%1$s」</string>
+    <string name="zip_browser_extract_all_failed_names_two">「%1$s」と「%2$s」</string>
+    <string name="zip_browser_extract_all_reason_damaged">%1$sは破損している可能性があります。</string>
+    <string name="zip_browser_extract_all_reason_not_saved">%1$sを保存できませんでした。</string>
+    <string name="zip_browser_extract_all_reason_other">%1$sを解凍できませんでした。</string>
+    <string name="zip_browser_extract_all_stopped_no_space">デバイスの空き容量が不足しているため、このZIPファイルを解凍できません。</string>
+    <string name="zip_browser_extract_all_stopped_upload">ファイルをクラウドドライブにアップロードできませんでした。もう一度お試しください。</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">このZIPファイルを読み取れませんでした。</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="other">%2$d件中%1$d件を端末に保存中</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="other">%2$d件中%1$d件をクラウドドライブに保存中</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="other">%1$d件を端末に保存しました</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="other">%1$d件をクラウドドライブにアップロード中です</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="other">%1$d件を解凍できませんでした</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="other">%2$d件中%1$d件を端末に保存しました。</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="other">%2$d件中%1$d件をクラウドドライブにアップロード中です。</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="other">「%1$s」「%2$s」ほか%3$d件</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="other">%1$sはパスワードで保護されています。</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="other">端末を安全に保つため、%1$sをスキップしました。</item>
+    </plurals>
+    <string name="settings_calls_system_call_integration_title">システムの通話コントロールを使用</string>
+    <string name="settings_calls_system_call_integration_body">ロック画面、Bluetoothデバイス、または車載システムからMEGAの通話を操作できます。変更は次回の通話から適用されます。</string>
+    <string name="zip_browser_extract_all_progress_title">「%1$s」を解凍しています</string>
+    <string name="zip_browser_extract_all_done_title">「%1$s」を解凍しました</string>
+    <string name="zip_browser_extract_all_stopped_title">「%1$s」を展開できませんでした</string>
+    <string name="settings_section_header_file_versions">ファイルバージョン</string>
+    <string name="settings_section_header_storage">ストレージ</string>
+    <string name="settings_section_header_account">アカウント</string>
+    <string name="settings_section_header_general">一般</string>
+    <string name="settings_section_header_support">サポート</string>
+    <string name="settings_section_header_sign_in">ログイン</string>
+    <string name="settings_section_header_recovery">アカウント復元</string>
+    <string name="settings_section_header_app_lock">アプリロック</string>
+    <string name="settings_section_header_cookies_and_ads">Cookieと広告</string>
+    <string name="settings_section_header_folder_view">フォルダ表示</string>
+    <string name="settings_section_header_unsupported_files">サポート対象外のファイル</string>
+    <string name="settings_section_header_downloads">ダウンロード</string>
+    <string name="settings_section_header_mobile_data">モバイルデータ通信</string>
+    <string name="settings_section_header_legal">法的情報</string>
+    <string name="settings_section_header_version">バージョン</string>
+    <string name="settings_section_header_theme">テーマ</string>
+    <string name="settings_section_header_home_and_navigation">ホームとナビゲーション</string>
 </resources>
