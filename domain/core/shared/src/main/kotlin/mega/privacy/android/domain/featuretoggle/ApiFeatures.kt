@@ -193,15 +193,6 @@ enum class ApiFeatures(
     ),
 
     /**
-     * Enables video editor
-     */
-    VideoEditor(
-        "vdedt",
-        "Enable video editor",
-        false,
-    ),
-
-    /**
      * Plays videos inline in the photo slideshow instead of skipping them
      */
     SlideshowVideoPlayback(

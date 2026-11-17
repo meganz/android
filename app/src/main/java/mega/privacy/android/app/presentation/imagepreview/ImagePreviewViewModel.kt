@@ -717,8 +717,6 @@ class ImagePreviewViewModel @Inject constructor(
         }.getOrDefault(false)
         val isSupportedVideo = runCatching {
             isEditableVideoUseCase(imageNode.type)
-        }.getOrDefault(false) && runCatching {
-            getFeatureFlagValueUseCase(ApiFeatures.VideoEditor)
         }.getOrDefault(false)
         val isNotInBackups = !isNodeInBackups(imageNode)
         return _state.value.isOnline && isValidSource && hasWritePermission && isNotInBackups &&

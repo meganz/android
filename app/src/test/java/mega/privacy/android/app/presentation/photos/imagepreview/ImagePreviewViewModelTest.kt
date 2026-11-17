@@ -1018,7 +1018,7 @@ class ImagePreviewViewModelTest {
         }
 
     @Test
-    internal fun `test that isPhotoEditorMenuVisible returns false when node type is video and VideoEditor flag is disabled`() =
+    internal fun `test that isPhotoEditorMenuVisible returns true when node type is a supported video`() =
         runTest {
             val imageNode = mock<ImageNode> {
                 on { type } doReturn VideoFileTypeInfo("video/mp4", "mp4", Duration.parse("10s"))
@@ -1027,48 +1027,12 @@ class ImagePreviewViewModelTest {
             whenever(getNodeAccessPermission(NodeId(123L))).thenReturn(AccessPermission.OWNER)
             whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
                 .thenReturn(ImagePreviewFetcherSource.TIMELINE)
-            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoEditor)).thenReturn(false)
-
-            val result = underTest.isPhotoEditorMenuVisible(imageNode)
-
-            assertThat(result).isFalse()
-        }
-
-    @Test
-    internal fun `test that isPhotoEditorMenuVisible returns true when node type is video and VideoEditor flag is enabled`() =
-        runTest {
-            val imageNode = mock<ImageNode> {
-                on { type } doReturn VideoFileTypeInfo("video/mp4", "mp4", Duration.parse("10s"))
-                on { id } doReturn NodeId(123L)
-            }
-            whenever(getNodeAccessPermission(NodeId(123L))).thenReturn(AccessPermission.OWNER)
-            whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
-                .thenReturn(ImagePreviewFetcherSource.TIMELINE)
-            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoEditor)).thenReturn(true)
             whenever(monitorConnectivityUseCase()) doReturn flowOf(true)
             initViewModel()
 
             val result = underTest.isPhotoEditorMenuVisible(imageNode)
 
             assertThat(result).isTrue()
-        }
-
-    @Test
-    internal fun `test that isPhotoEditorMenuVisible returns false when VideoEditor flag check throws`() =
-        runTest {
-            val imageNode = mock<ImageNode> {
-                on { type } doReturn VideoFileTypeInfo("video/mp4", "mp4", Duration.parse("10s"))
-                on { id } doReturn NodeId(123L)
-            }
-            whenever(getNodeAccessPermission(NodeId(123L))).thenReturn(AccessPermission.OWNER)
-            whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
-                .thenReturn(ImagePreviewFetcherSource.TIMELINE)
-            whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoEditor))
-                .thenThrow(RuntimeException("Feature flag error"))
-
-            val result = underTest.isPhotoEditorMenuVisible(imageNode)
-
-            assertThat(result).isFalse()
         }
 
     @ParameterizedTest
@@ -1094,7 +1058,6 @@ class ImagePreviewViewModelTest {
         whenever(getNodeAccessPermission(NodeId(123L))).thenReturn(AccessPermission.OWNER)
         whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
             .thenReturn(ImagePreviewFetcherSource.TIMELINE)
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.VideoEditor)).thenReturn(true)
 
         val result = underTest.isPhotoEditorMenuVisible(imageNode)
 
