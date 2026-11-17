@@ -84,22 +84,24 @@ class DefaultNotificationsRepositoryTest {
 
     @BeforeAll
     fun setUp() {
-        underTest = DefaultNotificationsRepository(
-            megaApiGateway = megaApiGateway,
-            megaApiFolderGateway = megaApiFolderGateway,
-            userAlertsMapper = userAlertsMapper,
-            eventMapper = eventMapper,
-            localStorageGateway = megaLocalStorageGateway,
-            fetchSchedOccurrencesByChatUseCase = fetchSchedOccurrencesByChatUseCase,
-            getScheduledMeetingUseCase = getScheduledMeetingUseCase,
-            callsPreferencesGateway = callsPreferencesGateway,
-            dispatcher = UnconfinedTestDispatcher(),
-            appEventGateway = appEventGateway,
-            notificationsGateway = notificationsGateway,
-            promoNotificationListMapper = promoNotificationListMapper,
-            integerListMapper = integerListMapper,
-        )
+        underTest = createRepository()
     }
+
+    private fun createRepository() = DefaultNotificationsRepository(
+        megaApiGateway = megaApiGateway,
+        megaApiFolderGateway = megaApiFolderGateway,
+        userAlertsMapper = userAlertsMapper,
+        eventMapper = eventMapper,
+        localStorageGateway = megaLocalStorageGateway,
+        fetchSchedOccurrencesByChatUseCase = fetchSchedOccurrencesByChatUseCase,
+        getScheduledMeetingUseCase = getScheduledMeetingUseCase,
+        callsPreferencesGateway = callsPreferencesGateway,
+        dispatcher = UnconfinedTestDispatcher(),
+        appEventGateway = appEventGateway,
+        notificationsGateway = notificationsGateway,
+        promoNotificationListMapper = promoNotificationListMapper,
+        integerListMapper = integerListMapper,
+    )
 
     @BeforeEach
     fun resetMocks() {
@@ -484,6 +486,31 @@ class DefaultNotificationsRepositoryTest {
             }
             whenever(megaApiGateway.copyMegaPushNotificationsSettings(settings)).thenReturn(settings)
         }
+
+        @Test
+        fun `test that the constructor does not create push notification settings`() {
+            createRepository()
+
+            verify(megaApiGateway, never()).createInstanceMegaPushNotificationSettings()
+        }
+
+        @Test
+        fun `test that isChatDndEnabled creates push notification settings once when first called`() =
+            runTest {
+                val chatId = 123L
+                val initialSettings = mock<MegaPushNotificationSettings> {
+                    on { isChatDndEnabled(chatId) }.thenReturn(true)
+                }
+                whenever(megaApiGateway.createInstanceMegaPushNotificationSettings())
+                    .thenReturn(initialSettings)
+                val repository = createRepository()
+
+                repository.isChatDndEnabled(chatId)
+                val result = repository.isChatDndEnabled(chatId)
+
+                assertThat(result).isTrue()
+                verify(megaApiGateway, times(1)).createInstanceMegaPushNotificationSettings()
+            }
 
         @Test
         fun `test that isChatDndEnabled returns correct value`() = runTest {

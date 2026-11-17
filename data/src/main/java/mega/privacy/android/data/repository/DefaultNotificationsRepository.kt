@@ -67,8 +67,12 @@ internal class DefaultNotificationsRepository @Inject constructor(
     private val integerListMapper: IntegerListMapper,
 ) : NotificationsRepository, LegacyNotificationRepository {
 
-    private val _pushNotificationSettings =
+    // Lazy because `createInstanceMegaPushNotificationSettings` loads the SDK native library.
+    // Hilt can create this repository on the main thread before the library has loaded, and
+    // the load then blocks the main thread and can cause an ANR.
+    private val _pushNotificationSettings by lazy {
         MutableStateFlow(megaApiGateway.createInstanceMegaPushNotificationSettings())
+    }
 
     override val pushNotificationSettings: MegaPushNotificationSettings
         get() = _pushNotificationSettings.value
