@@ -699,9 +699,33 @@ class ZipBrowserViewModelTest {
         }
 
     @Test
-    fun `test that saveSelection asks for a folder when the download setting cannot be read`() =
+    fun `test that saveSelection copies into the download location when the download setting cannot be read`() =
         runTest {
             shouldAskDownloadDestinationUseCase.stub {
+                onBlocking { invoke() } doAnswer { throw SecurityException("No persistable permission") }
+            }
+            whenever(getOrCreateDownloadLocationUseCase()).thenReturn(DESTINATION)
+            stubSaveBatch(flowOf(finished(listOf("a.txt"))))
+
+            underTest.saveSelection(listOf("a.txt"))
+
+            verify(saveZipEntriesToFolderUseCase)(
+                eq(ARCHIVE),
+                eq(listOf("a.txt")),
+                eq(UriPath(DESTINATION)),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
+        }
+
+    @Test
+    fun `test that saveSelection asks for a folder when neither the setting nor the download location can be read`() =
+        runTest {
+            shouldAskDownloadDestinationUseCase.stub {
+                onBlocking { invoke() } doAnswer { throw IOException("DataStore is not readable") }
+            }
+            getOrCreateDownloadLocationUseCase.stub {
                 onBlocking { invoke() } doAnswer { throw IOException("DataStore is not readable") }
             }
 

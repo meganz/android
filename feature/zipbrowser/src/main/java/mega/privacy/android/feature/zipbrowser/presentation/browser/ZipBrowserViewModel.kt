@@ -281,10 +281,14 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
     fun saveSelection(entryPaths: List<String>) {
         batchJob?.cancel()
         batchJob = viewModelScope.launch {
+            // `shouldAskDownloadDestinationUseCase` throws when the download location is the
+            // default file path, because a persistable URI permission cannot be taken on a file
+            // path. The download flow then uses the default download location, so the selection
+            // is saved there too.
             val shouldAsk = runCatching { shouldAskDownloadDestinationUseCase() }
                 .rethrowCancellation()
                 .onFailure { Timber.e(it, "Could not read the download destination setting") }
-                .getOrDefault(true)
+                .getOrDefault(false)
             val destination = if (shouldAsk) {
                 null
             } else {
