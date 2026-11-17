@@ -14,19 +14,13 @@ class ChatPdfViewerNavKeyMapper @Inject constructor() {
 
     /**
      * @param message The message with the PDF file.
-     * @param content The local file or the streaming link of the PDF file.
+     * @param content The local file or the streaming URI of the PDF file. Only a local file is
+     * passed to the nav key, because the viewer resolves a new streaming URI when it loads the PDF.
      */
     operator fun invoke(message: NodeAttachmentMessage, content: NodeContentUri): PdfViewerNavKey {
-        val (contentUri, isLocalContent, shouldStopHttpServer) = when (content) {
-            is NodeContentUri.LocalContentUri -> Triple(content.file.path, true, false)
-            is NodeContentUri.RemoteContentUri ->
-                Triple(content.url, false, content.shouldStopHttpSever)
-        }
         return PdfViewerNavKey(
             nodeHandle = message.fileNode.id.longValue,
-            contentUri = contentUri,
-            isLocalContent = isLocalContent,
-            shouldStopHttpServer = shouldStopHttpServer,
+            localOrExternalUri = (content as? NodeContentUri.LocalContentUri)?.file?.path,
             nodeSourceType = NodeSourceType.CHAT,
             mimeType = PdfFileTypeInfo.mimeType,
             chatId = message.chatId,

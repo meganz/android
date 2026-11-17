@@ -31,6 +31,7 @@ import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeChanges
+import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.NodeUpdate
@@ -46,6 +47,9 @@ import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCas
 import mega.privacy.android.domain.usecase.file.GetBoundedDataBytesFromUrlUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicNodeUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.node.GetFileLinkNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.GetFolderLinkNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
 import mega.privacy.android.domain.usecase.node.GetPublicNodeByIdUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
@@ -88,6 +92,7 @@ import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
+import java.io.File
 import java.net.URL
 import kotlin.math.abs
 
@@ -103,6 +108,8 @@ class PdfViewerViewModelTest {
         @JvmField
         @RegisterExtension
         val analyticsExtension = AnalyticsTestExtension()
+
+        private const val STREAMING_URL = "http://127.0.0.1:4443/abc/document.pdf"
     }
 
     private val testDispatcher: TestDispatcher get() = extension.testDispatcher
@@ -127,18 +134,19 @@ class PdfViewerViewModelTest {
     private val getOfflineFileInformationByIdUseCase =
         mock<GetOfflineFileInformationByIdUseCase>()
     private val offlineTypedNodeMapper = mock<OfflineTypedNodeMapper>()
+    private val getNodeContentUriUseCase = mock<GetNodeContentUriUseCase>()
+    private val getFileLinkNodeContentUriUseCase = mock<GetFileLinkNodeContentUriUseCase>()
+    private val getFolderLinkNodeContentUriUseCase = mock<GetFolderLinkNodeContentUriUseCase>()
     private val context = mock<Context>()
 
     private val defaultArgs = PdfViewerViewModel.Args(
         nodeHandle = 12345L,
-        contentUri = "https://example.com/test/document.pdf",
-        isLocalContent = false,
+        localOrExternalUri = "https://example.com/test/document.pdf",
         nodeSourceType = NodeSourceType.CLOUD_DRIVE,
         mimeType = "application/pdf",
         title = "Test Document.pdf",
         chatId = null,
         messageId = null,
-        shouldStopHttpServer = false,
     )
 
     @BeforeEach
@@ -160,6 +168,9 @@ class PdfViewerViewModelTest {
             getChatFileUseCase,
             getOfflineFileInformationByIdUseCase,
             offlineTypedNodeMapper,
+            getNodeContentUriUseCase,
+            getFileLinkNodeContentUriUseCase,
+            getFolderLinkNodeContentUriUseCase,
             context,
         )
 
@@ -207,6 +218,9 @@ class PdfViewerViewModelTest {
             getChatFileUseCase = getChatFileUseCase,
             getOfflineFileInformationByIdUseCase = getOfflineFileInformationByIdUseCase,
             offlineTypedNodeMapper = offlineTypedNodeMapper,
+            getNodeContentUriUseCase = getNodeContentUriUseCase,
+            getFileLinkNodeContentUriUseCase = getFileLinkNodeContentUriUseCase,
+            getFolderLinkNodeContentUriUseCase = getFolderLinkNodeContentUriUseCase,
         )
     }
 
@@ -631,8 +645,7 @@ class PdfViewerViewModelTest {
 
         underTest = initViewModel(
             args = defaultArgs.copy(
-                contentUri = "https://example.com/test.pdf",
-                isLocalContent = false,
+                localOrExternalUri = "https://example.com/test.pdf",
             )
         )
         advanceUntilIdle()
@@ -648,13 +661,174 @@ class PdfViewerViewModelTest {
     }
 
     @Test
+    fun `test that init loads the bytes from the streaming uri of the node when localOrExternalUri is null`() =
+        runTest {
+            val node = mock<TypedFileNode>()
+            wheneverBlocking { getNodeByIdUseCase(NodeId(12345L)) }.thenReturn(node)
+            wheneverBlocking { getNodeContentUriUseCase(node) }
+                .thenReturn(NodeContentUri.RemoteContentUri(STREAMING_URL, false))
+            whenever(getBoundedDataBytesFromUrlUseCase(any(), any())).thenReturn(ByteArray(1))
+
+            underTest = initViewModel(args = defaultArgs.copy(localOrExternalUri = null))
+            advanceUntilIdle()
+
+            verify(getBoundedDataBytesFromUrlUseCase).invoke(eq(URL(STREAMING_URL)), any())
+            underTest.state.test {
+                assertThat(awaitItem().source).isEqualTo(
+                    PdfViewerSource.CloudNode(
+                        nodeHandle = 12345L,
+                        contentUri = STREAMING_URL,
+                        isLocalContent = false,
+                        nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+                    )
+                )
+            }
+        }
+
+    @Test
+    fun `test that init uses the local file of the node when localOrExternalUri is null and the file is local`() =
+        runTest {
+            val node = mock<TypedFileNode>()
+            wheneverBlocking { getNodeByIdUseCase(NodeId(12345L)) }.thenReturn(node)
+            wheneverBlocking { getNodeContentUriUseCase(node) }
+                .thenReturn(NodeContentUri.LocalContentUri(File("/cache/document.pdf")))
+
+            Mockito.mockStatic(Uri::class.java).use {
+                whenever(Uri.fromFile(any())).thenReturn(mock<Uri>())
+                underTest = initViewModel(args = defaultArgs.copy(localOrExternalUri = null))
+                advanceUntilIdle()
+            }
+
+            verifyNoInteractions(getBoundedDataBytesFromUrlUseCase)
+            underTest.state.test {
+                assertThat(awaitItem().source).isEqualTo(
+                    PdfViewerSource.CloudNode(
+                        nodeHandle = 12345L,
+                        contentUri = "/cache/document.pdf",
+                        isLocalContent = true,
+                        nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+                    )
+                )
+            }
+        }
+
+    @Test
+    fun `test that retryLoad resolves a new streaming uri when localOrExternalUri is null`() =
+        runTest {
+            val node = mock<TypedFileNode>()
+            val newUrl = "http://127.0.0.1:4444/new/document.pdf"
+            wheneverBlocking { getNodeByIdUseCase(NodeId(12345L)) }.thenReturn(node)
+            wheneverBlocking { getNodeContentUriUseCase(node) }.thenReturn(
+                NodeContentUri.RemoteContentUri(STREAMING_URL, false),
+                NodeContentUri.RemoteContentUri(newUrl, false),
+            )
+            whenever(getBoundedDataBytesFromUrlUseCase(eq(URL(STREAMING_URL)), any()))
+                .thenThrow(RuntimeException("connection refused"))
+            whenever(getBoundedDataBytesFromUrlUseCase(eq(URL(newUrl)), any()))
+                .thenReturn(ByteArray(1))
+
+            underTest = initViewModel(args = defaultArgs.copy(localOrExternalUri = null))
+            advanceUntilIdle()
+            assertThat(underTest.state.value.error).isInstanceOf(PdfViewerError.StreamingError::class.java)
+
+            underTest.retryLoad()
+            advanceUntilIdle()
+
+            verify(getBoundedDataBytesFromUrlUseCase).invoke(eq(URL(newUrl)), any())
+            underTest.state.test {
+                val state = awaitItem()
+                assertThat(state.error).isNull()
+                assertThat(state.pdfBytes).isEqualTo(PdfBytes(ByteArray(1)))
+            }
+        }
+
+    @Test
+    fun `test that init shows a streaming error when the node of the content is not found`() =
+        runTest {
+            wheneverBlocking { getNodeByIdUseCase(NodeId(12345L)) }.thenReturn(null)
+
+            underTest = initViewModel(args = defaultArgs.copy(localOrExternalUri = null))
+            advanceUntilIdle()
+
+            underTest.state.test {
+                val state = awaitItem()
+                assertThat(state.isLoading).isFalse()
+                assertThat(state.error).isInstanceOf(PdfViewerError.StreamingError::class.java)
+            }
+            verifyNoInteractions(getNodeContentUriUseCase, getBoundedDataBytesFromUrlUseCase)
+        }
+
+    @Test
+    fun `test that init resolves the content of a chat file when the node is not in the account`() =
+        runTest {
+            val chatFile = mock<ChatDefaultFile>()
+            wheneverBlocking { getNodeByIdUseCase(NodeId(12345L)) }.thenReturn(null)
+            wheneverBlocking { getChatFileUseCase(111L, 222L) }.thenReturn(chatFile)
+            wheneverBlocking { getNodeContentUriUseCase(chatFile) }
+                .thenReturn(NodeContentUri.RemoteContentUri(STREAMING_URL, false))
+            whenever(getBoundedDataBytesFromUrlUseCase(any(), any())).thenReturn(ByteArray(1))
+
+            underTest = initViewModel(
+                args = defaultArgs.copy(
+                    localOrExternalUri = null,
+                    nodeSourceType = NodeSourceType.CHAT,
+                    chatId = 111L,
+                    messageId = 222L,
+                )
+            )
+            advanceUntilIdle()
+
+            verify(getBoundedDataBytesFromUrlUseCase).invoke(eq(URL(STREAMING_URL)), any())
+        }
+
+    @Test
+    fun `test that init resolves the content of a file link from its public link url`() = runTest {
+        val publicLinkUrl = "https://mega.nz/file/abc#key"
+        wheneverBlocking { getFileLinkNodeContentUriUseCase(publicLinkUrl) }
+            .thenReturn(NodeContentUri.RemoteContentUri(STREAMING_URL, false))
+        whenever(getBoundedDataBytesFromUrlUseCase(any(), any())).thenReturn(ByteArray(1))
+
+        underTest = initViewModel(
+            args = defaultArgs.copy(
+                localOrExternalUri = null,
+                nodeSourceType = NodeSourceType.FILE_LINK,
+                publicLinkUrl = publicLinkUrl,
+            )
+        )
+        advanceUntilIdle()
+
+        verify(getBoundedDataBytesFromUrlUseCase).invoke(eq(URL(STREAMING_URL)), any())
+        verifyNoInteractions(getNodeContentUriUseCase)
+    }
+
+    @Test
+    fun `test that init resolves the content of a folder link file through the folder link`() =
+        runTest {
+            val node = mock<TypedFileNode>()
+            wheneverBlocking { getPublicNodeByIdUseCase(NodeId(12345L)) }.thenReturn(node)
+            wheneverBlocking { getFolderLinkNodeContentUriUseCase(node) }
+                .thenReturn(NodeContentUri.RemoteContentUri(STREAMING_URL, false))
+            whenever(getBoundedDataBytesFromUrlUseCase(any(), any())).thenReturn(ByteArray(1))
+
+            underTest = initViewModel(
+                args = defaultArgs.copy(
+                    localOrExternalUri = null,
+                    nodeSourceType = NodeSourceType.FOLDER_LINK,
+                )
+            )
+            advanceUntilIdle()
+
+            verify(getBoundedDataBytesFromUrlUseCase).invoke(eq(URL(STREAMING_URL)), any())
+            verifyNoInteractions(getNodeContentUriUseCase)
+        }
+
+    @Test
     fun `test that retryLoad does not trigger loadPdfBytes for local content`() = runTest {
         Mockito.mockStatic(Uri::class.java).use { _ ->
             whenever(Uri.parse(any())).thenReturn(mock<Uri>())
             underTest = initViewModel(
                 args = defaultArgs.copy(
-                    contentUri = "file:///sdcard/test.pdf",
-                    isLocalContent = true,
+                    localOrExternalUri = "file:///sdcard/test.pdf",
                 )
             )
             advanceUntilIdle()
@@ -1008,8 +1182,7 @@ class PdfViewerViewModelTest {
             val offlineArgs = defaultArgs.copy(
                 nodeHandle = 12345L,
                 nodeSourceType = NodeSourceType.OFFLINE,
-                contentUri = "/offline/test.pdf",
-                isLocalContent = true,
+                localOrExternalUri = "/offline/test.pdf",
             )
             underTest = initViewModel(args = offlineArgs)
             advanceUntilIdle()
@@ -1045,8 +1218,7 @@ class PdfViewerViewModelTest {
             val offlineArgs = defaultArgs.copy(
                 nodeHandle = 12345L,
                 nodeSourceType = NodeSourceType.OFFLINE,
-                contentUri = "/offline/test.pdf",
-                isLocalContent = true,
+                localOrExternalUri = "/offline/test.pdf",
             )
             underTest = initViewModel(args = offlineArgs)
             advanceUntilIdle()
@@ -1086,8 +1258,7 @@ class PdfViewerViewModelTest {
         val offlineArgs = defaultArgs.copy(
             nodeHandle = 12345L,
             nodeSourceType = NodeSourceType.OFFLINE,
-            contentUri = "/offline/test.pdf",
-            isLocalContent = true,
+            localOrExternalUri = "/offline/test.pdf",
         )
         underTest = initViewModel(args = offlineArgs)
         advanceUntilIdle()
@@ -1218,27 +1389,23 @@ class PdfViewerViewModelTest {
 
     private val externalFileArgs = PdfViewerViewModel.Args(
         nodeHandle = -1L,
-        contentUri = "content://authority/external.pdf",
-        isLocalContent = true,
+        localOrExternalUri = "content://authority/external.pdf",
         nodeSourceType = NodeSourceType.CLOUD_DRIVE,
         mimeType = "application/pdf",
         title = "external.pdf",
         chatId = null,
         messageId = null,
-        shouldStopHttpServer = false,
         isExternalFile = true,
     )
 
     private val zipFileArgs = PdfViewerViewModel.Args(
         nodeHandle = -1L,
-        contentUri = "content://authority/inside_zip.pdf",
-        isLocalContent = true,
+        localOrExternalUri = "content://authority/inside_zip.pdf",
         nodeSourceType = NodeSourceType.CLOUD_DRIVE,
         mimeType = "application/pdf",
         title = "inside_zip.pdf",
         chatId = null,
         messageId = null,
-        shouldStopHttpServer = false,
         isFromZip = true,
     )
 
@@ -1251,7 +1418,7 @@ class PdfViewerViewModelTest {
             val state = awaitItem()
             assertThat(state.isFromZip).isTrue()
             assertThat(state.source)
-                .isEqualTo(PdfViewerSource.ZipFile(contentUri = zipFileArgs.contentUri))
+                .isEqualTo(PdfViewerSource.ZipFile(contentUri = "content://authority/inside_zip.pdf"))
         }
     }
 

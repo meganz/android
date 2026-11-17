@@ -9,8 +9,6 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import java.io.File
@@ -36,9 +34,7 @@ class ChatPdfViewerNavKeyMapperTest {
         assertThat(underTest(message, content)).isEqualTo(
             PdfViewerNavKey(
                 nodeHandle = NODE_HANDLE,
-                contentUri = "/cache/document.pdf",
-                isLocalContent = true,
-                shouldStopHttpServer = false,
+                localOrExternalUri = "/cache/document.pdf",
                 nodeSourceType = NodeSourceType.CHAT,
                 mimeType = PdfFileTypeInfo.mimeType,
                 chatId = CHAT_ID,
@@ -48,16 +44,13 @@ class ChatPdfViewerNavKeyMapperTest {
         )
     }
 
-    @ParameterizedTest(name = "should stop the server {0}")
-    @ValueSource(booleans = [true, false])
-    fun `test that invoke streams the file when the content is remote`(shouldStop: Boolean) {
-        val content = NodeContentUri.RemoteContentUri("http://127.0.0.1/file", shouldStop)
+    @Test
+    fun `test that invoke leaves localOrExternalUri null when the content is remote`() {
+        val content = NodeContentUri.RemoteContentUri("http://127.0.0.1/file", true)
 
         val actual = underTest(message, content)
 
-        assertThat(actual.contentUri).isEqualTo("http://127.0.0.1/file")
-        assertThat(actual.isLocalContent).isFalse()
-        assertThat(actual.shouldStopHttpServer).isEqualTo(shouldStop)
+        assertThat(actual.localOrExternalUri).isNull()
         assertThat(actual.nodeSourceType).isEqualTo(NodeSourceType.CHAT)
     }
 

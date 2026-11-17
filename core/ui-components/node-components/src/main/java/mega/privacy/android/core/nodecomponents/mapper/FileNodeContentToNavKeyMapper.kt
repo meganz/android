@@ -63,19 +63,9 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
 
         return when (content) {
             is FileNodeContent.Pdf -> {
-                val (contentUri, isLocal, shouldStop) = when (val uri = content.uri) {
-                    is NodeContentUri.LocalContentUri -> Triple(uri.file.path, true, false)
-                    is NodeContentUri.RemoteContentUri -> Triple(
-                        uri.url,
-                        false,
-                        uri.shouldStopHttpSever
-                    )
-                }
                 PdfViewerNavKey(
                     nodeHandle = fileNode.id.longValue,
-                    contentUri = contentUri,
-                    isLocalContent = isLocal,
-                    shouldStopHttpServer = shouldStop,
+                    localOrExternalUri = (content.uri as? NodeContentUri.LocalContentUri)?.file?.path,
                     nodeSourceType = nodeSourceData.nodeSourceType,
                     mimeType = fileNode.type.mimeType,
                     title = fileNode.name,

@@ -11,9 +11,11 @@ import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
  * Navigation key for the modern Compose PDF Viewer screen.
  *
  * @param nodeHandle The handle of the node to display. Use -1L for external files (no MEGA node).
- * @param contentUri The content URI string for the PDF (local file path or remote URL)
- * @param isLocalContent True if content is local, false if remote streaming
- * @param shouldStopHttpServer True if HTTP server should be stopped when done (for remote content)
+ * @param localOrExternalUri The content to open without a node lookup: a local file path, a
+ *  content URI from another app or from a zip file, or an http(s) link from another app.
+ *  It must never be a MEGA streaming URI, because that URI is valid only while the local HTTP
+ *  server of the process that made it runs. Null when the viewer must resolve the content from
+ *  the node.
  * @param nodeSourceType The source type of the node (cloud drive, chat, folder link, etc.)
  * @param mimeType The MIME type of the file
  * @param chatId The chat ID if opening from chat (optional)
@@ -29,9 +31,7 @@ import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 @TypeParceler<NodeSourceType, NodeSourceTypeParceler>()
 data class PdfViewerNavKey(
     val nodeHandle: Long = -1L,
-    val contentUri: String,
-    val isLocalContent: Boolean = false,
-    val shouldStopHttpServer: Boolean = false,
+    val localOrExternalUri: String? = null,
     val nodeSourceType: NodeSourceType = NodeSourceType.CLOUD_DRIVE,
     val mimeType: String = "application/pdf",
     val chatId: Long? = null,
@@ -43,7 +43,7 @@ data class PdfViewerNavKey(
 ) : NoSessionNavKey.Optional, Parcelable {
 
     override fun toString() = "PdfViewerNavKey(nodeHandle=$nodeHandle, " +
-            "isLocalContent=$isLocalContent, shouldStopHttpServer=$shouldStopHttpServer, " +
+            "hasLocalOrExternalUri=${localOrExternalUri != null}, " +
             "nodeSourceType=$nodeSourceType, mimeType=$mimeType, chatId=$chatId, " +
             "messageId=$messageId, isExternalFile=$isExternalFile, " +
             "hasPublicLink=${publicLinkUrl != null})"

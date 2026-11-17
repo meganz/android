@@ -21,8 +21,7 @@ internal class PdfExternalContentHandler @Inject constructor(
             ?.let { if (it.endsWith(PDF_EXTENSION)) it else "$it$PDF_EXTENSION" }
         return listOf(
             PdfViewerNavKey(
-                contentUri = uri.toString(),
-                isLocalContent = uri.scheme != "http" && uri.scheme != "https",
+                localOrExternalUri = uri.toString(),
                 isExternalFile = true,
                 title = title,
             )

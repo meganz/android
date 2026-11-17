@@ -1629,9 +1629,7 @@ internal class ChatViewModelTest {
                 assertThat(navKey).isEqualTo(
                     PdfViewerNavKey(
                         nodeHandle = 123L,
-                        contentUri = "/local/path/document.pdf",
-                        isLocalContent = true,
-                        shouldStopHttpServer = false,
+                        localOrExternalUri = "/local/path/document.pdf",
                         nodeSourceType = NodeSourceType.CHAT,
                         mimeType = PdfFileTypeInfo.mimeType,
                         chatId = 10L,
@@ -1643,7 +1641,7 @@ internal class ChatViewModelTest {
         }
 
     @Test
-    fun `test that onOpenPdfMessage triggers PdfViewerNavKey with remote content`() =
+    fun `test that onOpenPdfMessage triggers PdfViewerNavKey with a null localOrExternalUri for remote content`() =
         runTest {
             val message = stubNodeAttachmentMessage()
             val content = NodeContentUri.RemoteContentUri(
@@ -1657,9 +1655,7 @@ internal class ChatViewModelTest {
             underTest.state.test {
                 val navKey = (awaitItem().navigationEvent as StateEventWithContentTriggered)
                     .content as PdfViewerNavKey
-                assertThat(navKey.contentUri).isEqualTo("https://mega.nz/document.pdf")
-                assertThat(navKey.isLocalContent).isFalse()
-                assertThat(navKey.shouldStopHttpServer).isTrue()
+                assertThat(navKey.localOrExternalUri).isNull()
             }
         }
 

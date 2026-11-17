@@ -83,7 +83,7 @@ class NavKeyToStringTest {
             root = ChatListNavKey(),
             destinations = listOf(DeepLinksDialogNavKey(deepLink = SENSITIVE)),
         ),
-        PdfViewerNavKey(contentUri = SENSITIVE, title = SENSITIVE, publicLinkUrl = SENSITIVE),
+        PdfViewerNavKey(localOrExternalUri = SENSITIVE, title = SENSITIVE, publicLinkUrl = SENSITIVE),
         LegacyMeetingNavKey(
             chatId = 1L,
             meetingInfo = MeetingNavKeyInfo.JoinAsGuest(meetingName = SENSITIVE, link = SENSITIVE),

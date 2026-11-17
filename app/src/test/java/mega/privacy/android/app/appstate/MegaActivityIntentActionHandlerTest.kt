@@ -75,8 +75,7 @@ class MegaActivityIntentActionHandlerTest {
     private val folderShortcutManager = mock<FolderShortcutManager>()
 
     private val pdfNavKey = PdfViewerNavKey(
-        contentUri = "content://x/1",
-        isLocalContent = true,
+        localOrExternalUri = "content://x/1",
         isExternalFile = true,
         title = "file.pdf",
     )

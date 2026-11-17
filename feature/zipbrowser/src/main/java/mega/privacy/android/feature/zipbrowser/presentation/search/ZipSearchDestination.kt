@@ -139,8 +139,7 @@ fun EntryProviderScope<NavKey>.zipSearchScreen(
             onOpenPdf = { contentUri, title ->
                 navigationHandler.navigate(
                     PdfViewerNavKey(
-                        contentUri = contentUri,
-                        isLocalContent = true,
+                        localOrExternalUri = contentUri,
                         isFromZip = true,
                         title = title,
                     )

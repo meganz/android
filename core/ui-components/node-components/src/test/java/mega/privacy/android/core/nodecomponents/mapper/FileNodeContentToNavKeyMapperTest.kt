@@ -49,7 +49,7 @@ class FileNodeContentToNavKeyMapperTest {
     }
 
     @Test
-    fun `test that Pdf content maps to PdfViewerNavKey with RemoteContentUri`() {
+    fun `test that Pdf content maps to PdfViewerNavKey with a null localOrExternalUri for RemoteContentUri`() {
         val nodeHandle = 456L
         val contentUrl = "http://example.com/remote.pdf"
         val shouldStopServer = true
@@ -72,9 +72,7 @@ class FileNodeContentToNavKeyMapperTest {
 
         val expected = PdfViewerNavKey(
             nodeHandle = nodeHandle,
-            contentUri = contentUrl,
-            isLocalContent = false,
-            shouldStopHttpServer = shouldStopServer,
+            localOrExternalUri = null,
             nodeSourceType = NodeSourceType.CLOUD_DRIVE,
             mimeType = "application/pdf",
             title = "remote.pdf",
@@ -105,9 +103,7 @@ class FileNodeContentToNavKeyMapperTest {
 
         val expected = PdfViewerNavKey(
             nodeHandle = nodeHandle,
-            contentUri = localFile.path,
-            isLocalContent = true,
-            shouldStopHttpServer = false,
+            localOrExternalUri = localFile.path,
             nodeSourceType = NodeSourceType.CLOUD_DRIVE,
             mimeType = "application/pdf",
             title = "local.pdf",
@@ -138,9 +134,7 @@ class FileNodeContentToNavKeyMapperTest {
 
         val expected = PdfViewerNavKey(
             nodeHandle = nodeHandle,
-            contentUri = localFile.path,
-            isLocalContent = true,
-            shouldStopHttpServer = false,
+            localOrExternalUri = localFile.path,
             nodeSourceType = NodeSourceType.FOLDER_LINK,
             mimeType = "application/pdf",
             title = "folder-link.pdf",
@@ -172,9 +166,7 @@ class FileNodeContentToNavKeyMapperTest {
 
         val expected = PdfViewerNavKey(
             nodeHandle = nodeHandle,
-            contentUri = localFile.path,
-            isLocalContent = true,
-            shouldStopHttpServer = false,
+            localOrExternalUri = localFile.path,
             nodeSourceType = NodeSourceType.FILE_LINK,
             mimeType = "application/pdf",
             title = "file-link.pdf",

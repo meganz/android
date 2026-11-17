@@ -44,8 +44,10 @@ import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.mapper.OfflineTypedNodeMapper
 import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
 import mega.privacy.android.domain.entity.node.NodeChanges
+import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.domain.entity.pdf.LastPageViewedInPdf
@@ -59,6 +61,9 @@ import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCas
 import mega.privacy.android.domain.usecase.file.GetBoundedDataBytesFromUrlUseCase
 import mega.privacy.android.domain.usecase.filelink.GetPublicNodeUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.node.GetFileLinkNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.GetFolderLinkNodeContentUriUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
 import mega.privacy.android.domain.usecase.node.GetPublicNodeByIdUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
@@ -120,6 +125,9 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     private val getChatFileUseCase: GetChatFileUseCase,
     private val getOfflineFileInformationByIdUseCase: GetOfflineFileInformationByIdUseCase,
     private val offlineTypedNodeMapper: OfflineTypedNodeMapper,
+    private val getNodeContentUriUseCase: GetNodeContentUriUseCase,
+    private val getFileLinkNodeContentUriUseCase: GetFileLinkNodeContentUriUseCase,
+    private val getFolderLinkNodeContentUriUseCase: GetFolderLinkNodeContentUriUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PdfViewerState())
@@ -242,7 +250,6 @@ internal class PdfViewerViewModel @AssistedInject constructor(
                 isOffline = args.nodeSourceType == NodeSourceType.OFFLINE,
                 isExternalFile = args.isExternalFile,
                 isFromZip = args.isFromZip,
-                source = createSourceFromArgs(),
             )
         }
 
@@ -254,16 +261,75 @@ internal class PdfViewerViewModel @AssistedInject constructor(
             loadLastViewedPage()
         }
 
-        // For remote http/https URLs, fetch bytes before rendering (and searching).
-        if (!args.isLocalContent &&
-            (args.contentUri.startsWith("http://") || args.contentUri.startsWith("https://"))
-        ) {
-            loadPdfBytes(args.contentUri)
-        } else {
-            // Local content — initialise search engine immediately from source URI.
-            initSearchEngineFromSource()
+        val uri = args.localOrExternalUri
+        when {
+            uri == null -> loadNodeContent()
+            uri.isHttpUrl() -> {
+                _state.update { it.copy(source = createSource(uri, isLocalContent = false)) }
+                loadPdfBytes(uri)
+            }
+
+            else -> {
+                _state.update { it.copy(source = createSource(uri, isLocalContent = true)) }
+                initSearchEngineFromSource()
+            }
         }
     }
+
+    /**
+     * Resolves the content of the node on every load, because a streaming URI is valid only while
+     * the local HTTP server of the process that made it runs. After the process is restored, the
+     * old URI fails and a new one must be made.
+     */
+    private fun loadNodeContent() {
+        _state.update { it.copy(source = null, pdfBytes = null) }
+        viewModelScope.launch {
+            runCatching { getNodeContentUri() }
+                .onSuccess { content ->
+                    when (content) {
+                        is NodeContentUri.LocalContentUri -> {
+                            val source = createSource(content.file.path, isLocalContent = true)
+                            _state.update { it.copy(source = source) }
+                            initSearchEngineFromSource()
+                        }
+
+                        is NodeContentUri.RemoteContentUri -> {
+                            val source = createSource(content.url, isLocalContent = false)
+                            _state.update { it.copy(source = source) }
+                            loadPdfBytes(content.url)
+                        }
+                    }
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Timber.e(error, "Failed to resolve the PDF content of the node")
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            error = PdfViewerError.StreamingError(error.message),
+                        )
+                    }
+                }
+        }
+    }
+
+    private suspend fun getNodeContentUri(): NodeContentUri = when (args.nodeSourceType) {
+        NodeSourceType.FILE_LINK -> getFileLinkNodeContentUriUseCase(
+            args.publicLinkUrl ?: throw IllegalStateException("The file link URL is missing")
+        )
+
+        NodeSourceType.FOLDER_LINK -> getFolderLinkNodeContentUriUseCase(
+            getPublicNodeByIdUseCase(NodeId(args.nodeHandle)) as? TypedFileNode
+                ?: throw IllegalStateException("The folder link file is not found")
+        )
+
+        else -> getNodeContentUriUseCase(
+            (getNodeByIdUseCase(NodeId(args.nodeHandle)) ?: loadChatFallbackNode())
+                as? TypedFileNode
+                ?: throw IllegalStateException("The PDF node is not found")
+        )
+    }
+
+    private fun String.isHttpUrl() = startsWith("http://") || startsWith("https://")
 
     private fun loadPdfBytes(url: String) {
         viewModelScope.launch {
@@ -599,10 +665,10 @@ internal class PdfViewerViewModel @AssistedInject constructor(
     fun retryLoad() {
         cancelTextSelectionWork()
         _state.update { it.copy(isLoading = true, error = null, textSelection = null) }
-        if (!args.isLocalContent &&
-            (args.contentUri.startsWith("http://") || args.contentUri.startsWith("https://"))
-        ) {
-            loadPdfBytes(args.contentUri)
+        val uri = args.localOrExternalUri
+        when {
+            uri == null -> loadNodeContent()
+            uri.isHttpUrl() -> loadPdfBytes(uri)
         }
     }
 
@@ -1148,10 +1214,7 @@ internal class PdfViewerViewModel @AssistedInject constructor(
         }
     }
 
-    private fun createSourceFromArgs(): PdfViewerSource {
-        val contentUri = args.contentUri
-        val isLocal = args.isLocalContent
-
+    private fun createSource(contentUri: String, isLocalContent: Boolean): PdfViewerSource {
         if (args.isExternalFile) {
             return PdfViewerSource.ExternalFile(
                 contentUri = contentUri,
@@ -1176,7 +1239,7 @@ internal class PdfViewerViewModel @AssistedInject constructor(
                 messageId = args.messageId ?: -1L,
                 nodeHandle = args.nodeHandle,
                 contentUri = contentUri,
-                isLocalContent = isLocal,
+                isLocalContent = isLocalContent,
             )
         }
 
@@ -1184,14 +1247,14 @@ internal class PdfViewerViewModel @AssistedInject constructor(
             NodeSourceType.FOLDER_LINK -> PdfViewerSource.FolderLink(
                 nodeHandle = args.nodeHandle,
                 contentUri = contentUri,
-                isLocalContent = isLocal,
+                isLocalContent = isLocalContent,
             )
 
             NodeSourceType.FILE_LINK -> PdfViewerSource.FileLink(
                 serializedNode = "",
                 url = null,
                 contentUri = contentUri,
-                isLocalContent = isLocal,
+                isLocalContent = isLocalContent,
             )
 
             NodeSourceType.RUBBISH_BIN,
@@ -1201,14 +1264,14 @@ internal class PdfViewerViewModel @AssistedInject constructor(
                 -> PdfViewerSource.CloudNode(
                 nodeHandle = args.nodeHandle,
                 contentUri = contentUri,
-                isLocalContent = isLocal,
+                isLocalContent = isLocalContent,
                 nodeSourceType = args.nodeSourceType,
             )
 
             else -> PdfViewerSource.CloudNode(
                 nodeHandle = args.nodeHandle,
                 contentUri = contentUri,
-                isLocalContent = isLocal,
+                isLocalContent = isLocalContent,
                 nodeSourceType = NodeSourceType.CLOUD_DRIVE,
             )
         }
@@ -1339,28 +1402,26 @@ internal class PdfViewerViewModel @AssistedInject constructor(
      *
      * @param nodeHandle The handle of the node to display. -1L for sources without a MEGA node
      * (external and zip files).
-     * @param contentUri The content URI string for the PDF (local file path or remote URL)
-     * @param isLocalContent True if content is local, false if remote streaming
+     * @param localOrExternalUri The URI of content that is not resolved from a MEGA node: a local
+     * file path, a content URI, or an http(s) link from another app. Null when the content is
+     * resolved from the node.
      * @param nodeSourceType The source type of the node (use FOLDER_LINK/FILE_LINK for links)
      * @param mimeType The MIME type of the file
      * @param title Optional title to display in the toolbar
      * @param chatId The chat ID if opening from chat (optional)
      * @param messageId The message ID if opening from chat (optional)
-     * @param shouldStopHttpServer True if HTTP server should be stopped when done
      * @param isExternalFile True if the PDF was opened from an external app intent (no MEGA node)
      * @param isFromZip True if the PDF was opened from a zip file (no MEGA node)
      * @param publicLinkUrl The public file-link URL when opened from a file link
      */
     data class Args(
         val nodeHandle: Long,
-        val contentUri: String,
-        val isLocalContent: Boolean,
+        val localOrExternalUri: String?,
         val nodeSourceType: NodeSourceType,
         val mimeType: String,
         val title: String?,
         val chatId: Long?,
         val messageId: Long?,
-        val shouldStopHttpServer: Boolean,
         val isExternalFile: Boolean = false,
         val isFromZip: Boolean = false,
         val publicLinkUrl: String? = null,

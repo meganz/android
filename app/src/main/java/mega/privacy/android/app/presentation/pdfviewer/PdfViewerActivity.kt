@@ -30,7 +30,6 @@ import mega.privacy.android.core.nodecomponents.mapper.ViewTypeToNodeSourceTypeM
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
-import mega.privacy.android.navigation.ExtraConstant
 import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.dialog.AppDialogDestinations
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
@@ -73,6 +72,9 @@ class PdfViewerActivity : AppCompatActivity() {
             finish()
             return
         }
+        // A restored activity can start before the root node exists, because the process was
+        // killed. A new activity is opened from a screen that already has the session.
+        val isSessionRequired = savedInstanceState != null && startKey.isSessionRequired()
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
@@ -80,11 +82,11 @@ class PdfViewerActivity : AppCompatActivity() {
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.System)
             LegacyActivityScaffold(
                 container = { content ->
-                    // File and folder links open without a session, so the shell must not require one.
                     MegaAppContainer(
                         themeMode = themeMode,
-                        isSessionRequired = false,
-                        finishOnSessionRefresh = false,
+                        isSessionRequired = isSessionRequired,
+                        // The parked intent opens the PDF again after the session is reloaded.
+                        finishOnSessionRefresh = true,
                         content = content,
                     )
                 },
@@ -111,20 +113,21 @@ class PdfViewerActivity : AppCompatActivity() {
             legacyPdfNodeSourceType(adapterType, viewTypeToNodeSourceTypeMapper)
         }
         val isFromChat = nodeSourceType == NodeSourceType.CHAT
-        val contentUri = if (nodeSourceType == NodeSourceType.OFFLINE) {
+        val nodeHandle = getLongExtra(INTENT_EXTRA_KEY_HANDLE, INVALID_HANDLE)
+        val isExternalFile = !getBooleanExtra(INTENT_EXTRA_KEY_INSIDE, false)
+        val localOrExternalUri = when {
             // The Compose viewer resolves an offline file from its filesystem path.
-            getStringExtra(INTENT_EXTRA_KEY_PATH) ?: uri.path ?: uri.toString()
-        } else {
-            uri.toString()
+            nodeSourceType == NodeSourceType.OFFLINE ->
+                getStringExtra(INTENT_EXTRA_KEY_PATH) ?: uri.path ?: uri.toString()
+
+            // Pass null so that the viewer resolves a new streaming URI from the node, because `uri`
+            // is valid only while the local HTTP server of this process runs.
+            uri.isHttpScheme() && !isExternalFile && nodeHandle != INVALID_HANDLE -> null
+            else -> uri.toString()
         }
         return PdfViewerNavKey(
-            nodeHandle = getLongExtra(INTENT_EXTRA_KEY_HANDLE, INVALID_HANDLE),
-            contentUri = contentUri,
-            isLocalContent = !uri.isHttpScheme(),
-            shouldStopHttpServer = getBooleanExtra(
-                ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER,
-                false,
-            ),
+            nodeHandle = nodeHandle,
+            localOrExternalUri = localOrExternalUri,
             nodeSourceType = nodeSourceType,
             mimeType = type ?: DEFAULT_MIME_TYPE,
             chatId = getLongExtra(INTENT_EXTRA_KEY_CHAT_ID, INVALID_HANDLE)
@@ -132,11 +135,23 @@ class PdfViewerActivity : AppCompatActivity() {
             messageId = getLongExtra(INTENT_EXTRA_KEY_MSG_ID, INVALID_HANDLE)
                 .takeIf { isFromChat && it != INVALID_HANDLE },
             title = getStringExtra(INTENT_EXTRA_KEY_FILE_NAME),
-            isExternalFile = !getBooleanExtra(INTENT_EXTRA_KEY_INSIDE, false),
+            isExternalFile = isExternalFile,
             isFromZip = adapterType == ZIP_ADAPTER,
             publicLinkUrl = getStringExtra(URL_FILE_LINK),
         )
     }
+
+    /**
+     * Returns true when the PDF is a node of the account. Such a node can be resolved only after
+     * the root node exists, which is not the case right after the process is restored. Links,
+     * offline files, zip entries and external files open without a session.
+     */
+    private fun PdfViewerNavKey.isSessionRequired(): Boolean =
+        !isExternalFile && !isFromZip && nodeSourceType !in setOf(
+            NodeSourceType.FILE_LINK,
+            NodeSourceType.FOLDER_LINK,
+            NodeSourceType.OFFLINE,
+        )
 
     companion object {
         private const val DEFAULT_MIME_TYPE = "application/pdf"

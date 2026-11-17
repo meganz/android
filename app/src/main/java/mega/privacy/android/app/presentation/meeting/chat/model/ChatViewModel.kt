@@ -1718,19 +1718,9 @@ class ChatViewModel @Inject constructor(
      * @param content the resolved [NodeContentUri] of the PDF.
      */
     fun onOpenPdfMessage(message: NodeAttachmentMessage, content: NodeContentUri) {
-        val (contentUri, isLocal, shouldStop) = when (content) {
-            is NodeContentUri.LocalContentUri -> Triple(content.file.path, true, false)
-            is NodeContentUri.RemoteContentUri -> Triple(
-                content.url,
-                false,
-                content.shouldStopHttpSever
-            )
-        }
         val navKey = PdfViewerNavKey(
             nodeHandle = message.fileNode.id.longValue,
-            contentUri = contentUri,
-            isLocalContent = isLocal,
-            shouldStopHttpServer = shouldStop,
+            localOrExternalUri = (content as? NodeContentUri.LocalContentUri)?.file?.path,
             nodeSourceType = NodeSourceType.CHAT,
             mimeType = PdfFileTypeInfo.mimeType,
             chatId = message.chatId,

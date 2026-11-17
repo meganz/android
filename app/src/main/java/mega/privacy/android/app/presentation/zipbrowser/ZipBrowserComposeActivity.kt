@@ -264,8 +264,7 @@ class ZipBrowserComposeActivity : PasscodeActivity() {
      * @param file file
      */
     private fun composePdfViewerNavKey(file: File) = PdfViewerNavKey(
-        contentUri = zipFileProviderUri(file).toString(),
-        isLocalContent = true,
+        localOrExternalUri = zipFileProviderUri(file).toString(),
         isFromZip = true,
         title = file.name,
     )

@@ -439,7 +439,7 @@ class CloudDriveDeepLinkHandlerTest {
         )
         val previewNavKey = PdfViewerNavKey(
             nodeHandle = nodeId.longValue,
-            contentUri = "http://example.com/file.pdf",
+            localOrExternalUri = "http://example.com/file.pdf",
         )
         val nodeLocation = NodeLocation(
             node = fileNode,
@@ -650,7 +650,7 @@ class CloudDriveDeepLinkHandlerTest {
         whenever(getNodeLocationUseCase(fileNode)) doReturn nodeLocation
         val previewNavKey = PdfViewerNavKey(
             nodeHandle = nodeId.longValue,
-            contentUri = "http://example.com/file.pdf",
+            localOrExternalUri = "http://example.com/file.pdf",
         )
         whenever(
             fileNodeContentToNavKeyMapper(
@@ -775,7 +775,7 @@ class CloudDriveDeepLinkHandlerTest {
         whenever(getNodeLocationUseCase(fileNode)) doReturn nodeLocation
         val previewNavKey = PdfViewerNavKey(
             nodeHandle = nodeId.longValue,
-            contentUri = "http://example.com/file.pdf",
+            localOrExternalUri = "http://example.com/file.pdf",
         )
         whenever(
             fileNodeContentToNavKeyMapper(

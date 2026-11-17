@@ -886,21 +886,11 @@ internal class MegaNavigatorImpl @Inject constructor(
         content: NodeContentUri,
         nodeSourceType: NodeSourceType,
     ) {
-        val (contentUri, isLocalContent, shouldStopHttpServer) = when (content) {
-            is NodeContentUri.LocalContentUri -> Triple(content.file.path, true, false)
-            is NodeContentUri.RemoteContentUri -> Triple(
-                content.url,
-                false,
-                content.shouldStopHttpSever,
-            )
-        }
         navigateForSingleActivity(
             context = context,
             singleActivityDestination = PdfViewerNavKey(
                 nodeHandle = nodeHandle,
-                contentUri = contentUri,
-                isLocalContent = isLocalContent,
-                shouldStopHttpServer = shouldStopHttpServer,
+                localOrExternalUri = (content as? NodeContentUri.LocalContentUri)?.file?.path,
                 nodeSourceType = nodeSourceType,
                 mimeType = mimeType,
                 title = fileName,

@@ -335,6 +335,15 @@ class PdfViewerScreenTest {
     }
 
     @Test
+    fun `test that the loading indicator is shown while the source is being resolved`() {
+        setContent(defaultState(source = null).copy(isLoading = true))
+
+        val loadingLabel =
+            composeTestRule.activity.getString(sharedR.string.transfers_fake_preview_text)
+        composeTestRule.onNodeWithContentDescription(loadingLabel).assertIsDisplayed()
+    }
+
+    @Test
     fun `test that the loading indicator is not shown when the load is not in flight`() {
         setContent(
             // Remote with no bytes yet, so the in-flight load is the only thing left deciding.

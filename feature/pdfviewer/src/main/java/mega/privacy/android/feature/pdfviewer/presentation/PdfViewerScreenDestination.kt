@@ -77,14 +77,12 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
                 factory.create(
                     PdfViewerViewModel.Args(
                         nodeHandle = navKey.nodeHandle,
-                        contentUri = navKey.contentUri,
-                        isLocalContent = navKey.isLocalContent,
+                        localOrExternalUri = navKey.localOrExternalUri,
                         nodeSourceType = navKey.nodeSourceType,
                         mimeType = navKey.mimeType,
                         title = navKey.title,
                         chatId = navKey.chatId,
                         messageId = navKey.messageId,
-                        shouldStopHttpServer = navKey.shouldStopHttpServer,
                         isExternalFile = navKey.isExternalFile,
                         isFromZip = navKey.isFromZip,
                         publicLinkUrl = navKey.publicLinkUrl,
@@ -201,14 +199,14 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
                     // authentication and the user can tap Save again.
                     showLoginRequiredSheet = true
                 } else if (uiState.isFileExplorerEnabled) {
-                    navigationHandler.navigate(
-                        ShareFilesToMegaNavKey(listOf(UriPath(navKey.contentUri)))
-                    )
+                    navKey.localOrExternalUri?.let {
+                        navigationHandler.navigate(ShareFilesToMegaNavKey(listOf(UriPath(it))))
+                    }
                 } else {
                     navigationHandler.navigate(
                         FileExplorerNavKey(
                             action = Intent.ACTION_SEND,
-                            shareUri = navKey.contentUri,
+                            shareUri = navKey.localOrExternalUri,
                             mimeType = navKey.mimeType,
                         )
                     )
@@ -229,10 +227,10 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
                     { activity?.startPdfPublicLinkShareIntent(navKey.publicLinkUrl, uiState.title) }
                 }
 
-                navKey.isExternalFile || navKey.isFromZip -> {
+                navKey.isExternalFile || navKey.isFromZip -> navKey.localOrExternalUri?.let { contentUri ->
                     {
                         activity?.startPdfFileShareIntent(
-                            contentUri = navKey.contentUri,
+                            contentUri = contentUri,
                             mimeType = navKey.mimeType,
                             title = uiState.title,
                         )
@@ -251,7 +249,7 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
                 if (isFileLink) {
                     activity.setPendingDeepLink(navKey.publicLinkUrl)
                 } else {
-                    activity.setPendingDeepLink(navKey.contentUri, navKey.mimeType)
+                    activity.setPendingDeepLink(navKey.localOrExternalUri, navKey.mimeType)
                 }
             }
             PdfViewerLoginRequiredSheet(

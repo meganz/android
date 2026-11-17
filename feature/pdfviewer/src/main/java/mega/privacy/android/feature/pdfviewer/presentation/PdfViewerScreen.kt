@@ -217,10 +217,14 @@ internal fun PdfViewerScreen(
         }
     }
 
-    // The page and bytes check means the data needed to render has not arrived yet. It stays true
-    // when the load fails, so isLoading is what stops the spinner and lets the error state below show.
-    val showLoading = uiState.isLoading &&
-            (currentPage == null || (uiState.source?.isRemote == true && uiState.pdfBytes == null))
+    // The `currentPage`, `source` and `pdfBytes` check is true while the data to render has not
+    // arrived. That check stays true when the load fails, so only `uiState.isLoading` stops the
+    // spinner and lets the error state below show.
+    val showLoading = uiState.isLoading && (
+            currentPage == null ||
+                    uiState.source == null ||
+                    (uiState.source.isRemote && uiState.pdfBytes == null)
+            )
 
     val isDocumentReady = !uiState.isLoading && uiState.error == null
 

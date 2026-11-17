@@ -161,9 +161,7 @@ private suspend fun openFile(
             onNavigate(
                 PdfViewerNavKey(
                     nodeHandle = content.nodeId.longValue,
-                    contentUri = content.file.absolutePath,
-                    isLocalContent = true,
-                    shouldStopHttpServer = false,
+                    localOrExternalUri = content.file.absolutePath,
                     nodeSourceType = NodeSourceType.OFFLINE,
                     mimeType = content.mimeType,
                     title = content.file.name,

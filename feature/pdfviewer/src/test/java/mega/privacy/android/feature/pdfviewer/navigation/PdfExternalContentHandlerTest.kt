@@ -57,8 +57,7 @@ class PdfExternalContentHandlerTest {
 
         assertThat(result).containsExactly(
             PdfViewerNavKey(
-                contentUri = uriString,
-                isLocalContent = true,
+                localOrExternalUri = uriString,
                 isExternalFile = true,
                 title = "report.pdf",
             )
@@ -74,8 +73,7 @@ class PdfExternalContentHandlerTest {
 
         assertThat(result).containsExactly(
             PdfViewerNavKey(
-                contentUri = uriString,
-                isLocalContent = false,
+                localOrExternalUri = uriString,
                 isExternalFile = true,
                 title = "sample.pdf",
             )

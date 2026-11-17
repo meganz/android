@@ -849,7 +849,7 @@ class MegaNavigatorImplTest {
         }
 
     @Test
-    fun `test that openPdfViewer emits a nav key for remote content`() =
+    fun `test that openPdfViewer emits a nav key with a null localOrExternalUri for remote content`() =
         runTest {
             whenever(activityLifecycleHandler.getCurrentActivity()).thenReturn(mock<MegaActivity>())
 
@@ -866,9 +866,7 @@ class MegaNavigatorImplTest {
                 argThat<List<NavKey>> { navKeys ->
                     navKeys.size == 1 && navKeys[0] == PdfViewerNavKey(
                         nodeHandle = 123L,
-                        contentUri = "http://127.0.0.1/version.pdf",
-                        isLocalContent = false,
-                        shouldStopHttpServer = true,
+                        localOrExternalUri = null,
                         nodeSourceType = NodeSourceType.VERSIONS,
                         mimeType = "application/pdf",
                         title = "version.pdf",
@@ -897,9 +895,7 @@ class MegaNavigatorImplTest {
                 argThat<List<NavKey>> { navKeys ->
                     navKeys.size == 1 && navKeys[0] == PdfViewerNavKey(
                         nodeHandle = 123L,
-                        contentUri = "/local/version.pdf",
-                        isLocalContent = true,
-                        shouldStopHttpServer = false,
+                        localOrExternalUri = "/local/version.pdf",
                         nodeSourceType = NodeSourceType.VERSIONS,
                         mimeType = "application/pdf",
                         title = "version.pdf",
