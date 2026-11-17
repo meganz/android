@@ -5228,4 +5228,10 @@
     <string name="zip_browser_extract_all_stopped_upload">The files couldn’t be uploaded to Cloud drive. Try again.</string>
     <!-- Message shown when extracting a zip file failed because the zip file itself could not be read. -->
     <string name="zip_browser_extract_all_stopped_unreadable">This zip file couldn’t be read.</string>
+    <!-- Title of the notification shown while every file of a zip file is being extracted. %1$s is the zip file name. -->
+    <string name="zip_browser_extract_all_progress_title">Extracting “%1$s”</string>
+    <!-- Title of the notification shown when every file of a zip file was extracted, while the user is not in the zip browser. %1$s is the zip file name. -->
+    <string name="zip_browser_extract_all_done_title">Extracted “%1$s”</string>
+    <!-- Title of the notification shown when extracting a zip file stopped part way. %1$s is the zip file name. -->
+    <string name="zip_browser_extract_all_stopped_title">Couldn’t extract “%1$s”</string>
 </resources>

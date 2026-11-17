@@ -42,6 +42,10 @@ dependencies {
     implementation(lib.coil3)
     implementation(lib.coil.compose)
     implementation(lib.compose.state.events)
+    implementation(androidx.work.ktx)
+    implementation(androidx.hilt.work)
+    // WorkManager returns Guava ListenableFutures, which Hilt needs on the classpath to compile.
+    implementation(google.guava)
 
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))
