@@ -17,6 +17,10 @@ class StopCameraUploadsUseCase @Inject constructor(
      * @param restartMode [CameraUploadsRestartMode]
      */
     suspend operator fun invoke(restartMode: CameraUploadsRestartMode) {
+        // The work can outlive the setting, because a failed periodic run is scheduled again.
+        if (restartMode == CameraUploadsRestartMode.StopAndDisable) {
+            cameraUploadsRepository.stopCameraUploadsAndBackupHeartbeat()
+        }
         if (cameraUploadsRepository.isCameraUploadsEnabled() == true) {
             when (restartMode) {
                 CameraUploadsRestartMode.RestartImmediately -> {
@@ -29,10 +33,7 @@ class StopCameraUploadsUseCase @Inject constructor(
                     cameraUploadsRepository.scheduleCameraUploads()
                 }
 
-                CameraUploadsRestartMode.StopAndDisable -> {
-                    cameraUploadsRepository.stopCameraUploadsAndBackupHeartbeat()
-                    disableCameraUploadsUseCase()
-                }
+                CameraUploadsRestartMode.StopAndDisable -> disableCameraUploadsUseCase()
 
                 CameraUploadsRestartMode.Stop -> {
                     cameraUploadsRepository.stopCameraUploads()

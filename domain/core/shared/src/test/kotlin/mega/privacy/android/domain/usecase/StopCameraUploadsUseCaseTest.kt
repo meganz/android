@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -87,5 +88,41 @@ class StopCameraUploadsUseCaseTest {
             underTest(CameraUploadsRestartMode.StopAndDisable)
             verify(cameraUploadsRepository).stopCameraUploadsAndBackupHeartbeat()
             verify(disableCameraUploadsUseCase).invoke()
+        }
+
+    @Test
+    fun `test that StopAndDisable cancels the work and the heartbeat when camera uploads is already disabled`() =
+        runTest {
+            whenever(cameraUploadsRepository.isCameraUploadsEnabled()).thenReturn(false)
+
+            underTest(CameraUploadsRestartMode.StopAndDisable)
+
+            verify(cameraUploadsRepository).stopCameraUploadsAndBackupHeartbeat()
+            verify(disableCameraUploadsUseCase, never()).invoke()
+        }
+
+    @Test
+    fun `test that StopAndDisable disables camera uploads after cancelling the work`() =
+        runTest {
+            whenever(cameraUploadsRepository.isCameraUploadsEnabled()).thenReturn(true)
+
+            underTest(CameraUploadsRestartMode.StopAndDisable)
+
+            inOrder(cameraUploadsRepository, disableCameraUploadsUseCase) {
+                verify(cameraUploadsRepository).stopCameraUploadsAndBackupHeartbeat()
+                verify(disableCameraUploadsUseCase).invoke()
+            }
+        }
+
+    @Test
+    fun `test that Stop does nothing when camera uploads is disabled`() =
+        runTest {
+            whenever(cameraUploadsRepository.isCameraUploadsEnabled()).thenReturn(false)
+
+            underTest(CameraUploadsRestartMode.Stop)
+
+            verify(cameraUploadsRepository, never()).stopCameraUploads()
+            verify(cameraUploadsRepository, never()).stopCameraUploadsAndBackupHeartbeat()
+            verify(disableCameraUploadsUseCase, never()).invoke()
         }
 }
