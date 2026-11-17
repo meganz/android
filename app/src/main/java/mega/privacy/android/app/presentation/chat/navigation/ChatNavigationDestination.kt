@@ -237,6 +237,10 @@ private fun rememberChatRoomDialogTexts(): ChatRoomDialogTexts {
             holdAndAnswerAction = resources.getString(R.string.hold_and_answer_call_incoming),
             endAndJoinAction = resources.getString(R.string.end_and_join_call_incoming),
             endAndAnswerAction = resources.getString(R.string.end_and_answer_call_incoming),
+            deleteMessageTitle = resources.getString(R.string.confirmation_delete_one_message),
+            deleteMessagesTitle = resources.getString(
+                R.string.confirmation_delete_several_messages
+            ),
         )
     }
 }

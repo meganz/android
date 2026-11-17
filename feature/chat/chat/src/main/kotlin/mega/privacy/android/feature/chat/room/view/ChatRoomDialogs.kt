@@ -38,6 +38,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @property holdAndAnswerAction Label of the button that puts the other call on hold and answers.
  * @property endAndJoinAction Label of the button that ends the other call and joins.
  * @property endAndAnswerAction Label of the button that ends the other call and answers.
+ * @property deleteMessageTitle Title of the dialog that confirms to remove one message.
+ * @property deleteMessagesTitle Title of the dialog that confirms to remove several messages.
  */
 @Immutable
 data class ChatRoomDialogTexts(
@@ -55,6 +57,8 @@ data class ChatRoomDialogTexts(
     val holdAndAnswerAction: String,
     val endAndJoinAction: String,
     val endAndAnswerAction: String,
+    val deleteMessageTitle: String,
+    val deleteMessagesTitle: String,
 )
 
 /**
@@ -178,6 +182,44 @@ internal fun ParticipatingInACallDialog(
     )
 }
 
+/**
+ * Asks the user to confirm that the selected messages are removed from the chat room.
+ *
+ * @param messagesCount Number of messages to remove. The title is singular for one message.
+ */
+@Composable
+internal fun DeleteMessagesDialog(
+    messagesCount: Int,
+    texts: ChatRoomDialogTexts,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BasicDialog(
+        modifier = Modifier.testTag(DELETE_MESSAGES_DIALOG_TAG),
+        title = if (messagesCount == 1) texts.deleteMessageTitle else texts.deleteMessagesTitle,
+        positiveButtonText = stringResource(sharedR.string.general_remove),
+        onPositiveButtonClicked = onConfirm,
+        negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
+        onNegativeButtonClicked = onDismiss,
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * Tells the user that the files cannot be added to the cloud drive, because the storage of the
+ * owner of the shared folder is full.
+ */
+@Composable
+internal fun ForeignStorageOverQuotaDialog(onDismiss: () -> Unit) {
+    BasicDialog(
+        modifier = Modifier.testTag(FOREIGN_STORAGE_OVER_QUOTA_DIALOG_TAG),
+        description = stringResource(sharedR.string.incoming_share_storage_quota_warning_message),
+        positiveButtonText = stringResource(sharedR.string.general_ok),
+        onPositiveButtonClicked = onDismiss,
+        onDismiss = onDismiss,
+    )
+}
+
 @CombinedThemePreviews
 @Composable
 private fun EndCallForAllDialogPreview() {
@@ -230,6 +272,27 @@ private fun ParticipatingInACallDialogPreview() {
     }
 }
 
+@CombinedThemePreviews
+@Composable
+private fun DeleteMessagesDialogPreview() {
+    AndroidThemeForPreviews {
+        DeleteMessagesDialog(
+            messagesCount = 2,
+            texts = previewChatRoomDialogTexts(),
+            onConfirm = {},
+            onDismiss = {},
+        )
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun ForeignStorageOverQuotaDialogPreview() {
+    AndroidThemeForPreviews {
+        ForeignStorageOverQuotaDialog(onDismiss = {})
+    }
+}
+
 internal fun previewChatRoomDialogTexts() = ChatRoomDialogTexts(
     endCallForAllTitle = "End call for all?",
     endCallForAllMessage = "This will end the call for all participants.",
@@ -248,9 +311,14 @@ internal fun previewChatRoomDialogTexts() = ChatRoomDialogTexts(
     holdAndAnswerAction = "Hold and answer",
     endAndJoinAction = "End and join",
     endAndAnswerAction = "End and answer",
+    deleteMessageTitle = "Remove message?",
+    deleteMessagesTitle = "Remove messages?",
 )
 
 internal const val END_CALL_FOR_ALL_DIALOG_TAG = "chat_room_dialogs:end_call_for_all"
 internal const val INVITE_CONTACTS_DIALOG_TAG = "chat_room_dialogs:invite_contacts"
 internal const val JOIN_ANSWER_CALL_DIALOG_TAG = "chat_room_dialogs:join_answer_call"
 internal const val PARTICIPATING_IN_A_CALL_DIALOG_TAG = "chat_room_dialogs:participating_in_a_call"
+internal const val DELETE_MESSAGES_DIALOG_TAG = "chat_room_dialogs:delete_messages"
+internal const val FOREIGN_STORAGE_OVER_QUOTA_DIALOG_TAG =
+    "chat_room_dialogs:foreign_storage_over_quota"

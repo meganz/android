@@ -14,7 +14,9 @@ import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.feature.chat.list.view.ChatDoNotDisturbDialog
 import mega.privacy.android.feature.chat.managehistory.view.ClearChatHistoryDialog
 import mega.privacy.android.feature.chat.room.view.ChatRoomDialogTexts
+import mega.privacy.android.feature.chat.room.view.DeleteMessagesDialog
 import mega.privacy.android.feature.chat.room.view.EndCallForAllDialog
+import mega.privacy.android.feature.chat.room.view.ForeignStorageOverQuotaDialog
 import mega.privacy.android.feature.chat.room.view.InviteContactsDialog
 import mega.privacy.android.feature.chat.room.view.JoinAnswerCallDialog
 import mega.privacy.android.feature.chat.room.view.ParticipatingInACallDialog
@@ -89,6 +91,25 @@ data class ChatRoomJoinAnswerCallDialogNavKey(
 data class ChatRoomParticipatingInACallDialogNavKey(val callChatId: Long) : NavKey
 
 /**
+ * Dialog that confirms to remove messages from a chat room.
+ *
+ * @property chatId Id of the chat room.
+ * @property messageIds Ids of the messages to remove.
+ */
+@Serializable
+data class ChatRoomDeleteMessagesDialogNavKey(
+    val chatId: Long,
+    val messageIds: List<Long>,
+) : NavKey
+
+/**
+ * Dialog that shows when files cannot be added to the cloud drive, because the storage of the
+ * owner of the shared folder is full.
+ */
+@Serializable
+data object ChatRoomForeignStorageOverQuotaDialogNavKey : NavKey
+
+/**
  * The action that the user confirms in a chat room dialog. The dialog returns it under [KEY],
  * and the chat room with the same [chatId] runs it.
  */
@@ -128,6 +149,16 @@ sealed interface ChatRoomDialogResult {
      * End the other call, then join or answer the call of the chat room.
      */
     data class EndAndAnswerCall(override val chatId: Long) : ChatRoomDialogResult
+
+    /**
+     * Remove the messages from the chat room.
+     *
+     * @property messageIds Ids of the messages to remove.
+     */
+    data class DeleteMessages(
+        override val chatId: Long,
+        val messageIds: List<Long>,
+    ) : ChatRoomDialogResult
 
     companion object {
         /**
@@ -250,6 +281,31 @@ fun EntryProviderScope<NavKey>.chatRoomDialogDestinations(
             },
             onDismiss = navigationHandler::back,
         )
+    }
+
+    entry<ChatRoomDeleteMessagesDialogNavKey>(
+        metadata = dialogMetadata("Remove messages dialog")
+    ) { key ->
+        DeleteMessagesDialog(
+            messagesCount = key.messageIds.size,
+            texts = texts(),
+            onConfirm = {
+                navigationHandler.returnResult(
+                    ChatRoomDialogResult.KEY,
+                    ChatRoomDialogResult.DeleteMessages(
+                        chatId = key.chatId,
+                        messageIds = key.messageIds,
+                    ),
+                )
+            },
+            onDismiss = navigationHandler::back,
+        )
+    }
+
+    entry<ChatRoomForeignStorageOverQuotaDialogNavKey>(
+        metadata = dialogMetadata("Storage quota of the shared folder owner dialog")
+    ) {
+        ForeignStorageOverQuotaDialog(onDismiss = navigationHandler::back)
     }
 }
 

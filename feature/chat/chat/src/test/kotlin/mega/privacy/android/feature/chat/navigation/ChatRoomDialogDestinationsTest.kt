@@ -12,7 +12,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.feature.chat.managehistory.view.CLEAR_CHAT_HISTORY_DIALOG_TAG
+import mega.privacy.android.feature.chat.room.view.DELETE_MESSAGES_DIALOG_TAG
 import mega.privacy.android.feature.chat.room.view.END_CALL_FOR_ALL_DIALOG_TAG
+import mega.privacy.android.feature.chat.room.view.FOREIGN_STORAGE_OVER_QUOTA_DIALOG_TAG
 import mega.privacy.android.feature.chat.room.view.INVITE_CONTACTS_DIALOG_TAG
 import mega.privacy.android.feature.chat.room.view.JOIN_ANSWER_CALL_DIALOG_TAG
 import mega.privacy.android.feature.chat.room.view.PARTICIPATING_IN_A_CALL_DIALOG_TAG
@@ -266,6 +268,53 @@ class ChatRoomDialogDestinationsTest {
                 )
             )
         }
+    }
+
+    @Test
+    fun `test that the delete messages dialog returns the delete messages result when it is confirmed`() {
+        val messageIds = listOf(1L, 2L)
+        setContent(ChatRoomDeleteMessagesDialogNavKey(chatId = CHAT_ID, messageIds = messageIds))
+
+        composeTestRule.onNodeWithTag(DELETE_MESSAGES_DIALOG_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText(texts.deleteMessagesTitle).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(sharedR.string.general_remove))
+            .performClick()
+
+        verify(navigationHandler).returnResult(
+            ChatRoomDialogResult.KEY,
+            ChatRoomDialogResult.DeleteMessages(chatId = CHAT_ID, messageIds = messageIds),
+        )
+    }
+
+    @Test
+    fun `test that the delete messages dialog shows the singular title when there is one message`() {
+        setContent(ChatRoomDeleteMessagesDialogNavKey(chatId = CHAT_ID, messageIds = listOf(1L)))
+
+        composeTestRule.onNodeWithText(texts.deleteMessageTitle).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the delete messages dialog closes without a result when it is cancelled`() {
+        setContent(ChatRoomDeleteMessagesDialogNavKey(chatId = CHAT_ID, messageIds = listOf(1L)))
+
+        clickCancel()
+
+        verify(navigationHandler).back()
+        verify(navigationHandler, never()).returnResult(any(), any<ChatRoomDialogResult>())
+    }
+
+    @Test
+    fun `test that the foreign storage over quota dialog closes when it is confirmed`() {
+        setContent(ChatRoomForeignStorageOverQuotaDialogNavKey)
+
+        composeTestRule.onNodeWithTag(FOREIGN_STORAGE_OVER_QUOTA_DIALOG_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            context.getString(sharedR.string.incoming_share_storage_quota_warning_message)
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(sharedR.string.general_ok))
+            .performClick()
+
+        verify(navigationHandler).back()
     }
 
     private fun clickCancel() {

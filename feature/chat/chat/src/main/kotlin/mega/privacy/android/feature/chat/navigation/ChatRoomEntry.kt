@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -160,6 +161,9 @@ fun ChatRoomEntry(
     val actionsUiState by actionsViewModel.uiState.collectAsStateWithLifecycle()
     val selectionState = rememberChatMessageSelectionState()
     val loadedMessageItems = messages.itemSnapshotList.items.filterIsInstance<ChatMessageItem>()
+    // The dialog results arrive in an effect that outlives a composition, so it must read the
+    // messages that are loaded when the result arrives.
+    val currentLoadedMessageItems by rememberUpdatedState(loadedMessageItems)
     val linkContentViewModel = hiltViewModel<ChatLinkContentViewModel>()
     val linkContentUiState = linkContentViewModel.uiState.collectAsStateWithLifecycle()
     val participantsViewModel = hiltViewModel<
@@ -221,6 +225,12 @@ fun ChatRoomEntry(
                     is ChatRoomDialogResult.EndAndAnswerCall ->
                         requestCallPermissions(CallAfterPermission.EndAndAnswerCall)
 
+                    is ChatRoomDialogResult.DeleteMessages -> actionsViewModel.onDeleteConfirmed(
+                        currentLoadedMessageItems
+                            .filter { it.id in result.messageIds }
+                            .map { it.message }
+                    )
+
                     null -> Unit
                 }
             }
@@ -274,7 +284,20 @@ fun ChatRoomEntry(
             event = state.actionEvent,
             onConsumed = actionsViewModel::onActionEventConsumed,
         ) { event ->
-            event.openFileNavKey(pdfViewerNavKeyMapper)?.let(navigationHandler::navigate)
+            when (event) {
+                is ChatRoomActionEvent.ConfirmDelete -> navigationHandler.navigate(
+                    ChatRoomDeleteMessagesDialogNavKey(
+                        chatId = chatId,
+                        messageIds = event.messages.map { it.msgId },
+                    )
+                )
+
+                ChatRoomActionEvent.ShowForeignStorageOverQuota ->
+                    navigationHandler.navigate(ChatRoomForeignStorageOverQuotaDialogNavKey)
+
+                else -> event.openFileNavKey(pdfViewerNavKeyMapper)
+                    ?.let(navigationHandler::navigate)
+            }
         }
     }
 
