@@ -8,10 +8,12 @@ import androidx.annotation.MainThread
 import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -37,7 +39,9 @@ import kotlinx.coroutines.launch
 import mega.privacy.android.app.mediaplayer.service.VideoPlayerService
 import mega.privacy.android.domain.qualifier.MainDispatcher
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
+import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
 import mega.privacy.android.feature.mediaplayer.data.model.VideoControllerState
+import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -150,6 +154,7 @@ internal class VideoMediaControllerFacade @Inject constructor(
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val queueIndex = controller?.displayQueueIndex()
             updateState {
                 copy(
                     currentMediaHandle = mediaItem?.mediaId?.toLongOrNull(),
@@ -157,8 +162,18 @@ internal class VideoMediaControllerFacade @Inject constructor(
                     transitionUpdatesName = reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
                     videoWidth = 0,
                     videoHeight = 0,
+                    currentQueueIndex = queueIndex ?: currentQueueIndex,
                 )
             }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            controller?.let { updateQueueFrom(it) }
+        }
+
+        // The timeline does not change when shuffle is switched, but the order it is walked in does.
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            controller?.let { updateQueueFrom(it) }
         }
 
         override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
@@ -247,6 +262,7 @@ internal class VideoMediaControllerFacade @Inject constructor(
         // that connects to a player already holding a queue would otherwise never hear which
         // commands it accepts.
         updateCommandsFrom(result)
+        updateQueueFrom(result)
         applyPending(result)
     }
 
@@ -316,6 +332,47 @@ internal class VideoMediaControllerFacade @Inject constructor(
 
     private fun updateState(transform: VideoControllerState.() -> VideoControllerState) {
         _playerState.update { it.transform() }
+    }
+
+    /**
+     * The queue the screen shows, taken from the player's own timeline so that a row always has an
+     * item behind it and the rows are in the order the player will play them.
+     */
+    private fun updateQueueFrom(ctrl: MediaController) {
+        val order = ctrl.playbackOrderIndices()
+        val items = order.map { index ->
+            val item = ctrl.getMediaItemAt(index)
+            VideoQueueItem(
+                name = item.mediaMetadata.displayTitle?.toString(),
+                handle = item.mediaId.toLongOrNull(),
+                durationMs = item.mediaMetadata.durationMs,
+                playerIndex = PlayerIndex(index),
+            )
+        }
+        val current = order.playingRow(ctrl.currentMediaItemIndex)
+        updateState { copy(queueItems = items, currentQueueIndex = current) }
+    }
+
+    /** Where the playing item sits in the queue the screen shows. */
+    private fun MediaController.displayQueueIndex(): Int =
+        playbackOrderIndices().playingRow(currentMediaItemIndex)
+
+    private fun List<Int>.playingRow(playerIndex: Int): Int =
+        indexOf(playerIndex).coerceAtLeast(0)
+
+    /**
+     * The player's item indices in the order it will play them, which is the shuffled order when
+     * shuffle is on.
+     */
+    private fun MediaController.playbackOrderIndices(): List<Int> = buildList {
+        val timeline = currentTimeline
+        if (timeline.isEmpty) return@buildList
+        var index = timeline.getFirstWindowIndex(shuffleModeEnabled)
+        // REPEAT_MODE_OFF whatever the player's own mode is, so the walk ends at the last item.
+        while (index != C.INDEX_UNSET) {
+            add(index)
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffleModeEnabled)
+        }
     }
 
     /**

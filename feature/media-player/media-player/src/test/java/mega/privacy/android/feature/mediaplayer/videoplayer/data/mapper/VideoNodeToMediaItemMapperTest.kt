@@ -6,7 +6,10 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedVideoNode
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.mock
+import kotlin.time.Duration.Companion.seconds
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class VideoNodeToMediaItemMapperTest {
@@ -63,6 +66,35 @@ internal class VideoNodeToMediaItemMapperTest {
         val result = underTest(node = node, uri = mock<Uri>())
 
         assertThat(result.mediaId).isEqualTo(TEST_HANDLE.toString())
+        assertThat(result.mediaMetadata.displayTitle.toString()).isEqualTo(TEST_NAME)
+    }
+
+    @Test
+    fun `test that invoke adds the duration of a node to the metadata it already built`() {
+        val node = mock<TypedVideoNode> {
+            on { id }.thenReturn(NodeId(TEST_HANDLE))
+            on { name }.thenReturn(TEST_NAME)
+            on { duration }.thenReturn(90.seconds)
+        }
+
+        val result = underTest(node = node, uri = mock<Uri>())
+
+        assertThat(result.mediaMetadata.durationMs).isEqualTo(90_000L)
+        assertThat(result.mediaMetadata.displayTitle.toString()).isEqualTo(TEST_NAME)
+    }
+
+    @ParameterizedTest(name = "duration in seconds: {0}")
+    @ValueSource(ints = [-1, 0])
+    fun `test that invoke leaves the duration unset when the node has none`(seconds: Int) {
+        val node = mock<TypedVideoNode> {
+            on { id }.thenReturn(NodeId(TEST_HANDLE))
+            on { name }.thenReturn(TEST_NAME)
+            on { duration }.thenReturn(seconds.seconds)
+        }
+
+        val result = underTest(node = node, uri = mock<Uri>())
+
+        assertThat(result.mediaMetadata.durationMs).isNull()
         assertThat(result.mediaMetadata.displayTitle.toString()).isEqualTo(TEST_NAME)
     }
 

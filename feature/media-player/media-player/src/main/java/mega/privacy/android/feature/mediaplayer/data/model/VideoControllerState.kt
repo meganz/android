@@ -40,6 +40,10 @@ package mega.privacy.android.feature.mediaplayer.data.model
  * first item too, where that command restarts it.
  * @property canRewind Whether the player will accept a rewind within the current item.
  * @property canFastForward Whether the player will accept a fast-forward within the current item.
+ * @property queueItems The play queue in the order the player will play it, one row per item the
+ * player holds.
+ * @property currentQueueIndex Where the playing item sits in [queueItems]; `0` while the player
+ * has no item.
  */
 data class VideoControllerState(
     val playWhenReady: Boolean = false,
@@ -62,6 +66,8 @@ data class VideoControllerState(
     val hasPrevious: Boolean = false,
     val canRewind: Boolean = false,
     val canFastForward: Boolean = false,
+    val queueItems: List<VideoQueueItem> = emptyList(),
+    val currentQueueIndex: Int = 0,
 ) {
     /**
      * True when the player is actively rendering frames, i.e. ready and not paused.

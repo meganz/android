@@ -7,12 +7,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
@@ -29,6 +31,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -62,6 +65,9 @@ internal class VideoMediaControllerFacadeTest {
             context = context,
             mainDispatcher = StandardTestDispatcher(playerScheduler),
         )
+        // A real controller always has one; an unstubbed mock answers null, and reading the
+        // queue on connection would then fail every test in this class.
+        whenever(controller.currentTimeline).thenReturn(Timeline.EMPTY)
     }
 
     @AfterEach
@@ -717,6 +723,204 @@ internal class VideoMediaControllerFacadeTest {
             val state = awaitItem()
             assertThat(state.hasPrevious).isTrue()
             assertThat(state.hasNext).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /**
+     * Puts a queue of [names] behind the controller: a timeline that walks in index order, and an
+     * item per index whose media id is its handle, as the video mapper builds them.
+     */
+    private fun queueOf(vararg names: String) {
+        val count = names.size
+        val timeline = mock<Timeline>()
+        whenever(timeline.isEmpty).thenReturn(count == 0)
+        whenever(timeline.getFirstWindowIndex(any()))
+            .thenReturn(if (count == 0) C.INDEX_UNSET else 0)
+        whenever(timeline.getNextWindowIndex(any(), eq(Player.REPEAT_MODE_OFF), any()))
+            .thenAnswer { invocation ->
+                val next = invocation.getArgument<Int>(0) + 1
+                if (next < count) next else C.INDEX_UNSET
+            }
+        whenever(controller.currentTimeline).thenReturn(timeline)
+        names.forEachIndexed { index, name ->
+            val item = MediaItem.Builder()
+                .setMediaId((index + 1).toString())
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setDisplayTitle(name)
+                        .setDurationMs((index + 1) * 1_000L)
+                        .build()
+                )
+                .build()
+            whenever(controller.getMediaItemAt(index)).thenReturn(item)
+        }
+    }
+
+    @Test
+    fun `test that the queue follows the order the player will play`() = runTest {
+        connected()
+        queueOf("first.mp4", "second.mp4", "third.mp4")
+        whenever(controller.currentMediaItemIndex).thenReturn(1)
+
+        timelineChanged()
+
+        underTest.playerState.test {
+            val state = awaitItem()
+            assertThat(state.queueItems.map { it.name })
+                .containsExactly("first.mp4", "second.mp4", "third.mp4").inOrder()
+            assertThat(state.queueItems.map { it.playerIndex.value }).containsExactly(0, 1, 2)
+                .inOrder()
+            assertThat(state.queueItems.map { it.handle }).containsExactly(1L, 2L, 3L).inOrder()
+            assertThat(state.queueItems.map { it.durationMs })
+                .containsExactly(1_000L, 2_000L, 3_000L).inOrder()
+            assertThat(state.currentQueueIndex).isEqualTo(1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun timelineChanged() = underTest.playerListener.onTimelineChanged(
+        mock(),
+        Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED,
+    )
+
+    /** Makes the timeline that [queueOf] built walk in [order] while shuffle is on. */
+    private fun shuffledAs(vararg order: Int) {
+        val timeline = controller.currentTimeline
+        whenever(timeline.getFirstWindowIndex(true)).thenReturn(order.first())
+        whenever(timeline.getNextWindowIndex(any(), eq(Player.REPEAT_MODE_OFF), eq(true)))
+            .thenAnswer { invocation ->
+                order.getOrElse(order.indexOf(invocation.getArgument<Int>(0)) + 1) { C.INDEX_UNSET }
+            }
+        whenever(controller.shuffleModeEnabled).thenReturn(true)
+    }
+
+    @Test
+    fun `test that a media item transition finds the playing row in the shuffled order`() =
+        runTest {
+            connected()
+            queueOf("first.mp4", "second.mp4", "third.mp4")
+            shuffledAs(2, 0, 1)
+            underTest.playerListener.onShuffleModeEnabledChanged(true)
+            whenever(controller.currentMediaItemIndex).thenReturn(1)
+
+            underTest.playerListener.onMediaItemTransition(
+                controller.getMediaItemAt(1),
+                Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+            )
+
+            assertThat(underTest.playerState.first().currentQueueIndex).isEqualTo(2)
+        }
+
+    @Test
+    fun `test that the queue returns to the index order when shuffle is switched off`() = runTest {
+        connected()
+        queueOf("first.mp4", "second.mp4", "third.mp4")
+        shuffledAs(2, 0, 1)
+        whenever(controller.currentMediaItemIndex).thenReturn(2)
+        underTest.playerListener.onShuffleModeEnabledChanged(true)
+        whenever(controller.shuffleModeEnabled).thenReturn(false)
+
+        underTest.playerListener.onShuffleModeEnabledChanged(false)
+
+        val state = underTest.playerState.first()
+        assertThat(state.queueItems.map { it.playerIndex.value }).containsExactly(0, 1, 2).inOrder()
+        assertThat(state.currentQueueIndex).isEqualTo(2)
+    }
+
+    @Test
+    fun `test that a timeline change keeps the shuffled order while shuffle is on`() = runTest {
+        connected()
+        queueOf("first.mp4", "second.mp4", "third.mp4")
+        shuffledAs(1, 2, 0)
+        whenever(controller.currentMediaItemIndex).thenReturn(0)
+
+        timelineChanged()
+
+        val state = underTest.playerState.first()
+        assertThat(state.queueItems.map { it.name })
+            .containsExactly("second.mp4", "third.mp4", "first.mp4").inOrder()
+        assertThat(state.currentQueueIndex).isEqualTo(2)
+    }
+
+    @Test
+    fun `test that the queue follows the shuffled order when shuffle is switched on`() = runTest {
+        connected()
+        queueOf("first.mp4", "second.mp4", "third.mp4")
+        shuffledAs(2, 0, 1)
+        whenever(controller.currentMediaItemIndex).thenReturn(0)
+
+        underTest.playerListener.onShuffleModeEnabledChanged(true)
+
+        underTest.playerState.test {
+            val state = awaitItem()
+            assertThat(state.queueItems.map { it.playerIndex.value })
+                .containsExactly(2, 0, 1).inOrder()
+            assertThat(state.currentQueueIndex).isEqualTo(1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that a media item transition moves the playing row and keeps the queue`() = runTest {
+        connected()
+        queueOf("first.mp4", "second.mp4", "third.mp4")
+        timelineChanged()
+        val before = underTest.playerState.first().queueItems
+        whenever(controller.currentMediaItemIndex).thenReturn(2)
+
+        underTest.playerListener.onMediaItemTransition(
+            controller.getMediaItemAt(2),
+            Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+        )
+
+        val state = underTest.playerState.first()
+        assertThat(state.currentQueueIndex).isEqualTo(2)
+        assertThat(state.queueItems).isSameInstanceAs(before)
+    }
+
+    @Test
+    fun `test that the queue empties when the timeline does`() = runTest {
+        connected()
+        queueOf("first.mp4", "second.mp4")
+        whenever(controller.currentMediaItemIndex).thenReturn(1)
+        timelineChanged()
+        queueOf()
+        whenever(controller.currentMediaItemIndex).thenReturn(0)
+
+        timelineChanged()
+
+        val state = underTest.playerState.first()
+        assertThat(state.queueItems).isEmpty()
+        assertThat(state.currentQueueIndex).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that a queue item without metadata or a node handle has no name, handle or duration`() =
+        runTest {
+            connected()
+            queueOf("only.mp4")
+            whenever(controller.getMediaItemAt(0))
+                .thenReturn(MediaItem.Builder().setMediaId("external:content://video").build())
+
+            timelineChanged()
+
+            val item = underTest.playerState.first().queueItems.single()
+            assertThat(item.name).isNull()
+            assertThat(item.handle).isNull()
+            assertThat(item.durationMs).isNull()
+        }
+
+    @Test
+    fun `test that the queue is read when the controller connects`() = runTest {
+        // Media3 replays no callbacks to a listener it has just been given, so a player that
+        // already holds a queue would otherwise reach a connected screen as an empty one.
+        queueOf("only.mp4")
+
+        connected()
+
+        underTest.playerState.test {
+            assertThat(awaitItem().queueItems.map { it.name }).containsExactly("only.mp4")
             cancelAndIgnoreRemainingEvents()
         }
     }

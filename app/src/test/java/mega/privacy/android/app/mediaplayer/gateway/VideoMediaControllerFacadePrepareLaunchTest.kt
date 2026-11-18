@@ -2,6 +2,7 @@ package mega.privacy.android.app.mediaplayer.gateway
 
 import android.content.Context
 import android.os.Bundle
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import com.google.common.truth.Truth.assertThat
@@ -19,6 +20,7 @@ import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 
 /**
@@ -42,6 +44,9 @@ internal class VideoMediaControllerFacadePrepareLaunchTest {
             context = context,
             mainDispatcher = StandardTestDispatcher(TestCoroutineScheduler()),
         )
+        // A real controller always has one; an unstubbed mock answers null, and reading the
+        // queue on connection would then fail every test in this class.
+        whenever(controller.currentTimeline).thenReturn(Timeline.EMPTY)
     }
 
     @After

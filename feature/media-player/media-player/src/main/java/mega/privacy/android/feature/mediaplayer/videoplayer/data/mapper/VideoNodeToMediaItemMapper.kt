@@ -20,8 +20,17 @@ import javax.inject.Inject
  */
 class VideoNodeToMediaItemMapper @Inject constructor() {
 
-    operator fun invoke(node: TypedVideoNode, uri: Uri): MediaItem =
-        invoke(handle = node.id.longValue, uri = uri, displayName = node.name)
+    operator fun invoke(node: TypedVideoNode, uri: Uri): MediaItem {
+        val item = invoke(handle = node.id.longValue, uri = uri, displayName = node.name)
+        return item.buildUpon()
+            .setMediaMetadata(
+                item.mediaMetadata.buildUpon()
+                    // The SDK answers -1 for a node with no duration, which Media3 rejects.
+                    .setDurationMs(node.duration.inWholeMilliseconds.takeIf { it > 0 })
+                    .build()
+            )
+            .build()
+    }
 
     /**
      * @param mediaId the media id. The default is [handle]. A caller must give a different id
