@@ -48,16 +48,15 @@ class NewTextFileNodeDialogViewModel @AssistedInject constructor(
 
     /**
      * The "Rich text" checkbox only applies to text files (not `.url` links) and only while
-     * the Markdown rendering + editing flags are both on. Emits exactly ONCE, after the flags
-     * resolve, so the ui state stays [NewTextFileNodeDialogUiState.Loading] (nothing shown)
+     * the WYSIWYG Markdown editing flag is on. Emits exactly ONCE, after the flag resolves,
+     * so the ui state stays [NewTextFileNodeDialogUiState.Loading] (nothing shown)
      * until the dialog's final shape is known — the checkbox must not blink in after the
      * dialog is already visible.
      */
     private val richTextOptionFlow = flow {
         emit(
             args.defaultExtension == DEFAULT_TEXT_FILE_EXTENSION && runCatching {
-                getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering) &&
-                        getFeatureFlagValueUseCase(ApiFeatures.TextEditorWysiwyg)
+                getFeatureFlagValueUseCase(ApiFeatures.TextEditorWysiwyg)
             }.getOrDefault(false),
         )
     }

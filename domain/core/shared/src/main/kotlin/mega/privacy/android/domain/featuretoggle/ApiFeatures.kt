@@ -140,7 +140,6 @@ enum class ApiFeatures(
     /**
      * WYSIWYG Markdown editing in the text editor: live styling while editing .md files,
      * formatting toolbar above the keyboard, and a live-preview/source toggle.
-     * Rendering itself remains gated by the remote ApiFeatures.TextEditorMarkdownRendering flag.
      */
     TextEditorWysiwyg(
         experimentName = "txrch",
@@ -352,18 +351,6 @@ enum class ApiFeatures(
     MyAccountUsageFragmentComposeUI(
         experimentName = "myusg",
         description = "Enable ComposeUI MyAccountUsageFragment",
-        singleCheckPerRun = true,
-        defaultValue = false,
-    ),
-
-    /**
-     * Render Markdown (.md/.markdown) files in the Compose text editor (AND-24001).
-     * When enabled, Markdown files open in a formatted read-only preview in View mode;
-     * Edit shows the raw source. When disabled, Markdown files behave as plain text.
-     */
-    TextEditorMarkdownRendering(
-        experimentName = "temd",
-        description = "Render Markdown files in the text editor as a formatted preview",
         singleCheckPerRun = true,
         defaultValue = false,
     ),

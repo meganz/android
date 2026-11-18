@@ -282,7 +282,6 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     /** The session of the format the current file is edited as; see [selectFormat]. */
     private var formatSession: DocumentFormatSession = PlainFormatSession
 
-    private var isMarkdownRenderingEnabled = false
     private var isWysiwygEnabled = false
     private var isCsvEnabled = false
     private var isRtfEnabled = false
@@ -306,7 +305,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
             isRtfEnabled && isRtfFileName(name) ->
                 current as? FormatState.Rtf ?: FormatState.Rtf()
 
-            isMarkdownRenderingEnabled && isMarkdownFileName(name) ->
+            isMarkdownFileName(name) ->
                 (current as? FormatState.Markdown)?.copy(isWysiwygEnabled = isWysiwygEnabled)
                     ?: FormatState.Markdown(isWysiwygEnabled = isWysiwygEnabled)
 
@@ -399,8 +398,8 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                 return@launch
             }
             _uiState.update { it.copy(isFullyLoaded = false) }
-            // Resolved before content streams so the render path (Markdown preview, CSV
-            // table) never flips mid-stream.
+            // Resolved before content streams so the render path (CSV table, RTF document)
+            // never flips mid-stream.
             resolveRenderingFlags()
             val chatId = args.chatId
             val messageId = args.messageId
@@ -692,13 +691,10 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     }
 
     /**
-     * Resolves the flags that choose a file's render path (Markdown preview, WYSIWYG, CSV
-     * table, RTF document); also called in Create mode (new .md / .csv files).
+     * Resolves the flags that choose a file's render path (WYSIWYG, CSV table, RTF document);
+     * also called in Create mode (new .md / .csv files).
      */
     private suspend fun resolveRenderingFlags() {
-        val markdownRenderingEnabled = runCatching {
-            getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering)
-        }.getOrDefault(false)
         val wysiwygEnabled = runCatching {
             getFeatureFlagValueUseCase(ApiFeatures.TextEditorWysiwyg)
         }.getOrDefault(false)
@@ -708,7 +704,6 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         val rtfEnabled = runCatching {
             getFeatureFlagValueUseCase(ApiFeatures.TextEditorRtf)
         }.getOrDefault(false)
-        isMarkdownRenderingEnabled = markdownRenderingEnabled
         isWysiwygEnabled = wysiwygEnabled
         isCsvEnabled = csvEnabled
         isRtfEnabled = rtfEnabled

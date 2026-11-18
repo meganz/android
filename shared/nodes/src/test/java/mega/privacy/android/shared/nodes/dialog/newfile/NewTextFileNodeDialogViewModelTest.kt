@@ -56,9 +56,7 @@ class NewTextFileNodeDialogViewModelTest {
         ),
     )
 
-    private suspend fun stubMarkdownFlags(enabled: Boolean) {
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering))
-            .thenReturn(enabled)
+    private suspend fun stubWysiwygFlag(enabled: Boolean) {
         whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorWysiwyg)).thenReturn(enabled)
     }
 
@@ -73,20 +71,20 @@ class NewTextFileNodeDialogViewModelTest {
     }
 
     @Test
-    fun `test that the rich text option shows when both markdown flags are enabled`() = runTest {
-        stubMarkdownFlags(enabled = true)
+    fun `test that the rich text option shows when the wysiwyg flag is enabled`() = runTest {
+        stubWysiwygFlag(enabled = true)
         val underTest = newViewModel()
 
         underTest.uiState.test {
             // The FIRST rendered state already shows the option: the state stays Loading until
-            // the flags resolve, so the checkbox never blinks in after the dialog is visible.
+            // the flag resolves, so the checkbox never blinks in after the dialog is visible.
             assertThat(awaitData().showRichTextOption).isTrue()
         }
     }
 
     @Test
-    fun `test that the rich text option stays hidden when the flags are disabled`() = runTest {
-        stubMarkdownFlags(enabled = false)
+    fun `test that the rich text option stays hidden when the wysiwyg flag is disabled`() = runTest {
+        stubWysiwygFlag(enabled = false)
         val underTest = newViewModel()
 
         underTest.uiState.test {
@@ -97,7 +95,7 @@ class NewTextFileNodeDialogViewModelTest {
 
     @Test
     fun `test that the rich text option never shows for link files`() = runTest {
-        stubMarkdownFlags(enabled = true)
+        stubWysiwygFlag(enabled = true)
         val underTest = newViewModel(defaultExtension = DEFAULT_LINK_FILE_EXTENSION)
 
         underTest.uiState.test {

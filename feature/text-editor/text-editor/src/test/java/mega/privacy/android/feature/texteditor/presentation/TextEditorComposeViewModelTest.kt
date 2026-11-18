@@ -577,10 +577,8 @@ internal class TextEditorComposeViewModelTest {
     }
 
     @Test
-    fun `test that isMarkdown is true when flag enabled and file is md`() = runTest {
+    fun `test that isMarkdown is true when file is md`() = runTest {
         stubEmptyLoad()
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering))
-            .thenReturn(true)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
         advanceUntilIdle()
         val state = underTest.uiState.value
@@ -589,29 +587,15 @@ internal class TextEditorComposeViewModelTest {
     }
 
     @Test
-    fun `test that isMarkdown is false when flag disabled`() = runTest {
+    fun `test that isMarkdown is false for non markdown file`() = runTest {
         stubEmptyLoad()
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering))
-            .thenReturn(false)
-        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
-        advanceUntilIdle()
-        assertThat(underTest.uiState.value.isMarkdown).isFalse()
-    }
-
-    @Test
-    fun `test that isMarkdown is false for non markdown file even when flag enabled`() = runTest {
-        stubEmptyLoad()
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering))
-            .thenReturn(true)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "notes.txt")
         advanceUntilIdle()
         assertThat(underTest.uiState.value.isMarkdown).isFalse()
     }
 
     @Test
-    fun `test that markdown flags are resolved in Create mode`() = runTest {
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering))
-            .thenReturn(true)
+    fun `test that the wysiwyg flag is resolved in Create mode`() = runTest {
         whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorWysiwyg)).thenReturn(true)
         initUnderTest(mode = TextEditorMode.Create, fileName = "new.md")
         advanceUntilIdle()
@@ -622,8 +606,6 @@ internal class TextEditorComposeViewModelTest {
     @Test
     fun `test that isWysiwygEnabled is false when the wysiwyg flag is disabled`() = runTest {
         stubEmptyLoad()
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorMarkdownRendering))
-            .thenReturn(true)
         whenever(getFeatureFlagValueUseCase(ApiFeatures.TextEditorWysiwyg)).thenReturn(false)
         initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "README.md")
         advanceUntilIdle()
