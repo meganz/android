@@ -5,6 +5,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import mega.privacy.android.domain.usecase.passcode.ClearAppPausedTimeUseCase
 import mega.privacy.android.domain.usecase.passcode.SetAppPausedTimeUseCase
 import mega.privacy.android.domain.usecase.passcode.UpdatePasscodeStateUseCase
 import org.junit.jupiter.api.BeforeEach
@@ -17,6 +18,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.verifyNoInteractions
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -26,6 +28,7 @@ class PasscodeLifeCycleObserverTest {
 
     private val setAppPausedTimeUseCase = mock<SetAppPausedTimeUseCase>()
     private val updatePasscodeStateUseCase = mock<UpdatePasscodeStateUseCase>()
+    private val clearAppPausedTimeUseCase = mock<ClearAppPausedTimeUseCase>()
     private val testScope = TestScope(UnconfinedTestDispatcher())
 
     private val eventData = PasscodeProcessLifeCycleEventData(isConfigurationChanged = false)
@@ -35,8 +38,17 @@ class PasscodeLifeCycleObserverTest {
         underTest = PasscodeLifeCycleObserver(
             setAppPausedTimeUseCase = { setAppPausedTimeUseCase },
             updatePasscodeStateUseCase = { updatePasscodeStateUseCase },
+            clearAppPausedTimeUseCase = { clearAppPausedTimeUseCase },
             scope = { testScope },
         )
+    }
+
+    @Test
+    fun `test that onSkippedStart clears the paused time without evaluating the lock`() {
+        underTest.onSkippedStart()
+
+        verifyBlocking(clearAppPausedTimeUseCase) { invoke() }
+        verifyNoInteractions(updatePasscodeStateUseCase)
     }
 
     @Test

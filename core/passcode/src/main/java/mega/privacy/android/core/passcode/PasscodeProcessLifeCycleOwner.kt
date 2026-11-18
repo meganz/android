@@ -7,11 +7,13 @@ import android.content.Context
 import android.os.Build
 import android.os.Build.VERSION_CODES.Q
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import timber.log.Timber
+import kotlin.time.Duration
 
 /**
  * Class that provides lifecycle for the whole application process.
@@ -31,13 +33,18 @@ import timber.log.Timber
  * going to the background and you don't need a milliseconds accuracy in receiving lifecycle
  * events.
  */
-class PasscodeProcessLifecycleOwner private constructor() {
+class PasscodeProcessLifecycleOwner internal constructor(
+    private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
+) {
 
 
     // ground truth counters
     private var startedCounter = 0
     private var resumedCounter = 0
     private var skipPasscode = false
+
+    @Volatile
+    private var returnSkip: ReturnSkip? = null
 
     var observer: PasscodeProcessLifeCycleObserver? = null
 
@@ -49,6 +56,66 @@ class PasscodeProcessLifecycleOwner private constructor() {
     fun skipNextPasscodeCheck() {
         skipPasscode = true
     }
+
+    /**
+     * Skip the passcode check when the app returns to the foreground through the activity that
+     * the caller is about to start.
+     *
+     * Call this immediately before an external flow starts an activity in this process that sends
+     * the app to the background and is started again when the flow returns. An example is the
+     * delegate activity of the ML Kit code scanner. The next activity that starts while the app is
+     * in the foreground is recorded as the return activity.
+     *
+     * The skip applies to the next foreground event only. The passcode check is skipped only if
+     * the first activity that starts is the recorded activity and the app returns within
+     * [maxDuration] of this call. If no activity was recorded, or another activity starts first,
+     * the skip is removed and the passcode check runs as usual. While the external screen stays on
+     * top of the task, a return through it within [maxDuration] is also skipped, so keep
+     * [maxDuration] short.
+     *
+     * A skipped return clears the stored paused time through
+     * [PasscodeProcessLifeCycleObserver.onSkippedStart], so that a later lock evaluation does not
+     * use it.
+     *
+     * @param maxDuration Maximum time between this call and the return to the app. It must be
+     * positive and finite.
+     */
+    fun skipPasscodeCheckOnReturnToNextActivity(maxDuration: Duration) {
+        require(maxDuration.isPositive() && maxDuration.isFinite()) {
+            "maxDuration must be positive and finite: $maxDuration"
+        }
+        returnSkip = ReturnSkip(
+            activityClassName = null,
+            deadline = elapsedRealtime() + maxDuration.inWholeMilliseconds,
+        )
+    }
+
+    /**
+     * Remove a skip requested with [skipPasscodeCheckOnReturnToNextActivity].
+     *
+     * Call this when the external flow ends, so that a skip that was not used, for example
+     * because the external activity did not start, cannot apply to a later activity.
+     */
+    fun cancelReturnSkip() {
+        returnSkip = null
+    }
+
+    private fun recordReturnActivity(activity: Activity?) {
+        val skip = returnSkip ?: return
+        if (skip.activityClassName == null && activity != null) {
+            returnSkip = skip.copy(activityClassName = activity.javaClass.name)
+        }
+    }
+
+    private fun consumeReturnSkip(activity: Activity?): Boolean {
+        val skip = returnSkip ?: return false
+        returnSkip = null
+        return skip.activityClassName != null &&
+                activity?.javaClass?.name == skip.activityClassName &&
+                elapsedRealtime() <= skip.deadline
+    }
+
+    private data class ReturnSkip(val activityClassName: String?, val deadline: Long)
 
     companion object {
         private val newInstance = PasscodeProcessLifecycleOwner()
@@ -82,11 +149,21 @@ class PasscodeProcessLifecycleOwner private constructor() {
 
     internal fun activityStarted(activity: Activity?) {
         startedCounter++
+        if (startedCounter > 1) {
+            recordReturnActivity(activity)
+        }
         if (startedCounter == 1) {
             Timber.d("Process lifecycle event: STARTED \n ${getStateString(activity)}")
+            val isReturnSkipMatched = consumeReturnSkip(activity)
             if (skipPasscode) {
                 Timber.d("Skipping passcode check: returning from external activity")
                 skipPasscode = false
+                if (isReturnSkipMatched) observer?.onSkippedStart()
+                return
+            }
+            if (isReturnSkipMatched) {
+                Timber.d("Skipping passcode check: returning through ${activity?.localClassName}")
+                observer?.onSkippedStart()
                 return
             }
             activity?.let {
@@ -191,6 +268,13 @@ class PasscodeProcessLifecycleOwner private constructor() {
 interface PasscodeProcessLifeCycleObserver {
     fun onStart(data: PasscodeProcessLifeCycleEventData)
     fun onStop(data: PasscodeProcessLifeCycleEventData)
+
+    /**
+     * Called instead of [onStart] when the app returns to the foreground and
+     * [PasscodeProcessLifecycleOwner.skipPasscodeCheckOnReturnToNextActivity] skips the passcode
+     * check.
+     */
+    fun onSkippedStart()
 }
 
 data class PasscodeProcessLifeCycleEventData(

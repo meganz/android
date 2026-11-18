@@ -3,6 +3,7 @@ package mega.privacy.android.core.passcode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.passcode.ClearAppPausedTimeUseCase
 import mega.privacy.android.domain.usecase.passcode.SetAppPausedTimeUseCase
 import mega.privacy.android.domain.usecase.passcode.UpdatePasscodeStateUseCase
 import timber.log.Timber
@@ -21,6 +22,7 @@ import javax.inject.Singleton
 class PasscodeLifeCycleObserver @Inject constructor(
     private val setAppPausedTimeUseCase: dagger.Lazy<SetAppPausedTimeUseCase>,
     private val updatePasscodeStateUseCase: dagger.Lazy<UpdatePasscodeStateUseCase>,
+    private val clearAppPausedTimeUseCase: dagger.Lazy<ClearAppPausedTimeUseCase>,
     @ApplicationScope private val scope: dagger.Lazy<CoroutineScope>,
 ) : PasscodeProcessLifeCycleObserver {
 
@@ -38,6 +40,13 @@ class PasscodeLifeCycleObserver @Inject constructor(
                     isColdStart = isColdStart,
                 )
             }
+        }
+    }
+
+    override fun onSkippedStart() {
+        scope.get().launch {
+            Timber.d("App started, passcode check skipped")
+            logStoreWriteFailure { clearAppPausedTimeUseCase.get()() }
         }
     }
 
