@@ -116,8 +116,15 @@ fun ChatTabsView(
         ChatTab.entries.size
     }
     var scrollToTop by remember { mutableStateOf(false) }
-    var filteredChats by remember { mutableStateOf<List<ChatRoomItem>?>(listOf()) }
-    var filteredMeetings by remember { mutableStateOf<List<ChatRoomItem>?>(listOf()) }
+    // The filter must run again when the rooms change, because the use case adds the peer emails
+    // and full names to the description of each room after the first emission.
+    val searchQuery = state.searchQuery?.takeIf(String::isNotBlank)
+    val filteredChats = remember(searchQuery, state.chats) {
+        searchQuery?.let { query -> state.chats.filter { it.matches(query) } }
+    }
+    val filteredMeetings = remember(searchQuery, state.meetings) {
+        searchQuery?.let { query -> state.meetings.filter { it.matches(query) } }
+    }
     val scrollToHideBehavior = rememberScrollToHideBehavior()
     LaunchedOnceEffect(pagerState.currentPage) {
         scrollToHideBehavior.reset()
@@ -264,23 +271,6 @@ fun ChatTabsView(
                     onShowNextTooltip = onShowNextTooltip,
                     hasAnyContact = state.hasAnyContact
                 )
-            }
-
-            LaunchedEffect(state.searchQuery) {
-                state.searchQuery?.takeIf(String::isNotBlank)?.let { searchQuery ->
-                    if (pagerState.currentPage == ChatTab.CHATS.ordinal) {
-                        filteredChats = state.chats.filter { item ->
-                            item.matches(searchQuery)
-                        }
-                    } else {
-                        filteredMeetings = state.meetings.filter { item ->
-                            item.matches(searchQuery)
-                        }
-                    }
-                } ?: run {
-                    filteredChats = null
-                    filteredMeetings = null
-                }
             }
 
             LaunchedEffect(pagerState.currentPage) {

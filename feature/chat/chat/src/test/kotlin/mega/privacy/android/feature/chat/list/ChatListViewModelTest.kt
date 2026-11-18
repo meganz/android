@@ -329,6 +329,57 @@ class ChatListViewModelTest {
     }
 
     @Test
+    fun `test that onSearchQueryChange filters chats by a peer email in the description`() =
+        runTest {
+            stubSearchableChats()
+
+            underTest.uiState.test {
+                awaitDataState()
+
+                underTest.onSearchQueryChange("BOB@EXAMPLE")
+
+                val actual = awaitDataState()
+                assertThat(actual.chats.items()).containsExactly(bobUiItem)
+            }
+        }
+
+    @Test
+    fun `test that onSearchQueryChange filters meetings by a peer full name in the description`() =
+        runTest {
+            val meeting = ChatRoomItem.MeetingChatRoomItem(
+                chatId = 20L,
+                title = "Weekly sync",
+                description = "Weekly sync alice@example.com bob@example.com Alice Smith Bob Jones",
+            )
+            val otherMeeting = ChatRoomItem.MeetingChatRoomItem(
+                chatId = 21L,
+                title = "Planning",
+                description = "Planning alice@example.com Alice Smith",
+            )
+            val meetingUi = chatRoomUiItem(chatId = 20L, title = "Weekly sync")
+            val otherMeetingUi = chatRoomUiItem(chatId = 21L, title = "Planning")
+            stubChatRooms(
+                chats = listOf(aliceRoomItem, bobRoomItem),
+                meetings = listOf(meeting, otherMeeting),
+            )
+            chatRoomUiItemMapper.stub {
+                on { invoke(aliceRoomItem) } doReturn aliceUiItem
+                on { invoke(bobRoomItem) } doReturn bobUiItem
+                on { invoke(meeting) } doReturn meetingUi
+                on { invoke(otherMeeting) } doReturn otherMeetingUi
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+
+                underTest.onSearchQueryChange("bob jones")
+
+                val actual = awaitDataState()
+                assertThat(actual.meetings.items()).containsExactly(meetingUi)
+            }
+        }
+
+    @Test
     fun `test that a blank search query restores the full chat list`() = runTest {
         stubSearchableChats()
 
@@ -992,10 +1043,12 @@ class ChatListViewModelTest {
         private val aliceRoomItem = ChatRoomItem.IndividualChatRoomItem(
             chatId = 10L,
             title = "Alice",
+            description = "Alice alice@example.com Alice Smith",
         )
         private val bobRoomItem = ChatRoomItem.IndividualChatRoomItem(
             chatId = 11L,
             title = "Bob",
+            description = "Bob bob@example.com Bob Jones",
         )
     }
 

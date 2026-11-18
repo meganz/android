@@ -177,8 +177,8 @@ internal class ChatListViewModel @Inject constructor(
             meetingTooltipFlow(),
         ) { rooms, query, hasAnyContact, (chatStatus, isDoNotDisturbEnabled), tooltip ->
             ChatListUiState.Data(
-                chats = tabState(rooms.chats, query),
-                meetings = tabState(rooms.meetings, query),
+                chats = tabState(rooms.chats, query, rooms.descriptionsByChatId),
+                meetings = tabState(rooms.meetings, query, rooms.descriptionsByChatId),
                 chatsHaveUnread = rooms.chats.anyUnread(),
                 meetingsHaveUnread = rooms.meetings.anyUnread(),
                 hasAnyContact = hasAnyContact,
@@ -431,6 +431,7 @@ internal class ChatListViewModel @Inject constructor(
             meetings = meetings.map(chatRoomUiItemMapper::invoke).toImmutableList(),
             hasArchived = hasArchived,
             isSearchable = isSearchable(chats, meetings),
+            descriptionsByChatId = (chats + meetings).associate { it.chatId to it.description },
         )
     }
 
@@ -478,6 +479,7 @@ internal class ChatListViewModel @Inject constructor(
     private fun tabState(
         items: ImmutableList<ChatRoomUiItem>,
         query: String?,
+        descriptionsByChatId: Map<Long, String>,
     ): ChatListTabState {
         val trimmedQuery = query?.trim().orEmpty()
         if (trimmedQuery.isEmpty()) {
@@ -487,7 +489,10 @@ internal class ChatListViewModel @Inject constructor(
                 ChatListTabState.Results(items)
             }
         }
-        val filtered = items.filter { it.matches(trimmedQuery) }.toImmutableList()
+        val filtered = items.filter { item ->
+            item.matches(trimmedQuery)
+                    || descriptionsByChatId[item.chatId]?.contains(trimmedQuery, ignoreCase = true) == true
+        }.toImmutableList()
         return if (filtered.isEmpty()) {
             ChatListTabState.NoSearchResults
         } else {
@@ -509,11 +514,14 @@ internal class ChatListViewModel @Inject constructor(
      * @property meetings Rows of the Meetings tab.
      * @property hasArchived Whether the user has any archived chat.
      * @property isSearchable Whether there is anything worth searching.
+     * @property descriptionsByChatId [ChatRoomItem.description] of every chat room, by chat id. It
+     * contains the emails and full names of the peers, so that a search finds a chat room by them.
      */
     private data class ChatRooms(
         val chats: ImmutableList<ChatRoomUiItem>,
         val meetings: ImmutableList<ChatRoomUiItem>,
         val hasArchived: Boolean,
         val isSearchable: Boolean,
+        val descriptionsByChatId: Map<Long, String>,
     )
 }
