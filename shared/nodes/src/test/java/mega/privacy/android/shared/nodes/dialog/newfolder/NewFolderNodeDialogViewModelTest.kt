@@ -6,6 +6,7 @@ import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -26,9 +27,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -210,23 +213,46 @@ class NewFolderNodeDialogViewModelTest {
     }
 
     @Test
-    fun `test that createFolder handles CreateFolderNodeUseCase failure gracefully`() = runTest {
-        val parentNodeId = NodeId(123L)
-        val folderName = "newFolder"
+    fun `test that createFolder closes the dialog with a null folder when the creation fails`() =
+        runTest {
+            val parentNodeId = NodeId(123L)
+            val folderName = "newFolder"
 
-        whenever(validateFolderNameUseCase(eq(folderName), eq(parentNodeId))).thenReturn(Unit)
-        whenever(createFolderNodeUseCase(eq(folderName), eq(parentNodeId)))
-            .thenThrow(RuntimeException("Creation failed"))
+            whenever(validateFolderNameUseCase(eq(folderName), eq(parentNodeId))).thenReturn(Unit)
+            whenever(createFolderNodeUseCase(eq(folderName), eq(parentNodeId)))
+                .thenThrow(RuntimeException("Creation failed"))
 
-        viewModel.createFolder(folderName, parentNodeId)
+            viewModel.createFolder(folderName, parentNodeId)
 
-        val state = viewModel.uiState.value
-        assertThat(state.errorEvent.triggeredContent()).isNull()
-        assertThat(state.folderCreatedEvent.triggeredContent()).isNull()
-        verify(validateFolderNameUseCase).invoke(eq(folderName), eq(parentNodeId))
-        verify(createFolderNodeUseCase).invoke(eq(folderName), eq(parentNodeId))
-        verify(snackbarEventQueue).queueMessage(sharedR.string.folder_not_created_error_message)
-    }
+            val state = viewModel.uiState.value
+            assertThat(state.errorEvent.triggeredContent()).isNull()
+            assertThat(state.folderCreatedEvent).isEqualTo(triggered<NodeId?>(null))
+            verify(validateFolderNameUseCase).invoke(eq(folderName), eq(parentNodeId))
+            verify(createFolderNodeUseCase).invoke(eq(folderName), eq(parentNodeId))
+            verify(snackbarEventQueue).queueMessage(sharedR.string.folder_not_created_error_message)
+        }
+
+    @Test
+    fun `test that createFolder creates one folder when it is called again while a creation is running`() =
+        runTest {
+            val parentNodeId = NodeId(123L)
+            val folderName = "newFolder"
+            val newFolderId = NodeId(456L)
+            val creation = CompletableDeferred<NodeId>()
+            createFolderNodeUseCase.stub {
+                onBlocking { invoke(folderName, parentNodeId) } doSuspendableAnswer {
+                    creation.await()
+                }
+            }
+
+            viewModel.createFolder(folderName, parentNodeId)
+            viewModel.createFolder(folderName, parentNodeId)
+            creation.complete(newFolderId)
+
+            assertThat(viewModel.uiState.value.folderCreatedEvent.triggeredContent())
+                .isEqualTo(newFolderId)
+            verify(createFolderNodeUseCase).invoke(folderName, parentNodeId)
+        }
 
     @Test
     fun `test that createFolder handles ValidateFolderNameUseCase failure`() = runTest {

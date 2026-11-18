@@ -1197,6 +1197,14 @@ internal class NodeRepositoryImpl @Inject constructor(
             }
 
             requireNotNull(parentMegaNode) { "Parent node not found" }
+            // The server does not reject a folder created in a read only share. It puts the
+            // folder in the Rubbish bin, so the access is checked before the request.
+            check(
+                megaApiGateway.checkAccessErrorExtended(
+                    node = parentMegaNode,
+                    level = accessPermissionIntMapper(AccessPermission.READWRITE),
+                ).errorCode == MegaError.API_OK
+            ) { "Parent node is not writable" }
 
             suspendCancellableCoroutine { continuation ->
                 val listener = continuation.getRequestListener("createFolder") {

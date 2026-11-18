@@ -1511,6 +1511,9 @@ internal class NodeRepositoryImplTest {
             else -> whenever(megaApiGateway.getMegaNodeByHandle(parentNodeId.longValue))
                 .thenReturn(parentMegaNode)
         }
+        val accessOk = mock<MegaError> { on { errorCode } doReturn MegaError.API_OK }
+        whenever(megaApiGateway.checkAccessErrorExtended(parentMegaNode, ACCESS_READWRITE))
+            .thenReturn(accessOk)
         whenever(megaApiGateway.createFolder(eq(folderName), eq(parentMegaNode), any()))
             .thenAnswer {
                 ((it.arguments[2]) as OptionalMegaRequestListenerInterface).onRequestFinish(
@@ -1546,6 +1549,23 @@ internal class NodeRepositoryImplTest {
             underTest.createFolder(folderName, parentNodeId)
         }
     }
+
+    @Test
+    fun `test that createFolder throws and sends no request when the parent is not writable`() =
+        runTest {
+            val parentNodeId = NodeId(2L)
+            val parentMegaNode = mock<MegaNode>()
+            val accessDenied = mock<MegaError> { on { errorCode } doReturn MegaError.API_EACCESS }
+            whenever(megaApiGateway.getMegaNodeByHandle(parentNodeId.longValue))
+                .thenReturn(parentMegaNode)
+            whenever(megaApiGateway.checkAccessErrorExtended(parentMegaNode, ACCESS_READWRITE))
+                .thenReturn(accessDenied)
+
+            assertThrows<IllegalStateException> {
+                underTest.createFolder("folderName", parentNodeId)
+            }
+            verify(megaApiGateway, never()).createFolder(any(), any(), any())
+        }
 
     @Test
     fun `test that get parent id returns the correct parent id`() = runTest {

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,8 @@ class NewFolderNodeDialogViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(NewFolderDialogUiState())
     val uiState: StateFlow<NewFolderDialogUiState> = _uiState.asStateFlow()
 
+    private var createFolderJob: Job? = null
+
     init {
         viewModelScope.launch {
             monitorConnectivityUseCase()
@@ -46,7 +49,11 @@ class NewFolderNodeDialogViewModel @Inject constructor(
     }
 
     /**
-     * Creates a folder after validation.
+     * Creates a folder after validation. A call is ignored while a creation is running, so that
+     * repeated taps on the Create button create one folder only.
+     *
+     * When the creation fails, the dialog is closed with a null folder, because the dialog and
+     * the keyboard cover the snackbar that reports the failure.
      *
      * @param folderName The folder name to create
      * @param parentNodeId The parent node ID where the folder will be created
@@ -54,24 +61,28 @@ class NewFolderNodeDialogViewModel @Inject constructor(
     fun createFolder(
         folderName: String,
         parentNodeId: NodeId,
-    ) = viewModelScope.launch {
-        runCatching {
-            val trimmedFolderName = folderName.trim()
-            val parentOrRootNodeId =
-                if (parentNodeId.longValue != -1L) parentNodeId else getRootNodeUseCase()?.id
-            validateNodeNameUseCase(trimmedFolderName, parentOrRootNodeId)
-            runCatching { createFolderNodeUseCase(folderName, parentOrRootNodeId) }
-                .getOrNull()
-        }.onSuccess { folderId ->
-            if (folderId != null) {
-                _uiState.update { it.copy(folderCreatedEvent = triggered(folderId)) }
-                snackbarEventQueue.queueMessage(sharedR.string.folder_created_success_message)
-            } else {
-                snackbarEventQueue.queueMessage(sharedR.string.folder_not_created_error_message)
+    ) {
+        if (createFolderJob?.isActive == true) return
+        createFolderJob = viewModelScope.launch {
+            runCatching {
+                val trimmedFolderName = folderName.trim()
+                val parentOrRootNodeId =
+                    if (parentNodeId.longValue != -1L) parentNodeId else getRootNodeUseCase()?.id
+                validateNodeNameUseCase(trimmedFolderName, parentOrRootNodeId)
+                runCatching { createFolderNodeUseCase(folderName, parentOrRootNodeId) }
+                    .getOrNull()
+            }.onSuccess { folderId ->
+                if (folderId != null) {
+                    _uiState.update { it.copy(folderCreatedEvent = triggered(folderId)) }
+                    snackbarEventQueue.queueMessage(sharedR.string.folder_created_success_message)
+                } else {
+                    _uiState.update { it.copy(folderCreatedEvent = triggered(null)) }
+                    snackbarEventQueue.queueMessage(sharedR.string.folder_not_created_error_message)
+                }
+            }.onFailure { e ->
+                Timber.e(e)
+                _uiState.update { it.copy(errorEvent = triggered(e)) }
             }
-        }.onFailure { e ->
-            Timber.e(e)
-            _uiState.update { it.copy(errorEvent = triggered(e)) }
         }
     }
 
