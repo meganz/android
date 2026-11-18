@@ -54,6 +54,25 @@ class GetBatchRenameNameUseCaseTest {
         assertThat(rename("v1.0", rule, isFolder = true)).isEqualTo("v1.0")
     }
 
+    @ParameterizedTest(name = "{0} with find \"{1}\" and replace \"{2}\" keeps the name")
+    @MethodSource("dotNameCases")
+    fun `test that invoke returns the name when the result is a dot name`(
+        name: String,
+        find: String,
+        replaceWith: String,
+        isFolder: Boolean,
+    ) {
+        val rule = BatchRenameRule.ReplaceText(find = find, replaceWith = replaceWith)
+
+        assertThat(rename(name, rule, isFolder)).isEqualTo(name)
+    }
+
+    private fun dotNameCases() = listOf(
+        Arguments.of("ab", "ab", ".", true),
+        Arguments.of("ab", "ab", "..", true),
+        Arguments.of("ab.txt", "ab.txt", "..", false),
+    )
+
     @Test
     fun `test that invoke adds text before the base name`() {
         val rule = BatchRenameRule.AddText("2026_", BatchRenameTextPosition.BeforeName)

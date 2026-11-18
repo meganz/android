@@ -16,7 +16,8 @@ class GetBatchRenameNameUseCase @Inject constructor() {
      * @param name Current name of the node
      * @param isFolder True if the node is a folder
      * @param rule The rule that creates the new name
-     * @return The new name, or [name] if the rule removes the whole base name
+     * @return The new name, or [name] if the rule removes the whole base name or gives "." or
+     * "..", because a node must not have these names
      */
     operator fun invoke(
         name: String,
@@ -28,7 +29,8 @@ class GetBatchRenameNameUseCase @Inject constructor() {
             is BatchRenameRule.AddText -> addText(name, isFolder, rule)
         }
         val removesBaseName = newName.hasNoBaseName(isFolder) && !name.hasNoBaseName(isFolder)
-        return if (newName.isBlank() || removesBaseName) name else newName
+        val isDotName = newName == "." || newName == ".."
+        return if (newName.isBlank() || removesBaseName || isDotName) name else newName
     }
 
     /**
