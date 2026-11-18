@@ -17,7 +17,9 @@ pipeline {
     agent { label NODE_LABELS }
     options {
         buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '5'))
-        timeout(time: 15, unit: 'MINUTES')
+        // A reply of the megagradle default of 65536 tokens takes about 12-14 minutes, and the
+        // job also needs time for the Gradle start and the MR checkout.
+        timeout(time: 30, unit: 'MINUTES')
         gitLabConnection('GitLabConnection')
     }
     environment {
