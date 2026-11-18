@@ -34,7 +34,12 @@ private val Context.appPreferencesDatastore: DataStore<Preferences> by preferenc
             SharedPreferencesMigration(
                 produceSharedPreferences = { PreferenceManager.getDefaultSharedPreferences(it) },
                 keysToMigrate = setOf(KEY_APPEARANCE_COLOR_THEME)
-            )
+            ),
+            SharedPreferencesMigration(
+                context = it,
+                sharedPreferencesName = API_SERVER_PREFERENCES,
+                keysToMigrate = setOf(API_SERVER),
+            ),
         )
     },
 )
@@ -118,5 +123,14 @@ internal class AppPreferencesDatastore @Inject constructor(
                 throw exception
             }
         }
-
 }
+
+/**
+ * Name of the SharedPreferences file that stored the API server before it moved to this datastore.
+ */
+internal const val API_SERVER_PREFERENCES = "API_SERVER_PREFERENCES"
+
+/**
+ * Key of the selected API server. The value is [mega.privacy.android.domain.entity.apiserver.ApiServer.value].
+ */
+internal const val API_SERVER = "API_SERVER"

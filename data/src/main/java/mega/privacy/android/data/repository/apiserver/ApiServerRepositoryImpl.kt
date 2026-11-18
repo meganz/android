@@ -1,13 +1,13 @@
 package mega.privacy.android.data.repository.apiserver
 
-import android.content.Context
-import androidx.core.content.edit
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.gateway.preferences.AppPreferencesGateway
 import mega.privacy.android.data.mapper.apiserver.ApiServerMapper
+import mega.privacy.android.data.preferences.API_SERVER
 import mega.privacy.android.domain.entity.apiserver.ApiServer
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.apiserver.ApiServerRepository
@@ -19,7 +19,7 @@ internal class ApiServerRepositoryImpl @Inject constructor(
     private val megaApiFolderGateway: MegaApiFolderGateway,
     private val apiServerMapper: ApiServerMapper,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    @ApplicationContext private val context: Context,
+    private val appPreferencesGateway: AppPreferencesGateway,
 ) : ApiServerRepository {
 
     override suspend fun setPublicKeyPinning(enable: Boolean) = withContext(ioDispatcher) {
@@ -35,14 +35,12 @@ internal class ApiServerRepositoryImpl @Inject constructor(
 
     override suspend fun getCurrentApi() = withContext(ioDispatcher) {
         apiServerMapper(
-            context.getSharedPreferences(API_SERVER_PREFERENCES, Context.MODE_PRIVATE)
-                .getInt(API_SERVER, ApiServer.Production.value)
+            appPreferencesGateway.monitorInt(API_SERVER, ApiServer.Production.value).first()
         )
     }
 
     override suspend fun setNewApi(apiServer: ApiServer) = withContext(ioDispatcher) {
-        context.getSharedPreferences(API_SERVER_PREFERENCES, Context.MODE_PRIVATE)
-            .edit { putInt(API_SERVER, apiServer.value) }
+        appPreferencesGateway.putInt(API_SERVER, apiServer.value)
     }
 
     override suspend fun reconnect() = withContext(ioDispatcher) {
@@ -53,10 +51,5 @@ internal class ApiServerRepositoryImpl @Inject constructor(
     override suspend fun reconnectFolderApi() = withContext(ioDispatcher) {
         Timber.d("Reconnect folder api...")
         megaApiFolderGateway.reconnect()
-    }
-
-    companion object {
-        const val API_SERVER_PREFERENCES = "API_SERVER_PREFERENCES"
-        const val API_SERVER = "API_SERVER"
     }
 }

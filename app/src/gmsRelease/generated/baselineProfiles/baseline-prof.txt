@@ -70503,14 +70503,9 @@ PLmega/privacy/android/data/repository/account/DefaultAccountRepository$setUserH
 PLmega/privacy/android/data/repository/account/DefaultAccountRepository$setUserHasLoggedIn$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 PLmega/privacy/android/data/repository/agesignal/AgeSignalRepositoryImpl;-><init>(Lmega/privacy/android/data/gateway/AgeSignalsGateway;Lkotlinx/coroutines/CoroutineDispatcher;)V
 Lmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;
-SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;-><clinit>()V
-SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;-><init>(Lmega/privacy/android/data/gateway/api/MegaApiGateway;Lmega/privacy/android/data/gateway/api/MegaApiFolderGateway;Lmega/privacy/android/data/mapper/apiserver/ApiServerMapper;Lkotlinx/coroutines/CoroutineDispatcher;Landroid/content/Context;)V
+SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;-><init>(Lmega/privacy/android/data/gateway/api/MegaApiGateway;Lmega/privacy/android/data/gateway/api/MegaApiFolderGateway;Lmega/privacy/android/data/mapper/apiserver/ApiServerMapper;Lkotlinx/coroutines/CoroutineDispatcher;Lmega/privacy/android/data/gateway/preferences/AppPreferencesGateway;)V
 SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;->access$getApiServerMapper$p(Lmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;)Lmega/privacy/android/data/mapper/apiserver/ApiServerMapper;
-SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;->access$getContext$p(Lmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;)Landroid/content/Context;
 SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;->getCurrentApi(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-Lmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl$Companion;
-SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl$Companion;-><init>()V
-SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 Lmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl$getCurrentApi$2;
 SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl$getCurrentApi$2;-><init>(Lmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl;Lkotlin/coroutines/Continuation;)V
 SPLmega/privacy/android/data/repository/apiserver/ApiServerRepositoryImpl$getCurrentApi$2;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
