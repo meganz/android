@@ -13,7 +13,6 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.boot.TestAppBoot
-import mega.privacy.android.app.di.FakeFeatureFlagValueProvider
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.test.gateway.FakeMegaApiGateway
 import mega.privacy.android.data.test.state.childrenMatching
@@ -22,7 +21,6 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.preference.FolderPreference
 import mega.privacy.android.domain.entity.preference.SortingPreference
 import mega.privacy.android.domain.entity.preference.ViewType
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderPreferenceUseCase
@@ -64,9 +62,6 @@ class ImagePreviewFolderSortOrderTest {
     lateinit var fakeMegaApi: FakeMegaApiGateway
 
     @Inject
-    lateinit var fakeFlags: FakeFeatureFlagValueProvider
-
-    @Inject
     lateinit var saveAccountCredentialsUseCase: SaveAccountCredentialsUseCase
 
     @Inject
@@ -106,7 +101,6 @@ class ImagePreviewFolderSortOrderTest {
 
         TestAppBoot.runCoreInitializers()
 
-        fakeFlags.set(ApiFeatures.SortingAndViewMode, enabled = true)
         fakeMegaApi.stub(MegaApiGateway::getChildren) { arguments ->
             val children = fakeMegaApi.nodeTree.childrenMatching(arguments[0] as MegaSearchFilter)
             when (arguments[1] as Int) {
@@ -128,7 +122,6 @@ class ImagePreviewFolderSortOrderTest {
     @After
     fun tearDown() {
         scenario?.close()
-        fakeFlags.clear()
     }
 
     /**

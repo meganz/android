@@ -115,8 +115,7 @@
 			android:title="@string/settings_sorting_and_view_mode_title"
 			app:allowDividerAbove="true"
 			app:allowDividerBelow="true"
-			app:iconSpaceReserved="false"
-			app:isPreferenceVisible="false" />
+			app:iconSpaceReserved="false" />
 
 		<mega.privacy.android.app.presentation.settings.MegaSwitchPreference
 			android:defaultValue="false"

@@ -66,8 +66,8 @@ import javax.inject.Inject
  *   longer exist, and misses rows added since. What is asserted here is what `preferences.xml`
  *   renders for a free account on default feature flags, top to bottom. With
  *   [ApiFeatures.CustomisableBottomNavigation] on by default, "Customise navigation" replaces
- *   "Start screen". "Sorting and view mode" stays hidden behind [ApiFeatures.SortingAndViewMode]
- *   and "Show hidden items" renders for paid plans only, so neither is part of this baseline.
+ *   "Start screen". "Show hidden items" renders for paid plans only, so it is not part of this
+ *   baseline.
  * - tc08 (Upgrade account) is not ported: the plan list is priced through Google Play, not the SDK,
  *   so the screen renders its error state under the fakes.
  */
@@ -433,6 +433,7 @@ class MenuOptionsTest {
             "settings_file_management_category",
             "user_interface_setting",
             "settings_customise_navigation_title",
+            "settings_sorting_and_view_mode_title",
             "hide_recent_setting",
             "settings_media_discovery_sub_folder_title",
             "settings_media",

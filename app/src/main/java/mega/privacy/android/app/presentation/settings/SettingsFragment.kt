@@ -79,8 +79,6 @@ import mega.privacy.android.app.presentation.verifytwofactor.VerifyTwoFactorActi
 import mega.privacy.android.app.service.RATE_APP_URL
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.feature.sync.ui.settings.SettingsSyncActivity
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.navigation.destination.CustomiseNavigationNavKey
@@ -100,9 +98,6 @@ class SettingsFragment :
 
     @Inject
     lateinit var viewModelPreferenceDataStoreFactory: ViewModelPreferenceDataStoreFactory
-
-    @Inject
-    lateinit var getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase
 
     @Inject
     lateinit var chatManagement: ChatManagement
@@ -134,16 +129,6 @@ class SettingsFragment :
         observeState()
         navigateToInitialPreference()
         navigateToShowHiddenItemsPreference()
-        updateSortingAndViewModeVisibility()
-    }
-
-    private fun updateSortingAndViewModeVisibility() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val enabled = runCatching {
-                getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)
-            }.getOrDefault(false)
-            findPreference<Preference>(KEY_SORTING_VIEW_MODE)?.isVisible = enabled
-        }
     }
 
     private fun observeState() {

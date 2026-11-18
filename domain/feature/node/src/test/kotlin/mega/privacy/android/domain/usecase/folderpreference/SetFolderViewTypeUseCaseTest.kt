@@ -7,8 +7,6 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.preference.FolderPreference
 import mega.privacy.android.domain.entity.preference.ViewModePreference
 import mega.privacy.android.domain.entity.preference.ViewType
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorViewModePreferenceUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -24,14 +22,12 @@ import org.mockito.kotlin.whenever
 class SetFolderViewTypeUseCaseTest {
     private lateinit var underTest: SetFolderViewTypeUseCase
 
-    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val monitorViewModePreferenceUseCase = mock<MonitorViewModePreferenceUseCase>()
     private val setFolderPreferenceUseCase = mock<SetFolderPreferenceUseCase>()
 
     @BeforeAll
     fun setUp() {
         underTest = SetFolderViewTypeUseCase(
-            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             monitorViewModePreferenceUseCase = monitorViewModePreferenceUseCase,
             setFolderPreferenceUseCase = setFolderPreferenceUseCase,
         )
@@ -40,15 +36,13 @@ class SetFolderViewTypeUseCaseTest {
     @BeforeEach
     fun resetMocks() {
         reset(
-            getFeatureFlagValueUseCase,
             monitorViewModePreferenceUseCase,
             setFolderPreferenceUseCase,
         )
     }
 
     @Test
-    fun `test that the full preference is stored when enabled and per folder`() = runTest {
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
+    fun `test that the full preference is stored when per folder`() = runTest {
         whenever(monitorViewModePreferenceUseCase())
             .thenReturn(flowOf(ViewModePreference.PerFolder))
         var orElseCalled = false
@@ -67,7 +61,6 @@ class SetFolderViewTypeUseCaseTest {
 
     @Test
     fun `test that orElse is applied when per-folder view mode is off`() = runTest {
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
         whenever(monitorViewModePreferenceUseCase())
             .thenReturn(flowOf(ViewModePreference.AllFolders))
         var orElseArg: ViewType? = null
@@ -80,7 +73,6 @@ class SetFolderViewTypeUseCaseTest {
 
     @Test
     fun `test that orElse is applied when there is no folder key`() = runTest {
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
         whenever(monitorViewModePreferenceUseCase())
             .thenReturn(flowOf(ViewModePreference.PerFolder))
         var orElseArg: ViewType? = null

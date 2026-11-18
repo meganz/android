@@ -7,8 +7,6 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.preference.FolderPreference
 import mega.privacy.android.domain.entity.preference.SortingPreference
 import mega.privacy.android.domain.entity.preference.ViewType
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorSortingPreferenceUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -25,14 +23,12 @@ import org.mockito.kotlin.whenever
 class SetFolderSortOrderUseCaseTest {
     private lateinit var underTest: SetFolderSortOrderUseCase
 
-    private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val monitorSortingPreferenceUseCase = mock<MonitorSortingPreferenceUseCase>()
     private val setFolderPreferenceUseCase = mock<SetFolderPreferenceUseCase>()
 
     @BeforeAll
     fun setUp() {
         underTest = SetFolderSortOrderUseCase(
-            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             monitorSortingPreferenceUseCase = monitorSortingPreferenceUseCase,
             setFolderPreferenceUseCase = setFolderPreferenceUseCase,
         )
@@ -41,15 +37,13 @@ class SetFolderSortOrderUseCaseTest {
     @BeforeEach
     fun resetMocks() {
         reset(
-            getFeatureFlagValueUseCase,
             monitorSortingPreferenceUseCase,
             setFolderPreferenceUseCase,
         )
     }
 
     @Test
-    fun `test that the full preference is stored when enabled and per folder`() = runTest {
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
+    fun `test that the full preference is stored when per folder`() = runTest {
         whenever(monitorSortingPreferenceUseCase())
             .thenReturn(flowOf(SortingPreference.PerFolder))
         var orElseCalled = false
@@ -68,9 +62,8 @@ class SetFolderSortOrderUseCaseTest {
 
     @Test
     fun `test that orElse is applied when per-folder sorting is off`() = runTest {
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(false)
         whenever(monitorSortingPreferenceUseCase())
-            .thenReturn(flowOf(SortingPreference.PerFolder))
+            .thenReturn(flowOf(SortingPreference.AllFolders))
         var orElseArg: SortOrder? = null
 
         underTest(KEY, SortOrder.ORDER_SIZE_ASC, ViewType.GRID) { orElseArg = it }
@@ -81,7 +74,6 @@ class SetFolderSortOrderUseCaseTest {
 
     @Test
     fun `test that orElse is applied when there is no folder key`() = runTest {
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)).thenReturn(true)
         whenever(monitorSortingPreferenceUseCase())
             .thenReturn(flowOf(SortingPreference.PerFolder))
         var orElseArg: SortOrder? = null

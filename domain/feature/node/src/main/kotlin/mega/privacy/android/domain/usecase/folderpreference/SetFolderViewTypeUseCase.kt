@@ -5,17 +5,14 @@ import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.preference.FolderPreference
 import mega.privacy.android.domain.entity.preference.ViewModePreference
 import mega.privacy.android.domain.entity.preference.ViewType
-import mega.privacy.android.domain.featuretoggle.ApiFeatures
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorViewModePreferenceUseCase
 import javax.inject.Inject
 
 /**
- * Persist a folder's view type: store it per folder when the feature flag is enabled and the user
- * chose [ViewModePreference.PerFolder]; otherwise apply [orElse], the current global behaviour.
+ * Persist a folder's view type: store it per folder when the user chose
+ * [ViewModePreference.PerFolder]; otherwise apply [orElse], the current global behaviour.
  */
 class SetFolderViewTypeUseCase @Inject constructor(
-    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val monitorViewModePreferenceUseCase: MonitorViewModePreferenceUseCase,
     private val setFolderPreferenceUseCase: SetFolderPreferenceUseCase,
 ) {
@@ -32,9 +29,7 @@ class SetFolderViewTypeUseCase @Inject constructor(
         currentSortOrder: SortOrder,
         orElse: suspend (ViewType) -> Unit,
     ) {
-        val enabled = getFeatureFlagValueUseCase(ApiFeatures.SortingAndViewMode)
-        val perFolder = enabled &&
-                monitorViewModePreferenceUseCase().first() == ViewModePreference.PerFolder
+        val perFolder = monitorViewModePreferenceUseCase().first() == ViewModePreference.PerFolder
 
         if (perFolder && folderKey != null) {
             setFolderPreferenceUseCase(

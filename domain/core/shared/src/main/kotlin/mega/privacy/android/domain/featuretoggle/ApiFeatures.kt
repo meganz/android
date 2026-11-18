@@ -383,16 +383,6 @@ enum class ApiFeatures(
     ),
 
     /**
-     * Sorting and view mode settings.
-     * Enables the "Sorting and view mode" settings screen and its per-folder behaviour.
-     */
-    SortingAndViewMode(
-        experimentName = "svms",
-        description = "Enable the Sorting and view mode settings",
-        defaultValue = false,
-    ),
-
-    /**
      * Customisable bottom navigation.
      * When enabled, users can choose which sections appear in the bottom navigation bar and in
      * what order via the Customise Navigation settings screen; the first item is the start screen.
