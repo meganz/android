@@ -4,10 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -15,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -54,7 +53,7 @@ fun ChatBubble(
             )
             .testTag(CHAT_BUBBLE_TAG),
     ) {
-        Column(modifier = Modifier.width(IntrinsicSize.Max)) {
+        Column(modifier = Modifier.widthOfWidestChild()) {
             CompositionLocalProvider(
                 LocalContentColor provides if (isMine) DSTokens.colors.text.inverse else DSTokens.colors.text.primary,
                 LocalTextStyle provides AppTheme.typography.titleSmall,
@@ -81,6 +80,22 @@ fun ChatBubble(
             }
         }
     }
+}
+
+/**
+ * Sets the width to the largest max intrinsic width of the children, limited to the incoming
+ * constraints, so that all children get the same width.
+ *
+ * `Modifier.width(IntrinsicSize.Max)` must not be used here, because it creates fixed width
+ * constraints from the max intrinsic width before it limits the width. The max intrinsic width of
+ * a long text on one line can be more than 262143 px, which `Constraints` cannot represent, and
+ * the measure then throws.
+ */
+private fun Modifier.widthOfWidestChild() = layout { measurable, constraints ->
+    val width = measurable.maxIntrinsicWidth(constraints.maxHeight)
+        .coerceIn(constraints.minWidth, constraints.maxWidth)
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 @CombinedThemePreviews
